@@ -4,6 +4,7 @@ import { cp, mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises'
 import { watch } from 'node:fs'
 import { manifest } from './manifest.mjs'
 import { siteNotices } from './site-notices.mjs'
+import { speechWorker, audioWorklet } from './speech-worker.mjs'
 const dev = process.argv.includes('--watch')
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
 
@@ -15,6 +16,8 @@ async function assets(out) {
     await writeFile(`${out}/icons/${width}.png`, png)
   }
   await cp('LICENSE', out + '/LICENSE')
+  // Only a confirmed audio session asks the extension for this file.
+  await writeFile(out + '/speech-worker.js', speechWorker)
 }
 async function vendors(out) {
   const ocr = out + '/ocr'
@@ -95,7 +98,11 @@ for (const target of ['chromium', 'firefox']) {
     legalComments: 'eof',
     minify: !dev,
     sourcemap: dev ? 'inline' : false,
-    define: firefox ? { chrome: 'globalThis.browser' } : {},
+    define: {
+      __OT_SPEECH__: '""',
+      __OT_AUDIO_WORKLET__: JSON.stringify(audioWorklet),
+      ...(firefox ? { chrome: 'globalThis.browser' } : {}),
+    },
     jsx: 'automatic',
     jsxImportSource: 'preact',
   }

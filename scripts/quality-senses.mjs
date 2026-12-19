@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { unzipSync, strFromU8 } from 'fflate'
 import { needsSense, selectionWindow, senseHints } from '../src/shared/senses.ts'
 import { maskTerms } from '../src/shared/text.ts'
+import { protectBrands } from '../src/shared/brands.ts'
 
 const path = process.argv[2]
 if (!path) throw new Error('Supply the local path to cmn-eng.zip from manythings.org/anki/')
@@ -16,11 +17,18 @@ if (!file) throw new Error('Expected cmn.txt (up to 64 MiB)')
 const lines = strFromU8(file).trim().split(/\r?\n/)
 const selected = [],
   paragraphs = []
+const brands = []
 let matches = 0,
   words = 0
 const google = { source: 'auto', google: true }
 for (const [index, row] of lines.entries()) {
   const [source] = row.split('\t')
+  const matched = []
+  protectBrands(source, (name) => {
+    matched.push(name)
+    return name
+  })
+  if (matched.length) brands.push({ line: index + 1, names: matched })
   if (!needsSense(source, 'auto', 'zh-CN')) continue
   matches++
   const line = maskTerms(source, [], 'zh-CN', google)
@@ -50,7 +58,8 @@ console.log(
       selectedWordsResolved: selected.length,
       correspondingRows: new Set(selected.map((r) => r.line)).size,
       paragraphChanges: paragraphs.length,
-      ...(process.argv.includes('--details') ? { selected, paragraphs } : {}),
+      brandRows: brands.length,
+      ...(process.argv.includes('--details') ? { selected, paragraphs, brands } : {}),
     },
     null,
     2,

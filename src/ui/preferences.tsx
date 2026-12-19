@@ -104,8 +104,8 @@ export function SettingsPage() {
       'enhance',
       t('增强翻译', 'Translation enhancements'),
       t(
-        '保留 @账号、#话题和版本号。译成中文时识别常见型号，优化中英文间距。Google 英译简中还会处理常用网页短语。',
-        'Keep handles, hashtags and versions. Chinese translations also preserve common model names and adjust spacing. Google can translate common English web labels locally into Simplified Chinese.',
+        '保留 @账号、#话题和版本号。英译中时用内置公开词库和上下文识别品牌与型号，原位翻译 X 个人主页上的常见按钮。',
+        'Keep handles, hashtags and versions. For English to Chinese, identify brands and models using offline public data and context, and translate common X profile controls in place.',
       ),
     ],
     [
@@ -595,6 +595,12 @@ export function Privacy() {
                 '系统朗读使用浏览器的语音合成，部分声音需要联网。使用图片或在线 PDF 菜单时，扩展可能需要访问原文件的域名。',
                 'Speech uses your browser’s voices. Some require a network connection. The image or PDF tools may request access to the original file’s host.',
               )}
+        </p>
+        <p>
+          {t(
+            '声音翻译每次都需确认。英语识别在本机完成，不调用麦克风。首次在本站使用会从 ccoreilly.github.io 下载约 41 MB 的模型。识别出的文字由所选服务翻译。',
+            'Audio translation needs confirmation each time. English recognition runs on device without a microphone. First use on a site downloads a 41 MB model from ccoreilly.github.io. Your selected service translates the recognised text.',
+          )}
         </p>
         {s.provider !== 'native' && (
           <Option

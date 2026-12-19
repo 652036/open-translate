@@ -1580,3 +1580,276 @@ test('X named models guide linked replies without sending other posts, crossing 
   await ball.click()
   assert.equal(await page.locator('#response').innerText(), question)
 })
+
+test('X profile controls and both company headlines stay local, keep layout and restore React updates', async (t) => {
+  const html = await readFile('tests/fixtures/twitter-profile.html', 'utf8')
+  const { page, ball, requests } = await fixture(t, {
+    html,
+    url: 'https://x.com/field_notes',
+    values: xSettings({ mode: 'only' }),
+    width: 390,
+    height: 850,
+    touch: true,
+  })
+  const profile = page.locator('main')
+  const before = await profile.innerHTML()
+  const labels = page.locator('[role=tab]')
+  await page.evaluate(() => {
+    window.followNode = document.querySelector('#follow')
+    window.followNode.onclick = () =>
+      (window.followNode.querySelector('span').firstChild.data = 'Following')
+  })
+  await ball.tap()
+  await page.getByText('Perplexity 比 OpenAI 先上市，哈哈。', { exact: true }).waitFor()
+  await page.getByText('- 抵制 Anthropic。', { exact: true }).waitFor()
+  const content = await profile.innerText()
+  for (const term of [
+    '@field_notes',
+    '@reader',
+    '82 条帖子',
+    '英国',
+    '2024年8月加入',
+    '65 正在关注',
+    '47 位粉丝',
+    '你关注的人都没有关注此账号',
+    '私信',
+    '获取认证',
+    '你还没有通过认证',
+    '让更多人看到你的内容',
+  ])
+    assert.ok(content.includes(term), term + ' in ' + content)
+  assert.deepEqual(await labels.allInnerTexts(), ['帖子', '回复', '精选', '媒体'])
+  assert.equal(
+    await page.locator('[data-testid="User-Name"]').last().innerText(),
+    'Avery Park @avery_demo',
+  )
+  assert.equal(await page.locator('#follow').innerText(), '关注')
+  assert.equal(await page.locator('#follow').evaluate((el) => el === window.followNode), true)
+  assert.deepEqual(await requests(), [])
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 850 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.ok(
+      await page
+        .locator('.social,.meta,[role=tablist],.actions')
+        .evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth + 1)),
+    )
+  }
+  await page.setViewportSize({ width: 390, height: 850 })
+  await page.mouse.move(1, 1)
+  await page.screenshot({ path: 'test-results/profile-zh.png', fullPage: true })
+  await ball.tap()
+  assert.equal(await profile.innerHTML(), before)
+  await ball.tap()
+  await page.locator('#follow').filter({ hasText: '关注' }).waitFor()
+  await page.locator('#follow').tap()
+  await page.locator('#follow').filter({ hasText: '已关注' }).waitFor()
+  await page.evaluate(() => {
+    document.querySelector('.social strong').textContent = '66'
+    document
+      .querySelector('.actions')
+      .insertAdjacentHTML('beforeend', '<button id="late">Subscribe</button>')
+  })
+  await page.locator('#late').filter({ hasText: '订阅' }).waitFor()
+  assert.equal(await page.locator('.social a').first().innerText(), '66 正在关注')
+  await ball.tap()
+  assert.equal(await page.locator('#follow').innerText(), 'Following')
+  assert.equal(await page.locator('.social a').first().innerText(), '66 Following')
+  assert.equal(await page.locator('#late').innerText(), 'Subscribe')
+  assert.deepEqual(await requests(), [])
+})
+
+test('X profile labels follow route and scope, leaving account names, feed and private widgets untouched', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: 'https://x.com/home',
+    values: xSettings({
+      scope: 'full',
+      rules: [{ domain: 'x.com', action: 'manual', exclude: '.private' }],
+    }),
+    html: '<html lang="en"><main data-testid="primaryColumn"><div data-testid="UserName">Get verified</div><div data-testid="UserDescription" lang="en">Sharing my research</div><button id="action">Follow</button><div class="private"><button>Message</button></div><article><button>Follow</button></article><button hidden>Follow</button><div contenteditable><button>Follow</button></div></main></html>',
+  })
+  await ball.click()
+  await page.locator('[data-testid=UserDescription]').filter({ hasText: '译文' }).waitFor()
+  const follow = page.locator('#action')
+  assert.equal(await follow.innerText(), 'Follow')
+  const navigate = (path) =>
+    page.evaluate((p) => {
+      history.pushState(null, '', p)
+      document.querySelector('main').append(document.createElement('br'))
+    }, path)
+  await navigate('/field_notes/media')
+  await follow.filter({ hasText: '关注' }).waitFor()
+  assert.equal(await page.locator('[data-testid=UserName]').innerText(), 'Get verified')
+  assert.equal(await page.locator('.private').innerText(), 'Message')
+  assert.deepEqual(
+    await page.locator('article button,button[hidden],[contenteditable] button').allTextContents(),
+    ['Follow', 'Follow', 'Follow'],
+  )
+  await navigate('/field_notes/status/1')
+  await follow.filter({ hasText: 'Follow' }).waitFor()
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['Sharing my research'],
+  )
+  await ball.click()
+})
+
+test('X video captions follow one playing player and keep sense hints local to that player', async (t) => {
+  const { page, ball, popup, requests } = await fixture(t, {
+    url: twitterUrl,
+    width: 390,
+    height: 850,
+    values: xSettings({ rules: [{ domain: 'x.com', action: 'manual', exclude: '.private' }] }),
+    html: `<html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
+   <style>body{margin:0}video{display:block;width:100%;height:218px;background:#000}</style>
+   <div data-testid="videoComponent"><video id="a"></video><span data-testid="videoCaptions" id="first">Paused video</span></div>
+   <div data-testid="videoPlayer"><video id="b"></video><span data-testid="videoCaption" id="second">A new language model<span hidden> Ignore this</span><b class="private">Do not send</b></span></div>
+   <span data-testid="videoCaptions">Orphan caption</span>
+   <div data-testid="dmMessage"><div data-testid="videoPlayer"><video></video><div data-testid="videoCaptions">Secret</div></div></div>
+   <div data-testid="tweetText"><span class="ytp-caption-segment">Not a caption</span></div></html>`,
+  })
+  await page.evaluate(() => {
+    window.playing = 'b'
+    for (const el of document.querySelectorAll('video'))
+      Object.defineProperty(el, 'paused', { get: () => el.id !== window.playing })
+    window.fixture.answer = (text) => (text === 'It has good OTX0Q.' ? '它很有 OTX0Q。' : '译文 ' + text)
+  })
+  await ball.click({ button: 'right' })
+  await popup.getByRole('switch', { name: '双语字幕' }).click()
+  const overlay = page.locator('[data-open-translate=captions] div')
+  await overlay.filter({ hasText: '译文 A new language model' }).waitFor()
+  const set = async (id, txt) =>
+    page.locator('#' + id).evaluate((n, t) => {
+      n.textContent = t
+    }, txt)
+  await set('second', 'It has good taste.')
+  await overlay.filter({ hasText: '它很有品味。' }).waitFor()
+  const firstY = (await overlay.boundingBox()).y
+  const control = await ball.boundingBox()
+  const area = await page.locator('[data-open-translate=captions]').boundingBox()
+  assert.ok(
+    area.x + area.width < control.x ||
+      area.y > control.y + control.height ||
+      area.y + area.height < control.y,
+  )
+  await set('first', 'It has good taste.')
+  await page.evaluate(() => (window.playing = 'a'))
+  await overlay.filter({ hasText: '译文 It has good taste.' }).waitFor()
+  assert.ok((await overlay.boundingBox()).y < firstY - 100)
+  await set('first', 'This is an AI system.')
+  await overlay.filter({ hasText: 'This is an AI system.' }).waitFor()
+  await page.evaluate(() => {
+    document.querySelector('#a').dispatchEvent(new Event('seeking'))
+    document.querySelector('#first').textContent = 'It has great taste.'
+  })
+  await overlay.filter({ hasText: '译文 It has great taste.' }).waitFor()
+  await page.evaluate(() => history.pushState(null, '', '/i/messages/12'))
+  await overlay.waitFor({ state: 'detached' })
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    [
+      'A new language model',
+      'It has good OTX0Q.',
+      'It has good taste.',
+      'This is an AI system.',
+      'It has great taste.',
+    ],
+  )
+})
+
+test('Audio translation is opt-in, checks its model, and declines ambiguous or changed players', async (t) => {
+  const { page, ball, popup, controls, requests } = await fixture(t, {
+    url: twitterUrl,
+    width: 390,
+    height: 850,
+    html: '<html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><video id="first" controls></video><video id="second" controls></video></html>',
+  })
+  let loads = 0
+  await page.route('https://ccoreilly.github.io/**', async (route) => {
+    loads++
+    await route.fulfill({
+      status: 200,
+      body: 'corrupt',
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+  await page.evaluate(() => {
+    window.captured = 0
+    for (const media of document.querySelectorAll('video')) {
+      Object.defineProperty(media, 'currentSrc', {
+        get: () => media.dataset.src || 'blob:https://x.com/' + media.id,
+      })
+      media.captureStream = () => {
+        window.captured++
+      }
+    }
+  })
+  const open = async () => {
+    await ball.click({ button: 'right' })
+    await popup.getByRole('switch', { name: '声音翻译' }).click()
+  }
+  const accept = controls.getByRole('button', { name: '开始听译' })
+  await open()
+  await controls.getByText(/只播放一个可见/).waitFor()
+  await page.locator('#second').evaluate((v) => (v.hidden = true))
+  await open()
+  await controls.getByText(/41 MB.*Google/).waitFor()
+  await controls.getByRole('button', { name: '取消' }).click()
+  await open()
+  await page.locator('#first').evaluate((v) => (v.dataset.src = 'blob:https://x.com/changed'))
+  await accept.click()
+  assert.equal(loads, 0)
+  assert.equal(await page.locator('[data-open-translate=voice]').count(), 0)
+  await open()
+  await accept.click()
+  await controls.getByText(/英语识别包下载或校验失败/).waitFor()
+  assert.equal(loads, 1)
+  assert.equal(await page.evaluate(() => window.captured), 0)
+  assert.deepEqual(await requests(), [])
+  assert.equal(await page.locator('[data-open-translate=voice]').count(), 0)
+})
+
+test('X profiles handle split dates, quotes and counts without treating headings or unrelated accounts as labels', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: 'https://mobile.twitter.com/Calm_Ly/with_replies',
+    values: xSettings({ target: 'zh-TW' }),
+    html: `<html lang=en><main data-testid=primaryColumn>
+    <header><h2>Get verified</h2><div><span>82</span> posts</div></header>
+    <div data-testid=UserName><strong>Follow</strong> @Calm_Ly</div>
+    <div data-testid=UserProfileHeader_Items><span data-testid=UserLocation>UK</span><span data-testid=UserJoinDate><span>Joined</span> <span>August 2024</span></span></div>
+    <a href="/calm_ly/verified_followers">1.2K Followers</a>
+    <a href="/other/following">65 Following</a>
+    <button data-testid=DMButton>Message</button>
+    <p>Not followed by anyone you're following</p>
+    <div>@reader, you aren't verified yet</div>
+    <p>Get verified like @Calm_Ly to stand out and get boosted reach.</p>
+    <div role=navigation><div role=tablist><a role=tab>Replies</a></div></div>
+    <div data-testid="UserCell"><button>Follow</button></div>
+    <div data-testid="dmDrawer"><button>Message</button></div>
+  </main></html>`,
+  })
+  const main = page.locator('main')
+  const original = await main.innerHTML()
+  await ball.click()
+  await page.getByText('回覆', { exact: true }).waitFor()
+  const content = await main.innerText()
+  for (const term of [
+    'Get verified',
+    '82 則貼文',
+    'Follow @Calm_Ly',
+    '英國',
+    '加入時間 2024年8月',
+    '1.2K 位跟隨者',
+    '65 Following',
+    '私訊',
+    '你追蹤的人都沒有追蹤此帳號',
+    '@reader，你還沒有通過認證',
+    '像 @Calm_Ly 一樣取得認證',
+  ])
+    assert.ok(content.includes(term), term + ' in ' + content)
+  assert.equal(await page.locator('[data-testid=UserCell]').innerText(), 'Follow')
+  assert.equal(await page.locator('[data-testid=dmDrawer]').innerText(), 'Message')
+  await ball.click()
+  assert.equal(await main.innerHTML(), original)
+  assert.deepEqual(await requests(), [])
+})

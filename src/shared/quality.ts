@@ -1,4 +1,5 @@
 import type { Lang, Source } from './languages'
+import { protectBrands } from './brands'
 import { literalChemical } from './senses'
 
 export type Tokenizer = (value: string) => string
@@ -152,7 +153,8 @@ export function protectNames(
     .replace(device, (value) =>
       /^(?:Surface|Pixel|Galaxy|Windows|Android)$/.test(value) ? value : token(value),
     )
-    .replace(apiName, token)
+  if (source === 'auto' || source === 'en') text = protectBrands(text, token)
+  text = text.replace(apiName, token)
   if (!aliases?.size) return text
   return text.replace(/\b[A-Z][a-z]{2,20}\b/g, (word, index: number) =>
     aliases.has(word) && !literalChemical(text, word, index) ? token(word) : word,

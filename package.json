@@ -1,6 +1,6 @@
 {
   "name": "open-translate",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Bilingual web, video and document translation for Chromium, Firefox and Tampermonkey",
   "private": true,
   "type": "module",
@@ -14,6 +14,8 @@
     "check": "tsc --noEmit",
     "import:sites": "node scripts/site-rules.mjs",
     "check:sites": "node scripts/site-rules.mjs --check",
+    "update:brands": "node scripts/brands.mjs --refresh",
+    "check:brands": "node scripts/brands.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --import tsx --test --test-isolation=none tests/unit/*.test.ts tests/unit/*.test.mjs",
@@ -28,11 +30,12 @@
     "publish:private": "node scripts/publish-private.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "test:a11y": "node --test tests/accessibility.mjs",
-    "verify:all": "npm run format:check && npm run check:sites && npm run check:userscript && npm run verify && npm run test:firefox && npm run test:a11y && npm run test:office && node scripts/package.mjs",
+    "verify:all": "npm run format:check && npm run check:sites && npm run check:brands && npm run check:userscript && npm run verify && npm run test:firefox && npm run test:a11y && npm run test:office && node scripts/package.mjs",
     "export:source": "node scripts/export-source.mjs",
     "build:userscript": "node --import tsx scripts/userscript.mjs",
     "check:userscript": "node --import tsx scripts/userscript.mjs --check",
     "test:userscript": "node --test tests/userscript.test.mjs",
+    "test:speech": "node tests/speech.mjs",
     "test:tampermonkey": "node tests/userscript-manager.mjs"
   },
   "dependencies": {
@@ -56,10 +59,12 @@
     "@types/chrome": "0.3.10",
     "@types/node": "24.19.5",
     "axe-core": "4.14.1",
+    "efrt": "2.9.0",
     "esbuild": "0.28.2",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
     "tsx": "4.23.16",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "vosk-browser": "0.0.8"
   }
 }

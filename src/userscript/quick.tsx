@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   BookOpen,
   Captions,
+  AudioLines,
   Check,
   ChevronRight,
   FileText,
@@ -207,6 +208,18 @@ export function Quick({
             onChange={() => run('captions')}
           />
         </div>
+        {page.voice !== undefined && (
+          <div class="pref">
+            <AudioLines size={16} />
+            <span>{t('声音翻译 · 英语', 'Audio translation · EN')}</span>
+            <Toggle
+              label={t('声音翻译', 'Audio translation')}
+              disabled={disabled}
+              checked={page.voice}
+              onChange={() => run('voice')}
+            />
+          </div>
+        )}
       </div>
       <nav>
         {actions.map(([Icon, text, key]) => (

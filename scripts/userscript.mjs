@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { Resvg } from '@resvg/resvg-js'
 import { engines } from '../src/shared/catalog.ts'
 import { siteNotices } from './site-notices.mjs'
+import { speechBundle, audioWorklet } from './speech-worker.mjs'
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const repo = 'https://github.com/652036/open-translate'
@@ -29,7 +30,7 @@ const header = [
   '// @description  Click the floating button to translate and click again to restore. Text for translation goes to your chosen service (Google by default).',
   '// @description:zh-CN  点击侧边悬浮球翻译，再点还原。支持双语字幕、划词和输入翻译。待译文字发往所选服务，默认 Google。',
   '// @author       Open Translate contributors',
-  '// @license      MIT AND MPL-2.0',
+  '// @license      MIT AND MPL-2.0 AND Apache-2.0',
   '// @homepageURL  ' + repo,
   '// @supportURL   ' + repo + '/issues',
   '// @icon         data:image/png;base64,' + icon,
@@ -80,7 +81,13 @@ const result = await build({
   jsx: 'automatic',
   jsxImportSource: 'preact',
   metafile: true,
-  define: { __OT_SCRIPT__: 'true', __OT_VERSION__: JSON.stringify(version), chrome: 'undefined' },
+  define: {
+    __OT_SPEECH__: JSON.stringify(speechBundle),
+    __OT_AUDIO_WORKLET__: JSON.stringify(audioWorklet),
+    __OT_SCRIPT__: 'true',
+    __OT_VERSION__: JSON.stringify(version),
+    chrome: 'undefined',
+  },
   banner: {
     js:
       header + '\n\n// Built from src/userscript/index.tsx. Run npm run build:userscript to reproduce.',

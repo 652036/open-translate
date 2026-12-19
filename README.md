@@ -4,11 +4,13 @@
 
 在浏览器中逐段对照阅读外文网页，翻译视频字幕、图片和文件。可以直接使用免密钥服务，也可以接入自己的 API、Ollama 或浏览器本地翻译模型。
 
-**0.5.0 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE) · [站点规则 MPL-2.0](third_party/immersive-translate/README.md)
+**0.6.0 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE) · [站点规则 MPL-2.0](third_party/immersive-translate/README.md)
 
 **[获取油猴版](userscript/open-translate.user.js)** · [安装说明与侧边操作](docs/USERSCRIPT.md)
 
-**0.5.0 新增[多义词辨析](docs/QUALITY.md#同一个词在不同语境中)和 54 组[站点规则](third_party/immersive-translate/README.md)。** 默认 Google 英译中先看词语的搭配和上下文。划词时可选「翻译服务 → 划词参考原句」。只有启用后才会随选区发送周围句子片段。
+**0.6.0 新增**　点一下悬浮球可原位翻译 [X 个人主页](docs/USERSCRIPT.md#x推特)的常见标签。英译中自动参考 [5,776 条公开名称](third_party/brands/README.md)，不需要维护个人术语库。只有英语声音的播放器可以尝试[本机听译](docs/USERSCRIPT.md#只有声音时)。首次在当前站点使用时需确认下载约 41 MB 的模型。
+
+[多义词辨析](docs/QUALITY.md#同一个词在不同语境中)和 54 组[站点规则](third_party/immersive-translate/README.md)默认启用。 默认 Google 英译中先看词语的搭配和上下文。划词时可选「翻译服务 → 划词参考原句」。只有启用后才会随选区发送周围句子片段。
 
 **[X／推特阅读](docs/USERSCRIPT.md#x推特)**　 作者名、账号栏、时间和互动数据保持原样。回复、引用帖各自翻译。「仅译文」优先在原位替换文字，沿用原帖的字号、行高、换行和链接。手机上照常轻触右侧悬浮球即可。
 
@@ -37,14 +39,14 @@
 
 ### Chrome、Edge 等 Chromium 浏览器
 
-1. 取用 `open-translate-0.5.0-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
+1. 取用 `open-translate-0.6.0-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，打开「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的目录。从源码构建时选择 `dist/chromium`。
 4. 固定扩展，刷新一个普通网页。点击「翻译此页」或按 `Alt+A`，再次触发即可还原。可用 [示例短文](tests/fixtures/article.html) 检查阅读效果。
 
 ### Firefox
 
-解压 `open-translate-0.5.0-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
+解压 `open-translate-0.6.0-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
 
 声明的最低版本为 Chromium 128 和 Firefox 142。扩展商店、浏览器内部页面和受保护的 PDF 查看器会限制注入。本地网页需要另行开启文件网址访问权限，工作台选择本地文件无需此权限。
 
@@ -55,17 +57,18 @@
 
 <img align="right" src="docs/screenshots/popup.png" alt="扩展弹窗" width="300">
 
-| 入口               | 用法                                                                     |
-| ------------------ | ------------------------------------------------------------------------ |
-| `Alt+A`            | 翻译当前网页或还原，默认优先识别正文                                     |
-| `Alt+W`            | 翻译整页。X 上仍会跳过作者栏、导航和计数                                 |
-| `Alt+S`            | 在油猴版打开或收起翻译面板                                               |
-| `Alt+Q`            | 翻译选中文字，也可点划词按钮                                             |
-| `Alt+I`            | 预览当前输入框的译文，确认后替换                                         |
-| `Alt` + 悬停       | 「阅读与交互」中开启后可翻译单段或临时查看原文，可改为 `Shift` 或 `Ctrl` |
-| 连按三次空格       | 输入翻译预览，需先开启，默认译为英语                                     |
-| 「当前页双语字幕」 | 先打开播放器原字幕，再启用翻译                                           |
-| 扩展版「截图」     | 框选可见区域，进入本地 OCR 工作台                                        |
+| 入口                | 用法                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `Alt+A`             | 翻译当前网页或还原，默认优先识别正文                                                 |
+| `Alt+W`             | 翻译整页。X 上仍会跳过作者栏、导航和计数                                             |
+| `Alt+S`             | 在油猴版打开或收起翻译面板                                                           |
+| `Alt+Q`             | 翻译选中文字，也可点划词按钮                                                         |
+| `Alt+I`             | 预览当前输入框的译文，确认后替换                                                     |
+| `Alt` + 悬停        | 「阅读与交互」中开启后可翻译单段或临时查看原文，可改为 `Shift` 或 `Ctrl`             |
+| 连按三次空格        | 输入翻译预览，需先开启，默认译为英语                                                 |
+| 「声音翻译 · 英语」 | 只有英语声音时，选中正在播放的媒体并确认「开始听译」。仅支持可读取音轨的浏览器和网页 |
+| 「当前页双语字幕」  | 先打开播放器原字幕，再启用翻译                                                       |
+| 扩展版「截图」      | 框选可见区域，进入本地 OCR 工作台                                                    |
 
 在浏览器的扩展快捷键页面可以改键，为字幕和截图操作分配快捷键。按 `Esc` 关闭划词卡片或取消框选。
 
@@ -108,4 +111,4 @@ npm run package
 
 `dist/chromium` 与 `dist/firefox` 可以直接测试。单独构建油猴脚本时运行 `npm run build:userscript`，输出为 `userscript/open-translate.user.js`。`npm run package` 把两个扩展安装包、独立油猴脚本及其备用 ZIP 和 `SHA256SUMS` 写入 `artifacts/`。开发扩展时可执行 `npm run dev` 监听代码变更，重新加载扩展后再刷新网页。
 
-开译自有代码按 MIT 许可提供。仓库保留沉浸式翻译 0.0.41 的[完整开源快照及授权说明](third_party/immersive-translate/README.md)。安装包使用修改后的 MPL-2.0 站点规则，不运行旧版脚本。现行商业客户端及服务端不包含在内。尚未发布到扩展商店，验证范围见[能力对照表](docs/FEATURES.md)。
+开译自有代码按 MIT 许可提供。[语音识别](third_party/vosk/README.md)使用 Apache-2.0 授权的 Vosk。[名称索引](third_party/brands/README.md)使用 CC0 与 MIT 数据。仓库保留沉浸式翻译 0.0.41 的[完整开源快照及授权说明](third_party/immersive-translate/README.md)。安装包使用修改后的 MPL-2.0 站点规则，不运行旧版脚本。现行商业客户端及服务端不包含在内。尚未发布到扩展商店，验证范围见[能力对照表](docs/FEATURES.md)。

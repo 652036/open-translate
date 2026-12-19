@@ -3,9 +3,11 @@
  * extension. A disposable Chrome for Testing profile installs our built file via
  * the manager's confirmation page. The default test sends synthetic fixtures to Google.
  * Pass --offline-x for a local X layout and intercepted translation requests.
+ * With --offline-x, --speech-pack PATH tests recognition on a synthetic audio file.
  */
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { accessible } from './e2e/accessible.mjs'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -74,7 +76,7 @@ try {
   const permit = manage.getByRole('switch', { name: /Allow User Scripts|允许用户脚本/ })
   if (!(await permit.isChecked())) await permit.click()
   // A policy change reloads the extension's background worker.
-  await delay(1200)
+  await delay(2000)
   assert.equal(await permit.isChecked(), true)
   const page = await ctx.newPage()
   await page.goto(url + '/install')
@@ -82,7 +84,7 @@ try {
   // The installation UI can navigate an existing tab instead of opening one.
   const findConfirm = () =>
     ctx.pages().find((p) => p.url().startsWith('chrome-extension://' + id + '/ask.html'))
-  for (let i = 0; i < 125 && !findConfirm(); i++) await delay(100)
+  for (let i = 0; i < 240 && !findConfirm(); i++) await delay(100)
   const confirm = findConfirm()
   assert.ok(confirm, 'Tampermonkey did not open the install confirmation.')
   const closed = confirm.waitForEvent('close')
@@ -91,8 +93,12 @@ try {
     .first()
     .click()
   await closed
-  if (offline) await checkTimeline()
-  else await checkReader(url)
+  if (offline) {
+    await checkTimeline()
+    await checkProfile()
+    const index = process.argv.indexOf('--speech-pack')
+    if (index !== -1) await checkAudio(process.argv[index + 1])
+  } else await checkReader(url)
 } finally {
   await ctx.close()
   server.close()
@@ -305,5 +311,124 @@ async function checkTimeline() {
   console.log(
     'Both modes and touch restore passed for the installed userscript with local X and translation fixtures. Reply metrics:',
     initial,
+  )
+}
+
+async function checkProfile() {
+  const page = await ctx.newPage()
+  await page.setViewportSize({ width: 390, height: 850 })
+  const body = await readFile('tests/fixtures/twitter-profile.html', 'utf8')
+  const calls = []
+  await ctx.route('https://translate.googleapis.com/**', (route) => {
+    calls.push(route.request().url())
+    return route.abort()
+  })
+  await page.route('https://x.com/field_notes', (route) =>
+    route.fulfill({
+      body,
+      contentType: 'text/html; charset=utf-8',
+      headers: {
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'",
+      },
+    }),
+  )
+  await page.goto('https://x.com/field_notes')
+  await page.locator('[data-open-translate=userscript]').waitFor({ state: 'attached' })
+  const main = page.locator('main')
+  const original = await main.innerHTML()
+  await page.mouse.click(368, 366)
+  await page.getByText('Perplexity 比 OpenAI 先上市，哈哈。', { exact: true }).waitFor()
+  await page.getByText('- 抵制 Anthropic。', { exact: true }).waitFor()
+  await page.getByText('2024年8月加入', { exact: true }).waitFor()
+  assert.equal(await page.locator('#follow').innerText(), '关注')
+  assert.equal(await page.locator('[data-testid=UserName]').innerText(), 'Field Notes\n@field_notes')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await page.mouse.move(1, 1)
+  await page.screenshot({ path: 'test-results/manager-profile.png', fullPage: true })
+  await page.mouse.click(368, 366)
+  await page.locator('#follow').filter({ hasText: 'Follow' }).waitFor()
+  assert.equal(await main.innerHTML(), original)
+  // Simulate a local React state update without reaching an account or the X API.
+  const follow = page.locator('#follow')
+  await follow.evaluate((button) => {
+    button.addEventListener('click', () => {
+      button.querySelector('span').firstChild.data = 'Following'
+    })
+  })
+  await page.mouse.click(368, 366)
+  await follow.filter({ hasText: /^关注$/ }).waitFor()
+  await follow.click()
+  await follow.filter({ hasText: /^已关注$/ }).waitFor()
+  await page.mouse.click(368, 366)
+  await follow.filter({ hasText: /^Following$/ }).waitFor()
+  assert.deepEqual(calls, [])
+  await page.close()
+  console.log(
+    'Installed script translated profile labels and two headlines offline, then restored all markup.',
+  )
+}
+
+async function checkAudio(path) {
+  const { audioHTML, prepareAudio, modelURL, translated } = await import('./speech-media.mjs')
+  const page = await ctx.newPage()
+  const model = await readFile(path)
+  await page.setViewportSize({ width: 390, height: 850 })
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') console.log('Browser', msg.text().slice(0, 200))
+  })
+  const calls = []
+  let loads = 0
+  await ctx.route('https://translate.googleapis.com/**', (route) => {
+    const text = new URL(route.request().url()).searchParams.get('q')
+    calls.push(text)
+    return route.fulfill({
+      json: [[[text.includes('twenty minutes') ? translated : '正在识别', text]]],
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+  await ctx.route(modelURL, (route) => {
+    loads++
+    assert.equal(route.request().method(), 'GET')
+    return route.fulfill({
+      body: model,
+      contentType: 'application/gzip',
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+  await page.route('https://x.com/north/status/34', (route) =>
+    route.fulfill({
+      body: audioHTML,
+      contentType: 'text/html; charset=utf-8',
+      headers: {
+        'Content-Security-Policy':
+          "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src blob:; worker-src blob:; connect-src https://ccoreilly.github.io; style-src 'unsafe-inline'; base-uri 'none'",
+      },
+    }),
+  )
+  await page.goto('https://x.com/north/status/34')
+  await page.locator('[data-open-translate=userscript]').waitFor({ state: 'attached' })
+  await prepareAudio(page)
+  const ui = await accessible(page)
+  await page.mouse.click(368, 366, { button: 'right' })
+  await ui.click('switch', /声音翻译/)
+  await ui.waitFor('StaticText', /41 MB/)
+  assert.equal(loads, 0)
+  await ui.click('button', /开始听译/)
+  const host = page.locator('[data-open-translate=voice][data-state=listening]')
+  await host.waitFor({ state: 'attached', timeout: 35000 })
+  assert.equal(loads, 1)
+  assert.deepEqual(calls, [])
+  await page.locator('audio').evaluate((a) => a.play())
+  await ui.waitFor('StaticText', /二十分钟/, 15000)
+  assert.ok(
+    calls.some((text) => /every morning.*twenty minutes/.test(text)),
+    JSON.stringify(calls),
+  )
+  await page.screenshot({ path: 'test-results/manager-speech.png' })
+  await ui.click('button', /停止声音翻译/)
+  await page.locator('[data-open-translate=voice]').waitFor({ state: 'detached' })
+  await page.close()
+  console.log(
+    'Installed userscript ran local speech recognition, displayed the test translation and stopped.',
   )
 }

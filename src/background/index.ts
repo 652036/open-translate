@@ -132,10 +132,29 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
   const { type, data } = message
   if (
     !trusted &&
-    !['config', 'approve', 'translate', 'cancel', 'open', 'add', 'capture', 'sendImage'].includes(type)
+    ![
+      'config',
+      'approve',
+      'translate',
+      'cancel',
+      'open',
+      'add',
+      'capture',
+      'sendImage',
+      'speechWorker',
+    ].includes(type)
   )
     throw new Error('invalid')
   switch (type) {
+    case 'speechWorker': {
+      // Return one packaged resource to our top-frame script. No caller URL
+      // or external script source is accepted and no public resource is exposed.
+      if (!sender.tab || sender.frameId !== 0 || !publicConfig(await readState()).approved)
+        throw new Error('invalid')
+      const response = await fetch(chrome.runtime.getURL('speech-worker.js'))
+      if (!response.ok) throw new Error('unavailable')
+      return response.text()
+    }
     case 'config': {
       const config = publicConfig(await readState())
       if (!trusted) {

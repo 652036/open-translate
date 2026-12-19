@@ -43,7 +43,9 @@ for (const browser of ['chromium', 'firefox']) {
   assert.equal(manifest.version, version)
   assert.equal(manifest.manifest_version, 3)
   assert.equal(!!manifest.browser_specific_settings, browser === 'firefox')
+  assert.ok(contents['content.js'].length < 650000, 'The optional speech engine must load on demand')
   for (const path of [
+    'speech-worker.js',
     'LICENSE',
     'THIRD_PARTY_NOTICES.txt',
     'app.html',

@@ -14,6 +14,7 @@ export type PageState = {
   done: number
   failed: number
   captions: boolean
+  voice?: boolean
   lastError?: string
   blocked: boolean
   scope: Settings['scope']
@@ -28,6 +29,7 @@ export type Action =
   | 'selection'
   | 'input'
   | 'captions'
+  | 'voice'
   | 'status'
   | 'settings'
   | 'retry'
@@ -49,6 +51,7 @@ export type Batch = Connection & {
 }
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
 export interface Protocol {
+  speechWorker: [undefined, string]
   config: [undefined, Config]
   save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
   approve: [Connection, boolean]

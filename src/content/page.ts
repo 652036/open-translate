@@ -5,6 +5,7 @@ import { compact, hasWords } from '../shared/text'
 import { Reader } from './reader'
 import { Overlay } from './overlay'
 import { Captions } from './captions'
+import { Voice, selectedMedia } from './voice'
 import { captureDraft } from './input'
 import { blockAt, own, segments, snapshot, validSelector } from './segments'
 import { needsSense, selectionWindow, sourceSentence } from '../shared/senses'
@@ -90,6 +91,7 @@ function selection({ settings: s, rule }: ReturnType<typeof effective>) {
 export type PageAction = (name: Action, refresh?: boolean) => Promise<PageState>
 export interface PageHooks {
   externalControl?: boolean
+  floatingRect?: () => DOMRect | undefined
   confirm?: (accept: () => void) => void
   changed?: (state: PageState) => void
 }
@@ -117,13 +119,16 @@ export async function mountPage(hooks: PageHooks = {}) {
         hooks.changed?.(state())
       }, 150)
   })
-  const captions = new Captions(active.settings, (err) => overlay.error(err))
+  const floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect())
+  const captions = new Captions(active.settings, (err) => overlay.error(err), floatingRect)
+  let voice: Voice | undefined
   const t = (zh: string, en: string) => choose(active.settings, zh, en)
   function state(): PageState {
     return {
       ...reader.stats,
       host: location.hostname,
       captions: captions.enabled,
+      voice: voice ? true : document.querySelector('video,audio') ? false : undefined,
       blocked: active.blocked,
       detected: normalizeLang(document.documentElement.lang),
     }
@@ -140,6 +145,45 @@ export async function mountPage(hooks: PageHooks = {}) {
       },
     )
     hooks.changed?.(state())
+  }
+  function stopVoice(error?: string) {
+    voice?.stop()
+    voice = undefined
+    if (error) overlay.error(error)
+    hooks.changed?.(state())
+  }
+  function listen() {
+    const { settings: s, rule } = active
+    if (s.source !== 'auto' && s.source !== 'en') return overlay.error('speechLanguage')
+    const media = selectedMedia(rule)
+    if (!media) return overlay.error('speechMedia')
+    if (
+      !isSecureContext ||
+      (!media.captureStream && !media.mozCaptureStream) ||
+      !window.AudioContext ||
+      !window.Worker ||
+      !window.DecompressionStream
+    )
+      return overlay.error('speechUnavailable')
+    const src = media.currentSrc
+    overlay.voicePrompt(() => {
+      if (
+        active.blocked ||
+        !active.approved ||
+        active.settings.connectionId !== s.connectionId ||
+        active.settings.provider !== s.provider ||
+        active.settings.target !== s.target ||
+        active.settings.source !== s.source ||
+        selectedMedia(active.rule) !== media ||
+        media.currentSrc !== src
+      )
+        return overlay.error('changed')
+      captions.toggle(false)
+      voice?.stop()
+      voice = new Voice(media, active.settings, active.rule, stopVoice, floatingRect)
+      void voice.start()
+      update()
+    })
   }
   function apply(next: ReturnType<typeof effective>, initial = false) {
     endHover()
@@ -160,6 +204,16 @@ export async function mountPage(hooks: PageHooks = {}) {
       before.settings.accent !== s.accent ||
       before.settings.mode !== s.mode
     const resume = reader.running && rescan && !changed
+    if (
+      voice &&
+      (next.blocked ||
+        !next.approved ||
+        changed ||
+        rescan ||
+        before.settings.mode !== s.mode ||
+        before.settings.subtitles !== s.subtitles)
+    )
+      stopVoice()
     if (next.blocked || !next.approved || changed || rescan) {
       reader.stop()
       if (next.blocked || changed || !next.approved) captions.toggle(false)
@@ -218,6 +272,10 @@ export async function mountPage(hooks: PageHooks = {}) {
   async function action(name: Action, refresh = false) {
     if (refresh || name === 'settings') apply(effective(await rpc('config')))
     if (name === 'settings' || name === 'status') return state()
+    if (name === 'voice' && voice) {
+      stopVoice()
+      return state()
+    }
     if (name === 'screenshot') {
       overlay.screenshot()
       return state()
@@ -240,7 +298,9 @@ export async function mountPage(hooks: PageHooks = {}) {
       return state()
     }
     authorized(() => {
-      if (name === 'captions') {
+      if (name === 'voice') listen()
+      else if (name === 'captions') {
+        if (voice) stopVoice()
         captions.toggle(!captions.enabled)
         overlay.info(
           captions.enabled

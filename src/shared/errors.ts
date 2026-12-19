@@ -1,4 +1,28 @@
 const labels: Record<string, [string, string]> = {
+  speechMedia: [
+    '请只播放一个可见的视频或音频，再开启声音翻译。',
+    'Play one visible audio or video element, then try again.',
+  ],
+  speechTrack: [
+    '无法读取此音轨。请检查原视频声音、跨域限制或改用播放器字幕。',
+    'Audio unavailable. Check the audio track or site restrictions, or try player captions.',
+  ],
+  speechUnavailable: [
+    '当前浏览器或页面不支持本机听译，请尝试双语字幕。',
+    'On-device audio translation is unavailable here. Try bilingual captions.',
+  ],
+  speechModel: [
+    '英语识别包下载或校验失败，请检查网络并重试。',
+    'Could not download or verify the English model. Check the connection and retry.',
+  ],
+  speechSlow: [
+    '设备暂时跟不上音频，已停止听译。请降低播放速度再试。',
+    'Recognition fell behind and stopped. Try a slower playback speed.',
+  ],
+  speechLanguage: [
+    '本机听译目前仅识别英语，请选择英语或自动检测。',
+    'Audio input currently supports English. Select English or Detect language.',
+  ],
   key: ['请先到「翻译服务」填写 API 密钥。', 'Add an API key in Translation services.'],
   endpoint: [
     '请填写不含账号、查询参数和片段的 HTTPS 地址，或使用本机服务。',

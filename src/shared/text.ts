@@ -1,4 +1,5 @@
 import type { Lang, Source } from './languages'
+import { companyHeadline, technicalMeanings } from './brands'
 import {
   changeTitle,
   chineseSpacing,
@@ -170,6 +171,8 @@ export function maskTerms(
   const lookup = (key: string) => values.get(key) ?? key
   const fixed = new Set(existing)
   if (options) {
+    if (options.google && chinese && (options.source === 'auto' || options.source === 'en'))
+      masked = technicalMeanings(masked, token, target === 'zh-TW')
     if (options.google && needsSense(masked, options.source, target))
       masked = resolveSenses(masked, token, target, options.senses, names)
     masked = protectNames(masked, token, options.source, target, names)
@@ -309,6 +312,15 @@ export async function translateText(
 ) {
   const protection = maskTerms(text, glossary, target, options)
   const { masked, restore, parts } = protection
+  if (
+    options?.google &&
+    (options.source === 'auto' || options.source === 'en') &&
+    (target === 'zh-CN' || target === 'zh-TW') &&
+    masked.includes('⟦')
+  ) {
+    const headline = companyHeadline(masked, (key) => stripMarkers(restore(key)))
+    if (headline) return restore(headline)
+  }
   if (options?.webLabels && masked === text && text.length <= 128) {
     const label = text.match(/^((?:⟦\d+⟧)*)([^⟦⟧]+)((?:⟦\d+⟧)*)$/u)
     const local = label && translateLabel(label[2], options.source, target)

@@ -11,6 +11,7 @@ import {
   ChevronRight,
   RotateCcw,
   Subtitles,
+  AudioLines,
   Server,
   BookOpen,
   ArrowUpRight,
@@ -98,6 +99,7 @@ function Popup() {
       }
       const result = await pageMessage(tab.id, action, true)
       setState(result)
+      if (action === 'voice' && !state?.voice) window.close()
       if (action === 'screenshot') window.close()
     } catch (e) {
       setError(explain(e, s.locale))
@@ -265,6 +267,18 @@ function Popup() {
             onChange={() => run('captions')}
           />
         </div>
+        {state?.voice !== undefined && (
+          <div class="pref">
+            <AudioLines size={17} />
+            <span>{t('声音翻译 · 英语', 'Audio translation · EN')}</span>
+            <Toggle
+              label={t('声音翻译', 'Audio translation')}
+              checked={state.voice}
+              disabled={blocked || busy}
+              onChange={() => run('voice')}
+            />
+          </div>
+        )}
       </div>
       <nav>
         {methods.map(({ icon: Icon, label, go, disabled }) => (

@@ -19,6 +19,7 @@ import {
 } from './segments'
 import { renderSegment, type Rendered } from './render'
 import { twitter, tweetBodies, replySubject } from './twitter'
+import { ProfileLabels } from './twitter-profile'
 import { modelAliases } from '../shared/quality'
 import { independentPosts } from './sites'
 import { needsSense } from '../shared/senses'
@@ -42,6 +43,7 @@ export class Reader {
   private paused = false
   private include = ''
   private path = ''
+  private profile = twitter ? new ProfileLabels() : undefined
   private roots = new Set<ShadowRoot>()
   private changes = new Set<HTMLElement>()
   private added = new Set<HTMLElement>()
@@ -93,6 +95,7 @@ export class Reader {
       return
     }
     this.running = true
+    this.profile?.sync(this.s, this.rule)
     this.observe()
     this.collect(document.body)
     if (!this.tasks.size && !twitter && !independentPosts) this.feedback('noText')
@@ -432,7 +435,10 @@ export class Reader {
       for (const parent of this.changes) this.untrack(parent)
       this.observer.takeRecords()
     }
-    if (!this.timer && (this.changes.size || this.added.size))
+    if (
+      !this.timer &&
+      (this.changes.size || this.added.size || (this.running && this.profile?.relevant))
+    )
       this.timer = window.setTimeout(() => this.flush(), 120)
   }
   private flush() {
@@ -442,6 +448,7 @@ export class Reader {
     this.changes = new Set()
     this.added = new Set()
     this.mutate(() => {
+      if (this.running) this.profile?.sync(this.s, this.rule)
       // Avoid quadratic work when a feed appends a large batch of new nodes.
       const insideAdded = (parent: HTMLElement) => {
         for (
@@ -477,6 +484,7 @@ export class Reader {
     this.roots.clear()
     this.observer.disconnect()
     this.viewport.disconnect()
+    this.profile?.restore()
     clearTimeout(this.timer)
     this.timer = 0
     this.changes.clear()

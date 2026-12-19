@@ -71,6 +71,9 @@ export class Overlay {
   readonly host = element('div')
   private wrap = element('div', 'wrap')
   private float?: HTMLButtonElement
+  floatingRect() {
+    return this.float?.getBoundingClientRect()
+  }
   private panel?: HTMLElement
   private quick?: HTMLElement
   private originalTip?: HTMLElement
@@ -174,6 +177,38 @@ export class Overlay {
     this.wrap.append(panel)
     this.panel = panel
     return panel
+  }
+  voicePrompt(accept: () => void) {
+    const panel = this.card(this.t('英语声音翻译', 'Translate English audio'))
+    const provider = engine(this.s.provider).name
+    const destination =
+      this.s.target === 'en' || this.s.provider === 'native'
+        ? this.t('文字仅在本机处理。', 'Text stays on this device.')
+        : this.t('识别出的文字会发送给 ' + provider + '。', 'Recognised text goes to ' + provider + '.')
+    panel.append(
+      element(
+        'p',
+        'source',
+        this.t(
+          '只读取当前播放器的英语音轨，在本机转写，不使用麦克风。首次在本站使用需下载约 41 MB 的 Vosk 英语包。',
+          'Transcribe this player’s English audio locally, without a microphone. First use on this site downloads a 41 MB Vosk model. ',
+        ) + destination,
+      ),
+    )
+    const controls = element('div', 'buttons')
+    controls.append(
+      button(
+        this.t('开始听译', 'Start listening'),
+        () => {
+          this.dismiss()
+          accept()
+        },
+        'primary',
+      ),
+      button(this.t('取消', 'Cancel'), () => this.dismiss()),
+    )
+    panel.append(controls)
+    position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0))
   }
   consent(accept: () => void) {
     const panel = this.card('Open Translate')

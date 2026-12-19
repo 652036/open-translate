@@ -228,6 +228,7 @@ export class Controller {
   async mount() {
     const action = await mountPage({
       externalControl: true,
+      floatingRect: () => this.root.querySelector('[data-ot-ball]')?.getBoundingClientRect(),
       confirm: (accept) => {
         this.prompt = accept
         this.open('allow')
