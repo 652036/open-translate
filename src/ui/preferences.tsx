@@ -43,6 +43,16 @@ export function Option({
     </div>
   )
 }
+function styleOptions(t: (zh: string, en: string) => string): [Settings['style'], string][] {
+  return [
+    ['line', t('侧边线', 'Line')],
+    ['tint', t('浅底色', 'Tint')],
+    ['plain', t('无样式', 'Plain')],
+    ['underline', t('下划线', 'Underline')],
+    ['blur', t('模糊', 'Blur')],
+  ]
+}
+
 export function SettingsPage() {
   const { s, t, error, save } = useSession()
   const set = (patch: Partial<Settings>) => save(patch).catch(error)
@@ -93,13 +103,7 @@ export function SettingsPage() {
       ),
     ],
   ] as const
-  const styles: [Settings['style'], string][] = [
-    ['line', t('侧边线', 'Line')],
-    ['tint', t('浅底色', 'Tint')],
-    ['plain', t('无样式', 'Plain')],
-    ['underline', t('下划线', 'Underline')],
-    ['blur', t('模糊', 'Blur')],
-  ]
+  const styles = styleOptions(t)
   return (
     <>
       <div class="page-heading">
@@ -283,7 +287,8 @@ export function Sites() {
       return
     }
     try {
-      for (const selector of [form.include, form.exclude]) if (selector) document.querySelector(selector)
+      for (const selector of [form.include, form.exclude, form.captionSelector])
+        if (selector) document.querySelector(selector)
     } catch {
       toast(t('CSS 选择器无效', 'Invalid CSS selector'), true)
       return
@@ -368,6 +373,42 @@ export function Sites() {
             />
           </label>
         </div>
+        <div class="form-grid">
+          <label class="field">
+            {t('本站译文样式', 'Site translation style')}
+            <select
+              class="control"
+              value={form.style ?? ''}
+              onChange={(e) =>
+                set({ ...form, style: (e.currentTarget.value as Rule['style']) || undefined })
+              }
+            >
+              <option value="">{t('跟随全局设置', 'Use global settings')}</option>
+              {styleOptions(t).map(([style, label]) => (
+                <option key={style} value={style}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label class="field">
+            {t('字幕区域（可选）', 'Caption selector (optional)')}
+            <input
+              value={form.captionSelector ?? ''}
+              placeholder=".player .active-cue"
+              maxLength={256}
+              onInput={(e) => set({ ...form, captionSelector: e.currentTarget.value })}
+            />
+          </label>
+        </div>
+        {form.captionSelector && (
+          <small>
+            {t(
+              '双语字幕开启时，此选择器匹配的可见文字会交给翻译服务。请只选中当前字幕。',
+              'While captions are on, matching visible text goes to the provider. Limit this to the active cue.',
+            )}
+          </small>
+        )}
         <div class="foot-row">
           <small>
             {form.action === 'auto'
@@ -426,6 +467,8 @@ export function Sites() {
                 <small>
                   {actions.find(([k]) => k === r.action)?.[1]}
                   {r.target ? ' · ' + languageName(r.target, s.locale) : ''}
+                  {r.style ? ' · ' + styleOptions(t).find(([v]) => v === r.style)?.[1] : ''}
+                  {r.captionSelector ? ' · ' + t('字幕', 'Captions') : ''}
                 </small>
               </div>
               <div class="actions">

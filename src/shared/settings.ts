@@ -1,11 +1,14 @@
 import { type Lang, type Source, langCodes } from './languages'
 import { type EngineId, type Profile, engineIds, engine, validEndpoint, supportsPrompt } from './catalog'
 
+export const translationStyles = ['line', 'tint', 'plain', 'underline', 'blur'] as const
 export type Rule = {
   domain: string
   action: 'manual' | 'auto' | 'never'
   include?: string
   exclude?: string
+  captionSelector?: string
+  style?: (typeof translationStyles)[number]
   target?: Lang
 }
 export type Term = { from: string; to: string; target?: Lang }
@@ -27,7 +30,7 @@ export type Settings = {
   writing: Lang
   mode: 'dual' | 'only'
   scope: 'article' | 'full'
-  style: 'line' | 'tint' | 'plain' | 'underline' | 'blur'
+  style: (typeof translationStyles)[number]
   scale: number
   accent: string
   theme: 'system' | 'light' | 'dark'
@@ -124,7 +127,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   result.writing = pick(langCodes, value.writing, result.writing)
   result.mode = pick(['dual', 'only'], value.mode, result.mode)
   result.scope = pick(['article', 'full'], value.scope, result.scope)
-  result.style = pick(['line', 'tint', 'plain', 'underline', 'blur'], value.style, result.style)
+  result.style = pick(translationStyles, value.style, result.style)
   result.theme = pick(['system', 'light', 'dark'], value.theme, result.theme)
   result.locale = pick(['zh', 'en'], value.locale, result.locale)
   result.tone = pick(['natural', 'academic', 'concise', 'literal'], value.tone, result.tone)
@@ -169,6 +172,8 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
         action: pick(['auto', 'never', 'manual'], raw.action, 'manual'),
         include: clean(raw.include, 512),
         exclude: clean(raw.exclude, 512),
+        captionSelector: clean(raw.captionSelector, 256) || undefined,
+        style: translationStyles.find((v) => v === raw.style),
         target: langCodes.includes(raw.target as Lang) ? (raw.target as Lang) : undefined,
       })
     }
@@ -201,7 +206,12 @@ export function importPreferences(input: unknown, current: Settings): Settings {
     profiles: current.profiles,
     provider: current.provider,
   })
-  s.rules = s.rules.map((r) => (r.action === 'auto' ? { ...r, action: 'manual' } : r))
+  s.rules = s.rules.map((r) => ({
+    ...r,
+    action: r.action === 'auto' ? 'manual' : r.action,
+    // A remote settings file cannot convert page text into an automatic caption feed.
+    captionSelector: current.subtitles ? undefined : r.captionSelector,
+  }))
   s.hover = current.hover
   s.tripleSpace = current.tripleSpace
   s.subtitles = current.subtitles

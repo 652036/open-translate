@@ -27,6 +27,10 @@ const labels: Record<string, [string, string]> = {
   length: ['文本过长，请分段翻译。', 'Text is too long. Split it into shorter passages.'],
   cancelled: ['已停止翻译。', 'Translation stopped.'],
   blocked: ['此站已停用翻译，请先修改站点规则。', 'Translation is disabled by a site rule.'],
+  capture: [
+    '未能截取当前标签页。请点浏览器工具栏中的扩展图标重新框选，或直接粘贴截图到文件工作台。',
+    'Could not capture this tab. Reopen the toolbar popup or paste a screenshot into Files.',
+  ],
   unavailable: [
     '此页无法注入扩展。请打开普通网页或刷新后重试。',
     'Open a normal web page or reload this tab to use the extension.',

@@ -273,3 +273,65 @@ test('revoking translation access stops pending work and rejects a stale tab and
   await eventually(async () => (await page.locator(tr).count()) === 12)
   assert.equal(calls.length, 15)
 })
+test('native HTML5 subtitle tracks translate only showing cues and clear on track disable', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save()
+  const { page, command } = await site('<video id="video" muted width="720" height="400"></video>')
+  await page.evaluate(async () => {
+    const video = document.querySelector('video')
+    const canvas = document.createElement('canvas')
+    canvas.width = 720
+    canvas.height = 400
+    const ctx = canvas.getContext('2d')
+    video.srcObject = canvas.captureStream(3)
+    ctx.fillStyle = 'black'
+    ctx.fillRect(0, 0, 720, 400)
+    const track = video.addTextTrack('subtitles', 'English', 'en')
+    track.mode = 'hidden'
+    track.addCue(new VTTCue(0, 60, '<i>Live caption</i>'))
+    await video.play()
+  })
+  await command('captions')
+  await delay(400)
+  assert.equal(calls.length, 0)
+  await page.locator('video').evaluate((el) => {
+    el.textTracks[0].mode = 'showing'
+  })
+  const overlay = page.locator('[data-open-translate=captions] div')
+  await overlay.filter({ hasText: 'Live caption' }).waitFor()
+  assert.deepEqual(
+    calls.map((c) => c.text),
+    ['Live caption'],
+  )
+  await page.locator('video').evaluate((el) => {
+    el.textTracks[0].mode = 'disabled'
+  })
+  await overlay.waitFor({ state: 'detached' })
+  await command('captions')
+})
+test('site-specific reading style and custom caption rules respect excluded regions and invisible text', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({
+    style: 'line',
+    rules: [
+      {
+        domain: 'reading.example',
+        action: 'manual',
+        style: 'tint',
+        captionSelector: '.cue',
+        exclude: '.secret',
+      },
+    ],
+  })
+  const { page, command } = await site(`<article><p>Public article</p></article>
+ <div class="cue">Custom cue<span style="opacity:0">Only for testing</span><span class="secret">private</span></div>
+ <div class="cue" style="display:none">Invisible</div><div class="ytp-caption-segment">Player default</div>`)
+  await command('start')
+  await page.locator('p ' + tr + ' .tint').waitFor()
+  await command('captions')
+  await page.locator('[data-open-translate=captions] div').filter({ hasText: 'Custom cue' }).waitFor()
+  assert.deepEqual(
+    calls.map((c) => c.text),
+    ['Public article', 'Custom cue'],
+  )
+})

@@ -1,3 +1,4 @@
+import { setup } from './harness.mjs'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { unzipSync, strFromU8 } from 'fflate'
@@ -157,5 +158,46 @@ test('timed captions can be corrected locally without losing tags or sending ano
     result.buffer.toString(),
     'WEBVTT\n\nfirst\n00:01.500 --> 00:03.250 line:90%\n<i>Great</i> news!\n<i>好</i>消息！\n',
   )
+  assert.equal(calls.length, 0)
+})
+test('popup capture uses the selected rectangle and one-time local OCR handoff', async (t) => {
+  const { site, popup, ctx, base, calls, worker } = await setup(t)
+  const { page } = await site('<div>Test capture</div>')
+  await page.setViewportSize({ width: 1140, height: 300 })
+  // An automatically opened popup has no activeTab grant. Stub the OS screenshot only.
+  await worker.evaluate(
+    (data) => {
+      chrome.tabs.captureVisibleTab = async () => data
+    },
+    'data:image/png;base64,' + pngFile().toString('base64'),
+  )
+  const click = await popup()
+  await click('nav button:nth-child(3)', true)
+  await page.bringToFront()
+  await page.waitForFunction(
+    () => document.elementFromPoint(60, 60)?.getAttribute('data-open-translate') === 'controls',
+  )
+  await page.mouse.move(25, 38)
+  await page.mouse.down()
+  await page.mouse.move(810, 255, { steps: 8 })
+  const [result] = await Promise.all([ctx.waitForEvent('page', { timeout: 6000 }), page.mouse.up()])
+  await result.waitForURL((url) => url.href.startsWith(base + 'app.html#documents'), { timeout: 7000 })
+  await result.locator('.extracted').waitFor({ timeout: 18000 })
+  assert.match(await result.locator('.extracted').innerText(), /Hello World/i)
+  assert.equal(calls.length, 0)
+  const dimensions = await result
+    .locator('.preview img')
+    .evaluate((img) => [img.naturalWidth, img.naturalHeight])
+  assert.ok(Math.abs(dimensions[0] / dimensions[1] - 785 / 217) < 0.03)
+  assert.deepEqual(
+    await worker.evaluate(async () =>
+      Object.keys(await chrome.storage.session.get(null)).filter((k) => k.startsWith('file:')),
+    ),
+    [],
+  )
+  await result.locator('.ocr-panel summary').click()
+  await result.locator('.ocr-panel button').click()
+  await result.locator('.extracted').waitFor({ timeout: 18000 })
+  assert.match(await result.locator('.extracted').innerText(), /Hello World/i)
   assert.equal(calls.length, 0)
 })

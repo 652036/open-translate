@@ -17,7 +17,11 @@ import { own } from './segments'
 
 function effective(config: Config) {
   const rule = matchingRule(config.settings.rules, location.hostname)
-  const settings = { ...config.settings, target: rule?.target ?? config.settings.target }
+  const settings = {
+    ...config.settings,
+    target: rule?.target ?? config.settings.target,
+    style: rule?.style ?? config.settings.style,
+  }
   return { settings, rule, approved: config.approved, blocked: rule?.action === 'never' }
 }
 function selection() {
@@ -92,6 +96,7 @@ async function mount() {
       overlay.dismiss()
     }
     captions.settings = s
+    captions.rule = next.rule
     reader.rule = next.rule
     reader.s = { ...s, scope: reader.running ? reader.s.scope : s.scope }
     if (next.approved && !next.blocked) {

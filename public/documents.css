@@ -227,3 +227,19 @@ progress::-webkit-progress-value {
     margin-top: 5px;
   }
 }
+
+.ocr-panel summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.ocr-panel[open] summary {
+  margin-bottom: 14px;
+}
+.ocr-panel .form-grid {
+  margin-bottom: 12px;
+}
+.warning .button-group {
+  margin-top: 10px;
+}

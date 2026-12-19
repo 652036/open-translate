@@ -252,6 +252,7 @@ export function Documents({
   async function load(source: File | Handoff) {
     reset()
     setModel(undefined)
+    fileSet(undefined)
     setStatus('parse')
     setProgress(0)
     const controller = new AbortController()
@@ -383,6 +384,59 @@ export function Documents({
       error(e)
     }
   }
+  const ocrControls = (
+    <div class="form-grid">
+      <label class="field">
+        {t('图片与扫描件的识别语言', 'OCR language')}
+        <select
+          class="control"
+          value={ocr}
+          onChange={(e) => changeOCR(e.currentTarget.value as OCRLanguage)}
+        >
+          {Object.entries(ocrLanguages).map(([key, lang]) => (
+            <option value={key} key={key}>
+              {lang}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(!model || ext === 'pdf') && (
+        <label class="field">
+          {t('PDF 文字提取', 'PDF text extraction')}
+          <select
+            class="control"
+            value={force ? 'force' : 'auto'}
+            onChange={(e) => forceOCR(e.currentTarget.value === 'force')}
+          >
+            <option value="auto">
+              {t('优先文字层，空白页使用 OCR', 'Prefer text, OCR empty pages')}
+            </option>
+            <option value="force">{t('所有页面使用 OCR', 'OCR every page')}</option>
+          </select>
+        </label>
+      )}
+    </div>
+  )
+  const retryOCR = () => {
+    if (!file || busy) return
+    if (
+      done &&
+      !confirm(
+        t(
+          '重新识别会清空当前译文和校对内容，继续吗？',
+          'Running OCR again clears translations and manual edits. Continue?',
+        ),
+      )
+    )
+      return
+    void load(file)
+  }
+  const retryButton = (
+    <button class="secondary" disabled={busy} onClick={retryOCR}>
+      <RefreshCw size={15} />
+      {t('重新识别', 'Run OCR again')}
+    </button>
+  )
   const formats = [
     [FileText, t('办公文档', 'Documents'), 'PDF · DOCX · PPTX · XLSX'],
     [BookOpen, t('电子书与文本', 'E-books & text'), 'EPUB · TXT · Markdown'],
@@ -473,35 +527,7 @@ export function Documents({
               </span>
             </button>
           )}
-          <div class="form-grid">
-            <label class="field">
-              {t('图片与扫描件的识别语言', 'OCR language')}
-              <select
-                class="control"
-                value={ocr}
-                onChange={(e) => changeOCR(e.currentTarget.value as OCRLanguage)}
-              >
-                {Object.entries(ocrLanguages).map(([key, lang]) => (
-                  <option value={key} key={key}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label class="field">
-              {t('PDF 文字提取', 'PDF text extraction')}
-              <select
-                class="control"
-                value={force ? 'force' : 'auto'}
-                onChange={(e) => forceOCR(e.currentTarget.value === 'force')}
-              >
-                <option value="auto">
-                  {t('优先文字层，空白页使用 OCR', 'Prefer text, OCR empty pages')}
-                </option>
-                <option value="force">{t('所有页面使用 OCR', 'OCR every page')}</option>
-              </select>
-            </label>
-          </div>
+          {ocrControls}
           <div class="formats">
             {formats.map(([Icon, title, hint]) => (
               <div key={hint}>
@@ -541,6 +567,14 @@ export function Documents({
       {failure && (
         <div role="alert" class="warning">
           {failure}
+          {!model && file && ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(ext) && (
+            <div class="button-group">
+              {retryButton}
+              <button class="link" onClick={close}>
+                {t('移除文件', 'Remove file')}
+              </button>
+            </div>
+          )}
         </div>
       )}
       {model && (
@@ -555,6 +589,15 @@ export function Documents({
                 <X size={18} />
               </button>
             </div>
+            {model.image && (
+              <details class="ocr-panel">
+                <summary>
+                  {t('识别设置', 'OCR settings')} · {ocrLanguages[ocr]}
+                </summary>
+                {ocrControls}
+                {retryButton}
+              </details>
+            )}
             <div class="row doc-run">
               <Pair
                 source={s.source}

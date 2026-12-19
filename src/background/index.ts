@@ -198,7 +198,14 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       if (!sender.tab?.active || sender.tab.id === undefined) throw new Error('unavailable')
       const [current] = await chrome.tabs.query({ active: true, windowId: sender.tab.windowId })
       if (current?.id !== sender.tab.id) throw new Error('unavailable')
-      return chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: 'png' })
+      try {
+        const png = await chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: 'png' })
+        const [after] = await chrome.tabs.query({ active: true, windowId: sender.tab.windowId })
+        if (after?.id !== sender.tab.id) throw new Error('capture')
+        return png
+      } catch {
+        throw new Error('capture')
+      }
     }
     case 'sendImage':
       if (

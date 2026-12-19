@@ -1,0 +1,76 @@
+# 开发与验证
+
+建议使用 Node.js 24、npm 11 和 Git。项目不需要 .env 文件、后端或真实密钥。
+
+## 本机构建
+
+```sh
+npm ci
+npm run build
+npx playwright install chromium firefox
+npm run verify
+```
+
+在 Linux CI 镜像里如缺少浏览器运行库，可使用 `npx playwright install --with-deps chromium firefox`。Chromium 自动化使用单独的 Chrome for Testing 配置。Firefox 通过 WebDriver BiDi 临时加载扩展，测试完退出并移除临时配置。可通过 `CHROMIUM_PATH`、`FIREFOX_PATH` 指定对应的测试浏览器。
+
+| 命令                    | 验证内容                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| `npm run check`         | TypeScript 严格检查，包含未使用变量和参数                                    |
+| `npm run format:check`  | 检查 Prettier 排版，`npm run format` 可修正                                  |
+| `npm test`              | 分段、占位标记、术语、语言、文档、请求协议、并发、缓存、取消、私有仓库保护   |
+| `npm run verify`        | 类型检查、单元测试、两套浏览器构建和 Chromium 端到端测试                     |
+| `npm run verify:all`    | 运行格式检查、常规验证、Firefox、可访问性、独立 Office 读回并打包            |
+| `npm run export:source` | 在主分支干净并已打包时生成源码 ZIP、Git bundle 与四个交付文件的校验值        |
+| `npm run test:firefox`  | 临时安装、内容脚本、网页悬浮入口和服务工作台的冒烟检查                       |
+| `npm run test:a11y`     | 两种语言、两种主题下，八个工作台栏目及弹窗的 axe-core 检查                   |
+| `npm run test:office`   | 生成真实 Office 文件，经过扩展导出后，用独立库重新检查样式、文字、数值和公式 |
+| `npm run screenshots`   | 用保存在 `tests/fixtures` 的示例句子和译文，在隔离浏览器中重现说明文档截图   |
+| `npm run package`       | 构建正式包，回读 ZIP 内容、清单和依赖，输出 SHA-256 文件                     |
+| `npm run test:live`     | 可选联网检查，仅将固定英文测试句发送到 Google 网页接口和 MyMemory            |
+
+`test:office` 需要能执行 `python3` 且已安装 `python-docx`、`python-pptx`、`openpyxl`。建议使用单独的 Python 虚拟环境。其他测试无需 Python。独立运行浏览器测试前先执行 `npm run build`。`EXTENSION_PATH` 可改为已解压的对应安装包目录。
+
+`test:e2e` 实际运行扩展并拦截远端翻译请求。它验证界面、后台、网页、文件和下载之间的协作。截图测试用合成图像替代操作系统截图 API 的返回值，框选、裁剪、传递和 OCR 仍运行实际代码。Firefox 测试不覆盖所有 Chromium 场景。自动可访问性检查不能代替键盘和读屏实测。
+
+## 代码结构
+
+| 位置             | 责任                                                                          |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `src/content`    | 查找阅读区域与段落，保留原始节点，渲染译文和交互浮层，处理输入、字幕和截图    |
+| `src/shared`     | 语言表、引擎目录、偏好校验、消息协议、术语保护、切块、错误说明与本机模型      |
+| `src/background` | 数据存储、授权、密钥隔离、网络请求、并发队列、去重、取消、菜单和标签页协调    |
+| `src/ui`         | Preact 弹窗和工作台。语言选择、服务配置、文件预览、术语、收藏、偏好和隐私入口 |
+| `src/documents`  | 文件格式解析与序列化，PDF 坐标和绘制、OCR 及图像导出                          |
+| `public`         | 扩展 HTML、CSS、图标、本地化消息。运行时不依赖 CDN                            |
+| `scripts`        | 生成浏览器清单、esbuild 打包、截图、平台测试和可选私有仓库初始化              |
+| `tests`          | 单元测试、浏览器回归、跨文件格式读回、Firefox 与可访问性检查                  |
+
+## 修改原则
+
+- 新服务先在 `src/shared/catalog.ts` 定义地址和能力，在 `src/background/provider.ts` 构造与解析请求。优先按需申请新主机权限。密钥仅交给匹配的认证端点。核对 `scripts/manifest.mjs`、`docs/PROVIDERS.md` 和请求测试。
+- 远端返回值一律按不可信文本处理。网页只重建允许的链接、强调和代码元素。保留取消与页面变更检查，防止还原后插入迟到译文。
+- 新文件解析器返回统一的 `DocumentModel`。保留行号或章节与导出位置之间的映射。未译段落应保留原文。新增测试检查双语、仅译文和异常输入。
+- 提交前避免带入账号、密钥、真实用户文件、个人截图、构建目录和本地环境配置。新增依赖时核对许可证与 `THIRD_PARTY_NOTICES.txt`。
+
+## 手动验收
+
+1. 从工具栏点击扩展，选择框选截图，确认浏览器实际授予 `activeTab`。切换标签页、取消框选和重新识别也应正常。
+2. 在真实新闻页面、动态信息流、带代码示例的技术文章和不同播放器中验证页面还原、链接、字幕可读性和快捷键冲突。
+3. 对目标浏览器、模型、网络区域和语言对测试一条非敏感句子。确认配置后再测试大文档或计费服务。
+4. 打开导出的文档并检查页码、列、字体和身边可用的阅读器。扫描件和图片要复核识别错误与重叠文本框。
+5. 发布前运行 `npx --yes web-ext@10.10.0 lint --source-dir dist/firefox`。当前依赖的构建代码可能触发动态执行与 HTML 赋值告警，需逐项审查。通过本地测试不表示已通过商店审核。
+
+## 从 Git 备份恢复
+
+使用 `git clone open-translate-0.1.0.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
+
+如需在自己登录的 GitHub 账号创建私有远端，可在干净的 `main` 分支手动运行下方命令。此操作会使用本机 GitHub CLI 的权限，可能创建私人仓库并推送当前提交。它不会在构建、安装或测试时自动执行。
+
+```sh
+gh auth status
+node scripts/publish-private.mjs YOUR_GITHUB_LOGIN
+```
+
+脚本仅允许当前账号下的 `open-translate`。只在仓库查询明确返回 404 时申请创建私有空仓库。推送前检查所有者、私有可见性、写入权限和远端引用。已有不同提交时会停止，不会强推。完成后检查远端提交和可见性。脚本使用明确的 HTTPS 目的地址，保留克隆时的本地 `origin` 配置。
+
+若连接返回 403，请由具有建仓权限的仓库所有者完成授权或手动创建私有空仓库。无需向任何人发送访问令牌。

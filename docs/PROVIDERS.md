@@ -1,0 +1,64 @@
+# 翻译服务配置
+
+打开「翻译工作台 → 翻译服务」，选择服务。如果需要密钥，填写该服务专用的低权限密钥。点击「保存并测试」会保存并启用配置，然后用固定句子 `Hello, world!` 调用一次服务。测试可能产生费用。仅点击「启用服务」会保存配置并授权之后的翻译操作。
+
+**验证范围**　Google 网页接口和 MyMemory 已用非敏感的英译中句子实际调用。其他远端配置验证了请求构造或模拟响应，未用付费凭据逐一联网验收。服务、模型名称、地区、免费额度和使用条件都可能变化，请以服务商实际控制台为准。
+
+## 免密钥、本地和自定义接口
+
+| 配置                                                                        | 默认地址或运行位置                           | 说明                                                                                                 |
+| --------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Google Translate                                                            | `translate.googleapis.com`                   | 默认非官方网页翻译接口。可能出现地区限制、限流和响应变更                                             |
+| [MyMemory](https://mymemory.translated.net/doc/spec.php)                    | `api.mymemory.translated.net`                | 有日限额。每次按最多 480 个 UTF-8 字节切分，短句建议明确选择源语言                                   |
+| [Chrome Translator](https://developer.chrome.com/docs/ai/translator-api)    | 浏览器提供的 `Translator` API                | 需受支持的浏览器、设备和语言对。先在工作台选择明确的源语言和目标语言，再点翻译以下载所需模型         |
+| [LibreTranslate](https://docs.libretranslate.com/api/operations/translate/) | `http://localhost:5000/translate`            | 需自行启动服务或填写完整地址。密钥可选                                                               |
+| [Ollama](https://docs.ollama.com/api/openai-compatibility)                  | `http://localhost:11434/v1/chat/completions` | 默认模型 `qwen3:8b`，请改为本机已安装的模型名                                                        |
+| OpenAI Compatible                                                           | `http://localhost:1234/v1/chat/completions`  | 兼容 OpenAI Chat Completions 的自建或托管服务，需填写完整路径并将占位名 `local-model` 改为实际模型名 |
+
+自定义地址只接受 HTTPS 或本机回环 HTTP，不能带用户名、密码、查询参数或片段。更改地址会移除该配置原有的密钥。仅向可信域名授予主机权限。若本机服务有来源限制，按服务文档允许本扩展来源即可，无需将本地服务暴露在公网。
+
+## 专用翻译接口
+
+| 配置                                                                                                                | 默认主机                                | 设置要点                                                                           |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- |
+| [DeepL API Free](https://developers.deepl.com/api-reference/translate)                                              | `api-free.deepl.com`                    | 使用 API Free 的认证密钥                                                           |
+| DeepL API Pro                                                                                                       | `api.deepl.com`                         | 使用 API Pro 的认证密钥，普通网页账户与 API 订阅不同                               |
+| [Microsoft Azure](https://learn.microsoft.com/azure/ai-services/translator/text-translation/reference/v3/translate) | `api.cognitive.microsofttranslator.com` | 区域参数与资源所在地一致，全局资源可留空                                           |
+| [Google Cloud Translation](https://cloud.google.com/translate/docs/reference/rest/v2/translate)                     | `translation.googleapis.com`            | Cloud Translation Basic v2，使用已启用相应 API 的项目密钥                          |
+| [Qwen-MT · 千问翻译](https://help.aliyun.com/zh/model-studio/qwen-mt-api)                                           | `dashscope.aliyuncs.com`                | 默认 `qwen-mt-flash`，单条用户消息和 `translation_options`，使用北京地域的百炼密钥 |
+
+## 大语言模型
+
+这些配置可填写自定义模型名。部分服务需要在控制台先开通模型或推理接入点，部分模型不支持通用系统提示词。模型配置支持自然、学术、简洁、直译四种语气。附加要求按服务保存在本机，每次请求都会发送给对应模型。
+
+| 配置                                                                                          | API 主机                            | 预设模型                                              |
+| --------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------- |
+| [OpenAI](https://developers.openai.com/api/docs/models/gpt-4.1-mini)                          | `api.openai.com`                    | `gpt-4.1-mini`                                        |
+| [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/)                         | `api.deepseek.com`                  | `deepseek-flash`                                      |
+| [Google Gemini](https://ai.google.dev/gemini-api/docs/models)                                 | `generativelanguage.googleapis.com` | `gemini-2.5-flash`                                    |
+| [Anthropic Claude](https://platform.claude.com/docs/en/api/messages)                          | `api.anthropic.com`                 | `claude-haiku-4-5`                                    |
+| [Qwen · 百炼](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) | `dashscope.aliyuncs.com`            | `qwen-plus`                                           |
+| [GLM · 智谱](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.5-flash)                     | `open.bigmodel.cn`                  | `glm-4.5-flash`                                       |
+| [Kimi · 月之暗面](https://platform.kimi.com/docs/api/chat)                                    | `api.moonshot.cn`                   | `kimi-k3.1-pro`                                       |
+| [Hunyuan · 腾讯混元](https://cloud.tencent.com/document/product/1729/111007)                  | `api.hunyuan.cloud.tencent.com`     | `hunyuan-turbos-latest`                               |
+| [ERNIE · 百度千帆](https://cloud.baidu.com/doc/qianfan-api/s/vmwbl43ut)                       | `qianfan.baidubce.com`              | `ernie-4.5-turbo-32k`                                 |
+| [Doubao · 火山方舟](https://docs.volcengine.com/docs/ark/chat-api?lang=zh)                    | `ark.cn-beijing.volces.com`         | `doubao-seed-2-2-turbo-261215`，支持改为推理接入点 ID |
+| [MiniMax](https://platform.minimax.io/docs/api-reference/text-chat-openai)                    | `api.minimax.io`                    | `MiniMax-M3.1-Flash`                                  |
+| [Together AI](https://docs.together.ai/reference/chat-completions)                            | `api.together.ai`                   | `Qwen/Qwen3.5-9B`                                     |
+| [Fireworks AI](https://docs.fireworks.ai/api-reference/post-chatcompletions)                  | `api.fireworks.ai`                  | `accounts/fireworks/models/kimi-k2-instruct-0905`     |
+| [GitHub Models](https://docs.github.com/en/rest/models/inference)                             | `models.github.ai`                  | `openai/gpt-4.1`。只需 Models 读取权限，无需仓库权限  |
+| [NVIDIA NIM](https://docs.api.nvidia.com/nim/reference/llm-apis)                              | `integrate.api.nvidia.com`          | `meta/llama-3.3-70b-instruct`                         |
+| [SiliconFlow](https://docs.siliconflow.cn/)                                                   | `api.siliconflow.cn`                | `Qwen/Qwen3-8B`                                       |
+| [Mistral AI](https://docs.mistral.ai/)                                                        | `api.mistral.ai`                    | `mistral-small-latest`                                |
+| [Groq](https://console.groq.com/docs/openai)                                                  | `api.groq.com`                      | `llama-3.3-70b-versatile`                             |
+| [OpenRouter](https://openrouter.ai/docs/api/reference/overview)                               | `openrouter.ai`                     | `openai/gpt-4.1-mini`                                 |
+
+「参考上一段」默认关闭。启用后仅在文本与文件工作台、同一批选择的相邻段落内附带前文，文件中也限制在同一章节或页面。系统会去掉匹配到的网址、邮箱和占位标记，保留最多 480 个字符。正文翻译与上下文分别传入模型。上下文会增加消耗，请先小范围检查结果。
+
+## 故障处理
+
+- **服务地址无权限**　重新打开相应配置并启用，在浏览器中允许访问该域名。浏览器策略、网络和本地模型的跨域设置也可能影响连接。
+- **401 或 403**　核对密钥、API 产品、地区和模型权限。不要将密钥贴入工单、截图或仓库。
+- **429 或 456**　检查调用限额、账户余额和速率限制。扩展遇到 429 会暂停该服务的新请求。不会静默切换到另一个翻译服务。
+- **格式标记丢失**　优先使用能保留 `⟦数字⟧` 标记的服务。扩展会尝试分段还原，必要时保留原文。该补救可能增加请求次数。
+- **长文费用**　翻译任务最多并发三项后台请求，按服务和字节数切块。先翻译一页再决定是否翻译全文。停止不能撤回已到达服务商的请求。

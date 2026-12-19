@@ -22,7 +22,10 @@
     "test:live": "node --import tsx scripts/smoke-live.ts",
     "test:office": "node --test tests/office-roundtrip.mjs",
     "publish:private": "node scripts/publish-private.mjs",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "test:a11y": "node --test tests/accessibility.mjs",
+    "verify:all": "npm run format:check && npm run verify && npm run test:firefox && npm run test:a11y && npm run test:office && node scripts/package.mjs",
+    "export:source": "node scripts/export-source.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/chi_sim": "1.0.0",
@@ -44,6 +47,7 @@
     "@resvg/resvg-js": "2.6.2",
     "@types/chrome": "0.3.10",
     "@types/node": "24.19.5",
+    "axe-core": "4.14.1",
     "esbuild": "0.28.2",
     "playwright": "1.66.1",
     "prettier": "3.10.3",

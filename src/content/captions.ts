@@ -1,5 +1,6 @@
-import type { Settings } from '../shared/settings'
+import type { Rule, Settings } from '../shared/settings'
 import { cancel, newGroup, translate } from '../shared/messages'
+import { validSelector } from './segments'
 import { compact, hasWords } from '../shared/text'
 import { isTargetText } from '../shared/languages'
 
@@ -34,23 +35,46 @@ function visibleRect(node: Element) {
     !r.height ||
     r.top >= innerHeight ||
     r.bottom <= 0 ||
+    r.left >= innerWidth ||
+    r.right <= 0 ||
+    !node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
+    node.closest(
+      '[data-open-translate],[hidden],[inert],[aria-hidden=true],[translate=no],textarea,input,[contenteditable]:not([contenteditable=false])',
+    ) ||
     getComputedStyle(node).visibility === 'hidden'
   )
     return
   return r
 }
-function currentCue() {
+function captionText(el: HTMLElement, exclude?: string) {
+  const output: string[] = []
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const p = node.parentElement
+    if (p && visibleRect(p) && (!exclude || !p.closest(exclude))) output.push(node.textContent ?? '')
+  }
+  return output.join('')
+}
+function currentCue(rule?: Rule) {
+  const skip = rule?.exclude
+  const selectorOverride = rule?.captionSelector
+  if ((skip && !validSelector(skip)) || (selectorOverride && !validSelector(selectorOverride))) return
   const videos = Array.from(document.querySelectorAll('video')).filter(visibleRect)
   for (const video of videos) {
+    if (selectorOverride || (skip && video.closest(skip))) continue
     const cue = activeText(video)
     if (cue) return { ...cue, rect: video.getBoundingClientRect() }
   }
   const meeting = meetings[location.hostname]
-  for (const selector of meeting ? [meeting, ...players] : players) {
+  for (const selector of selectorOverride
+    ? [selectorOverride]
+    : meeting
+      ? [meeting, ...players]
+      : players) {
     const parts = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(visibleRect)
     if (!parts.length) continue
     const text = compact(
-      (meeting === selector ? parts.slice(-1) : parts).map((el) => el.innerText).join(' '),
+      (meeting === selector ? parts.slice(-1) : parts).map((el) => captionText(el, skip)).join(' '),
     )
     if (!text) continue
     const video = videos.find((v) => v.parentElement?.parentElement?.contains(parts[0])) ?? videos[0]
@@ -73,6 +97,7 @@ export class Captions {
   private changed = 0
   private submitted = false
   private lastError = 0
+  rule?: Rule
   constructor(
     public settings: Settings,
     private error: (err: unknown) => void,
@@ -106,7 +131,7 @@ export class Captions {
     }
   }
   private update() {
-    const cue = document.hidden ? undefined : currentCue()
+    const cue = document.hidden ? undefined : currentCue(this.rule)
     if (this.source !== (cue?.text ?? '')) {
       this.revision++
       this.source = cue?.text ?? ''
