@@ -1,7 +1,8 @@
 import type { Rule, Settings } from '../shared/settings'
-import { compact, hasWords, marker, stripMarkers } from '../shared/text'
-import { isIdentity } from '../shared/quality'
+import { compact, hasWords, marker, maskTerms, stripMarkers } from '../shared/text'
+import { isIdentity, protectIdentities } from '../shared/quality'
 import { isTargetText } from '../shared/languages'
+import { readableTweet, tweetBodies, tweetBodyAt, tweetExcluded, twitter } from './twitter'
 
 export const own = '[data-open-translate]'
 const forbidden = [
@@ -34,8 +35,6 @@ const forbidden = [
   'form [autocomplete]',
   '[role=textbox]',
   '[contenteditable]:not([contenteditable=false])',
-  '[translate=no]',
-  '.notranslate',
   '.katex',
   '.MathJax',
   '[hidden]',
@@ -60,8 +59,6 @@ const layouts: Record<string, string> = {
   'github.com': '.markdown-body,.comment-body,[data-testid=issue-title],.repository-content h1',
   'www.youtube.com':
     '#title h1,#description-inline-expander,#content-text,#video-title,#description-text',
-  'x.com': '[data-testid=tweetText],[data-testid=UserDescription],[data-testid="card.wrapper"]',
-  'twitter.com': '[data-testid=tweetText],[data-testid=UserDescription]',
   'www.reddit.com': 'shreddit-post,shreddit-comment,[data-testid=post-container]',
   'www.google.com': '#search,#rso,#rhs',
   'news.ycombinator.com': '.titleline,.commtext,.toptext',
@@ -77,6 +74,7 @@ export function validSelector(input: string) {
 }
 export function region(settings: Settings, rule?: Rule): string {
   if (rule?.include) return rule.include
+  if (twitter) return tweetBodies
   if (settings.scope === 'full') return ''
   const site = layouts[location.hostname]
   if (site && validSelector(site) && document.querySelector(site)) return site
@@ -97,28 +95,31 @@ export function composedClosest(start: Element, selector: string): Element | nul
   return null
 }
 
-function excluded(rule?: Rule) {
-  if (rule?.exclude) return forbidden + ',' + rule.exclude
-  return forbidden
+function excluded(rule?: Rule, keepLinks = false) {
+  // X often marks an individual link as non-translatable. Keep its label
+  // locally in the translation, while still respecting all other exclusions.
+  const literal = keepLinks ? ':is([translate=no],.notranslate):not(a)' : '[translate=no],.notranslate'
+  return [forbidden, literal, twitter && tweetExcluded, rule?.exclude].filter(Boolean).join(',')
 }
 
 export type Mark =
   | { type: 'open'; tag: 'a' | 'em' | 'strong'; href?: string }
   | { type: 'close' }
-  | { type: 'code' | 'text'; value: string }
-  | { type: 'br' }
+  | { type: 'code' | 'text' | 'emoji'; value: string }
+  | { type: 'br' | 'newline' }
 export type Segment = {
   parent: HTMLElement
   nodes: Node[]
   text: string
   hint: string
   marks: Mark[]
+  textNodes?: Text[]
 }
 
 const labels =
   'a,button,label,summary,nav,h1,h2,h3,h4,h5,h6,[role=button],[role=link],[role=menuitem],[role=tab]'
 export function isWebLabel(item: Segment) {
-  if (item.text.length > 128) return false
+  if (twitter || item.text.length > 128) return false
   if (item.parent.closest(labels)) return true
   const meaningful = item.nodes.filter((node) => node instanceof Element || node.textContent?.trim())
   return meaningful.length === 1 && meaningful[0] instanceof Element && meaningful[0].matches(labels)
@@ -151,20 +152,26 @@ function postParagraph(element: Element) {
 
 function serialize(nodes: Node[], skip: string, enhance: boolean, post: boolean, checkStyle = false) {
   const marks: Mark[] = []
+  const textNodes: Text[] = []
   function token(mark: Mark) {
     return `⟦${marks.push(mark) - 1}⟧`
   }
+  const keep = (value: string) => token({ type: 'text', value })
   function read(node: Node): string {
     if (node.nodeType === Node.TEXT_NODE) {
-      const value = (node.textContent ?? '').replace(marker, (value) => token({ type: 'text', value }))
+      const value = (node.textContent ?? '').replace(marker, keep)
+      if (twitter) {
+        if (checkStyle && value.trim()) textNodes.push(node as Text)
+        return value
+      }
       return post
         ? value.replace(/\n[ \t]*\n/g, () => token({ type: 'br' }) + token({ type: 'br' }))
         : value
     }
     if (!(node instanceof HTMLElement) || node.matches(own) || (checkStyle && hidden(node))) return ''
-    if (node.tagName === 'BR') return token({ type: 'br' })
     if (node.matches('code,kbd,samp,var')) return token({ type: 'code', value: node.textContent ?? '' })
     if (node.matches(skip)) return ''
+    if (node.tagName === 'BR') return token({ type: 'br' })
     if (
       post &&
       node instanceof HTMLImageElement &&
@@ -172,13 +179,32 @@ function serialize(nodes: Node[], skip: string, enhance: boolean, post: boolean,
       /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(node.alt) &&
       !/\p{L}/u.test(node.alt)
     ) {
-      return token({ type: 'text', value: node.alt })
+      return token({ type: 'emoji', value: node.alt })
     }
-    if (node instanceof HTMLAnchorElement && /^https?:$/.test(node.protocol)) {
-      const open = token({ type: 'open', tag: 'a', href: node.href })
+    if (node instanceof HTMLAnchorElement && (twitter || /^https?:$/.test(node.protocol))) {
+      const safe = /^https?:$/.test(node.protocol)
+      const open = safe ? token({ type: 'open', tag: 'a', href: node.href }) : ''
       const start = marks.length
+      const editable = textNodes.length
       let label = inner(node)
-      if (enhance) {
+      if (twitter) {
+        textNodes.length = editable
+        // Flatten presentation spans, never textContent (hidden URL fragments).
+        const visible = compact(
+          label.replace(marker, (_, id: string) => {
+            const mark = marks[Number(id)]
+            return mark && 'value' in mark ? mark.value : ''
+          }),
+        )
+        marks.length = start
+        if (!safe) return visible ? keep(visible) : ''
+        if (!visible) {
+          marks.pop()
+          return ''
+        }
+        // Keep the existing @mention grammar for enhanced demo credits.
+        label = enhance && isIdentity(visible) ? visible : keep(visible)
+      } else if (enhance) {
         const id = stripMarkers(label).trim()
         if (isIdentity(id) && marks.slice(start).every((m) => m.type === 'open' || m.type === 'close')) {
           marks.length = start
@@ -200,7 +226,23 @@ function serialize(nodes: Node[], skip: string, enhance: boolean, post: boolean,
   function inner(node: Node): string {
     return Array.from(node.childNodes, read).join('')
   }
-  return { text: compact(nodes.map(read).join('')), marks }
+  const joined = nodes.map(read).join('')
+  if (!twitter) return { text: compact(joined), marks, textNodes: undefined }
+  const prose = enhance ? joined : protectIdentities(joined, keep)
+  const text = prose
+    .replace(/(?<![\w$])\$[a-zA-Z]{1,8}(?!\w)/g, keep)
+    .split(/\r\n?|\n/)
+    .map(compact)
+    .join('\n')
+    .trim()
+    // A real boundary helps MT with lists. The structural marker survives
+    // services that flatten whitespace and keeps blank lines local.
+    .replace(
+      /\n+/g,
+      (breaks) => ' ' + Array.from(breaks, () => token({ type: 'newline' })).join('') + '\n',
+    )
+    .replace(marker, (key, id: string) => (marks[Number(id)]?.type === 'br' ? ' ' + key + '\n' : key))
+  return { text, marks, textNodes }
 }
 export function richText(host: HTMLElement, translated: string, marks: Mark[]) {
   let container = host
@@ -222,13 +264,15 @@ export function richText(host: HTMLElement, translated: string, marks: Mark[]) {
       const code = document.createElement('code')
       code.textContent = mark.value
       container.append(code)
-    } else if (mark?.type === 'br') container.append(document.createElement('br'))
-    else if (mark?.type === 'text') container.append(mark.value)
+    } else if (mark?.type === 'br' || mark?.type === 'newline')
+      container.append(document.createElement('br'))
+    else if (mark?.type === 'text' || mark?.type === 'emoji') container.append(mark.value)
     cursor = match.index! + match[0].length
   }
   container.append(translated.slice(cursor))
 }
 export function blockAt(element: Element | null, include = '', enhance = true): HTMLElement | null {
+  if (twitter) return tweetBodyAt(element)
   if (enhance && element) {
     const post = postParagraph(element)
     if (post) return post
@@ -242,13 +286,21 @@ export function segments(
   rule?: Rule,
   manual = false,
 ): Segment[] {
-  const skip = excluded(rule)
-  if (composedClosest(parent, skip) || !parent.isConnected || parent.isContentEditable) return []
+  if (twitter && !readableTweet(parent)) return []
+  if (composedClosest(parent, excluded(rule)) || !parent.isConnected || parent.isContentEditable)
+    return []
+  const skip = excluded(rule, twitter)
   if (!manual && include && !composedClosest(parent, include)) return []
   const blocks = blockSelector(include)
-  const post = s.enhance ? postParagraph(parent) : undefined
+  const post = twitter ? parent : s.enhance ? postParagraph(parent) : undefined
   if (post && post !== parent) return []
-  if (!manual && !rule?.include && s.scope === 'article' && composedClosest(parent, chromeParts))
+  if (
+    !twitter &&
+    !manual &&
+    !rule?.include &&
+    s.scope === 'article' &&
+    composedClosest(parent, chromeParts)
+  )
     return []
   const hint = composedClosest(parent, '[lang]')?.getAttribute('lang') || ''
   const result: Segment[] = []
@@ -259,7 +311,7 @@ export function segments(
     if (!nodes.length) return
     const { text, marks } = serialize(nodes, skip, s.enhance, !!post)
     if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
-    if (!manual && s.skipTarget && s.source === 'auto' && isTargetText(text, s.target, hint)) return
+    if (!manual && skipTarget(text, s, hint)) return
     if (/^(https?:\/\/|www\.)\S+$/i.test(text)) return
     result.push({ parent, nodes, text, marks, hint })
   }
@@ -294,6 +346,11 @@ export function discover(
 ) {
   const skip = excluded(rule)
   if (!root.isConnected || composedClosest(root, skip)) return []
+  if (twitter) {
+    const bodies = Array.from(root.querySelectorAll<HTMLElement>(tweetBodies))
+    if (root.matches(tweetBodies)) bodies.unshift(root)
+    return bodies.flatMap((body) => segments(body, s, include, rule))
+  }
   const blocks = blockSelector(include)
   const items: Segment[] = []
   const roots: Array<HTMLElement | ShadowRoot> = [root]
@@ -319,26 +376,34 @@ export function discover(
   return items
 }
 
+function skipTarget(text: string, s: Settings, hint: string) {
+  if (!s.skipTarget || s.source !== 'auto') return false
+  if (!twitter) return isTargetText(text, s.target, hint)
+  if (s.target.startsWith('zh-') && !/\p{Script=Han}/u.test(text)) return false
+  const prose = stripMarkers(maskTerms(text, [], s.target, { source: s.source }).masked)
+  return isTargetText(prose, s.target, hint)
+}
+
 /** Recheck just before a request. Pending work may have moved into a hidden or editable area. */
 export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | undefined {
   const { parent, nodes, hint } = segment
-  const skip = excluded(rule)
   if (
     !parent.isConnected ||
-    composedClosest(parent, skip) ||
+    (twitter && (!readableTweet(parent) || (rule?.include && !composedClosest(parent, rule.include)))) ||
+    composedClosest(parent, excluded(rule)) ||
     parent.isContentEditable ||
     hidden(parent) ||
     nodes.some((n) => n.parentNode !== parent)
   )
     return
-  const { text, marks } = serialize(
+  const { text, marks, textNodes } = serialize(
     nodes,
-    skip,
+    excluded(rule, twitter),
     s.enhance,
-    s.enhance && postParagraph(parent) === parent,
+    twitter || (s.enhance && postParagraph(parent) === parent),
     true,
   )
   if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
-  if (s.skipTarget && s.source === 'auto' && isTargetText(text, s.target, hint)) return
-  return { ...segment, text, marks }
+  if (skipTarget(text, s, hint)) return
+  return { ...segment, text, marks, textNodes }
 }

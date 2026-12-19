@@ -109,6 +109,7 @@ export async function setup(
   browser,
   {
     html = article,
+    url = 'https://fieldnotes.example/moon#article',
     locale = 'zh-CN',
     width = 1280,
     height = 850,
@@ -142,7 +143,7 @@ export async function setup(
   page.setDefaultTimeout(8000)
   await page.route('**/*', (route) => {
     const req = route.request()
-    if (req.isNavigationRequest() && req.url().startsWith('https://fieldnotes.example/')) {
+    if (req.isNavigationRequest() && new URL(req.url()).origin === new URL(url).origin) {
       return route.fulfill({
         contentType: 'text/html; charset=utf-8',
         body: html,
@@ -165,7 +166,7 @@ export async function setup(
       values = await page.evaluate(() => window.fixture.values)
       // Navigating to the same hash preserves the JS world. Force a new document.
       await page.reload()
-    } else await page.goto('https://fieldnotes.example/moon#article')
+    } else await page.goto(url)
     await page.evaluate(installManager, { values, translations, simulateTabs: !!tabStore })
     await page.evaluate(script)
     await host.locator('.ot-app').waitFor({ state: 'attached' })
@@ -208,6 +209,41 @@ export async function captureUserscript(browser, dir) {
     await screen('quick')
     await page.mouse.move(10, 10)
     await page.screenshot({ path: dir + '/userscript.png', animations: 'disabled' })
+  } finally {
+    await close()
+  }
+}
+export async function captureTwitter(browser, dir) {
+  const { page, ball, close } = await setup(browser, {
+    url: 'https://x.com/north/status/1',
+    html: await readFile('tests/fixtures/twitter.html', 'utf8'),
+    width: 390,
+    height: 620,
+    touch: true,
+    values: { 'ot.preferences.v1': JSON.stringify({ settings: { mode: 'only', scope: 'full' } }) },
+  })
+  try {
+    await page.evaluate(() => {
+      window.fixture.answer = (text) =>
+        text
+          .replace('Here are my top three models.', '目前我最喜欢这三个模型。')
+          .replace(' (for brainstorming)', '（用来想点子）')
+          .replace('feels faster than', '用起来比')
+          .replace(' and ', ' 和 ')
+          .replace(/(OTX\d+Q)\.$/, '$1 都快。')
+          .replace('Thanks', '谢谢')
+          .replace('for the feedback!', '的反馈！')
+          .replace('Where do you use it?', '你一般用它做什么？')
+          .replace('Can it replace the old one?', '能替代之前的模型吗？')
+    })
+    await ball.tap()
+    await page
+      .locator('[data-testid=tweetText]')
+      .filter({ hasText: /[\u4E00-\u9FFF]/ })
+      .nth(2)
+      .waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({ path: dir + '/twitter.png', animations: 'disabled', fullPage: true })
   } finally {
     await close()
   }

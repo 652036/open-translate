@@ -1,0 +1,118 @@
+import { compact, marker } from '../shared/text'
+import type { Mark, Segment } from './segments'
+
+// A timeline is frequently empty at start and on client-side navigation. Never
+// fall back to scanning an unpopulated column, even in full-page mode.
+export const twitter = /^(?:(?:www|mobile|pro|tweetdeck)\.)?(?:x|twitter)\.com$/.test(location.hostname)
+export const tweetBodies = [
+  '[data-testid=tweetText]',
+  'article :is(.tweet-text,.js-quoted-tweet-text)',
+  // X also serves a layout without tweetText on detail and embedded posts.
+  ':is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)',
+  '[data-testid=UserDescription]',
+  '[data-testid=twitterArticleTitle]',
+  ':is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)',
+  '[data-testid="card.layoutLarge.detail"] [data-testid$=".title"]',
+  '[data-testid="card.layoutSmall.detail"] [data-testid$=".title"]',
+  '[data-testid="card.wrapper"] :is(h2,h3,[role=heading])',
+].join(',')
+
+export const tweetControls =
+  'button,[role=button],[data-testid=tweet-text-show-more-link],[data-testid=translateTweet]'
+export const tweetExcluded = [
+  tweetControls,
+  'header,time,nav,form,[role=toolbar],[role=menu],[role=navigation],[role=tab]',
+  '[data-testid=sidebarColumn],[data-testid=videoComponent],[data-testid=userFollowIndicator]',
+  '[data-testid=User-Name],[data-testid=UserName],[data-testid=UserProfileHeader_Items]',
+  '[data-testid=socialContext],[data-testid=Tweet-User-Avatar]',
+  '[data-testid^="tweetTextarea"],[data-testid^="dm" i],[data-testid=conversation]',
+].join(',')
+
+// Article paragraphs can be nested inside Draft.js blocks. Discovery and
+// subsequent edits must agree about which node owns the translation.
+export function tweetBodyAt(element: Element | null) {
+  let body = element?.closest<HTMLElement>(tweetBodies) ?? null
+  for (;;) {
+    const outer = body?.parentElement?.closest<HTMLElement>(tweetBodies)
+    if (!outer) return body
+    body = outer
+  }
+}
+
+export function readableTweet(parent: HTMLElement) {
+  return (
+    !/^\/(?:i\/)?(?:messages|chat|compose)(?:\/|$)/i.test(location.pathname) &&
+    tweetBodyAt(parent) === parent
+  )
+}
+// Split around the existing DOM elements. Only literal text (including
+// newlines in a text node) can be written back. Never rewrite a link label,
+// emoji, inline code or the markup of an untrusted translation.
+function runs(text: string, marks: Mark[]) {
+  const parts = text.split(marker)
+  const output: string[] = []
+  let line = ''
+  let link = false
+  for (let i = 0; i < parts.length; i += 2) {
+    if (!link) line += parts[i].replace(/\s+/gu, ' ')
+    const mark = marks[Number(parts[i + 1])]
+    if (mark?.type === 'open' && mark.tag === 'a') link = true
+    if (link && mark?.type !== 'close') continue
+    link = false
+    if (mark?.type === 'newline') line += '\n'
+    else if (mark?.type === 'text') line += mark.value
+    else {
+      output.push(line.replace(/[ \t]*\n[ \t]*/g, '\n').trim())
+      line = ''
+    }
+  }
+  return output
+}
+
+// Keep the exact nodes, React listeners, line boxes and native link handling
+// in translation-only mode. If the mapping is ambiguous, don't patch at all.
+export function replaceTweetText(item: Segment, translated: string) {
+  if (!item.textNodes?.length) return
+  const source = runs(item.text, item.marks)
+  const target = runs(translated, item.marks)
+  if (source.length !== target.length) return
+  const edits: { node: Text; before: string; after: string }[] = []
+  for (let i = 0; i < source.length; i++) {
+    if (!source[i] && !target[i]) continue
+    const node = item.textNodes[edits.length]
+    if (!node || !target[i] || compact(node.data) !== compact(source[i])) return
+    const before = node.data
+    // Retain the actual spacing around adjacent anchors, blank lines, tabs
+    // and indentation. Only substitute the readable part of each source line.
+    const lines = target[i].split('\n').filter(Boolean)
+    let index = 0
+    const after = before.replace(/[^\r\n]+/g, (line) => {
+      if (!line.trim()) return line
+      const start = line.length - line.trimStart().length
+      return line.slice(0, start) + (lines[index++] ?? '') + line.slice(line.trimEnd().length)
+    })
+    if (index !== lines.length) return
+    edits.push({ node, before, after })
+  }
+  if (edits.length !== item.textNodes.length) return
+  for (const { node, after } of edits) node.data = after
+  return () => {
+    // A recycled post or an expanded reply can have newer text by now.
+    for (const { node, before, after } of edits) if (node.data === after) node.data = before
+  }
+}
+
+// Preserve the site's collapse affordance. Only unlock a clipped text box
+// with no native expansion control, and only for the lifetime of its translation.
+export function fitTweet(parent: HTMLElement) {
+  if (
+    parent.scrollHeight <= parent.clientHeight + 1 ||
+    !Number.parseInt(getComputedStyle(parent).webkitLineClamp) ||
+    parent.parentElement?.querySelector('[data-testid=tweet-text-show-more-link]')
+  )
+    return
+  parent.dataset.otUnclamp = 'true'
+  return () => {
+    delete parent.dataset.otUnclamp
+  }
+}

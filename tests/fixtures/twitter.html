@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Post</title>
+  <style>
+    body {
+      margin: 0;
+      background: black;
+      color: #e7e9ea;
+      font:
+        15px/20px system-ui,
+        sans-serif;
+    }
+    header {
+      padding: 14px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    article {
+      padding: 14px 16px;
+      border-bottom: 1px solid #2f3336;
+    }
+    a {
+      color: #1d9bf0;
+      text-decoration: none;
+    }
+    .row,
+    [data-testid='User-Name'],
+    [role='group'] {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .row {
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #315d84;
+      display: grid;
+      place-content: center;
+      font-weight: bold;
+      color: white;
+    }
+    #reply .avatar {
+      background: #8c4d37;
+    }
+    .column {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+    }
+    [data-testid='User-Name'] {
+      height: 20px;
+      white-space: nowrap;
+      color: #8b98a5;
+    }
+    [data-testid='User-Name'] a {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: inherit;
+    }
+    [data-testid='User-Name'] strong {
+      font-weight: 700;
+      color: #e7e9ea;
+    }
+    [data-testid='User-Name'] time {
+      flex: none;
+    }
+    [data-testid='tweetText'] {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    [data-testid='tweetText'] img {
+      width: 1em;
+      height: 1em;
+    }
+    #post [data-testid='tweetText'] {
+      font-size: 18px;
+      line-height: 24px;
+    }
+    #post .row {
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    [role='group'],
+    .stats {
+      margin-top: 16px;
+      color: #8b98a5;
+      font-size: 14px;
+      justify-content: space-between;
+    }
+    .stats b {
+      color: #e7e9ea;
+    }
+    [role='group'] {
+      padding-right: 32px;
+    }
+    [role='group'] svg {
+      width: 1em;
+      height: 1em;
+      vertical-align: middle;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+    }
+    button {
+      border: 0;
+      border-radius: 24px;
+      background: #fff;
+      color: black;
+      font-weight: bold;
+      padding: 9px 18px;
+    }
+    #quote {
+      margin-top: 12px;
+      border: 1px solid #2f3336;
+      border-radius: 14px;
+      padding: 10px;
+    }
+    #quote [data-testid='tweetText'] {
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+  <body>
+    <main data-testid="primaryColumn">
+      <header role="heading">Post</header>
+      <article data-testid="tweet" id="post">
+        <div class="row">
+          <div class="avatar">JN</div>
+          <div class="column">
+            <div data-testid="User-Name">
+              <a href="/north"><strong>Jamie North</strong></a
+              ><a href="/north">@north</a>
+            </div>
+          </div>
+          <button type="button">Follow</button>
+        </div>
+        <!-- prettier-ignore -->
+        <div data-testid="tweetText" dir="auto" lang="en"><span>Here are my top three models.
+
+1. Gemini Helium
+2. GPT 6.3 Astra
+3. Mythos 5.2 (for brainstorming)
+
+Helium feels faster than Astra and Mythos.</span></div>
+        <div class="stats"><time>7:00 AM · Dec 19, 2026</time> · <b>18.5K</b> Views</div>
+        <div role="group">
+          <span>♡ 172</span><span>↻ 3</span
+          ><span
+            ><svg viewBox="0 0 16 16"><path d="M3 2h10v12l-5-3-5 3z" /></svg> 24</span
+          ><span>View quotes</span>
+        </div>
+      </article>
+      <article data-testid="tweet" id="reply" class="row">
+        <div class="avatar">RR</div>
+        <div class="column">
+          <div data-testid="User-Name">
+            <a href="/rivers"><strong>Ray Rivers</strong></a
+            ><a href="/rivers">@rivers</a> · <time>16h</time>
+          </div>
+          <!-- prettier-ignore -->
+          <div data-testid="tweetText" lang="en" dir="auto"><span>Thanks </span><a href="/north" translate="no"><span>@</span><b>north</b></a><span> for the feedback!</span></div>
+          <div role="link" id="quote">
+            <div data-testid="User-Name">
+              <strong>June Miller</strong> <span>@june</span> · <time>2h</time>
+            </div>
+            <!-- prettier-ignore -->
+            <div data-testid="tweetText" lang="en" dir="auto"><span>Where do you use it?</span><br /><span>Can it replace the old one?</span></div>
+          </div>
+          <div role="group">
+            <span>♡ 2</span><span>↻ 1</span
+            ><span
+              ><svg viewBox="0 0 16 16"><path d="M3 2h10v12l-5-3-5 3z" /></svg> 4</span
+            ><span>Reply</span>
+          </div>
+        </div>
+      </article>
+    </main>
+  </body>
+</html>

@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.3.2
+// @version      0.4.0
 // @description  Click the floating button to translate and click again to restore. Text for translation goes to your chosen service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译，再点还原。支持双语字幕、划词和输入翻译。待译文字发往所选服务，默认 Google。
 // @author       Open Translate contributors
@@ -1711,7 +1711,17 @@
   }
 
   // src/shared/quality.ts
-  var identifier = /(?<![\w.+@-])@[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}(?:@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+){1,8}|\/[\w-]+(?:\.[\w-]+)*)?(?!\w)|(?<![\w&#])#[\p{L}\p{M}\p{N}_]{1,140}(?![\p{L}\p{M}\p{N}_])/gu, version = /\bv\d+(?:\.\d+){1,4}(?:-(?:alpha|beta|preview|rc|dev|canary)(?:[.-]?\d+)?)?(?!\w)/gi, model = /\b(?:GPT|ChatGPT|Claude|Gemini|Grok|DeepSeek|Llama|Qwen|Mistral|DALL[·-]E)(?:[ -](?:Sonnet|Opus|Haiku))?[ -]?[vVrRoO]?\d+(?:\.\d+){0,3}(?:o|-turbo)?(?:[ -](?:mini|nano|small|medium|large|pro|flash|turbo|lite|preview|instruct|chat|[A-Z][a-z]{2,20})(?!\w))?(?!\w)/g, device = /\b(?:iPhone|iPad|MacBook|Pixel|Galaxy|Xperia|Surface|AirPods|Apple Watch|Vision Pro|Android|iOS|iPadOS|macOS|watchOS|Windows)(?:[ -](?:[A-Z]?\d+(?:\.\d+){0,2}[a-zA-Z]?|Duo|Fold|Flip|Pro|SE|Air|Plus|Max|Ultra|Mini|mini|Series|Studio|XL)){0,4}(?!\w)/g, software = /\b(?:VS Code|Visual Studio Code|GitHub Copilot|GitHub Actions|Apple Vision Pro|WebGPU|WebGL|Three\.js|Node\.js|Next\.js|Vue\.js|React Native|TypeScript|JavaScript|OpenAI|ChatGPT|Docker|GitHub|GitLab|PostgreSQL|PyTorch|TensorFlow|Hugging Face)(?: v?\d+(?:\.\d+){0,3})?(?!\w)/g, apiName = /\b[a-zA-Z]\w{0,63}(?:\.[a-zA-Z_$]\w{0,63}){0,6}\.[a-zA-Z_$]\w{0,63}[A-Z]\w{0,63}\b|\b(?:[a-z]{2,64}[A-Z][a-z]|[A-Z][a-z]{1,64}[A-Z][a-z]{1,64}[A-Z])\w{0,80}\b/g, reference = /\b(?:PR|MR) #\d{1,12}\b/g, labels = new Map(
+  var identifier = /(?<![\w.+@-])@[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}(?:@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+){1,8}|\/[\w-]+(?:\.[\w-]+)*)?(?!\w)|(?<![\w&#])#[\p{L}\p{M}\p{N}_]{1,140}(?![\p{L}\p{M}\p{N}_])/gu, version = /\bv\d+(?:\.\d+){1,4}(?:-(?:alpha|beta|preview|rc|dev|canary)(?:[.-]?\d+)?)?(?!\w)/gi, model = /\b(?:GPT|ChatGPT|Claude|Gemini|Grok|DeepSeek|Llama|Qwen|Mistral|DALL[·-]E)(?:[ -](?:Sonnet|Opus|Haiku))?[ -]?[vVrRoO]?\d+(?:\.\d+){0,3}(?:o|-turbo)?(?:[ -](?:mini|nano|small|medium|large|pro|flash|turbo|lite|preview|instruct|chat|[A-Z][a-z]{2,20})(?!\w))?(?!\w)/g, namedModel = /\b(?:Gemini (?:Helium|Flash|Ultra|Nano|Pro)|Claude (?:Mythos|Opus|Sonnet|Haiku)|Mythos \d+(?:\.\d+){1,3})(?!\w)/g, heading = / (?:New|How|Release|Model|Update|Review|What|The|And|For|Now|Just|Is|First|With|Pricing|Available|Features|API|Launch|Has|Can|Does|Was|Will|Supports)$/;
+  function modelAliases(input) {
+    let names = /* @__PURE__ */ new Set();
+    for (let series of [model, namedModel])
+      for (let [label] of input.matchAll(series)) {
+        let short = label.match(/(?:^|[ -])([A-Z][a-z]{2,20})(?: \d+(?:\.\d+)+)?$/)?.[1];
+        short && !heading.test(label) && !/^(Pro|Flash|Nano|Ultra|Lite|Mini|Preview)$/.test(short) && names.add(short);
+      }
+    return names;
+  }
+  var device = /\b(?:iPhone|iPad|MacBook|Pixel|Galaxy|Xperia|Surface|AirPods|Apple Watch|Vision Pro|Android|iOS|iPadOS|macOS|watchOS|Windows)(?:[ -](?:[A-Z]?\d+(?:\.\d+){0,2}[a-zA-Z]?|Duo|Fold|Flip|Pro|SE|Air|Plus|Max|Ultra|Mini|mini|Series|Studio|XL)){0,4}(?!\w)/g, software = /\b(?:VS Code|Visual Studio Code|GitHub Copilot|GitHub Actions|Apple Vision Pro|WebGPU|WebGL|Three\.js|Node\.js|Next\.js|Vue\.js|React Native|TypeScript|JavaScript|OpenAI|ChatGPT|Docker|GitHub|GitLab|PostgreSQL|PyTorch|TensorFlow|Hugging Face)(?: v?\d+(?:\.\d+){0,3})?(?!\w)/g, apiName = /\b[a-zA-Z]\w{0,63}(?:\.[a-zA-Z_$]\w{0,63}){0,6}\.[a-zA-Z_$]\w{0,63}[A-Z]\w{0,63}\b|\b(?:[a-z]{2,64}[A-Z][a-z]|[A-Z][a-z]{1,64}[A-Z][a-z]{1,64}[A-Z])\w{0,80}\b/g, reference = /\b(?:PR|MR) #\d{1,12}\b/g, labels = new Map(
     Object.entries({
       "go back": "返回",
       "back to top": "返回顶部",
@@ -1784,9 +1794,9 @@
   function protectIdentities(input, token) {
     return input.replace(identifier, (value) => /^#\d+$/.test(value) ? value : token(value));
   }
-  function protectNames(input, token, source, target) {
+  function protectNames(input, token, source, target, aliases) {
     let text = input.replace(version, token).replace(reference, token);
-    return target !== "zh-CN" && target !== "zh-TW" ? text : ((source === "auto" || source === "en") && (/\b(?:[PM]R #\d+|[Vv][Ss] ?[Cc]ode|GitHub|IDE|npm|copilot[A-Z]\w*)\b/.test(input) && (text = text.replace(/\b(?:GitHub )?[Cc]opilot\b/g, token)), text = text.replace(
+    return target !== "zh-CN" && target !== "zh-TW" || ((source === "auto" || source === "en") && (/\b(?:[PM]R #\d+|[Vv][Ss] ?[Cc]ode|GitHub|IDE|npm|copilot[A-Z]\w*)\b/.test(input) && (text = text.replace(/\b(?:GitHub )?[Cc]opilot\b/g, token)), text = text.replace(
       /\b(typescript|javascript)(?= (?:code|file|project|compiler|types|module)s?\b)/g,
       (lang) => token(lang === "typescript" ? "TypeScript" : "JavaScript")
     ), text = text.replace(
@@ -1795,15 +1805,13 @@
         let which = edition.toLowerCase() === "mobile" ? target === "zh-CN" ? "移动版" : "行動版" : "桌面版";
         return token(which + " " + name[0].toUpperCase() + name.slice(1).toLowerCase());
       }
-    )), text.replace(model, (match) => {
-      let tail = match.match(
-        / (?:New|How|Release|Model|Update|Review|What|The|And|For|Now|Just|Is|First|With|Pricing|Available|Features|API|Launch|Has|Can|Does|Was|Will|Supports)$/
-      )?.[0] || "";
+    )), text = text.replace(model, (match) => {
+      let tail = match.match(heading)?.[0] || "";
       return token(match.slice(0, match.length - tail.length)) + tail;
-    }).replace(software, token).replace(
+    }).replace(namedModel, token).replace(software, token).replace(
       device,
       (value) => /^(?:Surface|Pixel|Galaxy|Windows|Android)$/.test(value) ? value : token(value)
-    ).replace(apiName, token));
+    ).replace(apiName, token), !aliases?.size) ? text : text.replace(/\b[A-Z][a-z]{2,20}\b/g, (word2) => aliases.has(word2) ? token(word2) : word2);
   }
   function isIdentity(text) {
     return identifier.lastIndex = 0, !/^#\d+$/.test(text) && identifier.exec(text)?.[0] === text;
@@ -1847,8 +1855,8 @@
 `)) {
       let credit = input.match(/^(⟦\d+⟧)( \([\p{L}\p{M}\d .,'’_-]{1,72}\))?(⟦\d+⟧)?: (.+) (⟦\d+⟧)$/u);
       credit && plain(credit[1]).startsWith("@") && (!credit[3] || !plain(credit[3])) && /^(PR|MR) #\d+$/.test(plain(credit[5])) && (prefix2 = credit[1] + (credit[2] || "") + (credit[3] || "") + "：", body = credit[4], suffix = " " + credit[5], /^Revert .+/.test(body) && (prefix2 += "撤销更改：", body = body.slice(7)));
-      let heading = body.match(/^([a-z]{2,8})(\([\w./-]{1,50}\))?(!?): (.+)$/), label = heading && changeLabels.get(heading[1]);
-      heading && label && (prefix2 += label + (heading[2] || "") + heading[3] + "：", body = heading[4]);
+      let heading2 = body.match(/^([a-z]{2,8})(\([\w./-]{1,50}\))?(!?): (.+)$/), label = heading2 && changeLabels.get(heading2[1]);
+      heading2 && label && (prefix2 += label + (heading2[2] || "") + heading2[3] + "：", body = heading2[4]);
     }
     return { prefix: prefix2, body, suffix };
   }
@@ -1902,7 +1910,7 @@
   }
   var reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu, word = (c3) => !!c3 && /[a-z0-9_]/i.test(c3);
   function maskTerms(text, glossary, target, options) {
-    let { lengths, terms } = compile(glossary, target), counter = 0, values = /* @__PURE__ */ new Map(), existing = new Set(Array.from(text.matchAll(marker), (m3) => m3[1])), token = (value) => {
+    let { lengths, terms } = compile(glossary, target), chinese = !!options && (target === "zh-CN" || target === "zh-TW"), names = chinese ? modelAliases(text) : void 0, counter = 0, values = /* @__PURE__ */ new Map(), existing = new Set(Array.from(text.matchAll(marker), (m3) => m3[1])), token = (value) => {
       for (; existing.has(String(counter)); ) counter++;
       let mark = `⟦${counter++}⟧`;
       return values.set(mark, value), mark;
@@ -1929,13 +1937,13 @@
     function protect2(input) {
       if (!options) return apply(input);
       let result = protectIdentities(input, token).split(/(⟦\d+⟧)/u).map((part, i4) => i4 % 2 ? part : apply(part)).join("");
-      return protectNames(result, token, options.source, target);
+      return protectNames(result, token, options.source, target, names);
     }
     let masked = "", last = 0;
     for (let match of text.matchAll(reserved))
       masked += protect2(text.slice(last, match.index)), masked += match[1] !== void 0 ? match[0] : token(match[0]), last = match.index + match[0].length;
     masked += protect2(text.slice(last));
-    let chinese = !!options && (target === "zh-CN" || target === "zh-TW"), lookup = (key) => values.get(key) ?? key, fixed = new Set(existing);
+    let lookup = (key) => values.get(key) ?? key, fixed = new Set(existing);
     options && (masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
       if (![...group.matchAll(marker)].some((m3) => existing.has(m3[1]))) return group;
       let key = token(group.replace(marker, (m3) => lookup(m3)));
@@ -1990,7 +1998,14 @@
       let a4 = found.split(","), b = expected.split(",");
       if (a4.length !== b.length) return !1;
       let structure = (list) => list.filter((id) => fixed.has(id)).join(",");
-      return structure(a4) === structure(b) && a4.sort().join(",") === b.sort().join(",");
+      if (structure(a4) !== structure(b)) return !1;
+      let breaks = new Set(
+        [...core.matchAll(/⟦(\d+)⟧\n/gu)].map((m3) => m3[1]).filter((id) => fixed.has(id))
+      ), positions = (list) => {
+        let line = 0;
+        return list.map((id) => (breaks.has(id) ? ++line : line) + ":" + id).sort().join(",");
+      };
+      return positions(a4) === positions(b);
     };
     if (fixed && expected && !matches(output)) {
       let repaired = output.replace(/【\s*(\d{1,8})\s*】|［［\s*(\d{1,8})\s*］］/gu, "⟦$1$2⟧");
@@ -1998,12 +2013,12 @@
     }
     if (!matches(output) || sent.size && /OTX\s*\d+\s*Q/i.test(output)) {
       if (!allowSplit || !core.includes("⟦")) throw new Error("markers");
-      let runs = input.split(/(⟦\s*\d+\s*⟧)/gu);
-      if (runs.length > 121) throw new Error("markers");
-      if (sent.size && runs.filter(hasWords).length > 1)
+      let runs2 = input.split(/(⟦\s*\d+\s*⟧)/gu);
+      if (runs2.length > 121) throw new Error("markers");
+      if (sent.size && runs2.filter(hasWords).length > 1)
         return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() });
       let translated = [];
-      for (let run of runs) translated.push(await translatePiece(run, translate2, protection, !1));
+      for (let run of runs2) translated.push(await translatePiece(run, translate2, protection, !1));
       return translated.join("");
     }
     let start = input.length - input.trimStart().length;
@@ -4057,6 +4072,80 @@
     ] });
   }
 
+  // src/content/twitter.ts
+  var twitter = /^(?:(?:www|mobile|pro|tweetdeck)\.)?(?:x|twitter)\.com$/.test(location.hostname), tweetBodies = [
+    "[data-testid=tweetText]",
+    "article :is(.tweet-text,.js-quoted-tweet-text)",
+    // X also serves a layout without tweetText on detail and embedded posts.
+    ":is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)",
+    "[data-testid=UserDescription]",
+    "[data-testid=twitterArticleTitle]",
+    ":is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)",
+    '[data-testid="card.layoutLarge.detail"] [data-testid$=".title"]',
+    '[data-testid="card.layoutSmall.detail"] [data-testid$=".title"]',
+    '[data-testid="card.wrapper"] :is(h2,h3,[role=heading])'
+  ].join(","), tweetControls = "button,[role=button],[data-testid=tweet-text-show-more-link],[data-testid=translateTweet]", tweetExcluded = [
+    tweetControls,
+    "header,time,nav,form,[role=toolbar],[role=menu],[role=navigation],[role=tab]",
+    "[data-testid=sidebarColumn],[data-testid=videoComponent],[data-testid=userFollowIndicator]",
+    "[data-testid=User-Name],[data-testid=UserName],[data-testid=UserProfileHeader_Items]",
+    "[data-testid=socialContext],[data-testid=Tweet-User-Avatar]",
+    '[data-testid^="tweetTextarea"],[data-testid^="dm" i],[data-testid=conversation]'
+  ].join(",");
+  function tweetBodyAt(element2) {
+    let body = element2?.closest(tweetBodies) ?? null;
+    for (; ; ) {
+      let outer = body?.parentElement?.closest(tweetBodies);
+      if (!outer) return body;
+      body = outer;
+    }
+  }
+  function readableTweet(parent) {
+    return !/^\/(?:i\/)?(?:messages|chat|compose)(?:\/|$)/i.test(location.pathname) && tweetBodyAt(parent) === parent;
+  }
+  function runs(text, marks) {
+    let parts = text.split(marker), output = [], line = "", link = !1;
+    for (let i4 = 0; i4 < parts.length; i4 += 2) {
+      link || (line += parts[i4].replace(/\s+/gu, " "));
+      let mark = marks[Number(parts[i4 + 1])];
+      mark?.type === "open" && mark.tag === "a" && (link = !0), !(link && mark?.type !== "close") && (link = !1, mark?.type === "newline" ? line += `
+` : mark?.type === "text" ? line += mark.value : (output.push(line.replace(/[ \t]*\n[ \t]*/g, `
+`).trim()), line = ""));
+    }
+    return output;
+  }
+  function replaceTweetText(item, translated) {
+    if (!item.textNodes?.length) return;
+    let source = runs(item.text, item.marks), target = runs(translated, item.marks);
+    if (source.length !== target.length) return;
+    let edits = [];
+    for (let i4 = 0; i4 < source.length; i4++) {
+      if (!source[i4] && !target[i4]) continue;
+      let node = item.textNodes[edits.length];
+      if (!node || !target[i4] || compact(node.data) !== compact(source[i4])) return;
+      let before = node.data, lines = target[i4].split(`
+`).filter(Boolean), index = 0, after = before.replace(/[^\r\n]+/g, (line) => {
+        if (!line.trim()) return line;
+        let start = line.length - line.trimStart().length;
+        return line.slice(0, start) + (lines[index++] ?? "") + line.slice(line.trimEnd().length);
+      });
+      if (index !== lines.length) return;
+      edits.push({ node, before, after });
+    }
+    if (edits.length === item.textNodes.length) {
+      for (let { node, after } of edits) node.data = after;
+      return () => {
+        for (let { node, before, after } of edits) node.data === after && (node.data = before);
+      };
+    }
+  }
+  function fitTweet(parent) {
+    if (!(parent.scrollHeight <= parent.clientHeight + 1 || !Number.parseInt(getComputedStyle(parent).webkitLineClamp) || parent.parentElement?.querySelector("[data-testid=tweet-text-show-more-link]")))
+      return parent.dataset.otUnclamp = "true", () => {
+        delete parent.dataset.otUnclamp;
+      };
+  }
+
   // src/content/segments.ts
   var own = "[data-open-translate]", forbidden = [
     own,
@@ -4088,8 +4177,6 @@
     "form [autocomplete]",
     "[role=textbox]",
     "[contenteditable]:not([contenteditable=false])",
-    "[translate=no]",
-    ".notranslate",
     ".katex",
     ".MathJax",
     "[hidden]",
@@ -4105,8 +4192,6 @@
   ].join(","), postText = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label", layouts = {
     "github.com": ".markdown-body,.comment-body,[data-testid=issue-title],.repository-content h1",
     "www.youtube.com": "#title h1,#description-inline-expander,#content-text,#video-title,#description-text",
-    "x.com": '[data-testid=tweetText],[data-testid=UserDescription],[data-testid="card.wrapper"]',
-    "twitter.com": "[data-testid=tweetText],[data-testid=UserDescription]",
     "www.reddit.com": "shreddit-post,shreddit-comment,[data-testid=post-container]",
     "www.google.com": "#search,#rso,#rhs",
     "news.ycombinator.com": ".titleline,.commtext,.toptext",
@@ -4121,6 +4206,7 @@
   }
   function region(settings, rule) {
     if (rule?.include) return rule.include;
+    if (twitter) return tweetBodies;
     if (settings.scope === "full") return "";
     let site = layouts[location.hostname];
     if (site && validSelector(site) && document.querySelector(site)) return site;
@@ -4138,12 +4224,12 @@
     }
     return null;
   }
-  function excluded(rule) {
-    return rule?.exclude ? forbidden + "," + rule.exclude : forbidden;
+  function excluded(rule, keepLinks = !1) {
+    return [forbidden, keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", twitter && tweetExcluded, rule?.exclude].filter(Boolean).join(",");
   }
   var labels3 = "a,button,label,summary,nav,h1,h2,h3,h4,h5,h6,[role=button],[role=link],[role=menuitem],[role=tab]";
   function isWebLabel(item) {
-    if (item.text.length > 128) return !1;
+    if (twitter || item.text.length > 128) return !1;
     if (item.parent.closest(labels3)) return !0;
     let meaningful = item.nodes.filter((node) => node instanceof Element || node.textContent?.trim());
     return meaningful.length === 1 && meaningful[0] instanceof Element && meaningful[0].matches(labels3);
@@ -4160,24 +4246,37 @@
     return post && !post.querySelector(blocksInsidePost) ? post : void 0;
   }
   function serialize(nodes, skip, enhance, post, checkStyle = !1) {
-    let marks = [];
+    let marks = [], textNodes2 = [];
     function token(mark) {
       return `⟦${marks.push(mark) - 1}⟧`;
     }
+    let keep = (value) => token({ type: "text", value });
     function read2(node) {
       if (node.nodeType === Node.TEXT_NODE) {
-        let value = (node.textContent ?? "").replace(marker, (value2) => token({ type: "text", value: value2 }));
-        return post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
+        let value = (node.textContent ?? "").replace(marker, keep);
+        return twitter ? (checkStyle && value.trim() && textNodes2.push(node), value) : post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
       }
       if (!(node instanceof HTMLElement) || node.matches(own) || checkStyle && hidden(node)) return "";
-      if (node.tagName === "BR") return token({ type: "br" });
       if (node.matches("code,kbd,samp,var")) return token({ type: "code", value: node.textContent ?? "" });
       if (node.matches(skip)) return "";
+      if (node.tagName === "BR") return token({ type: "br" });
       if (post && node instanceof HTMLImageElement && node.alt.length <= 24 && /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(node.alt) && !new RegExp("\\p{L}", "u").test(node.alt))
-        return token({ type: "text", value: node.alt });
-      if (node instanceof HTMLAnchorElement && /^https?:$/.test(node.protocol)) {
-        let open = token({ type: "open", tag: "a", href: node.href }), start = marks.length, label2 = inner(node);
-        if (enhance) {
+        return token({ type: "emoji", value: node.alt });
+      if (node instanceof HTMLAnchorElement && (twitter || /^https?:$/.test(node.protocol))) {
+        let safe = /^https?:$/.test(node.protocol), open = safe ? token({ type: "open", tag: "a", href: node.href }) : "", start = marks.length, editable = textNodes2.length, label2 = inner(node);
+        if (twitter) {
+          textNodes2.length = editable;
+          let visible = compact(
+            label2.replace(marker, (_3, id) => {
+              let mark = marks[Number(id)];
+              return mark && "value" in mark ? mark.value : "";
+            })
+          );
+          if (marks.length = start, !safe) return visible ? keep(visible) : "";
+          if (!visible)
+            return marks.pop(), "";
+          label2 = enhance && isIdentity(visible) ? visible : keep(visible);
+        } else if (enhance) {
           let id = stripMarkers(label2).trim();
           isIdentity(id) && marks.slice(start).every((m3) => m3.type === "open" || m3.type === "close") && (marks.length = start, label2 = id);
         }
@@ -4191,7 +4290,14 @@
     function inner(node) {
       return Array.from(node.childNodes, read2).join("");
     }
-    return { text: compact(nodes.map(read2).join("")), marks };
+    let joined = nodes.map(read2).join("");
+    return twitter ? { text: (enhance ? joined : protectIdentities(joined, keep)).replace(/(?<![\w$])\$[a-zA-Z]{1,8}(?!\w)/g, keep).split(/\r\n?|\n/).map(compact).join(`
+`).trim().replace(
+      /\n+/g,
+      (breaks) => " " + Array.from(breaks, () => token({ type: "newline" })).join("") + `
+`
+    ).replace(marker, (key, id) => marks[Number(id)]?.type === "br" ? " " + key + `
+` : key), marks, textNodes: textNodes2 } : { text: compact(joined), marks, textNodes: void 0 };
   }
   function richText(host, translated, marks) {
     let container = host, cursor = 0;
@@ -4206,12 +4312,13 @@
       else if (mark?.type === "code") {
         let code = document.createElement("code");
         code.textContent = mark.value, container.append(code);
-      } else mark?.type === "br" ? container.append(document.createElement("br")) : mark?.type === "text" && container.append(mark.value);
+      } else mark?.type === "br" || mark?.type === "newline" ? container.append(document.createElement("br")) : (mark?.type === "text" || mark?.type === "emoji") && container.append(mark.value);
       cursor = match.index + match[0].length;
     }
     container.append(translated.slice(cursor));
   }
   function blockAt(element2, include = "", enhance = !0) {
+    if (twitter) return tweetBodyAt(element2);
     if (enhance && element2) {
       let post = postParagraph(element2);
       if (post) return post;
@@ -4219,18 +4326,20 @@
     return element2?.closest(blockSelector(include)) ?? null;
   }
   function segments(parent, s3, include, rule, manual = !1) {
-    let skip = excluded(rule);
-    if (composedClosest(parent, skip) || !parent.isConnected || parent.isContentEditable) return [];
+    if (twitter && !readableTweet(parent)) return [];
+    if (composedClosest(parent, excluded(rule)) || !parent.isConnected || parent.isContentEditable)
+      return [];
+    let skip = excluded(rule, twitter);
     if (!manual && include && !composedClosest(parent, include)) return [];
-    let blocks = blockSelector(include), post = s3.enhance ? postParagraph(parent) : void 0;
+    let blocks = blockSelector(include), post = twitter ? parent : s3.enhance ? postParagraph(parent) : void 0;
     if (post && post !== parent) return [];
-    if (!manual && !rule?.include && s3.scope === "article" && composedClosest(parent, chromeParts))
+    if (!twitter && !manual && !rule?.include && s3.scope === "article" && composedClosest(parent, chromeParts))
       return [];
     let hint = composedClosest(parent, "[lang]")?.getAttribute("lang") || "", result = [], run = [], flush = () => {
       let nodes = run;
       if (run = [], !nodes.length) return;
       let { text, marks } = serialize(nodes, skip, s3.enhance, !!post);
-      !hasWords(text) || text.length > 3e4 || marks.length > 500 || !manual && s3.skipTarget && s3.source === "auto" && isTargetText(text, s3.target, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint });
+      !hasWords(text) || text.length > 3e4 || marks.length > 500 || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint });
     };
     for (let child of parent.childNodes) {
       if (child instanceof Element) {
@@ -4251,6 +4360,10 @@
   function discover(root, s3, include, rule, observeShadow) {
     let skip = excluded(rule);
     if (!root.isConnected || composedClosest(root, skip)) return [];
+    if (twitter) {
+      let bodies = Array.from(root.querySelectorAll(tweetBodies));
+      return root.matches(tweetBodies) && bodies.unshift(root), bodies.flatMap((body) => segments(body, s3, include, rule));
+    }
     let blocks = blockSelector(include), items = [], roots = [root];
     function visit(e3) {
       e3 instanceof HTMLElement && e3.shadowRoot && (observeShadow(e3.shadowRoot), roots.push(e3.shadowRoot)), e3 instanceof HTMLElement && e3.matches(blocks) && items.push(...segments(e3, s3, include, rule));
@@ -4266,19 +4379,26 @@
     }
     return items;
   }
+  function skipTarget(text, s3, hint) {
+    if (!s3.skipTarget || s3.source !== "auto") return !1;
+    if (!twitter) return isTargetText(text, s3.target, hint);
+    if (s3.target.startsWith("zh-") && !new RegExp("\\p{Script=Han}", "u").test(text)) return !1;
+    let prose = stripMarkers(maskTerms(text, [], s3.target, { source: s3.source }).masked);
+    return isTargetText(prose, s3.target, hint);
+  }
   function snapshot(segment, s3, rule) {
-    let { parent, nodes, hint } = segment, skip = excluded(rule);
-    if (!parent.isConnected || composedClosest(parent, skip) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
+    let { parent, nodes, hint } = segment;
+    if (!parent.isConnected || twitter && (!readableTweet(parent) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
       return;
-    let { text, marks } = serialize(
+    let { text, marks, textNodes: textNodes2 } = serialize(
       nodes,
-      skip,
+      excluded(rule, twitter),
       s3.enhance,
-      s3.enhance && postParagraph(parent) === parent,
+      twitter || s3.enhance && postParagraph(parent) === parent,
       !0
     );
-    if (!(!hasWords(text) || text.length > 3e4 || marks.length > 500) && !(s3.skipTarget && s3.source === "auto" && isTargetText(text, s3.target, hint)))
-      return { ...segment, text, marks };
+    if (!(!hasWords(text) || text.length > 3e4 || marks.length > 500) && !skipTarget(text, s3, hint))
+      return { ...segment, text, marks, textNodes: textNodes2 };
   }
 
   // src/content/style.ts
@@ -4294,17 +4414,39 @@
 
   // src/content/render.ts
   function renderSegment(item, result, s3) {
+    let parent = item.parent, only = s3.mode === "only";
+    if (twitter && only && s3.scale === 100) {
+      let undo2 = replaceTweetText(item, result);
+      if (undo2) {
+        let refold2 = fitTweet(parent);
+        return {
+          restore() {
+            refold2?.(), undo2();
+          }
+        };
+      }
+    }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let parent = item.parent, inline = s3.mode === "only", font = getComputedStyle(parent), size = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100;
-    host.style.cssText = `display:${inline ? "inline" : "block"}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:${inline ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;flex-basis:100%;`;
+    let font = getComputedStyle(parent), size = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block";
+    if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;flex-basis:100%;`), twitter) {
+      host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.scale !== 100 && host.style.setProperty(
+        "line-height",
+        String(Number.parseFloat(font.lineHeight) / Number.parseFloat(font.fontSize) || 1.35),
+        "important"
+      );
+      let link = parent.querySelector("a[href]");
+      link && host.style.setProperty("--ot-link", getComputedStyle(link).color), host.addEventListener("click", (event) => {
+        event.composedPath().some((el) => el instanceof HTMLAnchorElement) && event.stopPropagation();
+      });
+    }
     let root = host.attachShadow({ mode: "open" });
     addSheet(
       root,
       `
-    a {color:inherit;text-underline-offset:.15em}
+    a {color:${twitter ? "var(--ot-link,inherit)" : "inherit"};text-underline-offset:.15em}
     code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
-    .text{display:${inline ? "inline" : "block"};margin-block-start:${inline ? "0" : ".35em"};--accent:${s3.accent}}
+    .text{display:${display};margin-block-start:${only ? "0" : ".35em"};--accent:${s3.accent}}
     .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
     .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
     .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
@@ -4314,34 +4456,41 @@
   `
     );
     let content = document.createElement("span");
-    content.className = "text " + (inline ? "plain" : s3.style), s3.style === "blur" && !inline && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content);
-    let tail = item.nodes.at(-1);
-    parent.insertBefore(host, tail.nextSibling);
+    twitter && (content.dir = "auto"), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content);
+    let controls = twitter && parent.querySelector(tweetControls);
+    parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
     let undo = [];
-    if (inline) {
-      let shadow = parent.getRootNode() instanceof ShadowRoot;
-      for (let node of item.nodes)
-        if (node.parentNode === parent) {
-          if (node instanceof HTMLElement) {
-            let previous = node.getAttribute("data-ot-concealed");
-            if (node.dataset.otConcealed = "true", shadow) {
-              let hadStyle = node.hasAttribute("style"), display = node.style.getPropertyValue("display"), priority = node.style.getPropertyPriority("display");
-              node.style.setProperty("display", "none", "important"), undo.push(() => {
-                node.style.display === "none" && (display ? node.style.setProperty("display", display, priority) : node.style.removeProperty("display"), !hadStyle && !node.getAttribute("style") && node.removeAttribute("style"));
-              });
+    if (only) {
+      let shadow = parent.getRootNode() instanceof ShadowRoot, conceal = (node) => {
+        if (node instanceof HTMLElement) {
+          if (controls) {
+            if (node.matches(tweetControls)) return;
+            if (node.querySelector(tweetControls)) {
+              Array.from(node.childNodes).forEach(conceal);
+              return;
             }
-            undo.push(() => {
-              previous === null ? delete node.dataset.otConcealed : node.setAttribute("data-ot-concealed", previous);
-            });
-          } else if (node.nodeType === Node.TEXT_NODE) {
-            let wrapper = document.createElement("span");
-            wrapper.dataset.otConcealed = "true", wrapper.dataset.otWrapper = "true", shadow && wrapper.style.setProperty("display", "none", "important"), parent.insertBefore(wrapper, node), wrapper.append(node), undo.push(() => {
-              wrapper.parentNode && wrapper.replaceWith(...Array.from(wrapper.childNodes));
+          }
+          let previous = node.getAttribute("data-ot-concealed");
+          if (node.dataset.otConcealed = "true", shadow) {
+            let hadStyle = node.hasAttribute("style"), display2 = node.style.getPropertyValue("display"), priority = node.style.getPropertyPriority("display");
+            node.style.setProperty("display", "none", "important"), undo.push(() => {
+              node.style.display === "none" && (display2 ? node.style.setProperty("display", display2, priority) : node.style.removeProperty("display"), !hadStyle && !node.getAttribute("style") && node.removeAttribute("style"));
             });
           }
+          undo.push(() => {
+            previous === null ? delete node.dataset.otConcealed : node.setAttribute("data-ot-concealed", previous);
+          });
+        } else if (node.nodeType === Node.TEXT_NODE) {
+          let wrapper = document.createElement("span");
+          wrapper.dataset.otConcealed = "true", wrapper.dataset.otWrapper = "true", shadow && wrapper.style.setProperty("display", "none", "important"), node.parentNode.insertBefore(wrapper, node), wrapper.append(node), undo.push(() => {
+            wrapper.parentNode && wrapper.replaceWith(...Array.from(wrapper.childNodes));
+          });
         }
+      };
+      for (let node of item.nodes) node.parentNode === parent && conceal(node);
     }
-    return {
+    let refold = twitter && fitTweet(parent);
+    return refold && undo.push(refold), {
       host,
       restore() {
         host.remove();
@@ -4399,7 +4548,7 @@
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.observe(), this.collect(document.body), this.tasks.size || this.feedback("noText");
+      this.running = !0, this.observe(), this.collect(document.body), !this.tasks.size && !twitter && this.feedback("noText");
     }
     observe(root = document.documentElement) {
       this.observer.observe(root, {
@@ -4407,7 +4556,15 @@
         subtree: !0,
         characterData: !0,
         attributes: !0,
-        attributeFilter: ["hidden", "aria-hidden", "lang", "translate", "contenteditable"]
+        attributeFilter: [
+          "hidden",
+          "inert",
+          "aria-hidden",
+          "lang",
+          "translate",
+          "contenteditable",
+          ...twitter ? ["data-testid", "href", "alt"] : []
+        ]
       });
     }
     mutate(fn) {
@@ -4450,7 +4607,7 @@
       }
     }
     previousParagraph(item) {
-      if (!this.running || !this.s.profiles[this.s.provider]?.pageContext) return;
+      if (twitter || !this.running || !this.s.profiles[this.s.provider]?.pageContext) return;
       let { parent } = item;
       if (!parent.matches("p") || !parent.closest("article,main,section,[role=article]") || parent.closest("form,nav,aside,[role=feed],[data-testid=tweetText]"))
         return;
@@ -4473,7 +4630,8 @@
       }
       task.item = item, task.state = "working";
       try {
-        let translated = await translate(this.s, item.text, this.group, {
+        twitter && (task.group = newGroup());
+        let translated = await translate(this.s, item.text, task.group ?? this.group, {
           hint: item.hint,
           webPrevious: this.previousParagraph(item),
           webLabel: this.s.enhance && this.s.provider === "google" && isWebLabel(item)
@@ -4484,7 +4642,7 @@
           return;
         }
         task.result = translated, this.mutate(() => {
-          task.rendered = renderSegment(item, translated, this.s);
+          task.removed || (task.rendered = renderSegment(item, translated, this.s));
         }), task.state = "done", this.feedback();
       } catch (e3) {
         if (task.removed) return;
@@ -4525,7 +4683,7 @@
     }
     paragraph(el) {
       let parent = blockAt(el, "", this.s.enhance);
-      if (!parent || composedClosest(parent, own) || this.tasks.has(parent) || this.rule?.exclude && !validSelector(this.rule.exclude)) return;
+      if (!parent || composedClosest(parent, own) || this.tasks.has(parent) || this.rule?.exclude && !validSelector(this.rule.exclude) || twitter && this.rule?.include && !validSelector(this.rule.include)) return;
       this.observe();
       let tree = parent.getRootNode();
       tree instanceof ShadowRoot && this.observeShadow(tree), this.track(parent, segments(parent, this.s, "", this.rule, !0), !0);
@@ -4533,23 +4691,32 @@
     untrack(parent) {
       this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
-        task.removed = !0, task.rendered?.restore();
+        task.removed = !0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
     }
     onMutation(records) {
-      if (records.length) {
-        for (let record2 of records) {
-          let el = record2.target instanceof ShadowRoot ? record2.target.host : record2.target instanceof Element ? record2.target : record2.target.parentElement;
-          if (!el || composedClosest(el, own)) continue;
-          let parent = blockAt(el, this.include, this.s.enhance);
-          if (parent && (this.running || this.tasks.has(parent)) && this.changes.add(parent), !(record2.type === "childList" && Array.from(record2.addedNodes).every((node) => node instanceof Element && node.matches(own)) && !record2.removedNodes.length)) {
-            record2.type === "attributes" && el instanceof HTMLElement && this.added.add(el);
-            for (let child of record2.addedNodes)
-              child instanceof HTMLElement && !child.matches(own) && this.added.add(child);
-          }
+      if (!records.length) return;
+      let removed = !1;
+      for (let record2 of records) {
+        let el = record2.target instanceof ShadowRoot ? record2.target.host : record2.target instanceof Element ? record2.target : record2.target.parentElement;
+        if (!el || composedClosest(el, own)) continue;
+        let parent = blockAt(el, this.include, this.s.enhance);
+        if (parent && (this.running || this.tasks.has(parent)) && this.changes.add(parent), !(twitter && (record2.removedNodes.length && (removed = !0), el instanceof HTMLElement && this.tasks.has(el) && this.changes.add(el), parent || record2.attributeName === "href" || record2.attributeName === "alt")) && !(record2.type === "childList" && Array.from(record2.addedNodes).every((node) => node instanceof Element && node.matches(own)) && !record2.removedNodes.length)) {
+          record2.type === "attributes" && el instanceof HTMLElement && this.added.add(el);
+          for (let child of record2.addedNodes)
+            child instanceof HTMLElement && !child.matches(own) && (!twitter || child.matches(tweetBodies) || child.querySelector(tweetBodies)) && this.added.add(child);
         }
-        !this.timer && (this.changes.size || this.added.size) && (this.timer = window.setTimeout(() => this.flush(), 120));
       }
+      if (twitter) {
+        if (removed)
+          for (let [parent, tasks] of this.tasks) {
+            let host = tasks[0].rendered?.host;
+            (!parent.isConnected || host && host.parentNode !== parent) && this.changes.add(parent);
+          }
+        for (let parent of this.changes) this.untrack(parent);
+        this.observer.takeRecords();
+      }
+      !this.timer && (this.changes.size || this.added.size) && (this.timer = window.setTimeout(() => this.flush(), 120));
     }
     flush() {
       this.timer = 0;
@@ -4573,7 +4740,7 @@
       });
     }
     stop() {
-      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.viewport.disconnect(), clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.pending = [], this.include = "", this.tasks.size && cancel(this.group), this.group = newGroup();
+      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.viewport.disconnect(), clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -4686,8 +4853,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.dismiss();
       let panel = element("div", "panel");
       panel.setAttribute("role", "dialog"), panel.setAttribute("aria-label", title);
-      let heading = element("div", "heading"), close = button("×", () => this.dismiss(), "close");
-      return close.setAttribute("aria-label", this.t("关闭", "Close")), heading.append(element("span", "", title), close), panel.append(heading), this.wrap.append(panel), this.panel = panel, panel;
+      let heading2 = element("div", "heading"), close = button("×", () => this.dismiss(), "close");
+      return close.setAttribute("aria-label", this.t("关闭", "Close")), heading2.append(element("span", "", title), close), panel.append(heading2), this.wrap.append(panel), this.panel = panel, panel;
     }
     consent(accept) {
       let panel = this.card("Open Translate"), provider = engine(this.s.provider).name;
@@ -9525,6 +9692,10 @@ select.control {
 [data-ot-concealed='true'] {
   display: none !important;
 }
+[data-ot-unclamp='true'] {
+  -webkit-line-clamp: unset !important;
+  line-clamp: unset !important;
+}
 `;
 
   // src/userscript/index.tsx
@@ -9666,7 +9837,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.3.2";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.4.0";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);

@@ -1,29 +1,60 @@
 import { addSheet } from './style'
 import type { Settings } from '../shared/settings'
 import { type Segment, richText } from './segments'
+import { fitTweet, replaceTweetText, tweetControls, twitter } from './twitter'
 
 export interface Rendered {
-  host: HTMLElement
+  host?: HTMLElement
   restore: () => void
 }
 export function renderSegment(item: Segment, result: string, s: Settings): Rendered {
+  const parent = item.parent
+  const only = s.mode === 'only'
+  if (twitter && only && s.scale === 100) {
+    const undo = replaceTweetText(item, result)
+    if (undo) {
+      const refold = fitTweet(parent)
+      return {
+        restore() {
+          refold?.()
+          undo()
+        },
+      }
+    }
+  }
   const host = document.createElement('span')
   host.dataset.openTranslate = 'translation'
   host.translate = false
   host.lang = s.target
   host.dir = 'auto'
-  const parent = item.parent
-  const inline = s.mode === 'only'
   const font = getComputedStyle(parent)
   const size = ((Number.parseFloat(font.fontSize) || 16) * s.scale) / 100
-  host.style.cssText = `display:${inline ? 'inline' : 'block'}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:${inline ? 'inherit' : '1.65'}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;flex-basis:100%;`
+  const display = only ? 'inline' : 'block'
+  if (!twitter)
+    host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:${only ? 'inherit' : '1.65'}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;flex-basis:100%;`
+  if (twitter) {
+    // Mixed markup or reordered runs may require a separate layer. Keep it
+    // inside the source box, inheriting the native font, spacing and line height.
+    host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`
+    if (s.scale !== 100)
+      host.style.setProperty(
+        'line-height',
+        String(Number.parseFloat(font.lineHeight) / Number.parseFloat(font.fontSize) || 1.35),
+        'important',
+      )
+    const link = parent.querySelector('a[href]')
+    if (link) host.style.setProperty('--ot-link', getComputedStyle(link).color)
+    host.addEventListener('click', (event) => {
+      if (event.composedPath().some((el) => el instanceof HTMLAnchorElement)) event.stopPropagation()
+    })
+  }
   const root = host.attachShadow({ mode: 'open' })
   addSheet(
     root,
     `
-    a {color:inherit;text-underline-offset:.15em}
+    a {color:${twitter ? 'var(--ot-link,inherit)' : 'inherit'};text-underline-offset:.15em}
     code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
-    .text{display:${inline ? 'inline' : 'block'};margin-block-start:${inline ? '0' : '.35em'};--accent:${s.accent}}
+    .text{display:${display};margin-block-start:${only ? '0' : '.35em'};--accent:${s.accent}}
     .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
     .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
     .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
@@ -33,20 +64,27 @@ export function renderSegment(item: Segment, result: string, s: Settings): Rende
   `,
   )
   const content = document.createElement('span')
-  content.className = 'text ' + (inline ? 'plain' : s.style)
-  if (s.style === 'blur' && !inline) content.tabIndex = 0
+  if (twitter) content.dir = 'auto'
+  content.className = 'text ' + (only ? 'plain' : s.style)
+  if (s.style === 'blur' && !only) content.tabIndex = 0
   richText(content, result, item.marks)
   root.append(content)
-  const tail = item.nodes.at(-1)!
-  parent.insertBefore(host, tail.nextSibling)
+  const controls = twitter && parent.querySelector(tweetControls)
+  parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1)!.nextSibling)
 
   // Keep original nodes and their handlers alive. Wrapping applies only to bare text runs.
   const undo: Array<() => void> = []
-  if (inline) {
+  if (only) {
     const shadow = parent.getRootNode() instanceof ShadowRoot
-    for (const node of item.nodes) {
-      if (node.parentNode !== parent) continue
+    const conceal = (node: Node) => {
       if (node instanceof HTMLElement) {
+        if (controls) {
+          if (node.matches(tweetControls)) return
+          if (node.querySelector(tweetControls)) {
+            Array.from(node.childNodes).forEach(conceal)
+            return
+          }
+        }
         const previous = node.getAttribute('data-ot-concealed')
         node.dataset.otConcealed = 'true'
         // The document-level stylesheet cannot cross a shadow boundary.
@@ -72,14 +110,17 @@ export function renderSegment(item: Segment, result: string, s: Settings): Rende
         wrapper.dataset.otConcealed = 'true'
         wrapper.dataset.otWrapper = 'true'
         if (shadow) wrapper.style.setProperty('display', 'none', 'important')
-        parent.insertBefore(wrapper, node)
+        node.parentNode!.insertBefore(wrapper, node)
         wrapper.append(node)
         undo.push(() => {
           if (wrapper.parentNode) wrapper.replaceWith(...Array.from(wrapper.childNodes))
         })
       }
     }
+    for (const node of item.nodes) if (node.parentNode === parent) conceal(node)
   }
+  const refold = twitter && fitTweet(parent)
+  if (refold) undo.push(refold)
   return {
     host,
     restore() {

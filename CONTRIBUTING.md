@@ -37,6 +37,8 @@ npm run verify
 
 `test:e2e` 实际运行扩展并拦截远端翻译请求。它验证界面、后台、网页、文件和下载之间的协作。截图测试用合成图像替代操作系统截图 API 的返回值，框选、裁剪、传递和 OCR 仍运行实际代码。Firefox 测试不覆盖所有 Chromium 场景。自动可访问性检查不能代替键盘和读屏实测。
 
+X 站点测试用[本地示例页](tests/fixtures/twitter.html)和固定响应，直接拦截导航及翻译请求，不使用登录态。构建后运行 `node --test --test-concurrency=1 --test-name-pattern="^X " tests/userscript.test.mjs tests/e2e/web.test.mjs` 可单独检查手机排版、请求内容、延迟响应、长帖和还原。
+
 浏览器测试生成一组双栏 PDF 样张。打开 `test-results/FieldNotes.pdf` 查看原稿，`test-results/FieldNotes.bilingual.pdf` 是扩展导出的可检索对照稿。测试使用本地固定译文，便于复核文字顺序和图像位置。版面渲染依赖运行设备的语言字体。
 
 ## 油猴脚本的验证方法
@@ -83,7 +85,7 @@ TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey
 
 ## 从 Git 备份恢复
 
-使用 `git clone open-translate-0.3.2.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
+使用 `git clone open-translate-0.4.0.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
 
 如需在自己登录的 GitHub 账号创建私有远端，可在干净的 `main` 分支手动运行下方命令。此操作会使用本机 GitHub CLI 的权限，可能创建私人仓库并推送当前提交。它不会在构建、安装或测试时自动执行。
 

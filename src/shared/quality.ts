@@ -10,6 +10,24 @@ const version = /\bv\d+(?:\.\d+){1,4}(?:-(?:alpha|beta|preview|rc|dev|canary)(?:
 
 const model =
   /\b(?:GPT|ChatGPT|Claude|Gemini|Grok|DeepSeek|Llama|Qwen|Mistral|DALL[·-]E)(?:[ -](?:Sonnet|Opus|Haiku))?[ -]?[vVrRoO]?\d+(?:\.\d+){0,3}(?:o|-turbo)?(?:[ -](?:mini|nano|small|medium|large|pro|flash|turbo|lite|preview|instruct|chat|[A-Z][a-z]{2,20})(?!\w))?(?!\w)/g
+const namedModel =
+  /\b(?:Gemini (?:Helium|Flash|Ultra|Nano|Pro)|Claude (?:Mythos|Opus|Sonnet|Haiku)|Mythos \d+(?:\.\d+){1,3})(?!\w)/g
+const heading =
+  / (?:New|How|Release|Model|Update|Review|What|The|And|For|Now|Just|Is|First|With|Pricing|Available|Features|API|Launch|Has|Can|Does|Was|Will|Supports)$/
+
+// A short name is evidence of a model only within the same passage as its
+// full name. Do not carry names into replies, articles or unrelated posts.
+export function modelAliases(input: string) {
+  const names = new Set<string>()
+  for (const series of [model, namedModel]) {
+    for (const [label] of input.matchAll(series)) {
+      const short = label.match(/(?:^|[ -])([A-Z][a-z]{2,20})(?: \d+(?:\.\d+)+)?$/)?.[1]
+      if (short && !heading.test(label) && !/^(Pro|Flash|Nano|Ultra|Lite|Mini|Preview)$/.test(short))
+        names.add(short)
+    }
+  }
+  return names
+}
 const device =
   /\b(?:iPhone|iPad|MacBook|Pixel|Galaxy|Xperia|Surface|AirPods|Apple Watch|Vision Pro|Android|iOS|iPadOS|macOS|watchOS|Windows)(?:[ -](?:[A-Z]?\d+(?:\.\d+){0,2}[a-zA-Z]?|Duo|Fold|Flip|Pro|SE|Air|Plus|Max|Ultra|Mini|mini|Series|Studio|XL)){0,4}(?!\w)/g
 const software =
@@ -96,7 +114,13 @@ export function protectIdentities(input: string, token: Tokenizer) {
   return input.replace(identifier, (value) => (/^#\d+$/.test(value) ? value : token(value)))
 }
 
-export function protectNames(input: string, token: Tokenizer, source: Source, target: Lang) {
+export function protectNames(
+  input: string,
+  token: Tokenizer,
+  source: Source,
+  target: Lang,
+  aliases?: ReadonlySet<string>,
+) {
   let text = input.replace(version, token).replace(reference, token)
   if (target !== 'zh-CN' && target !== 'zh-TW') return text
   if (source === 'auto' || source === 'en') {
@@ -116,20 +140,20 @@ export function protectNames(input: string, token: Tokenizer, source: Source, ta
       },
     )
   }
-  return text
+  text = text
     .replace(model, (match) => {
       // A capitalised heading after a model number isn't necessarily a code name.
-      const tail =
-        match.match(
-          / (?:New|How|Release|Model|Update|Review|What|The|And|For|Now|Just|Is|First|With|Pricing|Available|Features|API|Launch|Has|Can|Does|Was|Will|Supports)$/,
-        )?.[0] || ''
+      const tail = match.match(heading)?.[0] || ''
       return token(match.slice(0, match.length - tail.length)) + tail
     })
+    .replace(namedModel, token)
     .replace(software, token)
     .replace(device, (value) =>
       /^(?:Surface|Pixel|Galaxy|Windows|Android)$/.test(value) ? value : token(value),
     )
     .replace(apiName, token)
+  if (!aliases?.size) return text
+  return text.replace(/\b[A-Z][a-z]{2,20}\b/g, (word) => (aliases.has(word) ? token(word) : word))
 }
 
 export function isIdentity(text: string) {

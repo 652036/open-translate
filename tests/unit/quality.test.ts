@@ -269,3 +269,28 @@ test('linked release bylines retain the whole link and do not reinterpret ordina
     '副驾驶将飞机降落了。',
   )
 })
+test('named models and short forms stay in their own post and personal terms win', async () => {
+  const source =
+    '1. Gemini Helium ⟦0⟧\n2. GPT 6.3 Astra ⟦1⟧\n3. Mythos 5.2 ⟦2⟧\nHelium beats Astra and Mythos.'
+  const result = await translate(source, (text) => {
+    assert.doesNotMatch(text, /Gemini|Helium|Astra|Mythos|GPT/)
+    return text.replace('beats', '超过').replace(' and ', ' 和 ')
+  })
+  assert.equal(result, source.replace('beats', '超过').replace(' and ', ' 和 '))
+  const plain = 'Helium and neon are gases. Astra is a name. Mythos is a book.'
+  assert.equal(maskTerms(plain, [], 'zh-CN', google).masked, plain)
+  const heading = 'GPT 4.1 Update. Update the app.'
+  assert.equal(maskTerms(heading, [], 'zh-CN', google).masked, '⟦0⟧ Update. Update the app.')
+  const user = maskTerms('Gemini Helium: Helium', [{ from: 'Helium', to: '自定译法' }], 'zh-CN', google)
+  assert.equal(user.restore(user.masked), 'Gemini 自定译法: 自定译法')
+})
+test('a service may reorder names within a line but cannot swap ranked entries across breaks', async () => {
+  const calls: string[] = []
+  const result = await translate('First: Gemini Helium ⟦0⟧\nSecond: GPT 6.3 Astra', (text) => {
+    calls.push(text)
+    if (text.includes('OTX')) return '第一名 OTX1Q ⟦0⟧ 第二名 OTX0Q'
+    return text.replace('First:', '第一名').replace('Second:', '第二名')
+  })
+  assert.equal(calls.length, 2)
+  assert.equal(result, '第一名 Gemini Helium ⟦0⟧\n第二名 GPT 6.3 Astra')
+})

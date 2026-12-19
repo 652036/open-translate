@@ -847,3 +847,323 @@ test('A slow or missing manager acknowledgement never enables the cached fallbac
   await output.waitFor()
   assert.equal((await requests()).length, 1)
 })
+const twitterUrl = 'https://x.com/north/status/1'
+const xSettings = (settings) => ({ 'ot.preferences.v1': JSON.stringify({ settings }) })
+const xResult = '[data-testid=tweetText]'
+test('X mobile full-page translation leaves names, stats and controls intact and preserves lists and quotes', async (t) => {
+  const html = await readFile('tests/fixtures/twitter.html', 'utf8')
+  const { page, ball, requests, output } = await fixture(t, {
+    url: twitterUrl,
+    html,
+    width: 360,
+    height: 800,
+    touch: true,
+    values: xSettings({ scope: 'full', mode: 'only' }),
+  })
+  const before = await page.locator('main').innerHTML()
+  const names = await page
+    .locator('[data-testid="User-Name"]')
+    .evaluateAll((nodes) => nodes.map((el) => el.outerHTML))
+  const metrics = () =>
+    page.locator(xResult).evaluateAll((nodes) =>
+      nodes.map((el) => {
+        const style = getComputedStyle(el)
+        const box = el.getBoundingClientRect()
+        return [
+          box.x,
+          box.width,
+          style.fontSize,
+          style.lineHeight,
+          style.margin,
+          style.padding,
+          style.letterSpacing,
+          style.whiteSpace,
+          style.fontFamily,
+        ]
+      }),
+    )
+  const layout = await metrics()
+  await page.evaluate(() => {
+    window.nativeNodes = [...document.querySelectorAll('main *')]
+    window.nativeLink = document.querySelector('#reply [data-testid=tweetText] a')
+    window.nativeLink.addEventListener('click', (e) => {
+      window.originalClick = true
+      e.preventDefault()
+      e.stopPropagation()
+    })
+    window.fixture.answer = (text) =>
+      text
+        .replace(/\s+/g, ' ')
+        .replace('Here are my top three models.', '我最喜欢的三个模型。')
+        .replace('Thanks', '谢谢')
+        .replace('for the feedback!', '的反馈！')
+        .replace('Where do you use it?', '你在哪里用它？')
+        .replace('Can it replace the old one?', '它能替代旧款吗？')
+  })
+  await ball.tap()
+  await page.locator(xResult).filter({ hasText: '我最喜欢' }).waitFor()
+  await page.locator(xResult).filter({ hasText: '谢谢' }).waitFor()
+  await page.locator(xResult).filter({ hasText: '你在哪里' }).waitFor()
+  assert.equal(await output.count(), 0, 'only mode should not insert extra translation nodes')
+  assert.deepEqual(await metrics(), layout)
+  assert.equal(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('main *')].every((n, i) => n === window.nativeNodes[i]),
+    ),
+    true,
+  )
+  const sent = (await requests()).map((r) => r.text)
+  assert.equal(sent.length, 3)
+  assert.doesNotMatch(
+    sent.join(' '),
+    /Jamie|North|Ray|Rivers|June|Miller|north|june|rivers|18\.5K|Post|Follow|16h|Views|View quotes|Reply/,
+  )
+  assert.ok(sent.some((text) => text.includes('\n1.') && text.includes('\n2.') && text.includes('\n3.')))
+  const body = page.locator('#post ' + xResult)
+  assert.match(
+    await body.innerText(),
+    /我最喜欢的三个模型。\n\n1\. Gemini Helium\n2\. GPT 6\.3 Astra\n3\. Mythos 5\.2/,
+  )
+  const quote = page.locator('#quote ' + xResult)
+  assert.equal(await quote.innerText(), '你在哪里用它？\n它能替代旧款吗？')
+  assert.ok(
+    (await quote.boundingBox()).height > 36,
+    'both lines should be visible outside the one-line clamp',
+  )
+  assert.deepEqual(
+    await page
+      .locator('[data-testid="User-Name"]')
+      .evaluateAll((nodes) => nodes.map((el) => el.outerHTML)),
+    names,
+  )
+  assert.equal(await page.locator('main [data-ot-concealed]').count(), 0)
+  assert.equal(await page.locator('#reply ' + xResult + ' a').getAttribute('href'), '/north')
+  await page.locator('#reply ' + xResult + ' a').tap()
+  assert.equal(
+    await page.evaluate(
+      () =>
+        window.originalClick &&
+        window.nativeLink === document.querySelector('#reply [data-testid=tweetText] a'),
+    ),
+    true,
+  )
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 })
+    const bounds = await page.locator(xResult).evaluateAll((nodes) =>
+      nodes.map((el) => {
+        const r = el.getBoundingClientRect()
+        const name = el.parentElement.querySelector('[data-testid=User-Name]')
+        return [
+          r.top >= name.getBoundingClientRect().bottom,
+          r.right <= innerWidth,
+          el.scrollWidth <= el.clientWidth + 1,
+        ]
+      }),
+    )
+    assert.ok(bounds.flat().every(Boolean), JSON.stringify({ width, bounds }))
+  }
+  await ball.tap()
+  await page
+    .locator('#post ' + xResult)
+    .filter({ hasText: 'Here are my top' })
+    .waitFor()
+  assert.equal(await page.locator('main').innerHTML(), before)
+})
+
+test('X smart mode waits for the feed and keeps linked names, tickers, emoji and native expansion private', async (t) => {
+  const { page, ball, requests, output } = await fixture(t, {
+    url: 'https://mobile.twitter.com/home',
+    html: '<html lang="en"><main><header>Post</header><div data-testid="User-Name">Early Author</div><nav>Messages</nav></main></html>',
+    values: xSettings({ enhance: false }),
+  })
+  await ball.click()
+  await page.waitForTimeout(250)
+  assert.equal((await requests()).length, 0)
+  await page.locator('main').evaluate((el) => {
+    el.insertAdjacentHTML(
+      'beforeend',
+      `<article data-testid="tweet" role="link">
+       <div data-testid="User-Name">Late Author <span>@LateName</span> · 5h</div>
+       <div data-testid="tweetText" lang="en"><span>Read </span><a href="/demo"><b>June</b> Lee</a> <a href="/user"><span>@</span><span>user</span></a> @studio #AI $NVDA <img alt="👩🏽‍💻"> <a href="https://t.co/short"><span aria-hidden="true">https://</span>example.net/…</a><div><button data-testid="tweet-text-show-more-link">Show more</button></div></div>
+       <div data-testid="tweetText" lang="zh">新消息 @LongUserName #CreativeCoding $AMD</div>
+       <div data-testid="tweetText"><a href="/only">@only</a> #New $TSLA</div>
+       <div contenteditable="true"><div data-testid="tweetText">My draft</div></div>
+       <div data-testid="DMDrawer"><div data-testid="tweetText">Private message</div></div>
+       <div role="group"><span>98 Views</span> Reply</div></article>`,
+    )
+  })
+  await output.first().waitFor()
+  assert.equal((await requests()).length, 1)
+  assert.equal((await requests())[0].text.replace(/⟦\d+⟧/g, '').trim(), 'Read')
+  assert.equal(await output.innerText(), '译文 Read June Lee @user @studio #AI $NVDA 👩🏽‍💻 example.net/…')
+  assert.deepEqual(await output.locator('a').evaluateAll((links) => links.map((a) => a.href)), [
+    'https://mobile.twitter.com/demo',
+    'https://mobile.twitter.com/user',
+    'https://t.co/short',
+  ])
+  const clicked = await output
+    .locator('a')
+    .first()
+    .evaluate((link) => {
+      let bubbled = false
+      document.querySelector('article').addEventListener(
+        'click',
+        () => {
+          bubbled = true
+        },
+        { once: true },
+      )
+      link.addEventListener('click', (e) => e.preventDefault(), { once: true })
+      link.click()
+      return bubbled
+    })
+  assert.equal(clicked, false, 'a translated link must not open its enclosing post')
+  await page
+    .locator('a[href="/user"]')
+    .first()
+    .evaluate((el) => (el.href = '/renamed'))
+  await output.locator('a[href$="/renamed"]').waitFor()
+  await page.locator('img').evaluate((el) => (el.alt = '🇩🇪'))
+  await output.filter({ hasText: '🇩🇪' }).waitFor()
+  assert.equal(await output.count(), 1)
+  await ball.click()
+  await output.first().waitFor({ state: 'detached' })
+  assert.equal(await page.locator('button').first().innerText(), 'Show more')
+})
+test('X recycled rows discard late results and expansion survives only mode without duplicate output', async (t) => {
+  const html = `<html lang="en"><main><article id="live">
+  <div data-testid="User-Name">First author · <time>10h</time></div>
+  <div id="body" data-testid="tweetText"><span>Old text</span></div>
+  </article><article id="removed"><div data-testid="tweetText">Removed text</div></article></main></html>`
+  const { page, ball, output, requests } = await fixture(t, {
+    url: twitterUrl,
+    html,
+    values: xSettings({ mode: 'only' }),
+  })
+  await page.evaluate(() => Object.assign(window.fixture, { delay: 800, late: true }))
+  await ball.click()
+  await page.waitForFunction(() => window.fixture.requests.length === 2)
+  await page.evaluate(() => {
+    window.fixture.delay = 5
+    document.querySelector('#removed').remove()
+    const text = document.querySelector('#body')
+    text.innerHTML =
+      '<div><span>New intro</span><button data-testid="tweet-text-show-more-link">Show more</button></div>'
+    text.querySelector('button').onclick = () => (text.innerHTML = '<span>New intro expanded.</span>')
+    document.querySelector('time').textContent = '9h'
+  })
+  await page.waitForFunction(() => window.fixture.cancelled === 2)
+  const body = page.locator('#body')
+  await body.filter({ hasText: '译文 New intro' }).waitFor()
+  assert.ok(await page.locator('#body span').isVisible())
+  await page.locator('#body button').click()
+  await body.filter({ hasText: '译文 New intro expanded.' }).waitFor()
+  await page.waitForTimeout(850)
+  assert.equal(await output.count(), 0)
+  assert.equal(await body.innerText(), '译文 New intro expanded.')
+  await page.locator('time').evaluate((el) => (el.textContent = '8h'))
+  await body.evaluate((el) => (el.firstElementChild.firstChild.data = 'New intro expanded.'))
+  await body.filter({ hasText: '译文 New intro expanded.' }).waitFor()
+  assert.deepEqual((await requests()).map((r) => r.text).sort(), [
+    'New intro',
+    'New intro expanded.',
+    'Old text',
+    'Removed text',
+  ])
+  await page.locator('#body').evaluate((el) => el.setAttribute('data-testid', 'User-Name'))
+  await body.getByText('New intro expanded.', { exact: true }).waitFor()
+  assert.ok(await page.locator('#body').isVisible())
+  await ball.click()
+  assert.equal(await page.locator('main [data-ot-concealed]').count(), 0)
+  assert.equal(await page.locator('#body').innerHTML(), '<span>New intro expanded.</span>')
+})
+test('X modern posts retain whitespace and DOM identity across live edits and ignore unknown page chrome', async (t) => {
+  const classes = 'text-primary whitespace-pre-wrap text-body'
+  const html = `<html lang="en"><main data-navigation-stop><article>
+    <header><div class="${classes}" dir="auto">Author Name</div></header>
+    <div id="modern" dir="auto" class="${classes}" style="font:16px/22px sans-serif; white-space:pre-wrap"><span>First line
+
+  - The next line
+\t- Last line</span></div>
+    <div data-testid="sidebarColumn"><div data-testid="tweetText">Do not send this</div></div>
+    <div data-testid="socialContext">Someone reposted</div>
+    <div data-testid="User-Name"><div class="${classes}" dir="auto">New User</div></div>
+    <div data-testid="longformRichTextComponent"><div data-block="true"><p id="rich">Long post</p></div></div>
+    <div data-slot="embedded-tweet-frame"><article><div class="${classes}" dir="auto" id="embed">Embedded post</div></article></div>
+    </article></main></html>`
+  const { page, ball, output, requests } = await fixture(t, {
+    url: 'https://pro.x.com/home',
+    html,
+    values: xSettings({ mode: 'only' }),
+  })
+  await page.evaluate(() => {
+    window.sourceNode = document.querySelector('#modern span').firstChild
+    window.fixture.answer = (text) =>
+      text
+        .replace('First line', '第一行')
+        .replace('The next line', '下一行')
+        .replace('Last line', '最后一行')
+        .replace('Fresh post', '新帖子')
+        .replace('Long post', '长文')
+        .replace('Live addition', '新内容')
+        .replace('Embedded post', '引用帖')
+  })
+  await ball.click()
+  await page.getByText('第一行', { exact: false }).waitFor()
+  await page.getByText('长文', { exact: true }).waitFor()
+  await page.getByText('引用帖', { exact: true }).waitFor()
+  assert.equal(await page.locator('#modern').textContent(), '第一行\n\n  - 下一行\n\t- 最后一行')
+  assert.equal(await output.count(), 0)
+  assert.equal((await requests()).length, 3)
+  await page.evaluate(() => {
+    window.sourceNode.data = 'Fresh post'
+    document.querySelector('#rich').firstChild.data = 'Live addition'
+  })
+  await page.getByText('新帖子', { exact: true }).waitFor()
+  await page.getByText('新内容', { exact: true }).waitFor()
+  assert.equal(
+    await page.evaluate(() => window.sourceNode === document.querySelector('#modern span').firstChild),
+    true,
+  )
+  await ball.click()
+  assert.equal(await page.locator('#modern').textContent(), 'Fresh post')
+  assert.equal(await page.locator('#rich').textContent(), 'Live addition')
+  assert.equal(await page.locator('#embed').textContent(), 'Embedded post')
+  assert.equal((await requests()).length, 5)
+})
+
+test('X mixed spans fall back inside the text box and a damaged response leaves the post legible', async (t) => {
+  const html = `<html lang="en"><article>
+    <div id="mixed" style="font-size:17px;line-height:25px;letter-spacing:.3px" data-testid="tweetText"><span>A very </span><span>long demo </span><a href="/desk">@desk</a></div>
+    <div id="broken" data-testid="tweetText">Unsafe translation <a href="/demo">@demo</a> test</div>
+  </article></html>`
+  const { page, ball, output, requests } = await fixture(t, {
+    url: twitterUrl,
+    html,
+    values: xSettings({ mode: 'only' }),
+  })
+  const before = await page.locator('article').innerHTML()
+  await page.evaluate(
+    () =>
+      (window.fixture.answer = (text) =>
+        text.startsWith('A very') ? text.replace('A very long demo', '长演示') : '错误⟦988⟧'),
+  )
+  await ball.click()
+  await output.first().waitFor()
+  await page.waitForFunction(() => window.fixture.requests.length >= 3)
+  assert.equal(await output.count(), 1)
+  const host = page.locator('#mixed > [data-open-translate=translation]')
+  assert.deepEqual(
+    await host.evaluate((el) => {
+      const css = getComputedStyle(el)
+      return [css.display, css.fontSize, css.lineHeight, css.letterSpacing]
+    }),
+    ['inline', '17px', '25px', '0.3px'],
+  )
+  assert.equal(await output.innerText(), '长演示 @desk')
+  assert.equal(await page.locator('#broken').innerText(), 'Unsafe translation @demo test')
+  assert.doesNotMatch((await requests()).map((r) => r.text).join(' '), /@desk|@demo/)
+  await ball.click()
+  await output.first().waitFor({ state: 'detached' })
+  assert.equal(await page.locator('article').innerHTML(), before)
+})

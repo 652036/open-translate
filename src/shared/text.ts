@@ -4,6 +4,7 @@ import {
   chineseSpacing,
   clarifyCredits,
   isIdentity,
+  modelAliases,
   protectIdentities,
   protectNames,
   translateLabel,
@@ -114,6 +115,8 @@ export function maskTerms(
   options?: TranslationOptions,
 ) {
   const { lengths, terms } = compile(glossary, target)
+  const chinese = !!options && (target === 'zh-CN' || target === 'zh-TW')
+  const names = chinese ? modelAliases(text) : undefined
   let counter = 0
   const values = new Map<string, string>()
   const existing = new Set(Array.from(text.matchAll(marker), (m) => m[1]))
@@ -153,7 +156,7 @@ export function maskTerms(
       .split(/(⟦\d+⟧)/u)
       .map((part, i) => (i % 2 ? part : apply(part)))
       .join('')
-    return protectNames(result, token, options.source, target)
+    return protectNames(result, token, options.source, target, names)
   }
   let masked = '',
     last = 0
@@ -163,7 +166,6 @@ export function maskTerms(
     last = match.index + match[0].length
   }
   masked += protect(text.slice(last))
-  const chinese = !!options && (target === 'zh-CN' || target === 'zh-TW')
   const lookup = (key: string) => values.get(key) ?? key
   const fixed = new Set(existing)
   if (options) {
@@ -254,9 +256,21 @@ async function translatePiece(
     const a = found.split(','),
       b = expected.split(',')
     if (a.length !== b.length) return false
-    // The same multiset is required even when a noun changes position.
+    // A name can move within a sentence, never across a marked line break.
+    // In particular, don't swap two ranked items in a translated list.
     const structure = (list: string[]) => list.filter((id) => fixed.has(id)).join(',')
-    return structure(a) === structure(b) && a.sort().join(',') === b.sort().join(',')
+    if (structure(a) !== structure(b)) return false
+    const breaks = new Set(
+      [...core.matchAll(/⟦(\d+)⟧\n/gu)].map((m) => m[1]).filter((id) => fixed.has(id)),
+    )
+    const positions = (list: string[]) => {
+      let line = 0
+      return list
+        .map((id) => (breaks.has(id) ? ++line : line) + ':' + id)
+        .sort()
+        .join(',')
+    }
+    return positions(a) === positions(b)
   }
   if (fixed && expected && !matches(output)) {
     // Only accept normalized brackets when they restore the entire expected set.

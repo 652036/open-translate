@@ -4,11 +4,13 @@
 
 在浏览器中逐段对照阅读外文网页，翻译视频字幕、图片和文件。可以直接使用免密钥服务，也可以接入自己的 API、Ollama 或浏览器本地翻译模型。
 
-**0.3.2 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE)
+**0.4.0 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE)
 
 **[获取油猴版](userscript/open-translate.user.js)** · [安装说明与侧边操作](docs/USERSCRIPT.md)
 
-0.3.2 在油猴管理器响应慢时也会等待请求确认。默认 Google 网页翻译**每 60 秒最多 100 次请求**。超出后自动排队，不设每日或累计上限。详见[请求计数说明](docs/PROVIDERS.md#默认-google-的请求计数)。
+**0.4.0 优化了 [X／推特阅读](docs/USERSCRIPT.md#x推特)。** 作者名、账号栏、时间和互动数据保持原样。回复、引用帖各自翻译。「仅译文」优先在原位替换文字，沿用原帖的字号、行高、换行和链接。手机上照常轻触右侧悬浮球即可。
+
+默认 Google 网页翻译**每 60 秒最多 100 次请求**。超出后自动排队，不设每日或累计上限。详见[请求计数说明](docs/PROVIDERS.md#默认-google-的请求计数)。
 
 默认开启**增强翻译**，保留账号、话题和常见产品型号。右键点击悬浮球可切换。已安装旧版时，打开油猴里原有的 Open Translate 条目，全选替换为新版完整脚本，保存并刷新网页。详见[英译中实例和测试结果](docs/QUALITY.md)。
 
@@ -33,14 +35,14 @@
 
 ### Chrome、Edge 等 Chromium 浏览器
 
-1. 取用 `open-translate-0.3.2-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
+1. 取用 `open-translate-0.4.0-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，打开「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的目录。从源码构建时选择 `dist/chromium`。
 4. 固定扩展，刷新一个普通网页。点击「翻译此页」或按 `Alt+A`，再次触发即可还原。可用 [示例短文](tests/fixtures/article.html) 检查阅读效果。
 
 ### Firefox
 
-解压 `open-translate-0.3.2-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
+解压 `open-translate-0.4.0-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
 
 声明的最低版本为 Chromium 128 和 Firefox 142。扩展商店、浏览器内部页面和受保护的 PDF 查看器会限制注入。本地网页需要另行开启文件网址访问权限，工作台选择本地文件无需此权限。
 
@@ -54,7 +56,7 @@
 | 入口               | 用法                                         |
 | ------------------ | -------------------------------------------- |
 | `Alt+A`            | 翻译当前网页或还原，默认优先识别正文         |
-| `Alt+W`            | 翻译整页，包含导航等可读内容                 |
+| `Alt+W`            | 翻译整页。X 上仍会跳过作者栏、导航和计数     |
 | `Alt+S`            | 在油猴版打开或收起翻译面板                   |
 | `Alt+Q`            | 翻译选中文字，也可点划词按钮                 |
 | `Alt+I`            | 预览当前输入框的译文，确认后替换             |

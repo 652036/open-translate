@@ -485,3 +485,75 @@ test('Google minute budget is shared across tabs and resumes without reporting a
   }
   assert.deepEqual(calls.map((c) => c.text).sort(), ['First tab example', 'Second tab example'])
 })
+test('X extension scopes both commands to public posts and restores original nodes without new requests', async (t) => {
+  const { save, calls, site, stub } = await setup(t)
+  await save({ rules: [{ domain: 'x.com', action: 'manual', include: 'main', exclude: '.skip' }] })
+  const html = `<html lang="en"><main>
+ <h1>Post</h1><div data-testid="UserName">Public Name</div>
+ <div data-testid="UserDescription">Building tools for readers.</div>
+ <article data-testid="tweet">
+   <div data-testid="User-Name"><a href="/maker">Maker Studio</a> @maker · <time>2h</time></div>
+   <div data-testid="tweetText" lang="en"><span>Demo by </span><a href="/maker">@maker</a><span> #NewRelease</span></div>
+   <div role="link"><div data-testid="tweetText" lang="en">Go back</div></div>
+   <div data-testid="card.wrapper"><div>docs.example</div><h3>Getting started</h3></div>
+   <div class="skip"><div data-testid="tweetText">Excluded</div></div>
+   <div data-testid="tweetText" hidden>Hidden</div>
+   <div data-testid="tweetText" lang="zh">发布啦 @verylongname #OpenSource</div>
+   <div data-testid="tweetText"><a href="/alone">@alone</a> #Release</div>
+   <div role="group">Share</div>
+ </article>
+ <section data-testid="twitterArticleReadView"><div data-testid="twitterArticleTitle">Testing translation</div>
+ <div data-block="true"><p>Long article paragraph.</p></div></section>
+ </main><aside><div data-testid="tweetText">Not included</div></aside></html>`
+  const { page, command } = await site(html, 'x.com')
+  const before = await page.locator('main').innerHTML()
+  const original = await page.locator('article [data-testid=tweetText] a').first().elementHandle()
+  stub((text) => (text === 'Go back' ? '转身往回走' : '译文 ' + text))
+  await command('start')
+  await eventually(async () => (await page.locator(tr).count()) === 6)
+  const translated = page.locator('article ' + tr + ' .text')
+  assert.equal(await translated.nth(1).innerText(), '转身往回走')
+  assert.deepEqual(
+    calls.map((c) => c.text).sort(),
+    [
+      'Building tools for readers.',
+      'Demo by @OTX0Q #OTX1Q',
+      'Go back',
+      'Getting started',
+      'Testing translation',
+      'Long article paragraph.',
+    ].sort(),
+  )
+  assert.equal(await translated.first().innerText(), '译文 Demo by @maker #NewRelease')
+  const body = page.locator('article [data-testid=tweetText]').first()
+  await save({ mode: 'only' })
+  await eventually(async () => (await body.innerText()) === '译文 Demo by @maker #NewRelease')
+  assert.ok(await original.isVisible())
+  assert.equal(await body.locator(tr).count(), 0)
+  await save({ scale: 130 })
+  await body.locator('[data-ot-concealed]').first().waitFor({ state: 'attached' })
+  assert.ok(await body.isVisible())
+  assert.equal(await body.locator(tr).evaluate((el) => getComputedStyle(el).display), 'inline')
+  assert.equal(await page.locator('[data-testid=User-Name] ' + tr).count(), 0)
+  await save({ mode: 'dual', style: 'line' })
+  await page
+    .locator(tr + ' .line')
+    .first()
+    .waitFor()
+  await command('stop')
+  assert.equal(await page.locator('main').innerHTML(), before)
+  assert.ok(await original.evaluate((el) => el.isConnected))
+  await command('full')
+  await eventually(async () => (await page.locator(tr).count()) === 6)
+  assert.equal(calls.length, 6)
+  await command('stop')
+  assert.equal(await page.locator('main').innerHTML(), before)
+  await page.evaluate(() => {
+    history.pushState({}, '', '/i/chat/123')
+    document.querySelector('main').innerHTML =
+      '<article><div data-testid="tweetText">Private message</div></article>'
+  })
+  assert.equal((await command('full')).total, 0)
+  await delay(220)
+  assert.equal(calls.length, 6)
+})

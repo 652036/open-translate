@@ -17,6 +17,7 @@ import {
   type Segment,
 } from './segments'
 import { renderSegment, type Rendered } from './render'
+import { twitter, tweetBodies } from './twitter'
 
 type Task = {
   item: Segment
@@ -24,6 +25,7 @@ type Task = {
   result?: string
   rendered?: Rendered
   removed?: boolean
+  group?: string
 }
 
 export class Reader {
@@ -87,7 +89,7 @@ export class Reader {
     this.running = true
     this.observe()
     this.collect(document.body)
-    if (!this.tasks.size) this.feedback('noText')
+    if (!this.tasks.size && !twitter) this.feedback('noText')
   }
   private observe(root: HTMLElement | ShadowRoot = document.documentElement) {
     this.observer.observe(root, {
@@ -95,7 +97,15 @@ export class Reader {
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['hidden', 'aria-hidden', 'lang', 'translate', 'contenteditable'],
+      attributeFilter: [
+        'hidden',
+        'inert',
+        'aria-hidden',
+        'lang',
+        'translate',
+        'contenteditable',
+        ...(twitter ? ['data-testid', 'href', 'alt'] : []),
+      ],
     })
   }
   private mutate(fn: () => void) {
@@ -153,7 +163,7 @@ export class Reader {
     }
   }
   private previousParagraph(item: Segment) {
-    if (!this.running || !this.s.profiles[this.s.provider]?.pageContext) return
+    if (twitter || !this.running || !this.s.profiles[this.s.provider]?.pageContext) return
     const { parent } = item
     if (
       !parent.matches('p') ||
@@ -191,7 +201,8 @@ export class Reader {
     task.item = item
     task.state = 'working'
     try {
-      const translated = await translate(this.s, item.text, this.group, {
+      if (twitter) task.group = newGroup()
+      const translated = await translate(this.s, item.text, task.group ?? this.group, {
         hint: item.hint,
         webPrevious: this.previousParagraph(item),
         webLabel: this.s.enhance && this.s.provider === 'google' && isWebLabel(item),
@@ -215,6 +226,7 @@ export class Reader {
       }
       task.result = translated
       this.mutate(() => {
+        if (task.removed) return
         task.rendered = renderSegment(item, translated, this.s)
       })
       task.state = 'done'
@@ -270,6 +282,7 @@ export class Reader {
     const parent = blockAt(el, '', this.s.enhance)
     if (!parent || composedClosest(parent, own) || this.tasks.has(parent)) return
     if (this.rule?.exclude && !validSelector(this.rule.exclude)) return
+    if (twitter && this.rule?.include && !validSelector(this.rule.include)) return
     this.observe()
     const tree = parent.getRootNode()
     if (tree instanceof ShadowRoot) this.observeShadow(tree)
@@ -279,12 +292,14 @@ export class Reader {
     this.viewport.unobserve(parent)
     for (const task of this.tasks.get(parent) ?? []) {
       task.removed = true
+      if (task.group && task.state === 'working') cancel(task.group)
       task.rendered?.restore()
     }
     this.tasks.delete(parent)
   }
   private onMutation(records: MutationRecord[]) {
     if (!records.length) return
+    let removed = false
     for (const record of records) {
       const el =
         record.target instanceof ShadowRoot
@@ -295,6 +310,12 @@ export class Reader {
       if (!el || composedClosest(el, own)) continue
       const parent = blockAt(el, this.include, this.s.enhance)
       if (parent && (this.running || this.tasks.has(parent))) this.changes.add(parent)
+      if (twitter) {
+        if (record.removedNodes.length) removed = true
+        if (el instanceof HTMLElement && this.tasks.has(el)) this.changes.add(el)
+        if (parent) continue
+        if (record.attributeName === 'href' || record.attributeName === 'alt') continue
+      }
       if (
         record.type === 'childList' &&
         Array.from(record.addedNodes).every((node) => node instanceof Element && node.matches(own)) &&
@@ -303,7 +324,23 @@ export class Reader {
         continue
       if (record.type === 'attributes' && el instanceof HTMLElement) this.added.add(el)
       for (const child of record.addedNodes)
-        if (child instanceof HTMLElement && !child.matches(own)) this.added.add(child)
+        if (
+          child instanceof HTMLElement &&
+          !child.matches(own) &&
+          (!twitter || child.matches(tweetBodies) || child.querySelector(tweetBodies))
+        )
+          this.added.add(child)
+    }
+    if (twitter) {
+      // X recycles timeline rows. Drop stale text and cancel just this
+      // consumer now, before allowing a delayed response to paint it.
+      if (removed)
+        for (const [parent, tasks] of this.tasks) {
+          const host = tasks[0].rendered?.host
+          if (!parent.isConnected || (host && host.parentNode !== parent)) this.changes.add(parent)
+        }
+      for (const parent of this.changes) this.untrack(parent)
+      this.observer.takeRecords()
     }
     if (!this.timer && (this.changes.size || this.added.size))
       this.timer = window.setTimeout(() => this.flush(), 120)
@@ -356,7 +393,7 @@ export class Reader {
     this.added.clear()
     this.pending = []
     this.include = ''
-    if (this.tasks.size) cancel(this.group)
+    if (this.tasks.size && !twitter) cancel(this.group)
     this.group = newGroup()
     for (const parent of this.tasks.keys()) this.untrack(parent)
     this.lastError = undefined
