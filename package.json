@@ -1,6 +1,6 @@
 {
   "name": "open-translate",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Bilingual web, video and document translation for Chromium, Firefox and Tampermonkey",
   "private": true,
   "type": "module",

@@ -20,7 +20,10 @@ export function write(key: string, value: unknown) {
 }
 
 const prefix = googleStartsKey + '.'
-const claimLifetime = 3000
+const acknowledgementTimeout = 3000
+// A reply can be delayed after an approved request has already started. Other
+// tabs must keep its reservation until even the latest possible start expires.
+const pendingLifetime = acknowledgementTimeout + googleWindowMs
 type PageStarts = { key: string; starts: number[]; pending?: number }
 
 // GM values are cached by each userscript instance. For active tabs ask the
@@ -28,7 +31,7 @@ type PageStarts = { key: string; starts: number[]; pending?: number }
 // per-document values also cover navigation and recently closed tabs.
 export function googleLog(): StartLog | undefined {
   if (typeof GM_listValues !== 'function' || typeof GM_deleteValue !== 'function') return
-  let live = typeof GM_getTabs === 'function' && typeof GM_saveTab === 'function'
+  const live = typeof GM_getTabs === 'function' && typeof GM_saveTab === 'function'
   let key = ''
   let starts: number[] = []
   let pending: number | undefined
@@ -40,16 +43,18 @@ export function googleLog(): StartLog | undefined {
       try {
         GM_saveTab(entry)
       } catch {
-        live = false
+        // Never downgrade to the cached path on a transient manager failure.
+        if (pending !== undefined) return false
       }
     }
-    if (live && pending !== undefined) return
+    if (live && pending !== undefined) return true
     try {
       if (!starts.length && pending === undefined) GM_deleteValue(key)
       else write(key, { starts, pending })
     } catch {
       // The in-memory window remains in force if manager storage is unavailable.
     }
+    return true
   }
   function snapshot(signal: AbortSignal) {
     return new Promise<PageStarts[]>((resolve) => {
@@ -59,11 +64,11 @@ export function googleLog(): StartLog | undefined {
         resolve(Object.values(tabs) as PageStarts[])
       }
       const stop = () => finish()
-      const timer = setTimeout(stop, claimLifetime)
+      const timer = setTimeout(stop, acknowledgementTimeout)
       if (signal.aborted) return stop()
       signal.addEventListener('abort', stop, { once: true })
       try {
-        GM_getTabs(finish)
+        GM_getTabs((tabs) => finish(tabs))
       } catch {
         stop()
       }
@@ -97,7 +102,8 @@ export function googleLog(): StartLog | undefined {
     let reserved = 0
     for (const [name, value] of logs) {
       times.push(...value.starts.slice(0, googlePerMinute).filter((t) => recentGoogleStart(t, now)))
-      if (name !== key && value.pending !== undefined && now - value.pending < claimLifetime) reserved++
+      if (name !== key && value.pending !== undefined && now - value.pending < pendingLifetime)
+        reserved++
     }
     return { times, reserved }
   }
@@ -114,24 +120,25 @@ export function googleLog(): StartLog | undefined {
       // Rotate a fully expired key before another tab can prune it.
       if (!starts.length) key = prefix + crypto.getRandomValues(new Uint32Array(3)).join('.')
       pending = now
-      publish()
+      const announced = publish()
       try {
         if (live) {
-          active = await snapshot(signal)
+          const next = announced ? await snapshot(signal) : []
           if (signal.aborted) throw new Error('cancelled')
           // Never proceed on an unacknowledged reservation.
-          if (!active.some((page) => page?.key === key && page.pending === now)) {
-            if (!active.length) live = false
+          if (!next.some((page) => page?.key === key && page.pending === now)) {
             release()
-            await delay(40, signal)
+            await delay(300 + Math.random() * 200, signal)
             return null
           }
+          active = next
         } else {
           // Older managers only offer asynchronous propagation of GM values.
           await delay(available <= 10 ? 160 : 35, signal)
         }
         const { times, reserved } = scan()
-        if (times.length + reserved < googlePerMinute && Date.now() - now < claimLifetime) return release
+        if (times.length + reserved < googlePerMinute && Date.now() - now < acknowledgementTimeout)
+          return release
         release()
         // Back off with jitter if two pending reservations contested the last slot.
         if (times.length < googlePerMinute) await delay(30 + Math.random() * 120, signal)

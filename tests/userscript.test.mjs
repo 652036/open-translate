@@ -811,3 +811,39 @@ test('Closing an active tab retains its last Google request until it ages out', 
   await next.output.waitFor()
   assert.equal((await next.requests()).length, 1)
 })
+
+test('A slow or missing manager acknowledgement never enables the cached fallback', async (t) => {
+  const tabStore = new Map()
+  const { page, ball, output, requests } = await fixture(t, {
+    tabStore,
+    html: '<article lang="en"><p>This request must wait.</p></article>',
+  })
+  await page.evaluate(() => {
+    const read = window.GM_getTabs
+    const save = window.GM_saveTab
+    const m = window.fixture
+    m.probes = 0
+    m.allow = false
+    window.GM_getTabs = (callback) => {
+      m.probes++
+      if (m.probes === 1) return // Timeout, then an empty reply and a temporary error.
+      if (m.probes === 3) throw Error('busy')
+      if (!m.allow) return callback({})
+      return read(callback)
+    }
+    window.GM_saveTab = (record) => {
+      if (m.probes === 2 && record.pending !== undefined && !m.denied) {
+        m.denied = true
+        throw Error('paused')
+      }
+      return save(record)
+    }
+  })
+  await ball.click()
+  await page.waitForFunction(() => window.fixture.probes >= 4, null, { timeout: 16000 })
+  assert.equal((await requests()).length, 0)
+  assert.ok(await page.evaluate(() => window.fixture.denied))
+  await page.evaluate(() => (window.fixture.allow = true))
+  await output.waitFor()
+  assert.equal((await requests()).length, 1)
+})

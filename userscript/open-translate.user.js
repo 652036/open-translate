@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.3.1
+// @version      0.3.2
 // @description  Click the floating button to translate and click again to restore. Text for translation goes to your chosen service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译，再点还原。支持双语字幕、划词和输入翻译。待译文字发往所选服务，默认 Google。
 // @author       Open Translate contributors
@@ -5646,7 +5646,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   function write(key, value) {
     GM_setValue(key, JSON.stringify(value));
   }
-  var prefix = googleStartsKey + ".", claimLifetime = 3e3;
+  var prefix = googleStartsKey + ".", acknowledgementTimeout = 3e3, pendingLifetime = acknowledgementTimeout + 6e4;
   function googleLog() {
     if (typeof GM_listValues != "function" || typeof GM_deleteValue != "function") return;
     let live = typeof GM_getTabs == "function" && typeof GM_saveTab == "function", key = "", starts = [], pending, active2 = [];
@@ -5656,24 +5656,25 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         try {
           GM_saveTab(entry);
         } catch {
-          live = !1;
+          if (pending !== void 0) return !1;
         }
-      if (!(live && pending !== void 0))
-        try {
-          !starts.length && pending === void 0 ? GM_deleteValue(key) : write(key, { starts, pending });
-        } catch {
-        }
+      if (live && pending !== void 0) return !0;
+      try {
+        !starts.length && pending === void 0 ? GM_deleteValue(key) : write(key, { starts, pending });
+      } catch {
+      }
+      return !0;
     }
     function snapshot2(signal) {
       return new Promise((resolve) => {
         function finish(tabs = {}) {
           clearTimeout(timer), signal.removeEventListener("abort", stop), resolve(Object.values(tabs));
         }
-        let stop = () => finish(), timer = setTimeout(stop, claimLifetime);
+        let stop = () => finish(), timer = setTimeout(stop, acknowledgementTimeout);
         if (signal.aborted) return stop();
         signal.addEventListener("abort", stop, { once: !0 });
         try {
-          GM_getTabs(finish);
+          GM_getTabs((tabs) => finish(tabs));
         } catch {
           stop();
         }
@@ -5694,7 +5695,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       key && logs.set(key, { key, starts, pending });
       let times = [], reserved2 = 0;
       for (let [name, value] of logs)
-        times.push(...value.starts.slice(0, 100).filter((t3) => recentGoogleStart(t3, now))), name !== key && value.pending !== void 0 && now - value.pending < claimLifetime && reserved2++;
+        times.push(...value.starts.slice(0, 100).filter((t3) => recentGoogleStart(t3, now))), name !== key && value.pending !== void 0 && now - value.pending < pendingLifetime && reserved2++;
       return { times, reserved: reserved2 };
     }
     function release() {
@@ -5704,16 +5705,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       read: () => scan().times,
       async reserve(signal, available) {
         let now = Date.now();
-        starts = starts.filter((t3) => recentGoogleStart(t3, now)), starts.length || (key = prefix + crypto.getRandomValues(new Uint32Array(3)).join(".")), pending = now, publish();
+        starts = starts.filter((t3) => recentGoogleStart(t3, now)), starts.length || (key = prefix + crypto.getRandomValues(new Uint32Array(3)).join(".")), pending = now;
+        let announced = publish();
         try {
           if (live) {
-            if (active2 = await snapshot2(signal), signal.aborted) throw new Error("cancelled");
-            if (!active2.some((page) => page?.key === key && page.pending === now))
-              return active2.length || (live = !1), release(), await delay(40, signal), null;
+            let next = announced ? await snapshot2(signal) : [];
+            if (signal.aborted) throw new Error("cancelled");
+            if (!next.some((page) => page?.key === key && page.pending === now))
+              return release(), await delay(300 + Math.random() * 200, signal), null;
+            active2 = next;
           } else
             await delay(available <= 10 ? 160 : 35, signal);
           let { times, reserved: reserved2 } = scan();
-          return times.length + reserved2 < 100 && Date.now() - now < claimLifetime ? release : (release(), times.length < 100 && await delay(30 + Math.random() * 120, signal), null);
+          return times.length + reserved2 < 100 && Date.now() - now < acknowledgementTimeout ? release : (release(), times.length < 100 && await delay(30 + Math.random() * 120, signal), null);
         } catch (err2) {
           throw release(), err2;
         }
@@ -9662,7 +9666,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.3.1";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.3.2";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);
