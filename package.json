@@ -1,0 +1,50 @@
+{
+  "name": "open-translate",
+  "version": "0.1.0",
+  "description": "Bilingual web, video and document translation for Chromium and Firefox",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "check": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --import tsx --test --test-isolation=none tests/unit/*.test.ts",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
+    "verify": "npm run check && npm test && npm run build && npm run test:e2e",
+    "package": "npm run build && node scripts/package.mjs",
+    "test:firefox": "node tests/firefox-smoke.mjs",
+    "test:live": "node --import tsx scripts/smoke-live.ts"
+  },
+  "dependencies": {
+    "@tesseract.js-data/chi_sim": "1.0.0",
+    "@tesseract.js-data/deu": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/fra": "1.0.0",
+    "@tesseract.js-data/jpn": "1.0.0",
+    "@tesseract.js-data/kor": "1.0.0",
+    "@tesseract.js-data/rus": "1.0.0",
+    "@tesseract.js-data/spa": "1.0.0",
+    "fflate": "0.8.4",
+    "lucide-preact": "1.94.0",
+    "pdfjs-dist": "6.5.438",
+    "preact": "11.3.0",
+    "tesseract.js": "7.0.0"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "@types/chrome": "0.3.10",
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "pdf-lib": "1.17.1",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2"
+  }
+}

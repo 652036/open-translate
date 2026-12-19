@@ -1,0 +1,124 @@
+import { render } from 'preact'
+import { useState, useEffect } from 'preact/hooks'
+import {
+  Languages,
+  FileText,
+  BookOpen,
+  Star,
+  SlidersHorizontal,
+  Globe2,
+  Server,
+  ShieldCheck,
+  ChevronRight,
+  Menu,
+  X,
+} from 'lucide-preact'
+import { Provider, Brand, useSession } from './common'
+import { TextPage } from './text'
+import { Services } from './services'
+import { SettingsPage, Sites, Privacy } from './preferences'
+import { Glossary, Library } from './library'
+import { Documents } from './documents'
+import { engine } from '../shared/catalog'
+import type { Page } from '../shared/messages'
+
+function App() {
+  const { s, t } = useSession()
+  const [hash, update] = useState(location.hash)
+  const [open, toggle] = useState(false)
+  const [name, query] = hash.slice(1).split('?')
+  const params = new URLSearchParams(query)
+  const navigation = [
+    { id: 'text', icon: Languages, title: t('文本翻译', 'Text') },
+    { id: 'documents', icon: FileText, title: t('文件翻译', 'Files') },
+    { id: 'library', icon: Star, title: t('我的收藏', 'Saved') },
+    { id: 'glossary', icon: BookOpen, title: t('术语库', 'Glossary') },
+    { id: 'services', icon: Server, title: t('翻译服务', 'Services') },
+    { id: 'settings', icon: SlidersHorizontal, title: t('阅读与交互', 'Reading & controls') },
+    { id: 'sites', icon: Globe2, title: t('站点规则', 'Site rules') },
+    { id: 'privacy', icon: ShieldCheck, title: t('隐私与数据', 'Privacy & data') },
+  ] as const
+  const current = navigation.find((entry) => entry.id === name) ?? navigation[0]
+  const page: Page = current.id
+  useEffect(() => {
+    const onChange = () => {
+      update(location.hash)
+      toggle(false)
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+  useEffect(() => {
+    document.title = current.title + ' · Open Translate'
+  }, [current.title])
+  return (
+    <div class={'shell' + (open ? ' mobile-open' : '')}>
+      <header class="mobile-header">
+        <Brand />
+        <button class="icon-button" title={t('导航', 'Navigation')} onClick={() => toggle(!open)}>
+          {open ? <X /> : <Menu />}
+        </button>
+      </header>
+      {open && (
+        <button class="scrim" aria-label={t('关闭导航', 'Close menu')} onClick={() => toggle(false)} />
+      )}
+      <aside>
+        <Brand />
+        <nav>
+          <div class="group-label">{t('工作台', 'Workspace')}</div>
+          {navigation.map(({ id, icon: Icon, title }) => (
+            <div key={id}>
+              {id === 'services' && <div class="group-label">{t('偏好设置', 'Preferences')}</div>}
+              <a
+                href={'#' + id}
+                aria-current={page === id ? 'page' : undefined}
+                onClick={() => toggle(false)}
+              >
+                <Icon size={18} />
+                {title}
+              </a>
+            </div>
+          ))}
+        </nav>
+        <div class="side-bottom">
+          <a class="service-link" href="#services">
+            <span class="status-dot" />
+            <div>
+              <small>{t('当前服务', 'Current provider')}</small>
+              <b>{engine(s.provider).name}</b>
+            </div>
+            <ChevronRight size={14} />
+          </a>
+          <div class="version">Open Translate · v{chrome.runtime.getManifest().version}</div>
+        </div>
+      </aside>
+      <main class="workspace" id="workspace">
+        <div class="content">
+          <div hidden={page !== 'text'}>
+            <TextPage />
+          </div>
+          <div hidden={page !== 'documents'}>
+            <Documents
+              token={params.get('import') ?? undefined}
+              images={params.has('image')}
+              active={page === 'documents'}
+            />
+          </div>
+          {page === 'services' && <Services key={hash} requested={params.get('engine') ?? undefined} />}
+          {page === 'settings' && <SettingsPage />}
+          {page === 'sites' && <Sites />}
+          {page === 'privacy' && <Privacy />}
+          {page === 'glossary' && <Glossary />}
+          {page === 'library' && <Library />}
+        </div>
+      </main>
+    </div>
+  )
+}
+render(
+  <Provider>
+    <App />
+  </Provider>,
+  document.getElementById('root')!,
+)

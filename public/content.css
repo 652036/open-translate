@@ -1,0 +1,4 @@
+/* This sheet only affects nodes marked by the active content script. */
+[data-ot-concealed='true'] {
+  display: none !important;
+}

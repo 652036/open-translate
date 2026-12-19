@@ -1,0 +1,322 @@
+import { useEffect, useState } from 'preact/hooks'
+import {
+  CircleCheck,
+  Globe2,
+  KeyRound,
+  LoaderCircle,
+  Monitor,
+  Trash2,
+  FlaskConical,
+} from 'lucide-preact'
+import {
+  type EngineId,
+  engine,
+  engineIds,
+  endpoint,
+  originPattern,
+  validEndpoint,
+} from '../shared/catalog'
+import { newGroup, translate } from '../shared/messages'
+import { explain } from '../shared/errors'
+import { supportsNative } from '../shared/native'
+import { ProviderSelect, useSession } from './common'
+
+export function Services({ requested }: { requested?: string }) {
+  const { s, config, t, save, toast, error } = useSession()
+  const initial = engineIds.find((id) => id === requested) ?? s.provider
+  const [id, select] = useState<EngineId>(initial)
+  const def = engine(id)
+  const profile = s.profiles[id]
+  const [url, setURL] = useState(endpoint(id, profile))
+  const [model, setModel] = useState(profile?.model ?? def.model ?? '')
+  const [region, setRegion] = useState(profile?.region ?? '')
+  const [token, setToken] = useState('')
+  const [failure, setFailure] = useState('')
+  const [result, setResult] = useState('')
+  const [busy, setBusy] = useState(false)
+  const known = config.configured.includes(id) && url === endpoint(id, profile)
+  const native = id === 'native'
+  const credentials = !['native', 'google', 'mymemory'].includes(id)
+  useEffect(() => {
+    setURL(endpoint(id, profile))
+    setModel(profile?.model ?? def.model ?? '')
+    setRegion(profile?.region ?? '')
+    setToken('')
+    setFailure('')
+    setResult('')
+  }, [id])
+  const explanation = () => {
+    if (native)
+      return supportsNative()
+        ? t(
+            '翻译在本机运行。首次使用某个语言对时，浏览器可能需要下载语言包。',
+            'Translation runs on this device. The browser may download a language pack on first use.',
+          )
+        : t(
+            '当前浏览器不支持 Translator API，请使用支持此功能的 Chrome 或其他翻译服务。',
+            'This browser does not support the Translator API. Choose a supported version of Chrome or another service.',
+          )
+    if (id === 'google')
+      return t(
+        '无需密钥。此入口使用 Google 的非官方网页接口，可能限流、变更或无法访问。生产环境建议使用 Google Cloud 等正式 API。',
+        'No key needed. This unofficial Google web endpoint may be rate-limited, change or be unavailable. For production, use an official API such as Google Cloud.',
+      )
+    if (id === 'mymemory')
+      return t(
+        '免密钥，有每日免费额度。每次请求最多 500 字节，扩展会自动分段。建议明确选择原文语言。',
+        'Free daily quota without a key. Requests are split below 500 bytes. Choose an explicit source language for best results.',
+      )
+    if (def.custom)
+      return t(
+        '请填写完整接口路径。仅支持 HTTPS 或本机回环地址。修改地址会清除本服务保存的旧密钥。',
+        'Enter a complete HTTPS or loopback endpoint. Changing the URL removes the previously saved key for this service.',
+      )
+    if (id === 'microsoft')
+      return t(
+        '区域需与 Azure 资源所在区域一致。全局资源可留空。',
+        'Match the region of your Azure resource. Leave it blank for global resources.',
+      )
+    return t(
+      '使用自己的 API 密钥。价格、额度和语言支持以服务商为准。',
+      'Bring your own API key. Rates, quotas and supported languages depend on the provider.',
+    )
+  }
+  async function commit(test: boolean) {
+    setFailure('')
+    setResult('')
+    setBusy(true)
+    try {
+      if (def.custom) {
+        if (!validEndpoint(url.trim())) throw new Error('endpoint')
+        const granted = await chrome.permissions.request({ origins: [originPattern(url.trim())] })
+        if (!granted) throw new Error('permission')
+      }
+      const newProfile = {
+        url: def.custom ? url.trim() : undefined,
+        model: model.trim(),
+        region: region.trim(),
+      }
+      const saved = await save(
+        { provider: id, profiles: { ...s.profiles, [id]: newProfile } },
+        { secret: token.trim() || undefined, approve: true },
+      )
+      setToken('')
+      if (test) {
+        const dst = s.target === 'en' ? 'zh-CN' : s.target
+        const output = await translate(saved.settings, 'Hello, world!', newGroup(), {
+          source: 'en',
+          target: dst,
+        })
+        setResult(output)
+      } else toast(t('翻译服务已保存', 'Service saved'))
+    } catch (e) {
+      setFailure(explain(e, s.locale))
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function forget() {
+    if (!confirm(t('清除此服务保存在本机的密钥？', 'Remove the saved key for this service?'))) return
+    try {
+      await save({ provider: id }, { secret: '' })
+      setToken('')
+      setResult('')
+      toast(t('密钥已移除', 'Key removed'))
+    } catch (e) {
+      error(e)
+    }
+  }
+  const groups = [
+    {
+      title: t('免密钥与本地服务', 'No key & local services'),
+      ids: engineIds.filter((id) => engine(id).free),
+    },
+    {
+      title: t('专业翻译', 'Translation APIs'),
+      ids: engineIds.filter((id) => !engine(id).free && !engine(id).model),
+    },
+    {
+      title: t('AI 翻译', 'AI translation'),
+      ids: engineIds.filter((id) => !engine(id).free && engine(id).model),
+    },
+  ]
+  return (
+    <>
+      <div class="page-heading">
+        <div>
+          <h1>{t('翻译服务', 'Translation services')}</h1>
+          <p>
+            {t(
+              '选择文字的处理方式。切换服务后，已翻译的网页会还原。',
+              'Choose how text is processed. Switching providers restores translated pages.',
+            )}
+          </p>
+        </div>
+      </div>
+      <section class="card stack">
+        <div class="row">
+          <div>
+            <h2>{t('配置服务', 'Service configuration')}</h2>
+            <small>
+              {t('当前使用', 'Active')} · {engine(s.provider).name}
+            </small>
+          </div>
+          <ProviderSelect value={id} change={select} disabled={busy} />
+        </div>
+        <div class="callout">
+          {native ? <Monitor size={19} /> : <Globe2 size={19} />}
+          <div>
+            <b>{def.name}</b>
+            <p>{explanation()}</p>
+          </div>
+        </div>
+        {def.custom && (
+          <label class="field">
+            {t('接口地址', 'Endpoint')}
+            <input
+              type="url"
+              autoComplete="off"
+              spellcheck={false}
+              value={url}
+              onInput={(e) => setURL(e.currentTarget.value)}
+            />
+          </label>
+        )}
+        {def.model && (
+          <label class="field">
+            {t('模型名称', 'Model')}
+            <input
+              value={model}
+              placeholder={def.model}
+              spellcheck={false}
+              onInput={(e) => setModel(e.currentTarget.value)}
+            />
+          </label>
+        )}
+        {id === 'microsoft' && (
+          <label class="field">
+            {t('区域', 'Region')}
+            <input
+              placeholder="eastasia"
+              value={region}
+              onInput={(e) => setRegion(e.currentTarget.value)}
+            />
+          </label>
+        )}
+        {credentials && (
+          <div class="field">
+            <label for="api-key">API Key {def.free && t('（可选）', '(optional)')}</label>
+            <div class="key-input">
+              <KeyRound size={17} />
+              <input
+                id="api-key"
+                type="password"
+                value={token}
+                autoComplete="new-password"
+                spellcheck={false}
+                placeholder={
+                  known
+                    ? t('已保存在本机，留空保持不变', 'Saved on this device. Leave blank to keep.')
+                    : t('填写服务商提供的密钥', 'Enter your provider key')
+                }
+                onInput={(e) => setToken(e.currentTarget.value)}
+              />
+              {known && s.provider === id && (
+                <button class="icon-button" title={t('删除密钥', 'Remove API key')} onClick={forget}>
+                  <Trash2 size={17} />
+                </button>
+              )}
+            </div>
+            <small>
+              {t(
+                '密钥保存在本机浏览器的扩展存储中，未加密。请勿在共享设备上保存。',
+                'Stored unencrypted in this browser profile. Avoid saving keys on shared devices.',
+              )}
+            </small>
+          </div>
+        )}
+        {def.model && (
+          <div class="row">
+            <div>
+              <h3>{t('译文风格', 'Tone')}</h3>
+              <small>{t('应用于大语言模型的提示词。', 'Used in model translation prompts.')}</small>
+            </div>
+            <select
+              class="control"
+              aria-label={t('译文风格', 'Tone')}
+              value={s.tone}
+              onChange={(e) => save({ tone: e.currentTarget.value as typeof s.tone }).catch(error)}
+            >
+              <option value="natural">{t('自然流畅', 'Natural')}</option>
+              <option value="academic">{t('学术严谨', 'Academic')}</option>
+              <option value="concise">{t('简洁', 'Concise')}</option>
+              <option value="literal">{t('直译', 'Literal')}</option>
+            </select>
+          </div>
+        )}
+        {result && (
+          <div class="callout">
+            <CircleCheck size={18} />
+            <span>Hello, world! → {result}</span>
+          </div>
+        )}
+        {failure && (
+          <div role="alert" class="warning">
+            {failure}
+          </div>
+        )}
+        <div class="foot-row">
+          <small>
+            {native
+              ? t('测试将调用浏览器语言包。', 'Testing uses a browser language pack.')
+              : t(
+                  '启用后，待译文字会发送到所选服务。测试会发送 “Hello, world!”。',
+                  'Translation sends text to this provider. The test sends “Hello, world!”.',
+                )}
+          </small>
+          <div class="button-group">
+            <button
+              class="secondary"
+              disabled={busy || (native && !supportsNative())}
+              onClick={() => commit(true)}
+            >
+              {busy ? <LoaderCircle class="spin" size={16} /> : <FlaskConical size={16} />}
+              {t('保存并测试', 'Save & test')}
+            </button>
+            <button
+              class="primary"
+              disabled={busy || (native && !supportsNative())}
+              onClick={() => commit(false)}
+            >
+              {t('启用服务', 'Use service')}
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="card stack catalog">
+        <h2>{t('全部服务', 'All services')}</h2>
+        {groups.map((g) => (
+          <div key={g.title}>
+            <small>{g.title}</small>
+            <div class="chips">
+              {g.ids.map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={id === k}
+                  disabled={busy}
+                  onClick={() => {
+                    select(k)
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                >
+                  {engine(k).name}
+                  {k === s.provider && <CircleCheck size={14} />}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+    </>
+  )
+}

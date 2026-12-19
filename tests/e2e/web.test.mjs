@@ -1,0 +1,186 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
+import { setup, eventually, translation as tr } from './harness.mjs'
+
+const article = `<!doctype html><html lang="en"><head><title>Reader fixture</title></head><body>
+<nav><p>Documentation navigation</p></nav>
+<main>
+<h1>The morning train</h1>
+<p id="rich">Read <a href="/guide">the guide</a> or run <code>npm run start</code> now.</p>
+<p id="same">Repeat this paragraph</p><p id="more">Repeat this paragraph</p>
+<p id="chinese">已经是简体中文了。</p>
+<p hidden>Hidden paragraph</p>
+<p translate="no">Protected paragraph</p>
+<p class="notranslate">Confidential notes</p>
+<p aria-hidden="true">Offscreen notice</p>
+<div contenteditable="true"><p>Unsent reply</p></div>
+<form><input type="password" value="DO_NOT_SEND"><textarea>Private draft</textarea></form>
+<pre>Code snippet</pre>
+<aside><p>More suggestions</p></aside>
+</main><footer>Footer legal</footer></body></html>`
+
+test('action popup, smart extraction, consent, formatting, deduplication, switching views and restoration', async (t) => {
+  const { app, site, popup, calls, save } = await setup(t)
+  const { page, command } = await site(article)
+  const source = await page.locator('body').innerHTML()
+  await page.evaluate(() => {
+    window.link = document.querySelector('#rich a')
+    window.link.addEventListener('click', (e) => {
+      e.preventDefault()
+      window.clicked = true
+    })
+  })
+  assert.equal(calls.length, 0)
+  const view = await popup()
+  assert.match(await view('.big'), /翻译此页/)
+  await view('.big', true)
+  await eventually(async () => (await command('status')).done === 4)
+  assert.equal(calls.length, 3)
+  assert.ok(calls.some((c) => c.text === 'Read ⟦0⟧the guide⟦1⟧ or run ⟦2⟧ now.'))
+  assert.ok(
+    !calls.some((c) =>
+      /Private|Code snippet|DO_NOT|Unsent|Hidden|Protected|Offscreen|Confidential|已经|suggestions|navigation|Footer|npm run/i.test(
+        c.text,
+      ),
+    ),
+  )
+  assert.equal(
+    await page.locator('#rich ' + tr + ' a').getAttribute('href'),
+    'https://reading.example/guide',
+  )
+  assert.equal(await page.locator('#rich ' + tr + ' code').textContent(), 'npm run start')
+  await save({ mode: 'only' })
+  await page.locator('[data-ot-concealed]').first().waitFor({ state: 'attached' })
+  assert.equal(await page.locator('#rich > a').isVisible(), false)
+  assert.equal(await page.locator('#rich ' + tr).isVisible(), true)
+  await save({ mode: 'dual', style: 'tint' })
+  await page.locator('#rich ' + tr + ' .tint').waitFor()
+  assert.equal(await page.locator('#rich > a').isVisible(), true)
+  assert.equal(calls.length, 3, 'changing styles must not trigger new translations')
+  await command('stop')
+  assert.equal(await page.locator('body').innerHTML(), source)
+  await page.locator('#rich > a').click()
+  assert.ok(
+    await page.evaluate(() => window.clicked && window.link === document.querySelector('#rich a')),
+  )
+  await command('full')
+  await page.locator('nav ' + tr).waitFor()
+  await page.locator('footer ' + tr).waitFor()
+  assert.equal(await page.locator('pre ' + tr).count(), 0)
+  await command('stop')
+  assert.equal(await page.locator('body').innerHTML(), source)
+  assert.equal(await app.evaluate(() => typeof chrome.runtime.id), 'string')
+})
+test('changes, lazy loading and provider output rendered as inert text', async (t) => {
+  const { site, save, stub, calls } = await setup(t)
+  await save({ glossary: [{ from: 'morning', to: '清晨', target: 'zh-CN' }] })
+  stub((text) =>
+    text === 'New text'
+      ? '<img src=x onerror=alert(1)>'
+      : text.replace('The', '在').replace(' train', '火车'),
+  )
+  const { page, command } = await site(
+    '<main><p id="a">The morning train</p><div style="height:2500px"></div><p id="below">After scrolling</p></main>',
+  )
+  await command('start')
+  await page.locator('#a ' + tr).waitFor()
+  assert.match(await page.locator('#a ' + tr + ' .text').textContent(), /清晨/)
+  assert.ok(!calls.some((c) => c.text.includes('morning') || c.text.includes('scrolling')))
+  await page.evaluate(() => {
+    const p = document.createElement('p')
+    p.id = 'added'
+    p.textContent = 'New text'
+    document.querySelector('main').prepend(p)
+    document.querySelector('#a').firstChild.data = 'Updated paragraph'
+  })
+  await page.locator('#added ' + tr).waitFor()
+  assert.equal(await page.locator('#added ' + tr + ' img').count(), 0)
+  assert.match(await page.locator('#added ' + tr + ' .text').textContent(), /<img src=/)
+  await page
+    .locator('#a ' + tr + ' .text')
+    .filter({ hasText: 'Updated paragraph' })
+    .waitFor()
+  assert.equal(await page.locator('#a ' + tr).count(), 1)
+  await page.locator('#below').scrollIntoViewIfNeeded()
+  await page.locator('#below ' + tr).waitFor()
+  await command('stop')
+  assert.equal(await page.locator('#a').textContent(), 'Updated paragraph')
+  assert.equal(await page.locator(tr).count(), 0)
+})
+test('a late response cannot reinsert a translation after restore', async (t) => {
+  const { site, save, stub, calls } = await setup(t)
+  await save()
+  stub(async () => {
+    await delay(550)
+    return '不应出现'
+  })
+  const { page, command } = await site('<main><p>Pending paragraph</p></main>')
+  await command('start')
+  await eventually(() => calls.length === 1)
+  await command('stop')
+  await delay(750)
+  assert.equal(await page.locator(tr).count(), 0)
+  assert.equal((await command('status')).total, 0)
+})
+test('site preferences support automatic translation, CSS scoping and no network on blocked sites', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({
+    rules: [
+      { domain: 'reading.example', action: 'auto', include: '.story', exclude: '.notes', target: 'ja' },
+    ],
+  })
+  const { page, command } = await site(
+    '<main><div class="story"><p>Translate this</p><p class="notes">Internal</p></div><p>Ignore me</p></main>',
+  )
+  await page.locator('.story ' + tr).waitFor()
+  assert.deepEqual(calls, [{ text: 'Translate this', lang: 'ja', url: 'translate.googleapis.com' }])
+  await save({ rules: [{ domain: 'reading.example', action: 'never' }] })
+  await page.locator(tr).first().waitFor({ state: 'detached' })
+  assert.equal((await command('start')).blocked, true)
+  await page.evaluate(() => (document.querySelector('p').textContent = 'Not allowed'))
+  await delay(250)
+  assert.equal(calls.length, 1)
+})
+test('selection, Alt-hover, writing preview and private input exclusion', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({ writing: 'fr', hover: true, selection: true })
+  const { page, command } = await site(
+    '<main><p>Hover with a key</p><p id="word">Selected phrase</p><input type=password value="private"><input autocomplete="one-time-code" value="OTPcode"><textarea>Write here</textarea></main>',
+  )
+  for (const selector of ['input[type=password]', 'input[autocomplete]']) {
+    await page.locator(selector).focus()
+    await command('input')
+  }
+  assert.equal(calls.length, 0)
+  await page.locator('textarea').focus()
+  await command('input')
+  await eventually(() => calls.some((c) => c.text === 'Write here' && c.lang === 'fr'))
+  assert.equal(await page.locator('textarea').inputValue(), 'Write here')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.getSelection().selectAllChildren(document.querySelector('#word')))
+  await command('selection')
+  await eventually(() => calls.some((c) => c.text === 'Selected phrase'))
+  await page.keyboard.press('Escape')
+  await page.keyboard.down('Alt')
+  await page.locator('p').first().hover()
+  await page.locator('p').first().locator(tr).waitFor()
+  await page.keyboard.up('Alt')
+  assert.ok(!calls.some((c) => /private|OTPcode/.test(c.text)))
+})
+test('bilingual captions follow visible text, clear between cues and never send audio', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save()
+  const { page, command } = await site(
+    '<div class="ytp-caption-window-container"><span class="ytp-caption-segment">First caption</span></div>',
+  )
+  const overlay = page.locator('[data-open-translate= captions] div')
+  await command('captions')
+  await overlay.filter({ hasText: 'First caption' }).waitFor()
+  await page.locator('.ytp-caption-segment').evaluate((node) => (node.textContent = 'Second cue'))
+  await overlay.filter({ hasText: 'Second cue' }).waitFor()
+  await page.locator('.ytp-caption-segment').evaluate((node) => node.remove())
+  await overlay.waitFor({ state: 'detached' })
+  assert.equal(calls.length, 2)
+  assert.equal((await command('captions')).captions, false)
+})

@@ -1,0 +1,167 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chunks, maskTerms, translateText } from '../../src/shared/text'
+import {
+  defaults,
+  importPreferences,
+  matchingRule,
+  normalizeDomain,
+  normalizeSettings,
+  portable,
+} from '../../src/shared/settings'
+import { isTargetText, normalizeLang } from '../../src/shared/languages'
+import { validEndpoint, originPattern } from '../../src/shared/catalog'
+
+test('chunking is lossless and bounded by bytes without splitting markers or Unicode', () => {
+  const text = ' A long sentence. 繁體中文和简体中文。 🍀 ⚡️ 終了！⟦2324⟧\n'.repeat(80)
+  for (const limit of [32, 65, 100, 480, 1700]) {
+    const parts = chunks(text, limit)
+    assert.equal(parts.join(''), text)
+    for (const part of parts) {
+      assert.ok(Buffer.byteLength(part) <= limit)
+      assert.doesNotMatch(part.replaceAll('⟦2324⟧', ''), /[⟦⟧]/)
+      assert.equal(part, Buffer.from(part).toString())
+    }
+  }
+})
+
+test('glossary respects longest phrase, boundaries, literal regex, target language and URLs', () => {
+  const text = 'Open Source for OPEN, reopen C++ and ⟦0⟧ at https://example.org/x or test@example.org'
+  const terms = [
+    { from: 'Open', to: '打开' },
+    { from: 'Open Source', to: '开源' },
+    { from: 'C++', to: 'C 加加' },
+  ]
+  const { masked, restore } = maskTerms(
+    text,
+    [...terms, { from: 'for', to: 'pour', target: 'fr' }],
+    'zh-CN',
+  )
+  assert.doesNotMatch(masked, /example|C\+\+|Open Source/)
+  assert.equal(
+    restore(masked),
+    '开源 for 打开, reopen C 加加 and ⟦0⟧ at https://example.org/x or test@example.org',
+  )
+})
+
+test('untrusted long numeric markers cannot break placeholder allocation', () => {
+  const existing = '⟦' + '9'.repeat(300) + '⟧'
+  const { masked, restore } = maskTerms(
+    existing + ' link text',
+    [
+      { from: 'link', to: '链接' },
+      { from: 'text', to: '文字' },
+    ],
+    'zh-CN',
+  )
+  assert.equal(restore(masked), existing + ' 链接 文字')
+})
+
+test('a lost formatting marker triggers a safe run-by-run retry', async () => {
+  const values: string[] = []
+  const t = await translateText(
+    ' Read ⟦0⟧the guide⟦1⟧! ',
+    async (x) => {
+      values.push(x)
+      return x.includes('⟦') ? '坏结果' : x === 'Read' ? '阅读' : '指南'
+    },
+    [],
+    'zh-CN',
+    320,
+  )
+  assert.equal(t, ' 阅读 ⟦0⟧指南⟦1⟧! ')
+  assert.equal(values.length, 3)
+})
+
+test('glossary-only text and protected tokens stay local', async () => {
+  const value = await translateText(
+    '⟦0⟧Open Translate!',
+    async () => assert.fail('unexpected HTTP call'),
+    [{ from: 'Open Translate', to: '开译' }],
+    'zh-CN',
+    480,
+  )
+  assert.equal(value, '⟦0⟧开译!')
+})
+test('site rules use exact hosts, then the longest wildcard at a domain boundary', () => {
+  const rules = normalizeSettings({
+    rules: [
+      { domain: '*.example.com', action: 'auto' },
+      { domain: '*.news.example.com', action: 'never' },
+      { domain: 'https://en.news.example.com/a', action: 'manual' },
+      { domain: '*', action: 'auto' },
+    ],
+  }).rules
+  assert.equal(rules.length, 3)
+  assert.equal(matchingRule(rules, 'en.news.example.com')?.action, 'manual')
+  assert.equal(matchingRule(rules, 'fr.news.example.com')?.action, 'never')
+  assert.equal(matchingRule(rules, 'docs.example.com')?.action, 'auto')
+  assert.equal(matchingRule(rules, 'evilexample.com'), undefined)
+  assert.equal(matchingRule(rules, 'example.com'), undefined)
+  assert.equal(normalizeDomain('https://bücher.example:8080/'), 'xn--bcher-kva.example')
+  assert.equal(normalizeDomain('javascript:alert(1)'), '')
+})
+test('portability omits server settings and refuses to enable automatic data transfer', () => {
+  const current = normalizeSettings({
+    ...defaults(),
+    provider: 'custom',
+    profiles: { custom: { url: 'https://private.example/v1' } },
+  })
+  assert.doesNotMatch(JSON.stringify(portable(current)), /private\.example/)
+  const next = importPreferences(
+    {
+      version: 1,
+      preferences: {
+        provider: 'openai',
+        profiles: {},
+        rules: [{ domain: 'x.org', action: 'auto' }],
+        subtitles: true,
+        tripleSpace: true,
+        hover: true,
+      },
+    },
+    current,
+  )
+  assert.equal(next.provider, 'custom')
+  assert.equal(next.profiles.custom?.url, 'https://private.example/v1')
+  assert.equal(next.rules[0].action, 'manual')
+  assert.equal(next.subtitles || next.hover || next.tripleSpace, false)
+  assert.throws(() => importPreferences({}, current))
+})
+test('settings reject arbitrary keys and unsafe style or endpoint data', () => {
+  const s = normalizeSettings({
+    accent: 'red;display:none',
+    provider: 'toString',
+    scale: 999,
+    profiles: { custom: { url: 'http://example.com/translate', key: 'secret' } },
+  })
+  assert.equal(s.accent, defaults().accent)
+  assert.equal(s.provider, 'google')
+  assert.equal(s.scale, 160)
+  assert.doesNotMatch(JSON.stringify(s), /secret|example\.com/)
+  for (const url of [
+    'file:///abc',
+    'http://192.168.1.1/api',
+    'https://a:b@example.com',
+    'https://api.example.com/?token=x',
+    'javascript:1',
+    'http://localhost.example.org',
+  ])
+    assert.equal(validEndpoint(url), false, url)
+  for (const url of [
+    'https://service.example/api',
+    'http://localhost:8080',
+    'http://127.0.0.1:5000/translate',
+    'http://[::1]:8000/',
+  ])
+    assert.equal(validEndpoint(url), true)
+  assert.equal(originPattern('http://localhost:5000/translate'), 'http://localhost/*')
+})
+test('language hints do not discard Japanese text with kanji or mixed English', () => {
+  assert.equal(normalizeLang('zh-Hant-HK'), 'zh-TW')
+  assert.equal(normalizeLang('pt_BR'), 'pt')
+  assert.equal(isTargetText('这是中文。', 'zh-CN'), true)
+  assert.equal(isTargetText('日本語です。', 'zh-CN'), false)
+  assert.equal(isTargetText('今日は', 'zh-CN'), false)
+  assert.equal(isTargetText('The word 中文 is written with two characters', 'zh-CN'), false)
+})

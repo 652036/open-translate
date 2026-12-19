@@ -1,0 +1,163 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { buildRequest, extract, HttpError, type Job } from '../../src/background/provider'
+import { TranslatorQueue, Lru, Pool } from '../../src/background/queue'
+import { engineIds, engine } from '../../src/shared/catalog'
+import { defaults } from '../../src/shared/settings'
+import { codeOf } from '../../src/shared/errors'
+const job: Job = {
+  provider: 'google',
+  source: 'en',
+  target: 'zh-CN',
+  text: 'Hello, world!',
+  tone: 'natural',
+}
+test('each remote provider builds a bounded request that omits cookies, referrers and redirects', () => {
+  for (const id of engineIds) {
+    if (id === 'native') continue
+    const { url, init } = buildRequest({ ...job, provider: id, key: 'TEST_KEY' })
+    assert.equal(init.credentials, 'omit')
+    assert.equal(init.referrerPolicy, 'no-referrer')
+    assert.equal(init.redirect, 'error')
+    assert.ok(!url.toString().includes('TEST_KEY'))
+    if (!engine(id).free) assert.throws(() => buildRequest({ ...job, provider: id }), /key/)
+    if (engine(id).kind === 'chat') {
+      const payload = JSON.parse(init.body as string)
+      assert.equal(payload.model, engine(id).model)
+      assert.equal(payload.messages[1].role, 'user')
+      assert.equal(payload.messages[1].content, job.text)
+      assert.match(payload.messages[0].content, /⟦number⟧/)
+    }
+  }
+})
+test('localized language codes, cloud API authentication and custom endpoints', () => {
+  const deepl = buildRequest({ ...job, key: 'KEY', provider: 'deepl', target: 'zh-TW' })
+  assert.equal(JSON.parse(deepl.init.body as string).target_lang, 'ZH-HANT')
+  const azure = buildRequest({
+    ...job,
+    source: 'auto',
+    key: 'KEY',
+    provider: 'microsoft',
+    profile: { region: 'eastasia' },
+  })
+  assert.equal(azure.url.searchParams.get('to'), 'zh-Hans')
+  assert.equal(azure.url.searchParams.has('from'), false)
+  assert.equal(new Headers(azure.init.headers).get('ocp-apim-subscription-region'), 'eastasia')
+  assert.throws(
+    () => buildRequest({ ...job, provider: 'custom', profile: { url: 'http://outside.invalid/chat' } }),
+    /endpoint/,
+  )
+  const custom = buildRequest({
+    ...job,
+    provider: 'custom',
+    profile: { url: 'http://127.0.0.1:8088/v1/chat/completions' },
+  })
+  assert.equal(custom.url.port, '8088')
+  assert.equal(new Headers(custom.init.headers).has('authorization'), false)
+  const gemini = buildRequest({
+    ...job,
+    provider: 'gemini',
+    key: 'KEY',
+    profile: { model: 'gemini-3.1-flash' },
+  })
+  assert.match(gemini.url.pathname, /models\/gemini-3.1-flash:generateContent$/)
+})
+test('parse distinct response formats and reject errors or incomplete results', () => {
+  assert.equal(extract('google', [[['第一行'], ['第二行']]]), '第一行第二行')
+  assert.equal(
+    extract('googleCloud', { data: { translations: [{ translatedText: 'Tom &amp; Co.' }] } }),
+    'Tom & Co.',
+  )
+  assert.equal(extract('microsoft', [{ translations: [{ text: '你好' }] }]), '你好')
+  assert.equal(extract('deepl', { translations: [{ text: '你好' }] }), '你好')
+  assert.equal(extract('libre', { translatedText: '你好' }), '你好')
+  assert.equal(
+    extract('custom', { choices: [{ message: { content: '<think>work</think>你好' } }] }),
+    '你好',
+  )
+  assert.equal(extract('claude', { content: [{ type: 'text', text: '你好' }] }), '你好')
+  assert.equal(
+    extract('gemini', {
+      candidates: [{ content: { parts: [{ thought: true, text: 'work' }, { text: '译文' }] } }],
+    }),
+    '译文',
+  )
+  assert.equal(
+    extract('mymemory', { responseStatus: 200, responseData: { translatedText: 'It&#39;s a test' } }),
+    "It's a test",
+  )
+  assert.throws(() => extract('mymemory', { quotaFinished: true }), /429/)
+  assert.throws(() => extract('openai', { choices: [{ finish_reason: 'length' }] }), /length/)
+  for (const id of engineIds) assert.throws(() => extract(id, { error: 'test' }), /response/)
+  assert.equal(codeOf(new Error('unknown remote data with token')), 'failed')
+})
+test('pool never exceeds limit and recovers from rejected requests', async () => {
+  const pool = new Pool(3)
+  let running = 0,
+    top = 0
+  const results = await Promise.allSettled(
+    Array.from({ length: 24 }, (_, i) =>
+      pool.run(async () => {
+        top = Math.max(top, ++running)
+        await new Promise((resolve) => setTimeout(resolve, 3))
+        running--
+        if (i % 2 === 1) throw Error('odd')
+        return i
+      }),
+    ),
+  )
+  assert.equal(top, 3)
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 12)
+})
+test('LRU touches cache hits and evicts only oldest entry', () => {
+  const m = new Lru<number>(2)
+  m.set('a', 1)
+  m.set('b', 2)
+  m.get('a')
+  m.set('c', 3)
+  assert.equal(m.get('b'), undefined)
+  assert.equal(m.get('a'), 1)
+  m.clear()
+  assert.equal(m.size, 0)
+})
+test('same text shares one request and cancellation of one consumer keeps the other request alive', async () => {
+  let calls = 0,
+    stopped = false
+  const q = new TranslatorQueue(async (_, signal) => {
+    calls++
+    signal?.addEventListener('abort', () => {
+      stopped = true
+    })
+    await new Promise((resolve) => setTimeout(resolve, 8))
+    return '你好世界'
+  })
+  const first = new AbortController(),
+    second = new AbortController()
+  const a = q.translate(job, 'en', defaults(), first.signal)
+  const b = q.translate(job, 'en', defaults(), second.signal)
+  first.abort()
+  await assert.rejects(a, /cancelled/)
+  assert.equal(await b, '你好世界')
+  assert.equal(await q.translate(job, 'en', defaults(), second.signal), '你好世界')
+  assert.equal(calls, 1)
+  assert.equal(stopped, false)
+  q.clear()
+  await q.translate(job, 'en', defaults(), second.signal)
+  assert.equal(calls, 2)
+})
+test('429 suspends a provider; errors and disabled caching never write results into the LRU', async () => {
+  let hits = 0
+  const q = new TranslatorQueue(async () => {
+    if (++hits === 1) throw new HttpError(429, 10)
+    return 'good'
+  })
+  const s = { ...defaults(), cache: false }
+  const call = () => q.translate(job, 'en', s, new AbortController().signal)
+  await assert.rejects(call(), /429/)
+  await assert.rejects(call(), /429/)
+  assert.equal(hits, 1)
+  q.clear()
+  await call()
+  await call()
+  assert.equal(hits, 3)
+})

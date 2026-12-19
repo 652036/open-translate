@@ -1,0 +1,29 @@
+{
+  "title": {
+    "message": "Open Translate"
+  },
+  "description": {
+    "message": "Bilingual pages, selections, writing, video captions, images and documents. Choose your translation service or a local model."
+  },
+  "translatePage": {
+    "message": "Translate page / Show original"
+  },
+  "translateSelection": {
+    "message": "Translate selection"
+  },
+  "translateInput": {
+    "message": "Translate input"
+  },
+  "translateImage": {
+    "message": "Translate image"
+  },
+  "translateScreenshot": {
+    "message": "Translate screenshot"
+  },
+  "translateFull": {
+    "message": "Translate the entire page"
+  },
+  "toggleCaptions": {
+    "message": "Toggle bilingual captions"
+  }
+}

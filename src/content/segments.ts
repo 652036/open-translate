@@ -1,0 +1,236 @@
+import type { Rule, Settings } from '../shared/settings'
+import { compact, hasWords, marker } from '../shared/text'
+import { isTargetText } from '../shared/languages'
+
+export const own = '[data-open-translate]'
+const forbidden = [
+  own,
+  'head',
+  'script',
+  'style',
+  'template',
+  'noscript',
+  'iframe',
+  'object',
+  'canvas',
+  'svg',
+  'math',
+  'pre',
+  'code',
+  'kbd',
+  'samp',
+  'var',
+  's',
+  'del',
+  'textarea',
+  'input',
+  'select',
+  'option',
+  'datalist',
+  'audio',
+  'video',
+  'form [autocomplete]',
+  '[role=textbox]',
+  '[contenteditable]:not([contenteditable=false])',
+  '[translate=no]',
+  '.notranslate',
+  '.katex',
+  '.MathJax',
+  '[hidden]',
+  '[inert]',
+  '[aria-hidden=true]',
+  '.sr-only',
+  '.visually-hidden',
+  '.ytp-caption-window-container',
+  '.caption-window',
+  '.player-timedtext',
+  '.vjs-text-track-display',
+  '[data-ot-captions]',
+].join(',')
+const structural =
+  'p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,div,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article],[data-testid=tweetText]'
+const chromeParts =
+  'nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label'
+const layouts: Record<string, string> = {
+  'github.com': '.markdown-body,.comment-body,[data-testid=issue-title],.repository-content h1',
+  'www.youtube.com':
+    '#title h1,#description-inline-expander,#content-text,#video-title,#description-text',
+  'x.com': '[data-testid=tweetText],[data-testid=UserDescription],[data-testid=card.wrapper]',
+  'twitter.com': '[data-testid=tweetText],[data-testid=UserDescription]',
+  'www.reddit.com': 'shreddit-post,shreddit-comment,[data-testid=post-container]',
+  'www.google.com': '#search,#rso,#rhs',
+  'news.ycombinator.com': '.titleline,.commtext,.toptext',
+  'www.bing.com': '#b_results,#b_context',
+}
+export function validSelector(input: string) {
+  try {
+    document.querySelector(input)
+    return true
+  } catch {
+    return false
+  }
+}
+export function region(settings: Settings, rule?: Rule): string {
+  if (rule?.include) return rule.include
+  if (settings.scope === 'full') return ''
+  const site = layouts[location.hostname]
+  if (site && validSelector(site) && document.querySelector(site)) return site
+  const main = 'main,[role=main]'
+  if (document.querySelector(main)) return main
+  if (document.querySelector('article')) return 'article'
+  return ''
+}
+function excluded(rule?: Rule) {
+  if (rule?.exclude) return forbidden + ',' + rule.exclude
+  return forbidden
+}
+
+export type Mark =
+  | { type: 'open'; tag: 'a' | 'em' | 'strong'; href?: string }
+  | { type: 'close' }
+  | { type: 'code' | 'text'; value: string }
+  | { type: 'br' }
+export type Segment = {
+  parent: HTMLElement
+  nodes: Node[]
+  text: string
+  hint: string
+  marks: Mark[]
+  signature: string
+}
+
+function serialize(nodes: Node[], skip: string) {
+  const marks: Mark[] = []
+  function token(mark: Mark) {
+    return `⟦${marks.push(mark) - 1}⟧`
+  }
+  function read(node: Node): string {
+    if (node.nodeType === Node.TEXT_NODE)
+      return (node.textContent ?? '').replace(marker, (value) => token({ type: 'text', value }))
+    if (!(node instanceof HTMLElement) || node.matches(own)) return ''
+    if (node.tagName === 'BR') return token({ type: 'br' })
+    if (node.matches('code,kbd,samp,var')) return token({ type: 'code', value: node.textContent ?? '' })
+    if (node.matches(skip)) return ''
+    if (node instanceof HTMLAnchorElement && /^https?:$/.test(node.protocol)) {
+      return token({ type: 'open', tag: 'a', href: node.href }) + inner(node) + token({ type: 'close' })
+    }
+    if (node.matches('em,i,strong,b')) {
+      return (
+        token({ type: 'open', tag: node.matches('em,i') ? 'em' : 'strong' }) +
+        inner(node) +
+        token({ type: 'close' })
+      )
+    }
+    return inner(node)
+  }
+  function inner(node: Node): string {
+    return Array.from(node.childNodes, read).join('')
+  }
+  return { text: compact(nodes.map(read).join('')), marks }
+}
+export function richText(host: HTMLElement, translated: string, marks: Mark[]) {
+  let container = host
+  let cursor = 0
+  for (const match of translated.matchAll(marker)) {
+    container.append(translated.slice(cursor, match.index))
+    const mark = marks[Number(match[1])]
+    if (mark?.type === 'open') {
+      const tag = document.createElement(mark.tag)
+      if (tag instanceof HTMLAnchorElement && mark.href && /^https?:\/\//i.test(mark.href)) {
+        tag.href = mark.href
+        tag.rel = 'noopener noreferrer'
+      }
+      container.append(tag)
+      container = tag
+    } else if (mark?.type === 'close') {
+      if (container !== host && container.parentElement) container = container.parentElement
+    } else if (mark?.type === 'code') {
+      const code = document.createElement('code')
+      code.textContent = mark.value
+      container.append(code)
+    } else if (mark?.type === 'br') container.append(document.createElement('br'))
+    else if (mark?.type === 'text') container.append(mark.value)
+    cursor = match.index! + match[0].length
+  }
+  container.append(translated.slice(cursor))
+}
+export function blockAt(element: Element | null): HTMLElement | null {
+  return element?.closest<HTMLElement>(structural) ?? null
+}
+export function segments(
+  parent: HTMLElement,
+  s: Settings,
+  include: string,
+  rule?: Rule,
+  manual = false,
+): Segment[] {
+  const skip = excluded(rule)
+  if (parent.closest(skip) || !parent.isConnected || parent.isContentEditable) return []
+  if (!manual && include && !parent.closest(include) && !parent.querySelector(include)) return []
+  if (!manual && !rule?.include && s.scope === 'article' && parent.closest(chromeParts)) return []
+  const hint = parent.closest('[lang]')?.getAttribute('lang') || ''
+  const result: Segment[] = []
+  let run: Node[] = []
+  const flush = () => {
+    const nodes = run
+    run = []
+    if (!nodes.length) return
+    if (
+      !manual &&
+      include &&
+      !parent.closest(include) &&
+      !nodes.some((n) => n instanceof Element && (n.matches(include) || n.querySelector(include)))
+    )
+      return
+    const { text, marks } = serialize(nodes, skip)
+    if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
+    if (!manual && s.skipTarget && s.source === 'auto' && isTargetText(text, s.target, hint)) return
+    if (/^(https?:\/\/|www\.)\S+$/i.test(text)) return
+    result.push({ parent, nodes, text, marks, hint, signature: JSON.stringify([text, marks]) })
+  }
+  for (const child of parent.childNodes) {
+    if (child instanceof Element) {
+      if (child.matches(own)) continue
+      if (
+        child.matches(structural) ||
+        child.querySelector(structural) ||
+        (!child.matches('code,kbd,samp,var') && child.matches(skip))
+      ) {
+        flush()
+        continue
+      }
+    } else if (child.nodeType !== Node.TEXT_NODE) continue
+    run.push(child)
+  }
+  flush()
+  return result
+}
+export function discover(root: HTMLElement, s: Settings, include: string, rule?: Rule) {
+  const skip = excluded(rule)
+  if (!root.isConnected || root.closest(skip)) return []
+  const items: Segment[] = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
+    acceptNode(node) {
+      const e = node as Element
+      if (e.matches(skip)) return NodeFilter.FILTER_REJECT
+      if (e instanceof HTMLElement && e.matches(structural)) return NodeFilter.FILTER_ACCEPT
+      return NodeFilter.FILTER_SKIP
+    },
+  })
+  for (let e: Node | null = root; e; e = walker.nextNode()) {
+    if (e instanceof HTMLElement && e.matches(structural)) items.push(...segments(e, s, include, rule))
+  }
+  return items
+}
+export function visible(segment: Segment) {
+  const { parent, nodes } = segment
+  if (!parent.isConnected || !parent.getClientRects().length) return false
+  const style = getComputedStyle(parent)
+  if (style.visibility === 'hidden' || style.visibility === 'collapse' || style.opacity === '0')
+    return false
+  return nodes.some((n) => {
+    if (n instanceof HTMLElement)
+      return !!n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden'
+    return !!n.textContent?.trim()
+  })
+}

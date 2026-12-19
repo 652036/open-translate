@@ -1,0 +1,29 @@
+{
+  "title": {
+    "message": "Open Translate · 開譯"
+  },
+  "description": {
+    "message": "網頁雙語閱讀、選字與輸入翻譯、影片字幕、圖片辨識和文件翻譯。支援自訂翻譯服務和本機模型。"
+  },
+  "translatePage": {
+    "message": "翻譯網頁 / 顯示原文"
+  },
+  "translateSelection": {
+    "message": "翻譯所選文字"
+  },
+  "translateInput": {
+    "message": "翻譯輸入框內容"
+  },
+  "translateImage": {
+    "message": "翻譯圖片"
+  },
+  "translateScreenshot": {
+    "message": "截圖翻譯"
+  },
+  "translateFull": {
+    "message": "翻譯整個頁面"
+  },
+  "toggleCaptions": {
+    "message": "開關雙語字幕"
+  }
+}

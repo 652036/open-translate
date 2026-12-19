@@ -1,0 +1,260 @@
+import { type Rule, type Settings } from '../shared/settings'
+import { codeOf } from '../shared/errors'
+import { cancel, newGroup, translate } from '../shared/messages'
+import { releaseTranslators } from '../shared/native'
+import {
+  blockAt,
+  discover,
+  own,
+  region,
+  segments,
+  validSelector,
+  visible,
+  type Segment,
+} from './segments'
+import { renderSegment, type Rendered } from './render'
+
+type Task = {
+  item: Segment
+  state: 'waiting' | 'queued' | 'working' | 'done' | 'failed'
+  result?: string
+  rendered?: Rendered
+  removed?: boolean
+}
+
+export class Reader {
+  running = false
+  lastError?: string
+  private group = newGroup()
+  private tasks = new Map<HTMLElement, Task[]>()
+  private pending: Task[] = []
+  private active = 0
+  private include = ''
+  private changes = new Set<HTMLElement>()
+  private added = new Set<HTMLElement>()
+  private timer = 0
+  private observer = new MutationObserver((records) => this.onMutation(records))
+  private viewport = new IntersectionObserver(
+    (records) => {
+      for (const record of records) if (record.isIntersecting) this.enqueue(record.target as HTMLElement)
+    },
+    { rootMargin: '450px 0px' },
+  )
+  constructor(
+    public s: Settings,
+    public rule: Rule | undefined,
+    private feedback: (error?: string) => void,
+  ) {}
+
+  get stats() {
+    let done = 0,
+      failed = 0,
+      total = 0
+    for (const list of this.tasks.values())
+      for (const task of list) {
+        total++
+        if (task.state === 'done') done++
+        if (task.state === 'failed') failed++
+      }
+    return { running: this.running, done, total, failed, lastError: this.lastError, scope: this.s.scope }
+  }
+  start(scope = this.s.scope) {
+    this.stop()
+    this.s = { ...this.s, scope }
+    this.include = region(this.s, this.rule)
+    if (
+      (this.include && !validSelector(this.include)) ||
+      (this.rule?.exclude && !validSelector(this.rule.exclude))
+    ) {
+      this.lastError = 'invalid'
+      this.feedback(this.lastError)
+      return
+    }
+    this.running = true
+    this.observe()
+    this.collect(document.body)
+    if (!this.tasks.size) this.feedback('noText')
+  }
+  private observe() {
+    this.observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'aria-hidden', 'lang', 'translate', 'contenteditable'],
+    })
+  }
+  private mutate(fn: () => void) {
+    // Preserve pending mutations from the application but ignore DOM writes made by this reader.
+    this.onMutation(this.observer.takeRecords())
+    try {
+      fn()
+    } finally {
+      this.observer.takeRecords()
+    }
+  }
+  private collect(root: HTMLElement) {
+    const byParent = new Map<HTMLElement, Segment[]>()
+    for (const item of discover(root, this.s, this.include, this.rule)) {
+      if (this.tasks.has(item.parent)) continue
+      const list = byParent.get(item.parent) ?? []
+      list.push(item)
+      byParent.set(item.parent, list)
+    }
+    for (const [parent, items] of byParent) this.track(parent, items)
+  }
+  private track(parent: HTMLElement, items: Segment[], immediate = false) {
+    if (!items.length) return
+    this.tasks.set(
+      parent,
+      items.map((item) => ({ item, state: 'waiting' })),
+    )
+    if (immediate) this.enqueue(parent)
+    else this.viewport.observe(parent)
+  }
+  private enqueue(parent: HTMLElement) {
+    for (const task of this.tasks.get(parent) ?? []) {
+      if (task.state !== 'waiting' || !visible(task.item)) continue
+      task.state = 'queued'
+      this.pending.push(task)
+    }
+    this.drain()
+  }
+  private drain() {
+    while (this.active < 4 && this.pending.length) {
+      const task = this.pending.shift()!
+      if (task.removed || !task.item.parent.isConnected) continue
+      this.active++
+      this.execute(task).finally(() => {
+        this.active--
+        this.drain()
+      })
+    }
+  }
+  private async execute(task: Task) {
+    task.state = 'working'
+    const { item } = task
+    try {
+      const translated = await translate(this.s, item.text, this.group, { hint: item.hint })
+      if (
+        task.removed ||
+        !item.parent.isConnected ||
+        item.nodes.some((n) => n.parentNode !== item.parent)
+      )
+        return
+      if (this.changes.has(item.parent)) return
+      task.result = translated
+      this.mutate(() => {
+        task.rendered = renderSegment(item, translated, this.s)
+      })
+      task.state = 'done'
+      this.feedback()
+    } catch (e) {
+      if (task.removed) return
+      task.state = 'failed'
+      const error = codeOf(e)
+      if (this.lastError !== error) this.feedback(error)
+      this.lastError = error
+      if (
+        [
+          'key',
+          'consent',
+          'permission',
+          'http:401',
+          'http:403',
+          'http:429',
+          'http:456',
+          'network',
+          'native',
+          'download',
+        ].includes(error)
+      ) {
+        for (const queued of this.pending) queued.state = 'failed'
+        this.pending = []
+      }
+    }
+  }
+  retry() {
+    this.lastError = undefined
+    for (const [parent, tasks] of this.tasks) {
+      for (const t of tasks) if (t.state === 'failed') t.state = 'waiting'
+      const rect = parent.getBoundingClientRect()
+      if (rect.top < innerHeight + 450 && rect.bottom > -450) this.enqueue(parent)
+    }
+  }
+  restyle(s: Settings) {
+    this.s = s
+    this.mutate(() => {
+      for (const tasks of this.tasks.values())
+        for (const task of tasks) {
+          if (task.state !== 'done' || !task.result || !task.item.parent.isConnected) continue
+          task.rendered?.restore()
+          if (task.item.nodes.every((n) => n.parentNode === task.item.parent))
+            task.rendered = renderSegment(task.item, task.result, s)
+        }
+    })
+  }
+  paragraph(el: Element) {
+    const parent = blockAt(el)
+    if (!parent || parent.closest(own) || this.tasks.has(parent)) return
+    if (this.rule?.exclude && !validSelector(this.rule.exclude)) return
+    this.observe()
+    this.track(parent, segments(parent, this.s, '', this.rule, true), true)
+  }
+  private untrack(parent: HTMLElement) {
+    this.viewport.unobserve(parent)
+    for (const task of this.tasks.get(parent) ?? []) {
+      task.removed = true
+      task.rendered?.restore()
+    }
+    this.tasks.delete(parent)
+  }
+  private onMutation(records: MutationRecord[]) {
+    if (!records.length) return
+    for (const record of records) {
+      const el = record.target instanceof Element ? record.target : record.target.parentElement
+      if (!el || el.closest(own)) continue
+      const parent = blockAt(el)
+      if (parent && (this.running || this.tasks.has(parent))) this.changes.add(parent)
+      if (record.type === 'attributes' && el instanceof HTMLElement) this.added.add(el)
+      for (const child of record.addedNodes)
+        if (child instanceof HTMLElement && !child.matches(own)) this.added.add(child)
+    }
+    if (!this.timer && (this.changes.size || this.added.size))
+      this.timer = window.setTimeout(() => this.flush(), 120)
+  }
+  private flush() {
+    this.timer = 0
+    const changes = this.changes,
+      added = this.added
+    this.changes = new Set()
+    this.added = new Set()
+    this.mutate(() => {
+      for (const parent of this.tasks.keys()) {
+        if (!parent.isConnected || [...added].some((el) => el === parent || el.contains(parent)))
+          this.untrack(parent)
+      }
+      for (const parent of changes) {
+        this.untrack(parent)
+        if (this.running && parent.isConnected)
+          this.track(parent, segments(parent, this.s, this.include, this.rule))
+      }
+      if (this.running) for (const el of added) if (el.isConnected) this.collect(el)
+    })
+  }
+  stop() {
+    this.running = false
+    this.observer.disconnect()
+    this.viewport.disconnect()
+    clearTimeout(this.timer)
+    this.timer = 0
+    this.changes.clear()
+    this.added.clear()
+    this.pending = []
+    if (this.tasks.size) cancel(this.group)
+    this.group = newGroup()
+    for (const parent of this.tasks.keys()) this.untrack(parent)
+    this.lastError = undefined
+    releaseTranslators()
+  }
+}
