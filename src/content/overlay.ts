@@ -1,3 +1,4 @@
+import { addSheet } from './style'
 import { engine } from '../shared/catalog'
 import { choose, type Settings } from '../shared/settings'
 import { explain } from '../shared/errors'
@@ -78,7 +79,8 @@ export class Overlay {
     this.host.dataset.openTranslate = 'controls'
     this.host.translate = false
     const root = this.host.attachShadow({ mode: 'closed' })
-    root.append(element('style', '', sheet), this.wrap)
+    addSheet(root, sheet)
+    root.append(this.wrap)
     document.documentElement.append(this.host)
     document.addEventListener(
       'pointerdown',

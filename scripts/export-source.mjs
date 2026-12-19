@@ -31,7 +31,18 @@ const tracked = git('ls-tree', '-r', '-z', '--name-only', sha).split('\0').filte
 const files = Object.keys(contents).filter((n) => !n.endsWith('/'))
 assert.deepEqual(files.sort(), tracked.map((n) => name + '/' + n).sort())
 for (const f of tracked) assert.deepEqual(Buffer.from(contents[name + '/' + f]), await readFile(f), f)
-const list = [prefix + '-chromium.zip', prefix + '-firefox.zip', source, bundle]
+assert.deepEqual(
+  await readFile(dir + prefix + '.user.js'),
+  await readFile('userscript/open-translate.user.js'),
+)
+const list = [
+  prefix + '-chromium.zip',
+  prefix + '-firefox.zip',
+  prefix + '.user.js',
+  prefix + '-userscript.zip',
+  source,
+  bundle,
+]
 const sums = []
 for (const file of list) {
   const bytes = await readFile(dir + file)

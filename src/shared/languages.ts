@@ -94,6 +94,7 @@ export async function identify(text: string, hint?: string): Promise<Lang> {
   if (strong === 'zh-CN' && (fallback === 'zh-TW' || fallback === 'ja')) return fallback
   if (strong === 'ja' || strong === 'ko') return strong
   try {
+    if (typeof chrome === 'undefined' || !chrome.i18n?.detectLanguage) return strong ?? fallback ?? 'en'
     const { languages, isReliable } = await chrome.i18n.detectLanguage(text)
     const guessed = normalizeLang(languages[0]?.language)
     if (guessed && (isReliable || (!fallback && languages[0]?.percentage > 75))) return guessed

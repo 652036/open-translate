@@ -2,11 +2,13 @@ import type { Bookmark, Settings, Rule } from './settings'
 import type { EngineId } from './catalog'
 import type { Lang, Source } from './languages'
 import { localTranslate } from './native'
+import { isUserscript, scriptBridge } from './platform'
 
 export type Page =
   'text' | 'documents' | 'library' | 'glossary' | 'settings' | 'services' | 'sites' | 'privacy'
 export type PageState = {
   running: boolean
+  busy?: boolean
   total: number
   done: number
   failed: number
@@ -65,11 +67,15 @@ export async function rpc<K extends keyof Protocol>(
   type: K,
   ...args: Protocol[K][0] extends undefined ? [] : [Protocol[K][0]]
 ): Promise<Protocol[K][1]> {
-  const reply = (await chrome.runtime.sendMessage({ type, data: args[0] })) as ResponseEnvelope<
-    Protocol[K][1]
-  >
-  if (!reply?.ok) throw new Error(reply?.error || 'failed')
-  return reply.value
+  if (isUserscript) {
+    return scriptBridge().send({ type, data: args[0] }) as Promise<Protocol[K][1]>
+  } else {
+    const reply = (await chrome.runtime.sendMessage({ type, data: args[0] })) as ResponseEnvelope<
+      Protocol[K][1]
+    >
+    if (!reply?.ok) throw new Error(reply?.error || 'failed')
+    return reply.value
+  }
 }
 export function confirmProvider({ provider, connectionId }: Settings) {
   return rpc('approve', { provider, connectionId })

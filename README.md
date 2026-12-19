@@ -4,7 +4,9 @@
 
 在浏览器中逐段对照阅读外文网页，翻译视频字幕、图片和文件。可以直接使用免密钥服务，也可以接入自己的 API、Ollama 或浏览器本地翻译模型。
 
-**0.1.0 开发预览版** · Manifest V3 · TypeScript · Preact · [MIT](LICENSE)
+**0.2.0 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE)
+
+**[获取油猴版](userscript/open-translate.user.js)** · [安装说明与侧边操作](docs/USERSCRIPT.md)
 
 [安装和使用](#安装和使用) · [能力对照与差距](docs/FEATURES.md) · [服务配置](docs/PROVIDERS.md) · [隐私说明](PRIVACY.md) · [开发与测试](CONTRIBUTING.md)
 
@@ -12,16 +14,29 @@
 
 ## 安装和使用
 
+### 油猴 Tampermonkey
+
+把 [open-translate.user.js](userscript/open-translate.user.js) 导入油猴，或在「添加新脚本」里用完整文件替换模板，保存后刷新网页。**单击右侧悬浮球翻译，再点还原**。右键、长按或按 `Alt+S` 打开面板，拖动可以换边并记住位置。第一次点击翻译球即会将待译文字交给默认的 Google 非官方网页接口。要先选服务，请右键开面板。
+
+油猴版独立运行，支持网页、划词、输入、字幕、文本和部分文件格式。PDF、图片 OCR 和截图需要下面的浏览器扩展。两种版本的设置独立，建议只启用其中一种。详见[油猴版使用说明](docs/USERSCRIPT.md)。
+
+<details>
+<summary>查看油猴版双语阅读和面板截图</summary>
+
+![网页段落下方显示中文，右侧展开服务和显示模式面板](docs/screenshots/userscript.png)
+
+</details>
+
 ### Chrome、Edge 等 Chromium 浏览器
 
-1. 取用 `open-translate-0.1.0-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
+1. 取用 `open-translate-0.2.0-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，打开「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的目录。从源码构建时选择 `dist/chromium`。
 4. 固定扩展，刷新一个普通网页。点击「翻译此页」或按 `Alt+A`，再次触发即可还原。可用 [示例短文](tests/fixtures/article.html) 检查阅读效果。
 
 ### Firefox
 
-解压 `open-translate-0.1.0-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
+解压 `open-translate-0.2.0-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
 
 声明的最低版本为 Chromium 128 和 Firefox 142。扩展商店、浏览器内部页面和受保护的 PDF 查看器会限制注入。本地网页需要另行开启文件网址访问权限，工作台选择本地文件无需此权限。
 
@@ -36,12 +51,13 @@
 | ------------------ | -------------------------------------------- |
 | `Alt+A`            | 翻译当前网页或还原，默认优先识别正文         |
 | `Alt+W`            | 翻译整页，包含导航等可读内容                 |
+| `Alt+S`            | 在油猴版打开或收起翻译面板                   |
 | `Alt+Q`            | 翻译选中文字，也可点划词按钮                 |
 | `Alt+I`            | 预览当前输入框的译文，确认后替换             |
 | `Alt` + 悬停       | 翻译鼠标所在段落，需先在「阅读与交互」中开启 |
 | 连按三次空格       | 输入翻译预览，需先开启，默认译为英语         |
 | 「当前页双语字幕」 | 先打开播放器原字幕，再启用翻译               |
-| 「截图」           | 框选可见区域，进入本地 OCR 工作台            |
+| 扩展版「截图」     | 框选可见区域，进入本地 OCR 工作台            |
 
 在浏览器的扩展快捷键页面可以改键，为字幕和截图操作分配快捷键。按 `Esc` 关闭划词卡片或取消框选。
 
@@ -49,7 +65,7 @@
 
 <br clear="both">
 
-## 翻译工作台
+## 浏览器扩展的翻译工作台
 
 ![文本翻译工作台](docs/screenshots/workspace.png)
 
@@ -82,6 +98,6 @@ npm run build
 npm run package
 ```
 
-`dist/chromium` 与 `dist/firefox` 可以直接测试。`artifacts/` 包含两个安装包和 `SHA256SUMS`。开发时可执行 `npm run dev` 监听代码变更，重新加载扩展后再刷新网页。
+`dist/chromium` 与 `dist/firefox` 可以直接测试。单独构建油猴脚本时运行 `npm run build:userscript`，输出为 `userscript/open-translate.user.js`。`npm run package` 把两个扩展安装包、独立油猴脚本及其备用 ZIP 和 `SHA256SUMS` 写入 `artifacts/`。开发扩展时可执行 `npm run dev` 监听代码变更，重新加载扩展后再刷新网页。
 
 本项目由独立代码实现，以公开的翻译产品功能为参考。尚未发布到扩展商店。实际支持范围、验证方法与未实现功能见 [能力对照表](docs/FEATURES.md)。项目代码采用 MIT 许可，仓库访问范围由仓库所有者另行设置。

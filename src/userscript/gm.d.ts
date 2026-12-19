@@ -1,0 +1,32 @@
+interface GMResponse {
+  status: number
+  responseText: string
+  responseHeaders?: string
+  finalUrl?: string
+}
+declare function GM_xmlhttpRequest(options: {
+  url: string
+  method: string
+  headers?: Record<string, string>
+  data?: string
+  responseType: 'text'
+  anonymous: boolean
+  redirect: 'error'
+  timeout: number
+  onload: (response: GMResponse) => void
+  onerror: () => void
+  ontimeout: () => void
+  onabort: () => void
+}): { abort?: () => void }
+declare function GM_getValue(name: string, fallback?: string): string | undefined
+declare function GM_setValue(name: string, value: string): void
+declare function GM_addValueChangeListener(
+  name: string,
+  listener: (key: string, oldValue: unknown, newValue: unknown, remote: boolean) => void,
+): number
+declare function GM_registerMenuCommand(label: string, callback: () => void): string | number
+declare module '*.css' {
+  const text: string
+  export default text
+}
+declare const __OT_VERSION__: string

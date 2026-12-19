@@ -63,4 +63,26 @@ for (const browser of ['chromium', 'firefox']) {
     `${target}  ${Object.keys(files).length} files  ${(archive.length / 1048576).toFixed(2)} MiB`,
   )
 }
+const scriptName = name + '-' + version + '.user.js'
+const script = await readFile('userscript/open-translate.user.js')
+assert.ok(script.toString().startsWith('// ==UserScript==\n'))
+assert.equal(script.toString().match(/@version\s+(\S+)/)?.[1], version)
+await writeFile(join(out, scriptName), script)
+assert.deepEqual(await readFile(join(out, scriptName)), script)
+checksums.push(createHash('sha256').update(script).digest('hex') + '  ' + scriptName)
+console.log(join(out, scriptName), script.length, 'bytes')
+// Keep a ZIP fallback for clients that block direct JS downloads.
+const archiveName = name + '-' + version + '-userscript.zip'
+const files = {
+  'open-translate.user.js': new Uint8Array(script),
+  'README.md': new Uint8Array(await readFile('userscript/README.md')),
+  LICENSE: new Uint8Array(await readFile('LICENSE')),
+}
+const zip = zipSync(files, { level: 6, mtime: new Date(2020, 0, 1) })
+await writeFile(join(out, archiveName), zip)
+const unpackedScript = unzipSync(await readFile(join(out, archiveName)))
+assert.deepEqual(Object.keys(unpackedScript), Object.keys(files))
+for (const path of Object.keys(files)) assert.deepEqual(unpackedScript[path], files[path], path)
+checksums.push(createHash('sha256').update(zip).digest('hex') + '  ' + archiveName)
+console.log(join(out, archiveName), zip.length, 'bytes')
 await writeFile(join(out, 'SHA256SUMS'), checksums.join('\n') + '\n')

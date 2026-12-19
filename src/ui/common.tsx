@@ -16,6 +16,7 @@ import type { Settings } from '../shared/settings'
 import { engine, engineIds, type EngineId } from '../shared/catalog'
 import { langCodes, languages, type Lang, type Source } from '../shared/languages'
 import { explain } from '../shared/errors'
+import { isUserscript, scriptBridge } from '../shared/platform'
 
 type SessionValue = {
   config: Config
@@ -26,7 +27,7 @@ type SessionValue = {
   toast: (message: string, error?: boolean) => void
   error: (e: unknown) => void
 }
-const Session = createContext<SessionValue | null>(null)
+export const Session = createContext<SessionValue | null>(null)
 export function useSession() {
   return useContext(Session)!
 }
@@ -275,6 +276,7 @@ export function ProviderSelect({
   )
 }
 export function changePage(page: Page, query = '') {
+  if (isUserscript) return scriptBridge().navigate(page, query)
   location.hash = page + (query ? '?' + query : '')
 }
 export function ServicePicker({ disabled = false }: { disabled?: boolean }) {
@@ -289,7 +291,7 @@ export function ServicePicker({ disabled = false }: { disabled?: boolean }) {
             (!engine(id).free && !config.configured.includes(id)) ||
             (engine(id).custom && !s.profiles[id])
           ) {
-            location.hash = 'services?engine=' + id
+            changePage('services', 'engine=' + id)
           } else save({ provider: id }).catch(error)
         }}
       />
@@ -382,7 +384,7 @@ export function download(blob: Blob, name: string) {
   const a = document.createElement('a')
   a.href = url
   a.download = name.replace(/[\\/:*?"<>|]/g, '_')
-  document.body.append(a)
+  if (!isUserscript) document.body.append(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 30000)

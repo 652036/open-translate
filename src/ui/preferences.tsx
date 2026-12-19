@@ -1,3 +1,4 @@
+import { isUserscript, scrollPanelToTop } from '../shared/platform'
 import { useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import {
@@ -60,7 +61,12 @@ export function SettingsPage() {
     [
       'floating',
       t('网页悬浮按钮', 'Floating button'),
-      t('在网页右侧显示翻译开关。', 'Show a translation switch at the right edge.'),
+      isUserscript
+        ? t(
+            '在网页侧边显示翻译开关，拖动可调整位置。',
+            'Drag the translation button to either edge of a page.',
+          )
+        : t('在网页右侧显示翻译开关。', 'Show a translation switch at the right edge.'),
     ],
     [
       'selection',
@@ -260,10 +266,15 @@ export function SettingsPage() {
           </Option>
         ))}
         <small>
-          {t(
-            '在浏览器的扩展快捷键管理页面可修改组合键。',
-            'Edit these bindings in your browser’s extension shortcut settings.',
-          )}
+          {isUserscript
+            ? t(
+                '油猴版可用 Alt+S 打开翻译面板，快捷键可能与网站冲突。',
+                'Alt+S opens the panel. Sites may override these shortcuts.',
+              )
+            : t(
+                '在浏览器的扩展快捷键管理页面可修改组合键。',
+                'Edit these bindings in your browser’s extension shortcut settings.',
+              )}
         </small>
       </section>
     </>
@@ -478,7 +489,7 @@ export function Sites() {
                   onClick={() => {
                     setEdit(r.domain)
                     set(r)
-                    window.scrollTo(0, 0)
+                    scrollPanelToTop()
                   }}
                 >
                   <Pencil size={16} />
@@ -542,16 +553,26 @@ export function Privacy() {
           {t('数据去向', 'Data flow')}
         </h2>
         <p>
-          {t(
-            '网页、划词、输入框、字幕与文件翻译会把待译文字交给所选的翻译服务。文档解析和图片识别在本机完成。远程服务可能记录请求，请勿提交敏感信息。',
-            'Page, selection, writing, caption and file translations send the requested text to your provider. Document parsing and OCR run on device. Remote services may log requests. Avoid sensitive text.',
-          )}
+          {isUserscript
+            ? t(
+                '待译文字会发送给所选服务。网页、输入框、字幕和文件可能包含隐私，请仅在可信页面处理非敏感内容。',
+                'Text is sent to your selected service. Only process non-sensitive content on trusted pages.',
+              )
+            : t(
+                '网页、划词、输入框、字幕与文件翻译会把待译文字交给所选的翻译服务。文档解析和图片识别在本机完成。远程服务可能记录请求，请勿提交敏感信息。',
+                'Page, selection, writing, caption and file translations send the requested text to your provider. Document parsing and OCR run on device. Remote services may log requests. Avoid sensitive text.',
+              )}
         </p>
         <p>
-          {t(
-            '系统朗读使用浏览器的语音合成，部分声音需要联网。使用图片或在线 PDF 菜单时，扩展可能需要访问原文件的域名。',
-            'Speech uses your browser’s voices. Some require a network connection. The image or PDF tools may request access to the original file’s host.',
-          )}
+          {isUserscript
+            ? t(
+                '文件在当前网页的脚本沙箱内解析。系统朗读可能联网。',
+                'Files are parsed in the userscript sandbox. Speech may use a network connection.',
+              )
+            : t(
+                '系统朗读使用浏览器的语音合成，部分声音需要联网。使用图片或在线 PDF 菜单时，扩展可能需要访问原文件的域名。',
+                'Speech uses your browser’s voices. Some require a network connection. The image or PDF tools may request access to the original file’s host.',
+              )}
         </p>
         {s.provider !== 'native' && (
           <Option
@@ -588,10 +609,15 @@ export function Privacy() {
         <div class="callout">
           <Info size={19} />
           <p>
-            {t(
-              '密钥和收藏保存在本机浏览器中，未加密。共享电脑请使用独立浏览器配置。卸载扩展会移除本地数据。',
-              'API keys and saved items are local and unencrypted. Use a separate browser profile on shared devices. Uninstalling removes local data.',
-            )}
+            {isUserscript
+              ? t(
+                  '密钥和收藏保存在油猴脚本存储中，未额外加密。',
+                  'Keys and saved items are stored by the userscript manager without additional encryption.',
+                )
+              : t(
+                  '密钥和收藏保存在本机浏览器中，未加密。共享电脑请使用独立浏览器配置。卸载扩展会移除本地数据。',
+                  'API keys and saved items are local and unencrypted. Use a separate browser profile on shared devices. Uninstalling removes local data.',
+                )}
           </p>
         </div>
       </section>
@@ -599,10 +625,17 @@ export function Privacy() {
         <h2>{t('缓存与备份', 'Cache & backup')}</h2>
         <Option
           title={t('内存缓存', 'In-memory cache')}
-          hint={t(
-            '最多保留 400 条翻译结果，后台进程结束后释放。',
-            'Up to 400 recent translations, discarded when the background process exits.',
-          )}
+          hint={
+            isUserscript
+              ? t(
+                  '每个页面最多缓存 400 条，刷新网页后释放。',
+                  'Up to 400 entries per page. Refreshing the page clears them.',
+                )
+              : t(
+                  '最多保留 400 条翻译结果，后台进程结束后释放。',
+                  'Up to 400 recent translations, discarded when the background process exits.',
+                )
+          }
         >
           <Toggle
             label={t('内存缓存', 'Cache')}

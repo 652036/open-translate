@@ -1,0 +1,96 @@
+import { build } from 'esbuild'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { Resvg } from '@resvg/resvg-js'
+import { engines } from '../src/shared/catalog.ts'
+
+const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+const repo = 'https://github.com/652036/open-translate'
+const domains = [
+  ...new Set(
+    Object.values(engines)
+      .filter((e) => e.url)
+      .map((e) => new URL(e.url).hostname)
+      .concat(['127.0.0.1']),
+  ),
+].sort()
+const icon = new Resvg(await readFile('public/icons/mark.svg'), { fitTo: { mode: 'width', value: 48 } })
+  .render()
+  .asPng()
+  .toString('base64')
+const header = [
+  '// ==UserScript==',
+  '// @name         Open Translate · Bilingual web translation',
+  '// @name:zh-CN   Open Translate · 开译双语翻译',
+  '// @name:zh-TW   Open Translate · 開譯雙語翻譯',
+  '// @namespace    ' + repo,
+  '// @version      ' + version,
+  '// @description  Click the floating button to translate and click again to restore. Text for translation goes to your chosen service (Google by default).',
+  '// @description:zh-CN  点击侧边悬浮球翻译，再点还原。支持双语字幕、划词和输入翻译。待译文字发往所选服务，默认 Google。',
+  '// @author       Open Translate contributors',
+  '// @license      MIT',
+  '// @homepageURL  ' + repo,
+  '// @supportURL   ' + repo + '/issues',
+  '// @icon         data:image/png;base64,' + icon,
+  '// @match        http://*/*',
+  '// @match        https://*/*',
+  '// @run-at       document-idle',
+  '// @noframes',
+  '// @sandbox      DOM',
+  '// @inject-into  content',
+  '// @updateURL    none',
+  '// @downloadURL  none',
+  ...[
+    'GM_getValue',
+    'GM_setValue',
+    'GM_addValueChangeListener',
+    'GM_registerMenuCommand',
+    'GM_xmlhttpRequest',
+  ].map((api) => '// @grant        ' + api),
+  ...domains.map((d) => '// @connect      ' + d),
+  '// ==/UserScript==',
+].join('\n')
+const notices = []
+for (const file of [
+  'LICENSE',
+  'node_modules/preact/LICENSE',
+  'node_modules/lucide-preact/LICENSE',
+  'node_modules/fflate/LICENSE',
+]) {
+  const license = await readFile(file, 'utf8')
+  notices.push(file + '\n' + license.replaceAll('*/', '* /'))
+}
+const result = await build({
+  entryPoints: ['src/userscript/index.tsx'],
+  write: false,
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: ['chrome120', 'firefox121'],
+  loader: { '.css': 'text' },
+  minifySyntax: true,
+  legalComments: 'eof',
+  charset: 'utf8',
+  jsx: 'automatic',
+  jsxImportSource: 'preact',
+  metafile: true,
+  define: { __OT_SCRIPT__: 'true', __OT_VERSION__: JSON.stringify(version), chrome: 'undefined' },
+  banner: {
+    js:
+      header + '\n\n// Built from src/userscript/index.tsx. Run npm run build:userscript to reproduce.',
+  },
+  footer: { js: '/*\n' + notices.join('\n\n') + '\n*/' },
+})
+assert.equal(result.outputFiles.length, 1)
+const code = result.outputFiles[0].text
+assert.ok(code.startsWith(header))
+assert.doesNotMatch(code, /@connect\s+\*|@require\s+https?:|\/\/\s*@grant\s+unsafeWindow/)
+assert.ok(!Object.keys(result.metafile.inputs).some((p) => /tesseract|pdfjs-dist|pdf-lib/.test(p)))
+const dest = 'userscript/open-translate.user.js'
+if (process.argv.includes('--check')) {
+  assert.ok((await readFile(dest, 'utf8')) === code, 'Rebuild userscript with npm run build:userscript')
+} else {
+  await mkdir('userscript', { recursive: true })
+  await writeFile(dest, code)
+}
+console.log(dest, version, Buffer.byteLength(code), 'bytes;', domains.length, 'explicit hosts')

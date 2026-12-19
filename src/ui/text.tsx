@@ -1,3 +1,4 @@
+import { isUserscript } from '../shared/platform'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import {
   ArrowRight,
@@ -121,7 +122,7 @@ export function TextPage() {
     {
       icon: FileText,
       title: t('文档与电子书', 'Documents & books'),
-      sub: 'PDF · EPUB · DOCX',
+      sub: isUserscript ? 'SRT · EPUB · DOCX' : 'PDF · EPUB · DOCX',
       action: () => changePage('documents'),
     },
     {
@@ -270,18 +271,20 @@ export function TextPage() {
         </footer>
       </section>
       <div class="links-grid">
-        {buttons.map(({ icon: Icon, title, sub, action }) => (
-          <button class="card tool-link" key={title} onClick={action}>
-            <span class="tile">
-              <Icon size={20} />
-            </span>
-            <div>
-              <b>{title}</b>
-              <small>{sub}</small>
-            </div>
-            <ArrowUpRight size={15} />
-          </button>
-        ))}
+        {buttons
+          .filter((item) => !isUserscript || item.icon !== ScanLine)
+          .map(({ icon: Icon, title, sub, action }) => (
+            <button class="card tool-link" key={title} onClick={action}>
+              <span class="tile">
+                <Icon size={20} />
+              </span>
+              <div>
+                <b>{title}</b>
+                <small>{sub}</small>
+              </div>
+              <ArrowUpRight size={15} />
+            </button>
+          ))}
       </div>
     </>
   )

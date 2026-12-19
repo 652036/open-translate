@@ -60,7 +60,15 @@ export class Reader {
         if (task.state === 'done') done++
         if (task.state === 'failed') failed++
       }
-    return { running: this.running, done, total, failed, lastError: this.lastError, scope: this.s.scope }
+    return {
+      running: this.running,
+      busy: this.active > 0 || this.pending.length > 0,
+      done,
+      total,
+      failed,
+      lastError: this.lastError,
+      scope: this.s.scope,
+    }
   }
   start(scope = this.s.scope) {
     this.stop()
@@ -134,9 +142,11 @@ export class Reader {
       const task = this.pending.shift()!
       if (task.removed || !task.item.parent.isConnected) continue
       this.active++
+      if (this.active === 1) this.feedback()
       this.execute(task).finally(() => {
         this.active--
         this.drain()
+        if (!this.active) this.feedback()
       })
     }
   }

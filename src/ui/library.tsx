@@ -15,6 +15,7 @@ import {
 import type { Bookmark, Term } from '../shared/settings'
 import { langCodes, type Lang } from '../shared/languages'
 import { rpc } from '../shared/messages'
+import { scrollPanelToTop } from '../shared/platform'
 import { TextActions, download, downloadJSON, languageName, useSession } from './common'
 
 function Query({ value, change }: { value: string; change: (s: string) => void }) {
@@ -225,7 +226,7 @@ export function Glossary() {
                   onClick={() => {
                     set(g)
                     editKey(fields(g))
-                    window.scrollTo(0, 0)
+                    scrollPanelToTop()
                   }}
                 >
                   <Pencil size={16} />

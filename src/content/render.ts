@@ -1,3 +1,4 @@
+import { addSheet } from './style'
 import type { Settings } from '../shared/settings'
 import { type Segment, richText } from './segments'
 
@@ -17,8 +18,9 @@ export function renderSegment(item: Segment, result: string, s: Settings): Rende
   const size = ((Number.parseFloat(font.fontSize) || 16) * s.scale) / 100
   host.style.cssText = `display:${inline ? 'inline' : 'block'}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:${inline ? 'inherit' : '1.65'}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;flex-basis:100%;`
   const root = host.attachShadow({ mode: 'open' })
-  const style = document.createElement('style')
-  style.textContent = `
+  addSheet(
+    root,
+    `
     a {color:inherit;text-underline-offset:.15em}
     code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
     .text{display:${inline ? 'inline' : 'block'};margin-block-start:${inline ? '0' : '.35em'};--accent:${s.accent}}
@@ -28,12 +30,13 @@ export function renderSegment(item: Segment, result: string, s: Settings): Rende
     .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
     .blur:is(:hover,:focus){filter:none}
     @media print{.blur{filter:none}}
-  `
+  `,
+  )
   const content = document.createElement('span')
   content.className = 'text ' + (inline ? 'plain' : s.style)
   if (s.style === 'blur' && !inline) content.tabIndex = 0
   richText(content, result, item.marks)
-  root.append(style, content)
+  root.append(content)
   const tail = item.nodes.at(-1)!
   parent.insertBefore(host, tail.nextSibling)
 

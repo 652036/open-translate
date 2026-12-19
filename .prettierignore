@@ -3,3 +3,5 @@ dist/
 artifacts/
 test-results/
 *.svg
+
+userscript/*.user.js

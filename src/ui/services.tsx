@@ -20,6 +20,7 @@ import {
 import { newGroup, translate } from '../shared/messages'
 import { explain } from '../shared/errors'
 import { supportsNative } from '../shared/native'
+import { isUserscript, scrollPanelToTop } from '../shared/platform'
 import { ProviderSelect, Toggle, useSession } from './common'
 
 export function Services({ requested }: { requested?: string }) {
@@ -108,7 +109,8 @@ export function Services({ requested }: { requested?: string }) {
     try {
       if (def.custom || def.optional) {
         if (!validEndpoint(url.trim())) throw new Error('endpoint')
-        const granted = await chrome.permissions.request({ origins: [originPattern(url.trim())] })
+        const granted =
+          isUserscript || (await chrome.permissions.request({ origins: [originPattern(url.trim())] }))
         if (!granted) throw new Error('permission')
       }
       const newProfile = {
@@ -190,6 +192,14 @@ export function Services({ requested }: { requested?: string }) {
           <div>
             <b>{def.name}</b>
             <p>{explanation()}</p>
+            {isUserscript && def.custom && (
+              <small>
+                {t(
+                  '使用自定义域名时，请核对并允许油猴的跨域请求。若被拦截，请只把该主机名添加到脚本头部的 @connect 中。',
+                  'Check the custom host before granting the manager access. If blocked, add only that hostname to the script header with @connect.',
+                )}
+              </small>
+            )}
             {!native && !def.custom && <small>{new URL(def.url).hostname}</small>}
           </div>
         </div>
@@ -201,7 +211,11 @@ export function Services({ requested }: { requested?: string }) {
               autoComplete="off"
               spellcheck={false}
               value={url}
-              onInput={(e) => setURL(e.currentTarget.value)}
+              onInput={(e) => {
+                // Unsaved keys must also stay bound to the endpoint shown at entry.
+                setToken('')
+                setURL(e.currentTarget.value)
+              }}
             />
           </label>
         )}
@@ -231,19 +245,47 @@ export function Services({ requested }: { requested?: string }) {
             <label for="api-key">API Key {def.free && t('（可选）', '(optional)')}</label>
             <div class="key-input">
               <KeyRound size={17} />
-              <input
-                id="api-key"
-                type="password"
-                value={token}
-                autoComplete="new-password"
-                spellcheck={false}
-                placeholder={
-                  known
-                    ? t('已保存在本机，留空保持不变', 'Saved on this device. Leave blank to keep.')
-                    : t('填写服务商提供的密钥', 'Enter your provider key')
-                }
-                onInput={(e) => setToken(e.currentTarget.value)}
-              />
+              {isUserscript ? (
+                <button
+                  type="button"
+                  id="api-key"
+                  class="link"
+                  onClick={(event) => {
+                    if (!event.isTrusted) return
+                    const input = window.prompt(
+                      t(
+                        '仅在可信网站操作。请粘贴密钥，输入内容可见。',
+                        'Use a trusted page. Paste your API key. Input is visible.',
+                      ) +
+                        '\n' +
+                        def.name +
+                        ' · ' +
+                        url,
+                    )
+                    if (input !== null) setToken(input.trim())
+                  }}
+                >
+                  {token
+                    ? t('已填写，保存后生效', 'Entered. Save to apply')
+                    : known
+                      ? t('更换密钥', 'Change API key')
+                      : t('填写密钥', 'Set API key')}
+                </button>
+              ) : (
+                <input
+                  id="api-key"
+                  type="password"
+                  value={token}
+                  autoComplete="new-password"
+                  spellcheck={false}
+                  placeholder={
+                    known
+                      ? t('已保存在本机，留空保持不变', 'Saved on this device. Leave blank to keep.')
+                      : t('填写服务商提供的密钥', 'Enter your provider key')
+                  }
+                  onInput={(e) => setToken(e.currentTarget.value)}
+                />
+              )}
               {known && s.provider === id && (
                 <button class="icon-button" title={t('删除密钥', 'Remove API key')} onClick={forget}>
                   <Trash2 size={17} />
@@ -251,10 +293,15 @@ export function Services({ requested }: { requested?: string }) {
               )}
             </div>
             <small>
-              {t(
-                '密钥保存在本机浏览器的扩展存储中，未加密。请勿在共享设备上保存。',
-                'Stored unencrypted in this browser profile. Avoid saving keys on shared devices.',
-              )}
+              {isUserscript
+                ? t(
+                    '密钥存放在油猴脚本存储中，未额外加密。仅在可信页面配置。',
+                    'Keys are stored by your script manager without additional encryption. Configure on a trusted page.',
+                  )
+                : t(
+                    '密钥保存在本机浏览器的扩展存储中，未加密。请勿在共享设备上保存。',
+                    'Stored unencrypted in this browser profile. Avoid saving keys on shared devices.',
+                  )}
             </small>
           </div>
         )}
@@ -367,7 +414,7 @@ export function Services({ requested }: { requested?: string }) {
                   disabled={busy}
                   onClick={() => {
                     select(k)
-                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                    scrollPanelToTop()
                   }}
                 >
                   {engine(k).name}
