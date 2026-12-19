@@ -15,6 +15,7 @@ export type PageState = {
   blocked: boolean
   scope: Settings['scope']
   detected?: Lang
+  host: string
 }
 export type Action =
   | 'toggle'
@@ -30,19 +31,20 @@ export type Action =
   | 'screenshot'
 export type PageMessage = { action: Action; approved?: boolean }
 export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
-export type Batch = {
+type Connection = Pick<Settings, 'provider' | 'connectionId'>
+export type Batch = Connection & {
   text: string
   source: Source
   target: Lang
   hint?: string
-  provider: EngineId
   group: string
 }
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
 export interface Protocol {
   config: [undefined, Config]
   save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
-  approve: [EngineId, boolean]
+  approve: [Connection, boolean]
+  revoke: [undefined, Config]
   translate: [Batch, string]
   cancel: [string, boolean]
   open: [{ page: Page }, boolean]
@@ -68,6 +70,9 @@ export async function rpc<K extends keyof Protocol>(
   if (!reply?.ok) throw new Error(reply?.error || 'failed')
   return reply.value
 }
+export function confirmProvider({ provider, connectionId }: Settings) {
+  return rpc('approve', { provider, connectionId })
+}
 export function translate(
   s: Settings,
   text: string,
@@ -77,7 +82,15 @@ export function translate(
   const { source = s.source, target = s.target, hint } = options
   if (text.length > 30000) return Promise.reject<string>(new Error('length'))
   if (s.provider === 'native') return localTranslate(s, text, source, target, hint)
-  return rpc('translate', { text, group, hint, provider: s.provider, source, target })
+  return rpc('translate', {
+    text,
+    group,
+    hint,
+    provider: s.provider,
+    connectionId: s.connectionId,
+    source,
+    target,
+  })
 }
 export function cancel(group: string) {
   rpc('cancel', group).catch(() => {})

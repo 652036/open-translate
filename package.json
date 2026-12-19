@@ -14,12 +14,14 @@
     "check": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --import tsx --test --test-isolation=none tests/unit/*.test.ts",
+    "test": "node --import tsx --test --test-isolation=none tests/unit/*.test.ts tests/unit/*.test.mjs",
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
     "verify": "npm run check && npm test && npm run build && npm run test:e2e",
     "package": "npm run build && node scripts/package.mjs",
     "test:firefox": "node tests/firefox-smoke.mjs",
-    "test:live": "node --import tsx scripts/smoke-live.ts"
+    "test:live": "node --import tsx scripts/smoke-live.ts",
+    "test:office": "node --test tests/office-roundtrip.mjs",
+    "publish:private": "node scripts/publish-private.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/chi_sim": "1.0.0",
@@ -32,6 +34,7 @@
     "@tesseract.js-data/spa": "1.0.0",
     "fflate": "0.8.4",
     "lucide-preact": "1.94.0",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
     "preact": "11.3.0",
     "tesseract.js": "7.0.0"
@@ -41,7 +44,6 @@
     "@types/chrome": "0.3.10",
     "@types/node": "24.19.5",
     "esbuild": "0.28.2",
-    "pdf-lib": "1.17.1",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
     "tsx": "4.23.16",

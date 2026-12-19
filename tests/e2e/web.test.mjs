@@ -146,9 +146,14 @@ test('selection, Alt-hover, writing preview and private input exclusion', async 
   const { site, save, calls } = await setup(t)
   await save({ writing: 'fr', hover: true, selection: true })
   const { page, command } = await site(
-    '<main><p>Hover with a key</p><p id="word">Selected phrase</p><input type=password value="private"><input autocomplete="one-time-code" value="OTPcode"><textarea>Write here</textarea></main>',
+    '<main><p>Hover with a key</p><p id="word">Selected phrase</p><input type=password value="private"><input autocomplete="one-time-code" value="OTPcode"><input name="otp" value="private"><input autocomplete="section-billing cc-number" value="private"><textarea>Write here</textarea></main>',
   )
-  for (const selector of ['input[type=password]', 'input[autocomplete]']) {
+  for (const selector of [
+    'input[type=password]',
+    'input[autocomplete=one-time-code]',
+    'input[name=otp]',
+    'input[autocomplete*=cc-number]',
+  ]) {
     await page.locator(selector).focus()
     await command('input')
   }
@@ -183,4 +188,88 @@ test('bilingual captions follow visible text, clear between cues and never send 
   await overlay.waitFor({ state: 'detached' })
   assert.equal(calls.length, 2)
   assert.equal((await command('captions')).captions, false)
+})
+
+test('only visible text from the selected inline region leaves the page', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({ rules: [{ domain: 'reading.example', action: 'auto', include: '.allowed' }] })
+  const { page } = await site(`<html lang="en"><main><p>Unselected <span class="allowed">Visible
+ <span style="display:none">Private draft</span>
+ <em style="visibility:hidden">Secret snippet</em>
+ <span style="opacity:0">Masked note</span>
+ words</span> Ignored</p><div style="opacity:0"><p class="allowed">Hidden subtree</p></div></main></html>`)
+  await page.locator('span.allowed ' + tr).waitFor()
+  await delay(240)
+  assert.deepEqual(
+    calls.map((c) => c.text),
+    ['Visible words'],
+  )
+})
+
+test('a failed request preserves the original and retry recovers without duplicating nodes', async (t) => {
+  const { site, save, calls, stub } = await setup(t)
+  await save({ mode: 'only' })
+  let fail = true
+  stub(() => (fail ? 401 : '成功'))
+  const { page, command } = await site('<main><p>Original sentence</p></main>')
+  await command('start')
+  await eventually(async () => (await command('status')).failed === 1)
+  assert.equal(await page.locator('p').innerText(), 'Original sentence')
+  fail = false
+  await command('retry')
+  await page.locator(tr + ' .text').waitFor()
+  assert.equal(await page.locator(tr).count(), 1)
+  assert.equal(calls.length, 2)
+  assert.equal((await command('status')).failed, 0)
+})
+test('revoking translation access stops pending work and rejects a stale tab and its queued approvals', async (t) => {
+  const { site, save, app, calls, rpc, goto, stub } = await setup(t)
+  const previous = await save({ rules: [{ domain: 'reading.example', action: 'auto' }] })
+  let finish
+  const paused = new Promise((resolve) => {
+    finish = resolve
+  })
+  stub(async (text) => {
+    await paused
+    return '完成 ' + text
+  })
+  const { page, command } = await site(
+    '<article>' +
+      Array.from({ length: 12 }, (_, i) => '<p>Public text ' + i + '</p>').join('') +
+      '</article>',
+  )
+  await eventually(() => calls.length === 3)
+  await goto('privacy')
+  const revoke = app.getByRole('button', { name: '撤回授权' })
+  await revoke.click()
+  await eventually(async () => !(await rpc('config')).approved)
+  await eventually(async () => !(await command('status')).running)
+  finish()
+  await delay(220)
+  assert.equal(await page.locator(tr).count(), 0)
+  assert.equal(calls.length, 3)
+  const stale = { provider: previous.settings.provider, connectionId: previous.settings.connectionId }
+  await assert.rejects(rpc('approve', stale), /changed/)
+  await assert.rejects(
+    rpc('translate', { ...stale, text: 'Stale text', group: 'old-job', source: 'en', target: 'zh-CN' }),
+    /changed/,
+  )
+  assert.equal((await rpc('config')).approved, false)
+  const now = await rpc('config')
+  await assert.rejects(
+    rpc('translate', {
+      ...stale,
+      connectionId: now.settings.connectionId,
+      text: 'Forbidden',
+      group: 'new-job',
+      source: 'en',
+      target: 'zh-CN',
+    }),
+    /consent/,
+  )
+  assert.equal(calls.length, 3)
+  await save()
+  await command('start')
+  await eventually(async () => (await page.locator(tr).count()) === 12)
+  assert.equal(calls.length, 15)
 })

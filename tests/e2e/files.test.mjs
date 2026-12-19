@@ -2,45 +2,9 @@ import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { unzipSync, strFromU8 } from 'fflate'
 import assert from 'node:assert/strict'
-import { setup } from './harness.mjs'
+import { fileUI } from './file-ui.mjs'
+import { PDFDocument } from 'pdf-lib'
 import { pdfFile, pngFile, books } from './fixtures.mjs'
-
-async function fileUI(t) {
-  const harness = await setup(t)
-  const { app, goto } = harness
-  await goto('documents')
-  const choose = async (name, buffer) => {
-    await app
-      .locator('input[type=file]')
-      .first()
-      .setInputFiles({
-        name,
-        buffer,
-        mimeType: name.endsWith('.png') ? 'image/png' : 'application/octet-stream',
-      })
-    const target = app.locator('.doc-work,.warning[role=alert]').first()
-    await target.waitFor({ timeout: 26000 })
-    assert.equal(
-      await app.locator('[role=alert]').count(),
-      0,
-      'loading ' + name + ': ' + (await target.innerText()),
-    )
-  }
-  const download = async () => {
-    const [out] = await Promise.all([
-      app.waitForEvent('download'),
-      app.locator('.doc-export .primary').click(),
-    ])
-    return { buffer: await readFile(await out.path()), name: out.suggestedFilename() }
-  }
-  const start = async () => {
-    await app.locator('.doc-run .primary').click()
-    await app.locator('.doc-row .translated').first().waitFor()
-    await app.waitForFunction(() => !document.querySelector('.doc-export .primary')?.disabled)
-  }
-  const close = () => app.getByTitle('关闭文件').click()
-  return { ...harness, choose, start, download, close }
-}
 
 test('SRT parsing stays offline until user action, then bilingual download preserves the timeline', async (t) => {
   const { app, choose, start, calls, download } = await fileUI(t)
@@ -83,6 +47,21 @@ test('PDF.js extracts two pages with local preview; per-page and resume process 
   await app.locator('.doc-run .primary').click()
   await app.locator('.doc-row .translated').waitFor()
   assert.equal(calls.length, 2)
+  await app.getByRole('button', { name: '译图' }).click()
+  await app.locator('.preview a').waitFor()
+  assert.match(await app.locator('.preview img').getAttribute('src'), /^data:image\/png/)
+  const dual = await download()
+  assert.equal(dual.name, 'research.bilingual.pdf')
+  const spreads = await PDFDocument.load(dual.buffer)
+  assert.equal(spreads.getPageCount(), 2)
+  assert.deepEqual(spreads.getPage(0).getSize(), { width: 1100, height: 700 })
+  await app.locator('.doc-nav .tabs button').nth(1).click()
+  const translated = await download()
+  assert.equal(translated.name, 'research.zh-CN.pdf')
+  const pages = await PDFDocument.load(translated.buffer)
+  assert.deepEqual(pages.getPage(1).getSize(), { width: 550, height: 700 })
+  await app.locator('.doc-nav .tabs button').first().click()
+  await app.getByLabel('导出格式').selectOption('original')
   const out = await download()
   assert.match(
     out.buffer.toString(),
@@ -137,4 +116,21 @@ test('EPUB, DOCX, PPTX and XLSX re-open after bilingual and translation-only exp
   }
   assert.equal(calls.length, 4)
   assert.ok(!calls.some((c) => c.text.includes('hidden code')))
+})
+test('image-only PDF pages use bundled OCR and produce a bilingual raster PDF', async (t) => {
+  const { app, choose, start, download, calls } = await fileUI(t)
+  const doc = await PDFDocument.create()
+  const image = await doc.embedPng(pngFile())
+  const page = doc.addPage([570, 150])
+  page.drawImage(image, { x: 0, y: 0, width: 570, height: 150 })
+  const buffer = Buffer.from(await doc.save())
+  await choose('scan.pdf', buffer)
+  assert.match(await app.locator('.extracted').innerText(), /Hello World/i)
+  assert.equal(calls.length, 0)
+  await start()
+  assert.equal(calls.length, 1)
+  const result = await download()
+  assert.equal(result.name, 'scan.bilingual.pdf')
+  const pdf = await PDFDocument.load(result.buffer)
+  assert.deepEqual(pdf.getPage(0).getSize(), { width: 1140, height: 150 })
 })

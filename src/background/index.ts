@@ -23,6 +23,7 @@ import { matchingRule } from '../shared/settings'
 import { TranslatorQueue } from './queue'
 
 const queue = new TranslatorQueue()
+let generation = 0
 const groups = new Map<string, { controller: AbortController; users: number }>()
 const extension = chrome.runtime.getURL('')
 const access = chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })
@@ -59,12 +60,13 @@ async function notifyTabs() {
 }
 async function remote(data: Protocol['translate'][0], sender: chrome.runtime.MessageSender) {
   const { text, provider, source, target, hint, group } = data
+  const start = generation
   if (typeof text !== 'string' || text.length > 30000 || !text.trim()) throw new Error('length')
   if ((source !== 'auto' && !langCodes.includes(source)) || !langCodes.includes(target))
     throw new Error('invalid')
   const state = await readState()
   const s = state.settings
-  if (provider !== s.provider) throw new Error('changed')
+  if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
   if (!approved(state)) throw new Error('consent')
   if (sender.url && !sender.url.startsWith(extension)) {
     const rule = matchingRule(s.rules, new URL(sender.url).hostname)
@@ -76,6 +78,7 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
     !(await chrome.permissions.contains({ origins: [originPattern(endpoint(provider, profile))] }))
   )
     throw new Error('permission')
+  if (start !== generation) throw new Error('changed')
   const name = `${sender.tab?.id}::${group}`
   const record = groups.get(name) ?? { controller: new AbortController(), users: 0 }
   groups.set(name, record)
@@ -119,23 +122,32 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       groups.get(`${sender.tab?.id}::${data}`)?.controller.abort()
       return true
     }
+    case 'revoke':
     case 'save':
     case 'rule':
     case 'approve': {
       const config = await locked(async () => {
         const old = await readState()
         let change: Protocol['save'][0]
-        if (type === 'rule') {
+        if (type === 'revoke') {
+          change = { patch: {} }
+        } else if (type === 'rule') {
           const rule = data as Protocol['rule'][0]
           change = {
             patch: { rules: [rule, ...old.settings.rules.filter((r) => r.domain !== rule.domain)] },
           }
         } else if (type === 'approve') {
-          if (old.settings.provider !== data) throw new Error('changed')
+          const approval = data as Protocol['approve'][0]
+          if (old.settings.provider !== approval.provider || old.connectionId !== approval.connectionId)
+            throw new Error('changed')
           change = { patch: {}, approve: true }
         } else change = data as Protocol['save'][0]
-        const next = await saveState(old, change)
-        if (
+        const next = await saveState(old, change, type === 'revoke')
+        if (next.connectionId !== old.connectionId) {
+          generation++
+          for (const group of groups.values()) group.controller.abort()
+          queue.clear()
+        } else if (
           type === 'save' &&
           (change.secret !== undefined ||
             ['provider', 'profiles', 'glossary', 'tone', 'cache'].some((k) =>
@@ -202,8 +214,12 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
   )
   return true
 })
-chrome.tabs.onRemoved.addListener((id) => {
+function cancelTab(id: number) {
   for (const [name, group] of groups) if (name.startsWith(id + '::')) group.controller.abort()
+}
+chrome.tabs.onRemoved.addListener(cancelTab)
+chrome.tabs.onUpdated.addListener((id, info) => {
+  if (info.status === 'loading') cancelTab(id)
 })
 const menus = [
   ['toggle', 'translatePage', ['page']],

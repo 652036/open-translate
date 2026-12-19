@@ -13,7 +13,7 @@ import {
   FileText,
   ArrowUpRight,
 } from 'lucide-preact'
-import { cancel, newGroup, rpc, translate } from '../shared/messages'
+import { confirmProvider, cancel, newGroup, translate } from '../shared/messages'
 import { identify, type Lang } from '../shared/languages'
 import { explain } from '../shared/errors'
 import {
@@ -47,7 +47,7 @@ export function TextPage() {
     return () => {
       if (token.current) cancel(token.current)
     }
-  }, [s.source, s.target, s.provider])
+  }, [s.source, s.target, s.provider, s.connectionId])
   useEffect(() => {
     let cancelled = false
     if (!input.trim()) {
@@ -77,7 +77,7 @@ export function TextPage() {
     setFailure('')
     try {
       if (!config.approved) {
-        await rpc('approve', s.provider)
+        await confirmProvider(s)
         await reload()
       }
       const pieces = text.split(/(\n+)/)

@@ -9,7 +9,7 @@ import {
   region,
   segments,
   validSelector,
-  visible,
+  snapshot,
   type Segment,
 } from './segments'
 import { renderSegment, type Rendered } from './render'
@@ -29,6 +29,7 @@ export class Reader {
   private tasks = new Map<HTMLElement, Task[]>()
   private pending: Task[] = []
   private active = 0
+  private paused = false
   private include = ''
   private changes = new Set<HTMLElement>()
   private added = new Set<HTMLElement>()
@@ -76,7 +77,7 @@ export class Reader {
     if (!this.tasks.size) this.feedback('noText')
   }
   private observe() {
-    this.observer.observe(document.body, {
+    this.observer.observe(document.documentElement, {
       childList: true,
       subtree: true,
       characterData: true,
@@ -114,7 +115,7 @@ export class Reader {
   }
   private enqueue(parent: HTMLElement) {
     for (const task of this.tasks.get(parent) ?? []) {
-      if (task.state !== 'waiting' || !visible(task.item)) continue
+      if (task.state !== 'waiting' || this.paused) continue
       task.state = 'queued'
       this.pending.push(task)
     }
@@ -132,8 +133,13 @@ export class Reader {
     }
   }
   private async execute(task: Task) {
+    const item = snapshot(task.item, this.s, this.rule)
+    if (!item || this.changes.has(item.parent)) {
+      task.state = 'waiting'
+      return
+    }
+    task.item = item
     task.state = 'working'
-    const { item } = task
     try {
       const translated = await translate(this.s, item.text, this.group, { hint: item.hint })
       if (
@@ -169,6 +175,7 @@ export class Reader {
           'download',
         ].includes(error)
       ) {
+        this.paused = true
         for (const queued of this.pending) queued.state = 'failed'
         this.pending = []
       }
@@ -176,6 +183,7 @@ export class Reader {
   }
   retry() {
     this.lastError = undefined
+    this.paused = false
     for (const [parent, tasks] of this.tasks) {
       for (const t of tasks) if (t.state === 'failed') t.state = 'waiting'
       const rect = parent.getBoundingClientRect()
@@ -214,8 +222,14 @@ export class Reader {
     for (const record of records) {
       const el = record.target instanceof Element ? record.target : record.target.parentElement
       if (!el || el.closest(own)) continue
-      const parent = blockAt(el)
+      const parent = blockAt(el, this.include)
       if (parent && (this.running || this.tasks.has(parent))) this.changes.add(parent)
+      if (
+        record.type === 'childList' &&
+        Array.from(record.addedNodes).every((node) => node instanceof Element && node.matches(own)) &&
+        !record.removedNodes.length
+      )
+        continue
       if (record.type === 'attributes' && el instanceof HTMLElement) this.added.add(el)
       for (const child of record.addedNodes)
         if (child instanceof HTMLElement && !child.matches(own)) this.added.add(child)
@@ -230,9 +244,14 @@ export class Reader {
     this.changes = new Set()
     this.added = new Set()
     this.mutate(() => {
+      // Avoid quadratic work when a feed appends a large batch of new nodes.
+      const insideAdded = (parent: HTMLElement) => {
+        for (let ancestor: HTMLElement | null = parent; ancestor; ancestor = ancestor.parentElement)
+          if (added.has(ancestor)) return true
+        return false
+      }
       for (const parent of this.tasks.keys()) {
-        if (!parent.isConnected || [...added].some((el) => el === parent || el.contains(parent)))
-          this.untrack(parent)
+        if (!parent.isConnected || (added.size && insideAdded(parent))) this.untrack(parent)
       }
       for (const parent of changes) {
         this.untrack(parent)
@@ -251,10 +270,12 @@ export class Reader {
     this.changes.clear()
     this.added.clear()
     this.pending = []
+    this.include = ''
     if (this.tasks.size) cancel(this.group)
     this.group = newGroup()
     for (const parent of this.tasks.keys()) this.untrack(parent)
     this.lastError = undefined
+    this.paused = false
     releaseTranslators()
   }
 }

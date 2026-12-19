@@ -1,0 +1,121 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { setup, eventually } from './harness.mjs'
+
+test('translate, star, review, search and export a spreadsheet-safe CSV', async (t) => {
+  const { app, goto, rpc, calls } = await setup(t)
+  await app.getByLabel('原文', { exact: true }).fill('=Hello')
+  await app.getByLabel('原文', { exact: true }).press('Control+Enter')
+  await app.locator('.translation').filter({ hasText: '译文 =Hello' }).waitFor()
+  assert.equal(calls[0].text, '=Hello')
+  await app.getByTitle('收藏译文').click()
+  await eventually(async () => (await rpc('items')).length === 1)
+  await goto('library')
+  await app.locator('.saved').waitFor()
+  await app.getByRole('button', { name: '卡片复习' }).click()
+  await app.getByRole('button', { name: '显示译文' }).click()
+  assert.equal(await app.locator('.study p').textContent(), '译文 =Hello')
+  await app.getByRole('button', { name: '结束复习' }).click()
+  await app.getByPlaceholder('搜索原文或译文').fill('missing')
+  assert.equal(await app.locator('.saved').count(), 0)
+  await app.getByPlaceholder('搜索原文或译文').fill('Hello')
+  const [csv] = await Promise.all([
+    app.waitForEvent('download'),
+    app.getByRole('button', { name: 'CSV' }).click(),
+  ])
+  assert.match(await readFile(await csv.path(), 'utf8'), /"'=Hello"/)
+  await app.getByTitle('移除收藏').click()
+  await eventually(async () => (await rpc('items')).length === 0)
+})
+test('save and test a provider using a synthetic credential; key never appears in config or backup', async (t) => {
+  const { ctx, app, goto, rpc } = await setup(t)
+  const placeholder = 'test-value-no-real-token'
+  let requests = 0
+  await ctx.route('https://api.openai.com/**', async (route) => {
+    const request = route.request()
+    assert.equal(request.headers().authorization, 'Bearer ' + placeholder)
+    assert.equal(request.method(), 'POST')
+    assert.equal(request.postDataJSON().messages[1].content, 'Hello, world!')
+    requests++
+    await route.fulfill({ json: { choices: [{ message: { content: '你好，世界！' } }] } })
+  })
+  await goto('services?engine=openai')
+  await app.locator('#api-key').fill(placeholder)
+  await app.getByRole('button', { name: '保存并测试' }).click()
+  await app.getByText('Hello, world! → 你好，世界！').waitFor()
+  assert.equal(requests, 1)
+  const config = await rpc('config')
+  assert.equal(config.approved, true)
+  assert.deepEqual(config.configured, ['openai'])
+  assert.ok(!JSON.stringify(config).includes(placeholder))
+  await goto('privacy')
+  const [download] = await Promise.all([
+    app.waitForEvent('download'),
+    app.getByRole('button', { name: '导出' }).click(),
+  ])
+  const json = await readFile(await download.path(), 'utf8')
+  assert.ok(!json.includes(placeholder))
+  assert.equal(JSON.parse(json).preferences.profiles, undefined)
+  await goto('services')
+  app.once('dialog', (d) => d.accept())
+  await app.getByTitle('删除密钥').click()
+  await eventually(async () => (await rpc('config')).configured.length === 0)
+})
+test('glossary editor and import, site CSS validation, dark mode and UI language persist', async (t) => {
+  const { app, goto, rpc } = await setup(t)
+  await goto('glossary')
+  await app.getByLabel('原词').fill('translate')
+  await app.getByLabel('指定译法').fill('翻译')
+  await app.locator('.term-form [type=submit]').click()
+  await app.locator('.term-item').waitFor()
+  await app.locator('input[accept=".json,.tsv,.txt"]').setInputFiles({
+    name: 'terms.tsv',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Open Translate\t开译\tzh-CN'),
+  })
+  await eventually(async () => (await rpc('config')).settings.glossary.length === 2)
+  await goto('sites')
+  await app.getByPlaceholder('example.org / *.example.org').fill('news.example')
+  await app.getByPlaceholder('.sidebar, .private').fill(':(')
+  await app.getByRole('button', { name: '保存规则' }).click()
+  await app.getByText('CSS 选择器无效').waitFor()
+  assert.equal((await rpc('config')).settings.rules.length, 0)
+  await app.getByPlaceholder('.sidebar, .private').fill('.private')
+  await app.getByRole('button', { name: '保存规则' }).click()
+  await eventually(async () => (await rpc('config')).settings.rules.length === 1)
+  await goto('settings')
+  await app.getByRole('button', { name: '深色' }).click()
+  await app.getByRole('button', { name: 'English' }).click()
+  await app.getByRole('heading', { name: 'Reading & controls' }).waitFor()
+  await app.reload()
+  await app.locator('html[lang=en][data-theme=dark]').waitFor()
+})
+test('all workspace routes fit narrow, tablet and desktop viewports', async (t) => {
+  const { app, goto, save } = await setup(t)
+  const overflow = []
+  for (const locale of ['zh', 'en']) {
+    await save({ locale }, false)
+    await app.reload()
+    for (const width of [360, 768, 1024, 1440]) {
+      await app.setViewportSize({ width, height: 800 })
+      for (const page of [
+        'text',
+        'documents',
+        'privacy',
+        'sites',
+        'settings',
+        'glossary',
+        'library',
+        'services',
+      ]) {
+        await goto(page)
+        const actual = await app.evaluate(() => document.documentElement.scrollWidth)
+        if (actual > width + 1) overflow.push({ page, locale, width, actual })
+        if (width === 360 && locale === 'zh')
+          await app.screenshot({ path: 'test-results/mobile-' + page + '.png' })
+      }
+    }
+  }
+  assert.deepEqual(overflow, [])
+})

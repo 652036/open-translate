@@ -4,6 +4,7 @@ export interface Box {
   y: number
   width: number
   height: number
+  lineHeight?: number
 }
 export type Row = {
   source: string
@@ -19,6 +20,12 @@ export interface DocumentModel {
   pages?: number
   image?: (section: number) => Promise<string>
   dispose?: () => void
+  layoutPdf?: (
+    translations: string[],
+    mode: Mode,
+    progress: (fraction: number) => void,
+    signal: AbortSignal,
+  ) => Promise<Output>
   serialize: (translations: string[], mode: Mode, lang: Lang) => Output
 }
 export const MAX_BYTES = 40 * 1024 * 1024

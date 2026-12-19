@@ -2,10 +2,10 @@ import { compact } from '../shared/text'
 
 export type Draft = { text: string; rect: DOMRect; apply: (result: string) => boolean }
 const privateField =
-  '[autocomplete^=cc-],[autocomplete*=password],[autocomplete=one-time-code],[type=password],[aria-secret=true]'
+  '[autocomplete*="cc-" i],[autocomplete*="password" i],[autocomplete~="one-time-code" i],[type=password i],[aria-secret=true]'
 function privateControl(el: HTMLElement) {
   if (el.closest(privateField) || el.closest('[translate=no],.notranslate')) return true
-  return /passw(or)?d|secret|token|api[-_ ]?key|security[-_ ]?code|credit[-_ ]?card|密码|密钥/i.test(
+  return /passw(or)?d|secret|token|api[-_ ]?key|security[-_ ]?code|credit[-_ ]?card|cvv|cvc|(?:^|[^a-z])(?:otp|pin|2fa|mfa)(?:[^a-z]|$)|验证码|密码|密钥|银行卡|信用卡/i.test(
     [
       el.getAttribute('name'),
       el.id,

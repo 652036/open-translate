@@ -100,7 +100,7 @@ try {
   })
   console.log('Firefox', capabilities.browserVersion)
   const { extension } = await command('webExtension.install', {
-    extensionData: { type: 'path', path: resolve('dist/firefox') },
+    extensionData: { type: 'path', path: resolve(process.env.EXTENSION_PATH ?? 'dist/firefox') },
   })
   assert.equal(extension, extensionId)
   const { contexts } = await command('browsingContext.getTree')

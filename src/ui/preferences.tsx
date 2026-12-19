@@ -19,7 +19,7 @@ import {
   type Rule,
   type Settings,
 } from '../shared/settings'
-import { rpc } from '../shared/messages'
+import { confirmProvider, rpc } from '../shared/messages'
 import { engine } from '../shared/catalog'
 import { languages as languageList, type Lang } from '../shared/languages'
 import { Language, Pair, Tabs, Toggle, downloadJSON, useSession, languageName } from './common'
@@ -293,7 +293,7 @@ export function Sites() {
       return
     }
     try {
-      if (!config.approved && form.action === 'auto') await rpc('approve', s.provider)
+      if (!config.approved && form.action === 'auto') await confirmProvider(s)
       await save({
         rules: [{ ...form, domain }, ...s.rules.filter((r) => r.domain !== domain && r.domain !== edit)],
       })
@@ -458,7 +458,7 @@ export function Sites() {
 }
 
 export function Privacy() {
-  const { s, t, save, error, toast } = useSession()
+  const { s, config, reload, t, save, error, toast } = useSession()
   const file = useRef<HTMLInputElement>(null)
   async function importFile(input: File | undefined) {
     if (!input) return
@@ -510,6 +510,38 @@ export function Privacy() {
             'Speech uses your browser’s voices. Some require a network connection. The image or PDF tools may request access to the original file’s host.',
           )}
         </p>
+        {s.provider !== 'native' && (
+          <Option
+            title={t('翻译服务授权', 'Provider authorization')}
+            hint={
+              config.approved
+                ? t(
+                    '撤回后停止当前任务，清空内存缓存，自动翻译将暂停至下次授权。',
+                    'Revoking stops current jobs, clears the memory cache and pauses automatic translation until you allow it again.',
+                  )
+                : t(
+                    '尚未授权，下次翻译时需要确认。',
+                    'Not authorized. Confirm on your next translation.',
+                  )
+            }
+          >
+            <button
+              class="secondary"
+              disabled={!config.approved}
+              onClick={async () => {
+                try {
+                  await rpc('revoke')
+                  await reload()
+                  toast(t('已撤回授权', 'Authorization revoked'))
+                } catch (e) {
+                  error(e)
+                }
+              }}
+            >
+              {t('撤回授权', 'Revoke access')}
+            </button>
+          </Option>
+        )}
         <div class="callout">
           <Info size={19} />
           <p>

@@ -20,7 +20,7 @@ import {
   ArrowRight,
   RefreshCw,
 } from 'lucide-preact'
-import { newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
+import { confirmProvider, newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
 import { type DocumentModel, type Mode, type Row, asText, htmlExport, toBlob } from '../documents/model'
@@ -70,7 +70,7 @@ function Preview({
     let active = true
     if (image && view === 'translated' && hasBoxes) {
       const translated = values.map((text, i) => ((model.rows[i].section ?? 1) === page ? text : ''))
-      overlayImage(image, model.rows, translated)
+      overlayImage(image, model.rows, translated, !!model.layoutPdf)
         .then((data) => {
           if (active) setOverlay(data)
         })
@@ -127,7 +127,7 @@ export function Documents({
   const [transfer, receive] = useState<Handoff>()
   const [ocr, changeOCR] = useState<OCRLanguage>('eng')
   const [force, forceOCR] = useState(false)
-  const [status, setStatus] = useState<'idle' | 'parse' | 'translate'>('idle')
+  const [status, setStatus] = useState<'idle' | 'parse' | 'translate' | 'export'>('idle')
   const [progress, setProgress] = useState(0)
   const [failure, setFailure] = useState('')
   const [errors, setErrors] = useState<Record<number, string>>({})
@@ -186,7 +186,7 @@ export function Documents({
   }
   useEffect(() => {
     if (model) reset()
-  }, [s.source, s.target, s.provider])
+  }, [s.source, s.target, s.provider, s.connectionId])
   useEffect(() => () => model?.dispose?.(), [model])
   useEffect(
     () => () => {
@@ -252,7 +252,7 @@ export function Documents({
         return
       }
       setModel(parsed)
-      selectExport('original')
+      selectExport(parsed.layoutPdf ? 'layout' : 'original')
       setValues(Array(parsed.rows.length).fill(''))
     } catch (e) {
       if (!controller.signal.aborted)
@@ -279,7 +279,7 @@ export function Documents({
     setFailure('')
     try {
       if (!config.approved) {
-        await rpc('approve', s.provider)
+        await confirmProvider(s)
         await reload()
       }
       async function worker() {
@@ -315,8 +315,32 @@ export function Documents({
       }
     }
   }
-  function exportFile() {
-    if (!file || !model) return
+  async function exportFile() {
+    if (!file || !model || busy) return
+    const filename = base + '.' + (mode === 'dual' ? 'bilingual' : s.target)
+    if (exportAs === 'layout' && model.layoutPdf) {
+      const controller = new AbortController()
+      parsing.current = controller
+      const { signal } = controller
+      setStatus('export')
+      setProgress(0)
+      try {
+        const output = await model.layoutPdf(
+          values,
+          mode,
+          (p) => {
+            if (!signal.aborted) setProgress(p)
+          },
+          signal,
+        )
+        if (!signal.aborted) download(toBlob(output), filename + '.pdf')
+      } catch (e) {
+        if (!signal.aborted) error(e)
+      } finally {
+        if (!signal.aborted) setStatus('idle')
+      }
+      return
+    }
     try {
       if (exportAs === 'print') {
         print(true)
@@ -328,10 +352,7 @@ export function Documents({
           : exportAs === 'txt'
             ? asText(rows, values, mode)
             : model.serialize(values, mode, s.target)
-      download(
-        toBlob(output),
-        base + '.' + (mode === 'dual' ? 'bilingual' : s.target) + '.' + output.extension,
-      )
+      download(toBlob(output), filename + '.' + output.extension)
     } catch (e) {
       error(e)
     }
@@ -516,7 +537,7 @@ export function Documents({
                 disabled={busy}
               />
               <div class="button-group">
-                {status === 'translate' ? (
+                {status === 'translate' || status === 'export' ? (
                   <button class="secondary" onClick={stop}>
                     <Square size={15} />
                     {t('停止', 'Stop')}
@@ -561,7 +582,9 @@ export function Documents({
             <Tabs
               label={t('导出模式', 'Export mode')}
               value={mode}
-              onSelect={setMode}
+              onSelect={(mode) => {
+                if (status !== 'export') setMode(mode)
+              }}
               items={[
                 ['dual', t('双语对照', 'Bilingual')],
                 ['only', t('仅译文', 'Translation')],
@@ -623,29 +646,48 @@ export function Documents({
           </div>
           <section class="card foot-row doc-export">
             <small>
-              {done < rows.length
-                ? t('未翻译的部分将保留原文。', 'Untranslated text stays in the original language.')
-                : t(
-                    '导出会生成新文件，原文件保持不变。',
-                    'Export creates a new file and keeps your original.',
-                  )}
+              {status === 'export'
+                ? t('正在本机生成 PDF', 'Creating PDF locally') +
+                  ' · ' +
+                  Math.round(progress * 100) +
+                  '%'
+                : exportAs === 'layout'
+                  ? t(
+                      '图像版 PDF，未译处保留原文。需要复制文字时可选打印版。',
+                      'Image PDF keeps untranslated regions intact. Use Print for selectable text.',
+                    )
+                  : done < rows.length
+                    ? t('未翻译的部分将保留原文。', 'Untranslated text stays in the original language.')
+                    : t(
+                        '导出会生成新文件，原文件保持不变。',
+                        'Export creates a new file and keeps your original.',
+                      )}
             </small>
             <div class="button-group">
               <select
                 class="control"
                 aria-label={t('导出格式', 'Export format')}
                 value={exportAs}
+                disabled={busy}
                 onChange={(e) => selectExport(e.currentTarget.value)}
               >
+                {model.layoutPdf && <option value="layout">{t('版面 PDF', 'Layout PDF')}</option>}
                 <option value="original">{formatted ? ext.toUpperCase() : 'TXT'}</option>
                 {formatted && ext !== 'txt' && <option value="txt">TXT</option>}
                 <option value="html">HTML</option>
                 <option value="print">{t('打印 / PDF', 'Print / PDF')}</option>
               </select>
-              <button class="primary" disabled={!done || busy} onClick={exportFile}>
-                {exportAs === 'print' ? <Printer size={16} /> : <Download size={16} />}
-                {t('导出', 'Export')}
-              </button>
+              {status === 'export' ? (
+                <button class="secondary" onClick={stop}>
+                  <Square size={15} />
+                  {t('取消', 'Cancel')}
+                </button>
+              ) : (
+                <button class="primary" disabled={!done || busy} onClick={exportFile}>
+                  {exportAs === 'print' ? <Printer size={16} /> : <Download size={16} />}
+                  {t('导出', 'Export')}
+                </button>
+              )}
             </div>
           </section>
         </div>

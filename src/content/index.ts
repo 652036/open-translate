@@ -1,5 +1,12 @@
 import { matchingRule, choose, type Settings } from '../shared/settings'
-import { type Action, type Config, type PageMessage, type PageState, rpc } from '../shared/messages'
+import {
+  confirmProvider,
+  type Action,
+  type Config,
+  type PageMessage,
+  type PageState,
+  rpc,
+} from '../shared/messages'
 import { normalizeLang } from '../shared/languages'
 import { hasWords } from '../shared/text'
 import { Reader } from './reader'
@@ -46,6 +53,7 @@ async function mount() {
   function state(): PageState {
     return {
       ...reader.stats,
+      host: location.hostname,
       captions: captions.enabled,
       blocked: active.blocked,
       detected: normalizeLang(document.documentElement.lang),
@@ -64,9 +72,9 @@ async function mount() {
     const before = active
     const s = next.settings
     active = next
-    const changed = (['provider', 'source', 'target', 'tone'] as (keyof Settings)[]).some(
-      (key) => before.settings[key] !== s[key],
-    )
+    const changed = (
+      ['provider', 'source', 'target', 'tone', 'connectionId'] as (keyof Settings)[]
+    ).some((key) => before.settings[key] !== s[key])
     const rescan =
       before.rule?.include !== next.rule?.include ||
       before.rule?.exclude !== next.rule?.exclude ||
@@ -105,7 +113,7 @@ async function mount() {
     }
     overlay.consent(async () => {
       try {
-        await rpc('approve', active.settings.provider)
+        await confirmProvider(active.settings)
         active.approved = true
         run()
       } catch (err) {

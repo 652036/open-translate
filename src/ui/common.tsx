@@ -47,8 +47,17 @@ export function Provider({ children }: { children: ComponentChildren }) {
   }, [])
   useEffect(() => {
     reload().catch(() => setFailed(true))
+    const sync = (changes: Record<string, unknown>, area: string) => {
+      if (
+        area === 'local' &&
+        ['preferences', 'approved', 'connectionId'].some((key) => Object.hasOwn(changes, key))
+      )
+        reload().catch(() => {})
+    }
+    chrome.storage.onChanged.addListener(sync)
     window.addEventListener('focus', reload)
     return () => {
+      chrome.storage.onChanged.removeListener(sync)
       window.removeEventListener('focus', reload)
       clearTimeout(timer.current)
     }

@@ -1,7 +1,16 @@
-import type { PDFPageProxy } from 'pdfjs-dist'
+import type { PDFPageProxy, PDFDocumentProxy } from 'pdfjs-dist'
 import { compact, hasWords } from '../shared/text'
-import { asText, checkRows, MAX_ROWS, type DocumentModel, type Row } from './model'
-import { Recognizer, type OCRLanguage, type Progress } from './vision'
+import {
+  asText,
+  checkRows,
+  MAX_ROWS,
+  type DocumentModel,
+  type Row,
+  type Box,
+  type Output,
+  type Mode,
+} from './model'
+import { drawLabels, Recognizer, type OCRLanguage, type Progress } from './vision'
 
 type Word = { str: string; transform: number[]; width: number; height: number; hasEOL: boolean }
 interface Line {
@@ -11,7 +20,17 @@ interface Line {
   y: number
   height: number
 }
-export function pdfParagraphs(items: Word[]) {
+interface Bounds {
+  left: number
+  bottom: number
+  right: number
+  top: number
+}
+interface TextBlock extends Bounds {
+  source: string
+  fontHeight: number
+}
+function pdfBlocks(items: Word[]) {
   const lines: Line[] = []
   let line: Line | undefined
   for (const item of items) {
@@ -35,7 +54,7 @@ export function pdfParagraphs(items: Word[]) {
     }
     if (item.hasEOL) line = undefined
   }
-  const paragraphs: string[] = []
+  const paragraphs: TextBlock[] = []
   let last: Line | undefined
   for (const row of lines) {
     const text = compact(row.text)
@@ -47,19 +66,64 @@ export function pdfParagraphs(items: Word[]) {
       Math.abs(row.height - last.height) > last.height * 0.17 ||
       Math.abs(row.left - last.left) > row.height * 2.4 ||
       /^\s*(?:[•●◉▪]|\d+\. )/.test(text) ||
-      paragraphs.at(-1)!.length > 1700
-    if (newParagraph) paragraphs.push(text)
+      paragraphs.at(-1)!.source.length > 1700
+    // PDF text positions are baselines. Include approximate ascent and descent.
+    const top = row.y + row.height * 0.88
+    const bottom = row.y - row.height * 0.24
+    if (newParagraph)
+      paragraphs.push({
+        source: text,
+        left: row.left,
+        right: row.right,
+        top,
+        bottom,
+        fontHeight: row.height,
+      })
     else {
       const prior = paragraphs.at(-1)!
-      if (/[a-z]-$/i.test(prior) && /^[a-z]/.test(text))
-        paragraphs[paragraphs.length - 1] = prior.slice(0, -1) + text
-      else paragraphs[paragraphs.length - 1] += (/[\p{Script=Han}ぁ-ヿ]$/u.test(prior) ? '' : ' ') + text
+      if (/[a-z]-$/i.test(prior.source) && /^[a-z]/.test(text))
+        prior.source = prior.source.slice(0, -1) + text
+      else prior.source += (/[\p{Script=Han}ぁ-ヿ]$/u.test(prior.source) ? '' : ' ') + text
+      prior.left = Math.min(prior.left, row.left)
+      prior.right = Math.max(prior.right, row.right)
+      prior.bottom = Math.min(prior.bottom, bottom)
+      prior.top = Math.max(prior.top, top)
     }
     last = row
   }
-  return paragraphs.filter(hasWords)
+  return paragraphs.filter((r) => hasWords(r.source))
 }
-
+export function pdfParagraphs(items: Word[]) {
+  return pdfBlocks(items).map((p) => p.source)
+}
+type Viewport = ReturnType<PDFPageProxy['getViewport']>
+export function pdfRows(
+  items: Word[],
+  viewport: Pick<Viewport, 'width' | 'height' | 'convertToViewportPoint'>,
+  section: number,
+): Row[] {
+  const clamp = (v: number) => Math.max(0, Math.min(1, v))
+  return pdfBlocks(items).map(({ source, left, bottom, right, top, fontHeight }) => {
+    const [x0, y0] = viewport.convertToViewportPoint(left, bottom)
+    const [x1, y1] = viewport.convertToViewportPoint(right, top)
+    const x = clamp(Math.min(x0, x1) / viewport.width)
+    const y = clamp(Math.min(y0, y1) / viewport.height)
+    const width = clamp(Math.max(x0, x1) / viewport.width) - x
+    const height = clamp(Math.max(y0, y1) / viewport.height) - y
+    const box: Box | undefined =
+      width > 0 && height > 0
+        ? {
+            x,
+            y,
+            width,
+            height,
+            // Keep paragraph text close to its source font size across resolutions.
+            lineHeight: height * Math.min(1, fontHeight / (top - bottom)),
+          }
+        : undefined
+    return { source, section, box }
+  })
+}
 async function renderPage(page: PDFPageProxy, desiredWidth: number) {
   const size = page.getViewport({ scale: 1 })
   const scale = Math.min(4, desiredWidth / size.width, 3000 / size.height)
@@ -103,8 +167,8 @@ export async function pdfDocument(
       const text = forceOCR
         ? []
         : ((await page.getTextContent()).items.filter((item) => 'str' in item) as Word[])
-      const paragraphs = pdfParagraphs(text)
-      if (paragraphs.length) rows.push(...paragraphs.map((source) => ({ source, section: n })))
+      const paragraphs = pdfRows(text, page.getViewport({ scale: 1 }), n)
+      if (paragraphs.length) rows.push(...paragraphs)
       else {
         const image = await renderPage(page, 1750)
         const recognized = await reader.read(image, (p) => progress((n - 1 + p) / doc.numPages), signal)
@@ -130,6 +194,8 @@ export async function pdfDocument(
         page.cleanup()
         return data
       },
+      layoutPdf: (values, mode, onProgress, abort) =>
+        layoutPdf(doc, rows, values, mode, onProgress, abort),
       serialize: (values, mode) => asText(rows, values, mode),
     }
   } catch (e) {
@@ -139,5 +205,66 @@ export async function pdfDocument(
     throw e
   } finally {
     await reader.close()
+  }
+}
+/** Flatten locally so output contains pixels only, with no inherited links, scripts or attachments. */
+async function layoutPdf(
+  doc: PDFDocumentProxy,
+  rows: Row[],
+  values: string[],
+  mode: Mode,
+  progress: Progress,
+  signal: AbortSignal,
+): Promise<Output> {
+  const { PDFDocument } = await import('pdf-lib')
+  const output = await PDFDocument.create()
+  output.setCreator('Open Translate')
+  const dual = mode === 'dual'
+  let remaining = 120 * 1024 * 1024
+  async function embed(canvas: HTMLCanvasElement) {
+    const jpeg = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('large'))), 'image/jpeg', 0.94),
+    )
+    remaining -= jpeg.size
+    if (remaining < 0) throw new Error('large')
+    signal.throwIfAborted()
+    return output.embedJpg(await jpeg.arrayBuffer())
+  }
+  const byPage = new Map<number, number[]>()
+  for (const [i, row] of rows.entries()) {
+    const number = row.section ?? 1
+    if (!byPage.has(number)) byPage.set(number, [])
+    byPage.get(number)!.push(i)
+  }
+  for (let n = 1; n <= doc.numPages; n++) {
+    signal.throwIfAborted()
+    const page = await doc.getPage(n)
+    const { width, height } = page.getViewport({ scale: 1 })
+    const factor = Math.min(1, 14000 / Math.max(width * (dual ? 2 : 1), height))
+    const w = width * factor,
+      h = height * factor
+    const canvas = await renderPage(page, 1800)
+    try {
+      const dest = output.addPage([dual ? w * 2 : w, h])
+      if (dual) dest.drawImage(await embed(canvas), { x: 0, y: 0, width: w, height: h })
+      const indices = byPage.get(n) ?? []
+      drawLabels(
+        canvas,
+        indices.map((i) => rows[i]),
+        indices.map((i) => values[i]),
+        true,
+      )
+      dest.drawImage(await embed(canvas), { x: dual ? w : 0, y: 0, width: w, height: h })
+      progress(n / doc.numPages)
+    } finally {
+      canvas.width = 0
+      page.cleanup()
+    }
+  }
+  signal.throwIfAborted()
+  return {
+    content: await output.save({ objectsPerTick: 30 }),
+    extension: 'pdf',
+    mime: 'application/pdf',
   }
 }

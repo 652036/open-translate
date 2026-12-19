@@ -55,7 +55,7 @@ const layouts: Record<string, string> = {
   'github.com': '.markdown-body,.comment-body,[data-testid=issue-title],.repository-content h1',
   'www.youtube.com':
     '#title h1,#description-inline-expander,#content-text,#video-title,#description-text',
-  'x.com': '[data-testid=tweetText],[data-testid=UserDescription],[data-testid=card.wrapper]',
+  'x.com': '[data-testid=tweetText],[data-testid=UserDescription],[data-testid="card.wrapper"]',
   'twitter.com': '[data-testid=tweetText],[data-testid=UserDescription]',
   'www.reddit.com': 'shreddit-post,shreddit-comment,[data-testid=post-container]',
   'www.google.com': '#search,#rso,#rhs',
@@ -96,10 +96,27 @@ export type Segment = {
   text: string
   hint: string
   marks: Mark[]
-  signature: string
 }
 
-function serialize(nodes: Node[], skip: string) {
+function blockSelector(include: string) {
+  return include ? structural + ',' + include : structural
+}
+function hidden(element: HTMLElement) {
+  const style = getComputedStyle(element)
+  if (
+    style.display === 'none' ||
+    style.visibility !== 'visible' ||
+    style.opacity === '0' ||
+    style.contentVisibility === 'hidden'
+  )
+    return true
+  return (
+    style.display !== 'contents' &&
+    !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+  )
+}
+
+function serialize(nodes: Node[], skip: string, checkStyle = false) {
   const marks: Mark[] = []
   function token(mark: Mark) {
     return `⟦${marks.push(mark) - 1}⟧`
@@ -107,7 +124,7 @@ function serialize(nodes: Node[], skip: string) {
   function read(node: Node): string {
     if (node.nodeType === Node.TEXT_NODE)
       return (node.textContent ?? '').replace(marker, (value) => token({ type: 'text', value }))
-    if (!(node instanceof HTMLElement) || node.matches(own)) return ''
+    if (!(node instanceof HTMLElement) || node.matches(own) || (checkStyle && hidden(node))) return ''
     if (node.tagName === 'BR') return token({ type: 'br' })
     if (node.matches('code,kbd,samp,var')) return token({ type: 'code', value: node.textContent ?? '' })
     if (node.matches(skip)) return ''
@@ -154,8 +171,8 @@ export function richText(host: HTMLElement, translated: string, marks: Mark[]) {
   }
   container.append(translated.slice(cursor))
 }
-export function blockAt(element: Element | null): HTMLElement | null {
-  return element?.closest<HTMLElement>(structural) ?? null
+export function blockAt(element: Element | null, include = ''): HTMLElement | null {
+  return element?.closest<HTMLElement>(blockSelector(include)) ?? null
 }
 export function segments(
   parent: HTMLElement,
@@ -166,7 +183,8 @@ export function segments(
 ): Segment[] {
   const skip = excluded(rule)
   if (parent.closest(skip) || !parent.isConnected || parent.isContentEditable) return []
-  if (!manual && include && !parent.closest(include) && !parent.querySelector(include)) return []
+  if (!manual && include && !parent.closest(include)) return []
+  const blocks = blockSelector(include)
   if (!manual && !rule?.include && s.scope === 'article' && parent.closest(chromeParts)) return []
   const hint = parent.closest('[lang]')?.getAttribute('lang') || ''
   const result: Segment[] = []
@@ -175,25 +193,19 @@ export function segments(
     const nodes = run
     run = []
     if (!nodes.length) return
-    if (
-      !manual &&
-      include &&
-      !parent.closest(include) &&
-      !nodes.some((n) => n instanceof Element && (n.matches(include) || n.querySelector(include)))
-    )
-      return
     const { text, marks } = serialize(nodes, skip)
     if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
     if (!manual && s.skipTarget && s.source === 'auto' && isTargetText(text, s.target, hint)) return
     if (/^(https?:\/\/|www\.)\S+$/i.test(text)) return
-    result.push({ parent, nodes, text, marks, hint, signature: JSON.stringify([text, marks]) })
+    result.push({ parent, nodes, text, marks, hint })
   }
   for (const child of parent.childNodes) {
     if (child instanceof Element) {
       if (child.matches(own)) continue
       if (
-        child.matches(structural) ||
-        child.querySelector(structural) ||
+        child.matches('img,picture,canvas,svg,math,iframe') ||
+        child.matches(blocks) ||
+        child.querySelector(blocks) ||
         (!child.matches('code,kbd,samp,var') && child.matches(skip))
       ) {
         flush()
@@ -208,29 +220,36 @@ export function segments(
 export function discover(root: HTMLElement, s: Settings, include: string, rule?: Rule) {
   const skip = excluded(rule)
   if (!root.isConnected || root.closest(skip)) return []
+  const blocks = blockSelector(include)
   const items: Segment[] = []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
     acceptNode(node) {
       const e = node as Element
       if (e.matches(skip)) return NodeFilter.FILTER_REJECT
-      if (e instanceof HTMLElement && e.matches(structural)) return NodeFilter.FILTER_ACCEPT
+      if (e instanceof HTMLElement && e.matches(blocks)) return NodeFilter.FILTER_ACCEPT
       return NodeFilter.FILTER_SKIP
     },
   })
   for (let e: Node | null = root; e; e = walker.nextNode()) {
-    if (e instanceof HTMLElement && e.matches(structural)) items.push(...segments(e, s, include, rule))
+    if (e instanceof HTMLElement && e.matches(blocks)) items.push(...segments(e, s, include, rule))
   }
   return items
 }
-export function visible(segment: Segment) {
-  const { parent, nodes } = segment
-  if (!parent.isConnected || !parent.getClientRects().length) return false
-  const style = getComputedStyle(parent)
-  if (style.visibility === 'hidden' || style.visibility === 'collapse' || style.opacity === '0')
-    return false
-  return nodes.some((n) => {
-    if (n instanceof HTMLElement)
-      return !!n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden'
-    return !!n.textContent?.trim()
-  })
+
+/** Recheck just before a request. Pending work may have moved into a hidden or editable area. */
+export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | undefined {
+  const { parent, nodes, hint } = segment
+  const skip = excluded(rule)
+  if (
+    !parent.isConnected ||
+    parent.closest(skip) ||
+    parent.isContentEditable ||
+    hidden(parent) ||
+    nodes.some((n) => n.parentNode !== parent)
+  )
+    return
+  const { text, marks } = serialize(nodes, skip, true)
+  if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
+  if (s.skipTarget && s.source === 'auto' && isTargetText(text, s.target, hint)) return
+  return { ...segment, text, marks }
 }

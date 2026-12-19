@@ -18,7 +18,14 @@ import {
   RefreshCw,
 } from 'lucide-preact'
 import { Brand, Provider, Pair, Tabs, Toggle, ProviderSelect, useSession } from './common'
-import { pageMessage, rpc, type Page, type PageState, type Action } from '../shared/messages'
+import {
+  confirmProvider,
+  pageMessage,
+  rpc,
+  type Page,
+  type PageState,
+  type Action,
+} from '../shared/messages'
 import { matchingRule } from '../shared/settings'
 import { engine } from '../shared/catalog'
 import { explain } from '../shared/errors'
@@ -31,7 +38,7 @@ function Popup() {
   const [loaded, setLoaded] = useState(false)
   const [storeError, setError] = useState('')
   const page = tab?.url && /^(https?|file):/.test(tab.url) ? new URL(tab.url) : undefined
-  const domain = page?.hostname ?? ''
+  const domain = page?.hostname ?? state?.host ?? ''
   const pdf = page?.pathname.toLowerCase().endsWith('.pdf')
   const rule = matchingRule(s.rules, domain)
   const blocked = rule?.action === 'never'
@@ -86,7 +93,7 @@ function Popup() {
           await open('services')
           return
         }
-        await rpc('approve', s.provider)
+        await confirmProvider(s)
         await reload()
       }
       const result = await pageMessage(tab.id, action, true)
@@ -102,7 +109,7 @@ function Popup() {
     if (!domain) return
     setBusy(true)
     try {
-      if (value && !config.approved) await rpc('approve', s.provider)
+      if (value && !config.approved) await confirmProvider(s)
       await rpc('rule', { ...rule, domain, action: value ? 'auto' : 'manual' })
       await reload()
       if (tab?.id) setState(await pageMessage(tab.id, 'settings'))

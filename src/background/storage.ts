@@ -8,6 +8,7 @@ export interface State {
   settings: Settings
   vault: Vault
   approved?: string
+  connectionId?: string
 }
 export function signature(s: Settings) {
   return JSON.stringify([s.provider, endpoint(s.provider, s.profiles[s.provider])])
@@ -21,24 +22,30 @@ export function approved(state: State) {
 }
 export function publicConfig(state: State): Config {
   return {
-    settings: state.settings,
+    settings: { ...state.settings, connectionId: state.connectionId },
     approved: approved(state),
     configured: engineIds.filter((id) => !!secret(state, id)),
   }
 }
 export async function readState(): Promise<State> {
-  const { preferences, vault, approved } = await chrome.storage.local.get([
+  const { preferences, vault, approved, connectionId } = await chrome.storage.local.get([
     'preferences',
     'vault',
     'approved',
+    'connectionId',
   ])
   return {
     settings: normalizeSettings(preferences, chrome.i18n.getUILanguage()),
     vault: (vault as Vault) || {},
     approved: approved as string | undefined,
+    connectionId: typeof connectionId === 'string' ? connectionId : undefined,
   }
 }
-export async function saveState(state: State, { patch, secret: key, approve }: Protocol['save'][0]) {
+export async function saveState(
+  state: State,
+  { patch, secret: key, approve }: Protocol['save'][0],
+  revoke = false,
+) {
   const settings = normalizeSettings({ ...state.settings, ...patch })
   const id = settings.provider
   const url = endpoint(id, settings.profiles[id])
@@ -52,9 +59,24 @@ export async function saveState(state: State, { patch, secret: key, approve }: P
     if (key.trim()) vault[id] = { key: key.trim(), url }
     else delete vault[id]
   }
-  const next = { settings, vault, approved: approve ? signature(settings) : state.approved }
+  const changed =
+    revoke ||
+    key !== undefined ||
+    signature(state.settings) !== signature(settings) ||
+    JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id])
+  const next = {
+    settings,
+    vault,
+    approved: approve ? signature(settings) : changed ? '' : state.approved,
+    connectionId: changed ? crypto.randomUUID() : state.connectionId,
+  }
   if (approve && !engine(id).free && !secret(next, id)) throw new Error('key')
-  await chrome.storage.local.set({ preferences: settings, vault, approved: next.approved || '' })
+  await chrome.storage.local.set({
+    preferences: settings,
+    vault,
+    approved: next.approved || '',
+    connectionId: next.connectionId ?? null,
+  })
   return next
 }
 let previous = Promise.resolve()

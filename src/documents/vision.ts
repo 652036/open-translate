@@ -107,8 +107,96 @@ export async function imageDocument(
   }
 }
 
-/** Render translated labels only within the OCR rectangles. Source pixels elsewhere stay intact. */
-export async function overlayImage(src: string, rows: Row[], values: string[]) {
+/** Wrap whole words when possible, including scripts without word separators. */
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  width: number,
+  height: number,
+  maxSize: number,
+) {
+  const words = text
+    .split(/(\s+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/u)
+    .filter(Boolean)
+  function wrap(size: number) {
+    ctx.font = `500 ${size}px sans-serif`
+    const lines: string[] = []
+    let line = '',
+      used = 0
+    function flush() {
+      if (line.trim()) lines.push(line.trim())
+      line = ''
+      used = 0
+    }
+    function put(word: string, w: number) {
+      if (line && used + w > width) flush()
+      if (!line && !word.trim()) return
+      line += word
+      used += w
+    }
+    for (const word of words) {
+      const w = ctx.measureText(word).width
+      if (w <= width) put(word, w)
+      else for (const c of word) put(c, ctx.measureText(c).width)
+    }
+    flush()
+    return lines
+  }
+  let low = 1,
+    high = Math.max(low, Math.floor(Math.min(128, maxSize, height)))
+  while (low < high) {
+    const size = Math.ceil((low + high) / 2)
+    if (wrap(size).length * size * 1.12 <= height) low = size
+    else high = size - 1
+  }
+  return { size: low, lines: wrap(low) }
+}
+
+/** Paint only the local text rectangles. For PDF pages, preserve paragraph alignment. */
+export function drawLabels(canvas: HTMLCanvasElement, rows: Row[], values: string[], pdf = false) {
+  const context = canvas.getContext('2d')!
+  rows.forEach((row, i) => {
+    const text = values[i]?.trim()
+    const box = row.box
+    if (!text || !box) return
+    const x = box.x * canvas.width,
+      y = box.y * canvas.height,
+      w = box.width * canvas.width,
+      h = box.height * canvas.height
+    if (w < 1 || h < 1) return
+    context.save()
+    const pad = pdf ? 1 : 3
+    context.fillStyle = pdf ? '#ffffff' : '#f5fff9'
+    context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
+    context.beginPath()
+    context.rect(x - pad, y - pad, w + pad * 2, h + pad * 2)
+    context.clip()
+    const { size, lines } = fitText(
+      context,
+      text,
+      w,
+      h,
+      box.lineHeight ? box.lineHeight * canvas.height : h,
+    )
+    context.fillStyle = pdf ? '#13231e' : '#102d28'
+    context.textBaseline = 'middle'
+    const rtl = /^[\s\p{P}\d]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)
+    context.direction = rtl ? 'rtl' : 'ltr'
+    context.textAlign = pdf ? 'start' : 'center'
+    const spacing = Math.min(h / Math.max(1, lines.length), size * 1.15)
+    lines.forEach((line, n) =>
+      context.fillText(
+        line,
+        pdf ? (rtl ? x + w : x) : x + w / 2,
+        y + h / 2 + (n - (lines.length - 1) / 2) * spacing,
+        w,
+      ),
+    )
+    context.restore()
+  })
+}
+
+export async function overlayImage(src: string, rows: Row[], values: string[], pdf = false) {
   const image = new Image()
   image.src = src
   await image.decode()
@@ -117,40 +205,8 @@ export async function overlayImage(src: string, rows: Row[], values: string[]) {
   canvas.height = image.height
   const context = canvas.getContext('2d')!
   context.drawImage(image, 0, 0)
-  rows.forEach((row, i) => {
-    const text = values[i]
-    const box = row.box
-    if (!text || !box) return
-    const x = box.x * image.width,
-      y = box.y * image.height,
-      w = box.width * image.width,
-      h = box.height * image.height
-    context.fillStyle = '#f5fff9'
-    context.fillRect(x - 3, y - 3, w + 6, h + 6)
-    const split = (size: number) => {
-      context.font = `500 ${size}px sans-serif`
-      const lines: string[] = []
-      let line = ''
-      for (const c of text) {
-        if (line && context.measureText(line + c).width > w) {
-          lines.push(line)
-          line = ''
-        }
-        line += c
-      }
-      if (line) lines.push(line)
-      return lines
-    }
-    let size = Math.min(100, Math.max(7, Math.floor(h * 0.96)))
-    let lines = split(size)
-    while (size > 6 && lines.length * size * 1.12 > h) lines = split(--size)
-    context.fillStyle = '#102d28'
-    context.textBaseline = 'middle'
-    context.textAlign = 'center'
-    const spacing = Math.min(h / lines.length, size * 1.15)
-    lines.forEach((line, n) =>
-      context.fillText(line, x + w / 2, y + h / 2 + (n - (lines.length - 1) / 2) * spacing, w),
-    )
-  })
-  return canvas.toDataURL('image/png')
+  drawLabels(canvas, rows, values, pdf)
+  const result = canvas.toDataURL('image/png')
+  canvas.width = 0
+  return result
 }

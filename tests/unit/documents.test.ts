@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { decode, plainDocument } from '../../src/documents/plain'
 import { htmlExport, MAX_ROWS } from '../../src/documents/model'
-import { pdfParagraphs } from '../../src/documents/pdf'
+import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
 
 for (const ext of ['srt', 'vtt']) {
   test(ext + ' roundtrip preserves identifiers, metadata, line endings, timestamps and tags', () => {
@@ -112,4 +112,24 @@ test('PDF extraction combines wrapped lines and separates headings, columns and 
     'Another column',
     '第二段落。',
   ])
+})
+test('PDF text geometry is normalized, accounts for the viewport and clips off-page rectangles', () => {
+  const viewport = {
+    width: 100,
+    height: 200,
+    convertToViewportPoint: (x: number, y: number) => [x, 200 - y],
+  }
+  const item = {
+    str: 'Sentence',
+    transform: [10, 0, 0, 10, -5, 180],
+    height: 10,
+    width: 90,
+    hasEOL: true,
+  }
+  const [first, second] = pdfRows([item, { ...item, transform: [10, 0, 0, 10, 165, 140] }], viewport, 4)
+  assert.equal(first.section, 4)
+  assert.equal(first.box?.x, 0)
+  assert.equal(first.box?.width, 0.85)
+  assert.ok(Math.abs(first.box!.y - 0.056) < 0.00001)
+  assert.equal(second.box, undefined)
 })

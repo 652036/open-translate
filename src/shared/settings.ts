@@ -18,6 +18,8 @@ export type Bookmark = {
   created: number
 }
 export type Settings = {
+  /** Runtime version for rejecting requests from tabs with stale service settings. */
+  connectionId?: string
   provider: EngineId
   profiles: Partial<Record<EngineId, Profile>>
   source: Source
@@ -187,7 +189,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
 
 // Import preferences without accepting a new server, provider or automatic data sharing policy.
 export function portable(settings: Settings) {
-  const { profiles, provider, ...rest } = settings
+  const { profiles, provider, connectionId, ...rest } = settings
   return rest
 }
 export function importPreferences(input: unknown, current: Settings): Settings {

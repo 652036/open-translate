@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 export async function launch() {
-  const extension = resolve('dist/chromium')
+  const extension = resolve(process.env.EXTENSION_PATH ?? 'dist/chromium')
   await mkdir('test-results', { recursive: true })
 
   const executablePath = process.env.CHROMIUM_PATH
