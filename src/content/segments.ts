@@ -1,4 +1,5 @@
 import type { Rule, Settings } from '../shared/settings'
+import { articleRegion, siteRegion, siteExclusions, site } from './sites'
 import { compact, hasWords, marker, maskTerms, stripMarkers } from '../shared/text'
 import { isIdentity, protectIdentities } from '../shared/quality'
 import { isTargetText } from '../shared/languages'
@@ -55,15 +56,6 @@ const blocksInsidePost =
 const structural = 'div,' + blocksInsidePost
 const chromeParts =
   'nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label'
-const layouts: Record<string, string> = {
-  'github.com': '.markdown-body,.comment-body,[data-testid=issue-title],.repository-content h1',
-  'www.youtube.com':
-    '#title h1,#description-inline-expander,#content-text,#video-title,#description-text',
-  'www.reddit.com': 'shreddit-post,shreddit-comment,[data-testid=post-container]',
-  'www.google.com': '#search,#rso,#rhs',
-  'news.ycombinator.com': '.titleline,.commtext,.toptext',
-  'www.bing.com': '#b_results,#b_context',
-}
 export function validSelector(input: string) {
   try {
     document.querySelector(input)
@@ -76,12 +68,12 @@ export function region(settings: Settings, rule?: Rule): string {
   if (rule?.include) return rule.include
   if (twitter) return tweetBodies
   if (settings.scope === 'full') return ''
-  const site = layouts[location.hostname]
-  if (site && validSelector(site) && document.querySelector(site)) return site
+  const profile = siteRegion()
+  if (profile) return profile
   const main = 'main,[role=main]'
   if (document.querySelector(main)) return main
   if (document.querySelector('article')) return 'article'
-  return ''
+  return articleRegion()
 }
 export function shadowHost(el: Element): HTMLElement | null {
   const root = el.getRootNode()
@@ -99,7 +91,9 @@ function excluded(rule?: Rule, keepLinks = false) {
   // X often marks an individual link as non-translatable. Keep its label
   // locally in the translation, while still respecting all other exclusions.
   const literal = keepLinks ? ':is([translate=no],.notranslate):not(a)' : '[translate=no],.notranslate'
-  return [forbidden, literal, twitter && tweetExcluded, rule?.exclude].filter(Boolean).join(',')
+  return [forbidden, literal, twitter ? tweetExcluded : siteExclusions, rule?.exclude]
+    .filter(Boolean)
+    .join(',')
 }
 
 export type Mark =
@@ -114,6 +108,17 @@ export type Segment = {
   hint: string
   marks: Mark[]
   textNodes?: Text[]
+}
+export function originalText(item: Segment) {
+  return item.text
+    .replace(/(⟦\d+⟧)\n/g, '$1')
+    .replace(marker, (_, id: string) => {
+      const mark = item.marks[Number(id)]
+      if (!mark) return ''
+      if ('value' in mark) return mark.value
+      return mark.type === 'br' || mark.type === 'newline' ? '\n' : ''
+    })
+    .replace(/[ \t]+\n/g, '\n')
 }
 
 const labels =
@@ -279,6 +284,19 @@ export function blockAt(element: Element | null, include = '', enhance = true): 
   }
   return element?.closest<HTMLElement>(blockSelector(include)) ?? null
 }
+function pairedBreak(node: Element) {
+  for (const direction of ['previousSibling', 'nextSibling'] as const) {
+    let adjacent = node[direction]
+    while (
+      adjacent &&
+      (adjacent.nodeType === Node.COMMENT_NODE ||
+        (adjacent.nodeType === Node.TEXT_NODE && !adjacent.textContent?.trim()))
+    )
+      adjacent = adjacent[direction]
+    if (adjacent instanceof HTMLBRElement) return true
+  }
+  return false
+}
 export function segments(
   parent: HTMLElement,
   s: Settings,
@@ -318,6 +336,10 @@ export function segments(
   for (const child of parent.childNodes) {
     if (child instanceof Element) {
       if (child.matches(own)) continue
+      if (site?.splitBreaks && child instanceof HTMLBRElement && pairedBreak(child)) {
+        flush()
+        continue
+      }
       if (post) {
         if (!child.matches(skip) || child.matches('code,kbd,samp,var')) run.push(child)
         continue

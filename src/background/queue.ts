@@ -1,7 +1,7 @@
 import { engine, type EngineId } from '../shared/catalog'
 import { identify } from '../shared/languages'
 import type { Settings } from '../shared/settings'
-import { translateText } from '../shared/text'
+import { translateText, selectionFrame } from '../shared/text'
 import { HttpError, request, type Job } from './provider'
 import { GoogleWindow, Pool, delay, type StartLog } from './rate'
 
@@ -90,7 +90,13 @@ export class TranslatorQueue {
   async translate(job: Job, hint: string | undefined, s: Settings, signal: AbortSignal) {
     if (signal.aborted) throw new Error('cancelled')
     const rev = this.revision
-    const { text, provider, profile, source, target, tone } = job
+    const { senses, frame: rawFrame, ...base } = job
+    const remote: Job = base
+    const { text, provider, profile, source, target, tone } = remote
+    const frame = s.profiles[provider]?.selectionContext
+      ? selectionFrame(rawFrame, text, s.glossary, target)
+      : undefined
+    if (frame && provider !== 'google') remote.frame = frame
     const key = JSON.stringify([
       rev,
       provider,
@@ -103,6 +109,8 @@ export class TranslatorQueue {
       text,
       s.enhance,
       job.webLabel,
+      senses,
+      frame,
     ])
     const prior = s.cache ? this.cache.get(key) : undefined
     if (prior !== undefined) return prior
@@ -124,13 +132,14 @@ export class TranslatorQueue {
                 : 5000
         const result = await translateText(
           text,
-          (chunk) => this.fetch({ ...job, text: chunk, source: src }, signal),
+          (chunk) => this.fetch({ ...remote, text: chunk, source: src }, signal),
           s.glossary,
           target,
           limit,
           s.enhance
-            ? { source, google: kind === 'gtx', webLabels: kind === 'gtx' && job.webLabel }
+            ? { source, senses, google: kind === 'gtx', webLabels: kind === 'gtx' && job.webLabel }
             : undefined,
+          kind === 'gtx' ? frame : undefined,
         )
         if (s.cache && !signal.aborted && rev === this.revision) this.cache.set(key, result)
         return result

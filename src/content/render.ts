@@ -2,14 +2,42 @@ import { addSheet } from './style'
 import type { Settings } from '../shared/settings'
 import { type Segment, richText } from './segments'
 import { fitTweet, replaceTweetText, tweetControls, twitter } from './twitter'
+import { knownSite } from './sites'
+import { compact } from '../shared/text'
 
 export interface Rendered {
   host?: HTMLElement
   restore: () => void
 }
+
+// A title or comment with one text slot does not need a wrapper. Keep the
+// original element, its events and its box metrics, and respect edits on undo.
+function replaceSimpleText(item: Segment, result: string) {
+  if (item.nodes.length !== 1 || item.marks.length || !result.trim()) return
+  let node = item.nodes[0]
+  while (node instanceof HTMLElement && node.childNodes.length === 1) node = node.firstChild!
+  if (!(node instanceof Text) || compact(node.data) !== item.text || /[\r\n]/.test(node.data.trim()))
+    return
+  const text = node
+  const before = text.data
+  const after =
+    before.slice(0, before.length - before.trimStart().length) +
+    result.trim() +
+    before.slice(before.trimEnd().length)
+  text.data = after
+  return {
+    restore() {
+      if (text.data === after) text.data = before
+    },
+  }
+}
 export function renderSegment(item: Segment, result: string, s: Settings): Rendered {
   const parent = item.parent
   const only = s.mode === 'only'
+  if (!twitter && knownSite && only && s.scale === 100) {
+    const rendered = replaceSimpleText(item, result)
+    if (rendered) return rendered
+  }
   if (twitter && only && s.scale === 100) {
     const undo = replaceTweetText(item, result)
     if (undo) {

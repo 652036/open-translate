@@ -80,8 +80,8 @@ export function SettingsPage() {
       'hover',
       t('悬停翻译', 'Hover translation'),
       t(
-        '按住 Alt，将鼠标移到段落上方自动翻译。',
-        'Hold Alt and hover over a paragraph to translate it.',
+        '按住快捷键，悬停翻译一个段落。在仅译文模式下，悬停已译段落可查看原文。',
+        'Hold a key and hover to translate a paragraph. In translation-only mode hover again to see the original.',
       ),
     ],
     [
@@ -250,6 +250,20 @@ export function SettingsPage() {
             <Toggle label={title} checked={s[key]} onChange={(value) => set({ [key]: value })} />
           </Option>
         ))}
+        {s.hover && (
+          <Option title={t('悬停快捷键', 'Hover key')}>
+            <Tabs
+              value={s.hoverKey}
+              label={t('悬停快捷键', 'Hover key')}
+              items={[
+                ['Alt', 'Alt'],
+                ['Shift', 'Shift'],
+                ['Control', 'Ctrl'],
+              ]}
+              onSelect={(hoverKey) => set({ hoverKey })}
+            />
+          </Option>
+        )}
       </section>
       <section class="card stack shortcuts">
         <h2>

@@ -14,10 +14,14 @@ import {
   validSelector,
   snapshot,
   isWebLabel,
+  originalText,
   type Segment,
 } from './segments'
 import { renderSegment, type Rendered } from './render'
-import { twitter, tweetBodies } from './twitter'
+import { twitter, tweetBodies, replySubject } from './twitter'
+import { modelAliases } from '../shared/quality'
+import { independentPosts } from './sites'
+import { needsSense } from '../shared/senses'
 
 type Task = {
   item: Segment
@@ -37,6 +41,7 @@ export class Reader {
   private active = 0
   private paused = false
   private include = ''
+  private path = ''
   private roots = new Set<ShadowRoot>()
   private changes = new Set<HTMLElement>()
   private added = new Set<HTMLElement>()
@@ -78,6 +83,7 @@ export class Reader {
     this.stop()
     this.s = { ...this.s, scope }
     this.include = region(this.s, this.rule)
+    this.path = location.pathname
     if (
       (this.include && !validSelector(this.include)) ||
       (this.rule?.exclude && !validSelector(this.rule.exclude))
@@ -89,7 +95,7 @@ export class Reader {
     this.running = true
     this.observe()
     this.collect(document.body)
-    if (!this.tasks.size && !twitter) this.feedback('noText')
+    if (!this.tasks.size && !twitter && !independentPosts) this.feedback('noText')
   }
   private observe(root: HTMLElement | ShadowRoot = document.documentElement) {
     this.observer.observe(root, {
@@ -162,35 +168,86 @@ export class Reader {
       })
     }
   }
-  private previousParagraph(item: Segment) {
-    if (twitter || !this.running || !this.s.profiles[this.s.provider]?.pageContext) return
+  private paragraphContext(item: Segment) {
+    const local =
+      this.s.provider === 'google' &&
+      this.s.enhance &&
+      needsSense(item.text, this.s.source, this.s.target)
+    if (!this.running) return
+    if (twitter) {
+      if (!local || !/\b(?:helium|neon)\b/i.test(item.text)) return
+      const subject = replySubject(item.parent)
+      if (
+        !subject ||
+        this.changes.has(subject) ||
+        !subject.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+      )
+        return
+      const tasks = this.tasks.get(subject)
+      if (tasks?.length !== 1) return
+      const task = tasks[0]
+      if (task.removed || task.state === 'failed' || task.item.hint !== item.hint) return
+      const source = task.rendered ? task.item.text : snapshot(task.item, this.s, this.rule)?.text
+      // Only a fixed topic hint can be carried across, and only if the reply
+      // repeats a name that was explicitly introduced in the focal post.
+      if (
+        source &&
+        [...modelAliases(source)].some(
+          (name) =>
+            /^(Helium|Neon)$/.test(name) && new RegExp('\\b' + name + '\\b', 'i').test(item.text),
+        )
+      )
+        return { senses: ['ai'] }
+      return
+    }
+    if (independentPosts || (!local && !this.s.profiles[this.s.provider]?.pageContext)) return
     const { parent } = item
     if (
       !parent.matches('p') ||
       !parent.closest('article,main,section,[role=article]') ||
-      parent.closest('form,nav,aside,[role=feed],[data-testid=tweetText]')
+      parent.closest(
+        'form,nav,aside,[role=feed],[data-testid=tweetText],.comment,.comments,.reply,.status__content__text,.tweet-content,.quote-text',
+      )
     )
       return
-    const previous = parent.previousElementSibling
-    if (
-      !(previous instanceof HTMLElement) ||
-      !previous.matches('p,h1,h2,h3,h4,h5,h6') ||
-      this.changes.has(previous)
-    )
-      return
-    const list = this.tasks.get(previous)
-    if (list?.length !== 1) return
-    const task = list[0]
-    if (
-      task.removed ||
-      (task.state !== 'working' && task.state !== 'done') ||
-      task.item.hint !== item.hint
-    )
-      return
-    // Re-validate the actual source, never read adjacent textContent. A page
-    // can change a previously eligible element to hidden or editable at any time.
-    const check = snapshot(task.item, this.s, this.rule)
-    if (check && check.text === task.item.text) return check.text
+    const sibling = (previous: Element | null, following = false) => {
+      if (
+        !(previous instanceof HTMLElement) ||
+        !previous.matches(following ? 'p' : 'p,h1,h2,h3,h4,h5,h6') ||
+        this.changes.has(previous)
+      )
+        return
+      const list = this.tasks.get(previous)
+      if (list?.length !== 1) return
+      const task = list[0]
+      if (
+        task.removed ||
+        (!local && task.state !== 'working' && task.state !== 'done') ||
+        task.item.hint !== item.hint
+      )
+        return
+      // Translation-only mode may have wrapped or changed the source text.
+      // A prior verified snapshot is usable locally while its nodes are current.
+      if (
+        local &&
+        this.s.mode === 'only' &&
+        task.rendered &&
+        !previous.isContentEditable &&
+        previous.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
+        task.item.nodes.every((n) => previous.contains(n))
+      )
+        return task.item.text
+      // Re-validate the actual source, never read adjacent textContent. A page
+      // can change a previously eligible element to hidden or editable at any time.
+      const check = snapshot(task.item, this.s, this.rule)
+      if (check && check.text === task.item.text) return check.text
+    }
+    const before = sibling(parent.previousElementSibling)
+    if (!local) return { webPrevious: before }
+    // The adjacent source stays in this page. The messaging layer reduces it
+    // to a list of topic IDs. No cross-post context or additional HTTP call.
+    const after = sibling(parent.nextElementSibling, true)
+    return { localContext: [before?.slice(-240), after?.slice(0, 240)].filter(Boolean).join(' ') }
   }
   private async execute(task: Task) {
     const item = snapshot(task.item, this.s, this.rule)
@@ -201,10 +258,10 @@ export class Reader {
     task.item = item
     task.state = 'working'
     try {
-      if (twitter) task.group = newGroup()
+      if (twitter || independentPosts) task.group = newGroup()
       const translated = await translate(this.s, item.text, task.group ?? this.group, {
         hint: item.hint,
-        webPrevious: this.previousParagraph(item),
+        ...this.paragraphContext(item),
         webLabel: this.s.enhance && this.s.provider === 'google' && isWebLabel(item),
       })
       if (
@@ -278,6 +335,28 @@ export class Reader {
         }
     })
   }
+  original(el: Element) {
+    if (this.s.mode !== 'only' || !el.isConnected) return
+    const host = composedClosest(el, own)
+    for (
+      let parent: Element | null = host?.parentElement ?? el;
+      parent;
+      parent = parent.parentElement ?? shadowHost(parent)
+    ) {
+      if (!(parent instanceof HTMLElement)) continue
+      const tasks = this.tasks.get(parent)
+      if (!tasks) continue
+      if (this.changes.has(parent)) return
+      const item = tasks.find(
+        (task) =>
+          task.state === 'done' &&
+          task.rendered &&
+          (host ? task.rendered.host === host : tasks.length === 1 && !task.rendered.host),
+      )
+      if (item) return originalText(item.item)
+      return
+    }
+  }
   paragraph(el: Element) {
     const parent = blockAt(el, '', this.s.enhance)
     if (!parent || composedClosest(parent, own) || this.tasks.has(parent)) return
@@ -299,6 +378,17 @@ export class Reader {
   }
   private onMutation(records: MutationRecord[]) {
     if (!records.length) return
+    if (this.running && this.path !== location.pathname && document.body) {
+      this.path = location.pathname
+      const include = twitter ? this.include : region(this.s, this.rule)
+      if (twitter) {
+        for (const parent of this.tasks.keys()) this.changes.add(parent)
+      }
+      if (twitter || include !== this.include) {
+        this.include = include
+        this.added.add(document.body)
+      }
+    }
     let removed = false
     for (const record of records) {
       const el =
@@ -393,7 +483,7 @@ export class Reader {
     this.added.clear()
     this.pending = []
     this.include = ''
-    if (this.tasks.size && !twitter) cancel(this.group)
+    if (this.tasks.size && !twitter && !independentPosts) cancel(this.group)
     this.group = newGroup()
     for (const parent of this.tasks.keys()) this.untrack(parent)
     this.lastError = undefined

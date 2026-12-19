@@ -107,6 +107,8 @@ export class ManagerRuntime {
           text,
           previous: prior,
           webLabel: data.webLabel,
+          senses: data.senses,
+          frame: profile?.selectionContext ? data.frame : undefined,
           tone: s.tone,
         },
         hint,

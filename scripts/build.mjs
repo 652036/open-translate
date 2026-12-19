@@ -3,6 +3,7 @@ import { Resvg } from '@resvg/resvg-js'
 import { cp, mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises'
 import { watch } from 'node:fs'
 import { manifest } from './manifest.mjs'
+import { siteNotices } from './site-notices.mjs'
 const dev = process.argv.includes('--watch')
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
 
@@ -71,6 +72,7 @@ async function vendors(out) {
     const license = (await readdir(dir)).find((f) => /^licen[sc]e(\.(md|txt))?$/i.test(f))
     if (license) notices.push(await readFile(dir + '/' + license, 'utf8'))
   }
+  notices.push(siteNotices)
   await writeFile(out + '/THIRD_PARTY_NOTICES.txt', notices.join('\n\n'))
 }
 

@@ -557,3 +557,59 @@ test('X extension scopes both commands to public posts and restores original nod
   await delay(220)
   assert.equal(calls.length, 6)
 })
+test('Senses stay local for selected words and respect explicit context opt-in and revocation across the extension boundary', async (t) => {
+  const { site, save, calls, stub } = await setup(t)
+  await save()
+  const { page, command } = await site(`<html lang=en><article>
+    <p id="cash">They reported a cash deposit at the <b>bank</b>.</p>
+    <p id="light">Other paragraph. The sky was <b>light</b> blue. Unrelated sentence.</p>
+    <p id="draft" contenteditable=true>Private note <b>light</b></p>
+    </article></html>`)
+  const select = async (selector) => {
+    await page.locator(selector).evaluate((el) => getSelection().selectAllChildren(el))
+    await command('selection')
+  }
+  await select('#cash b')
+  await delay(240)
+  assert.equal(calls.length, 0)
+  await select('#light b')
+  await eventually(() => calls.length === 1)
+  assert.equal(calls[0].text, 'light')
+  await save({ profiles: { google: { selectionContext: true } } })
+  stub(() => '天空是⟦0⟧浅⟦1⟧蓝色的。')
+  await select('#light b')
+  await eventually(() => calls.length === 2)
+  assert.equal(calls[1].text, 'The sky was ⟦0⟧light⟦1⟧ blue')
+  await select('#draft b')
+  await delay(180)
+  assert.equal(calls.length, 2)
+  await save({ profiles: { google: { selectionContext: false } } })
+  await select('#light b')
+  await eventually(() => calls.length === 3)
+  assert.equal(calls[2].text, 'light')
+})
+test('Sites preserve native discussion rows, authors and links in an extension install', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({ mode: 'only' })
+  const { page, command } = await site(
+    '<main><div>Private toolbar</div><div class="markdown-body"><div class="timeline-comment-header">Private name</div><p id="post"><span>Body of the issue.</span></p><code>Private code</code></div></main>',
+    'github.com',
+  )
+  const source = await page.locator('main').innerHTML()
+  await page.evaluate(() => (window.post = document.querySelector('#post span').firstChild))
+  await command('start')
+  await page.locator('#post').filter({ hasText: '译文 Body' }).waitFor()
+  assert.equal(
+    await page.evaluate(() => window.post === document.querySelector('#post span').firstChild),
+    true,
+  )
+  assert.deepEqual(
+    calls.map((r) => r.text),
+    ['Body of the issue.'],
+  )
+  await save({ mode: 'dual' })
+  await page.locator('#post ' + tr).waitFor()
+  assert.equal(calls.length, 1)
+  await command('stop')
+  assert.equal(await page.locator('main').innerHTML(), source)
+})

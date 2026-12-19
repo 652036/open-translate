@@ -1,3 +1,4 @@
+import type { SelectionFrame, LocalWindow } from '../shared/senses'
 import { addSheet } from './style'
 import { engine } from '../shared/catalog'
 import { choose, type Settings } from '../shared/settings'
@@ -57,6 +58,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .close{padding:0 7px;font-size:18px;background:transparent}
 .source,.result{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:min(18vh,130px);font-size:13px;color:var(--muted);margin:10px 0;line-height:1.65}
 .result{font-size:16px;color:var(--fg);max-height:min(36vh,260px);border-top:1px solid var(--line);padding-top:12px}
+.original{pointer-events:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;font-size:14px;line-height:1.5;max-height:45vh;overflow:hidden;border-radius:12px}
 .buttons{margin-top:15px}
 .buttons button{font-size:12px}
 .toast{left:50%;bottom:38px;transform:translateX(-50%);background:#132b26;border:1px solid #ffffff2a;color:#fff;max-width:min(90vw,460px);padding:12px 19px;border-radius:13px;box-shadow:0 6px 26px #0e272414}
@@ -71,6 +73,7 @@ export class Overlay {
   private float?: HTMLButtonElement
   private panel?: HTMLElement
   private quick?: HTMLElement
+  private originalTip?: HTMLElement
   private toast?: HTMLElement
   private timer = 0
   private group = ''
@@ -130,12 +133,27 @@ export class Overlay {
     this.info(explain(err, this.s.locale))
   }
   dismiss() {
+    this.hideOriginal()
     this.panel?.remove()
     this.panel = undefined
     this.quick?.remove()
     this.capture?.remove()
     if (this.group) cancel(this.group)
     this.group = ''
+  }
+  hideOriginal() {
+    this.originalTip?.remove()
+    this.originalTip = undefined
+  }
+  original(text: string, x: number, y: number) {
+    this.hideOriginal()
+    if (this.capture || this.panel) return
+    const tip = element('div', 'panel original', text)
+    tip.setAttribute('role', 'tooltip')
+    tip.dir = 'auto'
+    this.wrap.append(tip)
+    this.originalTip = tip
+    position(tip, new DOMRect(x, y, 0, 0))
   }
   selection(rect: DOMRect, open: () => void) {
     this.quick?.remove()
@@ -188,7 +206,12 @@ export class Overlay {
     panel.append(buttons)
     position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0))
   }
-  async preview(text: string, rect: DOMRect, draft?: Draft) {
+  async preview(
+    text: string,
+    rect: DOMRect,
+    draft?: Draft,
+    context?: { localContext?: string | LocalWindow; frame?: SelectionFrame },
+  ) {
     const s = this.s
     const target = draft ? s.writing : s.target
     const source = draft ? 'auto' : s.source
@@ -201,7 +224,12 @@ export class Overlay {
     panel.append(element('div', 'source', text), value, buttons)
     position(panel, rect)
     try {
-      const result = await translate(s, text, group, { target, source })
+      const result = await translate(s, text, group, {
+        target,
+        source,
+        localContext: context?.localContext,
+        frame: context?.frame,
+      })
       if (group !== this.group) return
       value.textContent = result
       const copy = button(this.t('复制', 'Copy'), async () => {
@@ -244,7 +272,7 @@ export class Overlay {
     } catch (err) {
       value.textContent = explain(err, s.locale)
       buttons.append(
-        button(this.t('重试', 'Retry'), () => void this.preview(text, rect, draft)),
+        button(this.t('重试', 'Retry'), () => void this.preview(text, rect, draft, context)),
         button(this.t('设置', 'Settings'), () => void rpc('open', { page: 'services' })),
       )
     }

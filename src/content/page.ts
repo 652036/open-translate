@@ -1,12 +1,13 @@
 import { matchingRule, choose, type Settings } from '../shared/settings'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
 import { normalizeLang } from '../shared/languages'
-import { hasWords } from '../shared/text'
+import { compact, hasWords } from '../shared/text'
 import { Reader } from './reader'
 import { Overlay } from './overlay'
 import { Captions } from './captions'
 import { captureDraft } from './input'
-import { own } from './segments'
+import { blockAt, own, segments, snapshot, validSelector } from './segments'
+import { needsSense, selectionWindow, sourceSentence } from '../shared/senses'
 
 function effective(config: Config) {
   const rule = matchingRule(config.settings.rules, location.hostname)
@@ -17,7 +18,7 @@ function effective(config: Config) {
   }
   return { settings, rule, approved: config.approved, blocked: rule?.action === 'never' }
 }
-function selection() {
+function selection({ settings: s, rule }: ReturnType<typeof effective>) {
   const selected = getSelection()
   if (!selected?.rangeCount || selected.isCollapsed) return
   const range = selected.getRangeAt(0)
@@ -35,6 +36,54 @@ function selection() {
   const text = selected.toString().trim()
   if (!hasWords(text) || text.length > 10000) return
   const rect = range.getBoundingClientRect()
+  const useFrame = s.profiles[s.provider]?.selectionContext
+  const useLocal = s.provider === 'google' && s.enhance && needsSense(text, s.source, s.target)
+  if (
+    text.length <= 80 &&
+    !/[⟦⟧@#\r\n]/.test(text) &&
+    (useLocal || useFrame) &&
+    (!rule?.exclude || validSelector(rule.exclude)) &&
+    (!rule?.include || validSelector(rule.include))
+  ) {
+    const parent = blockAt(element)
+    if (
+      parent &&
+      (!rule?.include || parent.closest(rule.include)) &&
+      !parent.matches('main,article,section,body')
+    ) {
+      const node = range.startContainer
+      const segment = segments(parent, s, '', rule, true).find(
+        (part) =>
+          part.nodes.some((n) => n.contains(node)) ||
+          (node === parent && part.nodes.some((n) => range.intersectsNode(n))),
+      )
+      let source = segment && snapshot(segment, s, rule)?.text
+      if (source) {
+        let position = source.indexOf(text)
+        // Repeated words must be tied to the actual selection, not the first match.
+        if (position !== source.lastIndexOf(text)) {
+          if (
+            !(node instanceof Text) ||
+            node !== range.endContainer ||
+            !source.includes(compact(node.data))
+          )
+            return { text, rect }
+          source = node.data
+          position = source.indexOf(text, range.startOffset)
+          if (position + text.length > range.endOffset) return { text, rect }
+        }
+        if (position >= 0) {
+          const end = position + text.length
+          return {
+            text,
+            rect,
+            localContext: useLocal ? selectionWindow(source, position, end) : undefined,
+            frame: useFrame ? sourceSentence(source, position, end) : undefined,
+          }
+        }
+      }
+    }
+  }
   return { text, rect }
 }
 
@@ -93,6 +142,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     hooks.changed?.(state())
   }
   function apply(next: ReturnType<typeof effective>, initial = false) {
+    endHover()
     const before = active
     const s = next.settings
     active = next
@@ -177,12 +227,13 @@ export async function mountPage(hooks: PageHooks = {}) {
       return state()
     }
     if (name === 'selection') {
-      const sel = selection()
-      if (sel) authorized(() => void overlay.preview(sel.text, sel.rect))
+      const sel = selection(active)
+      if (sel) authorized(() => void overlay.preview(sel.text, sel.rect, undefined, sel))
       else overlay.info(t('请先选择一段文字。', 'Select some text first.'))
       return state()
     }
     if (name === 'stop' || (name === 'toggle' && reader.running)) {
+      endHover()
       reader.stop()
       overlay.dismiss()
       update()
@@ -216,34 +267,76 @@ export async function mountPage(hooks: PageHooks = {}) {
     )
       return
     requestAnimationFrame(() => {
-      const sel = selection()
+      const sel = selection(active)
       if (sel)
-        overlay.selection(sel.rect, () => authorized(() => void overlay.preview(sel.text, sel.rect)))
+        overlay.selection(sel.rect, () =>
+          authorized(() => void overlay.preview(sel.text, sel.rect, undefined, sel)),
+        )
     })
   })
   let hover = 0
   let hovered: Element | undefined
+  function endHover() {
+    clearTimeout(hover)
+    hover = 0
+    hovered = undefined
+    overlay.hideOriginal()
+  }
   document.addEventListener(
     'mousemove',
     (e) => {
       if (!e.isTrusted || !active.settings.hover || active.blocked || !active.approved) return
+      const key = active.settings.hoverKey
       const target = e.composedPath()[0] ?? e.target
-      if (e.altKey && hovered === target) return
-      clearTimeout(hover)
-      hovered = undefined
-      if (e.altKey && target instanceof Element && target !== overlay.host) {
-        hovered = target
-        hover = window.setTimeout(() => reader.paragraph(target), 330)
+      if (
+        !e.getModifierState(key) ||
+        e.buttons ||
+        e.metaKey ||
+        e.getModifierState('AltGraph') ||
+        Number(e.altKey) + Number(e.shiftKey) + Number(e.ctrlKey) !== 1
+      ) {
+        if (hovered) endHover()
+        return
       }
+      if (hovered === target) return
+      endHover()
+      if (
+        !(target instanceof Element) ||
+        target === overlay.host ||
+        target.closest('input,textarea,select,[contenteditable=true]')
+      )
+        return
+      hovered = target
+      const { clientX: x, clientY: y } = e
+      hover = window.setTimeout(() => {
+        if (
+          !target.isConnected ||
+          !active.settings.hover ||
+          key !== active.settings.hoverKey ||
+          active.blocked ||
+          !active.approved
+        )
+          return
+        const original = reader.original(target)
+        if (original) overlay.original(original, x, y)
+        else reader.paragraph(target)
+      }, 330)
     },
     { passive: true },
   )
-  document.addEventListener('keyup', (e) => {
-    if (e.key === 'Alt') {
-      clearTimeout(hover)
-      hovered = undefined
-    }
-  })
+  // Focus can stay on the floating button. Its closed root stops bubbling
+  // keyboard events, so cancel the timer in the capture phase.
+  document.addEventListener(
+    'keyup',
+    (e) => {
+      if (e.key === active.settings.hoverKey || e.key === 'Escape') endHover()
+    },
+    true,
+  )
+  window.addEventListener('blur', endHover)
+  window.addEventListener('scroll', endHover, { capture: true, passive: true })
+  document.addEventListener('pointerdown', endHover, true)
+  document.addEventListener('mouseleave', endHover)
   let spaces = 0,
     lastTime = 0
   document.addEventListener('keyup', (e) => {

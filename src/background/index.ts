@@ -112,6 +112,11 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
         previous,
         tone: s.tone,
         webLabel: data.webLabel,
+        senses: data.senses,
+        frame:
+          sender.url && !sender.url.startsWith(extension) && profile?.selectionContext
+            ? data.frame
+            : undefined,
       },
       hint,
       s,
@@ -138,7 +143,16 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         const r = sender.url ? matchingRule(s.rules, new URL(sender.url).hostname) : undefined
         s.rules = r ? [r] : []
         if (s.provider !== 'native') s.glossary = []
-        s.profiles = s.profiles[s.provider]?.pageContext ? { [s.provider]: { pageContext: true } } : {}
+        const profile = s.profiles[s.provider]
+        s.profiles =
+          profile?.pageContext || profile?.selectionContext
+            ? {
+                [s.provider]: {
+                  pageContext: profile.pageContext,
+                  selectionContext: profile.selectionContext,
+                },
+              }
+            : {}
         config.configured = []
       }
       return config

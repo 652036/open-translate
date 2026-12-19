@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { zipSync, unzipSync, strFromU8 } from 'fflate'
+import { siteFiles, siteNotices } from './site-notices.mjs'
 
 const { name, version } = JSON.parse(await readFile('package.json', 'utf8'))
 const out = 'artifacts'
@@ -37,6 +38,8 @@ for (const browser of ['chromium', 'firefox']) {
   assert.deepEqual(Object.keys(contents), Object.keys(files))
   for (const path of Object.keys(files)) assert.deepEqual(contents[path], files[path], path)
   const manifest = JSON.parse(strFromU8(contents['manifest.json']))
+  assert.ok(strFromU8(contents['THIRD_PARTY_NOTICES.txt']).includes(siteNotices))
+  assert.ok(!Object.keys(contents).some((path) => path.endsWith('.zip')))
   assert.equal(manifest.version, version)
   assert.equal(manifest.manifest_version, 3)
   assert.equal(!!manifest.browser_specific_settings, browser === 'firefox')
@@ -67,6 +70,7 @@ const scriptName = name + '-' + version + '.user.js'
 const script = await readFile('userscript/open-translate.user.js')
 assert.ok(script.toString().startsWith('// ==UserScript==\n'))
 assert.equal(script.toString().match(/@version\s+(\S+)/)?.[1], version)
+assert.ok(script.toString().includes(siteNotices))
 await writeFile(join(out, scriptName), script)
 assert.deepEqual(await readFile(join(out, scriptName)), script)
 checksums.push(createHash('sha256').update(script).digest('hex') + '  ' + scriptName)
@@ -78,6 +82,7 @@ const files = {
   'README.md': new Uint8Array(await readFile('userscript/README.md')),
   LICENSE: new Uint8Array(await readFile('LICENSE')),
 }
+for (const path of siteFiles) files[path] = new Uint8Array(await readFile(path))
 const zip = zipSync(files, { level: 6, mtime: new Date(2020, 0, 1) })
 await writeFile(join(out, archiveName), zip)
 const unpackedScript = unzipSync(await readFile(join(out, archiveName)))

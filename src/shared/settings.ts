@@ -7,6 +7,7 @@ import {
   validEndpoint,
   supportsPrompt,
   supportsContext,
+  supportsSelectionContext,
 } from './catalog'
 
 export const translationStyles = ['line', 'tint', 'plain', 'underline', 'blur'] as const
@@ -47,6 +48,7 @@ export type Settings = {
   floating: boolean
   selection: boolean
   hover: boolean
+  hoverKey: 'Alt' | 'Shift' | 'Control'
   tripleSpace: boolean
   subtitles: boolean
   captionScale: number
@@ -75,6 +77,7 @@ export function defaults(locale = 'zh'): Settings {
     floating: true,
     selection: true,
     hover: false,
+    hoverKey: 'Alt',
     tripleSpace: false,
     subtitles: false,
     captionScale: 100,
@@ -138,6 +141,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   result.mode = pick(['dual', 'only'], value.mode, result.mode)
   result.scope = pick(['article', 'full'], value.scope, result.scope)
   result.style = pick(translationStyles, value.style, result.style)
+  result.hoverKey = pick(['Alt', 'Shift', 'Control'], value.hoverKey, result.hoverKey)
   result.theme = pick(['system', 'light', 'dark'], value.theme, result.theme)
   result.locale = pick(['zh', 'en'], value.locale, result.locale)
   result.tone = pick(['natural', 'academic', 'concise', 'literal'], value.tone, result.tone)
@@ -171,6 +175,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
         guide: supportsPrompt(id) ? clean(p.guide, 500) || undefined : undefined,
         context: supportsContext(id) && p.context === true ? true : undefined,
         pageContext: supportsContext(id) && p.pageContext === true ? true : undefined,
+        selectionContext: supportsSelectionContext(id) && p.selectionContext === true ? true : undefined,
       }
     }
   }
@@ -225,6 +230,7 @@ export function importPreferences(input: unknown, current: Settings): Settings {
     captionSelector: current.subtitles ? undefined : r.captionSelector,
   }))
   s.hover = current.hover
+  s.hoverKey = current.hoverKey
   s.tripleSpace = current.tripleSpace
   s.subtitles = current.subtitles
   return s

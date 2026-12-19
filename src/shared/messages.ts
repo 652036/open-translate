@@ -2,6 +2,7 @@ import type { Bookmark, Settings, Rule } from './settings'
 import type { EngineId } from './catalog'
 import type { Lang, Source } from './languages'
 import { localTranslate } from './native'
+import { needsSense, senseHints, type SelectionFrame, type LocalWindow } from './senses'
 import { isUserscript, scriptBridge } from './platform'
 
 export type Page =
@@ -42,6 +43,8 @@ export type Batch = Connection & {
   previous?: string
   webPrevious?: string
   webLabel?: boolean
+  senses?: string[]
+  frame?: SelectionFrame
   group: string
 }
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
@@ -87,8 +90,11 @@ export function translate(
   text: string,
   group: string,
   options: Partial<
-    Pick<Batch, 'source' | 'target' | 'hint' | 'previous' | 'webPrevious' | 'webLabel'>
-  > = {},
+    Pick<
+      Batch,
+      'source' | 'target' | 'hint' | 'previous' | 'webPrevious' | 'webLabel' | 'frame' | 'senses'
+    >
+  > & { localContext?: string | LocalWindow } = {},
 ) {
   const { source = s.source, target = s.target, hint } = options
   if (text.length > 30000) return Promise.reject<string>(new Error('length'))
@@ -100,6 +106,11 @@ export function translate(
     previous: s.profiles[s.provider]?.context ? options.previous : undefined,
     webPrevious: s.profiles[s.provider]?.pageContext ? options.webPrevious : undefined,
     webLabel: options.webLabel,
+    frame: s.profiles[s.provider]?.selectionContext ? options.frame : undefined,
+    senses:
+      s.enhance && s.provider === 'google' && needsSense(text, source, target)
+        ? (options.senses ?? senseHints(text, options.localContext ?? options.previous))
+        : undefined,
     provider: s.provider,
     connectionId: s.connectionId,
     source,

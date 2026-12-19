@@ -17,6 +17,7 @@ import {
   validEndpoint,
   supportsPrompt,
   supportsContext,
+  supportsSelectionContext,
 } from '../shared/catalog'
 import { newGroup, translate } from '../shared/messages'
 import { explain } from '../shared/errors'
@@ -36,6 +37,7 @@ export function Services({ requested }: { requested?: string }) {
   const [guide, setGuide] = useState(profile?.guide ?? '')
   const [context, setContextual] = useState(!!profile?.context)
   const [pageContext, setPageContext] = useState(!!profile?.pageContext)
+  const [selectionContext, setSelectionContext] = useState(!!profile?.selectionContext)
   const [token, setToken] = useState('')
   const [failure, setFailure] = useState('')
   const [result, setResult] = useState('')
@@ -50,6 +52,7 @@ export function Services({ requested }: { requested?: string }) {
     setGuide(profile?.guide ?? '')
     setContextual(!!profile?.context)
     setPageContext(!!profile?.pageContext)
+    setSelectionContext(!!profile?.selectionContext)
     setToken('')
     setFailure('')
     setResult('')
@@ -122,6 +125,7 @@ export function Services({ requested }: { requested?: string }) {
         region: region.trim(),
         context,
         pageContext,
+        selectionContext,
         guide,
       }
       const saved = await save(
@@ -383,6 +387,24 @@ export function Services({ requested }: { requested?: string }) {
               />
             </div>
           </>
+        )}
+        {supportsSelectionContext(id) && (
+          <div class="row">
+            <div>
+              <h3>{t('划词参考原句', 'Selection context')}</h3>
+              <small>
+                {t(
+                  '翻译选中的短语时，额外向此服务发送同一句中前后各最多 120 个字符。默认关闭。',
+                  'For short selections, send up to 120 extra characters on each side from the same sentence. Off by default.',
+                )}
+              </small>
+            </div>
+            <Toggle
+              checked={selectionContext}
+              label={t('划词参考原句', 'Selection context')}
+              onChange={setSelectionContext}
+            />
+          </div>
         )}
         {result && (
           <div class="callout">

@@ -10,6 +10,7 @@ export const tweetBodies = [
   // X also serves a layout without tweetText on detail and embedded posts.
   ':is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)',
   '[data-testid=UserDescription]',
+  ':is([data-testid="card.layoutSmall.detail"],[data-testid="card.layoutLarge.detail"],[data-testid=developerBuiltCardContainer]) > div:nth-child(2):not(:has([role=heading],h2,h3,[data-testid$=".title"]))',
   '[data-testid=twitterArticleTitle]',
   ':is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)',
   '[data-testid="card.layoutLarge.detail"] [data-testid$=".title"]',
@@ -44,6 +45,51 @@ export function readableTweet(parent: HTMLElement) {
     !/^\/(?:i\/)?(?:messages|chat|compose)(?:\/|$)/i.test(location.pathname) &&
     tweetBodyAt(parent) === parent
   )
+}
+const quote = '[role=link],[data-testid=quoteTweet],[data-slot=embedded-tweet-frame]'
+const conversation =
+  '[aria-label="Timeline: Conversation" i],[aria-label="时间线：对话"],[aria-label="时间线：会话"],[data-testid=conversationTimeline]'
+// Find the actual focal post by permalink, never by the order in which a
+// virtualized feed happens to have loaded its rows. A quote is not a reply.
+export function replySubject(parent: HTMLElement) {
+  const status = /^\/([\w]{1,15})\/status\/(\d{1,22})\/?$/.exec(location.pathname)
+  if (!status || !parent.matches('[data-testid=tweetText]') || parent.closest(quote)) return
+  const article = parent.closest('article')
+  if (
+    !article ||
+    article.querySelector('[data-testid=placementTracking],[data-testid=promotedIndicator]')
+  )
+    return
+  const [, handle, id] = status
+  const thread = article.closest(conversation)
+  const scope = thread ?? article.closest('[data-testid=primaryColumn],main')
+  if (!scope) return
+  const explicit = article.getAttribute('data-in-reply-to-status-id')
+  if (explicit && explicit !== id) return
+  const replyLabel = article.querySelector(
+    ':is([data-testid=replyingTo],[data-testid=tweetReplyContext]) a[href="/' + handle + '" i]',
+  )
+  if (!explicit && !replyLabel && !thread) return
+  const permalink = '/' + handle + '/status/' + id
+  for (const time of scope.querySelectorAll<HTMLTimeElement>('article a[href] time')) {
+    const link = time.closest('a')
+    if (
+      !link ||
+      link.origin !== location.origin ||
+      link.pathname.toLowerCase() !== permalink.toLowerCase() ||
+      link.closest(quote)
+    )
+      continue
+    const focus = link.closest('article')
+    if (
+      !focus ||
+      focus === article ||
+      !(focus.compareDocumentPosition(article) & Node.DOCUMENT_POSITION_FOLLOWING)
+    )
+      return
+    const body = focus.querySelector<HTMLElement>('[data-testid=tweetText]')
+    if (body && !body.closest(quote) && body.closest('article') === focus) return body
+  }
 }
 // Split around the existing DOM elements. Only literal text (including
 // newlines in a text node) can be written back. Never rewrite a link label,

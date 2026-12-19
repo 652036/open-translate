@@ -65,12 +65,16 @@
 
 ## 可选上下文
 
-支持提示词的模型和 [DeepL](https://developers.deepl.com/docs/learning-how-tos/examples-and-guides/how-to-use-context-parameter) 都有两个独立的选项，默认关闭。
+支持提示词的模型和 [DeepL](https://developers.deepl.com/docs/learning-how-tos/examples-and-guides/how-to-use-context-parameter) 都有两个独立的前文选项，默认关闭。
 
 - **参考上一段**只在文本与文件工作台使用同一批选择的相邻段落，文件中限制在同一章节或页面。
 - **网页上下文**只在网页正文段落中参考同一节里紧邻且已提交翻译的上一段或标题。不会跨过其他元素去找更早的段落。划词、输入、字幕和 Google 网页接口不附带前文。
 
 前文会去掉识别出的网址、邮箱、账号、话题、术语和格式标记，最多保留末尾 480 个字符。模型收到分开的 `previous` 和 `text` 字段，DeepL 使用 `context` 参数。前文会额外发送给选定服务，按令牌计费的模型可能增加费用。
+
+另有**划词参考原句**，支持 Google 网页翻译、DeepL 及支持提示词的模型。开启并保存后，翻译不超过 80 字符的短选区时，最多额外发送同一句内前后各 120 个字符。Google 在句中标记选区，只显示能可靠提取的译文，边界损坏时只重译选区。DeepL 使用 `context`，模型分别收到 `before`、`text`、`after` 字段。此设置默认关闭，不随偏好导入。
+
+默认 Google 英译中另有[本地多义词判断](QUALITY.md#同一个词在不同语境中)，不需要打开额外的上下文选项。
 
 ## 故障处理
 

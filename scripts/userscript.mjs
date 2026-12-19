@@ -3,6 +3,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { Resvg } from '@resvg/resvg-js'
 import { engines } from '../src/shared/catalog.ts'
+import { siteNotices } from './site-notices.mjs'
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const repo = 'https://github.com/652036/open-translate'
@@ -28,7 +29,7 @@ const header = [
   '// @description  Click the floating button to translate and click again to restore. Text for translation goes to your chosen service (Google by default).',
   '// @description:zh-CN  点击侧边悬浮球翻译，再点还原。支持双语字幕、划词和输入翻译。待译文字发往所选服务，默认 Google。',
   '// @author       Open Translate contributors',
-  '// @license      MIT',
+  '// @license      MIT AND MPL-2.0',
   '// @homepageURL  ' + repo,
   '// @supportURL   ' + repo + '/issues',
   '// @icon         data:image/png;base64,' + icon,
@@ -64,6 +65,7 @@ for (const file of [
   const license = await readFile(file, 'utf8')
   notices.push(file + '\n' + license.replaceAll('*/', '* /'))
 }
+notices.push(siteNotices)
 const result = await build({
   entryPoints: ['src/userscript/index.tsx'],
   write: false,

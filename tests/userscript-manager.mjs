@@ -1,7 +1,8 @@
 /**
  * Optional live smoke test. Supply an unpacked copy of the official Tampermonkey
  * extension. A disposable Chrome for Testing profile installs our built file via
- * the manager's confirmation page. Only fixed synthetic fixtures go to Google.
+ * the manager's confirmation page. The default test sends synthetic fixtures to Google.
+ * Pass --offline-x for a local X layout and intercepted translation requests.
  */
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -11,6 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { resolve } from 'node:path'
 import { readFile, mkdir } from 'node:fs/promises'
 
+const offline = process.argv.includes('--offline-x')
 const path = process.env.TAMPERMONKEY_PATH
 assert.ok(path, 'Set TAMPERMONKEY_PATH to an unpacked copy of Tampermonkey for Chrome.')
 const ext = resolve(path)
@@ -43,7 +45,14 @@ const ctx = await chromium.launchPersistentContext('', {
   locale: 'zh-CN',
   viewport: { width: 1280, height: 850 },
   ignoreDefaultArgs: ['--disable-extensions'],
-  args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext, '--lang=zh-CN'],
+  args: [
+    ...(offline
+      ? ['--host-resolver-rules=MAP x.com ~NOTFOUND,MAP translate.googleapis.com ~NOTFOUND']
+      : []),
+    '--disable-extensions-except=' + ext,
+    '--load-extension=' + ext,
+    '--lang=zh-CN',
+  ],
 })
 ctx.setDefaultTimeout(10000)
 try {
@@ -82,6 +91,15 @@ try {
     .first()
     .click()
   await closed
+  if (offline) await checkTimeline()
+  else await checkReader(url)
+} finally {
+  await ctx.close()
+  server.close()
+  server.closeAllConnections()
+}
+
+async function checkReader(url) {
   const article = await ctx.newPage()
   const errors = []
   article.on('pageerror', (e) => errors.push(e.message))
@@ -176,8 +194,116 @@ try {
   assert.equal(await article.locator('body').innerHTML(), before)
   assert.deepEqual(errors, [])
   console.log('Long press, tap and restore passed with emulated touch and the real manager')
-} finally {
-  await ctx.close()
-  server.close()
-  server.closeAllConnections()
+}
+
+async function checkTimeline() {
+  const html = await readFile('tests/fixtures/twitter.html', 'utf8')
+  const calls = []
+  await ctx.route('https://x.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: html,
+      headers: {
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'",
+      },
+    }),
+  )
+  await ctx.route('https://translate.googleapis.com/**', async (route) => {
+    const text = new URL(route.request().url()).searchParams.get('q')
+    calls.push(text)
+    console.log('synthetic transport', text)
+    const answer = text
+      .replace('Thanks', '谢谢')
+      .replace('for the feedback!', '的反馈！')
+      .replace('Where do you use it?', '你在哪里用它？')
+      .replace('Can it replace the old one?', '它能代替旧款吗？')
+      .replace('Here are my top three models.', '我最喜欢这三个模型。')
+      .replace('(for brainstorming)', '（用于头脑风暴）')
+      .replace('feels faster than', '感觉快于')
+      .replace(' and ', ' 和 ')
+    await route.fulfill({
+      status: 200,
+      json: [[[answer, text]]],
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+  const article = await ctx.newPage()
+  const errors = []
+  article.on('pageerror', (e) => errors.push(e.message))
+  const app = article.locator('[data-open-translate=userscript]')
+  await article.setViewportSize({ width: 390, height: 850 })
+  await article.goto('https://x.com/north/status/1')
+  await app.waitFor({ state: 'attached' })
+  assert.equal(await app.getAttribute('data-ot-version'), version)
+  assert.equal(await app.evaluate((el) => el.shadowRoot), null)
+  const main = article.locator('main')
+  const before = await main.innerHTML()
+  const author = article.locator('#post [data-testid=User-Name]')
+  const identity = await author.evaluate((el) => el.outerHTML)
+  const post = article.locator('#post [data-testid=tweetText]')
+  const reply = article.locator('#reply .column > [data-testid=tweetText]')
+  const dimensions = () =>
+    reply.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return [
+        el.getBoundingClientRect().width,
+        style.fontSize,
+        style.lineHeight,
+        style.letterSpacing,
+        style.whiteSpace,
+      ]
+    })
+  const initial = await dimensions()
+  await main.evaluate((el) => (window.originalNodes = Array.from(el.querySelectorAll('*'))))
+  const output = article.locator('article [data-open-translate=translation] .text')
+  assert.equal(await output.count(), 0)
+  await article.mouse.click(368, 366)
+  await output.nth(2).waitFor({ state: 'visible' })
+  console.log('Translated', await output.allInnerTexts())
+  assert.equal(calls.length, 3)
+  assert.doesNotMatch(
+    calls.join(' '),
+    /north|user|jamie|miller|rivers|Follow|18\.5|quotes|Views|Reply|Helium|Astra|Mythos/i,
+  )
+  assert.match(
+    await output.first().innerText(),
+    /1\. Gemini Helium\n2\. GPT 6\.3 Astra\n3\. Mythos 5\.2/,
+  )
+  assert.equal(await output.nth(1).locator('a').getAttribute('href'), 'https://x.com/north')
+  assert.equal(await output.nth(2).innerText(), '你在哪里用它？\n它能代替旧款吗？')
+  await article.mouse.move(5, 4)
+  await article.screenshot({ path: 'test-results/manager-x-dual.png', fullPage: true })
+  await article.mouse.click(368, 366, { button: 'right' })
+  await article.waitForTimeout(360)
+  // The app has a closed shadow root. Click the visible translation-only
+  // button in the 390 x 850 layout and observe changes in the host page.
+  await article.mouse.click(268, 287)
+  await output.first().waitFor({ state: 'detached' })
+  await post.filter({ hasText: '我最喜欢' }).waitFor()
+  assert.equal(await author.evaluate((el) => el.outerHTML), identity)
+  assert.deepEqual(await dimensions(), initial)
+  assert.equal(
+    await main.evaluate((el) =>
+      [...el.querySelectorAll('*')].every((n, i) => n === window.originalNodes[i]),
+    ),
+    true,
+  )
+  assert.equal(await reply.locator('a').getAttribute('href'), '/north')
+  assert.equal(await reply.innerText(), '谢谢 @north 的反馈！')
+  assert.equal(calls.length, 3)
+  await article.keyboard.press('Escape')
+  await article.mouse.move(6, 6)
+  await article.waitForTimeout(300)
+  await article.screenshot({ path: 'test-results/manager-x-only.png', fullPage: true })
+  const cdp = await ctx.newCDPSession(article)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 368, y: 366 }] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await post.filter({ hasText: 'Here are my top three' }).waitFor()
+  assert.equal(await article.locator('main').innerHTML(), before)
+  assert.deepEqual(errors, [])
+  console.log(
+    'Both modes and touch restore passed for the installed userscript with local X and translation fixtures. Reply metrics:',
+    initial,
+  )
 }

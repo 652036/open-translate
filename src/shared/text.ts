@@ -10,6 +10,7 @@ import {
   translateLabel,
 } from './quality'
 import type { Term } from './settings'
+import { needsSense, resolveSenses, type SelectionFrame } from './senses'
 export type TranslateFn = (text: string) => Promise<string>
 export const marker = /⟦\s*(\d+)\s*⟧/gu
 export function stripMarkers(text: string) {
@@ -107,6 +108,7 @@ export type TranslationOptions = {
   source: Source
   google?: boolean
   webLabels?: boolean
+  senses?: string[]
 }
 export function maskTerms(
   text: string,
@@ -152,11 +154,10 @@ export function maskTerms(
     if (!options) return apply(input)
     const safe = protectIdentities(input, token)
     // The personal glossary sees only readable text, never an identifier or a marker ID.
-    const result = safe
+    return safe
       .split(/(⟦\d+⟧)/u)
       .map((part, i) => (i % 2 ? part : apply(part)))
       .join('')
-    return protectNames(result, token, options.source, target, names)
   }
   let masked = '',
     last = 0
@@ -169,6 +170,9 @@ export function maskTerms(
   const lookup = (key: string) => values.get(key) ?? key
   const fixed = new Set(existing)
   if (options) {
+    if (options.google && needsSense(masked, options.source, target))
+      masked = resolveSenses(masked, token, target, options.senses, names)
+    masked = protectNames(masked, token, options.source, target, names)
     // Collapse a fully masked link or a run of nested tags. Its position relative
     // to other formatting stays fixed; adjacent readable text remains translatable.
     masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
@@ -301,6 +305,7 @@ export async function translateText(
   target: Lang,
   limit: number,
   options?: TranslationOptions,
+  googleFrame?: SelectionFrame,
 ) {
   const protection = maskTerms(text, glossary, target, options)
   const { masked, restore, parts } = protection
@@ -308,6 +313,20 @@ export async function translateText(
     const label = text.match(/^((?:⟦\d+⟧)*)([^⟦⟧]+)((?:⟦\d+⟧)*)$/u)
     const local = label && translateLabel(label[2], options.source, target)
     if (label && local) return label[1] + local + label[3]
+  }
+  // Google web translation has no context field. When the user has opted in,
+  // ask for the highlighted phrase in its sentence. Only accept an unambiguous
+  // pair of boundaries. If missing, retry just the selection through the
+  // normal queue. Never show the entire reference sentence as the answer.
+  if (googleFrame && masked === text && !/[⟦⟧]/.test(text) && hasWords(text)) {
+    const input = [googleFrame.before, '⟦0⟧' + text + '⟦1⟧', googleFrame.after].filter(Boolean).join(' ')
+    if (utf8.encode(input).length <= limit) {
+      const output = await translate(input)
+      const match = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output)
+      const selected = match?.[1].trim()
+      if (selected && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
+        return restore(selected)
+    }
   }
   const translated: string[] = []
   for (const chunk of chunks(parts.body, limit))
@@ -325,4 +344,35 @@ export function contextExcerpt(previous: unknown, glossary: Term[], target: Lang
       .slice(-480)
       .replace(/^[\uDC00-\uDFFF]/, '') || undefined
   )
+}
+
+// Redact full sides before clipping. A partial URL or email is harder to
+// recognise. Avoid sending context for a substring of an address or handle.
+export function selectionFrame(
+  raw: SelectionFrame | undefined,
+  text: string,
+  glossary: Term[],
+  target: Lang,
+) {
+  if (
+    !raw ||
+    typeof raw.before !== 'string' ||
+    typeof raw.after !== 'string' ||
+    raw.before.length + raw.after.length > 30000 ||
+    text.length > 80 ||
+    /[@#⟦⟧\r\n]|https?:\/\//i.test(text)
+  )
+    return
+  if (/(?:https?:\/\/|[@#])\S*$/i.test(raw.before) || /^\S*@/.test(raw.after)) return
+  const strip = (value: string) => {
+    const { masked } = maskTerms(value, glossary, target)
+    return compact(protectIdentities(masked.replace(marker, ' '), () => ' '))
+  }
+  const before = strip(raw.before)
+    .slice(-120)
+    .replace(/^[\uDC00-\uDFFF]/, '')
+  const after = strip(raw.after)
+    .slice(0, 120)
+    .replace(/[\uD800-\uDBFF]$/, '')
+  return hasWords(before + after) ? { before, after } : undefined
 }

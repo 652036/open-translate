@@ -1167,3 +1167,416 @@ test('X mixed spans fall back inside the text box and a damaged response leaves 
   await output.first().waitFor({ state: 'detached' })
   assert.equal(await page.locator('article').innerHTML(), before)
 })
+async function selectWord(page, selector, word, last = false) {
+  await page.locator(selector).evaluate(
+    (node, { word, last }) => {
+      const raw = node.firstChild
+      const start = last ? raw.data.lastIndexOf(word) : raw.data.indexOf(word)
+      getSelection().setBaseAndExtent(raw, start, raw, start + word.length)
+    },
+    { word, last },
+  )
+  await page.keyboard.press('Alt+q')
+}
+
+test('Senses distinguish repeated selections and neighbouring paragraphs, keeping context on device by default', async (t) => {
+  const { page, ball, requests, controls, button } = await fixture(t, {
+    html: `<html lang="en"><article>
+      <section><p id="mixed">The river bank is steep. The bank approved a loan.</p></section>
+      <section><p>A cash deposit was required.</p><p id="finance">Near the bank.</p></section>
+      <section><p id="river">Near the bank.</p><p>A river runs through the valley.</p></section>
+      <section><p hidden>The river is deep.</p><p id="neutral">Near the bank.</p></section>
+      <section><p>The SQL schema refers to this <strong>table</strong>.</p></section>
+      <section><p id="unknown">I saw the bat fly out of a cave.</p></section>
+    </article></html>`,
+  })
+  let first = true
+  const select = async (selector, word, expected, last = false) => {
+    await selectWord(page, selector, word, last)
+    if (first) {
+      await button('同意并翻译').click()
+      first = false
+    }
+    await controls.locator('.result').filter({ hasText: expected }).waitFor()
+    await page.keyboard.press('Escape')
+  }
+  await select('#mixed', 'bank', '河岸')
+  await select('#mixed', 'bank', '银行', true)
+  await select('strong', 'table', '数据表')
+  assert.deepEqual(await requests(), [])
+  await select('#unknown', 'bat', '译文 bat')
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['bat'],
+  )
+  await ball.click()
+  await page.locator('#finance .text').filter({ hasText: '银行' }).waitFor()
+  await page.locator('#river .text').filter({ hasText: '河岸' }).waitFor()
+  await page.locator('#neutral .text').filter({ hasText: 'Near the bank.' }).waitFor()
+  const calls = (await requests()).map((r) => r.text)
+  assert.equal(calls.filter((x) => x === 'Near the OTX0Q.').length, 2)
+  assert.ok(!calls.some((x) => x.includes('deep') || (x.includes('deposit') && x.includes('Near the'))))
+  await ball.click()
+})
+
+test('Senses use the chosen sentence only after opt-in, redact protected spans and never return the entire sentence on damaged markers', async (t) => {
+  const { page, controls, requests, button } = await fixture(t, {
+    url: 'https://x.com/example/status/23',
+    html: `<html lang="en"><article><div data-testid="User-Name">Private Author</div>
+      <div data-testid="tweetText" id="first">Top secret. I saw the bat <span hidden>Secret</span>fly past <a href="/never">@never</a> a cave. Other secret.</div>
+      <div data-testid="tweetText" id="second">The bat was made of wood.</div>
+    </article></html>`,
+    values: xSettings({ profiles: { google: { selectionContext: true } } }),
+  })
+  await page.evaluate(() => {
+    window.fixture.answer = (text) =>
+      text.includes('cave')
+        ? '我看见⟦0⟧蝙蝠⟦1⟧飞过一个洞口。'
+        : text.includes('wood')
+          ? '标记丢失的整句'
+          : '球棒'
+  })
+  await selectWord(page, '#first', 'bat')
+  await button('同意并翻译').click()
+  await controls.locator('.result').filter({ hasText: '蝙蝠' }).waitFor()
+  assert.equal(await controls.locator('.result').innerText(), '蝙蝠')
+  await page.keyboard.press('Escape')
+  await selectWord(page, '#second', 'bat')
+  await controls.locator('.result').filter({ hasText: '球棒' }).waitFor()
+  assert.equal(await controls.locator('.result').innerText(), '球棒')
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['I saw the ⟦0⟧bat⟦1⟧ fly past a cave', 'The ⟦0⟧bat⟦1⟧ was made of wood', 'bat'],
+  )
+})
+
+test('Senses choose model, taste and gas meanings within the same post and keep unrelated replies independent', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    values: xSettings({ mode: 'only' }),
+    html: `<html lang="en"><article><div id="model" data-testid="tweetText">Gemini Helium is my favourite model. Helium has GOOD taste.</div>
+    <div id="meal" data-testid="tweetText">The soup has good taste.</div>
+    <div id="science" data-testid="tweetText">Helium and neon are gases.</div>
+    <div id="neutral" data-testid="tweetText">Is that the model?</div></article></html>`,
+  })
+  await page.evaluate(() => {
+    window.fixture.answer = (text) =>
+      text
+        .replace(' is my favourite ', ' 是我最喜欢的')
+        .replace(' has GOOD ', ' 很有')
+        .replace('The soup has good ', '汤的')
+        .replace('Helium and neon are gases.', '氦和氖是气体。')
+        .replace('Is that the model?', '那是原句吗？')
+  })
+  await ball.click()
+  await page.locator('#model').filter({ hasText: '品味' }).waitFor()
+  await page.locator('#meal').filter({ hasText: '味道' }).waitFor()
+  await page.locator('#science').filter({ hasText: '氦和氖' }).waitFor()
+  await page.locator('#neutral').filter({ hasText: '那是原句吗' }).waitFor()
+  assert.match(
+    await page.locator('#model').innerText(),
+    /Gemini Helium 是我最喜欢的模型.*Helium 很有品味/,
+  )
+  const payloads = (await requests()).map((r) => r.text)
+  assert.equal(payloads.length, 4)
+  assert.ok(payloads.includes('Is that the model?'))
+  await ball.click()
+  assert.equal(
+    await page.locator('#model').innerText(),
+    'Gemini Helium is my favourite model. Helium has GOOD taste.',
+  )
+})
+test('Sites validate all 54 profiles in a browser and choose a substantial unlabeled article over side content', async (t) => {
+  const para =
+    'The team published its research on a method for studying how people read long documents in several languages. '
+  const { page, ball, requests } = await fixture(t, {
+    html: `<html lang=en><body>
+    <div class="menu">Unrelated headline</div>
+    <div id="post:story"><h1>Story title</h1>
+    <p>First ${para.repeat(2)}</p><p>Second ${para.repeat(2)}</p><p>Third ${para.repeat(2)}</p></div>
+    <div class="reader-comments"><p>Unrelated reply ${para.repeat(8)}</p></div>
+    <form><p>Unrelated form content ${para.repeat(6)}</p></form>
+    </body></html>`,
+  })
+  const profiles = JSON.parse(await readFile('third_party/immersive-translate/sites.json', 'utf8'))
+  assert.equal(
+    await page.evaluate((profiles) => {
+      for (const { include, exclude } of profiles) {
+        for (const selector of [...include, ...(exclude || [])]) document.querySelector(selector)
+      }
+      return profiles.length
+    }, profiles),
+    54,
+  )
+  const before = await page.locator('body').innerHTML()
+  await ball.click()
+  await page.locator('[id="post:story"] .text').nth(3).waitFor()
+  assert.equal((await requests()).length, 4)
+  assert.ok((await requests()).every((r) => !r.text.includes('Unrelated')))
+  await ball.click()
+  assert.equal(await page.locator('body').innerHTML(), before)
+})
+test('Sites limit feeds and mail to intended text and wait for content to load', async (t) => {
+  for (const [url, fragment] of [
+    [
+      'https://github.com/demo/docs/issues/1',
+      '<div class="markdown-body"><a class="author" href="/someone">Never Author</a><p id="source">A readable comment</p><pre>Never code</pre></div>',
+    ],
+    [
+      'https://www.reddit.com/r/topic/',
+      '<shreddit-post><h1 id="source">A readable comment</h1><a slot="authorName">Never name</a><time>Never time</time></shreddit-post>',
+    ],
+    [
+      'https://discord.com/channels/a/b',
+      '<div class="header-name">Never Name</div><div id="message-content-123"><span id="source">A readable comment</span></div>',
+    ],
+    [
+      'https://www.facebook.com/home',
+      '<div role="article"><h3>Never Username</h3><div data-ad-preview="message" id="source">A readable comment</div></div>',
+    ],
+    [
+      'https://mail.google.com/mail/u/0/',
+      '<div data-message-id="88"><div class="gH"><p>Never Name</p></div><table><tr><td>Never Header</td></tr></table><div class="a3s"><p id="source">A readable comment</p></div><div contenteditable="true"><p>Never Draft</p></div></div>',
+    ],
+    [
+      'https://web.telegram.org/k/',
+      '<div class="peer-title">Never User</div><div class="text-content" id="source">A readable comment</div>',
+    ],
+    [
+      'https://company.slack.com/app/',
+      '<div class="p-rich_text_section" id="source">A readable comment</div>',
+    ],
+    [
+      'https://bsky.app/profile/x',
+      '<div data-testid="profileHeaderDisplayName">Never Name</div><div data-testid="postText" id="source">A readable comment</div>',
+    ],
+    [
+      'https://feed.example.net/home',
+      '<div class="display-name">Never Author</div><div class="status__content__text" id="source">A readable comment</div>',
+    ],
+    [
+      'https://alternative.example.net/post',
+      '<div class="tweet-content" id="source">A readable comment</div>',
+    ],
+  ]) {
+    const meta = url.includes('alternative.') ? '<meta property="og:site_name" content="Nitter">' : ''
+    const mastodon = url.includes('feed.') ? 'id="mastodon"' : ''
+    const f = await setup(browser, {
+      url,
+      html: `<html lang="en"><head>${meta}</head><body><main ${mastodon}><p>Never account details</p></main></body></html>`,
+    })
+    try {
+      await f.ball.click()
+      await f.page
+        .locator('main')
+        .evaluate((el, fragment) => el.insertAdjacentHTML('beforeend', fragment), fragment)
+      await f.page
+        .locator('[data-open-translate=translation] .text')
+        .filter({ hasText: 'A readable' })
+        .first()
+        .waitFor()
+      assert.deepEqual(
+        (await f.requests()).map((r) => r.text),
+        ['A readable comment'],
+        url,
+      )
+      await f.ball.click()
+      assert.equal(await f.page.locator('#source').textContent(), 'A readable comment')
+    } finally {
+      await f.close()
+    }
+  }
+})
+test('Sites preserve existing text boxes, paired line breaks and current edits in translation-only mode', async (t) => {
+  const { page, requests, ball } = await fixture(t, {
+    url: 'https://seekingalpha.com/article/1',
+    values: xSettings({ mode: 'only' }),
+    html: `<html lang="en"><div class="wsb_section" id="a" style="font:16px/22px sans-serif">First sentence<br>  <br>Second sentence</div>
+    <div class="wsb_section" id="b">Single break<br>in a line<br>again.</div>
+    <div>Skip me.</div></html>`,
+  })
+  const before = await page.locator('body').innerHTML()
+  await page.evaluate(() => (window.originalBreaks = [...document.querySelectorAll('#a br')]))
+  await ball.click()
+  await page
+    .locator('#a')
+    .filter({ hasText: /译文 First sentence.*译文 Second sentence/ })
+    .waitFor()
+  await page.locator('#b .text').waitFor()
+  assert.equal(await page.locator('#a span').count(), 0)
+  assert.equal(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('#a br')].every((n, i) => n === window.originalBreaks[i]),
+    ),
+    true,
+  )
+  assert.deepEqual((await requests()).map((r) => r.text).sort(), [
+    'First sentence',
+    'Second sentence',
+    'Single break⟦0⟧in a line⟦1⟧again.',
+  ])
+  await ball.click()
+  assert.equal(await page.locator('body').innerHTML(), before)
+  await ball.click()
+  await page.locator('#a').filter({ hasText: '译文 First' }).waitFor()
+  await page.locator('#a').evaluate((el) => (el.firstChild.data = 'Updated content'))
+  await page.locator('#a').filter({ hasText: '译文 Updated content' }).waitFor()
+  await ball.click()
+  assert.equal(await page.locator('#a').evaluate((el) => el.firstChild.data), 'Updated content')
+})
+test('Sites switch profile on client-side navigation and give custom inclusion and exclusion rules priority', async (t) => {
+  const { ball, page, requests } = await fixture(t, {
+    url: 'https://finance.yahoo.com/',
+    html: '<html lang=en><main><h3 id=head>Story headline</h3><div role=article><p id=news>News body</p></div><p>Do not select</p></main></html>',
+  })
+  await ball.click()
+  await page.locator('#head .text').waitFor()
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['Story headline'],
+  )
+  await page.evaluate(() => {
+    history.pushState(null, '', '/news/article')
+    document.querySelector('main').append(document.createElement('div'))
+  })
+  await page.locator('#news .text').waitFor()
+  assert.equal(await page.locator('#head .text').count(), 0)
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['Story headline', 'News body'],
+  )
+  const other = await fixture(t, {
+    url: 'https://github.com/user/repo',
+    values: xSettings({
+      rules: [{ domain: 'github.com', action: 'manual', include: '#custom', exclude: 'strong' }],
+    }),
+    html: '<html lang=en><main><div class=markdown-body>Never body</div><div id=custom>Personal selector<strong>Never secret</strong></div></main></html>',
+  })
+  await other.ball.click()
+  await other.page.locator('#custom .text').waitFor()
+  assert.deepEqual(
+    (await other.requests()).map((r) => r.text),
+    ['Personal selector'],
+  )
+})
+test('Hover modifier previews the correct original text locally without moving the post or retriggering translation', async (t) => {
+  const { page, controls, ball, requests } = await fixture(t, {
+    html: `<html lang=en><main><article><div data-testid="User-Name">Never Name</div><div id="post" data-testid="tweetText" style="white-space:pre-wrap">Thanks <a href="/friend">@friend</a> for reading!
+
+Have a good day.</div></article></main></html>`,
+    url: twitterUrl,
+    values: xSettings({ hover: true, hoverKey: 'Shift', mode: 'only' }),
+  })
+  const post = page.locator('#post')
+  const source = await post.innerText()
+  await page.evaluate(
+    () =>
+      (window.fixture.answer = (text) =>
+        text
+          .replace('Thanks', '谢谢')
+          .replace('for reading!', '阅读！')
+          .replace('Have a good day.', '祝你今天愉快。')),
+  )
+  await ball.click()
+  await post.filter({ hasText: '谢谢' }).waitFor()
+  const box = await post.boundingBox()
+  const preview = controls.locator('.original')
+  await page.keyboard.down('Alt')
+  await post.hover()
+  await page.waitForTimeout(410)
+  assert.equal(await preview.count(), 0)
+  await page.keyboard.up('Alt')
+  await page.mouse.move(1, 1)
+  await page.keyboard.down('Shift')
+  await post.hover()
+  await preview.waitFor()
+  assert.equal(await preview.innerText(), source)
+  assert.deepEqual(await post.boundingBox(), box)
+  assert.equal((await requests()).length, 1)
+  await page.keyboard.up('Shift')
+  await preview.waitFor({ state: 'detached' })
+  await page.keyboard.down('Shift')
+  await page.locator('[data-testid=User-Name]').hover()
+  await page.waitForTimeout(420)
+  await page.keyboard.up('Shift')
+  assert.equal((await requests()).length, 1)
+  await ball.click()
+  assert.equal(await post.innerText(), source)
+})
+test('Hover modifier supports Ctrl for a single paragraph, cancels pending hovers on release and skips drafts', async (t) => {
+  const { page, controls, ball, requests, output } = await fixture(t, {
+    values: xSettings({ hover: true, hoverKey: 'Control', mode: 'only' }),
+  })
+  await ball.click()
+  await output.nth(2).waitFor()
+  await ball.click()
+  await output.first().waitFor({ state: 'detached' })
+  await page.keyboard.down('Control')
+  await page.locator('#one').hover()
+  await page.keyboard.up('Control')
+  await page.waitForTimeout(390)
+  assert.equal(await output.count(), 0)
+  await page.keyboard.down('Control')
+  await page.locator('textarea').hover()
+  await page.waitForTimeout(390)
+  assert.equal(await output.count(), 0)
+  await page.locator('#rich').hover()
+  await output.waitFor()
+  await page.keyboard.up('Control')
+  assert.equal(await output.count(), 1)
+  await page.mouse.move(1, 1)
+  await page.keyboard.down('Control')
+  await page.locator('#rich .text').hover()
+  await controls.locator('.original').waitFor()
+  assert.equal(await controls.locator('.original').innerText(), 'Follow the guide safely.')
+  await page.keyboard.up('Control')
+  assert.equal((await requests()).length, 3)
+})
+test('X named models guide linked replies without sending other posts, crossing quotes or forcing chemistry terms', async (t) => {
+  const question = 'What do you use helium for and does it replace neon?'
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    html: `<html lang=en><main data-testid="primaryColumn">
+      <section aria-label="Timeline: Conversation">
+        <article><a href="/north/status/1"><time>Never time</time></a>
+        <div data-testid="tweetText">Gemini Helium is a new model. Only in the parent.</div></article>
+        <article data-in-reply-to-status-id="1"><a href="/ray/status/2"><time>Other time</time></a>
+          <div data-testid="tweetText" id="response">${question}</div>
+          <div role="link"><div data-testid="tweetText" id="quoted">${question}</div></div>
+        </article>
+        <article data-in-reply-to-status-id="22"><div data-testid="tweetText" id="another">${question}</div></article>
+        <article><div data-testid="tweetText" id="chemical">Can helium replace neon in a gas discharge lamp?</div></article>
+      </section>
+      <article><div data-testid="tweetText" id="unrelated">${question}</div></article>
+    </main></html>`,
+    values: xSettings({ mode: 'only' }),
+  })
+  await page.evaluate(() => {
+    window.fixture.answer = (text) => {
+      if (text === 'What do you use OTX0Q for and does it replace OTX1Q?')
+        return '你用 OTX0Q 做什么，它能替代 OTX1Q 吗？'
+      if (text.includes('gas discharge')) return '氦气可以在放电灯中替代氖气吗？'
+      if (text.includes('use helium')) return '普通语境，由服务判断'
+      return text.replace('Only in the parent.', '仅在主帖。')
+    }
+  })
+  await ball.click()
+  await page.locator('#response').filter({ hasText: '你用 Helium 做什么，它能替代 Neon 吗？' }).waitFor()
+  for (const id of ['quoted', 'another', 'unrelated'])
+    await page
+      .locator('#' + id)
+      .filter({ hasText: '普通语境' })
+      .waitFor()
+  await page.locator('#chemical').filter({ hasText: '氦气可以' }).waitFor()
+  const sent = (await requests()).map((r) => r.text)
+  assert.equal(sent.filter((text) => text.includes('Only in the parent.')).length, 1)
+  assert.doesNotMatch(sent.join(' '), /north|time|strong|replyingTo/)
+  assert.ok(sent.includes('What do you use OTX0Q for and does it replace OTX1Q?'))
+  await page.evaluate(() => {
+    history.pushState(null, '', '/home')
+    document.querySelector('main').append(document.createElement('div'))
+  })
+  await page.locator('#response').filter({ hasText: '普通语境' }).waitFor()
+  await ball.click()
+  assert.equal(await page.locator('#response').innerText(), question)
+})
