@@ -85,7 +85,7 @@ export class TranslatorQueue {
     if (signal.aborted) throw new Error('cancelled')
     const rev = this.revision
     const { text, provider, profile, source, target, tone } = job
-    const key = JSON.stringify([rev, provider, profile, source, target, tone, hint, text])
+    const key = JSON.stringify([rev, provider, profile, source, target, tone, hint, job.previous, text])
     const prior = s.cache ? this.cache.get(key) : undefined
     if (prior !== undefined) return prior
     let entry = this.pending.get(key)

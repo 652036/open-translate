@@ -82,9 +82,11 @@ export function TextPage() {
       }
       const pieces = text.split(/(\n+)/)
       const output: string[] = []
+      let previous: string | undefined
       for (const piece of pieces) {
         if (token.current !== group) return
-        output.push(piece.trim() ? await translate(s, piece, group) : piece)
+        output.push(piece.trim() ? await translate(s, piece, group, { previous }) : piece)
+        if (piece.trim()) previous = piece
         if (token.current === group) setResult(output.join(''))
       }
     } catch (e) {

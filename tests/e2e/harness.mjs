@@ -39,6 +39,8 @@ export async function setup(t) {
   app.setDefaultTimeout(6500)
   const goto = async (path) => {
     await app.goto(base + 'app.html#' + path)
+    const route = path.split('?')[0]
+    await app.locator('nav a[aria-current="page"][href="#' + route + '"]').waitFor({ state: 'attached' })
     await app.locator('main h1:visible').first().waitFor()
     await app.evaluate(() => document.fonts.ready)
   }

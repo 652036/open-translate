@@ -37,6 +37,7 @@ export type Batch = Connection & {
   source: Source
   target: Lang
   hint?: string
+  previous?: string
   group: string
 }
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
@@ -77,7 +78,7 @@ export function translate(
   s: Settings,
   text: string,
   group: string,
-  options: { source?: Source; target?: Lang; hint?: string } = {},
+  options: { source?: Source; target?: Lang; hint?: string; previous?: string } = {},
 ) {
   const { source = s.source, target = s.target, hint } = options
   if (text.length > 30000) return Promise.reject<string>(new Error('length'))
@@ -86,6 +87,7 @@ export function translate(
     text,
     group,
     hint,
+    previous: s.profiles[s.provider]?.context ? options.previous : undefined,
     provider: s.provider,
     connectionId: s.connectionId,
     source,

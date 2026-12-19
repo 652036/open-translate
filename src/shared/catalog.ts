@@ -2,9 +2,20 @@ export interface Engine {
   name: string
   url: string
   kind:
-    'gtx' | 'memory' | 'cloud' | 'azure' | 'deepl' | 'libre' | 'chat' | 'gemini' | 'claude' | 'native'
+    | 'gtx'
+    | 'qwen-mt'
+    | 'memory'
+    | 'cloud'
+    | 'azure'
+    | 'deepl'
+    | 'libre'
+    | 'chat'
+    | 'gemini'
+    | 'claude'
+    | 'native'
   model?: string
   free?: boolean
+  optional?: boolean
   custom?: boolean
 }
 export const engines = {
@@ -50,7 +61,7 @@ export const engines = {
     name: 'DeepSeek',
     url: 'https://api.deepseek.com/chat/completions',
     kind: 'chat',
-    model: 'deepseek-v4-flash',
+    model: 'deepseek-flash',
   },
   gemini: {
     name: 'Google Gemini',
@@ -69,6 +80,82 @@ export const engines = {
     url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
     kind: 'chat',
     model: 'qwen-plus',
+  },
+  qwenMt: {
+    name: 'Qwen-MT · 千问翻译',
+    url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+    kind: 'qwen-mt',
+    model: 'qwen-mt-flash',
+  },
+  glm: {
+    name: 'GLM · 智谱',
+    url: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+    kind: 'chat',
+    model: 'glm-4.5-flash',
+    optional: true,
+  },
+  kimi: {
+    name: 'Kimi · 月之暗面',
+    url: 'https://api.moonshot.cn/v1/chat/completions',
+    kind: 'chat',
+    model: 'kimi-k3.1-pro',
+    optional: true,
+  },
+  hunyuan: {
+    name: 'Hunyuan · 腾讯混元',
+    url: 'https://api.hunyuan.cloud.tencent.com/v1/chat/completions',
+    kind: 'chat',
+    model: 'hunyuan-turbos-latest',
+    optional: true,
+  },
+  ernie: {
+    name: 'ERNIE · 百度千帆',
+    url: 'https://qianfan.baidubce.com/v2/chat/completions',
+    kind: 'chat',
+    model: 'ernie-4.5-turbo-32k',
+    optional: true,
+  },
+  doubao: {
+    name: 'Doubao · 火山方舟',
+    url: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
+    kind: 'chat',
+    model: 'doubao-seed-2-2-turbo-261215',
+    optional: true,
+  },
+  minimax: {
+    name: 'MiniMax',
+    url: 'https://api.minimax.io/v1/chat/completions',
+    kind: 'chat',
+    model: 'MiniMax-M3.1-Flash',
+    optional: true,
+  },
+  together: {
+    name: 'Together AI',
+    url: 'https://api.together.ai/v1/chat/completions',
+    kind: 'chat',
+    model: 'Qwen/Qwen3.5-9B',
+    optional: true,
+  },
+  fireworks: {
+    name: 'Fireworks AI',
+    url: 'https://api.fireworks.ai/inference/v1/chat/completions',
+    kind: 'chat',
+    model: 'accounts/fireworks/models/kimi-k2-instruct-0905',
+    optional: true,
+  },
+  github: {
+    name: 'GitHub Models',
+    url: 'https://models.github.ai/inference/chat/completions',
+    kind: 'chat',
+    model: 'openai/gpt-4.1',
+    optional: true,
+  },
+  nvidia: {
+    name: 'NVIDIA NIM',
+    url: 'https://integrate.api.nvidia.com/v1/chat/completions',
+    kind: 'chat',
+    model: 'meta/llama-3.3-70b-instruct',
+    optional: true,
   },
   siliconflow: {
     name: 'SiliconFlow',
@@ -116,7 +203,16 @@ export const engineIds = Object.keys(engines) as EngineId[]
 export function engine(id: EngineId): Engine {
   return engines[id]
 }
-export type Profile = { url?: string; model?: string; region?: string }
+export type Profile = {
+  url?: string
+  model?: string
+  region?: string
+  guide?: string
+  context?: boolean
+}
+export function supportsPrompt(id: EngineId) {
+  return ['chat', 'claude', 'gemini'].includes(engine(id).kind)
+}
 export function endpoint(id: EngineId, profile?: Profile) {
   const e = engine(id)
   return e.custom && profile?.url ? profile.url : e.url

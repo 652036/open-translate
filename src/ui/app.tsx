@@ -47,6 +47,8 @@ function App() {
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', onChange)
+    // Navigation may happen during the initial async configuration load.
+    if (location.hash !== hash) onChange()
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
   useEffect(() => {

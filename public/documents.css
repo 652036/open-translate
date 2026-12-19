@@ -144,7 +144,28 @@ progress::-webkit-progress-value {
   padding: 0 24px;
 }
 .doc-row {
-  padding: 18px 0;
+  padding: 14px 0 16px;
+}
+.doc-row .icon-button {
+  height: 26px;
+  width: 28px;
+}
+.timecode {
+  margin-inline-start: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.035em;
+}
+.doc-edit {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+.doc-edit textarea {
+  resize: vertical;
+  line-height: 1.75;
+}
+.doc-edit .button-group {
+  justify-content: flex-end;
 }
 .doc-row + .doc-row {
   border-top: 1px solid var(--line);

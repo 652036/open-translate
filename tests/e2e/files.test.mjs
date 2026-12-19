@@ -134,3 +134,28 @@ test('image-only PDF pages use bundled OCR and produce a bilingual raster PDF', 
   const pdf = await PDFDocument.load(result.buffer)
   assert.deepEqual(pdf.getPage(0).getSize(), { width: 1140, height: 150 })
 })
+test('timed captions can be corrected locally without losing tags or sending another request', async (t) => {
+  const { app, choose, download, calls, save } = await fileUI(t)
+  await choose(
+    'words.vtt',
+    Buffer.from('WEBVTT\n\nfirst\n00:01.500 --> 00:03.250 line:90%\n<i>Great</i> news!\n'),
+  )
+  assert.equal(await app.locator('.timecode').textContent(), '00:01.500 → 00:03.250')
+  await app.getByTitle('校对译文').click()
+  const edit = app.getByRole('textbox', { name: '校对译文' })
+  await edit.fill('好消息！')
+  await app.getByText('保存校对').click()
+  await app.getByText(/标记不完整/).waitFor()
+  assert.ok(await edit.isVisible())
+  await edit.fill('⟦0⟧好⟦1⟧消息！')
+  await edit.press('Control+Enter')
+  await app.locator('.translated').waitFor()
+  await save({ provider: 'mymemory' })
+  await app.locator('.service-link').filter({ hasText: 'MyMemory' }).waitFor()
+  const result = await download()
+  assert.equal(
+    result.buffer.toString(),
+    'WEBVTT\n\nfirst\n00:01.500 --> 00:03.250 line:90%\n<i>Great</i> news!\n<i>好</i>消息！\n',
+  )
+  assert.equal(calls.length, 0)
+})

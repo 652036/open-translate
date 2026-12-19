@@ -165,3 +165,24 @@ test('language hints do not discard Japanese text with kanji or mixed English', 
   assert.equal(isTargetText('今日は', 'zh-CN'), false)
   assert.equal(isTargetText('The word 中文 is written with two characters', 'zh-CN'), false)
 })
+test('large dictionaries prefer language-specific translations and cannot consume protected text', () => {
+  const list = Array.from({ length: 1996 }, (_, i) => ({ from: 'alpha' + i + 'x', to: 'beta' + i }))
+  const terms = [
+    ...list,
+    { from: 'New York', to: '纽约' },
+    { from: 'New', to: '新' },
+    { from: 'New York', to: '紐約', target: 'zh-TW' as const },
+    { from: 'at https://site.example', to: 'wrong' },
+  ]
+  const text = '⟦ 0 ⟧ alpha1995x New York at https://site.example'
+  for (const target of ['zh-CN', 'zh-TW'] as const) {
+    const { masked, restore } = maskTerms(text, terms, target)
+    assert.doesNotMatch(masked, /alpha|https/)
+    assert.equal(
+      restore(masked),
+      '⟦ 0 ⟧ beta1995 ' + (target === 'zh-CN' ? '纽约' : '紐約') + ' at https://site.example',
+    )
+  }
+  const large = 'a'.repeat(30000)
+  assert.equal(maskTerms(large, terms, 'zh-CN').masked, large)
+})

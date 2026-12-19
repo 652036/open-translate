@@ -21,7 +21,8 @@
     "test:firefox": "node tests/firefox-smoke.mjs",
     "test:live": "node --import tsx scripts/smoke-live.ts",
     "test:office": "node --test tests/office-roundtrip.mjs",
-    "publish:private": "node scripts/publish-private.mjs"
+    "publish:private": "node scripts/publish-private.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/chi_sim": "1.0.0",

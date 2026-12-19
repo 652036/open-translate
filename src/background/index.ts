@@ -18,6 +18,7 @@ import {
 } from '../shared/messages'
 import { codeOf } from '../shared/errors'
 import { engine, endpoint, originPattern } from '../shared/catalog'
+import { compact, stripMarkers, maskTerms } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
 import { TranslatorQueue } from './queue'
@@ -74,18 +75,27 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
   }
   const profile = s.profiles[provider]
   if (
-    engine(provider).custom &&
+    (engine(provider).custom || engine(provider).optional) &&
     !(await chrome.permissions.contains({ origins: [originPattern(endpoint(provider, profile))] }))
   )
     throw new Error('permission')
   if (start !== generation) throw new Error('changed')
+  // Only the workspace may include a previous segment. Never read extra page text.
+  const previous =
+    sender.url?.startsWith(extension) &&
+    profile?.context &&
+    typeof data.previous === 'string' &&
+    data.previous.length <= 30000
+      ? compact(stripMarkers(maskTerms(data.previous, s.glossary, target).masked)).slice(-480) ||
+        undefined
+      : undefined
   const name = `${sender.tab?.id}::${group}`
   const record = groups.get(name) ?? { controller: new AbortController(), users: 0 }
   groups.set(name, record)
   record.users++
   try {
     return await queue.translate(
-      { provider, profile, key: secret(state, provider), source, target, text, tone: s.tone },
+      { provider, profile, key: secret(state, provider), source, target, text, previous, tone: s.tone },
       hint,
       s,
       record.controller.signal,

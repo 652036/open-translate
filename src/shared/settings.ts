@@ -1,5 +1,5 @@
 import { type Lang, type Source, langCodes } from './languages'
-import { type EngineId, type Profile, engineIds, engine, validEndpoint } from './catalog'
+import { type EngineId, type Profile, engineIds, engine, validEndpoint, supportsPrompt } from './catalog'
 
 export type Rule = {
   domain: string
@@ -154,6 +154,8 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
         url: engine(id).custom && validEndpoint(url) ? url : undefined,
         model: clean(p.model, 128) || undefined,
         region: clean(p.region, 64) || undefined,
+        guide: supportsPrompt(id) ? clean(p.guide, 500) || undefined : undefined,
+        context: supportsPrompt(id) && p.context === true ? true : undefined,
       }
     }
   }

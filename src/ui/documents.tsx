@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import {
   FileUp,
+  Check,
+  Pencil,
   FileText,
   BookOpen,
   Subtitles,
@@ -21,6 +23,7 @@ import {
   RefreshCw,
 } from 'lucide-preact'
 import { confirmProvider, newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
+import { markerList } from '../shared/text'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
 import { type DocumentModel, type Mode, type Row, asText, htmlExport, toBlob } from '../documents/model'
@@ -135,12 +138,14 @@ export function Documents({
   const [page, go] = useState(1)
   const [mode, setMode] = useState<Mode>('dual')
   const [exportAs, selectExport] = useState('original')
+  const [editing, setEditing] = useState<number>()
+  const [draft, setDraft] = useState('')
   const [dragging, drag] = useState(false)
   const [printing, print] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const group = useRef('')
   const parsing = useRef<AbortController>(null)
-  const busy = status !== 'idle'
+  const busy = status !== 'idle' || editing !== undefined
   const rows = model?.rows ?? []
   const indexed = rows.map((r, i) => ({ r, i }))
   const pages = model?.pages ?? Math.ceil(rows.length / 24)
@@ -171,8 +176,23 @@ export function Documents({
     group.current = ''
     setStatus('idle')
   }
+  function saveEdit(i: number) {
+    const text = draft.trim()
+    if (!text) return error('empty')
+    if (markerList(rows[i].source) !== markerList(text)) return error('markers')
+    const next = values.slice()
+    next[i] = text
+    setValues(next)
+    const remaining = { ...errors }
+    delete remaining[i]
+    setErrors(remaining)
+    setEditing(undefined)
+    setDraft('')
+  }
   function reset() {
     stop()
+    setEditing(undefined)
+    setDraft('')
     setFailure('')
     setValues([])
     setErrors({})
@@ -186,7 +206,10 @@ export function Documents({
   }
   useEffect(() => {
     if (model) reset()
-  }, [s.source, s.target, s.provider, s.connectionId])
+  }, [s.source, s.target])
+  useEffect(() => {
+    if (group.current) stop()
+  }, [s.provider, s.connectionId])
   useEffect(() => () => model?.dispose?.(), [model])
   useEffect(
     () => () => {
@@ -285,8 +308,11 @@ export function Documents({
       async function worker() {
         while (next < work.length && group.current === id && !halt) {
           const { r, i } = work[next++]
+          const prior = work[next - 2]
+          const previous =
+            prior && prior.i + 1 === i && r.section === prior.r.section ? prior.r.source : undefined
           try {
-            results[i] = await translate(s, r.source, id)
+            results[i] = await translate(s, r.source, id, { previous })
             delete failed[i]
           } catch (e) {
             failed[i] = explain(e, s.locale)
@@ -547,19 +573,19 @@ export function Documents({
                     {pages > 1 && (
                       <button
                         class="secondary"
-                        disabled={visible.every(({ i }) => values[i])}
+                        disabled={busy || visible.every(({ i }) => values[i])}
                         onClick={() => start(true)}
                       >
                         {t('翻译本页', 'This page')}
                       </button>
                     )}
                     {done === rows.length ? (
-                      <button class="secondary" onClick={reset}>
+                      <button class="secondary" disabled={busy} onClick={reset}>
                         <RotateCcw size={16} />
                         {t('清空译文', 'Clear translations')}
                       </button>
                     ) : (
-                      <button class="primary" onClick={() => start()}>
+                      <button class="primary" disabled={busy} onClick={() => start()}>
                         <Languages size={17} />
                         {done ? t('继续翻译', 'Resume') : t('翻译全文', 'Translate all')}
                       </button>
@@ -583,7 +609,7 @@ export function Documents({
               label={t('导出模式', 'Export mode')}
               value={mode}
               onSelect={(mode) => {
-                if (status !== 'export') setMode(mode)
+                if (status !== 'export' && editing === undefined) setMode(mode)
               }}
               items={[
                 ['dual', t('双语对照', 'Bilingual')],
@@ -593,7 +619,7 @@ export function Documents({
             <div class="actions">
               <button
                 class="icon-button"
-                disabled={page === 1}
+                disabled={page === 1 || editing !== undefined}
                 title={t('上一页', 'Previous')}
                 onClick={() => go(page - 1)}
               >
@@ -605,7 +631,7 @@ export function Documents({
               <button
                 class="icon-button"
                 title={t('下一页', 'Next')}
-                disabled={page === pages}
+                disabled={page === pages || editing !== undefined}
                 onClick={() => go(page + 1)}
               >
                 <ChevronRight size={17} />
@@ -624,16 +650,75 @@ export function Documents({
                     <small>
                       {r.section && !model.image ? t('章节 ', 'Section ') + r.section + '  ·  ' : ''}#
                       {i + 1}
+                      {r.label && (
+                        <span class="timecode" dir="ltr">
+                          {r.label}
+                        </span>
+                      )}
                     </small>
-                    {errors[i] && (
-                      <button class="link" disabled={busy} onClick={() => start(true)}>
-                        <RefreshCw size={14} />
-                        {t('重试本页', 'Retry page')}
-                      </button>
-                    )}
+                    <div class="actions">
+                      {errors[i] && (
+                        <button class="link" disabled={busy} onClick={() => start(true)}>
+                          <RefreshCw size={14} />
+                          {t('重试本页', 'Retry page')}
+                        </button>
+                      )}
+                      {editing !== i && (
+                        <button
+                          class="icon-button"
+                          title={t('校对译文', 'Edit translation')}
+                          disabled={busy}
+                          onClick={() => {
+                            setEditing(i)
+                            setDraft(values[i] || (markerList(r.source) ? r.source : ''))
+                          }}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  {(mode === 'dual' || !values[i]) && <p dir="auto">{display(r, r.source)}</p>}
-                  {values[i] ? (
+                  {(mode === 'dual' || !values[i] || editing === i) && (
+                    <p dir="auto">{display(r, r.source)}</p>
+                  )}
+                  {editing === i ? (
+                    <div class="doc-edit">
+                      <textarea
+                        autoFocus
+                        aria-label={t('校对译文', 'Edit translation')}
+                        class="control"
+                        dir="auto"
+                        value={draft}
+                        rows={Math.min(8, Math.max(2, Math.ceil(draft.length / 45)))}
+                        maxLength={50000}
+                        onInput={(e) => setDraft(e.currentTarget.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setEditing(undefined)
+                          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                            e.preventDefault()
+                            saveEdit(i)
+                          }
+                        }}
+                      />
+                      {markerList(r.source) && (
+                        <small>
+                          {t(
+                            '按原顺序保留所有 ⟦数字⟧ 格式标记。',
+                            'Keep every ⟦number⟧ formatting marker in its original order.',
+                          )}
+                        </small>
+                      )}
+                      <div class="button-group">
+                        <button class="secondary" onClick={() => setEditing(undefined)}>
+                          {t('取消', 'Cancel')}
+                        </button>
+                        <button class="primary" disabled={!draft.trim()} onClick={() => saveEdit(i)}>
+                          <Check size={15} />
+                          {t('保存校对', 'Apply edit')}
+                        </button>
+                      </div>
+                    </div>
+                  ) : values[i] ? (
                     <p dir="auto" lang={s.target} class="translated">
                       {display(r, values[i])}
                     </p>
@@ -697,6 +782,7 @@ export function Documents({
           <h1>{file?.name}</h1>
           {rows.map((r, i) => (
             <section key={i}>
+              {r.label && <small dir="ltr">{r.label}</small>}
               {(mode === 'dual' || !values[i]) && <p dir="auto">{display(r, r.source)}</p>}
               {values[i] && <p dir="auto">{display(r, values[i])}</p>}
             </section>

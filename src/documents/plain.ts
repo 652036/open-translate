@@ -34,14 +34,21 @@ export function plainDocument(text: string, extension: string): DocumentModel {
   function literal(value: string) {
     formatters.push(() => value)
   }
-  function segment(original: string, body: string, prefix = '', sep = newline, kind = 'text') {
+  function segment(
+    original: string,
+    body: string,
+    prefix = '',
+    sep = newline,
+    kind = 'text',
+    label?: string,
+  ) {
     const masked = protect(body)
     if (!hasWords(masked.source)) {
       literal(original)
       return
     }
     const i = rows.length
-    rows.push({ source: masked.source, display: masked.restore })
+    rows.push({ source: masked.source, display: masked.restore, label })
     formatters.push((values, dual) => {
       if (!values[i]) return original
       let dst = masked.restore(values[i]).trim()
@@ -69,7 +76,8 @@ export function plainDocument(text: string, extension: string): DocumentModel {
       }
       literal(parts.slice(0, timestamp + 1).join(newline) + newline)
       const spoken = parts.slice(timestamp + 1)
-      segment(spoken.join(newline), compact(spoken.join(' ')), '', newline, 'subtitle')
+      const label = parts[timestamp].trim().split(/\s+/).slice(0, 3).join(' ').replace('-->', '→')
+      segment(spoken.join(newline), compact(spoken.join(' ')), '', newline, 'subtitle', label)
     }
   } else {
     let fence = '',
@@ -87,7 +95,12 @@ export function plainDocument(text: string, extension: string): DocumentModel {
           continue
         }
         literal(match[1])
-        segment(match[2], match[2].replace(/\\[Nn]/g, ' '), '', '\\N', 'ass')
+        const label = match[1]
+          .split(',')
+          .slice(1, 3)
+          .map((v) => v.trim())
+          .join(' → ')
+        segment(match[2], match[2].replace(/\\[Nn]/g, ' '), '', '\\N', 'ass', label)
       } else if (extension === 'lrc') {
         const match = line.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)(.+)$/)
         if (!match) {
@@ -95,7 +108,7 @@ export function plainDocument(text: string, extension: string): DocumentModel {
           continue
         }
         literal(match[1])
-        segment(match[2], match[2], '', ' / ', 'lrc')
+        segment(match[2], match[2], '', ' / ', 'lrc', match[1])
       } else if (extension === 'md' || extension === 'markdown') {
         if ((index === 0 || frontMatter) && /^---\s*$/.test(line)) {
           frontMatter = !frontMatter

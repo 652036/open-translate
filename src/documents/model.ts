@@ -70,6 +70,7 @@ export function htmlExport(title: string, rows: Row[], translations: string[], m
     .map(({ source, section }, i) => {
       const header =
         section !== undefined && section !== rows[i - 1]?.section ? `<h2>${section}</h2>` : ''
+      const label = rows[i].label ? `<small dir="ltr">${escape(rows[i].label!)}</small>` : ''
       const original =
         mode === 'dual' || !translations[i]
           ? `<p dir="auto">${escape(rows[i].display?.(source) ?? source)}</p>`
@@ -77,7 +78,7 @@ export function htmlExport(title: string, rows: Row[], translations: string[], m
       const target = translations[i]
         ? `<p dir="auto" lang="${lang}">${escape(rows[i].display?.(translations[i]) ?? translations[i])}</p>`
         : ''
-      return header + `<section>${original}${target}</section>`
+      return header + `<section>${label}${original}${target}</section>`
     })
     .join('\n')
   return {

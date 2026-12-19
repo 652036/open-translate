@@ -110,6 +110,10 @@ test('all workspace routes fit narrow, tablet and desktop viewports', async (t) 
         'services',
       ]) {
         await goto(page)
+        if (page === 'text' && width === 360) {
+          const cta = await app.locator('.tool-footer .primary').boundingBox()
+          assert.ok(cta && cta.y + cta.height <= 800, 'Translate button fits on a phone-sized viewport')
+        }
         const actual = await app.evaluate(() => document.documentElement.scrollWidth)
         if (actual > width + 1) overflow.push({ page, locale, width, actual })
         if (width === 360 && locale === 'zh')
@@ -118,4 +122,52 @@ test('all workspace routes fit narrow, tablet and desktop viewports', async (t) 
     }
   }
   assert.deepEqual(overflow, [])
+})
+test('AI instructions are per-service, context is scoped to the workspace, bounded and stripped of URLs', async (t) => {
+  const { app, ctx, goto, rpc, site } = await setup(t)
+  const requests = []
+  await ctx.route('https://api.openai.com/**', async (route) => {
+    const body = route.request().postDataJSON()
+    requests.push(body.messages)
+    const text = body.messages[1].content
+    const output =
+      '测试译文' + requests.length + Array.from(text.matchAll(/⟦\d+⟧/g), (m) => m[0]).join('')
+    await route.fulfill({ json: { choices: [{ message: { content: output } }] } })
+  })
+  await goto('services?engine=openai')
+  await app.locator('#api-key').fill('synthetic')
+  await app.getByLabel('额外翻译要求', { exact: false }).fill('Keep product names')
+  const context = app.getByRole('switch', { name: '参考上一段' })
+  assert.equal(await context.getAttribute('aria-checked'), 'false')
+  await context.click()
+  await app.getByRole('button', { name: '保存并测试' }).click()
+  await eventually(async () => (await rpc('config')).settings.profiles.openai?.context)
+  await app.getByText('Hello, world! → 测试译文1').waitFor()
+  await goto('text')
+  const area = app.getByLabel('原文', { exact: true })
+  await area.fill(
+    'Long '.repeat(114) + 'tail https://example.com/hidden user@example.org\nNext paragraph',
+  )
+  await area.press('Control+Enter')
+  await app.locator('.translation').filter({ hasText: '测试译文3' }).waitFor()
+  const data = JSON.parse(requests[2][1].content)
+  assert.ok(requests.every((messages) => messages[0].content.includes('Keep product names')))
+  assert.equal(data.text, 'Next paragraph')
+  assert.ok(data.previous.length <= 480 && data.previous.endsWith('tail'))
+  assert.ok(
+    !JSON.stringify(requests).includes('example.com/hidden') &&
+      !JSON.stringify(requests).includes('user@example.org'),
+  )
+  const { page, command } = await site(
+    '<article><p>First public web paragraph</p><p>Second web paragraph</p></article>',
+  )
+  await command('start')
+  await eventually(async () => (await page.locator('[data-open-translate=translation]').count()) === 2)
+  assert.deepEqual(
+    requests
+      .slice(3)
+      .map((m) => m[1].content)
+      .sort(),
+    ['First public web paragraph', 'Second web paragraph'],
+  )
 })

@@ -15,11 +15,12 @@ import {
   endpoint,
   originPattern,
   validEndpoint,
+  supportsPrompt,
 } from '../shared/catalog'
 import { newGroup, translate } from '../shared/messages'
 import { explain } from '../shared/errors'
 import { supportsNative } from '../shared/native'
-import { ProviderSelect, useSession } from './common'
+import { ProviderSelect, Toggle, useSession } from './common'
 
 export function Services({ requested }: { requested?: string }) {
   const { s, config, t, save, toast, error } = useSession()
@@ -30,6 +31,8 @@ export function Services({ requested }: { requested?: string }) {
   const [url, setURL] = useState(endpoint(id, profile))
   const [model, setModel] = useState(profile?.model ?? def.model ?? '')
   const [region, setRegion] = useState(profile?.region ?? '')
+  const [guide, setGuide] = useState(profile?.guide ?? '')
+  const [context, setContextual] = useState(!!profile?.context)
   const [token, setToken] = useState('')
   const [failure, setFailure] = useState('')
   const [result, setResult] = useState('')
@@ -41,6 +44,8 @@ export function Services({ requested }: { requested?: string }) {
     setURL(endpoint(id, profile))
     setModel(profile?.model ?? def.model ?? '')
     setRegion(profile?.region ?? '')
+    setGuide(profile?.guide ?? '')
+    setContextual(!!profile?.context)
     setToken('')
     setFailure('')
     setResult('')
@@ -71,6 +76,21 @@ export function Services({ requested }: { requested?: string }) {
         '请填写完整接口路径。仅支持 HTTPS 或本机回环地址。修改地址会清除本服务保存的旧密钥。',
         'Enter a complete HTTPS or loopback endpoint. Changing the URL removes the previously saved key for this service.',
       )
+    if (id === 'qwenMt')
+      return t(
+        '使用千问翻译专用模型。支持自动检测源语言，语言范围以所选模型为准。',
+        'Uses the dedicated Qwen-MT API. Language coverage depends on the selected model.',
+      )
+    if (id === 'doubao')
+      return t(
+        '可填写已开通的模型 ID 或火山方舟推理接入点 ID。',
+        'Enter an enabled model ID or an Ark inference endpoint ID.',
+      )
+    if (id === 'github')
+      return t(
+        '请使用仅授予 Models 读取权限的令牌，无需代码仓库权限。',
+        'Use a token with Models read access only. Repository permissions are unnecessary.',
+      )
     if (id === 'microsoft')
       return t(
         '区域需与 Azure 资源所在区域一致。全局资源可留空。',
@@ -86,7 +106,7 @@ export function Services({ requested }: { requested?: string }) {
     setResult('')
     setBusy(true)
     try {
-      if (def.custom) {
+      if (def.custom || def.optional) {
         if (!validEndpoint(url.trim())) throw new Error('endpoint')
         const granted = await chrome.permissions.request({ origins: [originPattern(url.trim())] })
         if (!granted) throw new Error('permission')
@@ -95,6 +115,8 @@ export function Services({ requested }: { requested?: string }) {
         url: def.custom ? url.trim() : undefined,
         model: model.trim(),
         region: region.trim(),
+        context,
+        guide,
       }
       const saved = await save(
         { provider: id, profiles: { ...s.profiles, [id]: newProfile } },
@@ -133,11 +155,11 @@ export function Services({ requested }: { requested?: string }) {
     },
     {
       title: t('专业翻译', 'Translation APIs'),
-      ids: engineIds.filter((id) => !engine(id).free && !engine(id).model),
+      ids: engineIds.filter((id) => !engine(id).free && (!engine(id).model || id === 'qwenMt')),
     },
     {
       title: t('AI 翻译', 'AI translation'),
-      ids: engineIds.filter((id) => !engine(id).free && engine(id).model),
+      ids: engineIds.filter((id) => !engine(id).free && engine(id).model && id !== 'qwenMt'),
     },
   ]
   return (
@@ -168,6 +190,7 @@ export function Services({ requested }: { requested?: string }) {
           <div>
             <b>{def.name}</b>
             <p>{explanation()}</p>
+            {!native && !def.custom && <small>{new URL(def.url).hostname}</small>}
           </div>
         </div>
         {def.custom && (
@@ -235,7 +258,7 @@ export function Services({ requested }: { requested?: string }) {
             </small>
           </div>
         )}
-        {def.model && (
+        {def.model && id !== 'qwenMt' && (
           <div class="row">
             <div>
               <h3>{t('译文风格', 'Tone')}</h3>
@@ -253,6 +276,44 @@ export function Services({ requested }: { requested?: string }) {
               <option value="literal">{t('直译', 'Literal')}</option>
             </select>
           </div>
+        )}
+        {supportsPrompt(id) && (
+          <>
+            <label class="field">
+              {t('额外翻译要求（可选）', 'Translation instructions (optional)')}
+              <input
+                maxLength={500}
+                value={guide}
+                onInput={(e) => setGuide(e.currentTarget.value)}
+                placeholder={t(
+                  '例如，保留产品名，使用简洁的书面表达',
+                  'For example, preserve product names and use formal language',
+                )}
+              />
+              <small>
+                {t(
+                  '仅存储在本机，每次翻译都会发送给此模型。请勿填入隐私信息。',
+                  'Saved locally. Every request to this model includes these instructions. Avoid private details.',
+                )}
+              </small>
+            </label>
+            <div class="row">
+              <div>
+                <h3>{t('参考上一段', 'Previous paragraph context')}</h3>
+                <small>
+                  {t(
+                    '仅在文本和文件工作台中，附上本次所选范围内的上一段，最多 480 字符。可能增加费用。',
+                    'Include up to 480 characters from the previous selected segment in Text and Files only. This can increase cost.',
+                  )}
+                </small>
+              </div>
+              <Toggle
+                checked={context}
+                label={t('参考上一段', 'Previous paragraph context')}
+                onChange={setContextual}
+              />
+            </div>
+          </>
         )}
         {result && (
           <div class="callout">

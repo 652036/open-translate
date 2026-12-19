@@ -27,7 +27,26 @@ export function publicConfig(state: State): Config {
     configured: engineIds.filter((id) => !!secret(state, id)),
   }
 }
-export async function readState(): Promise<State> {
+let snapshot: Promise<State> | undefined
+// Loading settings once per segment would repeatedly deserialize a potentially large glossary.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (
+    area === 'local' &&
+    ['preferences', 'vault', 'approved', 'connectionId'].some((k) => Object.hasOwn(changes, k))
+  )
+    snapshot = undefined
+})
+export function readState(): Promise<State> {
+  if (!snapshot) {
+    const pending = loadState()
+    snapshot = pending
+    pending.catch(() => {
+      if (snapshot === pending) snapshot = undefined
+    })
+  }
+  return snapshot
+}
+async function loadState(): Promise<State> {
   const { preferences, vault, approved, connectionId } = await chrome.storage.local.get([
     'preferences',
     'vault',
@@ -77,6 +96,7 @@ export async function saveState(
     approved: next.approved || '',
     connectionId: next.connectionId ?? null,
   })
+  snapshot = Promise.resolve(next)
   return next
 }
 let previous = Promise.resolve()

@@ -12,6 +12,10 @@ for (const ext of ['srt', 'vtt']) {
     const src =
       header + 'first\r\n' + a + '\r\n<i>Hello</i>\r\nworld!\r\n\r\n2\r\n' + b + '\r\nSecond line\r\n'
     const doc = plainDocument(src, ext)
+    assert.equal(
+      doc.rows[0].label,
+      ext === 'vtt' ? '00:01.100 → 00:03.500' : '00:00:01,100 → 00:00:03,500',
+    )
     assert.deepEqual(
       doc.rows.map((r) => r.source),
       ['⟦0⟧Hello⟦1⟧ world!', 'Second line'],
