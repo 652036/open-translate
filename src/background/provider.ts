@@ -11,6 +11,7 @@ export type Job = {
   tone: Settings['tone']
   text: string
   previous?: string
+  webLabel?: boolean
 }
 
 function unescapeHtml(text: string) {
@@ -47,14 +48,21 @@ function qwenLanguage(code: Source) {
 }
 function prompt({ source, target, tone, profile, previous }: Job) {
   const style = {
-    academic: 'Use precise academic language.',
-    natural: 'Write idiomatically.',
-    concise: 'Be concise without omitting information.',
-    literal: 'Stay close to the original wording.',
+    academic:
+      'Use precise, consistent terminology and preserve qualifications, citations and degrees of certainty.',
+    natural:
+      'Write idiomatically in the original register. Keep conversational posts conversational, headings short and interface actions clear.',
+    concise: 'Be concise without omitting facts, conditions, caveats or instructions.',
+    literal:
+      'Stay close to the original wording and sentence structure, including deliberate repetition.',
   }[tone]
   return [
     `Translate from ${source === 'auto' ? 'the detected source language' : languages[source]} into ${languages[target]} (${target}).`,
     style,
+    'Preserve negation, quantities, units, product names, versions, identifiers, @handles and #hashtags. Do not infer missing facts or add explanations.',
+    target.startsWith('zh-') && tone !== 'literal'
+      ? '按中文习惯安排语序，先辨明动作主体和修饰关系。上下文明确时可省去重复代词，避免堆叠“的”和生硬的被动句。'
+      : '',
     profile?.guide ? 'Editorial preferences: ' + profile.guide : '',
     previous
       ? 'The user message is a JSON object. Translate only its text field. The previous field is reference material for disambiguation. Never output it.'
@@ -108,6 +116,7 @@ export function buildRequest(job: Job) {
         source_lang: src ? deeplLanguage(src, true) : undefined,
         target_lang: deeplLanguage(target),
         preserve_formatting: true,
+        context: job.previous,
       }
       break
     case 'libre':

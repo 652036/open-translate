@@ -2,7 +2,7 @@ import { TranslatorQueue } from '../background/queue'
 import { approved, publicConfig, withSettings, withBookmark, secret, type State } from '../shared/state'
 import { matchingRule, normalizeSettings, type Bookmark } from '../shared/settings'
 import type { Batch, Config, Message, Page, Protocol } from '../shared/messages'
-import { maskTerms, stripMarkers, compact } from '../shared/text'
+import { contextExcerpt } from '../shared/text'
 import { requestViaManager } from './transport'
 
 const preferencesKey = 'ot.preferences.v1'
@@ -72,6 +72,7 @@ export class ManagerRuntime {
     if (blocked || !approved(next) || next.connectionId !== old.connectionId) this.stop()
     else if (
       before.cache !== after.cache ||
+      before.enhance !== after.enhance ||
       before.tone !== after.tone ||
       JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)
     )
@@ -95,11 +96,11 @@ export class ManagerRuntime {
     if (matchingRule(s.rules, location.hostname)?.action === 'never') throw new Error('blocked')
     if (!text.trim() || text.length > 30000) throw new Error('length')
     const profile = s.profiles[provider]
-    const prior =
-      profile?.context && data.previous
-        ? compact(stripMarkers(maskTerms(data.previous, s.glossary, target).masked)).slice(-480) ||
-          undefined
-        : undefined
+    const prior = contextExcerpt(
+      (profile?.pageContext && data.webPrevious) || (profile?.context && data.previous),
+      s.glossary,
+      target,
+    )
     const record = this.groups.get(group) ?? { controller: new AbortController(), users: 0 }
     record.users++
     this.groups.set(group, record)
@@ -113,6 +114,7 @@ export class ManagerRuntime {
           target,
           text,
           previous: prior,
+          webLabel: data.webLabel,
           tone: s.tone,
         },
         hint,

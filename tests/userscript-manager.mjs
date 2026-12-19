@@ -1,7 +1,7 @@
 /**
  * Optional live smoke test. Supply an unpacked copy of the official Tampermonkey
  * extension. A disposable Chrome for Testing profile installs our built file via
- * the manager's confirmation page. Only the fixed phrase below goes to Google.
+ * the manager's confirmation page. Only fixed synthetic fixtures go to Google.
  */
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -110,6 +110,23 @@ try {
   await output.waitFor({ state: 'detached' })
   assert.equal(await article.locator('body').innerHTML(), before)
   console.log('Second click restored the original DOM')
+  await article.evaluate(() => {
+    document.querySelector('article').innerHTML =
+      '<div data-testid="tweetText">Gemini 3.1 Nova + <div><a href="/DesignWorks"><span>@</span><b>Design</b>Works</a></div> official 3D asset (from their website) + iPad Pro running in mobile Safari + hand tracking</div>'
+  })
+  const original = await article.locator('article').innerHTML()
+  await article.mouse.click(x, y)
+  await output.waitFor({ state: 'visible', timeout: 25000 })
+  const credit = await output.innerText()
+  for (const word of ['Gemini 3.1 Nova', '@DesignWorks', 'iPad Pro', 'Safari'])
+    assert.ok(credit.includes(word), credit)
+  assert.match(credit, /[\u4e00-\u9fff]/)
+  assert.doesNotMatch(credit, /OTX\d|⟦|⟧/)
+  assert.equal(await output.locator('a').getAttribute('href'), url + '/DesignWorks')
+  console.log('Linked demo credits:', credit)
+  await article.mouse.click(x, y)
+  await output.waitFor({ state: 'detached' })
+  assert.equal(await article.locator('article').innerHTML(), original)
   await article.mouse.move(x, y)
   await article.mouse.down()
   await article.mouse.move(28, 590, { steps: 12 })

@@ -16,6 +16,7 @@ import {
   originPattern,
   validEndpoint,
   supportsPrompt,
+  supportsContext,
 } from '../shared/catalog'
 import { newGroup, translate } from '../shared/messages'
 import { explain } from '../shared/errors'
@@ -34,6 +35,7 @@ export function Services({ requested }: { requested?: string }) {
   const [region, setRegion] = useState(profile?.region ?? '')
   const [guide, setGuide] = useState(profile?.guide ?? '')
   const [context, setContextual] = useState(!!profile?.context)
+  const [pageContext, setPageContext] = useState(!!profile?.pageContext)
   const [token, setToken] = useState('')
   const [failure, setFailure] = useState('')
   const [result, setResult] = useState('')
@@ -47,6 +49,7 @@ export function Services({ requested }: { requested?: string }) {
     setRegion(profile?.region ?? '')
     setGuide(profile?.guide ?? '')
     setContextual(!!profile?.context)
+    setPageContext(!!profile?.pageContext)
     setToken('')
     setFailure('')
     setResult('')
@@ -118,6 +121,7 @@ export function Services({ requested }: { requested?: string }) {
         model: model.trim(),
         region: region.trim(),
         context,
+        pageContext,
         guide,
       }
       const saved = await save(
@@ -325,25 +329,27 @@ export function Services({ requested }: { requested?: string }) {
           </div>
         )}
         {supportsPrompt(id) && (
+          <label class="field">
+            {t('额外翻译要求（可选）', 'Translation instructions (optional)')}
+            <input
+              maxLength={500}
+              value={guide}
+              onInput={(e) => setGuide(e.currentTarget.value)}
+              placeholder={t(
+                '例如，保留产品名，使用简洁的书面表达',
+                'For example, preserve product names and use formal language',
+              )}
+            />
+            <small>
+              {t(
+                '仅存储在本机，每次翻译都会发送给此模型。请勿填入隐私信息。',
+                'Saved locally. Every request to this model includes these instructions. Avoid private details.',
+              )}
+            </small>
+          </label>
+        )}
+        {supportsContext(id) && (
           <>
-            <label class="field">
-              {t('额外翻译要求（可选）', 'Translation instructions (optional)')}
-              <input
-                maxLength={500}
-                value={guide}
-                onInput={(e) => setGuide(e.currentTarget.value)}
-                placeholder={t(
-                  '例如，保留产品名，使用简洁的书面表达',
-                  'For example, preserve product names and use formal language',
-                )}
-              />
-              <small>
-                {t(
-                  '仅存储在本机，每次翻译都会发送给此模型。请勿填入隐私信息。',
-                  'Saved locally. Every request to this model includes these instructions. Avoid private details.',
-                )}
-              </small>
-            </label>
             <div class="row">
               <div>
                 <h3>{t('参考上一段', 'Previous paragraph context')}</h3>
@@ -358,6 +364,22 @@ export function Services({ requested }: { requested?: string }) {
                 checked={context}
                 label={t('参考上一段', 'Previous paragraph context')}
                 onChange={setContextual}
+              />
+            </div>
+            <div class="row">
+              <div>
+                <h3>{t('网页上下文', 'Web page context')}</h3>
+                <small>
+                  {t(
+                    '翻译网页正文时，附上同一节中紧邻且已提交翻译的上一段原文或标题，最多 480 字符。会额外发送文本，可能增加费用。',
+                    'Include up to 480 extra characters from the preceding paragraph or heading already submitted in this section. This can increase cost.',
+                  )}
+                </small>
+              </div>
+              <Toggle
+                checked={pageContext}
+                label={t('网页上下文', 'Web page context')}
+                onChange={setPageContext}
               />
             </div>
           </>

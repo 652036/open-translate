@@ -544,3 +544,90 @@ test('Accessibility of the dock and main panel in both languages and color schem
   }
   assert.deepEqual(failures, [])
 })
+test('Social posts translate once across nested divs, preserve linked handles and update dynamically', async (t) => {
+  const html = `<html lang="en"><body><article>
+    <div data-testid="tweetText"><span>Gemini 3.1 Nova +
+    </span><div style="display:inline"><div style="display:contents"><a href="/DesignWorks"><span>@</span><b>Design</b><span id="last">Works</span><span style="display:none">Private account note</span></a></div></div>
+    <span>official 3D asset (from their website) + iPad Pro running in mobile Safari + hand tracking</span></div>
+    <div data-testid="UserDescription">@Studio + #ArtWork</div>
+  </article></body></html>`
+  const { page, ball, output, requests } = await fixture(t, { html })
+  const before = await page.locator('article').innerHTML()
+  await page.evaluate(() => {
+    window.fixture.answer = () =>
+      'OTX0Q + 来自 @OTX1Q 官方网站的 3D 资源 + 在 OTX2Q 上的 Safari 中运行 + 手部追踪'
+  })
+  await ball.click()
+  await output.first().waitFor()
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ["OTX0Q + 3D asset from @OTX1Q's official website + running in Safari on OTX2Q + hand tracking"],
+  )
+  assert.equal(await output.count(), 1)
+  assert.equal(
+    await output.innerText(),
+    'Gemini 3.1 Nova + 来自 @DesignWorks 官方网站的 3D 资源 + 在 iPad Pro 上的 Safari 中运行 + 手部追踪',
+  )
+  assert.equal(await output.locator('a').getAttribute('href'), 'https://fieldnotes.example/DesignWorks')
+  assert.equal(await output.locator('a').getAttribute('rel'), 'noopener noreferrer')
+  await page.locator('#last').evaluate((el) => {
+    el.textContent = 'Lab'
+  })
+  await output.getByText('@DesignLab', { exact: true }).waitFor()
+  assert.equal(await output.count(), 1)
+  assert.ok((await requests()).every((r) => !r.text.includes('Private')))
+  await ball.click()
+  await output.first().waitFor({ state: 'detached' })
+  assert.equal(await page.locator('article').innerHTML(), before.replace('>Works<', '>Lab<'))
+})
+
+test('Enhancements switch retranslates active Google pages, persists and avoids local lookups over the network', async (t) => {
+  const f = await fixture(t, {
+    html: '<html lang="en"><article><p role="button">Go Back</p></article></html>',
+  })
+  const { ball, output, popup, requests, screen, reload } = f
+  await ball.click()
+  await output.filter({ hasText: '返回' }).waitFor()
+  assert.deepEqual(await requests(), [])
+  await ball.click({ button: 'right' })
+  await screen('quick')
+  const toggle = popup.getByRole('switch', { name: '增强翻译' })
+  assert.equal(await toggle.getAttribute('aria-checked'), 'true')
+  await toggle.click()
+  await output.filter({ hasText: '译文 Go Back' }).waitFor()
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['Go Back'],
+  )
+  await reload()
+  await ball.click({ button: 'right' })
+  await screen('quick')
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await checkFit(f)
+})
+test('Page context in the manager stays out of other sections and excludes hidden source', async (t) => {
+  const url = 'https://api.openai.com/v1/chat/completions'
+  const values = {
+    'ot.preferences.v1': JSON.stringify({
+      settings: { provider: 'openai', profiles: { openai: { pageContext: true } } },
+      approved: JSON.stringify(['openai', url]),
+      vault: { openai: { url, key: 'test-only' } },
+    }),
+  }
+  const html =
+    '<html lang="en"><article><section><p>The river bank.<span hidden>passcode</span></p><p>Water washed over it.</p></section><section><p>Time for a walk.</p></section></article>'
+  const { page, output, ball, requests } = await fixture(t, { values, html })
+  await page.evaluate(() => {
+    window.fixture.response = JSON.stringify({ choices: [{ message: { content: '测试译文' } }] })
+  })
+  await ball.click()
+  await output.nth(2).waitFor()
+  const sent = (await requests()).map((req) => JSON.parse(req.data).messages[1].content)
+  assert.ok(sent.includes('The river bank.'))
+  assert.ok(sent.includes('Time for a walk.'))
+  assert.deepEqual(JSON.parse(sent.find((text) => text.startsWith('{'))), {
+    previous: 'The river bank.',
+    text: 'Water washed over it.',
+  })
+  assert.doesNotMatch(JSON.stringify(sent), /passcode/)
+})

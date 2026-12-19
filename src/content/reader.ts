@@ -2,6 +2,7 @@ import { type Rule, type Settings } from '../shared/settings'
 import { codeOf } from '../shared/errors'
 import { cancel, newGroup, translate } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
+import { hasWords, maskTerms } from '../shared/text'
 import {
   blockAt,
   composedClosest,
@@ -12,6 +13,7 @@ import {
   segments,
   validSelector,
   snapshot,
+  isWebLabel,
   type Segment,
 } from './segments'
 import { renderSegment, type Rendered } from './render'
@@ -150,6 +152,36 @@ export class Reader {
       })
     }
   }
+  private previousParagraph(item: Segment) {
+    if (!this.running || !this.s.profiles[this.s.provider]?.pageContext) return
+    const { parent } = item
+    if (
+      !parent.matches('p') ||
+      !parent.closest('article,main,section,[role=article]') ||
+      parent.closest('form,nav,aside,[role=feed],[data-testid=tweetText]')
+    )
+      return
+    const previous = parent.previousElementSibling
+    if (
+      !(previous instanceof HTMLElement) ||
+      !previous.matches('p,h1,h2,h3,h4,h5,h6') ||
+      this.changes.has(previous)
+    )
+      return
+    const list = this.tasks.get(previous)
+    if (list?.length !== 1) return
+    const task = list[0]
+    if (
+      task.removed ||
+      (task.state !== 'working' && task.state !== 'done') ||
+      task.item.hint !== item.hint
+    )
+      return
+    // Re-validate the actual source, never read adjacent textContent. A page
+    // can change a previously eligible element to hidden or editable at any time.
+    const check = snapshot(task.item, this.s, this.rule)
+    if (check && check.text === task.item.text) return check.text
+  }
   private async execute(task: Task) {
     const item = snapshot(task.item, this.s, this.rule)
     if (!item || this.changes.has(item.parent)) {
@@ -159,7 +191,11 @@ export class Reader {
     task.item = item
     task.state = 'working'
     try {
-      const translated = await translate(this.s, item.text, this.group, { hint: item.hint })
+      const translated = await translate(this.s, item.text, this.group, {
+        hint: item.hint,
+        webPrevious: this.previousParagraph(item),
+        webLabel: this.s.enhance && this.s.provider === 'google' && isWebLabel(item),
+      })
       if (
         task.removed ||
         !item.parent.isConnected ||
@@ -167,6 +203,16 @@ export class Reader {
       )
         return
       if (this.changes.has(item.parent)) return
+      if (
+        this.s.enhance &&
+        translated === item.text &&
+        !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)
+      ) {
+        // Handles and model-only posts have no translation to add.
+        task.state = 'done'
+        this.feedback()
+        return
+      }
       task.result = translated
       this.mutate(() => {
         task.rendered = renderSegment(item, translated, this.s)
@@ -221,7 +267,7 @@ export class Reader {
     })
   }
   paragraph(el: Element) {
-    const parent = blockAt(el)
+    const parent = blockAt(el, '', this.s.enhance)
     if (!parent || composedClosest(parent, own) || this.tasks.has(parent)) return
     if (this.rule?.exclude && !validSelector(this.rule.exclude)) return
     this.observe()
@@ -247,7 +293,7 @@ export class Reader {
             ? record.target
             : record.target.parentElement
       if (!el || composedClosest(el, own)) continue
-      const parent = blockAt(el, this.include)
+      const parent = blockAt(el, this.include, this.s.enhance)
       if (parent && (this.running || this.tasks.has(parent))) this.changes.add(parent)
       if (
         record.type === 'childList' &&

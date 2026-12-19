@@ -58,7 +58,7 @@ function installManager({ values, translations }) {
     const url = new URL(options.url)
     const text = url.searchParams.get('q')
     const target = url.searchParams.get('tl')
-    const answer = translations[text] || '译文 ' + text
+    const answer = m.answer?.(text) ?? translations[text] ?? '译文 ' + text
     requests.push({
       url: url.href,
       text,
@@ -66,6 +66,7 @@ function installManager({ values, translations }) {
       anonymous: options.anonymous,
       redirect: options.redirect,
       method: options.method,
+      data: options.data,
       headers: options.headers,
     })
     const status = m.fail || 200

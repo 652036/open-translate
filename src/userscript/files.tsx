@@ -35,7 +35,7 @@ export function Files() {
     token.current = ''
     working(false)
     setValues([])
-  }, [s.source, s.target, s.connectionId])
+  }, [s.source, s.target, s.connectionId, s.enhance, s.tone])
   async function load(file?: File) {
     if (!file) return
     try {

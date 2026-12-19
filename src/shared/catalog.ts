@@ -209,9 +209,13 @@ export type Profile = {
   region?: string
   guide?: string
   context?: boolean
+  pageContext?: boolean
 }
 export function supportsPrompt(id: EngineId) {
   return ['chat', 'claude', 'gemini'].includes(engine(id).kind)
+}
+export function supportsContext(id: EngineId) {
+  return supportsPrompt(id) || engine(id).kind === 'deepl'
 }
 export function endpoint(id: EngineId, profile?: Profile) {
   const e = engine(id)

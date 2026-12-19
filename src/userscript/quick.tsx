@@ -21,6 +21,7 @@ import {
   ScanText,
   SlidersHorizontal,
   RefreshCw,
+  WandSparkles,
 } from 'lucide-preact'
 import { engine } from '../shared/catalog'
 import { matchingRule, type Rule } from '../shared/settings'
@@ -48,6 +49,7 @@ export function Quick({
   const disabled = rule?.action === 'never'
   const autoLabel = t('总是翻译此网站', 'Always translate this site')
   const captionLabel = t('双语字幕', 'Bilingual captions')
+  const enhanceLabel = t('增强翻译', 'Translation enhancements')
   async function changeRule(change: Partial<Rule>) {
     if (!page.host) return
     const next: Rule = { action: 'manual', ...rule, domain: page.host, ...change }
@@ -175,6 +177,15 @@ export function Quick({
           >
             <SlidersHorizontal size={15} />
           </button>
+        </div>
+        <div class="pref">
+          <WandSparkles size={16} />
+          <span>{enhanceLabel}</span>
+          <Toggle
+            checked={s.enhance}
+            label={enhanceLabel}
+            onChange={(enhance) => save({ enhance }).catch(error)}
+          />
         </div>
         <div class="pref">
           <Globe2 size={16} />

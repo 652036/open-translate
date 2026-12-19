@@ -18,7 +18,7 @@ import {
 } from '../shared/messages'
 import { codeOf } from '../shared/errors'
 import { engine, endpoint, originPattern } from '../shared/catalog'
-import { compact, stripMarkers, maskTerms } from '../shared/text'
+import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
 import { TranslatorQueue } from './queue'
@@ -80,22 +80,29 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
   )
     throw new Error('permission')
   if (start !== generation) throw new Error('changed')
-  // Only the workspace may include a previous segment. Never read extra page text.
-  const previous =
-    sender.url?.startsWith(extension) &&
-    profile?.context &&
-    typeof data.previous === 'string' &&
-    data.previous.length <= 30000
-      ? compact(stripMarkers(maskTerms(data.previous, s.glossary, target).masked)).slice(-480) ||
-        undefined
-      : undefined
+  // Scope consent at the transport boundary. Enabling the workspace option
+  // never authorises a content script to attach neighbouring text.
+  const prior = sender.url?.startsWith(extension)
+    ? profile?.context && data.previous
+    : sender.url && profile?.pageContext && data.webPrevious
+  const previous = contextExcerpt(prior, s.glossary, target)
   const name = `${sender.tab?.id}::${group}`
   const record = groups.get(name) ?? { controller: new AbortController(), users: 0 }
   groups.set(name, record)
   record.users++
   try {
     return await queue.translate(
-      { provider, profile, key: secret(state, provider), source, target, text, previous, tone: s.tone },
+      {
+        provider,
+        profile,
+        key: secret(state, provider),
+        source,
+        target,
+        text,
+        previous,
+        tone: s.tone,
+        webLabel: data.webLabel,
+      },
       hint,
       s,
       record.controller.signal,
@@ -121,7 +128,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         const r = sender.url ? matchingRule(s.rules, new URL(sender.url).hostname) : undefined
         s.rules = r ? [r] : []
         if (s.provider !== 'native') s.glossary = []
-        s.profiles = {}
+        s.profiles = s.profiles[s.provider]?.pageContext ? { [s.provider]: { pageContext: true } } : {}
         config.configured = []
       }
       return config
@@ -160,7 +167,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         } else if (
           type === 'save' &&
           (change.secret !== undefined ||
-            ['provider', 'profiles', 'glossary', 'tone', 'cache'].some((k) =>
+            ['provider', 'profiles', 'glossary', 'tone', 'cache', 'enhance'].some((k) =>
               Object.hasOwn(change.patch, k),
             ))
         )

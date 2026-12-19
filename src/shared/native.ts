@@ -38,7 +38,14 @@ export async function localTranslate(
   }
   try {
     const translator = await active.get(key)!
-    return await translateText(text, (input) => translator.translate(input), s.glossary, target, 3200)
+    return await translateText(
+      text,
+      (input) => translator.translate(input),
+      s.glossary,
+      target,
+      3200,
+      s.enhance ? { source } : undefined,
+    )
   } catch (e) {
     throw new Error(e instanceof Error && e.message === 'download' ? 'download' : 'native')
   }

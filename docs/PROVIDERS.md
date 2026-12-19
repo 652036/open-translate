@@ -55,7 +55,14 @@
 | [Groq](https://console.groq.com/docs/openai)                                                  | `api.groq.com`                      | `llama-3.3-70b-versatile`                             |
 | [OpenRouter](https://openrouter.ai/docs/api/reference/overview)                               | `openrouter.ai`                     | `openai/gpt-4.1-mini`                                 |
 
-「参考上一段」默认关闭。启用后仅在文本与文件工作台、同一批选择的相邻段落内附带前文，文件中也限制在同一章节或页面。系统会去掉匹配到的网址、邮箱和占位标记，保留最多 480 个字符。正文翻译与上下文分别传入模型。上下文会增加消耗，请先小范围检查结果。
+## 可选上下文
+
+支持提示词的模型和 [DeepL](https://developers.deepl.com/docs/learning-how-tos/examples-and-guides/how-to-use-context-parameter) 都有两个独立的选项，默认关闭。
+
+- **参考上一段**只在文本与文件工作台使用同一批选择的相邻段落，文件中限制在同一章节或页面。
+- **网页上下文**只在网页正文段落中参考同一节里紧邻且已提交翻译的上一段或标题。不会跨过其他元素去找更早的段落。划词、输入、字幕和 Google 网页接口不附带前文。
+
+前文会去掉识别出的网址、邮箱、账号、话题、术语和格式标记，最多保留末尾 480 个字符。模型收到分开的 `previous` 和 `text` 字段，DeepL 使用 `context` 参数。前文会额外发送给选定服务，按令牌计费的模型可能增加费用。
 
 ## 故障处理
 

@@ -97,7 +97,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     const s = next.settings
     active = next
     const changed = (
-      ['provider', 'source', 'target', 'tone', 'connectionId'] as (keyof Settings)[]
+      ['provider', 'source', 'target', 'tone', 'connectionId', 'enhance'] as (keyof Settings)[]
     ).some((key) => before.settings[key] !== s[key])
     const rescan =
       before.rule?.include !== next.rule?.include ||

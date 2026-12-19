@@ -171,3 +171,46 @@ test('AI instructions are per-service, context is scoped to the workspace, bound
     ['First public web paragraph', 'Second web paragraph'],
   )
 })
+test('Web context only includes an eligible adjacent source, is scoped separately and excluded after revocation', async (t) => {
+  const { app, ctx, goto, rpc, site, save } = await setup(t)
+  const sent = []
+  await ctx.route('https://api.openai.com/**', async (route) => {
+    const body = route.request().postDataJSON()
+    const content = body.messages[1].content
+    const data = content.startsWith('{') ? JSON.parse(content) : { text: content }
+    sent.push(data)
+    const markers = Array.from(data.text.matchAll(/⟦\d+⟧/g), (m) => m[0]).join('')
+    await route.fulfill({
+      json: { choices: [{ message: { content: '译文' + sent.length + markers } }] },
+    })
+  })
+  await goto('services?engine=openai')
+  await app.locator('#api-key').fill('test-only')
+  const toggle = app.getByRole('switch', { name: '网页上下文', exact: true })
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await toggle.click()
+  await app.getByRole('button', { name: '保存并测试' }).click()
+  await eventually(async () => (await rpc('config')).settings.profiles.openai?.pageContext)
+  assert.equal((await rpc('config')).settings.profiles.openai?.context, undefined)
+  await app.getByText('Hello, world! → 译文1').waitFor()
+  const { page, command } = await site(`<html lang="en"><article>
+    <section><h2>The harbour</h2><p>Docks near <a href="/private">the city</a>. @PrivateName <code>privateCode</code> <span style="display:none">secretHidden</span></p><p>It opens at nine.</p>
+    <p hidden>not visible</p><p>First after hidden.</p></section>
+    <section><p>Another section.</p><p lang="fr">Un autre sujet.</p></section>
+  </article></html>`)
+  await command('start')
+  await eventually(async () => (await page.locator('[data-open-translate=translation]').count()) === 6)
+  assert.equal(sent.find((s) => s.text.startsWith('Docks')).previous, 'The harbour')
+  const context = sent.find((s) => s.text === 'It opens at nine.').previous
+  assert.match(context, /Docks near the city/)
+  for (const phrase of ['First after hidden.', 'Another section.', 'Un autre sujet.']) {
+    assert.equal(sent.find((s) => s.text === phrase).previous, undefined)
+  }
+  assert.doesNotMatch(JSON.stringify(sent), /secretHidden|PrivateName|privateCode|not visible|\/private/)
+  await command('stop')
+  await save({ profiles: { openai: {} } })
+  sent.length = 0
+  await command('start')
+  await eventually(async () => (await page.locator('[data-open-translate=translation]').count()) === 6)
+  assert.ok(sent.length >= 6 && sent.every((s) => !s.previous))
+})

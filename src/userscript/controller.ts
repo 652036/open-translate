@@ -120,7 +120,11 @@ export class Controller {
         !next.running &&
         config.approved &&
         !next.blocked &&
-        (patch.source || patch.target || patch.tone || patch.rules)
+        (patch.source ||
+          patch.target ||
+          patch.tone ||
+          patch.rules ||
+          (patch.enhance !== undefined && config.settings.provider === 'google'))
       ) {
         await this.action(previous.scope === 'full' ? 'full' : 'start')
       }

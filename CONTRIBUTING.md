@@ -13,24 +13,25 @@ npm run verify
 
 在 Linux CI 镜像里如缺少浏览器运行库，可使用 `npx playwright install --with-deps chromium firefox`。Chromium 自动化使用单独的 Chrome for Testing 配置。Firefox 通过 WebDriver BiDi 临时加载扩展，测试完退出并移除临时配置。扩展验收可通过 `CHROMIUM_PATH`、`FIREFOX_PATH` 指定对应的测试浏览器。油猴版的 Firefox 离线测试使用 Playwright 配套的 Firefox。
 
-| 命令                        | 验证内容                                                                     |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| `npm run check`             | TypeScript 严格检查，包含未使用变量和参数                                    |
-| `npm run format:check`      | 检查 Prettier 排版，`npm run format` 可修正                                  |
-| `npm test`                  | 分段、占位标记、术语、语言、文档、请求协议、并发、缓存、取消、私有仓库保护   |
-| `npm run verify`            | 类型检查、单元测试、三个构建产物、扩展与油猴脚本的浏览器测试                 |
-| `npm run build:userscript`  | 单独生成可安装的 `userscript/open-translate.user.js`                         |
-| `npm run check:userscript`  | 重新构建到内存并逐字节比对仓库中的安装脚本                                   |
-| `npm run test:userscript`   | 离线验证脚本安装文件、悬浮球、快捷键、触摸、服务、文件、隐私和可访问性       |
-| `npm run test:tampermonkey` | 可选。通过真实管理器安装脚本，用固定测试短句联网翻译并还原                   |
-| `npm run verify:all`        | 运行格式检查、常规验证、Firefox、可访问性、独立 Office 读回并打包            |
-| `npm run export:source`     | 在主分支干净并已打包时生成源码 ZIP、Git bundle 与六个交付文件的校验值        |
-| `npm run test:firefox`      | 扩展临时安装和工作台冒烟检查、模拟管理器下的 Firefox 油猴脚本检查            |
-| `npm run test:a11y`         | 两种语言、两种主题下，八个工作台栏目及弹窗的 axe-core 检查                   |
-| `npm run test:office`       | 生成真实 Office 文件，经过扩展导出后，用独立库重新检查样式、文字、数值和公式 |
-| `npm run screenshots`       | 用保存在 `tests/fixtures` 的示例句子和译文，在隔离浏览器中重现说明文档截图   |
-| `npm run package`           | 构建正式包，回读 ZIP 内容、清单和依赖，输出 SHA-256 文件                     |
-| `npm run test:live`         | 可选联网检查，仅将固定英文测试句发送到 Google 网页接口和 MyMemory            |
+| 命令                             | 验证内容                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| `npm run check`                  | TypeScript 严格检查，包含未使用变量和参数                                             |
+| `npm run format:check`           | 检查 Prettier 排版，`npm run format` 可修正                                           |
+| `npm test`                       | 分段、占位标记、术语、语言、文档、请求协议、并发、缓存、取消、私有仓库保护            |
+| `npm run verify`                 | 类型检查、单元测试、三个构建产物、扩展与油猴脚本的浏览器测试                          |
+| `npm run build:userscript`       | 单独生成可安装的 `userscript/open-translate.user.js`                                  |
+| `npm run check:userscript`       | 重新构建到内存并逐字节比对仓库中的安装脚本                                            |
+| `npm run test:userscript`        | 离线验证脚本安装文件、悬浮球、快捷键、触摸、服务、文件、隐私和可访问性                |
+| `npm run test:tampermonkey`      | 可选。通过真实管理器安装脚本，用固定测试短句联网翻译并还原                            |
+| `npm run verify:all`             | 运行格式检查、常规验证、Firefox、可访问性、独立 Office 读回并打包                     |
+| `npm run export:source`          | 在主分支干净并已打包时生成源码 ZIP、Git bundle 与六个交付文件的校验值                 |
+| `npm run test:firefox`           | 扩展临时安装和工作台冒烟检查、模拟管理器下的 Firefox 油猴脚本检查                     |
+| `npm run test:a11y`              | 两种语言、两种主题下，八个工作台栏目及弹窗的 axe-core 检查                            |
+| `npm run test:office`            | 生成真实 Office 文件，经过扩展导出后，用独立库重新检查样式、文字、数值和公式          |
+| `npm run screenshots`            | 用保存在 `tests/fixtures` 的示例句子和译文，在隔离浏览器中重现说明文档截图            |
+| `npm run package`                | 构建正式包，回读 ZIP 内容、清单和依赖，输出 SHA-256 文件                              |
+| `npm run test:live`              | 可选联网检查，仅将固定英文测试句发送到 Google 网页接口和 MyMemory                     |
+| `npm run test:quality -- --live` | 可选。仅将仓库内的 16 条自拟样本用于 Google 的开关对照，见[评测说明](docs/QUALITY.md) |
 
 `test:office` 需要能执行 `python3` 且已安装 `python-docx`、`python-pptx`、`openpyxl`。建议使用单独的 Python 虚拟环境。其他测试无需 Python。独立运行浏览器测试前先执行 `npm run build`。`EXTENSION_PATH` 可改为已解压的对应安装包目录。
 
@@ -44,7 +45,7 @@ npm run verify
 
 `tests/userscript-harness.mjs` 在受控的测试页面模拟管理器存储、菜单和网络传输，并开放自己的测试组件供 Playwright 操作。它不读取个人浏览器配置。默认回归不需要真实 API 密钥，也不发送测试网页内容到网络。
 
-可选的联网验收使用独立的临时 Chrome for Testing 配置。准备一份从官方渠道获得并解压的 Chrome 版 Tampermonkey，将下方路径改为包含其 `manifest.json` 的目录。测试通过扩展详情页允许用户脚本，使用管理器的安装界面加载本地 `.user.js`，在严格 CSP 测试页向 Google 网页接口翻译固定短句 `Hello world`，检查再次单击还原、拖动记忆、`Alt+A` 和模拟触摸操作。测试完成后关闭临时配置。第三方管理器不随本仓库分发。
+可选的联网验收使用独立的临时 Chrome for Testing 配置。准备一份从官方渠道获得并解压的 Chrome 版 Tampermonkey，将下方路径改为包含其 `manifest.json` 的目录。测试通过扩展详情页允许用户脚本，使用管理器的安装界面加载本地 `.user.js`，在严格 CSP 测试页向 Google 网页接口翻译固定短句 `Hello world` 和自拟的产品演示帖，检查账号链接、型号、再次单击还原、拖动记忆、`Alt+A` 和模拟触摸操作。测试完成后关闭临时配置。第三方管理器不随本仓库分发。
 
 ```sh
 TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey
@@ -82,7 +83,7 @@ TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey
 
 ## 从 Git 备份恢复
 
-使用 `git clone open-translate-0.2.0.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
+使用 `git clone open-translate-0.3.0.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
 
 如需在自己登录的 GitHub 账号创建私有远端，可在干净的 `main` 分支手动运行下方命令。此操作会使用本机 GitHub CLI 的权限，可能创建私人仓库并推送当前提交。它不会在构建、安装或测试时自动执行。
 

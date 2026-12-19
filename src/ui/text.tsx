@@ -48,7 +48,7 @@ export function TextPage() {
     return () => {
       if (token.current) cancel(token.current)
     }
-  }, [s.source, s.target, s.provider, s.connectionId])
+  }, [s.source, s.target, s.provider, s.connectionId, s.enhance, s.tone])
   useEffect(() => {
     let cancelled = false
     if (!input.trim()) {

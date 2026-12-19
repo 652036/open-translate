@@ -101,6 +101,14 @@ export function SettingsPage() {
       ),
     ],
     [
+      'enhance',
+      t('增强翻译', 'Translation enhancements'),
+      t(
+        '保留 @账号、#话题和版本号。译成中文时识别常见型号，优化中英文间距。Google 英译简中还会处理常用网页短语。',
+        'Keep handles, hashtags and versions. Chinese translations also preserve common model names and adjust spacing. Google can translate common English web labels locally into Simplified Chinese.',
+      ),
+    ],
+    [
       'skipTarget',
       t('跳过目标语言', 'Skip target language'),
       t(

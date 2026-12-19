@@ -1,5 +1,6 @@
 import type { Rule, Settings } from '../shared/settings'
-import { compact, hasWords, marker } from '../shared/text'
+import { compact, hasWords, marker, stripMarkers } from '../shared/text'
+import { isIdentity } from '../shared/quality'
 import { isTargetText } from '../shared/languages'
 
 export const own = '[data-open-translate]'
@@ -48,8 +49,11 @@ const forbidden = [
   '.vjs-text-track-display',
   '[data-ot-captions]',
 ].join(',')
-const structural =
-  'p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,div,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article],[data-testid=tweetText]'
+const postText = '[data-testid=tweetText],[data-testid=UserDescription]'
+const blocksInsidePost =
+  'p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article],' +
+  postText
+const structural = 'div,' + blocksInsidePost
 const chromeParts =
   'nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label'
 const layouts: Record<string, string> = {
@@ -111,6 +115,15 @@ export type Segment = {
   marks: Mark[]
 }
 
+const labels =
+  'a,button,label,summary,nav,h1,h2,h3,h4,h5,h6,[role=button],[role=link],[role=menuitem],[role=tab]'
+export function isWebLabel(item: Segment) {
+  if (item.text.length > 128) return false
+  if (item.parent.closest(labels)) return true
+  const meaningful = item.nodes.filter((node) => node instanceof Element || node.textContent?.trim())
+  return meaningful.length === 1 && meaningful[0] instanceof Element && meaningful[0].matches(labels)
+}
+
 function blockSelector(include: string) {
   return include ? structural + ',' + include : structural
 }
@@ -129,20 +142,50 @@ function hidden(element: HTMLElement) {
   )
 }
 
-function serialize(nodes: Node[], skip: string, checkStyle = false) {
+// A short post can contain several presentation-only divs around a single
+// mention. Treat those as inline, but never join replies or article blocks.
+function postParagraph(element: Element) {
+  const post = element.closest<HTMLElement>(postText)
+  return post && !post.querySelector(blocksInsidePost) ? post : undefined
+}
+
+function serialize(nodes: Node[], skip: string, enhance: boolean, post: boolean, checkStyle = false) {
   const marks: Mark[] = []
   function token(mark: Mark) {
     return `⟦${marks.push(mark) - 1}⟧`
   }
   function read(node: Node): string {
-    if (node.nodeType === Node.TEXT_NODE)
-      return (node.textContent ?? '').replace(marker, (value) => token({ type: 'text', value }))
+    if (node.nodeType === Node.TEXT_NODE) {
+      const value = (node.textContent ?? '').replace(marker, (value) => token({ type: 'text', value }))
+      return post
+        ? value.replace(/\n[ \t]*\n/g, () => token({ type: 'br' }) + token({ type: 'br' }))
+        : value
+    }
     if (!(node instanceof HTMLElement) || node.matches(own) || (checkStyle && hidden(node))) return ''
     if (node.tagName === 'BR') return token({ type: 'br' })
     if (node.matches('code,kbd,samp,var')) return token({ type: 'code', value: node.textContent ?? '' })
     if (node.matches(skip)) return ''
+    if (
+      post &&
+      node instanceof HTMLImageElement &&
+      node.alt.length <= 24 &&
+      /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(node.alt) &&
+      !/\p{L}/u.test(node.alt)
+    ) {
+      return token({ type: 'text', value: node.alt })
+    }
     if (node instanceof HTMLAnchorElement && /^https?:$/.test(node.protocol)) {
-      return token({ type: 'open', tag: 'a', href: node.href }) + inner(node) + token({ type: 'close' })
+      const open = token({ type: 'open', tag: 'a', href: node.href })
+      const start = marks.length
+      let label = inner(node)
+      if (enhance) {
+        const id = stripMarkers(label).trim()
+        if (isIdentity(id) && marks.slice(start).every((m) => m.type === 'open' || m.type === 'close')) {
+          marks.length = start
+          label = id
+        }
+      }
+      return open + label + token({ type: 'close' })
     }
     if (node.matches('em,i,strong,b')) {
       return (
@@ -151,7 +194,8 @@ function serialize(nodes: Node[], skip: string, checkStyle = false) {
         token({ type: 'close' })
       )
     }
-    return inner(node)
+    const label = inner(node)
+    return post && node.tagName === 'DIV' ? ' ' + label + ' ' : label
   }
   function inner(node: Node): string {
     return Array.from(node.childNodes, read).join('')
@@ -184,7 +228,11 @@ export function richText(host: HTMLElement, translated: string, marks: Mark[]) {
   }
   container.append(translated.slice(cursor))
 }
-export function blockAt(element: Element | null, include = ''): HTMLElement | null {
+export function blockAt(element: Element | null, include = '', enhance = true): HTMLElement | null {
+  if (enhance && element) {
+    const post = postParagraph(element)
+    if (post) return post
+  }
   return element?.closest<HTMLElement>(blockSelector(include)) ?? null
 }
 export function segments(
@@ -198,6 +246,8 @@ export function segments(
   if (composedClosest(parent, skip) || !parent.isConnected || parent.isContentEditable) return []
   if (!manual && include && !composedClosest(parent, include)) return []
   const blocks = blockSelector(include)
+  const post = s.enhance ? postParagraph(parent) : undefined
+  if (post && post !== parent) return []
   if (!manual && !rule?.include && s.scope === 'article' && composedClosest(parent, chromeParts))
     return []
   const hint = composedClosest(parent, '[lang]')?.getAttribute('lang') || ''
@@ -207,7 +257,7 @@ export function segments(
     const nodes = run
     run = []
     if (!nodes.length) return
-    const { text, marks } = serialize(nodes, skip)
+    const { text, marks } = serialize(nodes, skip, s.enhance, !!post)
     if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
     if (!manual && s.skipTarget && s.source === 'auto' && isTargetText(text, s.target, hint)) return
     if (/^(https?:\/\/|www\.)\S+$/i.test(text)) return
@@ -216,6 +266,10 @@ export function segments(
   for (const child of parent.childNodes) {
     if (child instanceof Element) {
       if (child.matches(own)) continue
+      if (post) {
+        if (!child.matches(skip) || child.matches('code,kbd,samp,var')) run.push(child)
+        continue
+      }
       if (
         child.matches('img,picture,canvas,svg,math,iframe') ||
         child.matches(blocks) ||
@@ -277,7 +331,13 @@ export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | 
     nodes.some((n) => n.parentNode !== parent)
   )
     return
-  const { text, marks } = serialize(nodes, skip, true)
+  const { text, marks } = serialize(
+    nodes,
+    skip,
+    s.enhance,
+    s.enhance && postParagraph(parent) === parent,
+    true,
+  )
   if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
   if (s.skipTarget && s.source === 'auto' && isTargetText(text, s.target, hint)) return
   return { ...segment, text, marks }

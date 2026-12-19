@@ -1,4 +1,13 @@
-import type { Lang } from './languages'
+import type { Lang, Source } from './languages'
+import {
+  changeTitle,
+  chineseSpacing,
+  clarifyCredits,
+  isIdentity,
+  protectIdentities,
+  protectNames,
+  translateLabel,
+} from './quality'
 import type { Term } from './settings'
 export type TranslateFn = (text: string) => Promise<string>
 export const marker = /⟦\s*(\d+)\s*⟧/gu
@@ -21,27 +30,46 @@ export function chunks(text: string, limit: number): string[] {
   let buffer = '',
     bytes = 0,
     space = 0,
-    sentence = 0
+    sentence = 0,
+    paragraph = 0
   for (const [part] of text.matchAll(/⟦\d{1,12}⟧|./gsu)) {
     const size = utf8.encode(part).length
-    if (size + bytes > limit) {
+    // A boundary measured in UTF-16 characters may not free enough UTF-8
+    // bytes for the next token in a mixed script paragraph.
+    while (size + bytes > limit) {
+      const min = buffer.length * 0.42
       const cut =
-        sentence > buffer.length * 0.42 ? sentence : space > buffer.length * 0.42 ? space : buffer.length
+        paragraph > min ? paragraph : sentence > min ? sentence : space > min ? space : buffer.length
       output.push(buffer.slice(0, cut))
       buffer = buffer.slice(cut)
       bytes = utf8.encode(buffer).length
+      paragraph = Math.max(0, paragraph - cut)
       sentence = Math.max(0, sentence - cut)
       space = Math.max(0, space - cut)
     }
+    const previous = buffer.at(-1)
     buffer += part
     bytes += size
-    if (/\s/u.test(part)) space = buffer.length
-    if (/[。！？!?；;\n]/u.test(part) || /\.\s$/.test(buffer)) sentence = buffer.length
+    if (part === '\n') paragraph = buffer.length
+    if (/\s/u.test(part)) {
+      space = buffer.length
+      if (
+        previous === '.' &&
+        !/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|e\.g|i\.e)|\b[A-Za-z](?:\.[A-Za-z])*)\.\s$/i.test(
+          buffer.slice(-24),
+        )
+      )
+        sentence = buffer.length
+    } else if (
+      /[。！？!?；;]/u.test(part) ||
+      (sentence === buffer.length - 1 && /[”’」』"')）]/u.test(part))
+    ) {
+      sentence = buffer.length
+    }
   }
   if (buffer) output.push(buffer)
   return output
 }
-
 // Settings updates replace the array. A small index avoids huge generated regular
 // expressions and makes a 2,000-entry glossary cheap to reuse across paragraphs.
 type Dictionary = { lengths: Map<string, number[]>; terms: Map<string, string> }
@@ -72,9 +100,19 @@ function compile(glossary: readonly Term[], target: Lang): Dictionary {
   return compiled
 }
 
-const reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+-])[\w.+-]+@[\w.-]+\.\w+/giu
+const reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu
 const word = (c: string | undefined) => !!c && /[a-z0-9_]/i.test(c)
-export function maskTerms(text: string, glossary: readonly Term[], target: Lang) {
+export type TranslationOptions = {
+  source: Source
+  google?: boolean
+  webLabels?: boolean
+}
+export function maskTerms(
+  text: string,
+  glossary: readonly Term[],
+  target: Lang,
+  options?: TranslationOptions,
+) {
   const { lengths, terms } = compile(glossary, target)
   let counter = 0
   const values = new Map<string, string>()
@@ -107,54 +145,170 @@ export function maskTerms(text: string, glossary: readonly Term[], target: Lang)
     }
     return result + input.slice(cursor)
   }
+  function protect(input: string) {
+    if (!options) return apply(input)
+    const safe = protectIdentities(input, token)
+    // The personal glossary sees only readable text, never an identifier or a marker ID.
+    const result = safe
+      .split(/(⟦\d+⟧)/u)
+      .map((part, i) => (i % 2 ? part : apply(part)))
+      .join('')
+    return protectNames(result, token, options.source, target)
+  }
   let masked = '',
     last = 0
   for (const match of text.matchAll(reserved)) {
-    masked += apply(text.slice(last, match.index))
+    masked += protect(text.slice(last, match.index))
     masked += match[1] !== undefined ? match[0] : token(match[0])
     last = match.index + match[0].length
   }
-  masked += apply(text.slice(last))
+  masked += protect(text.slice(last))
+  const chinese = !!options && (target === 'zh-CN' || target === 'zh-TW')
+  const lookup = (key: string) => values.get(key) ?? key
+  const fixed = new Set(existing)
+  if (options) {
+    // Collapse a fully masked link or a run of nested tags. Its position relative
+    // to other formatting stays fixed; adjacent readable text remains translatable.
+    masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
+      if (![...group.matchAll(marker)].some((m) => existing.has(m[1]))) return group
+      const key = token(group.replace(marker, (m) => lookup(m)))
+      fixed.add(key.slice(1, -1))
+      return key
+    })
+  }
+  const plain = (key: string) => stripMarkers(lookup(key))
+  const english =
+    options?.google && target === 'zh-CN' && (options.source === 'auto' || options.source === 'en')
+  if (english) masked = clarifyCredits(masked, lookup)
+  const parts = english ? changeTitle(masked, plain) : { prefix: '', body: masked, suffix: '' }
+  // A word-shaped alias behaves like a noun in Google MT. Bracketed numbers
+  // often end a clause. Keep ordinary markup markers intact for validation.
+  const aliases = new Map<string, string>()
+  if (options?.google && chinese && !/OTX\s*\d+\s*Q/i.test(masked)) {
+    for (const [key] of masked.matchAll(marker)) {
+      const value = plain(key)
+      if (!value || !values.has(key) || aliases.has(key)) continue
+      const prefix = isIdentity(value) ? value[0] : ''
+      aliases.set(key, prefix + 'OTX' + aliases.size + 'Q')
+    }
+  }
   return {
     masked,
-    restore: (result: string) => result.replace(marker, (m, n) => values.get(`⟦${n}⟧`) ?? m),
+    parts,
+    fixed: options ? fixed : undefined,
+    aliases,
+    restore: (result: string) => {
+      if (!chinese) return result.replace(marker, (m, n: string) => values.get('⟦' + n + '⟧') ?? m)
+      const parts = chineseSpacing(result).split(/(⟦\s*\d+\s*⟧)/gu)
+      for (let i = 1; i < parts.length; i += 2) {
+        const key = parts[i].replace(marker, '⟦$1⟧')
+        if (!values.has(key)) continue
+        const word = plain(key)
+        parts[i] = lookup(key)
+        if (!word) continue
+        if (/^\p{Script=Han}/u.test(word))
+          parts[i - 1] = parts[i - 1].replace(/(\p{Script=Han})[ \t]+$/u, '$1')
+        if (/\p{Script=Han}$/u.test(word))
+          parts[i + 1] = parts[i + 1].replace(/^[ \t]+(?=\p{Script=Han})/u, '')
+        if (/^[#@A-Za-z0-9]/.test(word) && /\p{Script=Han}$/u.test(parts[i - 1])) parts[i - 1] += ' '
+        if (/[A-Za-z0-9]$/.test(word) && /^\p{Script=Han}/u.test(parts[i + 1]))
+          parts[i + 1] = ' ' + parts[i + 1]
+      }
+      return parts.join('')
+    },
   }
 }
-
 export function markerList(text: string) {
   return [...text.matchAll(marker)].map((m) => m[1]).join(',')
 }
+type Protection = Pick<ReturnType<typeof maskTerms>, 'aliases' | 'fixed'>
 async function translatePiece(
   input: string,
   translate: TranslateFn,
+  protection: Protection,
   allowSplit = true,
 ): Promise<string> {
   if (!hasWords(input)) return input
   const core = input.trim()
-  const output = (await translate(core)).trim()
+  const { aliases, fixed } = protection
+  const sent = new Map<string, string>()
+  const payload = core.replace(marker, (key) => {
+    const word = aliases.get(key)
+    if (!word) return key
+    sent.set(word.replace(/^[@#]/, ''), key)
+    return word
+  })
+  let output = (await translate(payload)).trim()
   if (!output) throw new Error('empty')
-  if (markerList(core) !== markerList(output)) {
-    // If an engine drops or changes inline markers, retry just the readable runs.
+  if (sent.size) {
+    output = output.replace(
+      /(?:[@#＠＃][ \t]*)?OTX\s*(\d{1,8})\s*Q/gi,
+      (m, n: string) => sent.get('OTX' + n + 'Q') ?? m,
+    )
+  }
+  const expected = markerList(core)
+  const matches = (value: string) => {
+    const found = markerList(value)
+    if (found === expected) return true
+    if (!fixed || !expected || !found) return false
+    const a = found.split(','),
+      b = expected.split(',')
+    if (a.length !== b.length) return false
+    // The same multiset is required even when a noun changes position.
+    const structure = (list: string[]) => list.filter((id) => fixed.has(id)).join(',')
+    return structure(a) === structure(b) && a.sort().join(',') === b.sort().join(',')
+  }
+  if (fixed && expected && !matches(output)) {
+    // Only accept normalized brackets when they restore the entire expected set.
+    const repaired = output.replace(/【\s*(\d{1,8})\s*】|［［\s*(\d{1,8})\s*］］/gu, '⟦$1$2⟧')
+    if (matches(repaired) && !/[【［]\s*\d/.test(core)) output = repaired
+  }
+  if (!matches(output) || (sent.size && /OTX\s*\d+\s*Q/i.test(output))) {
     if (!allowSplit || !core.includes('⟦')) throw new Error('markers')
     const runs = input.split(/(⟦\s*\d+\s*⟧)/gu)
     if (runs.length > 121) throw new Error('markers')
+    // On the free Google path, try the complete sentence with ordinary
+    // bracketed markers before losing context to multiple short requests.
+    if (sent.size && runs.filter(hasWords).length > 1) {
+      return translatePiece(input, translate, { fixed, aliases: new Map() })
+    }
+    // Other providers keep the existing bounded, readable-run fallback.
     const translated: string[] = []
-    for (const run of runs) translated.push(await translatePiece(run, translate, false))
+    for (const run of runs) translated.push(await translatePiece(run, translate, protection, false))
     return translated.join('')
   }
   const start = input.length - input.trimStart().length
   return input.slice(0, start) + output.replace(marker, '⟦$1⟧') + input.slice(start + core.length)
 }
-
 export async function translateText(
   text: string,
   translate: TranslateFn,
   glossary: Term[],
   target: Lang,
   limit: number,
+  options?: TranslationOptions,
 ) {
-  const { masked, restore } = maskTerms(text, glossary, target)
+  const protection = maskTerms(text, glossary, target, options)
+  const { masked, restore, parts } = protection
+  if (options?.webLabels && masked === text && text.length <= 128) {
+    const label = text.match(/^((?:⟦\d+⟧)*)([^⟦⟧]+)((?:⟦\d+⟧)*)$/u)
+    const local = label && translateLabel(label[2], options.source, target)
+    if (label && local) return label[1] + local + label[3]
+  }
   const translated: string[] = []
-  for (const chunk of chunks(masked, limit)) translated.push(await translatePiece(chunk, translate))
-  return restore(translated.join(''))
+  for (const chunk of chunks(parts.body, limit))
+    translated.push(await translatePiece(chunk, translate, protection))
+  return restore(parts.prefix + translated.join('') + parts.suffix)
+}
+/** Reduce a separately authorised source segment to a small, plain-text hint.
+ * Strip locally held values before truncating so an address cannot be cut in half. */
+export function contextExcerpt(previous: unknown, glossary: Term[], target: Lang) {
+  if (typeof previous !== 'string' || previous.length > 30000) return
+  const { masked } = maskTerms(previous, glossary, target)
+  const plain = protectIdentities(masked.replace(marker, ' '), () => ' ')
+  return (
+    compact(plain)
+      .slice(-480)
+      .replace(/^[\uDC00-\uDFFF]/, '') || undefined
+  )
 }

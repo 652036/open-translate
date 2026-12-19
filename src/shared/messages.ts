@@ -40,6 +40,8 @@ export type Batch = Connection & {
   target: Lang
   hint?: string
   previous?: string
+  webPrevious?: string
+  webLabel?: boolean
   group: string
 }
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
@@ -84,7 +86,9 @@ export function translate(
   s: Settings,
   text: string,
   group: string,
-  options: { source?: Source; target?: Lang; hint?: string; previous?: string } = {},
+  options: Partial<
+    Pick<Batch, 'source' | 'target' | 'hint' | 'previous' | 'webPrevious' | 'webLabel'>
+  > = {},
 ) {
   const { source = s.source, target = s.target, hint } = options
   if (text.length > 30000) return Promise.reject<string>(new Error('length'))
@@ -94,6 +98,8 @@ export function translate(
     group,
     hint,
     previous: s.profiles[s.provider]?.context ? options.previous : undefined,
+    webPrevious: s.profiles[s.provider]?.pageContext ? options.webPrevious : undefined,
+    webLabel: options.webLabel,
     provider: s.provider,
     connectionId: s.connectionId,
     source,

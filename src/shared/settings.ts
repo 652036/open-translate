@@ -1,5 +1,13 @@
 import { type Lang, type Source, langCodes } from './languages'
-import { type EngineId, type Profile, engineIds, engine, validEndpoint, supportsPrompt } from './catalog'
+import {
+  type EngineId,
+  type Profile,
+  engineIds,
+  engine,
+  validEndpoint,
+  supportsPrompt,
+  supportsContext,
+} from './catalog'
 
 export const translationStyles = ['line', 'tint', 'plain', 'underline', 'blur'] as const
 export type Rule = {
@@ -43,6 +51,7 @@ export type Settings = {
   subtitles: boolean
   captionScale: number
   skipTarget: boolean
+  enhance: boolean
   cache: boolean
   rules: Rule[]
   glossary: Term[]
@@ -70,6 +79,7 @@ export function defaults(locale = 'zh'): Settings {
     subtitles: false,
     captionScale: 100,
     skipTarget: true,
+    enhance: true,
     cache: true,
     rules: [],
     glossary: [],
@@ -144,6 +154,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
     'tripleSpace',
     'subtitles',
     'skipTarget',
+    'enhance',
     'cache',
   ] as const) {
     if (typeof value[key] === 'boolean') result[key] = value[key]
@@ -158,7 +169,8 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
         model: clean(p.model, 128) || undefined,
         region: clean(p.region, 64) || undefined,
         guide: supportsPrompt(id) ? clean(p.guide, 500) || undefined : undefined,
-        context: supportsPrompt(id) && p.context === true ? true : undefined,
+        context: supportsContext(id) && p.context === true ? true : undefined,
+        pageContext: supportsContext(id) && p.pageContext === true ? true : undefined,
       }
     }
   }
