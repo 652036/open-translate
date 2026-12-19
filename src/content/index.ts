@@ -204,7 +204,7 @@ async function mount() {
     'mousemove',
     (e) => {
       if (!e.isTrusted || !active.settings.hover || active.blocked || !active.approved) return
-      const target = e.target
+      const target = e.composedPath()[0] ?? e.target
       if (e.altKey && hovered === target) return
       clearTimeout(hover)
       hovered = undefined

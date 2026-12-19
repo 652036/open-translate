@@ -9,6 +9,7 @@ const forbidden = [
   'script',
   'style',
   'template',
+  'slot',
   'noscript',
   'iframe',
   'object',
@@ -80,6 +81,18 @@ export function region(settings: Settings, rule?: Rule): string {
   if (document.querySelector('article')) return 'article'
   return ''
 }
+export function shadowHost(el: Element): HTMLElement | null {
+  const root = el.getRootNode()
+  return root instanceof ShadowRoot && root.host instanceof HTMLElement ? root.host : null
+}
+export function composedClosest(start: Element, selector: string): Element | null {
+  for (let el: Element | null = start; el; el = shadowHost(el)) {
+    const match = el.closest(selector)
+    if (match) return match
+  }
+  return null
+}
+
 function excluded(rule?: Rule) {
   if (rule?.exclude) return forbidden + ',' + rule.exclude
   return forbidden
@@ -182,11 +195,12 @@ export function segments(
   manual = false,
 ): Segment[] {
   const skip = excluded(rule)
-  if (parent.closest(skip) || !parent.isConnected || parent.isContentEditable) return []
-  if (!manual && include && !parent.closest(include)) return []
+  if (composedClosest(parent, skip) || !parent.isConnected || parent.isContentEditable) return []
+  if (!manual && include && !composedClosest(parent, include)) return []
   const blocks = blockSelector(include)
-  if (!manual && !rule?.include && s.scope === 'article' && parent.closest(chromeParts)) return []
-  const hint = parent.closest('[lang]')?.getAttribute('lang') || ''
+  if (!manual && !rule?.include && s.scope === 'article' && composedClosest(parent, chromeParts))
+    return []
+  const hint = composedClosest(parent, '[lang]')?.getAttribute('lang') || ''
   const result: Segment[] = []
   let run: Node[] = []
   const flush = () => {
@@ -217,21 +231,36 @@ export function segments(
   flush()
   return result
 }
-export function discover(root: HTMLElement, s: Settings, include: string, rule?: Rule) {
+export function discover(
+  root: HTMLElement,
+  s: Settings,
+  include: string,
+  rule: Rule | undefined,
+  observeShadow: (root: ShadowRoot) => void,
+) {
   const skip = excluded(rule)
-  if (!root.isConnected || root.closest(skip)) return []
+  if (!root.isConnected || composedClosest(root, skip)) return []
   const blocks = blockSelector(include)
   const items: Segment[] = []
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
-    acceptNode(node) {
-      const e = node as Element
-      if (e.matches(skip)) return NodeFilter.FILTER_REJECT
-      if (e instanceof HTMLElement && e.matches(blocks)) return NodeFilter.FILTER_ACCEPT
-      return NodeFilter.FILTER_SKIP
-    },
-  })
-  for (let e: Node | null = root; e; e = walker.nextNode()) {
+  const roots: Array<HTMLElement | ShadowRoot> = [root]
+  function visit(e: Element) {
+    if (e instanceof HTMLElement && e.shadowRoot) {
+      observeShadow(e.shadowRoot)
+      roots.push(e.shadowRoot)
+    }
     if (e instanceof HTMLElement && e.matches(blocks)) items.push(...segments(e, s, include, rule))
+  }
+  // TreeWalker stays within one DOM tree. Only follow roots exposed by a host.
+  for (const tree of roots) {
+    const walker = document.createTreeWalker(tree, NodeFilter.SHOW_ELEMENT, {
+      acceptNode(node) {
+        const e = node as Element
+        if (e.matches(skip)) return NodeFilter.FILTER_REJECT
+        return NodeFilter.FILTER_ACCEPT
+      },
+    })
+    if (tree instanceof HTMLElement) visit(tree)
+    for (let e = walker.nextNode(); e; e = walker.nextNode()) visit(e as Element)
   }
   return items
 }
@@ -242,7 +271,7 @@ export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | 
   const skip = excluded(rule)
   if (
     !parent.isConnected ||
-    parent.closest(skip) ||
+    composedClosest(parent, skip) ||
     parent.isContentEditable ||
     hidden(parent) ||
     nodes.some((n) => n.parentNode !== parent)

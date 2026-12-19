@@ -4,6 +4,8 @@ import { cancel, newGroup, translate } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
 import {
   blockAt,
+  composedClosest,
+  shadowHost,
   discover,
   own,
   region,
@@ -31,6 +33,7 @@ export class Reader {
   private active = 0
   private paused = false
   private include = ''
+  private roots = new Set<ShadowRoot>()
   private changes = new Set<HTMLElement>()
   private added = new Set<HTMLElement>()
   private timer = 0
@@ -76,8 +79,8 @@ export class Reader {
     this.collect(document.body)
     if (!this.tasks.size) this.feedback('noText')
   }
-  private observe() {
-    this.observer.observe(document.documentElement, {
+  private observe(root: HTMLElement | ShadowRoot = document.documentElement) {
+    this.observer.observe(root, {
       childList: true,
       subtree: true,
       characterData: true,
@@ -94,9 +97,14 @@ export class Reader {
       this.observer.takeRecords()
     }
   }
+  private observeShadow = (root: ShadowRoot) => {
+    if (this.roots.has(root)) return
+    this.roots.add(root)
+    this.observe(root)
+  }
   private collect(root: HTMLElement) {
     const byParent = new Map<HTMLElement, Segment[]>()
-    for (const item of discover(root, this.s, this.include, this.rule)) {
+    for (const item of discover(root, this.s, this.include, this.rule, this.observeShadow)) {
       if (this.tasks.has(item.parent)) continue
       const list = byParent.get(item.parent) ?? []
       list.push(item)
@@ -204,9 +212,11 @@ export class Reader {
   }
   paragraph(el: Element) {
     const parent = blockAt(el)
-    if (!parent || parent.closest(own) || this.tasks.has(parent)) return
+    if (!parent || composedClosest(parent, own) || this.tasks.has(parent)) return
     if (this.rule?.exclude && !validSelector(this.rule.exclude)) return
     this.observe()
+    const tree = parent.getRootNode()
+    if (tree instanceof ShadowRoot) this.observeShadow(tree)
     this.track(parent, segments(parent, this.s, '', this.rule, true), true)
   }
   private untrack(parent: HTMLElement) {
@@ -220,8 +230,13 @@ export class Reader {
   private onMutation(records: MutationRecord[]) {
     if (!records.length) return
     for (const record of records) {
-      const el = record.target instanceof Element ? record.target : record.target.parentElement
-      if (!el || el.closest(own)) continue
+      const el =
+        record.target instanceof ShadowRoot
+          ? record.target.host
+          : record.target instanceof Element
+            ? record.target
+            : record.target.parentElement
+      if (!el || composedClosest(el, own)) continue
       const parent = blockAt(el, this.include)
       if (parent && (this.running || this.tasks.has(parent))) this.changes.add(parent)
       if (
@@ -246,12 +261,25 @@ export class Reader {
     this.mutate(() => {
       // Avoid quadratic work when a feed appends a large batch of new nodes.
       const insideAdded = (parent: HTMLElement) => {
-        for (let ancestor: HTMLElement | null = parent; ancestor; ancestor = ancestor.parentElement)
+        for (
+          let ancestor: HTMLElement | null = parent;
+          ancestor;
+          ancestor = ancestor.parentElement ?? shadowHost(ancestor)
+        )
           if (added.has(ancestor)) return true
         return false
       }
       for (const parent of this.tasks.keys()) {
         if (!parent.isConnected || (added.size && insideAdded(parent))) this.untrack(parent)
+      }
+      if ([...this.roots].some((root) => !root.isConnected)) {
+        // A single MutationObserver cannot unobserve an individual detached shadow tree.
+        this.observer.disconnect()
+        this.observe()
+        for (const root of this.roots) {
+          if (!root.isConnected) this.roots.delete(root)
+          else this.observe(root)
+        }
       }
       for (const parent of changes) {
         this.untrack(parent)
@@ -263,6 +291,7 @@ export class Reader {
   }
   stop() {
     this.running = false
+    this.roots.clear()
     this.observer.disconnect()
     this.viewport.disconnect()
     clearTimeout(this.timer)

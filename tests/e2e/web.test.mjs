@@ -335,3 +335,128 @@ test('site-specific reading style and custom caption rules respect excluded regi
     ['Public article', 'Custom cue'],
   )
 })
+test('open web components translate, respond to mutations and restore without crossing exclusion boundaries', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({ rules: [{ domain: 'reading.example', action: 'manual', exclude: '.private' }] })
+  const { page, command } = await site(`<main><story-card></story-card><aside><ad-card></ad-card></aside>
+ <private-card class="private"></private-card>
+ <closed-card></closed-card>
+ <secret-card translate="no"></secret-card>
+ <hidden-card style="display:none"></hidden-card></main>
+ <footer><footer-card></footer-card></footer>
+ <script>
+ function make(tag,html,mode='open'){
+   const root=document.querySelector(tag).attachShadow({mode})
+   root.innerHTML=html
+   return root
+ }
+ const story=make('story-card','<article><p>Inside <a href="/next">card</a>.</p><related-card></related-card></article>')
+ story.querySelector('related-card').attachShadow({mode:'open'}).innerHTML='<p>Nested component</p>'
+ make('private-card','<p>Private field</p>')
+ make('closed-card','<p>Closed shadow</p>','closed')
+ make('secret-card','<p>Protected text</p>')
+ make('ad-card','<p>Advertisement</p>')
+ make('footer-card','<p>Footer</p>')
+ make('hidden-card','<p>Hidden</p>')
+ </script>`)
+  const original = await page.locator('story-card').evaluate((card) => card.shadowRoot.innerHTML)
+  await command('start')
+  const card = page.locator('story-card')
+  await eventually(async () => (await card.locator(tr).count()) === 2)
+  assert.deepEqual(calls.map((c) => c.text).sort(), ['Inside ⟦0⟧card⟦1⟧.', 'Nested component'])
+  await save({ mode: 'only' })
+  await eventually(async () => !(await page.locator('story-card article > p > a').isVisible()))
+  await command('stop')
+  assert.equal(await card.evaluate((el) => el.shadowRoot.innerHTML), original)
+  await save({ mode: 'dual' })
+  await command('start')
+  await card.evaluate((el) => {
+    const p = document.createElement('p')
+    p.textContent = 'New paragraph'
+    el.shadowRoot.append(p)
+  })
+  await card.locator(tr).filter({ hasText: 'New paragraph' }).waitFor()
+  await page.locator('related-card p').evaluate((p) => (p.firstChild.textContent = 'Updated component'))
+  await card.locator(tr).filter({ hasText: 'Updated component' }).waitFor()
+  assert.equal(calls.length, 4)
+  const beforeRemoval = await command('status')
+  await card.evaluate((el) => el.remove())
+  await eventually(async () => (await command('status')).done === 0)
+  const afterRemoval = await command('status')
+  assert.equal(beforeRemoval.total - afterRemoval.total, 3)
+  await page.locator('hidden-card').evaluate((el) => el.remove())
+  await eventually(async () => (await command('status')).total === 0)
+})
+test('a 1,200 paragraph feed schedules only nearby text and handles a large append', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save()
+  const { page, command } = await site(
+    '<style>p{height:115px;margin:0}</style><main>' +
+      Array.from({ length: 1200 }, (_, i) => '<p>Original paragraph ' + i + '</p>').join('') +
+      '</main>',
+  )
+  const initial = await command('start')
+  assert.equal(initial.total, 1200)
+  await page.locator('p').first().locator(tr).waitFor()
+  await delay(200)
+  assert.ok(calls.length <= 15)
+  const before = calls.length
+  await page.locator('main').evaluate((el) => {
+    const fragment = document.createDocumentFragment()
+    for (let n = 0; n < 100; n++) {
+      const p = document.createElement('p')
+      p.textContent = 'Appended paragraph ' + n
+      fragment.appendChild(p)
+    }
+    el.append(fragment)
+  })
+  await eventually(async () => (await command('status')).total === 1300)
+  assert.equal(calls.length, before)
+  await page.locator('p').last().scrollIntoViewIfNeeded()
+  await page.locator('p').last().locator(tr).waitFor()
+  assert.ok(calls.length <= before + 21)
+  assert.ok(!calls.some((c) => c.text === 'Original paragraph 600'))
+  await command('stop')
+  assert.equal(await page.locator(tr).count(), 0)
+  assert.equal(await page.locator('p').count(), 1300)
+})
+test('writing requires explicit replacement, preserves surrounding text and refuses stale drafts', async (t) => {
+  const { site, save, calls, stub } = await setup(t)
+  await save({ writing: 'fr', floating: false, tripleSpace: true })
+  stub((text) => (text === 'world' ? 'monde' : 'Bonsoir'))
+  const { page, command } = await site('<main><textarea>Hi world!</textarea></main>')
+  const field = page.locator('textarea')
+  await field.focus()
+  await field.evaluate((el) => {
+    el.addEventListener('input', () => {
+      el.dataset.count = String(Number(el.dataset.count || 0) + 1)
+    })
+    el.setSelectionRange(3, 8)
+  })
+  const replace = async () => {
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+  }
+  await command('input')
+  await eventually(() => calls.length === 1)
+  assert.equal(calls[0].text, 'world')
+  await delay(180)
+  assert.equal(await field.inputValue(), 'Hi world!')
+  await replace()
+  await eventually(async () => (await field.inputValue()) === 'Hi monde!')
+  assert.equal(await field.getAttribute('data-count'), '1')
+  await field.fill('Good evening')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Space')
+  await eventually(() => calls.length === 2)
+  assert.equal(calls[1].text, 'Good evening')
+  assert.equal(calls[1].lang, 'fr')
+  await delay(180)
+  assert.equal(await field.inputValue(), 'Good evening   ')
+  await field.evaluate((el) => {
+    el.value = 'New draft'
+  })
+  await replace()
+  await delay(150)
+  assert.equal(await field.inputValue(), 'New draft')
+})

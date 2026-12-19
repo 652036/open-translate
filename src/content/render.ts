@@ -40,11 +40,26 @@ export function renderSegment(item: Segment, result: string, s: Settings): Rende
   // Keep original nodes and their handlers alive. Wrapping applies only to bare text runs.
   const undo: Array<() => void> = []
   if (inline) {
+    const shadow = parent.getRootNode() instanceof ShadowRoot
     for (const node of item.nodes) {
       if (node.parentNode !== parent) continue
       if (node instanceof HTMLElement) {
         const previous = node.getAttribute('data-ot-concealed')
         node.dataset.otConcealed = 'true'
+        // The document-level stylesheet cannot cross a shadow boundary.
+        if (shadow) {
+          const hadStyle = node.hasAttribute('style')
+          const display = node.style.getPropertyValue('display')
+          const priority = node.style.getPropertyPriority('display')
+          node.style.setProperty('display', 'none', 'important')
+          undo.push(() => {
+            if (node.style.display === 'none') {
+              if (display) node.style.setProperty('display', display, priority)
+              else node.style.removeProperty('display')
+              if (!hadStyle && !node.getAttribute('style')) node.removeAttribute('style')
+            }
+          })
+        }
         undo.push(() => {
           if (previous === null) delete node.dataset.otConcealed
           else node.setAttribute('data-ot-concealed', previous)
@@ -53,6 +68,7 @@ export function renderSegment(item: Segment, result: string, s: Settings): Rende
         const wrapper = document.createElement('span')
         wrapper.dataset.otConcealed = 'true'
         wrapper.dataset.otWrapper = 'true'
+        if (shadow) wrapper.style.setProperty('display', 'none', 'important')
         parent.insertBefore(wrapper, node)
         wrapper.append(node)
         undo.push(() => {
