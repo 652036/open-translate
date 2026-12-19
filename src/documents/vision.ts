@@ -1,6 +1,7 @@
 import { createWorker, OEM, type Worker } from 'tesseract.js'
-import { asText, checkRows, type DocumentModel, type Row } from './model'
+import { asText, checkRows, type DocumentModel, type Row, type SearchLine } from './model'
 import { compact, hasWords } from '../shared/text'
+import { labelPalette } from './palette'
 
 export const ocrLanguages = {
   eng: 'English',
@@ -46,6 +47,23 @@ export class Recognizer {
           const { x0, y0, x1, y1 } = p.bbox
           rows.push({
             source,
+            lines: p.lines.flatMap((line) => {
+              const { x0, y0, x1, y1 } = line.bbox
+              const text = compact(line.text)
+              return text && x1 > x0 && y1 > y0
+                ? [
+                    {
+                      text,
+                      box: {
+                        x: x0 / canvas.width,
+                        y: y0 / canvas.height,
+                        width: (x1 - x0) / canvas.width,
+                        height: (y1 - y0) / canvas.height,
+                      },
+                    },
+                  ]
+                : []
+            }),
             box: {
               x: x0 / canvas.width,
               y: y0 / canvas.height,
@@ -107,6 +125,32 @@ export async function imageDocument(
   }
 }
 
+const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
+const wordBreaks = new Map<string, Intl.Segmenter>()
+/** Avoid leaving closing punctuation at the beginning of the next CJK line. */
+export function labelWords(text: string) {
+  if (!cjk.test(text)) return text.split(/(\s+)/u).filter(Boolean)
+  const lang = /[ぁ-ヿ]/u.test(text) ? 'ja' : 'zh'
+  let segmenter = wordBreaks.get(lang)
+  if (!segmenter) {
+    segmenter = new Intl.Segmenter(lang, { granularity: 'word' })
+    wordBreaks.set(lang, segmenter)
+  }
+  const words: string[] = []
+  let opening = ''
+  for (const { segment } of segmenter.segment(text)) {
+    if (/^[（【《「『“‘]$/u.test(segment)) opening += segment
+    else if (!opening && words.length && /^[，。、；：？！）》】」』”’…,.!?]$/u.test(segment))
+      words[words.length - 1] += segment
+    else {
+      words.push(opening + segment)
+      opening = ''
+    }
+  }
+  if (opening) words.push(opening)
+  return words
+}
+
 /** Wrap whole words when possible, including scripts without word separators. */
 function fitText(
   ctx: CanvasRenderingContext2D,
@@ -115,10 +159,8 @@ function fitText(
   height: number,
   maxSize: number,
 ) {
-  const words = text
-    .split(/(\s+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/u)
-    .filter(Boolean)
-  function wrap(size: number) {
+  const words = labelWords(text)
+  function wrap(size: number, limit = width) {
     ctx.font = `500 ${size}px sans-serif`
     const lines: string[] = []
     let line = '',
@@ -129,7 +171,7 @@ function fitText(
       used = 0
     }
     function put(word: string, w: number) {
-      if (line && used + w > width) flush()
+      if (line && used + w > limit) flush()
       if (!line && !word.trim()) return
       line += word
       used += w
@@ -149,16 +191,46 @@ function fitText(
     if (wrap(size).length * size * 1.12 <= height) low = size
     else high = size - 1
   }
-  return { size: low, lines: wrap(low) }
+  let lines = wrap(low)
+  if (
+    lines.length > 1 &&
+    lines.length <= 8 &&
+    cjk.test(text) &&
+    ctx.measureText(lines.at(-1)!).width < width * 0.6
+  ) {
+    // Balance short labels without reducing font size or growing the footprint.
+    let min = width * 0.5,
+      max = width
+    for (let i = 0; i < 5; i++) {
+      const limit = (min + max) / 2
+      const balanced = wrap(low, limit)
+      if (balanced.length <= lines.length) {
+        lines = balanced
+        max = limit
+      } else min = limit
+    }
+  }
+  return { size: low, lines }
 }
 
 /** Paint only the local text rectangles. For PDF pages, preserve paragraph alignment. */
-export function drawLabels(canvas: HTMLCanvasElement, rows: Row[], values: string[], pdf = false) {
+export function drawLabels(
+  canvas: HTMLCanvasElement,
+  rows: Row[],
+  values: string[],
+  pdf = false,
+  index?: SearchLine[],
+) {
   const context = canvas.getContext('2d')!
+  const original = context.getImageData(0, 0, canvas.width, canvas.height)
   rows.forEach((row, i) => {
     const text = values[i]?.trim()
     const box = row.box
-    if (!text || !box) return
+    if (!box) return
+    if (!text) {
+      if (index) index.push(...(row.lines?.length ? row.lines : [{ text: row.source, box }]))
+      return
+    }
     const x = box.x * canvas.width,
       y = box.y * canvas.height,
       w = box.width * canvas.width,
@@ -166,7 +238,8 @@ export function drawLabels(canvas: HTMLCanvasElement, rows: Row[], values: strin
     if (w < 1 || h < 1) return
     context.save()
     const pad = pdf ? 1 : 3
-    context.fillStyle = pdf ? '#ffffff' : '#f5fff9'
+    const palette = labelPalette(original, x, y, w, h)
+    context.fillStyle = palette.background
     context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
     context.beginPath()
     context.rect(x - pad, y - pad, w + pad * 2, h + pad * 2)
@@ -178,20 +251,28 @@ export function drawLabels(canvas: HTMLCanvasElement, rows: Row[], values: strin
       h,
       box.lineHeight ? box.lineHeight * canvas.height : h,
     )
-    context.fillStyle = pdf ? '#13231e' : '#102d28'
+    context.fillStyle = palette.foreground
     context.textBaseline = 'middle'
     const rtl = /^[\s\p{P}\d]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)
     context.direction = rtl ? 'rtl' : 'ltr'
     context.textAlign = pdf ? 'start' : 'center'
-    const spacing = Math.min(h / Math.max(1, lines.length), size * 1.15)
-    lines.forEach((line, n) =>
-      context.fillText(
-        line,
-        pdf ? (rtl ? x + w : x) : x + w / 2,
-        y + h / 2 + (n - (lines.length - 1) / 2) * spacing,
-        w,
-      ),
-    )
+    const spacing = Math.min((h - size) / Math.max(1, lines.length - 1), size * 1.45)
+    lines.forEach((line, n) => {
+      const center = y + h / 2 + (n - (lines.length - 1) / 2) * spacing
+      context.fillText(line, pdf ? (rtl ? x + w : x) : x + w / 2, center, w)
+      if (index) {
+        const width = Math.min(w, context.measureText(line).width)
+        index.push({
+          text: line,
+          box: {
+            x: (rtl ? x + w - width : x) / canvas.width,
+            y: (center - size / 2) / canvas.height,
+            width: width / canvas.width,
+            height: size / canvas.height,
+          },
+        })
+      }
+    })
     context.restore()
   })
 }

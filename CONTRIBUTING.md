@@ -32,6 +32,8 @@ npm run verify
 
 `test:e2e` 实际运行扩展并拦截远端翻译请求。它验证界面、后台、网页、文件和下载之间的协作。截图测试用合成图像替代操作系统截图 API 的返回值，框选、裁剪、传递和 OCR 仍运行实际代码。Firefox 测试不覆盖所有 Chromium 场景。自动可访问性检查不能代替键盘和读屏实测。
 
+浏览器测试生成一组双栏 PDF 样张。打开 `test-results/FieldNotes.pdf` 查看原稿，`test-results/FieldNotes.bilingual.pdf` 是扩展导出的可检索对照稿。测试使用本地固定译文，便于复核文字顺序和图像位置。版面渲染依赖运行设备的语言字体。
+
 ## 代码结构
 
 | 位置             | 责任                                                                          |

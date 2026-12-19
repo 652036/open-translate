@@ -7,6 +7,7 @@ import {
   type DocumentModel,
   type Row,
   type Box,
+  type SearchLine,
   type Output,
   type Mode,
 } from './model'
@@ -29,6 +30,61 @@ interface Bounds {
 interface TextBlock extends Bounds {
   source: string
   fontHeight: number
+  lines: Line[]
+}
+/** Some producers alternate the left and right column on every baseline. Keep
+ * full-width headings as separators and only regroup substantial parallel prose. */
+function columnOrder(lines: Line[]) {
+  if (lines.length < 6) return lines
+  const start = lines.reduce((a, l) => Math.min(a, l.left), Infinity)
+  const end = lines.reduce((a, l) => Math.max(a, l.right), -Infinity)
+  const span = end - start
+  if (!Number.isFinite(span) || span <= 0) return lines
+  const middle = start + span / 2
+  const result: Line[] = []
+  let pending: Line[] = []
+  function flush() {
+    const group = pending
+    pending = []
+    const left = group.filter((l) => l.left < middle)
+    const right = group.filter((l) => l.left >= middle)
+    function prose(column: Line[]) {
+      let pairs = 0
+      for (let i = 1; i < column.length; i++) {
+        const prev = column[i - 1],
+          row = column[i]
+        const distance = (prev.y - row.y) / row.height
+        if (
+          distance > 0.75 &&
+          distance <= 1.75 &&
+          Math.abs(prev.left - row.left) < row.height * 2.4 &&
+          prev.right - prev.left > span * 0.28 &&
+          prev.text.trim().length >= 12 &&
+          hasWords(prev.text)
+        )
+          pairs++
+      }
+      return pairs >= 2
+    }
+    const overlap =
+      left.length &&
+      right.length &&
+      Math.min(left[0].y, right[0].y) > Math.max(left.at(-1)!.y, right.at(-1)!.y)
+    if (!overlap || !prose(left) || !prose(right)) {
+      for (const row of group) result.push(row)
+      return
+    }
+    const rtl = /^[\s\p{P}\d]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(left[0].text)
+    for (const column of rtl ? [right, left] : [left, right]) for (const row of column) result.push(row)
+  }
+  for (const row of lines) {
+    if (row.left < middle && row.right > middle - span * 0.01) {
+      flush()
+      result.push(row)
+    } else pending.push(row)
+  }
+  flush()
+  return result
 }
 function pdfBlocks(items: Word[]) {
   const lines: Line[] = []
@@ -56,7 +112,7 @@ function pdfBlocks(items: Word[]) {
   }
   const paragraphs: TextBlock[] = []
   let last: Line | undefined
-  for (const row of lines) {
+  for (const row of columnOrder(lines)) {
     const text = compact(row.text)
     if (!text) continue
     const newParagraph =
@@ -78,9 +134,11 @@ function pdfBlocks(items: Word[]) {
         top,
         bottom,
         fontHeight: row.height,
+        lines: [row],
       })
     else {
       const prior = paragraphs.at(-1)!
+      prior.lines.push(row)
       if (/[a-z]-$/i.test(prior.source) && /^[a-z]/.test(text))
         prior.source = prior.source.slice(0, -1) + text
       else prior.source += (/[\p{Script=Han}ぁ-ヿ]$/u.test(prior.source) ? '' : ' ') + text
@@ -103,7 +161,7 @@ export function pdfRows(
   section: number,
 ): Row[] {
   const clamp = (v: number) => Math.max(0, Math.min(1, v))
-  return pdfBlocks(items).map(({ source, left, bottom, right, top, fontHeight }) => {
+  function bounds({ left, bottom, right, top }: Bounds, fontHeight: number): Box | undefined {
     const [x0, y0] = viewport.convertToViewportPoint(left, bottom)
     const [x1, y1] = viewport.convertToViewportPoint(right, top)
     const x = clamp(Math.min(x0, x1) / viewport.width)
@@ -121,7 +179,22 @@ export function pdfRows(
             lineHeight: height * Math.min(1, fontHeight / (top - bottom)),
           }
         : undefined
-    return { source, section, box }
+    return box
+  }
+  return pdfBlocks(items).map((block) => {
+    const box = bounds(block, block.fontHeight)
+    const lines = block.lines.flatMap((line) => {
+      const lineBox = bounds(
+        {
+          ...line,
+          top: line.y + line.height * 0.8,
+          bottom: line.y - line.height * 0.2,
+        },
+        line.height,
+      )
+      return lineBox ? [{ text: compact(line.text), box: lineBox }] : []
+    })
+    return { source: block.source, section, box, lines }
   })
 }
 async function renderPage(page: PDFPageProxy, desiredWidth: number) {
@@ -194,8 +267,8 @@ export async function pdfDocument(
         page.cleanup()
         return data
       },
-      layoutPdf: (values, mode, onProgress, abort) =>
-        layoutPdf(doc, rows, values, mode, onProgress, abort),
+      layoutPdf: (values, mode, onProgress, abort, searchable) =>
+        layoutPdf(doc, rows, values, mode, onProgress, abort, searchable),
       serialize: (values, mode) => asText(rows, values, mode),
     }
   } catch (e) {
@@ -207,7 +280,7 @@ export async function pdfDocument(
     await reader.close()
   }
 }
-/** Flatten locally so output contains pixels only, with no inherited links, scripts or attachments. */
+/** Rebuild locally without inheriting links, scripts, fonts or attachments from the source. */
 async function layoutPdf(
   doc: PDFDocumentProxy,
   rows: Row[],
@@ -215,8 +288,10 @@ async function layoutPdf(
   mode: Mode,
   progress: Progress,
   signal: AbortSignal,
+  searchable: boolean,
 ): Promise<Output> {
   const { PDFDocument } = await import('pdf-lib')
+  const search = searchable ? await import('./pdf-layer') : undefined
   const output = await PDFDocument.create()
   output.setCreator('Open Translate')
   const dual = mode === 'dual'
@@ -248,13 +323,25 @@ async function layoutPdf(
       const dest = output.addPage([dual ? w * 2 : w, h])
       if (dual) dest.drawImage(await embed(canvas), { x: 0, y: 0, width: w, height: h })
       const indices = byPage.get(n) ?? []
+      const pageRows = indices.map((i) => rows[i])
+      const translatedLines: SearchLine[] | undefined = search ? [] : undefined
       drawLabels(
         canvas,
-        indices.map((i) => rows[i]),
+        pageRows,
         indices.map((i) => values[i]),
         true,
+        translatedLines,
       )
       dest.drawImage(await embed(canvas), { x: dual ? w : 0, y: 0, width: w, height: h })
+      if (search && translatedLines) {
+        if (dual) {
+          const originals = pageRows.flatMap((row) =>
+            row.lines?.length ? row.lines : row.box ? [{ text: row.source, box: row.box }] : [],
+          )
+          search.addTextLayer(dest, originals, w)
+        }
+        search.addTextLayer(dest, translatedLines, w, dual ? w : 0)
+      }
       progress(n / doc.numPages)
     } finally {
       canvas.width = 0

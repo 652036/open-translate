@@ -3,6 +3,33 @@ import assert from 'node:assert/strict'
 import { decode, plainDocument } from '../../src/documents/plain'
 import { htmlExport, MAX_ROWS } from '../../src/documents/model'
 import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
+import { addTextLayer } from '../../src/documents/pdf-layer'
+import { PDFDocument } from 'pdf-lib'
+import { labelPalette } from '../../src/documents/palette'
+import { labelWords } from '../../src/documents/vision'
+
+test('image and PDF overlays respect dark backgrounds and CJK punctuation', () => {
+  const paper = [17, 49, 55, 255]
+  const ink = [255, 249, 239, 255]
+  const data = new Uint8ClampedArray(
+    Array.from({ length: 160 }, (_, i) => (i % 5 === 0 && i > 16 && i < 144 ? ink : paper)).flat(),
+  )
+  assert.deepEqual(labelPalette({ width: 16, height: 10, data }, 0, 1, 16, 8), {
+    background: 'rgb(17,49,55)',
+    foreground: 'rgb(255,249,239)',
+  })
+  data.set(Array.from({ length: 160 }, () => [235, 235, 235, 255]).flat())
+  assert.equal(labelPalette({ width: 16, height: 10, data }, 1, 1, 11, 8).foreground, '#000')
+  for (const text of [
+    '风吹起了《自然笔记》，月亮只有一个。',
+    '「月」はどこですか？',
+    'Café in the city.',
+  ]) {
+    const parts = labelWords(text)
+    assert.equal(parts.join(''), text)
+    assert.ok(parts.every((part) => !/^[》」。？，]/u.test(part) && !/[《「]$/u.test(part)))
+  }
+})
 
 for (const ext of ['srt', 'vtt']) {
   test(ext + ' roundtrip preserves identifiers, metadata, line endings, timestamps and tags', () => {
@@ -136,4 +163,73 @@ test('PDF text geometry is normalized, accounts for the viewport and clips off-p
   assert.equal(first.box?.width, 0.85)
   assert.ok(Math.abs(first.box!.y - 0.056) < 0.00001)
   assert.equal(second.box, undefined)
+  assert.deepEqual(second.lines, [])
+})
+
+test('PDF search maps survive multiple alphabets, supplementary characters and page offsets', async () => {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const source = await PDFDocument.create()
+  const page = source.addPage([1200, 800])
+  const lines = Array.from({ length: 16 }, (_, i) => ({
+    text:
+      Array.from({ length: 35 }, (_, n) => String.fromCodePoint(0x4e00 + i * 35 + n)).join('') + '𠮷',
+    box: { x: 0.1, y: 0.05 + i * 0.05, width: 0.8, height: 0.015 },
+  }))
+  addTextLayer(page, lines, 600, 600)
+  const task = getDocument({ data: await source.save() })
+  try {
+    const doc = await task.promise
+    const result = await (await doc.getPage(1)).getTextContent()
+    const text = result.items.map((item) => ('str' in item ? item.str : '')).join('')
+    assert.equal(text, lines.map((line) => line.text).join(''))
+    for (const item of result.items) {
+      if ('str' in item && item.str) {
+        assert.ok(item.transform[4] >= 659.9)
+        assert.ok(item.transform[4] + item.width <= 1140.1)
+      }
+    }
+  } finally {
+    await task.destroy()
+  }
+})
+test('interleaved two-column PDF prose reads down each column and respects full-width headings', () => {
+  const line = (str: string, x: number, y: number, width = 210, height = 11) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width,
+    height,
+    hasEOL: true,
+  })
+  const columns = (y: number) => [
+    line('The train leaves the city', 26, y),
+    line('A very distant object', 300, y),
+    line('and soon the trees appear', 26, y - 15),
+    line('appears to travel with', 300, y - 15),
+    line('to move quickly.', 26, y - 30, 145),
+    line('the observer.', 300, y - 30, 120),
+  ]
+  const items = [
+    line('Light and distance', 26, 700, 488, 22),
+    ...columns(660),
+    line('Another view', 26, 580, 488, 22),
+    ...columns(540),
+  ]
+  const expected = [
+    'The train leaves the city and soon the trees appear to move quickly.',
+    'A very distant object appears to travel with the observer.',
+  ]
+  assert.deepEqual(pdfParagraphs(items), [
+    'Light and distance',
+    ...expected,
+    'Another view',
+    ...expected,
+  ])
+  const table = ['Alpha', 'Bravo', 'Delta'].flatMap((label, i) => [
+    line(label, 26, 480 - i * 15, 65),
+    line('Value ' + i, 300, 480 - i * 15, 88),
+  ])
+  assert.deepEqual(
+    pdfParagraphs(table),
+    table.map((row) => row.str),
+  )
 })

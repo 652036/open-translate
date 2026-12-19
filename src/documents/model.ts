@@ -6,10 +6,12 @@ export interface Box {
   height: number
   lineHeight?: number
 }
+export type SearchLine = { text: string; box: Box }
 export type Row = {
   source: string
   section?: number
   box?: Box
+  lines?: SearchLine[]
   label?: string
   display?: (text: string) => string
 }
@@ -25,6 +27,7 @@ export interface DocumentModel {
     mode: Mode,
     progress: (fraction: number) => void,
     signal: AbortSignal,
+    searchable: boolean,
   ) => Promise<Output>
   serialize: (translations: string[], mode: Mode, lang: Lang) => Output
 }

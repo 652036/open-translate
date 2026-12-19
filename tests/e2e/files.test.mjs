@@ -1,11 +1,44 @@
 import { setup } from './harness.mjs'
 import test from 'node:test'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { unzipSync, strFromU8 } from 'fflate'
 import assert from 'node:assert/strict'
 import { fileUI } from './file-ui.mjs'
 import { PDFDocument } from 'pdf-lib'
 import { pdfFile, pngFile, books } from './fixtures.mjs'
+import { fieldNotes } from './field-notes.mjs'
+
+async function readBackPdf(app, file) {
+  return app.evaluate(async (base64) => {
+    const { getDocument } = await import(chrome.runtime.getURL('pdf/pdf.min.mjs'))
+    const task = getDocument({ data: Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)) })
+    try {
+      const doc = await task.promise
+      const result = []
+      for (let n = 1; n <= doc.numPages; n++) {
+        const page = await doc.getPage(n)
+        const viewport = page.getViewport({ scale: 1 })
+        const items = (await page.getTextContent()).items.filter((item) => 'str' in item)
+        const canvas = document.createElement('canvas')
+        canvas.width = viewport.width
+        canvas.height = viewport.height
+        await page.render({ canvas, viewport }).promise
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+        const digest = await crypto.subtle.digest('SHA-256', pixels.data)
+        result.push({
+          text: items.map((item) => item.str).join(''),
+          ink: Array.from(new Uint8Array(digest)),
+          positions: items
+            .filter((item) => item.str.trim())
+            .map((item) => [item.str, item.transform[4]]),
+        })
+      }
+      return result
+    } finally {
+      await task.destroy()
+    }
+  }, file.buffer.toString('base64'))
+}
 
 test('SRT parsing stays offline until user action, then bilingual download preserves the timeline', async (t) => {
   const { app, choose, start, calls, download } = await fileUI(t)
@@ -118,7 +151,7 @@ test('EPUB, DOCX, PPTX and XLSX re-open after bilingual and translation-only exp
   assert.equal(calls.length, 4)
   assert.ok(!calls.some((c) => c.text.includes('hidden code')))
 })
-test('image-only PDF pages use bundled OCR and produce a bilingual raster PDF', async (t) => {
+test('scanned pages get a searchable OCR layer on the source and translated sides', async (t) => {
   const { app, choose, start, download, calls } = await fileUI(t)
   const doc = await PDFDocument.create()
   const image = await doc.embedPng(pngFile())
@@ -134,7 +167,70 @@ test('image-only PDF pages use bundled OCR and produce a bilingual raster PDF', 
   assert.equal(result.name, 'scan.bilingual.pdf')
   const pdf = await PDFDocument.load(result.buffer)
   assert.deepEqual(pdf.getPage(0).getSize(), { width: 1140, height: 150 })
+  const [pageText] = await readBackPdf(app, result)
+  assert.match(pageText.text, /Hello World.*译文.*Hello World/i)
+  assert.ok(pageText.positions.find(([text, x]) => text.includes('译文') && x > 570))
 })
+
+test('searchable PDFs keep original and translation separate and image-only export draws identical pixels', async (t) => {
+  const { app, choose, download, start, stub } = await fileUI(t)
+  stub((text) => (text.startsWith('First') ? '开译第一页' : '第二页内容'))
+  await choose('study.pdf', await pdfFile())
+  await start()
+  const spread = await readBackPdf(app, await download())
+  assert.match(spread[0].text, /First PDF page.*开译第一页/)
+  assert.match(spread[1].text, /Second PDF page.*第二页内容/)
+  assert.ok(spread[0].positions.find(([text, x]) => text.includes('开译') && x > 550))
+  await app.locator('.doc-nav .tabs button').nth(1).click()
+  const only = await readBackPdf(app, await download())
+  assert.deepEqual(
+    only.map((page) => page.text),
+    ['开译第一页', '第二页内容'],
+  )
+  await app.getByLabel('导出格式').selectOption('raster')
+  const images = await readBackPdf(app, await download())
+  assert.deepEqual(
+    images.map((page) => page.text),
+    ['', ''],
+  )
+  assert.deepEqual(
+    images.map((page) => page.ink),
+    only.map((page) => page.ink),
+  )
+})
+test('illustrated PDF sample keeps the two reading columns and the two language panels separate', async (t) => {
+  const { app, choose, start, download, stub, calls } = await fileUI(t)
+  const data = await fieldNotes()
+  await choose('FieldNotes.pdf', data)
+  const translations = {
+    'Field Notes': '自然笔记',
+    'Night sky': '夜空',
+    Parallax: '视差',
+    'Why the Moon follows us': '月亮为什么总跟着我们？',
+    'On the train, nearby trees seem to fly past the window. The Moon, however, seems to follow us all the way home.':
+      '坐火车时，近处的树木从窗外飞掠而过，月亮却仿佛一路陪着我们回家。',
+    'The Moon is about 384,000 kilometers away. Even a long train journey barely changes the angle at which we see it.':
+      '月球距地球约 38.4 万公里。即使乘火车远行，我们看月亮的角度也几乎不变。',
+    'Astronomers use this effect to measure the distance to stars.':
+      '天文学家用同样的原理测量恒星的距离。',
+  }
+  const passages = await app.locator('.doc-row p:first-of-type').allTextContents()
+  assert.equal(passages.length, 7)
+  assert.match(passages[3], /^On the train,.*home\.$/)
+  assert.match(passages[5], /^The Moon is about.*see it\.$/)
+  for (const passage of passages) assert.ok(translations[passage], passage)
+  stub((text) => translations[text])
+  await start()
+  assert.equal(calls.length, 7)
+  const file = await download()
+  const [page] = await readBackPdf(app, file)
+  assert.ok(page.positions.find(([text, x]) => text.includes('Field') && x < 532))
+  assert.ok(page.positions.find(([text, x]) => text.includes('自然笔记') && x > 532))
+  assert.match(page.text, /恒星的距离/)
+  await writeFile('test-results/FieldNotes.pdf', data)
+  await writeFile('test-results/FieldNotes.bilingual.pdf', file.buffer)
+})
+
 test('timed captions can be corrected locally without losing tags or sending another request', async (t) => {
   const { app, choose, download, calls, save } = await fileUI(t)
   await choose(

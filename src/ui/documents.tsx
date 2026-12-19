@@ -345,7 +345,7 @@ export function Documents({
   async function exportFile() {
     if (!file || !model || busy) return
     const filename = base + '.' + (mode === 'dual' ? 'bilingual' : s.target)
-    if (exportAs === 'layout' && model.layoutPdf) {
+    if ((exportAs === 'layout' || exportAs === 'raster') && model.layoutPdf) {
       const controller = new AbortController()
       parsing.current = controller
       const { signal } = controller
@@ -359,6 +359,7 @@ export function Documents({
             if (!signal.aborted) setProgress(p)
           },
           signal,
+          exportAs === 'layout',
         )
         if (!signal.aborted) download(toBlob(output), filename + '.pdf')
       } catch (e) {
@@ -781,15 +782,23 @@ export function Documents({
                   '%'
                 : exportAs === 'layout'
                   ? t(
-                      '图像版 PDF，未译处保留原文。需要复制文字时可选打印版。',
-                      'Image PDF keeps untranslated regions intact. Use Print for selectable text.',
+                      '保留版面并添加可检索文字。未译处保留原文，请复核识别结果。',
+                      'Includes searchable text. Check OCR results and untranslated regions.',
                     )
-                  : done < rows.length
-                    ? t('未翻译的部分将保留原文。', 'Untranslated text stays in the original language.')
-                    : t(
-                        '导出会生成新文件，原文件保持不变。',
-                        'Export creates a new file and keeps your original.',
-                      )}
+                  : exportAs === 'raster'
+                    ? t(
+                        '仅保留页面图像，未译处保留原文。',
+                        'Image only. Untranslated regions stay intact.',
+                      )
+                    : done < rows.length
+                      ? t(
+                          '未翻译的部分将保留原文。',
+                          'Untranslated text stays in the original language.',
+                        )
+                      : t(
+                          '导出会生成新文件，原文件保持不变。',
+                          'Export creates a new file and keeps your original.',
+                        )}
             </small>
             <div class="button-group">
               <select
@@ -799,7 +808,8 @@ export function Documents({
                 disabled={busy}
                 onChange={(e) => selectExport(e.currentTarget.value)}
               >
-                {model.layoutPdf && <option value="layout">{t('版面 PDF', 'Layout PDF')}</option>}
+                {model.layoutPdf && <option value="layout">{t('可检索 PDF', 'Searchable PDF')}</option>}
+                {model.layoutPdf && <option value="raster">{t('图像 PDF', 'Image PDF')}</option>}
                 <option value="original">{formatted ? ext.toUpperCase() : 'TXT'}</option>
                 {formatted && ext !== 'txt' && <option value="txt">TXT</option>}
                 <option value="html">HTML</option>
