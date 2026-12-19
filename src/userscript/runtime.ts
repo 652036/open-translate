@@ -4,21 +4,13 @@ import { matchingRule, normalizeSettings, type Bookmark } from '../shared/settin
 import type { Batch, Config, Message, Page, Protocol } from '../shared/messages'
 import { contextExcerpt } from '../shared/text'
 import { requestViaManager } from './transport'
+import { read, write, googleLog } from './storage'
+
+export { read, write } from './storage'
 
 const preferencesKey = 'ot.preferences.v1'
 const libraryKey = 'ot.bookmarks.v1'
 export const dockKey = 'ot.dock.v1'
-export function read<T>(key: string): T | undefined {
-  try {
-    const stored = GM_getValue(key)
-    return typeof stored === 'string' ? JSON.parse(stored) : undefined
-  } catch {
-    return undefined
-  }
-}
-export function write(key: string, value: unknown) {
-  GM_setValue(key, JSON.stringify(value))
-}
 function storedState(): State {
   const raw = read<State>(preferencesKey)
   return {
@@ -37,7 +29,7 @@ type Group = { controller: AbortController; users: number }
 /** One instance per top-level document. All privileged operations stay in
  * the script sandbox. Nothing is exposed on window or a DOM message channel. */
 export class ManagerRuntime {
-  private queue = new TranslatorQueue(requestViaManager)
+  private queue = new TranslatorQueue(requestViaManager, googleLog())
   private groups = new Map<string, Group>()
   private state = storedState()
   private snapshot = publicConfig(this.state)

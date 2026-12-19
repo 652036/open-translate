@@ -64,7 +64,10 @@ const labels: Record<string, [string, string]> = {
   'http:401': ['密钥无效或已过期。', 'Invalid or expired API key.'],
   'http:403': ['服务拒绝访问，请检查密钥和权限。', 'Access denied. Check API key and permissions.'],
   'http:404': ['未找到服务地址或模型。', 'Service endpoint or model not found.'],
-  'http:429': ['请求过多或额度不足，请稍后再试。', 'Too many requests or quota exceeded. Retry later.'],
+  'http:429': [
+    '翻译服务暂时限制了请求，请稍后重试。',
+    'The translation service is limiting requests. Try again later.',
+  ],
   'http:456': ['本月翻译额度已用完。', 'Translation quota exhausted.'],
 }
 export function codeOf(err: unknown) {

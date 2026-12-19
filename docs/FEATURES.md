@@ -1,6 +1,6 @@
 # 与沉浸式翻译的功能对照
 
-本表以公开使用文档中的用户操作为对照，记录 Open Translate 0.3.0 的覆盖范围。功能名称相似并不保证相同的站点覆盖、翻译质量、速度或排版还原率。
+本表以公开使用文档中的用户操作为对照，记录 Open Translate 0.3.1 的覆盖范围。功能名称相似并不保证相同的站点覆盖、翻译质量、速度或排版还原率。
 
 参考 [产品文档](https://immersivetranslate.com/zh-Hans/docs/) · [快速开始](https://immersivetranslate.com/zh-Hans/docs/usage/) · [网页](https://immersivetranslate.com/zh-Hans/docs/features/webpage/) · [PDF](https://immersivetranslate.com/zh-Hans/docs/features/pdf/) · [图片](https://immersivetranslate.com/zh-Hans/docs/features/image/) · [高级规则](https://immersivetranslate.com/zh-Hans/docs/advanced/)
 

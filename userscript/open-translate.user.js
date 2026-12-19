@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.3.0
+// @version      0.3.1
 // @description  Click the floating button to translate and click again to restore. Text for translation goes to your chosen service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译，再点还原。支持双语字幕、划词和输入翻译。待译文字发往所选服务，默认 Google。
 // @author       Open Translate contributors
@@ -21,6 +21,10 @@
 // @downloadURL  none
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_listValues
+// @grant        GM_saveTab
+// @grant        GM_getTabs
+// @grant        GM_deleteValue
 // @grant        GM_addValueChangeListener
 // @grant        GM_registerMenuCommand
 // @grant        GM_xmlhttpRequest
@@ -1838,15 +1842,15 @@
     })
   );
   function changeTitle(input, plain) {
-    let prefix = "", body = input, suffix = "";
+    let prefix2 = "", body = input, suffix = "";
     if (input.length < 640 && !input.includes(`
 `)) {
       let credit = input.match(/^(⟦\d+⟧)( \([\p{L}\p{M}\d .,'’_-]{1,72}\))?(⟦\d+⟧)?: (.+) (⟦\d+⟧)$/u);
-      credit && plain(credit[1]).startsWith("@") && (!credit[3] || !plain(credit[3])) && /^(PR|MR) #\d+$/.test(plain(credit[5])) && (prefix = credit[1] + (credit[2] || "") + (credit[3] || "") + "：", body = credit[4], suffix = " " + credit[5], /^Revert .+/.test(body) && (prefix += "撤销更改：", body = body.slice(7)));
+      credit && plain(credit[1]).startsWith("@") && (!credit[3] || !plain(credit[3])) && /^(PR|MR) #\d+$/.test(plain(credit[5])) && (prefix2 = credit[1] + (credit[2] || "") + (credit[3] || "") + "：", body = credit[4], suffix = " " + credit[5], /^Revert .+/.test(body) && (prefix2 += "撤销更改：", body = body.slice(7)));
       let heading = body.match(/^([a-z]{2,8})(\([\w./-]{1,50}\))?(!?): (.+)$/), label = heading && changeLabels.get(heading[1]);
-      heading && label && (prefix += label + (heading[2] || "") + heading[3] + "：", body = heading[4]);
+      heading && label && (prefix2 += label + (heading[2] || "") + heading[3] + "：", body = heading[4]);
     }
-    return { prefix, body, suffix };
+    return { prefix: prefix2, body, suffix };
   }
 
   // src/shared/text.ts
@@ -1944,8 +1948,8 @@
       for (let [key] of masked.matchAll(marker)) {
         let value = plain(key);
         if (!value || !values.has(key) || aliases.has(key)) continue;
-        let prefix = isIdentity(value) ? value[0] : "";
-        aliases.set(key, prefix + "OTX" + aliases.size + "Q");
+        let prefix2 = isIdentity(value) ? value[0] : "";
+        aliases.set(key, prefix2 + "OTX" + aliases.size + "Q");
       }
     return {
       masked,
@@ -2178,7 +2182,10 @@
     "http:401": ["密钥无效或已过期。", "Invalid or expired API key."],
     "http:403": ["服务拒绝访问，请检查密钥和权限。", "Access denied. Check API key and permissions."],
     "http:404": ["未找到服务地址或模型。", "Service endpoint or model not found."],
-    "http:429": ["请求过多或额度不足，请稍后再试。", "Too many requests or quota exceeded. Retry later."],
+    "http:429": [
+      "翻译服务暂时限制了请求，请稍后重试。",
+      "The translation service is limiting requests. Try again later."
+    ],
     "http:456": ["本月翻译额度已用完。", "Translation quota exhausted."]
   };
   function codeOf(err2) {
@@ -3537,8 +3544,8 @@
       "当前浏览器不支持 Translator API，请使用支持此功能的 Chrome 或其他翻译服务。",
       "This browser does not support the Translator API. Choose a supported version of Chrome or another service."
     ) : id === "google" ? t3(
-      "无需密钥。此入口使用 Google 的非官方网页接口，可能限流、变更或无法访问。生产环境建议使用 Google Cloud 等正式 API。",
-      "No key needed. This unofficial Google web endpoint may be rate-limited, change or be unavailable. For production, use an official API such as Google Cloud."
+      "无需密钥。每 60 秒最多发出 100 次请求，超出自动排队，不设每日上限。Google 的非官方网页接口仍可能限流、变更或无法访问。",
+      "No key needed. Up to 100 requests per rolling minute. Extra requests wait automatically, with no daily cap in this app. Google may limit, change or disable this unofficial endpoint."
     ) : id === "mymemory" ? t3(
       "免密钥，有每日免费额度。每次请求最多 500 字节，扩展会自动分段。建议明确选择原文语言。",
       "Free daily quota without a key. Requests are split below 500 bytes. Choose an explicit source language for best results."
@@ -4455,8 +4462,8 @@
       let task = list[0];
       if (task.removed || task.state !== "working" && task.state !== "done" || task.item.hint !== item.hint)
         return;
-      let check = snapshot(task.item, this.s, this.rule);
-      if (check && check.text === task.item.text) return check.text;
+      let check2 = snapshot(task.item, this.s, this.rule);
+      if (check2 && check2.text === task.item.text) return check2.text;
     }
     async execute(task) {
       let item = snapshot(task.item, this.s, this.rule);
@@ -4897,11 +4904,11 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       return !!this.timer;
     }
     toggle(enabled) {
-      enabled !== this.enabled && (enabled ? (this.group = newGroup(), this.timer = window.setInterval(() => this.update(), 170), this.update()) : (clearInterval(this.timer), this.timer = 0, cancel(this.group), this.revision++, this.source = "", this.host.remove(), this.line.textContent = ""));
+      enabled !== this.enabled && (enabled ? (this.group = newGroup(), this.timer = window.setInterval(() => this.update(), 170), this.update()) : (clearInterval(this.timer), this.timer = 0, cancel(this.group), this.revision++, this.source = "", this.submitted = !1, this.host.remove(), this.line.textContent = ""));
     }
     update() {
       let cue = document.hidden ? void 0 : currentCue(this.rule);
-      if (this.source !== (cue?.text ?? "") && (this.revision++, this.source = cue?.text ?? "", this.submitted = !1, this.changed = performance.now(), this.line.textContent = "", this.host.remove()), !cue || cue.text.length > 1200 || !hasWords(cue.text)) return;
+      if (this.source !== (cue?.text ?? "") && (this.submitted && !this.line.textContent && (cancel(this.group), this.group = newGroup()), this.revision++, this.source = cue?.text ?? "", this.submitted = !1, this.changed = performance.now(), this.line.textContent = "", this.host.remove()), !cue || cue.text.length > 1200 || !hasWords(cue.text)) return;
       let { rect, text, hint } = cue, s3 = this.settings;
       if (s3.skipTarget && isTargetText(text, s3.target, hint)) return;
       let parent = document.fullscreenElement ?? document.documentElement;
@@ -5332,24 +5339,90 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     return extract(job.provider, raw);
   }
 
-  // src/background/queue.ts
+  // src/background/rate.ts
+  var googleStartsKey = "ot.google.starts.v1";
+  function recentGoogleStart(time, now) {
+    return Number.isSafeInteger(time) && time > now - 6e4 && time <= now;
+  }
+  function check(signal) {
+    if (signal?.aborted) throw new Error("cancelled");
+  }
+  function delay(ms, signal) {
+    return check(signal), new Promise((resolve, reject) => {
+      let timer = setTimeout(() => {
+        signal.removeEventListener("abort", cancel2), resolve();
+      }, ms);
+      function cancel2() {
+        clearTimeout(timer), reject(new Error("cancelled"));
+      }
+      signal.addEventListener("abort", cancel2, { once: !0 });
+    });
+  }
   var Pool = class {
     constructor(limit) {
       this.limit = limit;
     }
     limit;
-    waiting = [];
+    waiting = /* @__PURE__ */ new Set();
     running = 0;
-    async run(job) {
-      this.running >= this.limit ? await new Promise((resolve) => this.waiting.push(resolve)) : this.running++;
+    async run(job, signal) {
+      check(signal), this.running >= this.limit ? await new Promise((resolve, reject) => {
+        let ready = () => {
+          signal?.removeEventListener("abort", cancel2), resolve();
+        }, cancel2 = () => {
+          this.waiting.delete(ready), reject(new Error("cancelled"));
+        };
+        this.waiting.add(ready), signal?.addEventListener("abort", cancel2, { once: !0 });
+      }) : this.running++;
       try {
-        return await job();
+        return check(signal), await job();
       } finally {
-        let next = this.waiting.shift();
-        next ? next() : this.running--;
+        let next = this.waiting.values().next().value;
+        next ? (this.waiting.delete(next), next()) : this.running--;
       }
     }
-  }, Lru = class {
+  }, GoogleWindow = class {
+    constructor(log) {
+      this.log = log;
+    }
+    log;
+    serial = new Pool(1);
+    starts = [];
+    async remaining() {
+      let stored = await this.log?.read(), now = Date.now(), recent = (time) => recentGoogleStart(time, now);
+      if (this.starts = this.starts.filter(recent), Array.isArray(stored)) {
+        let shared = stored.filter(recent).sort((a4, b) => b - a4).slice(0, 100);
+        for (let i4 = 0; i4 < shared.length; i4++) this.starts[i4] = Math.max(this.starts[i4] ?? 0, shared[i4]);
+      }
+      return this.starts.length < 100 ? 0 : this.starts.at(-1) + 6e4 - now;
+    }
+    async run(signal, send) {
+      let { response } = await this.serial.run(async () => {
+        for (; ; ) {
+          check(signal);
+          let wait = await this.remaining();
+          if (wait > 0) {
+            await delay(Math.min(wait, 2e4), signal);
+            continue;
+          }
+          let release = await this.log?.reserve?.(signal, 100 - this.starts.length);
+          if (release !== null)
+            try {
+              if (release && await this.remaining() > 0) continue;
+              check(signal);
+              let response2 = send();
+              return this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response: response2 };
+            } finally {
+              release?.();
+            }
+        }
+      }, signal);
+      return response;
+    }
+  };
+
+  // src/background/queue.ts
+  var Lru = class {
     constructor(capacity) {
       this.capacity = capacity;
     }
@@ -5368,12 +5441,15 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     clear() {
       this.entries.clear();
     }
-  }, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), TranslatorQueue = class {
-    constructor(fetcher = request) {
+  }, TranslatorQueue = class {
+    constructor(fetcher = request, starts) {
       this.fetcher = fetcher;
+      this.google = new GoogleWindow(starts);
     }
     fetcher;
     pool = new Pool(3);
+    googlePool = new Pool(3);
+    google;
     pending = /* @__PURE__ */ new Map();
     cache = new Lru(400);
     cooldown = /* @__PURE__ */ new Map();
@@ -5382,16 +5458,25 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.revision++, this.cache.clear(), this.cooldown.clear();
     }
     async fetch(job, signal) {
-      if (signal.aborted) throw new Error("cancelled");
-      if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429);
-      try {
-        return await this.fetcher(job, signal);
-      } catch (err2) {
-        if (err2 instanceof HttpError && err2.status === 429 && this.cooldown.set(job.provider, Date.now() + 1e3 * Math.max(5, err2.retryAfter || 0)), err2 instanceof HttpError && [502, 503, 504].includes(err2.status) && ["google", "mymemory"].includes(job.provider) && err2.retryAfter <= 2) {
-          if (await wait(Math.max(600, err2.retryAfter * 1e3)), signal.aborted) throw new Error("cancelled");
-          return this.fetcher(job, signal);
+      let google = job.provider === "google", checkReady = () => {
+        if (signal.aborted) throw new Error("cancelled");
+        if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429);
+      }, send = () => (checkReady(), this.fetcher(job, signal).catch((err2) => {
+        if (err2 instanceof HttpError && err2.status === 429) {
+          let until = Date.now() + 1e3 * Math.max(5, err2.retryAfter || 0);
+          this.cooldown.set(job.provider, Math.max(until, this.cooldown.get(job.provider) ?? 0));
         }
         throw err2;
+      }));
+      for (let attempt = 0; ; attempt++) {
+        checkReady();
+        try {
+          return await (google ? this.googlePool.run(() => this.google.run(signal, send), signal) : this.pool.run(send, signal));
+        } catch (err2) {
+          if (!(err2 instanceof HttpError) || attempt || ![502, 503, 504].includes(err2.status) || !(google || job.provider === "mymemory") || !(err2.retryAfter <= 2))
+            throw err2;
+          await delay(Math.max(600, err2.retryAfter * 1e3), signal);
+        }
       }
     }
     async translate(job, hint, s3, signal) {
@@ -5412,7 +5497,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       if (prior !== void 0) return prior;
       let entry = this.pending.get(key);
       if (!entry || entry.controller.signal.aborted) {
-        let controller = new AbortController(), promise = this.pool.run(async () => {
+        let controller = new AbortController(), promise = (async () => {
           let { signal: signal2 } = controller;
           if (signal2.aborted) throw new Error("cancelled");
           let kind = engine(provider).kind, src = kind === "memory" && source === "auto" ? await identify(text, hint) : source, limit = kind === "memory" ? 480 : kind === "gtx" ? 1700 : kind === "chat" || kind === "claude" || kind === "gemini" ? 3600 : 5e3, result = await translateText(
@@ -5424,7 +5509,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
             s3.enhance ? { source, google: kind === "gtx", webLabels: kind === "gtx" && job.webLabel } : void 0
           );
           return s3.cache && !signal2.aborted && rev2 === this.revision && this.cache.set(key, result), result;
-        });
+        })();
         entry = { promise, controller, users: /* @__PURE__ */ new Set() }, this.pending.set(key, entry);
         let remove = () => {
           this.pending.get(key) === entry && this.pending.delete(key);
@@ -5432,18 +5517,14 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         promise.then(remove, remove);
       }
       let current2 = entry, id = /* @__PURE__ */ Symbol();
-      current2.users.add(id);
-      let cancel2 = () => {
-        current2.users.delete(id), current2.users.size || current2.controller.abort();
-      };
-      signal.addEventListener("abort", cancel2, { once: !0 });
-      try {
-        let result = await current2.promise;
-        if (signal.aborted) throw new Error("cancelled");
-        return result;
-      } finally {
-        signal.removeEventListener("abort", cancel2), current2.users.delete(id);
-      }
+      return current2.users.add(id), new Promise((resolve, reject) => {
+        let cancel2 = () => {
+          current2.users.delete(id), current2.users.size || current2.controller.abort(), reject(new Error("cancelled"));
+        };
+        signal.addEventListener("abort", cancel2, { once: !0 }), current2.promise.then(resolve, reject).then(() => {
+          signal.removeEventListener("abort", cancel2), current2.users.delete(id);
+        });
+      });
     }
   };
 
@@ -5532,8 +5613,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
                   throw new Error("network");
                 if (!response.status) throw new Error("network");
                 if (response.status < 200 || response.status >= 300) {
-                  let wait2 = /^retry-after:\s*(\d+)/im.exec(response.responseHeaders || "");
-                  throw new HttpError(response.status, Number(wait2?.[1] || 0));
+                  let wait = /^retry-after:\s*(\d+)/im.exec(response.responseHeaders || "");
+                  throw new HttpError(response.status, Number(wait?.[1] || 0));
                 }
                 if (!response.responseText || response.responseText.length > 2e6)
                   throw new Error("response");
@@ -5553,8 +5634,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     });
   }
 
-  // src/userscript/runtime.ts
-  var preferencesKey = "ot.preferences.v1", libraryKey = "ot.bookmarks.v1", dockKey = "ot.dock.v1";
+  // src/userscript/storage.ts
   function read(key) {
     try {
       let stored = GM_getValue(key);
@@ -5566,6 +5646,86 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   function write(key, value) {
     GM_setValue(key, JSON.stringify(value));
   }
+  var prefix = googleStartsKey + ".", claimLifetime = 3e3;
+  function googleLog() {
+    if (typeof GM_listValues != "function" || typeof GM_deleteValue != "function") return;
+    let live = typeof GM_getTabs == "function" && typeof GM_saveTab == "function", key = "", starts = [], pending, active2 = [];
+    function publish() {
+      let entry = { key, starts, pending };
+      if (live)
+        try {
+          GM_saveTab(entry);
+        } catch {
+          live = !1;
+        }
+      if (!(live && pending !== void 0))
+        try {
+          !starts.length && pending === void 0 ? GM_deleteValue(key) : write(key, { starts, pending });
+        } catch {
+        }
+    }
+    function snapshot2(signal) {
+      return new Promise((resolve) => {
+        function finish(tabs = {}) {
+          clearTimeout(timer), signal.removeEventListener("abort", stop), resolve(Object.values(tabs));
+        }
+        let stop = () => finish(), timer = setTimeout(stop, claimLifetime);
+        if (signal.aborted) return stop();
+        signal.addEventListener("abort", stop, { once: !0 });
+        try {
+          GM_getTabs(finish);
+        } catch {
+          stop();
+        }
+      });
+    }
+    function scan() {
+      let now = Date.now(), expired = (time) => time <= now - 6e4, logs = /* @__PURE__ */ new Map();
+      try {
+        for (let name of GM_listValues()) {
+          if (!name.startsWith(prefix)) continue;
+          let value = read(name);
+          Array.isArray(value?.starts) && (name !== key && value.starts.every(expired) && (value.pending === void 0 || expired(value.pending)) ? GM_deleteValue(name) : logs.set(name, value));
+        }
+      } catch {
+      }
+      for (let tab of active2)
+        tab?.key?.startsWith(prefix) && Array.isArray(tab.starts) && logs.set(tab.key, tab);
+      key && logs.set(key, { key, starts, pending });
+      let times = [], reserved2 = 0;
+      for (let [name, value] of logs)
+        times.push(...value.starts.slice(0, 100).filter((t3) => recentGoogleStart(t3, now))), name !== key && value.pending !== void 0 && now - value.pending < claimLifetime && reserved2++;
+      return { times, reserved: reserved2 };
+    }
+    function release() {
+      pending !== void 0 && (pending = void 0, publish());
+    }
+    return {
+      read: () => scan().times,
+      async reserve(signal, available) {
+        let now = Date.now();
+        starts = starts.filter((t3) => recentGoogleStart(t3, now)), starts.length || (key = prefix + crypto.getRandomValues(new Uint32Array(3)).join(".")), pending = now, publish();
+        try {
+          if (live) {
+            if (active2 = await snapshot2(signal), signal.aborted) throw new Error("cancelled");
+            if (!active2.some((page) => page?.key === key && page.pending === now))
+              return active2.length || (live = !1), release(), await delay(40, signal), null;
+          } else
+            await delay(available <= 10 ? 160 : 35, signal);
+          let { times, reserved: reserved2 } = scan();
+          return times.length + reserved2 < 100 && Date.now() - now < claimLifetime ? release : (release(), times.length < 100 && await delay(30 + Math.random() * 120, signal), null);
+        } catch (err2) {
+          throw release(), err2;
+        }
+      },
+      write(all) {
+        starts.unshift(all[0]), pending = void 0, publish();
+      }
+    };
+  }
+
+  // src/userscript/runtime.ts
+  var preferencesKey = "ot.preferences.v1", libraryKey = "ot.bookmarks.v1", dockKey = "ot.dock.v1";
   function storedState() {
     let raw = read(preferencesKey);
     return {
@@ -5580,7 +5740,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     return Array.isArray(items) ? items : [];
   }
   var ManagerRuntime = class {
-    queue = new TranslatorQueue(requestViaManager);
+    queue = new TranslatorQueue(requestViaManager, googleLog());
     groups = /* @__PURE__ */ new Map();
     state = storedState();
     snapshot = publicConfig(this.state);
@@ -7157,7 +7317,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     function literal(value) {
       formatters.push(() => value);
     }
-    function segment(original, body, prefix = "", sep = newline, kind = "text", label) {
+    function segment(original, body, prefix2 = "", sep = newline, kind = "text", label) {
       let masked = protect(body);
       if (!hasWords(masked.source)) {
         literal(original);
@@ -7167,7 +7327,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       rows.push({ source: masked.source, display: masked.restore, label }), formatters.push((values, dual) => {
         if (!values[i4]) return original;
         let dst = masked.restore(values[i4]).trim();
-        return ["subtitle", "ass", "lrc"].includes(kind) && (dst = dst.replace(/\r?\n/g, " ")), kind === "subtitle" && (dst = dst.replace(/-->/g, "→")), outputRow(original, prefix + dst, dual ? "dual" : "only", sep);
+        return ["subtitle", "ass", "lrc"].includes(kind) && (dst = dst.replace(/\r?\n/g, " ")), kind === "subtitle" && (dst = dst.replace(/-->/g, "→")), outputRow(original, prefix2 + dst, dual ? "dual" : "only", sep);
       });
     }
     let lines = text.replace(/\r\n?/g, `
@@ -7232,7 +7392,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
             literal(line);
             continue;
           }
-          let prefix = line.match(/^(\s*(?:#{1,6} |[-+*] |\d+[.)] |> )?)/)?.[0] ?? "", body = line.slice(prefix.length), mask = protect(body);
+          let prefix2 = line.match(/^(\s*(?:#{1,6} |[-+*] |\d+[.)] |> )?)/)?.[0] ?? "", body = line.slice(prefix2.length), mask = protect(body);
           if (!hasWords(mask.source)) {
             literal(line);
             continue;
@@ -7240,11 +7400,11 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           let i4 = rows.length;
           rows.push({ source: mask.source, display: mask.restore }), formatters.push((values, dual) => {
             let translated = values[i4] && mask.restore(values[i4]);
-            return translated ? dual ? line + "  " + newline + prefix.replace(/(?:#{1,6} |[-+*] |\d+[.)] )$/, (match) => " ".repeat(match.length)) + translated : prefix + translated : line;
+            return translated ? dual ? line + "  " + newline + prefix2.replace(/(?:#{1,6} |[-+*] |\d+[.)] )$/, (match) => " ".repeat(match.length)) + translated : prefix2 + translated : line;
           });
         } else {
-          let prefix = line.match(/^\s*/)?.[0] ?? "";
-          segment(line, line.trim(), prefix);
+          let prefix2 = line.match(/^\s*/)?.[0] ?? "";
+          segment(line, line.trim(), prefix2);
         }
       }
     }
@@ -9502,7 +9662,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.3.0";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.3.1";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);

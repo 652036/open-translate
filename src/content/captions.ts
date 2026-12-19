@@ -126,6 +126,7 @@ export class Captions {
       cancel(this.group)
       this.revision++
       this.source = ''
+      this.submitted = false
       this.host.remove()
       this.line.textContent = ''
     }
@@ -133,6 +134,11 @@ export class Captions {
   private update() {
     const cue = document.hidden ? undefined : currentCue(this.rule)
     if (this.source !== (cue?.text ?? '')) {
+      // Do not spend a future request on an expired cue while the queue is full.
+      if (this.submitted && !this.line.textContent) {
+        cancel(this.group)
+        this.group = newGroup()
+      }
       this.revision++
       this.source = cue?.text ?? ''
       this.submitted = false

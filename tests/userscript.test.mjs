@@ -631,3 +631,183 @@ test('Page context in the manager stays out of other sections and excludes hidde
   })
   assert.doesNotMatch(JSON.stringify(sent), /passcode/)
 })
+
+test('Google minute limit survives reload. Restoring the page cancels queued requests', async (t) => {
+  const { page, ball, requests, output, reload } = await fixture(t, {
+    html: '<html lang="en"><body><article><p>The first example.</p><p>A second paragraph.</p></article></body></html>',
+  })
+  const now = Date.now()
+  await page.clock.setFixedTime(new Date(now))
+  await page.evaluate(
+    (now) =>
+      window.fixture.remote('ot.google.starts.v1.fixture', { starts: Array(99).fill(now - 59750) }),
+    now,
+  )
+  await ball.click()
+  await output.first().waitFor()
+  await page.waitForTimeout(320)
+  assert.equal((await requests()).length, 1)
+  const times = await page.evaluate(() =>
+    Object.entries(window.fixture.values)
+      .filter(([key]) => key.startsWith('ot.google.starts.v1.'))
+      .flatMap(([, value]) => JSON.parse(value).starts),
+  )
+  assert.equal(times.length, 100)
+  assert.ok(times.every(Number.isSafeInteger))
+  await ball.click()
+  await output.first().waitFor({ state: 'detached' })
+  await page.clock.setFixedTime(new Date(now + 300))
+  await page.waitForTimeout(320)
+  assert.equal((await requests()).length, 1)
+  // Simulate 99 recent requests from another tab, then recreate the document.
+  await page.evaluate(
+    (now) =>
+      window.fixture.remote('ot.google.starts.v1.fixture', { starts: Array(99).fill(now - 59450) }),
+    now,
+  )
+  await reload()
+  await ball.click()
+  await page.waitForTimeout(380)
+  assert.equal((await requests()).length, 0)
+  await page.clock.setFixedTime(new Date(now + 550))
+  await output.nth(1).waitFor()
+  assert.equal(
+    await page.evaluate(() => window.fixture.values['ot.google.starts.v1.fixture']),
+    undefined,
+  )
+  assert.equal((await requests()).length, 2)
+  assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
+})
+
+test('Google queued subtitles discard expired cues and resume with the current line', async (t) => {
+  const { page, ball, popup, requests } = await fixture(t, {
+    html: '<html lang=en><body><div class="ytp-caption-segment">Expired line</div></body></html>',
+  })
+  const now = Date.now()
+  await page.clock.setFixedTime(new Date(now))
+  await page.evaluate(
+    (now) =>
+      window.fixture.remote('ot.google.starts.v1.fixture', { starts: Array(100).fill(now - 59750) }),
+    now,
+  )
+  await ball.click({ button: 'right' })
+  await popup.getByRole('switch', { name: '双语字幕' }).click()
+  await page.waitForTimeout(520)
+  await page.locator('.ytp-caption-segment').evaluate((el) => (el.textContent = 'Current line'))
+  await page.waitForTimeout(520)
+  assert.equal((await requests()).length, 0)
+  await page.clock.setFixedTime(new Date(now + 250))
+  await page.locator('[data-open-translate=captions] div').filter({ hasText: 'Current line' }).waitFor()
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['Current line'],
+  )
+})
+
+test('Google tabs settle simultaneous claims on the last slot, even with delayed manager updates', async (t) => {
+  const first = await fixture(t, { html: '<article lang="en"><p>Read the first story.</p></article>' })
+  const second = await fixture(t, { html: '<article lang="en"><p>Read another story.</p></article>' })
+  const now = Date.now()
+  for (const [sender, receiver] of [
+    [first, second],
+    [second, first],
+  ]) {
+    await sender.page.clock.setFixedTime(new Date(now))
+    await sender.page.exposeFunction('replicate', async (key, value) => {
+      await receiver.page.evaluate(
+        ([key, value]) => {
+          if (value === null) delete window.fixture.values[key]
+          else window.fixture.remote(key, JSON.parse(value))
+        },
+        [key, value],
+      )
+    })
+    await sender.page.evaluate((now) => {
+      window.fixture.remote('ot.google.starts.v1.fixture', { starts: Array(99).fill(now - 59750) })
+      const set = GM_setValue
+      const remove = GM_deleteValue
+      window.GM_setValue = (key, value) => {
+        set(key, value)
+        if (key.startsWith('ot.google.starts.v1.')) setTimeout(() => window.replicate(key, value), 20)
+      }
+      window.GM_deleteValue = (key) => {
+        remove(key)
+        if (key.startsWith('ot.google.starts.v1.')) setTimeout(() => window.replicate(key, null), 20)
+      }
+    }, now)
+  }
+  await Promise.all([first.ball.click(), second.ball.click()])
+  await Promise.race([first.output.waitFor(), second.output.waitFor()])
+  await first.page.waitForTimeout(420)
+  assert.equal((await first.requests()).length + (await second.requests()).length, 1)
+  for (const { page } of [first, second]) await page.clock.setFixedTime(new Date(now + 250))
+  await Promise.all([first.output.waitFor(), second.output.waitFor()])
+  await first.page.waitForTimeout(80)
+  assert.equal((await first.requests()).length, 1)
+  assert.equal((await second.requests()).length, 1)
+})
+
+test('Google asks the manager for live counts when per-page GM values have not synchronized', async (t) => {
+  const now = Date.now()
+  const tabStore = new Map()
+  const tabs = []
+  for (let i = 0; i < 3; i++) {
+    const fixtureTab = await fixture(t, {
+      tabStore,
+      html:
+        '<article lang="en"><p>Opening paragraph ' +
+        i +
+        '</p><p>Final paragraph ' +
+        i +
+        '</p></article>',
+      values: { 'ot.google.starts.v1.fixture': JSON.stringify({ starts: Array(97).fill(now - 59750) }) },
+    })
+    await fixtureTab.page.clock.setFixedTime(new Date(now))
+    tabs.push(fixtureTab)
+  }
+  const count = () =>
+    Array.from(tabStore.values()).reduce((n, page) => n + (page.starts?.length ?? 0), 0)
+  await Promise.all(tabs.map((tab) => tab.ball.click()))
+  const end = Date.now() + 6000
+  while (count() < 3 && Date.now() < end) await tabs[0].page.waitForTimeout(60)
+  await tabs[0].page.waitForTimeout(300)
+  assert.equal(count(), 3)
+  assert.equal((await Promise.all(tabs.map((tab) => tab.requests()))).flat().length, 3)
+  await Promise.all(tabs.map((tab) => tab.page.clock.setFixedTime(new Date(now + 250))))
+  await Promise.all(tabs.map((tab) => tab.output.nth(1).waitFor()))
+  assert.equal(count(), 6)
+  for (const { page } of tabs) {
+    const keys = await page.evaluate(() =>
+      GM_listValues().filter(
+        (name) => name.startsWith('ot.google.starts.v1.') && name !== 'ot.google.starts.v1.fixture',
+      ),
+    )
+    // No notification of another page's GM_setValue was delivered in this fixture.
+    assert.equal(keys.length, 1)
+  }
+})
+
+test('Closing an active tab retains its last Google request until it ages out', async (t) => {
+  const now = Date.now()
+  const tabStore = new Map()
+  const html = '<article lang="en"><p>Reading in another tab.</p></article>'
+  const first = await fixture(t, {
+    tabStore,
+    html,
+    values: { 'ot.google.starts.v1.other': JSON.stringify({ starts: Array(99).fill(now - 59750) }) },
+  })
+  await first.page.clock.setFixedTime(new Date(now))
+  await first.ball.click()
+  await first.output.waitFor()
+  const values = await first.page.evaluate(() => window.fixture.values)
+  await first.page.close()
+  assert.equal(tabStore.size, 0)
+  const next = await fixture(t, { tabStore, html, values })
+  await next.page.clock.setFixedTime(new Date(now))
+  await next.ball.click()
+  await next.page.waitForTimeout(360)
+  assert.equal((await next.requests()).length, 0)
+  await next.page.clock.setFixedTime(new Date(now + 250))
+  await next.output.waitFor()
+  assert.equal((await next.requests()).length, 1)
+})

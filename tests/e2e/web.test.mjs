@@ -460,3 +460,28 @@ test('writing requires explicit replacement, preserves surrounding text and refu
   await delay(150)
   assert.equal(await field.inputValue(), 'New draft')
 })
+
+test('Google minute budget is shared across tabs and resumes without reporting a service error', async (t) => {
+  const { app, site, calls, save } = await setup(t)
+  await save()
+  const first = await site('<main lang=en><p>First tab example</p></main>')
+  const second = await site('<main lang=en><p>Second tab example</p></main>', 'other.example')
+  await app.evaluate(() =>
+    chrome.storage.session.set({ 'ot.google.starts.v1': Array(99).fill(Date.now() - 57000) }),
+  )
+  await Promise.all([first.command('start'), second.command('start')])
+  await eventually(() => calls.length === 1)
+  await delay(240)
+  assert.equal(calls.length, 1)
+  const entries = await app.evaluate(
+    async () => (await chrome.storage.session.get('ot.google.starts.v1'))['ot.google.starts.v1'],
+  )
+  assert.equal(entries.length, 100)
+  assert.ok(entries.every(Number.isSafeInteger))
+  await eventually(() => calls.length === 2)
+  for (const tab of [first, second]) {
+    await tab.page.locator(tr).first().waitFor()
+    assert.equal((await tab.command('status')).failed, 0)
+  }
+  assert.deepEqual(calls.map((c) => c.text).sort(), ['First tab example', 'Second tab example'])
+})

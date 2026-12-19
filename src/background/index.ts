@@ -22,8 +22,18 @@ import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
 import { TranslatorQueue } from './queue'
+import { googleStartsKey } from './rate'
 
-const queue = new TranslatorQueue()
+// One log per browser session, shared by all tabs and restored after MV3 worker suspension.
+const queue = new TranslatorQueue(undefined, {
+  async read() {
+    const data = await chrome.storage.session.get(googleStartsKey).catch(() => undefined)
+    return data?.[googleStartsKey]
+  },
+  write(starts) {
+    void chrome.storage.session.set({ [googleStartsKey]: starts }).catch(() => {})
+  },
+})
 let generation = 0
 const groups = new Map<string, { controller: AbortController; users: number }>()
 const extension = chrome.runtime.getURL('')

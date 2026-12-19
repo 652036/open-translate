@@ -17,7 +17,7 @@ npm run verify
 | -------------------------------- | ------------------------------------------------------------------------------------- |
 | `npm run check`                  | TypeScript 严格检查，包含未使用变量和参数                                             |
 | `npm run format:check`           | 检查 Prettier 排版，`npm run format` 可修正                                           |
-| `npm test`                       | 分段、占位标记、术语、语言、文档、请求协议、并发、缓存、取消、私有仓库保护            |
+| `npm test`                       | 分段、占位标记、术语、语言、文档、请求协议、并发、滚动限流、缓存、取消、私有仓库保护  |
 | `npm run verify`                 | 类型检查、单元测试、三个构建产物、扩展与油猴脚本的浏览器测试                          |
 | `npm run build:userscript`       | 单独生成可安装的 `userscript/open-translate.user.js`                                  |
 | `npm run check:userscript`       | 重新构建到内存并逐字节比对仓库中的安装脚本                                            |
@@ -83,7 +83,7 @@ TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey
 
 ## 从 Git 备份恢复
 
-使用 `git clone open-translate-0.3.0.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
+使用 `git clone open-translate-0.3.1.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
 
 如需在自己登录的 GitHub 账号创建私有远端，可在干净的 `main` 分支手动运行下方命令。此操作会使用本机 GitHub CLI 的权限，可能创建私人仓库并推送当前提交。它不会在构建、安装或测试时自动执行。
 

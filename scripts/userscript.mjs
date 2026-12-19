@@ -43,6 +43,10 @@ const header = [
   ...[
     'GM_getValue',
     'GM_setValue',
+    'GM_listValues',
+    'GM_saveTab',
+    'GM_getTabs',
+    'GM_deleteValue',
     'GM_addValueChangeListener',
     'GM_registerMenuCommand',
     'GM_xmlhttpRequest',

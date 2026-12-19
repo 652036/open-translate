@@ -18,7 +18,7 @@ const article = `<!doctype html><html lang="en" data-theme="fixture">
 
 // This fixture owns its document and manager. Use open roots only here for
 // Playwright locators. tests/userscript-manager.mjs covers real closed roots.
-function installManager({ values, translations }) {
+function installManager({ values, translations, simulateTabs }) {
   const attach = Element.prototype.attachShadow
   Element.prototype.attachShadow = function (options) {
     return attach.call(
@@ -42,7 +42,15 @@ function installManager({ values, translations }) {
       listeners.get(key)?.(key, old, values[key], true)
     },
   })
+  if (simulateTabs) {
+    window.GM_saveTab = (state) => window.saveTabState(state)
+    window.GM_getTabs = (callback) => window.loadTabStates().then(callback)
+  }
   window.GM_getValue = (key, fallback) => values[key] ?? fallback
+  window.GM_listValues = () => Object.keys(values)
+  window.GM_deleteValue = (key) => {
+    delete values[key]
+  }
   window.GM_setValue = (key, value) => {
     values[key] = value
   }
@@ -107,6 +115,7 @@ export async function setup(
     touch = false,
     csp = false,
     values = {},
+    tabStore,
   } = {},
 ) {
   const ctx = await browser.newContext({
@@ -118,6 +127,16 @@ export async function setup(
   })
   const errors = []
   const page = await ctx.newPage()
+  if (tabStore) {
+    tabStore.set(page, {})
+    page.on('close', () => tabStore.delete(page))
+    await page.exposeFunction('saveTabState', (state) => {
+      tabStore.set(page, state)
+    })
+    await page.exposeFunction('loadTabStates', () =>
+      Object.fromEntries(Array.from(tabStore.values()).entries()),
+    )
+  }
   const unexpected = []
   page.on('pageerror', (err) => errors.push(err.message))
   page.setDefaultTimeout(8000)
@@ -147,7 +166,7 @@ export async function setup(
       // Navigating to the same hash preserves the JS world. Force a new document.
       await page.reload()
     } else await page.goto('https://fieldnotes.example/moon#article')
-    await page.evaluate(installManager, { values, translations })
+    await page.evaluate(installManager, { values, translations, simulateTabs: !!tabStore })
     await page.evaluate(script)
     await host.locator('.ot-app').waitFor({ state: 'attached' })
   }

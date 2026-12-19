@@ -19,6 +19,10 @@ declare function GM_xmlhttpRequest(options: {
   onabort: () => void
 }): { abort?: () => void }
 declare function GM_getValue(name: string, fallback?: string): string | undefined
+declare function GM_getTabs(callback: (tabs: Record<string, unknown>) => void): void
+declare function GM_saveTab(tab: object): void
+declare function GM_listValues(): string[]
+declare function GM_deleteValue(name: string): void
 declare function GM_setValue(name: string, value: string): void
 declare function GM_addValueChangeListener(
   name: string,

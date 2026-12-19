@@ -67,8 +67,8 @@ export function Services({ requested }: { requested?: string }) {
           )
     if (id === 'google')
       return t(
-        '无需密钥。此入口使用 Google 的非官方网页接口，可能限流、变更或无法访问。生产环境建议使用 Google Cloud 等正式 API。',
-        'No key needed. This unofficial Google web endpoint may be rate-limited, change or be unavailable. For production, use an official API such as Google Cloud.',
+        '无需密钥。每 60 秒最多发出 100 次请求，超出自动排队，不设每日上限。Google 的非官方网页接口仍可能限流、变更或无法访问。',
+        'No key needed. Up to 100 requests per rolling minute. Extra requests wait automatically, with no daily cap in this app. Google may limit, change or disable this unofficial endpoint.',
       )
     if (id === 'mymemory')
       return t(

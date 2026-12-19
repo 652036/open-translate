@@ -3,23 +3,9 @@ import { identify } from '../shared/languages'
 import type { Settings } from '../shared/settings'
 import { translateText } from '../shared/text'
 import { HttpError, request, type Job } from './provider'
+import { GoogleWindow, Pool, delay, type StartLog } from './rate'
 
-export class Pool {
-  private waiting: Array<() => void> = []
-  private running = 0
-  constructor(private readonly limit: number) {}
-  async run<T>(job: () => Promise<T>): Promise<T> {
-    if (this.running >= this.limit) await new Promise<void>((resolve) => this.waiting.push(resolve))
-    else this.running++
-    try {
-      return await job()
-    } finally {
-      const next = this.waiting.shift()
-      if (next) next()
-      else this.running--
-    }
-  }
-}
+export { Pool } from './rate'
 
 export class Lru<T> {
   private entries = new Map<string, T>()
@@ -45,40 +31,60 @@ export class Lru<T> {
   }
 }
 type Pending = { users: Set<symbol>; promise: Promise<string>; controller: AbortController }
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 export class TranslatorQueue {
   private pool = new Pool(3)
+  private googlePool = new Pool(3)
+  private google: GoogleWindow
   private pending = new Map<string, Pending>()
   private cache = new Lru<string>(400)
   private cooldown = new Map<EngineId, number>()
   private revision = 0
-  constructor(private readonly fetcher = request) {}
+  constructor(
+    private readonly fetcher = request,
+    starts?: StartLog,
+  ) {
+    this.google = new GoogleWindow(starts)
+  }
   clear() {
     this.revision++
     this.cache.clear()
     this.cooldown.clear()
   }
   private async fetch(job: Job, signal: AbortSignal) {
-    if (signal.aborted) throw new Error('cancelled')
-    if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429)
-    try {
-      return await this.fetcher(job, signal)
-    } catch (err) {
-      if (err instanceof HttpError && err.status === 429) {
-        this.cooldown.set(job.provider, Date.now() + 1000 * Math.max(5, err.retryAfter || 0))
+    const google = job.provider === 'google'
+    const checkReady = () => {
+      if (signal.aborted) throw new Error('cancelled')
+      if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429)
+    }
+    const send = () => {
+      checkReady()
+      return this.fetcher(job, signal).catch((err) => {
+        if (err instanceof HttpError && err.status === 429) {
+          const until = Date.now() + 1000 * Math.max(5, err.retryAfter || 0)
+          this.cooldown.set(job.provider, Math.max(until, this.cooldown.get(job.provider) ?? 0))
+        }
+        throw err
+      })
+    }
+    // Each actual HTTP attempt consumes one slot, including chunk and marker retries.
+    for (let attempt = 0; ; attempt++) {
+      checkReady()
+      try {
+        return await (google
+          ? this.googlePool.run(() => this.google.run(signal, send), signal)
+          : this.pool.run(send, signal))
+      } catch (err) {
+        if (!(err instanceof HttpError)) throw err
+        // Never automatically resubmit paid requests.
+        if (
+          attempt ||
+          ![502, 503, 504].includes(err.status) ||
+          !(google || job.provider === 'mymemory') ||
+          !(err.retryAfter <= 2)
+        )
+          throw err
+        await delay(Math.max(600, err.retryAfter * 1000), signal)
       }
-      // Never automatically resubmit paid requests.
-      if (
-        err instanceof HttpError &&
-        [502, 503, 504].includes(err.status) &&
-        ['google', 'mymemory'].includes(job.provider) &&
-        err.retryAfter <= 2
-      ) {
-        await wait(Math.max(600, err.retryAfter * 1000))
-        if (signal.aborted) throw new Error('cancelled')
-        return this.fetcher(job, signal)
-      }
-      throw err
     }
   }
   async translate(job: Job, hint: string | undefined, s: Settings, signal: AbortSignal) {
@@ -103,7 +109,7 @@ export class TranslatorQueue {
     let entry = this.pending.get(key)
     if (!entry || entry.controller.signal.aborted) {
       const controller = new AbortController()
-      const promise = this.pool.run(async () => {
+      const promise = (async () => {
         const { signal } = controller
         if (signal.aborted) throw new Error('cancelled')
         const kind = engine(provider).kind
@@ -128,7 +134,7 @@ export class TranslatorQueue {
         )
         if (s.cache && !signal.aborted && rev === this.revision) this.cache.set(key, result)
         return result
-      })
+      })()
       entry = { promise, controller, users: new Set() }
       this.pending.set(key, entry)
       const remove = () => {
@@ -139,18 +145,18 @@ export class TranslatorQueue {
     const current = entry
     const id = Symbol()
     current.users.add(id)
-    const cancel = () => {
-      current.users.delete(id)
-      if (!current.users.size) current.controller.abort()
-    }
-    signal.addEventListener('abort', cancel, { once: true })
-    try {
-      const result = await current.promise
-      if (signal.aborted) throw new Error('cancelled')
-      return result
-    } finally {
-      signal.removeEventListener('abort', cancel)
-      current.users.delete(id)
-    }
+    // A cancelled reader should not have to wait a minute for another reader's copy.
+    return new Promise<string>((resolve, reject) => {
+      const cancel = () => {
+        current.users.delete(id)
+        if (!current.users.size) current.controller.abort()
+        reject(new Error('cancelled'))
+      }
+      signal.addEventListener('abort', cancel, { once: true })
+      current.promise.then(resolve, reject).then(() => {
+        signal.removeEventListener('abort', cancel)
+        current.users.delete(id)
+      })
+    })
   }
 }
