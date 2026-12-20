@@ -1,5 +1,6 @@
 import type { Lang, Source } from './languages'
 import { companyHeadline, profileTerms, technicalMeanings } from './brands'
+import { chineseClauses, connectChinese, localizeVersus } from './phrasing'
 import {
   changeTitle,
   chineseSpacing,
@@ -25,7 +26,7 @@ export function compact(text: string) {
 }
 
 const utf8 = new TextEncoder()
-/** Split by UTF-8 payload size. Prefer paragraph then sentence boundaries and keep tokens atomic. */
+/** Prefer complete paragraphs, sentences and clauses. Keep UTF-8 and markup intact. */
 export function chunks(text: string, limit: number): string[] {
   if (limit < 32) throw new RangeError('Chunk limit too small')
   if (utf8.encode(text).length <= limit) return [text]
@@ -33,6 +34,7 @@ export function chunks(text: string, limit: number): string[] {
   let buffer = '',
     bytes = 0,
     space = 0,
+    clause = 0,
     sentence = 0,
     paragraph = 0
   for (const [part] of text.matchAll(/⟦\d{1,12}⟧|./gsu)) {
@@ -42,20 +44,31 @@ export function chunks(text: string, limit: number): string[] {
     while (size + bytes > limit) {
       const min = buffer.length * 0.42
       const cut =
-        paragraph > min ? paragraph : sentence > min ? sentence : space > min ? space : buffer.length
+        paragraph > min
+          ? paragraph
+          : sentence > min
+            ? sentence
+            : clause > min
+              ? clause
+              : space > min
+                ? space
+                : buffer.length
       output.push(buffer.slice(0, cut))
       buffer = buffer.slice(cut)
       bytes = utf8.encode(buffer).length
       paragraph = Math.max(0, paragraph - cut)
       sentence = Math.max(0, sentence - cut)
+      clause = Math.max(0, clause - cut)
       space = Math.max(0, space - cut)
     }
     const previous = buffer.at(-1)
     buffer += part
     bytes += size
     if (part === '\n') paragraph = buffer.length
+    if (/[，：—]/u.test(part)) clause = buffer.length
     if (/\s/u.test(part)) {
       space = buffer.length
+      if (previous === ',' || previous === ':' || previous === '—') clause = buffer.length
       if (
         previous === '.' &&
         !/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|e\.g|i\.e)|\b[A-Za-z](?:\.[A-Za-z])*)\.\s$/i.test(
@@ -110,6 +123,7 @@ export type TranslationOptions = {
   webMT?: boolean
   webLabels?: boolean
   webBio?: boolean
+  literal?: boolean
   senses?: string[]
 }
 export function maskTerms(
@@ -171,33 +185,63 @@ export function maskTerms(
   masked += protect(text.slice(last))
   const lookup = (key: string) => values.get(key) ?? key
   const fixed = new Set(existing)
+  const webChinese = options?.webMT && chinese && (options.source === 'auto' || options.source === 'en')
+  // Two mentions of one name should look like one noun to MT. Keep markup,
+  // identities and glossary entries independent even if their labels agree.
+  const repeated = new Map<string, string>()
+  const nameKeys = new Set<string>()
+  const protectName = (value: string) => {
+    if (!/^[A-Za-z][\w .·+-]*$/u.test(value) || /^v\d/i.test(value)) return token(value)
+    const key = repeated.get(value) ?? token(value)
+    repeated.set(value, key)
+    if (!/^(?:agent|prompt|chatbot|plugin|API|CPU|GPU|LLM|SDK|CLI|IDE)s?$/i.test(value))
+      nameKeys.add(key)
+    return key
+  }
   if (options) {
-    if (options.webMT && chinese && (options.source === 'auto' || options.source === 'en')) {
+    if (webChinese) {
       if (options.webBio) masked = profileTerms(masked, token, target === 'zh-TW')
       masked = technicalMeanings(masked, token, target === 'zh-TW')
     }
     if (options.webMT && needsSense(masked, options.source, target))
-      masked = resolveSenses(masked, token, target, options.senses, names)
-    masked = protectNames(masked, token, options.source, target, names, options.senses)
+      masked = resolveSenses(masked, protectName, target, options.senses, names)
+    masked = protectNames(
+      masked,
+      webChinese ? protectName : token,
+      options.source,
+      target,
+      names,
+      options.senses,
+    )
     // Collapse a fully masked link or a run of nested tags. Its position relative
     // to other formatting stays fixed; adjacent readable text remains translatable.
     masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
-      if (![...group.matchAll(marker)].some((m) => existing.has(m[1]))) return group
+      const marks = [...group.matchAll(marker)]
+      if (!marks.some((m) => existing.has(m[1]))) return group
       const key = token(group.replace(marker, (m) => lookup(m)))
+      const content = marks.filter((m) => !existing.has(m[1]))
+      if (content.length === 1 && nameKeys.has(content[0][0])) nameKeys.add(key)
       fixed.add(key.slice(1, -1))
       return key
     })
   }
   const plain = (key: string) => stripMarkers(lookup(key))
-  const english =
-    options?.webMT && target === 'zh-CN' && (options.source === 'auto' || options.source === 'en')
+  const english = webChinese && target === 'zh-CN'
   if (english) masked = clarifyCredits(masked, lookup)
-  const parts = english ? changeTitle(masked, plain) : { prefix: '', body: masked, suffix: '' }
+  let parts: { prefix: string; body: string; suffix: string; line?: string } = english
+    ? changeTitle(masked, plain)
+    : { prefix: '', body: masked, suffix: '' }
+  if (webChinese && !options?.literal && parts.body === masked) {
+    const plan = chineseClauses(masked, nameKeys, plain, target === 'zh-TW')
+    if (plan && markerList(plan.prefix + plan.body + plan.suffix) === markerList(masked)) {
+      parts = plan
+    }
+  }
   // A word-shaped alias behaves like a noun in web MT. Bracketed numbers
   // often end a clause. Keep ordinary markup markers intact for validation.
   const aliases = new Map<string, string>()
   if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked)) {
-    for (const [key] of masked.matchAll(marker)) {
+    for (const [key] of parts.body.matchAll(marker)) {
       const value = plain(key)
       if (!value || !values.has(key) || aliases.has(key)) continue
       const prefix = isIdentity(value) ? value[0] : ''
@@ -211,6 +255,8 @@ export function maskTerms(
     aliases,
     restore: (result: string) => {
       if (!chinese) return result.replace(marker, (m, n: string) => values.get('⟦' + n + '⟧') ?? m)
+      if (webChinese && !options?.literal && nameKeys.size >= 2)
+        result = localizeVersus(masked, result, nameKeys, target === 'zh-TW')
       const parts = chineseSpacing(result).split(/(⟦\s*\d+\s*⟧)/gu)
       for (let i = 1; i < parts.length; i += 2) {
         const key = parts[i].replace(marker, '⟦$1⟧')
@@ -293,7 +339,7 @@ async function translatePiece(
     if (runs.length > 121) throw new Error('markers')
     // On web services, try the complete sentence with ordinary
     // bracketed markers before losing context to multiple short requests.
-    if (sent.size && runs.filter(hasWords).length > 1) {
+    if (sent.size && (runs.length >= 5 || runs.filter(hasWords).length > 1)) {
       return translatePiece(input, translate, { fixed, aliases: new Map() })
     }
     // Other providers keep the existing bounded, readable-run fallback.
@@ -346,7 +392,9 @@ export async function translateText(
   const translated: string[] = []
   for (const chunk of chunks(parts.body, limit))
     translated.push(await translatePiece(chunk, translate, protection))
-  return restore(parts.prefix + translated.join('') + parts.suffix)
+  const output = translated.join('')
+  const body = parts.line ? connectChinese(output, parts.line) : output
+  return restore(parts.prefix + body + parts.suffix)
 }
 /** Reduce a separately authorised source segment to a small, plain-text hint.
  * Strip locally held values before truncating so an address cannot be cut in half. */

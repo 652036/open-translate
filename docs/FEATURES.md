@@ -1,6 +1,6 @@
 # 与沉浸式翻译的功能对照
 
-本表以公开使用文档中的用户操作为对照，记录 Open Translate 0.6.3 的覆盖范围。功能名称相似并不保证相同的站点覆盖、翻译质量、速度或排版还原率。
+本表以公开使用文档中的用户操作为对照，记录 Open Translate 0.6.5 的覆盖范围。功能名称相似并不保证相同的站点覆盖、翻译质量、速度或排版还原率。
 
 参考 [产品文档](https://immersivetranslate.com/zh-Hans/docs/) · [快速开始](https://immersivetranslate.com/zh-Hans/docs/usage/) · [网页](https://immersivetranslate.com/zh-Hans/docs/features/webpage/) · [PDF](https://immersivetranslate.com/zh-Hans/docs/features/pdf/) · [图片](https://immersivetranslate.com/zh-Hans/docs/features/image/) · [高级规则](https://immersivetranslate.com/zh-Hans/docs/advanced/)
 
@@ -14,7 +14,7 @@
 | 全页、原文和仅译文             | 菜单、悬浮按钮及快捷键，保留原始节点，失败时保留原文，支持重试                                                                                            | 在复杂前端布局中建议使用双语模式，必要时配置站点规则                                |
 | 内联格式                       | 保留 HTTP(S) 链接、强调和行内代码，用标记保护术语和网址                                                                                                   | 如果服务丢失标记，分段重试可能增加请求费用                                          |
 | [X／推特](USERSCRIPT.md#x推特) | 分别处理帖子、回复和引用帖，标注原文语种，保留作者栏、时间、计数、账号链接和列表分行。支持新版和经典主页的简介，部分英文按钮和资料标签在本地翻译          | 识别依赖网页结构，两种阅读范围都跳过站点导航和私信页                                |
-| [增强翻译](QUALITY.md)         | 合并社交帖内的行内结构，保护账号、标签和常见型号，改善中英文混排及代码提交标题                                                                            | 依赖可识别的格式。常用界面译法限 Google 英译简中                                    |
+| [增强翻译](QUALITY.md)         | 英译中可识别跨行转折、成对比较和句末称呼，保护账号、标签和常见型号，改善中英文混排及代码提交标题                                                          | 依赖可识别的格式。常用界面译法限 Google 英译简中                                    |
 | 站点适配                       | [54 组历史开源规则](../third_party/immersive-translate/README.md)及新版页面适配，支持域名、路径识别和用户自定义目标语言、译文样式、包含、排除和字幕选择器 | 服务和密钥统一配置。暂不按路径切换引擎或注入自定义 JavaScript                       |
 | 外观与学习                     | 五种译文样式、字号、颜色、浅色和深色，模糊模式可悬停或聚焦揭示译文                                                                                        | 没有跨设备同步                                                                      |
 | 划词与悬停                     | 划词卡片、可选整句参考、Alt / Shift / Ctrl 悬停、查看原文、复制、朗读和收藏                                                                               | 未接入外部词典。朗读声音和联网行为由系统提供                                        |

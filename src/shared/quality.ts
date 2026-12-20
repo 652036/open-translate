@@ -1,5 +1,5 @@
 import type { Lang, Source } from './languages'
-import { protectBrands, protectTechnical, technicalContext } from './brands'
+import { comparisonNames, protectBrands, protectTechnical, technicalContext } from './brands'
 import { literalChemical } from './senses'
 
 export type Tokenizer = (value: string) => string
@@ -17,9 +17,16 @@ const namedModel =
 const heading =
   / (?:New|How|Release|Model|Update|Review|What|The|And|For|Now|Just|Is|First|With|Pricing|Available|Features|API|Launch|Has|Can|Does|Was|Will|Supports)$/
 
+// Normalise just the acronym before a numeric version. Making the entire
+// model pattern case-insensitive would swallow the next ordinary word.
+function modelSpelling(text: string) {
+  return text.replace(/(?<![\w./-])gpt(?=[ -]?\d+\.\d+\b)/gi, 'GPT')
+}
+
 // A short name is evidence of a model only within the same passage as its
 // full name. Do not carry names into replies, articles or unrelated posts.
 export function modelAliases(input: string) {
+  input = modelSpelling(input)
   const names = new Set<string>()
   for (const series of [model, namedModel]) {
     for (const [label] of input.matchAll(series)) {
@@ -143,7 +150,7 @@ export function protectNames(
       },
     )
   }
-  text = text
+  text = modelSpelling(text)
     .replace(model, (match) => {
       // A capitalised heading after a model number isn't necessarily a code name.
       const tail = match.match(heading)?.[0] || ''
@@ -157,7 +164,7 @@ export function protectNames(
   const technicalTopic = english && (hints?.includes('ai') || technicalContext(input))
   if (english) text = protectTechnical(text, token, technicalTopic)
   text = text.replace(software, token)
-  if (english) text = protectBrands(text, token, technicalTopic)
+  if (english) text = protectBrands(text, token, technicalTopic, comparisonNames(input))
   text = text.replace(apiName, token)
   if (!aliases?.size) return text
   return text.replace(/\b[A-Z][a-z]{2,20}\b/g, (word, index: number) =>

@@ -61,7 +61,14 @@ function neighborhood(text: string, start: number, end: number) {
   return (left + ' ' + right).replace(/⟦\d+⟧/gu, ' ')
 }
 export function technicalContext(text: string) {
-  if (technology.test(text) || technicalRole.test(text)) return true
+  if (
+    technology.test(text) ||
+    technicalRole.test(text) ||
+    /\b(?:(?:parallel|coding) sub-?agents?|sub-?agent (?:loops?|workflows?|tools?|orchestration))\b/i.test(
+      text,
+    )
+  )
+    return true
   const plain = text.replace(/⟦\d+⟧/gu, '')
   for (const [, head] of plain.matchAll(/\b([A-Za-z]\w{1,40})\s+(?:AI |coding )?agents?\b/gi))
     if (products.has(head.toLowerCase())) return true
@@ -229,6 +236,7 @@ function likelyName(
   after: string,
   inList: boolean,
   technicalTopic: boolean,
+  compared: boolean,
 ) {
   const { id, name, ambiguous, fragment } = entry
   const capitalized = /[A-Z]/.test(written)
@@ -263,7 +271,7 @@ function likelyName(
     return false
   if (
     id === 'apple' &&
-    /^\s+(?:pie|juice|trees?|sauce|crumble|fruit|orchard|cider|seeds?|slices?|and (?:orange|pear|banana)s?)\b/i.test(
+    /^\s+(?:pie|juice|trees?|sauce|crumble|fruit|orchard|cider|seeds?|slices?|(?:and|vs\.?|versus) (?:orange|pear|banana)s?)\b/i.test(
       after,
     )
   )
@@ -273,6 +281,14 @@ function likelyName(
   if (id === 'meta' && /^\s+(?:analysis|data|tags?|description|joke|commentary)\b/i.test(after))
     return false
   if (id === 'amazon' && /^\s+(?:rainforest|river|basin|jungle)\b/i.test(after)) return false
+  if (
+    capitalized &&
+    (aiProviders.test(id) || familiarCompany.test(id)) &&
+    /\b(?:odd|weird|strange|surprising|ironic),?\s+$/i.test(before) &&
+    /^\?/.test(after)
+  )
+    return true
+  if (compared) return true
   // Read the topic from the source, even when a following API name or
   // acronym was masked earlier. Never let that override a literal sense.
   if (
@@ -357,7 +373,34 @@ function likelyName(
   return name === written && /[a-z][A-Z]/.test(name)
 }
 
-export function protectBrands(text: string, token: Tokenizer, technicalTopic = false) {
+// A comparison supplies evidence for both participants even in all-lowercase
+// posts. Collect it before masking turns one side into a placeholder. Require
+// two catalogue entries, not just two capitalized words or an ambiguous noun.
+export function comparisonNames(source: string) {
+  const names = new Set<string>()
+  if (!/\b(?:vs|versus)\b/i.test(source)) return names
+  const known = (word: string) => {
+    const id = word.toLowerCase()
+    return candidates(word)?.some(
+      (item) => item.id === id && (familiarCompany.test(id) || aiProviders.test(id) || !item.ambiguous),
+    )
+  }
+  for (const [, a, b] of source.matchAll(
+    /(?<![\w@#.-])([a-z][\w]{1,48})[ \t]+(?:vs\.?|versus)[ \t]+([a-z][\w]{1,48})(?![\w-])/gi,
+  )) {
+    if (!known(a) || !known(b)) continue
+    names.add(a.toLowerCase())
+    names.add(b.toLowerCase())
+  }
+  return names
+}
+
+export function protectBrands(
+  text: string,
+  token: Tokenizer,
+  technicalTopic = false,
+  compared = comparisonNames(text),
+) {
   let result = '',
     cursor = 0
   for (const match of text.matchAll(/(?<![\w@#])\w+/g)) {
@@ -379,7 +422,12 @@ export function protectBrands(text: string, token: Tokenizer, technicalTopic = f
         cursor > 0 &&
         start - cursor <= 12 &&
         /^(?:, ?|,? (?:and|or|vs\.?|&) )$/i.test(text.slice(cursor, start))
-      if (!likelyName(entry, written, before, after, inList, technicalTopic)) continue
+      const matchup =
+        compared.has(entry.id) &&
+        (/^[ \t]+(?:vs\.?|versus)[ \t]/i.test(after) ||
+          /(?:^|\s)(?:vs\.?|versus)[ \t]+$/i.test(text.slice(Math.max(0, start - 16), start)) ||
+          /^\s+(?:will|won|wins?|leads?|lost|beat|beats|competes?|is winning)\b/i.test(after))
+      if (!likelyName(entry, written, before, after, inList, technicalTopic, matchup)) continue
       const name = /[A-Z]/.test(written) ? written : entry.name
       result += text.slice(cursor, start) + token(name)
       cursor = end

@@ -160,6 +160,7 @@ export class TranslatorQueue {
             ? {
                 source,
                 senses,
+                literal: tone === 'literal',
                 webMT: webProvider(provider),
                 webLabels: webProvider(provider) && job.webLabel,
                 webBio: webProvider(provider) && webBio,

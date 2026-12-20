@@ -4,11 +4,13 @@
 
 在浏览器中逐段对照阅读外文网页，翻译视频字幕、图片和文件。可以直接使用免密钥服务，也可以接入自己的 API、Ollama 或浏览器本地翻译模型。
 
-**0.6.3 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE) · [站点规则 MPL-2.0](third_party/immersive-translate/README.md)
+**0.6.5 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE) · [站点规则 MPL-2.0](third_party/immersive-translate/README.md)
 
 **[安装油猴版](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js)** · [查看脚本](userscript/open-translate.user.js) · [使用指南](docs/USERSCRIPT.md) · [从源码构建](#从源码构建)
 
-**0.6.3**　油猴版支持[每 12 小时自动检查更新](docs/USERSCRIPT.md#脚本更新)。保留原脚本条目即可沿用设置和收藏。公开仓库的安装和更新无需 GitHub 账号。
+**0.6.5**　Google 和微软网页翻译的[增强英译中](docs/QUALITY.md#比较转折和反问)会结合上下句处理成对比较、跨行转折和反问中的称呼。保留原帖的空行和账号链接。
+
+**0.6.3**　油猴版支持[每 12 小时自动检查更新](docs/USERSCRIPT.md#脚本更新)。保留原脚本条目即可沿用设置和收藏。私有仓库的更新需要访问权限，也可以下载完整脚本覆盖原条目。
 
 **0.6.2**　支持新版 X 主页简介。译文末尾用小字标出「译自英语」等来源语种。手机地址栏展开或收起时，悬浮球和面板尽量保持原位。
 
@@ -43,14 +45,14 @@ Google 和微软网页翻译英译中时，默认在本机结合[上下文](docs
 
 ### Chrome、Edge 等 Chromium 浏览器
 
-1. 取用 `open-translate-0.6.3-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
+1. 取用 `open-translate-0.6.5-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，打开「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的目录。从源码构建时选择 `dist/chromium`。
 4. 固定扩展，刷新一个普通网页。点击「翻译此页」或按 `Alt+A`，再次触发即可还原。可用 [示例短文](tests/fixtures/article.html) 检查阅读效果。
 
 ### Firefox
 
-解压 `open-translate-0.6.3-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
+解压 `open-translate-0.6.5-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
 
 扩展尚未上架商店，[已验证的功能与限制](docs/FEATURES.md)可供安装前参考。声明的最低版本为 Chromium 128 和 Firefox 142。扩展商店、浏览器内部页面和受保护的 PDF 查看器会限制注入。本地网页需要另行开启文件网址访问权限，工作台选择本地文件无需此权限。
 

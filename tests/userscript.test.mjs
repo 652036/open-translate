@@ -909,6 +909,49 @@ test('A slow or missing manager acknowledgement never enables the cached fallbac
 const twitterUrl = 'https://x.com/north/status/1'
 const xSettings = (settings) => ({ 'ot.preferences.v1': JSON.stringify({ settings }) })
 const xResult = '[data-testid=tweetText]'
+test('X linked comparison keeps the author, blank line, mention and original click handler on mobile', async (t) => {
+  const html = `<html lang="en"><main><article>
+    <div data-testid="User-Name">Taylor Reed @reader</div>
+    <div data-testid="tweetText" lang="en" dir="auto" style="white-space:pre-wrap"><span>After using Gpt-5.2 Maple and Gemini Flash separately for a few times, I find that it's not Apple vs Microsoft.
+
+But, It's Google vs Apple... is it not weird Anthropic? </span><a href="/fieldnotes"><span>@</span>fieldnotes</a></div>
+  </article></main></html>`
+  const { page, ball, requests, output } = await fixture(t, {
+    url: twitterUrl,
+    html,
+    width: 360,
+    height: 760,
+    touch: true,
+    values: xSettings({ provider: 'bing', mode: 'only' }),
+  })
+  const body = page.locator(xResult)
+  const original = await page.locator('main').innerHTML()
+  await body.locator('a').evaluate((el) => {
+    window.originalMention = el
+    el.addEventListener('click', (event) => {
+      event.preventDefault()
+      window.mentionTapped = true
+    })
+  })
+  await ball.tap()
+  await body.filter({ hasText: '我分别用了几次' }).waitFor()
+  assert.equal(
+    await body.innerText(),
+    '我分别用了几次 GPT-5.2 Maple 和 Gemini Flash，发现现在的竞争已经不是“Apple 对 Microsoft”，\n\n而是“Google 对 Apple”。Anthropic 不觉得这有点奇怪吗？ @fieldnotes',
+  )
+  assert.equal(await body.getAttribute('data-ot-source'), '译自英语')
+  assert.equal(await page.locator('[data-testid="User-Name"]').innerText(), 'Taylor Reed @reader')
+  assert.equal(await output.count(), 0)
+  assert.deepEqual(await requests(), [])
+  await body.locator('a').tap()
+  assert.equal(
+    await body.locator('a').evaluate((el) => window.mentionTapped && el === window.originalMention),
+    true,
+  )
+  await ball.tap()
+  await body.filter({ hasText: 'After using' }).waitFor()
+  assert.equal(await page.locator('main').innerHTML(), original)
+})
 test('X sources use Microsoft detection instead of the interface language and survive cached redraws', async (t) => {
   const { page, ball, requests } = await fixture(t, {
     url: twitterUrl,
