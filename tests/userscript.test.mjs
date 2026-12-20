@@ -2117,8 +2117,8 @@ async function timedPlayer(t, settings = {}, options = {}) {
     values: xSettings({ cache: false, ...settings }),
     html: '<article><div data-testid="videoPlayer"><video muted playsinline></video></div></article>',
   })
-  await f.page.evaluate(({ delay = 100, paused = false, duration = 60, mode = 'showing' }) => {
-    window.fixture.delay = delay
+  await f.page.evaluate(({ hold = false, paused = false, duration = 60, mode = 'showing' }) => {
+    window.fixture.hold = hold
     const video = document.querySelector('video')
     const track = Object.assign(new EventTarget(), {
       mode,
@@ -2170,11 +2170,13 @@ async function timedPlayer(t, settings = {}, options = {}) {
 }
 
 test('Only the next three timed captions are prefetched, reused in flight and painted when active', async (t) => {
-  const { page, overlay, tick, starts, sent } = await timedPlayer(t, {}, { delay: 540 })
+  const { page, overlay, tick, starts, sent } = await timedPlayer(t, {}, { hold: true })
   await sent('Second line.')
   assert.deepEqual(await starts(), ['First line.', 'Second line.'])
   assert.equal(await overlay.count(), 0)
   await tick(1.25)
+  await sent('Third line.')
+  assert.equal(await page.evaluate(() => window.fixture.release()), 3)
   await overlay.filter({ hasText: 'First line.' }).waitFor()
   await sent('Fourth line.')
   assert.deepEqual(await starts(), ['First line.', 'Second line.', 'Third line.', 'Fourth line.'])
@@ -2198,27 +2200,33 @@ test('Only the next three timed captions are prefetched, reused in flight and pa
 })
 
 test('Scrubbing or restoring cancels queued previews, even if the provider delivers an old response late', async (t) => {
-  const { page, ball, overlay, starts, sent } = await timedPlayer(t, {}, { delay: 500 })
-  await sent('Second line.')
+  const { page, ball, overlay, starts } = await timedPlayer(t, {}, { hold: true })
+  // Keep both requests open until the player cancels them, even on slow hosts.
+  const pendingPair = () => page.waitForFunction(() => window.fixture.held.size === 2)
+  const deliverLatePair = async (count) => {
+    await page.waitForFunction((n) => window.fixture.cancelled === n, count)
+    assert.equal(await page.evaluate(() => window.fixture.release()), 2)
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+  }
+  await pendingPair()
   await page.evaluate(() => {
     window.fixture.late = true
-    window.fixture.delay = 20
+    window.fixture.hold = false
     window.playback.seek(26.5)
   })
   await overlay.filter({ hasText: 'After seeking.' }).waitFor()
-  await page.waitForTimeout(550)
+  await deliverLatePair(2)
   assert.match(await overlay.textContent(), /After seeking/)
-  assert.equal(await page.evaluate(() => window.fixture.cancelled), 2)
   await page.evaluate(() => {
-    window.fixture.delay = 650
+    window.fixture.hold = true
     window.playback.seek(17)
   })
-  await sent('Distant line.')
+  await pendingPair()
+  assert.deepEqual((await starts()).slice(-2), ['Distant line.', 'After seeking.'])
   await ball.click()
-  await page.waitForTimeout(740)
+  await deliverLatePair(4)
   assert.equal(await overlay.count(), 0)
-  assert.equal((await starts()).filter((text) => text === 'After seeking.').length, 2)
-  assert.ok(await page.evaluate(() => window.fixture.cancelled >= 4))
+  assert.equal((await starts()).length, 5)
 })
 
 test('No lookahead while paused, on live or hidden tracks, or when disabled', async (t) => {

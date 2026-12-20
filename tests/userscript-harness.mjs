@@ -36,6 +36,15 @@ function installManager({ values, translations, simulateTabs }) {
     fail: 0,
     delay: 10,
     cancelled: 0,
+    hold: false,
+    held: new Set(),
+    release() {
+      this.hold = false
+      const replies = [...this.held]
+      this.held.clear()
+      for (const reply of replies) reply()
+      return replies.length
+    },
     remote(key, value) {
       const old = values[key]
       values[key] = JSON.stringify(value)
@@ -79,7 +88,7 @@ function installManager({ values, translations, simulateTabs }) {
       headers: options.headers,
     })
     const status = m.fail || 200
-    const timer = setTimeout(() => {
+    const reply = () => {
       const body =
         url.hostname === 'api.mymemory.translated.net'
           ? { responseStatus: 200, responseData: { translatedText: answer } }
@@ -91,11 +100,17 @@ function installManager({ values, translations, simulateTabs }) {
         status,
         finalUrl: m.redirect ?? url.href,
       })
-    }, m.delay)
+    }
+    let timer
+    if (m.hold) m.held.add(reply)
+    else timer = setTimeout(reply, m.delay)
     return {
       abort() {
         m.cancelled++
-        if (!m.late) clearTimeout(timer)
+        if (!m.late) {
+          m.held.delete(reply)
+          clearTimeout(timer)
+        }
         options.onabort()
       },
     }
