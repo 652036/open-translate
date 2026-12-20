@@ -1,7 +1,9 @@
 import { addSheet } from './style'
+import { languageName, normalizeLang } from '../shared/languages'
+import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import { type Segment, richText } from './segments'
-import { fitTweet, replaceTweetText, tweetControls, twitter } from './twitter'
+import { alignBioBreaks, fitTweet, postText, replaceTweetText, tweetControls, twitter } from './twitter'
 import { knownSite } from './sites'
 import { compact } from '../shared/text'
 
@@ -31,7 +33,44 @@ function replaceSimpleText(item: Segment, result: string) {
     },
   }
 }
-export function renderSegment(item: Segment, result: string, s: Settings): Rendered {
+
+// An inline CSS suffix keeps source labels out of copied text, native links
+// and subsequent translation requests. Never use the interface language
+// inherited from <html> to label an individual post.
+const sourceStyle = `
+  [data-ot-source]::after {
+    content:attr(data-ot-source); display:inline-block; margin-inline-start:.55em;
+    font:normal 12px/1.15 system-ui,sans-serif; letter-spacing:normal;
+    white-space:nowrap; unicode-bidi:isolate; direction:ltr; opacity:.72;
+    pointer-events:none; user-select:none; -webkit-user-select:none;
+  }
+`
+const styledRoots = new WeakSet<Document | ShadowRoot>()
+function sourceLabel(item: Segment, result: Translation, s: Settings) {
+  if (!twitter || item.text === result.text || !(item.bio || item.parent.matches(postText))) return
+  const lang = s.source !== 'auto' ? s.source : (result.detected ?? normalizeLang(item.parent.lang))
+  if (!lang || lang === s.target) return
+  return (s.locale === 'zh' ? '译自' : 'Translated from ') + languageName(lang, s.locale)
+}
+
+function labelInPlace(parent: HTMLElement, label?: string) {
+  if (!label || parent.hasAttribute('data-ot-source')) return
+  const root = parent.getRootNode()
+  if (!(root instanceof Document || root instanceof ShadowRoot)) return
+  if (!styledRoots.has(root)) {
+    addSheet(root, sourceStyle)
+    styledRoots.add(root)
+  }
+  parent.dataset.otSource = label
+  return () => {
+    if (parent.dataset.otSource === label) delete parent.dataset.otSource
+  }
+}
+
+export function renderSegment(item: Segment, translation: Translation, s: Settings): Rendered {
+  let result = translation.text
+  const label = sourceLabel(item, translation, s)
+  if (item.bio) result = alignBioBreaks(item, result)
   const parent = item.parent
   const only = s.mode === 'only'
   if (!twitter && knownSite && only && s.scale === 100) {
@@ -41,10 +80,12 @@ export function renderSegment(item: Segment, result: string, s: Settings): Rende
   if (twitter && only && s.scale === 100) {
     const undo = replaceTweetText(item, result)
     if (undo) {
+      const unlabel = labelInPlace(parent, label)
       const refold = fitTweet(parent)
       return {
         restore() {
           refold?.()
+          unlabel?.()
           undo()
         },
       }
@@ -88,11 +129,13 @@ export function renderSegment(item: Segment, result: string, s: Settings): Rende
     .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
     .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
     .blur:is(:hover,:focus){filter:none}
+    ${label ? sourceStyle : ''}
     @media print{.blur{filter:none}}
   `,
   )
   const content = document.createElement('span')
   if (twitter) content.dir = 'auto'
+  if (label) content.dataset.otSource = label
   content.className = 'text ' + (only ? 'plain' : s.style)
   if (s.style === 'blur' && !only) content.tabIndex = 0
   richText(content, result, item.marks)

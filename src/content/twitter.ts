@@ -1,15 +1,19 @@
 import { compact, marker } from '../shared/text'
 import type { Mark, Segment } from './segments'
+import { description } from './twitter-profile'
 
 // A timeline is frequently empty at start and on client-side navigation. Never
 // fall back to scanning an unpopulated column, even in full-page mode.
 export const twitter = /^(?:(?:www|mobile|pro|tweetdeck)\.)?(?:x|twitter)\.com$/.test(location.hostname)
-export const tweetBodies = [
+export const postText = [
   '[data-testid=tweetText]',
   'article :is(.tweet-text,.js-quoted-tweet-text)',
   // X also serves a layout without tweetText on detail and embedded posts.
   ':is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)',
-  '[data-testid=UserDescription]',
+].join(',')
+export const tweetBodies = [
+  postText,
+  description,
   ':is([data-testid="card.layoutSmall.detail"],[data-testid="card.layoutLarge.detail"],[data-testid=developerBuiltCardContainer]) > div:nth-child(2):not(:has([role=heading],h2,h3,[data-testid$=".title"]))',
   '[data-testid=twitterArticleTitle]',
   ':is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)',
@@ -20,14 +24,18 @@ export const tweetBodies = [
 
 export const tweetControls =
   'button,[role=button],[data-testid=tweet-text-show-more-link],[data-testid=translateTweet]'
-export const tweetExcluded = [
-  tweetControls,
-  'header,time,nav,form,[role=toolbar],[role=menu],[role=navigation],[role=tab]',
+// A verified profile bio can live inside a clickable header. Controls and
+// metadata inside the bio are still skipped by the regular serializer.
+export const profileExcluded = [
+  'button,time,nav,form,[role=toolbar],[role=menu],[role=navigation],[role=tab]',
+  '[data-testid=tweet-text-show-more-link],[data-testid=translateTweet]',
   '[data-testid=sidebarColumn],[data-testid=videoComponent],[data-testid=userFollowIndicator]',
-  '[data-testid=User-Name],[data-testid=UserName],[data-testid=UserProfileHeader_Items]',
+  '[data-testid=User-Name],[data-testid=UserName]',
   '[data-testid=socialContext],[data-testid=Tweet-User-Avatar]',
   '[data-testid^="tweetTextarea"],[data-testid^="dm" i],[data-testid=conversation]',
 ].join(',')
+export const tweetExcluded =
+  profileExcluded + ',header,[role=button],[data-testid=UserProfileHeader_Items]'
 
 // Article paragraphs can be nested inside Draft.js blocks. Discovery and
 // subsequent edits must agree about which node owns the translation.
@@ -91,6 +99,18 @@ export function replySubject(parent: HTMLElement) {
     if (body && !body.closest(quote) && body.closest('article') === focus) return body
   }
 }
+// A translator can keep the real line break but move its placeholder before
+// a trailing verb. Only rejoin plain text on that same line, never a link.
+export function alignBioBreaks(item: Segment, result: string) {
+  if (!result.includes('\n') || item.text.split('\n').length !== result.split('\n').length) return result
+  return result.replace(/((?:⟦\d+⟧)+)([^⟦⟧\n]+)(?=\n)/gu, (whole, group: string, tail: string) => {
+    const breaks = [...group.matchAll(marker)].every((m) =>
+      ['newline', 'br'].includes(item.marks[Number(m[1])]?.type),
+    )
+    return breaks ? tail.trimStart() + group : whole
+  })
+}
+
 // Split around the existing DOM elements. Only literal text (including
 // newlines in a text node) can be written back. Never rewrite a link label,
 // emoji, inline code or the markup of an untrusted translation.

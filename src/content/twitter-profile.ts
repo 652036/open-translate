@@ -45,6 +45,7 @@ const details: Record<string, string> = {
     '一样获得认证，让更多人看到你的内容。|一樣取得認證，讓更多人看見你的內容。',
   'Get verified': '获取认证|取得認證',
 }
+export const description = '[data-testid="UserDescription" i]'
 const skip = [
   'article',
   '[role=article]',
@@ -52,7 +53,7 @@ const skip = [
   '[data-testid=quoteTweet]',
   '[data-testid="UserName"]',
   '[data-testid="User-Name"]',
-  '[data-testid="UserDescription"]',
+  description,
   '[data-testid="UserUrl"]',
   '[data-testid="sidebarColumn"]',
   '[data-testid="UserCell"]',
@@ -93,6 +94,69 @@ function handle() {
     )
   )
     return match[1].toLowerCase()
+}
+
+function profileRoot() {
+  return (
+    document.querySelector<HTMLElement>('[data-testid=primaryColumn]') ??
+    document.querySelector<HTMLElement>('main,[role=main]')
+  )
+}
+
+const outsideProfile = [
+  'article,aside,nav,form,dialog,button,a,h1,h2,h3',
+  '[role=article],[role=feed],[role=dialog],[role=link],[role=heading],[role=tablist]',
+  '[data-testid=User-Name],[data-testid=UserName],[data-testid=UserCell],[data-testid=sidebarColumn]',
+  '[data-testid=UserUrl],[data-testid=UserLocation],[data-testid=UserJoinDate]',
+  '[data-testid=tweetText],[data-testid^="dm" i],[data-testid=conversation],[data-open-translate]',
+  '[hidden],[inert],[aria-hidden=true],.sr-only,[contenteditable]:not([contenteditable=false])',
+].join(',')
+
+// A profile in the newer X layout has no test IDs. Bound the search to the
+// identity and the current account's own metadata links, never the feed.
+export function profileBio() {
+  const user = handle()
+  const root = user && profileRoot()
+  if (!root) return
+  const named = root.querySelector<HTMLElement>(description)
+  if (named && !named.closest(outsideProfile)) return named
+  const end = root.querySelector(
+    ['about', 'following', 'followers', 'verified_followers']
+      .map((part) => 'a[href="/' + user + '/' + part + '" i]')
+      .join(','),
+  )
+  const name =
+    root.querySelector('[data-testid=UserName]') ??
+    root.querySelector('h1:not(.sr-only,[hidden],[aria-hidden=true])')
+  if (!end || !name || !(name.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING)) return
+  let area = name.parentElement
+  while (area && !area.contains(end)) area = area.parentElement
+  if (!area) return
+  const identity = document.createRange()
+  identity.setStartAfter(name)
+  for (const bio of area.querySelectorAll<HTMLElement>('div[dir=auto],p[dir=auto]')) {
+    if (end.compareDocumentPosition(bio) & Node.DOCUMENT_POSITION_FOLLOWING) break
+    if (
+      !(name.compareDocumentPosition(bio) & Node.DOCUMENT_POSITION_FOLLOWING) ||
+      name.contains(bio) ||
+      bio.contains(end) ||
+      bio.closest(outsideProfile + ',[role=button]') ||
+      bio.querySelector('h1,h2,h3,div[dir=auto],article') ||
+      bio.textContent?.trim().toLowerCase() === '@' + user
+    )
+      continue
+    // An affiliation badge can have exactly the same typography as the bio.
+    // In the unmarked layout the actual bio starts after the account handle.
+    if (name.matches('h1')) {
+      identity.setEndBefore(bio)
+      if (!new RegExp('@' + user + '(?!\\w)', 'i').test(identity.toString())) continue
+    }
+    if (
+      bio.matches('.whitespace-pre-wrap.text-body') ||
+      (name.matches('[data-testid=UserName]') && getComputedStyle(bio).whiteSpace === 'pre-wrap')
+    )
+      return bio
+  }
 }
 function wording(text: string, el: HTMLElement, user: string, tw: boolean) {
   const label = (raw: string) => {
@@ -146,8 +210,12 @@ function wording(text: string, el: HTMLElement, user: string, tw: boolean) {
     if (text === 'UK' || text === 'United Kingdom') return label('英国|英國')
     if (text === 'US' || text === 'USA' || text === 'United States') return label('美国|美國')
   }
-  if (el.closest('[data-testid=UserJoinDate],[data-testid=UserProfileHeader_Items]')) {
-    const dateField = el.closest('[data-testid=UserJoinDate]')
+  const dateField =
+    el.closest('[data-testid=UserJoinDate]') ??
+    (link?.origin === location.origin && link.pathname.toLowerCase() === '/' + user + '/about'
+      ? link
+      : null)
+  if (dateField || el.closest('[data-testid=UserProfileHeader_Items]')) {
     if (dateField && text === 'Joined') return label('加入时间|加入時間')
     const joined = /^(Joined )?([A-Z][a-z]+) (\d{4})$/.exec(text)
     if (joined && (joined[1] || dateField)) {
@@ -178,7 +246,7 @@ export class ProfileLabels {
     for (const [node, { before, after }] of this.edits) if (node.data === after) node.data = before
     this.edits.clear()
   }
-  sync(s: Settings, rule?: Rule) {
+  sync(s: Settings, rule?: Rule, bio?: HTMLElement) {
     const user = handle()
     if (
       !user ||
@@ -187,12 +255,12 @@ export class ProfileLabels {
       !['zh-CN', 'zh-TW'].includes(s.target)
     )
       return this.restore()
-    const root =
-      document.querySelector<HTMLElement>('[data-testid=primaryColumn]') ??
-      document.querySelector('main')
+    const root = profileRoot()
     if (
       !root ||
-      (!root.querySelector(profileMarker) && !root.querySelector('a[href="/' + user + '/following" i]'))
+      (!bio &&
+        !root.querySelector(profileMarker) &&
+        !root.querySelector('a[href="/' + user + '/following" i],a[href="/' + user + '/about" i]'))
     )
       return this.restore()
     const excluded = rule?.exclude ? skip + ',' + rule.exclude : skip
@@ -201,7 +269,7 @@ export class ProfileLabels {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
       acceptNode(n) {
         if (n instanceof Element)
-          return n.matches(excluded) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP
+          return n === bio || n.matches(excluded) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP
         return NodeFilter.FILTER_ACCEPT
       },
     })

@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.6.1
+// @version      0.6.2
 // @description  Click to translate the page and available video captions, click again to restore. Text goes to the selected service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译网页与可读取的视频字幕，再点还原。文字发往所选服务，默认 Google，可选微软翻译。
 // @author       Open Translate contributors
@@ -1708,6 +1708,9 @@
     eu: "Euskara",
     gl: "Galego"
   }, langCodes = Object.keys(languages);
+  function languageName(id, locale) {
+    return id === "auto" ? locale === "zh" ? "自动检测" : "Detect language" : id === "zh-CN" ? locale === "zh" ? "简体中文" : "Chinese (Simplified)" : id === "zh-TW" ? locale === "zh" ? "繁体中文" : "Chinese (Traditional)" : typeof Intl.DisplayNames != "function" ? languages[id] : new Intl.DisplayNames([locale], { type: "language" }).of(id) ?? languages[id];
+  }
   function normalizeLang(code) {
     let name = code?.trim().toLowerCase().replaceAll("_", "-") || "";
     if (/^zh(?:-|$)/.test(name)) return /^zh-(?:hant|tw|hk|mo)/.test(name) ? "zh-TW" : "zh-CN";
@@ -8176,6 +8179,27 @@
       ) || /\b(?:to|will|may|might|can|could|should)\s+$/i.test(left)) ? word2 : /^[A-Z]/.test(word2) && technicalText.replace(/^\s*#{1,6}\s+/, "").trim() === word2 || technicalTopic || technicalRoleTitle.test(right) ? token(word2) : word2;
     });
   }
+  function profileTerms(text, token, traditional) {
+    return text.replace(
+      /(^|[\n|•·])([ \t]*)(?:ex[.:-][ \t]*|(?:previously|formerly) (?:at|with) +)([^\n|•·]+)/gi,
+      (whole, boundary2, space, list) => {
+        let names = [], cursor = 0;
+        for (; cursor < list.length; ) {
+          let tail = list.slice(cursor), separator = names.length ? /^(?:,[ \t]*| +(?:and|&) +)/i.exec(tail)?.[0] : "";
+          if (separator === void 0) break;
+          let item = tail.slice(separator.length), first = item.match(/^\w+/)?.[0], entry = first && candidates(first)?.find(
+            ({ id, name, ambiguous }) => item.slice(0, name.length).toLowerCase() === id && /^(?:$|,| +(?:and|&) |[ \t]*[.;]|[ \t]*$)/i.test(item.slice(name.length)) && (!ambiguous || (familiarCompany.test(id) || aiProviders.test(id)) && (names.length > 0 || item.startsWith(name)))
+          );
+          if (!entry) break;
+          names.push(entry.name), cursor += separator.length + entry.name.length;
+        }
+        return names.length ? boundary2 + space + token((traditional ? "曾任職於 " : "曾任职于 ") + names.join("、")) + list.slice(cursor) : whole;
+      }
+    ).replace(
+      new RegExp("\\p{Extended_Pictographic}[\\uFE0F\\p{Emoji_Modifier}]*(?:\\u200D\\p{Extended_Pictographic}[\\uFE0F\\p{Emoji_Modifier}]*)+", "gu"),
+      token
+    );
+  }
   function technicalMeanings(input, token, traditional) {
     return input.replace(/\banthropic principle\b/gi, () => token(traditional ? "人擇原理" : "人择原理")).replace(/\bperplexity\b/gi, (word2, index2, text) => {
       let before = text.slice(Math.max(0, index2 - 42), index2), after = text.slice(index2 + word2.length, index2 + word2.length + 68);
@@ -8670,7 +8694,7 @@
       masked += protect2(text.slice(last, match.index)), masked += match[1] !== void 0 ? match[0] : token(match[0]), last = match.index + match[0].length;
     masked += protect2(text.slice(last));
     let lookup = (key) => values.get(key) ?? key, fixed = new Set(existing);
-    options && (options.webMT && chinese && (options.source === "auto" || options.source === "en") && (masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, token, target, options.senses, names)), masked = protectNames(masked, token, options.source, target, names, options.senses), masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
+    options && (options.webMT && chinese && (options.source === "auto" || options.source === "en") && (options.webBio && (masked = profileTerms(masked, token, target === "zh-TW")), masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, token, target, options.senses, names)), masked = protectNames(masked, token, options.source, target, names, options.senses), masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
       if (![...group.matchAll(marker)].some((m3) => existing.has(m3[1]))) return group;
       let key = token(group.replace(marker, (m3) => lookup(m3)));
       return fixed.add(key.slice(1, -1)), key;
@@ -8853,9 +8877,13 @@
   function confirmProvider({ provider, connectionId }) {
     return rpc("approve", { provider, connectionId });
   }
-  function translate(s3, text, group, options = {}) {
+  async function translate(...args) {
+    return (await translateWithSource(...args)).text;
+  }
+  async function translateWithSource(s3, text, group, options = {}) {
     let { source = s3.source, target = s3.target, hint } = options;
-    return text.length > 3e4 ? Promise.reject(new Error("length")) : s3.provider === "native" ? localTranslate(s3, text, source, target, hint) : rpc("translate", {
+    if (text.length > 3e4) throw new Error("length");
+    return s3.provider === "native" ? { text: await localTranslate(s3, text, source, target, hint) } : rpc("translate", {
       text,
       group,
       hint,
@@ -8863,6 +8891,7 @@
       previous: s3.profiles[s3.provider]?.context ? options.previous : void 0,
       webPrevious: s3.profiles[s3.provider]?.pageContext ? options.webPrevious : void 0,
       webLabel: options.webLabel,
+      webBio: options.webBio,
       frame: s3.profiles[s3.provider]?.selectionContext ? options.frame : void 0,
       senses: s3.enhance && webProvider(s3.provider) && needsSense(text, source, target) ? options.senses ?? senseHints(text, options.localContext ?? options.previous) : void 0,
       provider: s3.provider,
@@ -9027,9 +9056,6 @@
     label
   }) {
     return /* @__PURE__ */ a3("div", { class: "tabs", role: "group", "aria-label": label, children: items.map(([id, name]) => /* @__PURE__ */ a3("button", { type: "button", "aria-pressed": value === id, onClick: () => onSelect(id), children: name }, id)) });
-  }
-  function languageName(id, locale) {
-    return id === "auto" ? locale === "zh" ? "自动检测" : "Detect language" : id === "zh-CN" ? locale === "zh" ? "简体中文" : "Chinese (Simplified)" : id === "zh-TW" ? locale === "zh" ? "繁体中文" : "Chinese (Traditional)" : new Intl.DisplayNames([locale], { type: "language" }).of(id) ?? languages[id];
   }
   function Language({
     value,
@@ -11052,6 +11078,323 @@
     ] });
   }
 
+  // src/content/twitter-profile.ts
+  var months = "January February March April May June July August September October November December".split(" "), actions = {
+    Message: "私信|私訊",
+    Follow: "关注|追蹤",
+    Following: "已关注|正在追蹤",
+    Unfollow: "取消关注|取消追蹤",
+    Subscribe: "订阅|訂閱",
+    Subscribed: "已订阅|已訂閱",
+    "Edit profile": "编辑资料|編輯個人資料",
+    "Set up profile": "设置资料|設定個人資料",
+    "View more": "查看更多",
+    "Show more": "显示更多|顯示更多",
+    "Get verified": "获取认证|取得認證",
+    "Get Verified": "获取认证|取得認證",
+    "Follow back": "回关|回追",
+    Pending: "待确认|待確認",
+    Requested: "已请求|已提出請求",
+    "View profile": "查看资料|查看個人資料",
+    "Send message": "发送私信|傳送私訊",
+    "Show less": "收起",
+    "View all": "查看全部",
+    "View more replies": "查看更多回复|查看更多回覆"
+  }, sections = {
+    Posts: "帖子|貼文",
+    Replies: "回复|回覆",
+    Highlights: "精选|精選",
+    Articles: "文章",
+    Media: "媒体|媒體",
+    Likes: "喜欢|喜歡",
+    Videos: "视频|影片",
+    Subscribers: "订阅者|訂閱者"
+  }, details = {
+    "Follows you": "关注了你|正在追蹤你",
+    "Not followed by anyone you’re following": "你关注的人都没有关注此账号|你追蹤的人都沒有追蹤此帳號",
+    "Followers you know": "你认识的粉丝|你認識的跟隨者",
+    "Get verified like": "像",
+    "to stand out and get boosted reach.": "一样获得认证，让更多人看到你的内容。|一樣取得認證，讓更多人看見你的內容。",
+    "Get verified": "获取认证|取得認證"
+  }, description = '[data-testid="UserDescription" i]', skip = [
+    "article",
+    "[role=article]",
+    '[data-testid="tweetText"]',
+    "[data-testid=quoteTweet]",
+    '[data-testid="UserName"]',
+    '[data-testid="User-Name"]',
+    description,
+    '[data-testid="UserUrl"]',
+    '[data-testid="sidebarColumn"]',
+    '[data-testid="UserCell"]',
+    '[data-testid^="dm" i]:not([data-testid="DMButton" i])',
+    '[data-testid="conversation"]',
+    "[data-open-translate]",
+    "[role=dialog]",
+    "[role=menu]",
+    "[role=navigation]:not(:has([role=tab]))",
+    "[hidden]",
+    "[inert]",
+    "[aria-hidden=true]",
+    "[translate=no]",
+    ".notranslate",
+    "[contenteditable]:not([contenteditable=false])",
+    "script",
+    "style",
+    "svg",
+    "form",
+    "input",
+    "textarea",
+    "video",
+    "pre",
+    "code"
+  ].join(","), profileMarker = '[data-testid="UserName"],[data-testid="UserProfileHeader_Items"],[data-testid="UserJoinDate"],[data-testid="UserDescription"]';
+  function handle() {
+    let match = /^\/(\w{1,15})(?:\/(?:with_replies|highlights|media|articles|likes|videos|superfollows))?\/?$/i.exec(
+      location.pathname
+    );
+    if (match && !/^(?:i|home|messages|settings|login|signup|explore|search|compose|notifications|chat|jobs|communities|bookmarks|lists|premium)$/i.test(
+      match[1]
+    ))
+      return match[1].toLowerCase();
+  }
+  function profileRoot() {
+    return document.querySelector("[data-testid=primaryColumn]") ?? document.querySelector("main,[role=main]");
+  }
+  var outsideProfile = [
+    "article,aside,nav,form,dialog,button,a,h1,h2,h3",
+    "[role=article],[role=feed],[role=dialog],[role=link],[role=heading],[role=tablist]",
+    "[data-testid=User-Name],[data-testid=UserName],[data-testid=UserCell],[data-testid=sidebarColumn]",
+    "[data-testid=UserUrl],[data-testid=UserLocation],[data-testid=UserJoinDate]",
+    '[data-testid=tweetText],[data-testid^="dm" i],[data-testid=conversation],[data-open-translate]',
+    "[hidden],[inert],[aria-hidden=true],.sr-only,[contenteditable]:not([contenteditable=false])"
+  ].join(",");
+  function profileBio() {
+    let user = handle(), root = user && profileRoot();
+    if (!root) return;
+    let named = root.querySelector(description);
+    if (named && !named.closest(outsideProfile)) return named;
+    let end = root.querySelector(
+      ["about", "following", "followers", "verified_followers"].map((part) => 'a[href="/' + user + "/" + part + '" i]').join(",")
+    ), name = root.querySelector("[data-testid=UserName]") ?? root.querySelector("h1:not(.sr-only,[hidden],[aria-hidden=true])");
+    if (!end || !name || !(name.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+    let area = name.parentElement;
+    for (; area && !area.contains(end); ) area = area.parentElement;
+    if (!area) return;
+    let identity = document.createRange();
+    identity.setStartAfter(name);
+    for (let bio of area.querySelectorAll("div[dir=auto],p[dir=auto]")) {
+      if (end.compareDocumentPosition(bio) & Node.DOCUMENT_POSITION_FOLLOWING) break;
+      if (!(!(name.compareDocumentPosition(bio) & Node.DOCUMENT_POSITION_FOLLOWING) || name.contains(bio) || bio.contains(end) || bio.closest(outsideProfile + ",[role=button]") || bio.querySelector("h1,h2,h3,div[dir=auto],article") || bio.textContent?.trim().toLowerCase() === "@" + user) && !(name.matches("h1") && (identity.setEndBefore(bio), !new RegExp("@" + user + "(?!\\w)", "i").test(identity.toString()))) && (bio.matches(".whitespace-pre-wrap.text-body") || name.matches("[data-testid=UserName]") && getComputedStyle(bio).whiteSpace === "pre-wrap"))
+        return bio;
+    }
+  }
+  function wording(text, el, user, tw) {
+    let label = (raw) => {
+      let [cn, traditional] = raw.split("|");
+      return tw ? traditional ?? cn : cn;
+    }, link = el.closest("a");
+    if (link && link.origin === location.origin) {
+      let path = link.pathname.toLowerCase().replace(/\/$/, "");
+      if (path === "/" + user + "/following" || path === "/" + user + "/followers" || path === "/" + user + "/verified_followers") {
+        let count = /^((?:[\d,.\u00a0]+[KMB]?\s*)?)(Following|Followers?|Verified Followers?)$/i.exec(
+          text
+        );
+        if (count) {
+          if (/^following$/i.test(count[2])) return count[1] + label("正在关注|正在追蹤");
+          let counter = count[1] || /\d/.test(link.textContent ?? "") ? "位" : "", title = /^verified/i.test(count[2]) ? label("认证粉丝|已認證的跟隨者") : label("粉丝|跟隨者");
+          return count[1] + counter + title;
+        }
+      }
+    }
+    if (Object.hasOwn(sections, text) && el.closest("[role=tab],[role=tablist],[data-testid=ScrollSnap-List]"))
+      return label(sections[text]);
+    if (Object.hasOwn(actions, text) && el.closest('button,[role=button],a[data-testid],a[href^="/messages"]'))
+      return label(actions[text]);
+    if (el.closest("h1,h2,h3,[role=heading]")) return;
+    if (Object.hasOwn(details, text)) return label(details[text]);
+    if (/^\d/.test(text)) {
+      let count = /^([\d,.]+[KMB]?)\s+(?:posts?|tweets?)$/i.exec(text);
+      if (count) return count[1] + label(" 条帖子| 則貼文");
+    }
+    if (/^(?:posts?|tweets?)$/i.test(text) && (/^\s*[\d,.]+[KMB]?\s*$/i.test(el.previousSibling?.textContent ?? "") || /^\s*[\d,.]+[KMB]?\s*(?:posts?|tweets?)\s*$/i.test(el.textContent ?? "")))
+      return label("条帖子|則貼文");
+    if (el.closest("[data-testid=UserLocation]")) {
+      if (text === "UK" || text === "United Kingdom") return label("英国|英國");
+      if (text === "US" || text === "USA" || text === "United States") return label("美国|美國");
+    }
+    let dateField = el.closest("[data-testid=UserJoinDate]") ?? (link?.origin === location.origin && link.pathname.toLowerCase() === "/" + user + "/about" ? link : null);
+    if (dateField || el.closest("[data-testid=UserProfileHeader_Items]")) {
+      if (dateField && text === "Joined") return label("加入时间|加入時間");
+      let joined = /^(Joined )?([A-Z][a-z]+) (\d{4})$/.exec(text);
+      if (joined && (joined[1] || dateField)) {
+        let month = months.findIndex((m3) => m3 === joined[2] || m3.slice(0, 3) === joined[2]) + 1;
+        if (month) return joined[3] + "年" + month + "月" + (joined[1] ? "加入" : "");
+      }
+    }
+    let notice = /^(@\w{1,15})?,?\s*you (?:aren['’]t|are not) verified yet([.!]?)$/i.exec(text);
+    if (notice)
+      return (notice[1] ?? "") + (text.includes(",") ? "，" : "") + label("你还没有通过认证|你還沒有通過認證") + (notice[2] ? "。" : "");
+    let pitch = /^Get verified like (@\w{1,15}) to stand out and get boosted reach\.$/i.exec(text);
+    if (pitch) return "像 " + pitch[1] + " " + label(details["to stand out and get boosted reach."]);
+  }
+  var ProfileLabels = class {
+    edits = /* @__PURE__ */ new Map();
+    get relevant() {
+      return this.edits.size > 0 || !!handle();
+    }
+    restore() {
+      for (let [node, { before, after }] of this.edits) node.data === after && (node.data = before);
+      this.edits.clear();
+    }
+    sync(s3, rule, bio) {
+      let user = handle();
+      if (!user || !s3.enhance || !["auto", "en"].includes(s3.source) || !["zh-CN", "zh-TW"].includes(s3.target))
+        return this.restore();
+      let root = profileRoot();
+      if (!root || !bio && !root.querySelector(profileMarker) && !root.querySelector('a[href="/' + user + '/following" i],a[href="/' + user + '/about" i]'))
+        return this.restore();
+      let excluded2 = rule?.exclude ? skip + "," + rule.exclude : skip;
+      if (root.closest(excluded2)) return this.restore();
+      let visited = /* @__PURE__ */ new Set(), walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+        acceptNode(n2) {
+          return n2 instanceof Element ? n2 === bio || n2.matches(excluded2) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      for (let n2 = walker.nextNode(); n2; n2 = walker.nextNode()) {
+        if (!(n2 instanceof Text) || !n2.parentElement) continue;
+        let el = n2.parentElement, old = this.edits.get(n2), before = old && old.after === n2.data ? old.before : n2.data;
+        if (before.length > 180 || el.isContentEditable || rule?.include && !el.closest(rule.include))
+          continue;
+        let text = before.trim();
+        if (!text) continue;
+        let translated = wording(
+          text.replace(/\s+/g, " ").replace(/'/g, "’"),
+          el,
+          user,
+          s3.target === "zh-TW"
+        );
+        if (!translated || !el.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 })) continue;
+        let after = before.replace(text, () => translated);
+        n2.data !== after && (n2.data = after), visited.add(n2), this.edits.set(n2, { before, after });
+      }
+      for (let [node, entry] of this.edits)
+        visited.has(node) || (node.data === entry.after && (node.data = entry.before), this.edits.delete(node));
+    }
+  };
+
+  // src/content/twitter.ts
+  var twitter = /^(?:(?:www|mobile|pro|tweetdeck)\.)?(?:x|twitter)\.com$/.test(location.hostname), postText = [
+    "[data-testid=tweetText]",
+    "article :is(.tweet-text,.js-quoted-tweet-text)",
+    // X also serves a layout without tweetText on detail and embedded posts.
+    ":is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)"
+  ].join(","), tweetBodies = [
+    postText,
+    description,
+    ':is([data-testid="card.layoutSmall.detail"],[data-testid="card.layoutLarge.detail"],[data-testid=developerBuiltCardContainer]) > div:nth-child(2):not(:has([role=heading],h2,h3,[data-testid$=".title"]))',
+    "[data-testid=twitterArticleTitle]",
+    ":is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)",
+    '[data-testid="card.layoutLarge.detail"] [data-testid$=".title"]',
+    '[data-testid="card.layoutSmall.detail"] [data-testid$=".title"]',
+    '[data-testid="card.wrapper"] :is(h2,h3,[role=heading])'
+  ].join(","), tweetControls = "button,[role=button],[data-testid=tweet-text-show-more-link],[data-testid=translateTweet]", profileExcluded = [
+    "button,time,nav,form,[role=toolbar],[role=menu],[role=navigation],[role=tab]",
+    "[data-testid=tweet-text-show-more-link],[data-testid=translateTweet]",
+    "[data-testid=sidebarColumn],[data-testid=videoComponent],[data-testid=userFollowIndicator]",
+    "[data-testid=User-Name],[data-testid=UserName]",
+    "[data-testid=socialContext],[data-testid=Tweet-User-Avatar]",
+    '[data-testid^="tweetTextarea"],[data-testid^="dm" i],[data-testid=conversation]'
+  ].join(","), tweetExcluded = profileExcluded + ",header,[role=button],[data-testid=UserProfileHeader_Items]";
+  function tweetBodyAt(element2) {
+    let body = element2?.closest(tweetBodies) ?? null;
+    for (; ; ) {
+      let outer = body?.parentElement?.closest(tweetBodies);
+      if (!outer) return body;
+      body = outer;
+    }
+  }
+  function readableTweet(parent) {
+    return !/^\/(?:i\/)?(?:messages|chat|compose)(?:\/|$)/i.test(location.pathname) && tweetBodyAt(parent) === parent;
+  }
+  var quote = "[role=link],[data-testid=quoteTweet],[data-slot=embedded-tweet-frame]", conversation = '[aria-label="Timeline: Conversation" i],[aria-label="时间线：对话"],[aria-label="时间线：会话"],[data-testid=conversationTimeline]';
+  function replySubject(parent) {
+    let status = /^\/([\w]{1,15})\/status\/(\d{1,22})\/?$/.exec(location.pathname);
+    if (!status || !parent.matches("[data-testid=tweetText]") || parent.closest(quote)) return;
+    let article = parent.closest("article");
+    if (!article || article.querySelector("[data-testid=placementTracking],[data-testid=promotedIndicator]"))
+      return;
+    let [, handle2, id] = status, thread = article.closest(conversation), scope = thread ?? article.closest("[data-testid=primaryColumn],main");
+    if (!scope) return;
+    let explicit = article.getAttribute("data-in-reply-to-status-id");
+    if (explicit && explicit !== id) return;
+    let replyLabel = article.querySelector(
+      ':is([data-testid=replyingTo],[data-testid=tweetReplyContext]) a[href="/' + handle2 + '" i]'
+    );
+    if (!explicit && !replyLabel && !thread) return;
+    let permalink = "/" + handle2 + "/status/" + id;
+    for (let time of scope.querySelectorAll("article a[href] time")) {
+      let link = time.closest("a");
+      if (!link || link.origin !== location.origin || link.pathname.toLowerCase() !== permalink.toLowerCase() || link.closest(quote))
+        continue;
+      let focus = link.closest("article");
+      if (!focus || focus === article || !(focus.compareDocumentPosition(article) & Node.DOCUMENT_POSITION_FOLLOWING))
+        return;
+      let body = focus.querySelector("[data-testid=tweetText]");
+      if (body && !body.closest(quote) && body.closest("article") === focus) return body;
+    }
+  }
+  function alignBioBreaks(item, result) {
+    return !result.includes(`
+`) || item.text.split(`
+`).length !== result.split(`
+`).length ? result : result.replace(/((?:⟦\d+⟧)+)([^⟦⟧\n]+)(?=\n)/gu, (whole, group, tail) => [...group.matchAll(marker)].every(
+      (m3) => ["newline", "br"].includes(item.marks[Number(m3[1])]?.type)
+    ) ? tail.trimStart() + group : whole);
+  }
+  function runs(text, marks) {
+    let parts = text.split(marker), output = [], line = "", link = !1;
+    for (let i4 = 0; i4 < parts.length; i4 += 2) {
+      link || (line += parts[i4].replace(/\s+/gu, " "));
+      let mark = marks[Number(parts[i4 + 1])];
+      mark?.type === "open" && mark.tag === "a" && (link = !0), !(link && mark?.type !== "close") && (link = !1, mark?.type === "newline" ? line += `
+` : mark?.type === "text" ? line += mark.value : (output.push(line.replace(/[ \t]*\n[ \t]*/g, `
+`).trim()), line = ""));
+    }
+    return output;
+  }
+  function replaceTweetText(item, translated) {
+    if (!item.textNodes?.length) return;
+    let source = runs(item.text, item.marks), target = runs(translated, item.marks);
+    if (source.length !== target.length) return;
+    let edits = [];
+    for (let i4 = 0; i4 < source.length; i4++) {
+      if (!source[i4] && !target[i4]) continue;
+      let node = item.textNodes[edits.length];
+      if (!node || !target[i4] || compact(node.data) !== compact(source[i4])) return;
+      let before = node.data, lines = target[i4].split(`
+`).filter(Boolean), index2 = 0, after = before.replace(/[^\r\n]+/g, (line) => {
+        if (!line.trim()) return line;
+        let start = line.length - line.trimStart().length;
+        return line.slice(0, start) + (lines[index2++] ?? "") + line.slice(line.trimEnd().length);
+      });
+      if (index2 !== lines.length) return;
+      edits.push({ node, before, after });
+    }
+    if (edits.length === item.textNodes.length) {
+      for (let { node, after } of edits) node.data = after;
+      return () => {
+        for (let { node, before, after } of edits) node.data === after && (node.data = before);
+      };
+    }
+  }
+  function fitTweet(parent) {
+    if (!(parent.scrollHeight <= parent.clientHeight + 1 || !Number.parseInt(getComputedStyle(parent).webkitLineClamp) || parent.parentElement?.querySelector("[data-testid=tweet-text-show-more-link]")))
+      return parent.dataset.otUnclamp = "true", () => {
+        delete parent.dataset.otUnclamp;
+      };
+  }
+
   // third_party/immersive-translate/sites.json
   var sites_default = [
     {
@@ -11371,108 +11714,6 @@
     return "";
   }
 
-  // src/content/twitter.ts
-  var twitter = /^(?:(?:www|mobile|pro|tweetdeck)\.)?(?:x|twitter)\.com$/.test(location.hostname), tweetBodies = [
-    "[data-testid=tweetText]",
-    "article :is(.tweet-text,.js-quoted-tweet-text)",
-    // X also serves a layout without tweetText on detail and embedded posts.
-    ":is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)",
-    "[data-testid=UserDescription]",
-    ':is([data-testid="card.layoutSmall.detail"],[data-testid="card.layoutLarge.detail"],[data-testid=developerBuiltCardContainer]) > div:nth-child(2):not(:has([role=heading],h2,h3,[data-testid$=".title"]))',
-    "[data-testid=twitterArticleTitle]",
-    ":is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)",
-    '[data-testid="card.layoutLarge.detail"] [data-testid$=".title"]',
-    '[data-testid="card.layoutSmall.detail"] [data-testid$=".title"]',
-    '[data-testid="card.wrapper"] :is(h2,h3,[role=heading])'
-  ].join(","), tweetControls = "button,[role=button],[data-testid=tweet-text-show-more-link],[data-testid=translateTweet]", tweetExcluded = [
-    tweetControls,
-    "header,time,nav,form,[role=toolbar],[role=menu],[role=navigation],[role=tab]",
-    "[data-testid=sidebarColumn],[data-testid=videoComponent],[data-testid=userFollowIndicator]",
-    "[data-testid=User-Name],[data-testid=UserName],[data-testid=UserProfileHeader_Items]",
-    "[data-testid=socialContext],[data-testid=Tweet-User-Avatar]",
-    '[data-testid^="tweetTextarea"],[data-testid^="dm" i],[data-testid=conversation]'
-  ].join(",");
-  function tweetBodyAt(element2) {
-    let body = element2?.closest(tweetBodies) ?? null;
-    for (; ; ) {
-      let outer = body?.parentElement?.closest(tweetBodies);
-      if (!outer) return body;
-      body = outer;
-    }
-  }
-  function readableTweet(parent) {
-    return !/^\/(?:i\/)?(?:messages|chat|compose)(?:\/|$)/i.test(location.pathname) && tweetBodyAt(parent) === parent;
-  }
-  var quote = "[role=link],[data-testid=quoteTweet],[data-slot=embedded-tweet-frame]", conversation = '[aria-label="Timeline: Conversation" i],[aria-label="时间线：对话"],[aria-label="时间线：会话"],[data-testid=conversationTimeline]';
-  function replySubject(parent) {
-    let status = /^\/([\w]{1,15})\/status\/(\d{1,22})\/?$/.exec(location.pathname);
-    if (!status || !parent.matches("[data-testid=tweetText]") || parent.closest(quote)) return;
-    let article = parent.closest("article");
-    if (!article || article.querySelector("[data-testid=placementTracking],[data-testid=promotedIndicator]"))
-      return;
-    let [, handle2, id] = status, thread = article.closest(conversation), scope = thread ?? article.closest("[data-testid=primaryColumn],main");
-    if (!scope) return;
-    let explicit = article.getAttribute("data-in-reply-to-status-id");
-    if (explicit && explicit !== id) return;
-    let replyLabel = article.querySelector(
-      ':is([data-testid=replyingTo],[data-testid=tweetReplyContext]) a[href="/' + handle2 + '" i]'
-    );
-    if (!explicit && !replyLabel && !thread) return;
-    let permalink = "/" + handle2 + "/status/" + id;
-    for (let time of scope.querySelectorAll("article a[href] time")) {
-      let link = time.closest("a");
-      if (!link || link.origin !== location.origin || link.pathname.toLowerCase() !== permalink.toLowerCase() || link.closest(quote))
-        continue;
-      let focus = link.closest("article");
-      if (!focus || focus === article || !(focus.compareDocumentPosition(article) & Node.DOCUMENT_POSITION_FOLLOWING))
-        return;
-      let body = focus.querySelector("[data-testid=tweetText]");
-      if (body && !body.closest(quote) && body.closest("article") === focus) return body;
-    }
-  }
-  function runs(text, marks) {
-    let parts = text.split(marker), output = [], line = "", link = !1;
-    for (let i4 = 0; i4 < parts.length; i4 += 2) {
-      link || (line += parts[i4].replace(/\s+/gu, " "));
-      let mark = marks[Number(parts[i4 + 1])];
-      mark?.type === "open" && mark.tag === "a" && (link = !0), !(link && mark?.type !== "close") && (link = !1, mark?.type === "newline" ? line += `
-` : mark?.type === "text" ? line += mark.value : (output.push(line.replace(/[ \t]*\n[ \t]*/g, `
-`).trim()), line = ""));
-    }
-    return output;
-  }
-  function replaceTweetText(item, translated) {
-    if (!item.textNodes?.length) return;
-    let source = runs(item.text, item.marks), target = runs(translated, item.marks);
-    if (source.length !== target.length) return;
-    let edits = [];
-    for (let i4 = 0; i4 < source.length; i4++) {
-      if (!source[i4] && !target[i4]) continue;
-      let node = item.textNodes[edits.length];
-      if (!node || !target[i4] || compact(node.data) !== compact(source[i4])) return;
-      let before = node.data, lines = target[i4].split(`
-`).filter(Boolean), index2 = 0, after = before.replace(/[^\r\n]+/g, (line) => {
-        if (!line.trim()) return line;
-        let start = line.length - line.trimStart().length;
-        return line.slice(0, start) + (lines[index2++] ?? "") + line.slice(line.trimEnd().length);
-      });
-      if (index2 !== lines.length) return;
-      edits.push({ node, before, after });
-    }
-    if (edits.length === item.textNodes.length) {
-      for (let { node, after } of edits) node.data = after;
-      return () => {
-        for (let { node, before, after } of edits) node.data === after && (node.data = before);
-      };
-    }
-  }
-  function fitTweet(parent) {
-    if (!(parent.scrollHeight <= parent.clientHeight + 1 || !Number.parseInt(getComputedStyle(parent).webkitLineClamp) || parent.parentElement?.querySelector("[data-testid=tweet-text-show-more-link]")))
-      return parent.dataset.otUnclamp = "true", () => {
-        delete parent.dataset.otUnclamp;
-      };
-  }
-
   // src/content/caption-selectors.ts
   var players = [
     ".ytp-caption-segment",
@@ -11535,7 +11776,7 @@
     "[data-ot-captions]",
     ...players,
     twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname]
-  ].filter(Boolean).join(","), postText = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
+  ].filter(Boolean).join(","), postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
   function validSelector(input) {
     try {
       return document.createDocumentFragment().querySelector(input), !0;
@@ -11563,12 +11804,12 @@
     }
     return null;
   }
-  function excluded(rule, keepLinks = !1) {
+  function excluded(rule, keepLinks = !1, bio = !1) {
     let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector;
     return [
       forbidden,
       literal,
-      twitter ? tweetExcluded : siteExclusions,
+      twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions,
       rule?.exclude,
       captions && validSelector(captions) && captions
     ].filter(Boolean).join(",");
@@ -11596,7 +11837,7 @@
     return style.display === "none" || style.visibility !== "visible" || style.opacity === "0" || style.contentVisibility === "hidden" ? !0 : style.display !== "contents" && !element2.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 });
   }
   function postParagraph(element2) {
-    let post = element2.closest(postText);
+    let post = element2.closest(postText2);
     return post && !post.querySelector(blocksInsidePost) ? post : void 0;
   }
   function serialize(nodes, skip2, enhance, post, checkStyle = !1) {
@@ -11688,9 +11929,9 @@
     }
     return !1;
   }
-  function segments(parent, s3, include, rule, manual = !1) {
-    if (twitter && !readableTweet(parent)) return [];
-    if (composedClosest(parent, excluded(rule)) || !parent.isConnected || parent.isContentEditable)
+  function segments(parent, s3, include, rule, { manual = !1, bio = !1 } = {}) {
+    if (twitter && !bio && !readableTweet(parent)) return [];
+    if (composedClosest(parent, excluded(rule, !1, bio)) || !parent.isConnected || parent.isContentEditable)
       return [];
     let skip2 = excluded(rule, twitter);
     if (!manual && include && !composedClosest(parent, include)) return [];
@@ -11702,7 +11943,7 @@
       let nodes = run;
       if (run = [], !nodes.length) return;
       let { text, marks } = serialize(nodes, skip2, s3.enhance, !!post);
-      !hasWords(text) || text.length > 3e4 || marks.length > 500 || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint });
+      !hasWords(text) || text.length > 3e4 || marks.length > 500 || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint, bio });
     };
     for (let child of parent.childNodes) {
       if (child instanceof Element) {
@@ -11755,7 +11996,7 @@
   }
   function snapshot(segment, s3, rule) {
     let { parent, nodes, hint } = segment;
-    if (!parent.isConnected || twitter && (!readableTweet(parent) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
+    if (!parent.isConnected || twitter && ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule, !1, segment.bio)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
       return;
     let { text, marks, textNodes: textNodes2 } = serialize(
       nodes,
@@ -11793,7 +12034,31 @@
       }
     };
   }
-  function renderSegment(item, result, s3) {
+  var sourceStyle = `
+  [data-ot-source]::after {
+    content:attr(data-ot-source); display:inline-block; margin-inline-start:.55em;
+    font:normal 12px/1.15 system-ui,sans-serif; letter-spacing:normal;
+    white-space:nowrap; unicode-bidi:isolate; direction:ltr; opacity:.72;
+    pointer-events:none; user-select:none; -webkit-user-select:none;
+  }
+`, styledRoots = /* @__PURE__ */ new WeakSet();
+  function sourceLabel(item, result, s3) {
+    if (!twitter || item.text === result.text || !(item.bio || item.parent.matches(postText))) return;
+    let lang = s3.source !== "auto" ? s3.source : result.detected ?? normalizeLang(item.parent.lang);
+    if (!(!lang || lang === s3.target))
+      return (s3.locale === "zh" ? "译自" : "Translated from ") + languageName(lang, s3.locale);
+  }
+  function labelInPlace(parent, label) {
+    if (!label || parent.hasAttribute("data-ot-source")) return;
+    let root = parent.getRootNode();
+    if (root instanceof Document || root instanceof ShadowRoot)
+      return styledRoots.has(root) || (addSheet(root, sourceStyle), styledRoots.add(root)), parent.dataset.otSource = label, () => {
+        parent.dataset.otSource === label && delete parent.dataset.otSource;
+      };
+  }
+  function renderSegment(item, translation, s3) {
+    let result = translation.text, label = sourceLabel(item, translation, s3);
+    item.bio && (result = alignBioBreaks(item, result));
     let parent = item.parent, only = s3.mode === "only";
     if (!twitter && knownSite && only && s3.scale === 100) {
       let rendered = replaceSimpleText(item, result);
@@ -11802,10 +12067,10 @@
     if (twitter && only && s3.scale === 100) {
       let undo2 = replaceTweetText(item, result);
       if (undo2) {
-        let refold2 = fitTweet(parent);
+        let unlabel = labelInPlace(parent, label), refold2 = fitTweet(parent);
         return {
           restore() {
-            refold2?.(), undo2();
+            refold2?.(), unlabel?.(), undo2();
           }
         };
       }
@@ -11836,11 +12101,12 @@
     .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
     .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
     .blur:is(:hover,:focus){filter:none}
+    ${label ? sourceStyle : ""}
     @media print{.blur{filter:none}}
   `
     );
     let content = document.createElement("span");
-    twitter && (content.dir = "auto"), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content);
+    twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content);
     let controls = twitter && parent.querySelector(tweetControls);
     parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
     let undo = [];
@@ -11883,180 +12149,6 @@
     };
   }
 
-  // src/content/twitter-profile.ts
-  var months = "January February March April May June July August September October November December".split(" "), actions = {
-    Message: "私信|私訊",
-    Follow: "关注|追蹤",
-    Following: "已关注|正在追蹤",
-    Unfollow: "取消关注|取消追蹤",
-    Subscribe: "订阅|訂閱",
-    Subscribed: "已订阅|已訂閱",
-    "Edit profile": "编辑资料|編輯個人資料",
-    "Set up profile": "设置资料|設定個人資料",
-    "View more": "查看更多",
-    "Show more": "显示更多|顯示更多",
-    "Get verified": "获取认证|取得認證",
-    "Get Verified": "获取认证|取得認證",
-    "Follow back": "回关|回追",
-    Pending: "待确认|待確認",
-    Requested: "已请求|已提出請求",
-    "View profile": "查看资料|查看個人資料",
-    "Send message": "发送私信|傳送私訊",
-    "Show less": "收起",
-    "View all": "查看全部",
-    "View more replies": "查看更多回复|查看更多回覆"
-  }, sections = {
-    Posts: "帖子|貼文",
-    Replies: "回复|回覆",
-    Highlights: "精选|精選",
-    Articles: "文章",
-    Media: "媒体|媒體",
-    Likes: "喜欢|喜歡",
-    Videos: "视频|影片",
-    Subscribers: "订阅者|訂閱者"
-  }, details = {
-    "Follows you": "关注了你|正在追蹤你",
-    "Not followed by anyone you’re following": "你关注的人都没有关注此账号|你追蹤的人都沒有追蹤此帳號",
-    "Followers you know": "你认识的粉丝|你認識的跟隨者",
-    "Get verified like": "像",
-    "to stand out and get boosted reach.": "一样获得认证，让更多人看到你的内容。|一樣取得認證，讓更多人看見你的內容。",
-    "Get verified": "获取认证|取得認證"
-  }, skip = [
-    "article",
-    "[role=article]",
-    '[data-testid="tweetText"]',
-    "[data-testid=quoteTweet]",
-    '[data-testid="UserName"]',
-    '[data-testid="User-Name"]',
-    '[data-testid="UserDescription"]',
-    '[data-testid="UserUrl"]',
-    '[data-testid="sidebarColumn"]',
-    '[data-testid="UserCell"]',
-    '[data-testid^="dm" i]:not([data-testid="DMButton" i])',
-    '[data-testid="conversation"]',
-    "[data-open-translate]",
-    "[role=dialog]",
-    "[role=menu]",
-    "[role=navigation]:not(:has([role=tab]))",
-    "[hidden]",
-    "[inert]",
-    "[aria-hidden=true]",
-    "[translate=no]",
-    ".notranslate",
-    "[contenteditable]:not([contenteditable=false])",
-    "script",
-    "style",
-    "svg",
-    "form",
-    "input",
-    "textarea",
-    "video",
-    "pre",
-    "code"
-  ].join(","), profileMarker = '[data-testid="UserName"],[data-testid="UserProfileHeader_Items"],[data-testid="UserJoinDate"],[data-testid="UserDescription"]';
-  function handle() {
-    let match = /^\/(\w{1,15})(?:\/(?:with_replies|highlights|media|articles|likes|videos|superfollows))?\/?$/i.exec(
-      location.pathname
-    );
-    if (match && !/^(?:i|home|messages|settings|login|signup|explore|search|compose|notifications|chat|jobs|communities|bookmarks|lists|premium)$/i.test(
-      match[1]
-    ))
-      return match[1].toLowerCase();
-  }
-  function wording(text, el, user, tw) {
-    let label = (raw) => {
-      let [cn, traditional] = raw.split("|");
-      return tw ? traditional ?? cn : cn;
-    }, link = el.closest("a");
-    if (link && link.origin === location.origin) {
-      let path = link.pathname.toLowerCase().replace(/\/$/, "");
-      if (path === "/" + user + "/following" || path === "/" + user + "/followers" || path === "/" + user + "/verified_followers") {
-        let count = /^((?:[\d,.\u00a0]+[KMB]?\s*)?)(Following|Followers?|Verified Followers?)$/i.exec(
-          text
-        );
-        if (count) {
-          if (/^following$/i.test(count[2])) return count[1] + label("正在关注|正在追蹤");
-          let counter = count[1] || /\d/.test(link.textContent ?? "") ? "位" : "", title = /^verified/i.test(count[2]) ? label("认证粉丝|已認證的跟隨者") : label("粉丝|跟隨者");
-          return count[1] + counter + title;
-        }
-      }
-    }
-    if (Object.hasOwn(sections, text) && el.closest("[role=tab],[role=tablist],[data-testid=ScrollSnap-List]"))
-      return label(sections[text]);
-    if (Object.hasOwn(actions, text) && el.closest('button,[role=button],a[data-testid],a[href^="/messages"]'))
-      return label(actions[text]);
-    if (el.closest("h1,h2,h3,[role=heading]")) return;
-    if (Object.hasOwn(details, text)) return label(details[text]);
-    if (/^\d/.test(text)) {
-      let count = /^([\d,.]+[KMB]?)\s+(?:posts?|tweets?)$/i.exec(text);
-      if (count) return count[1] + label(" 条帖子| 則貼文");
-    }
-    if (/^(?:posts?|tweets?)$/i.test(text) && (/^\s*[\d,.]+[KMB]?\s*$/i.test(el.previousSibling?.textContent ?? "") || /^\s*[\d,.]+[KMB]?\s*(?:posts?|tweets?)\s*$/i.test(el.textContent ?? "")))
-      return label("条帖子|則貼文");
-    if (el.closest("[data-testid=UserLocation]")) {
-      if (text === "UK" || text === "United Kingdom") return label("英国|英國");
-      if (text === "US" || text === "USA" || text === "United States") return label("美国|美國");
-    }
-    if (el.closest("[data-testid=UserJoinDate],[data-testid=UserProfileHeader_Items]")) {
-      let dateField = el.closest("[data-testid=UserJoinDate]");
-      if (dateField && text === "Joined") return label("加入时间|加入時間");
-      let joined = /^(Joined )?([A-Z][a-z]+) (\d{4})$/.exec(text);
-      if (joined && (joined[1] || dateField)) {
-        let month = months.findIndex((m3) => m3 === joined[2] || m3.slice(0, 3) === joined[2]) + 1;
-        if (month) return joined[3] + "年" + month + "月" + (joined[1] ? "加入" : "");
-      }
-    }
-    let notice = /^(@\w{1,15})?,?\s*you (?:aren['’]t|are not) verified yet([.!]?)$/i.exec(text);
-    if (notice)
-      return (notice[1] ?? "") + (text.includes(",") ? "，" : "") + label("你还没有通过认证|你還沒有通過認證") + (notice[2] ? "。" : "");
-    let pitch = /^Get verified like (@\w{1,15}) to stand out and get boosted reach\.$/i.exec(text);
-    if (pitch) return "像 " + pitch[1] + " " + label(details["to stand out and get boosted reach."]);
-  }
-  var ProfileLabels = class {
-    edits = /* @__PURE__ */ new Map();
-    get relevant() {
-      return this.edits.size > 0 || !!handle();
-    }
-    restore() {
-      for (let [node, { before, after }] of this.edits) node.data === after && (node.data = before);
-      this.edits.clear();
-    }
-    sync(s3, rule) {
-      let user = handle();
-      if (!user || !s3.enhance || !["auto", "en"].includes(s3.source) || !["zh-CN", "zh-TW"].includes(s3.target))
-        return this.restore();
-      let root = document.querySelector("[data-testid=primaryColumn]") ?? document.querySelector("main");
-      if (!root || !root.querySelector(profileMarker) && !root.querySelector('a[href="/' + user + '/following" i]'))
-        return this.restore();
-      let excluded2 = rule?.exclude ? skip + "," + rule.exclude : skip;
-      if (root.closest(excluded2)) return this.restore();
-      let visited = /* @__PURE__ */ new Set(), walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-        acceptNode(n2) {
-          return n2 instanceof Element ? n2.matches(excluded2) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT;
-        }
-      });
-      for (let n2 = walker.nextNode(); n2; n2 = walker.nextNode()) {
-        if (!(n2 instanceof Text) || !n2.parentElement) continue;
-        let el = n2.parentElement, old = this.edits.get(n2), before = old && old.after === n2.data ? old.before : n2.data;
-        if (before.length > 180 || el.isContentEditable || rule?.include && !el.closest(rule.include))
-          continue;
-        let text = before.trim();
-        if (!text) continue;
-        let translated = wording(
-          text.replace(/\s+/g, " ").replace(/'/g, "’"),
-          el,
-          user,
-          s3.target === "zh-TW"
-        );
-        if (!translated || !el.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 })) continue;
-        let after = before.replace(text, () => translated);
-        n2.data !== after && (n2.data = after), visited.add(n2), this.edits.set(n2, { before, after });
-      }
-      for (let [node, entry] of this.edits)
-        visited.has(node) || (node.data === entry.after && (node.data = entry.before), this.edits.delete(node));
-    }
-  };
-
   // src/content/reader.ts
   var Reader = class {
     constructor(s3, rule, feedback) {
@@ -12077,6 +12169,7 @@
     include = "";
     path = "";
     profile = twitter ? new ProfileLabels() : void 0;
+    bio;
     roots = /* @__PURE__ */ new Set();
     changes = /* @__PURE__ */ new Set();
     added = /* @__PURE__ */ new Set();
@@ -12108,7 +12201,12 @@
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.profile?.sync(this.s, this.rule), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts && this.feedback("noText");
+      this.running = !0, this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts && this.feedback("noText");
+    }
+    syncProfile() {
+      if (!this.profile) return;
+      let bio = profileBio();
+      this.bio && bio !== this.bio && this.untrack(this.bio), this.bio = bio, this.profile.sync(this.s, this.rule, bio), bio && !this.tasks.has(bio) && this.track(bio, segments(bio, this.s, this.rule?.include ?? "", this.rule, { bio: !0 }));
     }
     observe(root = document.documentElement) {
       this.observer.observe(root, {
@@ -12123,7 +12221,7 @@
           "lang",
           "translate",
           "contenteditable",
-          ...twitter ? ["data-testid", "href", "alt"] : []
+          ...twitter ? ["data-testid", "href", "alt", "dir"] : []
         ]
       });
     }
@@ -12215,13 +12313,14 @@
       task.item = item, task.state = "working";
       try {
         (twitter || independentPosts) && (task.group = newGroup());
-        let translated = await translate(this.s, item.text, task.group ?? this.group, {
+        let translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
           hint: item.hint,
           ...this.paragraphContext(item),
-          webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item)
+          webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item),
+          webBio: twitter && (item.bio || item.parent.matches(description))
         });
-        if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent)) return;
-        if (this.s.enhance && translated === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
+        if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return;
+        if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
           task.state = "done", this.feedback();
           return;
         }
@@ -12280,11 +12379,15 @@
       }
     }
     paragraph(el) {
-      let parent = blockAt(el, "", this.s.enhance);
+      let bio = twitter && profileBio(), parent = bio && bio.contains(el) ? bio : blockAt(el, "", this.s.enhance);
       if (!parent || composedClosest(parent, own) || this.tasks.has(parent) || this.rule?.exclude && !validSelector(this.rule.exclude) || twitter && this.rule?.include && !validSelector(this.rule.include)) return;
       this.observe();
       let tree = parent.getRootNode();
-      tree instanceof ShadowRoot && this.observeShadow(tree), this.track(parent, segments(parent, this.s, "", this.rule, !0), !0);
+      tree instanceof ShadowRoot && this.observeShadow(tree), parent === bio && (this.bio = bio), this.track(
+        parent,
+        segments(parent, this.s, "", this.rule, { manual: !0, bio: parent === bio }),
+        !0
+      );
     }
     untrack(parent) {
       this.viewport.unobserve(parent);
@@ -12305,7 +12408,7 @@
       for (let record2 of records) {
         let el = record2.target instanceof ShadowRoot ? record2.target.host : record2.target instanceof Element ? record2.target : record2.target.parentElement;
         if (!el || composedClosest(el, own)) continue;
-        let parent = blockAt(el, this.include, this.s.enhance);
+        let parent = this.bio?.contains(el) ? this.bio : blockAt(el, this.include, this.s.enhance);
         if (parent && (this.running || this.tasks.has(parent)) && this.changes.add(parent), !(twitter && (record2.removedNodes.length && (removed = !0), el instanceof HTMLElement && this.tasks.has(el) && this.changes.add(el), parent || record2.attributeName === "href" || record2.attributeName === "alt")) && !(record2.type === "childList" && Array.from(record2.addedNodes).every((node) => node instanceof Element && node.matches(own)) && !record2.removedNodes.length)) {
           record2.type === "attributes" && el instanceof HTMLElement && this.added.add(el);
           for (let child of record2.addedNodes)
@@ -12327,7 +12430,6 @@
       this.timer = 0;
       let changes = this.changes, added = this.added;
       this.changes = /* @__PURE__ */ new Set(), this.added = /* @__PURE__ */ new Set(), this.mutate(() => {
-        this.running && this.profile?.sync(this.s, this.rule);
         let insideAdded = (parent) => {
           for (let ancestor = parent; ancestor; ancestor = ancestor.parentElement ?? shadowHost(ancestor))
             if (added.has(ancestor)) return !0;
@@ -12340,13 +12442,14 @@
           for (let root of this.roots)
             root.isConnected ? this.observe(root) : this.roots.delete(root);
         }
+        this.running && this.syncProfile();
         for (let parent of changes)
-          this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule));
+          parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule)));
         if (this.running) for (let el of added) el.isConnected && this.collect(el);
       });
     }
     stop() {
-      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.viewport.disconnect(), this.profile?.restore(), clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts && cancel(this.group), this.group = newGroup();
+      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -12385,7 +12488,7 @@ button:hover{filter:brightness(.94)}
 button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .primary,.float.on{background:var(--accent);color:#fff}
 .float,.quick{box-shadow:0 2px 6px #002d2312,0 5px 22px #002d231a;border:1px solid var(--line);background:var(--paper);padding:0}
-.float{right:9px;top:58%;border-radius:13px;width:40px;height:40px;color:var(--fg);font-size:16px;transition:transform .16s}
+.float{right:9px;top:clamp(6px,58svh,100dvh - 46px);border-radius:13px;width:40px;height:40px;color:var(--fg);font-size:16px;transition:transform .16s}
 .float:hover{transform:translateX(-3px)}
 .quick{background:var(--accent);color:white;border-radius:10px;padding:5px 12px;font-size:13px}
 .panel{background:var(--paper);max-width:calc(100vw - 24px);width:354px;border-radius:18px;box-shadow:0 10px 48px #09261c29,0 2px 9px #09261c10;border:1px solid var(--line);padding:16px;max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain}
@@ -13412,7 +13515,7 @@ registerProcessor(
     if (text.length <= 80 && !/[⟦⟧@#\r\n]/.test(text) && (useLocal || useFrame) && (!rule?.exclude || validSelector(rule.exclude)) && (!rule?.include || validSelector(rule.include))) {
       let parent = blockAt(element2);
       if (parent && (!rule?.include || parent.closest(rule.include)) && !parent.matches("main,article,section,body")) {
-        let node = range.startContainer, segment = segments(parent, s3, "", rule, !0).find(
+        let node = range.startContainer, segment = segments(parent, s3, "", rule, { manual: !0 }).find(
           (part) => part.nodes.some((n2) => n2.contains(node)) || node === parent && part.nodes.some((n2) => range.intersectsNode(n2))
         ), source = segment && snapshot(segment, s3, rule)?.text;
         if (source) {
@@ -13510,7 +13613,7 @@ registerProcessor(
       endHover();
       let before = active2, s3 = next.settings;
       active2 = next;
-      let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
+      let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
       voice && (next.blocked || !next.approved || changed || rescan || before.settings.mode !== s3.mode || before.settings.subtitles !== s3.subtitles) && stopVoice();
       let resetCaptions = changed || rescan || before.settings.cache !== s3.cache || before.settings.captionPreload !== s3.captionPreload || JSON.stringify(before.settings.glossary) !== JSON.stringify(s3.glossary);
       (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
@@ -13834,7 +13937,32 @@ registerProcessor(
     }
     return provider === "mymemory" || provider === "googleCloud" ? unescapeHtml(result) : result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, "");
   }
-  async function request(job, signal) {
+  function extractTranslation(job, raw) {
+    let text = extract(job.provider, raw, job.text), data = raw, code;
+    switch (engine(job.provider).kind) {
+      case "gtx":
+        code = data?.[2];
+        break;
+      case "edge":
+      case "azure": {
+        let detected2 = data?.[0]?.detectedLanguage;
+        (detected2?.score == null || detected2.score >= 0.5) && (code = detected2?.language);
+        break;
+      }
+      case "cloud":
+        code = data?.data?.translations?.[0]?.detectedSourceLanguage;
+        break;
+      case "deepl":
+        code = data?.translations?.[0]?.detected_source_language;
+        break;
+      case "libre":
+        code = data?.detectedLanguage?.language;
+        break;
+    }
+    let detected = typeof code == "string" && code.length <= 24 ? normalizeLang(code) : void 0;
+    return { text, detected };
+  }
+  async function requestWithSource(job, signal) {
     let { url, init } = buildRequest(job), timeout = AbortSignal.timeout(engine(job.provider).model ? 45e3 : 18e3), response;
     try {
       response = await fetch(url, {
@@ -13851,7 +13979,7 @@ registerProcessor(
     } catch {
       throw new Error("response");
     }
-    return extract(job.provider, raw, job.text);
+    return extractTranslation(job, raw);
   }
 
   // src/background/queue.ts
@@ -13875,7 +14003,7 @@ registerProcessor(
       this.entries.clear();
     }
   }, TranslatorQueue = class {
-    constructor(fetcher = request, starts, bingStarts) {
+    constructor(fetcher = requestWithSource, starts, bingStarts) {
       this.fetcher = fetcher;
       this.windows = { google: new WebWindow("google", starts), bing: new WebWindow("bing", bingStarts) };
     }
@@ -13915,9 +14043,12 @@ registerProcessor(
         }
       }
     }
-    async translate(job, hint, s3, signal) {
+    async translate(...args) {
+      return (await this.translateWithSource(...args)).text;
+    }
+    async translateWithSource(job, hint, s3, signal) {
       if (signal.aborted) throw new Error("cancelled");
-      let rev2 = this.revision, { senses: senses2, frame: rawFrame, ...base } = job, remote = base, { text, provider, profile, source, target, tone } = remote;
+      let rev2 = this.revision, { senses: senses2, frame: rawFrame, webBio, ...base } = job, remote = base, { text, provider, profile, source, target, tone } = remote;
       webProvider(provider) && this.windows[provider].setLimit(s3.minuteLimits[provider]);
       let frame = s3.profiles[provider]?.selectionContext ? selectionFrame(rawFrame, text, s3.glossary, target) : void 0;
       frame && !webProvider(provider) && (remote.frame = frame);
@@ -13933,6 +14064,7 @@ registerProcessor(
         text,
         s3.enhance,
         job.webLabel,
+        webBio,
         senses2,
         frame
       ]), prior = s3.cache ? this.cache.get(key) : void 0;
@@ -13942,9 +14074,12 @@ registerProcessor(
         let controller = new AbortController(), promise = (async () => {
           let { signal: signal2 } = controller;
           if (signal2.aborted) throw new Error("cancelled");
-          let kind = engine(provider).kind, src = kind === "memory" && source === "auto" ? await identify(text, hint) : source, limit = kind === "memory" ? 480 : kind === "gtx" || kind === "edge" ? 1700 : kind === "chat" || kind === "claude" || kind === "gemini" ? 3600 : 5e3, result = await translateText(
+          let kind = engine(provider).kind, src = kind === "memory" && source === "auto" ? await identify(text, hint) : source, limit = kind === "memory" ? 480 : kind === "gtx" || kind === "edge" ? 1700 : kind === "chat" || kind === "claude" || kind === "gemini" ? 3600 : 5e3, languages2 = /* @__PURE__ */ new Set(), translated = await translateText(
             text,
-            (chunk) => this.fetch({ ...remote, text: chunk, source: src }, signal2),
+            async (chunk) => {
+              let part = await this.fetch({ ...remote, text: chunk, source: src }, signal2);
+              return typeof part == "string" ? part : (part.detected && languages2.add(part.detected), part.text);
+            },
             s3.glossary,
             target,
             limit,
@@ -13952,10 +14087,11 @@ registerProcessor(
               source,
               senses: senses2,
               webMT: webProvider(provider),
-              webLabels: webProvider(provider) && job.webLabel
+              webLabels: webProvider(provider) && job.webLabel,
+              webBio: webProvider(provider) && webBio
             } : void 0,
             webProvider(provider) ? frame : void 0
-          );
+          ), detected = languages2.size === 1 ? languages2.values().next().value : void 0, result = { text: translated, detected };
           return s3.cache && !signal2.aborted && rev2 === this.revision && this.cache.set(key, result), result;
         })();
         entry = { promise, controller, users: /* @__PURE__ */ new Set() }, this.pending.set(key, entry);
@@ -14034,8 +14170,8 @@ registerProcessor(
     return new Promise((resolve, reject) => {
       if (signal?.aborted) return reject(new Error("cancelled"));
       let finished = !1, handle2;
-      function done(error, text) {
-        finished || (finished = !0, clearTimeout(timer), signal?.removeEventListener("abort", cancel2), error ? reject(error) : resolve(text));
+      function done(error, translation) {
+        finished || (finished = !0, clearTimeout(timer), signal?.removeEventListener("abort", cancel2), error ? reject(error) : resolve(translation));
       }
       function cancel2() {
         done(new Error("cancelled")), handle2?.abort?.();
@@ -14067,7 +14203,7 @@ registerProcessor(
                 if (!response.responseText || response.responseText.length > 2e6)
                   throw new Error("response");
                 let data = JSON.parse(response.responseText);
-                done(void 0, extract(job.provider, data, job.text));
+                done(void 0, extractTranslation(job, data));
               } catch (err2) {
                 done(err2 instanceof SyntaxError ? new Error("response") : err2);
               }
@@ -14243,7 +14379,7 @@ registerProcessor(
       ), record2 = this.groups.get(group) ?? { controller: new AbortController(), users: 0 };
       record2.users++, this.groups.set(group, record2);
       try {
-        return await this.queue.translate(
+        return await this.queue.translateWithSource(
           {
             provider,
             profile,
@@ -14254,6 +14390,7 @@ registerProcessor(
             previous: prior,
             realtime: data.realtime === !0,
             webLabel: data.webLabel,
+            webBio: data.webBio === !0,
             senses: data.senses,
             frame: profile?.selectionContext ? data.frame : void 0,
             tone: s3.tone
@@ -14273,8 +14410,8 @@ registerProcessor(
         case "save":
           return this.save(data);
         case "approve": {
-          let request2 = data;
-          if (this.refresh(), request2.provider !== this.state.settings.provider || request2.connectionId !== this.state.connectionId)
+          let request = data;
+          if (this.refresh(), request.provider !== this.state.settings.provider || request.connectionId !== this.state.connectionId)
             throw new Error("changed");
           return this.save({ patch: {}, approve: !0 }), !0;
         }
@@ -14304,18 +14441,19 @@ registerProcessor(
 
   // src/userscript/dock.tsx
   function getDock() {
-    let raw = read(dockKey);
+    let raw = read(dockKey), viewport = raw?.viewport;
     return {
       side: raw?.side === "left" ? "left" : "right",
       y: typeof raw?.y == "number" ? Math.max(0, Math.min(1, raw.y)) : 0.43,
+      viewport: viewport && [viewport.width, viewport.height].every((n2) => Number.isSafeInteger(n2) && n2 > 0 && n2 <= 32768) ? viewport : void 0,
       opacity: typeof raw?.opacity == "number" ? Math.max(30, Math.min(100, raw.opacity)) : 70,
       small: raw?.small === !0,
       click: raw?.click === "panel" ? "panel" : "translate",
       hidden: Array.isArray(raw?.hidden) ? raw.hidden.filter((x4) => typeof x4 == "string").slice(-500) : []
     };
   }
-  function Dock({ options, update, page, toggle, panel, close, opened, height }) {
-    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(options.y * height - size2 / 2))), enabled = page.running, target = matchingRule(s3.rules, location.hostname)?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = options.click === "panel" ? "Alt+S" : "Alt+A", disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(s3.provider).name : void 0, delayHide = () => {
+  function Dock({ options, update, page, toggle, panel, close, opened, height, center }) {
+    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, target = matchingRule(s3.rules, location.hostname)?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = options.click === "panel" ? "Alt+S" : "Alt+A", disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(s3.provider).name : void 0, delayHide = () => {
       clearTimeout(hide.current), hide.current = window.setTimeout(() => show(!1), 170);
     };
     function reveal() {
@@ -14399,7 +14537,8 @@ registerProcessor(
                 let touch = e3.pointerType === "touch";
                 (g3.moved || g3.held || touch) && (skip2.current = Date.now() + 800), touch && e3.isTrusted && !g3.moved && !g3.held && activate(), g3.moved && (update({
                   side: e3.clientX < innerWidth / 2 ? "left" : "right",
-                  y: Math.max(0, Math.min(1, (e3.clientY - g3.dy + size2 / 2) / height))
+                  y: Math.max(0, Math.min(1, (e3.clientY - g3.dy + size2 / 2) / height)),
+                  viewport: matchMedia("(pointer: coarse)").matches ? { width: innerWidth, height } : void 0
                 }), move(void 0));
               },
               onPointerCancel: () => {
@@ -14492,6 +14631,14 @@ registerProcessor(
     notice;
     options = getDock();
     height = innerHeight;
+    dockHeights = /* @__PURE__ */ new Map([[innerWidth, innerHeight]]);
+    // Mobile browsers resize the viewport while scrolling. Keep the anchor
+    // fixed for each orientation and use the live height only to avoid clipping.
+    get dockCenter() {
+      if (!matchMedia("(pointer: coarse)").matches) return this.height * this.options.y;
+      let saved = this.options.viewport;
+      return ((saved?.width === innerWidth ? saved.height : this.dockHeights.get(innerWidth)) ?? this.height) * this.options.y;
+    }
     temporary = !1;
     redraw = () => {
     };
@@ -14620,7 +14767,7 @@ registerProcessor(
       ), window.addEventListener(
         "resize",
         () => {
-          this.height = innerHeight, this.redraw();
+          this.height = innerHeight, this.dockHeights.has(innerWidth) || (this.dockHeights.size >= 4 && this.dockHeights.delete(this.dockHeights.keys().next().value), this.dockHeights.set(innerWidth, innerHeight)), this.redraw();
         },
         { passive: !0 }
       ), typeof GM_addValueChangeListener == "function" && GM_addValueChangeListener(dockKey, (_3, __, ___, remote) => {
@@ -14961,7 +15108,14 @@ registerProcessor(
         "button",
         {
           class: "secondary",
-          onClick: () => update({ side: "right", y: 0.43, opacity: 70, small: !1, click: "translate" }),
+          onClick: () => update({
+            side: "right",
+            y: 0.43,
+            viewport: void 0,
+            opacity: 70,
+            small: !1,
+            click: "translate"
+          }),
           children: [
             /* @__PURE__ */ a3(Check, { size: 16 }),
             t3("恢复默认外观", "Restore defaults")
@@ -18012,15 +18166,15 @@ select.control {
       ball: t3("悬浮球设置", "Floating button"),
       quick: "Open Translate",
       allow: "Open Translate"
-    }[screen] || "Open Translate", pinLabel = c3.pinned ? t3("取消固定", "Unpin panel") : t3("固定面板", "Pin panel"), PinIcon = c3.pinned ? PinOff : Pin, [height, setHeight] = s2(400);
+    }[screen] || "Open Translate", pinLabel = c3.pinned ? t3("取消固定", "Unpin panel") : t3("固定面板", "Pin panel"), PinIcon = c3.pinned ? PinOff : Pin, [height, setHeight] = s2(400), [anchor, setAnchor] = s2(10), center = c3.dockCenter;
     d2(() => {
       let node = dialog.current;
       if (!node) return;
-      setHeight(node.offsetHeight);
+      setHeight(node.offsetHeight), setAnchor(Math.min(c3.height - node.offsetHeight - 10, center - node.offsetHeight / 2));
       let ro = new ResizeObserver(() => setHeight(node.offsetHeight));
       return ro.observe(node), () => ro.disconnect();
-    }, [screen]);
-    let side = options.side, top = Math.max(10, Math.min(c3.height - height - 10, c3.height * options.y - height / 2)), allow = () => {
+    }, [screen, center, innerWidth]);
+    let side = options.side, top = Math.max(10, Math.min(c3.height - height - 10, anchor)), allow = () => {
       let accept = c3.prompt;
       c3.close(), accept?.();
     };
@@ -18132,6 +18286,7 @@ select.control {
           panel: c3.open,
           toggle: () => c3.run("toggle", !0),
           height: c3.height,
+          center: c3.dockCenter,
           opened: !!c3.screen
         }
       ),
@@ -18143,7 +18298,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.6.1";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.6.2";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);

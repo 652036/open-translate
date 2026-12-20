@@ -1,21 +1,28 @@
-import { buildRequest, extract, HttpError, retryAfter, type Job } from '../background/provider'
+import {
+  buildRequest,
+  extractTranslation,
+  HttpError,
+  retryAfter,
+  type Job,
+} from '../background/provider'
+import type { Translation } from '../shared/messages'
 import { engine } from '../shared/catalog'
 
 /** Isolated manager transport, never page fetch or a relay through a website. */
-export function requestViaManager(job: Job, signal?: AbortSignal): Promise<string> {
+export function requestViaManager(job: Job, signal?: AbortSignal): Promise<Translation> {
   const { url, init } = buildRequest(job)
   const timeout = engine(job.provider).model ? 45000 : 18000
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new Error('cancelled'))
     let finished = false
     let handle: ReturnType<typeof GM_xmlhttpRequest> | undefined
-    function done(error?: unknown, text?: string) {
+    function done(error?: unknown, translation?: Translation) {
       if (finished) return
       finished = true
       clearTimeout(timer)
       signal?.removeEventListener('abort', cancel)
       if (error) reject(error)
-      else resolve(text!)
+      else resolve(translation!)
     }
     function cancel() {
       done(new Error('cancelled'))
@@ -50,7 +57,7 @@ export function requestViaManager(job: Job, signal?: AbortSignal): Promise<strin
             if (!response.responseText || response.responseText.length > 2000000)
               throw new Error('response')
             const data: unknown = JSON.parse(response.responseText)
-            done(undefined, extract(job.provider, data, job.text))
+            done(undefined, extractTranslation(job, data))
           } catch (err) {
             done(err instanceof SyntaxError ? new Error('response') : err)
           }

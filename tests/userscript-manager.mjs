@@ -103,6 +103,7 @@ try {
   if (offline) {
     await checkTimeline()
     await checkProfile()
+    await checkModernProfile()
     const index = process.argv.indexOf('--speech-pack')
     if (index !== -1) await checkAudio(process.argv[index + 1])
     await checkMicrosoft()
@@ -286,6 +287,7 @@ async function checkTimeline() {
   )
   assert.equal(await output.nth(1).locator('a').getAttribute('href'), 'https://x.com/north')
   assert.equal(await output.nth(2).innerText(), '你在哪里用它？\n它能代替旧款吗？')
+  assert.equal(await article.locator('[data-ot-source="译自英语"]').count(), 3)
   await article.mouse.move(5, 4)
   await article.screenshot({ path: 'test-results/manager-x-dual.png', fullPage: true })
   await article.mouse.click(368, 366, { button: 'right' })
@@ -295,6 +297,7 @@ async function checkTimeline() {
   await article.mouse.click(268, 287)
   await output.first().waitFor({ state: 'detached' })
   await post.filter({ hasText: '我最喜欢' }).waitFor()
+  assert.equal(await post.getAttribute('data-ot-source'), '译自英语')
   assert.equal(await author.evaluate((el) => el.outerHTML), identity)
   assert.deepEqual(await dimensions(), initial)
   assert.equal(
@@ -374,6 +377,45 @@ async function checkProfile() {
   await page.close()
   console.log(
     'Installed script translated profile labels and two headlines offline, then restored all markup.',
+  )
+}
+
+async function checkModernProfile() {
+  const page = await ctx.newPage()
+  const calls = []
+  const body = await readFile('tests/fixtures/twitter-modern-profile.html', 'utf8')
+  await ctx.route('https://translate.googleapis.com/**', (route) => {
+    const raw = new URL(route.request().url()).searchParams.get('q')
+    calls.push(raw)
+    const answer = raw.replace('building tools for', '开发工具，服务于')
+    return route.fulfill({
+      json: [[[answer, raw]]],
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+  await page.route('https://x.com/field_notes', (route) =>
+    route.fulfill({ body, contentType: 'text/html; charset=utf-8' }),
+  )
+  await page.setViewportSize({ width: 390, height: 850 })
+  await page.goto('https://x.com/field_notes')
+  await page.locator('[data-open-translate=userscript]').waitFor({ state: 'attached' })
+  const main = page.locator('main')
+  const original = await main.innerHTML()
+  await page.mouse.click(368, 366)
+  await page.locator('#bio').filter({ hasText: '开发工具' }).waitFor()
+  assert.match(
+    await page.locator('#bio').innerText(),
+    /@example_lab.*开发工具.*AI agents\nPreviously.*🧑‍💻/u,
+  )
+  assert.equal(await page.locator('a[href$="/about"]').innerText(), '2024年12月加入')
+  assert.equal(calls.length, 1)
+  assert.doesNotMatch(calls[0], /example_lab|Another Account|Field Notes|San Francisco|December/)
+  await page.mouse.click(368, 366)
+  await page.locator('a[href$="/about"]').filter({ hasText: 'Joined' }).waitFor()
+  assert.equal(await main.innerHTML(), original)
+  await page.close()
+  console.log(
+    'Installed userscript translated and restored the unmarked profile bio with a single mock request.',
   )
 }
 
@@ -466,7 +508,12 @@ async function checkMicrosoft() {
     }
     const reply = text.startsWith('Next stop') ? '下一站是中央车站。' : 'OTX0Q 每周都会发来 OTX1Q。'
     await route.fulfill({
-      json: [{ translations: [{ text: reply, to: 'zh-Hans' }] }],
+      json: [
+        {
+          detectedLanguage: { language: 'en', score: 1 },
+          translations: [{ text: reply, to: 'zh-Hans' }],
+        },
+      ],
       headers: { 'access-control-allow-origin': '*' },
     })
   })
@@ -505,6 +552,10 @@ async function checkMicrosoft() {
     await caption.filter({ hasText: '下一站是中央车站。' }).waitFor()
     await post.filter({ hasText: 'Gemini Agent 每周都会发来分析结果。' }).waitFor()
   }
+  const source = page.locator('[data-ot-source]')
+  assert.equal(await source.count(), 1)
+  assert.equal(await source.getAttribute('data-ot-source'), '译自英语')
+  assert.equal(await page.locator('[data-open-translate=captions] [data-ot-source]').count(), 0)
   assert.equal(calls.length, 2)
   assert.ok(calls.every((call) => call.to === 'zh-Hans' && call.method === 'POST'))
   assert.ok(calls.every((call) => !/Gemini|Agent|insights|field_notes/.test(call.text)))

@@ -49,7 +49,7 @@ button:hover{filter:brightness(.94)}
 button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .primary,.float.on{background:var(--accent);color:#fff}
 .float,.quick{box-shadow:0 2px 6px #002d2312,0 5px 22px #002d231a;border:1px solid var(--line);background:var(--paper);padding:0}
-.float{right:9px;top:58%;border-radius:13px;width:40px;height:40px;color:var(--fg);font-size:16px;transition:transform .16s}
+.float{right:9px;top:clamp(6px,58svh,100dvh - 46px);border-radius:13px;width:40px;height:40px;color:var(--fg);font-size:16px;transition:transform .16s}
 .float:hover{transform:translateX(-3px)}
 .quick{background:var(--accent);color:white;border-radius:10px;padding:5px 12px;font-size:13px}
 .panel{background:var(--paper);max-width:calc(100vw - 24px);width:354px;border-radius:18px;box-shadow:0 10px 48px #09261c29,0 2px 9px #09261c10;border:1px solid var(--line);padding:16px;max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain}

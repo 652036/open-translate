@@ -2,6 +2,7 @@ import { matchingRule, choose, type Settings } from '../shared/settings'
 import { webProvider } from '../shared/catalog'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
 import { normalizeLang } from '../shared/languages'
+import { twitter } from './twitter'
 import { compact, hasWords } from '../shared/text'
 import { Reader } from './reader'
 import { Overlay } from './overlay'
@@ -54,7 +55,7 @@ function selection({ settings: s, rule }: ReturnType<typeof effective>) {
       !parent.matches('main,article,section,body')
     ) {
       const node = range.startContainer
-      const segment = segments(parent, s, '', rule, true).find(
+      const segment = segments(parent, s, '', rule, { manual: true }).find(
         (part) =>
           part.nodes.some((n) => n.contains(node)) ||
           (node === parent && part.nodes.some((n) => range.intersectsNode(n))),
@@ -238,6 +239,7 @@ export async function mountPage(hooks: PageHooks = {}) {
       before.settings.scope !== s.scope ||
       before.settings.skipTarget !== s.skipTarget
     const style =
+      (twitter && before.settings.locale !== s.locale) ||
       before.settings.style !== s.style ||
       before.settings.scale !== s.scale ||
       before.settings.accent !== s.accent ||

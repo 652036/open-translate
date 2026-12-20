@@ -1,5 +1,6 @@
 import { endpoint, engine, validEndpoint, type EngineId, type Profile } from '../shared/catalog'
-import { languages, type Source, type Lang } from '../shared/languages'
+import { languages, normalizeLang, type Source, type Lang } from '../shared/languages'
+import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import type { SelectionFrame } from '../shared/senses'
 
@@ -14,6 +15,7 @@ export type Job = {
   text: string
   previous?: string
   webLabel?: boolean
+  webBio?: boolean
   senses?: string[]
   frame?: SelectionFrame
 }
@@ -298,7 +300,40 @@ export function extract(provider: EngineId, raw: unknown, original = '') {
   if (provider === 'mymemory' || provider === 'googleCloud') return unescapeHtml(result)
   return result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, '')
 }
-export async function request(job: Job, signal?: AbortSignal): Promise<string> {
+// Use only the language field accompanying the translation. Never expose
+// arbitrary response strings to a page or make a second request to detect it.
+export function extractTranslation(job: Job, raw: unknown): Translation {
+  const text = extract(job.provider, raw, job.text)
+  const data = raw as any
+  let code: unknown
+  switch (engine(job.provider).kind) {
+    case 'gtx':
+      code = data?.[2]
+      break
+    case 'edge':
+    case 'azure': {
+      const detected = data?.[0]?.detectedLanguage
+      if (detected?.score == null || detected.score >= 0.5) code = detected?.language
+      break
+    }
+    case 'cloud':
+      code = data?.data?.translations?.[0]?.detectedSourceLanguage
+      break
+    case 'deepl':
+      code = data?.translations?.[0]?.detected_source_language
+      break
+    case 'libre':
+      code = data?.detectedLanguage?.language
+      break
+  }
+  const detected = typeof code === 'string' && code.length <= 24 ? normalizeLang(code) : undefined
+  return { text, detected }
+}
+export async function request(job: Job, signal?: AbortSignal) {
+  return (await requestWithSource(job, signal)).text
+}
+
+export async function requestWithSource(job: Job, signal?: AbortSignal): Promise<Translation> {
   const { url, init } = buildRequest(job)
   const timeout = AbortSignal.timeout(engine(job.provider).model ? 45000 : 18000)
   let response: Response
@@ -317,5 +352,5 @@ export async function request(job: Job, signal?: AbortSignal): Promise<string> {
   } catch {
     throw new Error('response')
   }
-  return extract(job.provider, raw, job.text)
+  return extractTranslation(job, raw)
 }

@@ -1,7 +1,7 @@
 import { type Rule, type Settings } from '../shared/settings'
 import { webProvider } from '../shared/catalog'
 import { codeOf } from '../shared/errors'
-import { cancel, newGroup, translate } from '../shared/messages'
+import { cancel, newGroup, translateWithSource, type Translation } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
 import { hasWords, maskTerms } from '../shared/text'
 import {
@@ -20,7 +20,7 @@ import {
 } from './segments'
 import { renderSegment, type Rendered } from './render'
 import { twitter, tweetBodies, replySubject } from './twitter'
-import { ProfileLabels } from './twitter-profile'
+import { description, profileBio, ProfileLabels } from './twitter-profile'
 import { modelAliases } from '../shared/quality'
 import { independentPosts } from './sites'
 import { needsSense } from '../shared/senses'
@@ -28,7 +28,7 @@ import { needsSense } from '../shared/senses'
 type Task = {
   item: Segment
   state: 'waiting' | 'queued' | 'working' | 'done' | 'failed'
-  result?: string
+  result?: Translation
   rendered?: Rendered
   removed?: boolean
   group?: string
@@ -45,6 +45,7 @@ export class Reader {
   private include = ''
   private path = ''
   private profile = twitter ? new ProfileLabels() : undefined
+  private bio?: HTMLElement
   private roots = new Set<ShadowRoot>()
   private changes = new Set<HTMLElement>()
   private added = new Set<HTMLElement>()
@@ -96,10 +97,19 @@ export class Reader {
       return
     }
     this.running = true
-    this.profile?.sync(this.s, this.rule)
+    this.syncProfile()
     this.observe()
     this.collect(document.body)
     if (!this.tasks.size && !twitter && !independentPosts) this.feedback('noText')
+  }
+  private syncProfile() {
+    if (!this.profile) return
+    const bio = profileBio()
+    if (this.bio && bio !== this.bio) this.untrack(this.bio)
+    this.bio = bio
+    this.profile.sync(this.s, this.rule, bio)
+    if (bio && !this.tasks.has(bio))
+      this.track(bio, segments(bio, this.s, this.rule?.include ?? '', this.rule, { bio: true }))
   }
   private observe(root: HTMLElement | ShadowRoot = document.documentElement) {
     this.observer.observe(root, {
@@ -114,7 +124,7 @@ export class Reader {
         'lang',
         'translate',
         'contenteditable',
-        ...(twitter ? ['data-testid', 'href', 'alt'] : []),
+        ...(twitter ? ['data-testid', 'href', 'alt', 'dir'] : []),
       ],
     })
   }
@@ -263,10 +273,11 @@ export class Reader {
     task.state = 'working'
     try {
       if (twitter || independentPosts) task.group = newGroup()
-      const translated = await translate(this.s, item.text, task.group ?? this.group, {
+      const translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
         hint: item.hint,
         ...this.paragraphContext(item),
         webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item),
+        webBio: twitter && (item.bio || item.parent.matches(description)),
       })
       if (
         task.removed ||
@@ -274,10 +285,10 @@ export class Reader {
         item.nodes.some((n) => n.parentNode !== item.parent)
       )
         return
-      if (this.changes.has(item.parent)) return
+      if (this.changes.has(item.parent) || (item.bio && profileBio() !== item.parent)) return
       if (
         this.s.enhance &&
-        translated === item.text &&
+        translated.text === item.text &&
         !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)
       ) {
         // Handles and model-only posts have no translation to add.
@@ -362,14 +373,20 @@ export class Reader {
     }
   }
   paragraph(el: Element) {
-    const parent = blockAt(el, '', this.s.enhance)
+    const bio = twitter && profileBio()
+    const parent = bio && bio.contains(el) ? bio : blockAt(el, '', this.s.enhance)
     if (!parent || composedClosest(parent, own) || this.tasks.has(parent)) return
     if (this.rule?.exclude && !validSelector(this.rule.exclude)) return
     if (twitter && this.rule?.include && !validSelector(this.rule.include)) return
     this.observe()
     const tree = parent.getRootNode()
     if (tree instanceof ShadowRoot) this.observeShadow(tree)
-    this.track(parent, segments(parent, this.s, '', this.rule, true), true)
+    if (parent === bio) this.bio = bio
+    this.track(
+      parent,
+      segments(parent, this.s, '', this.rule, { manual: true, bio: parent === bio }),
+      true,
+    )
   }
   private untrack(parent: HTMLElement) {
     this.viewport.unobserve(parent)
@@ -402,7 +419,7 @@ export class Reader {
             ? record.target
             : record.target.parentElement
       if (!el || composedClosest(el, own)) continue
-      const parent = blockAt(el, this.include, this.s.enhance)
+      const parent = this.bio?.contains(el) ? this.bio : blockAt(el, this.include, this.s.enhance)
       if (parent && (this.running || this.tasks.has(parent))) this.changes.add(parent)
       if (twitter) {
         if (record.removedNodes.length) removed = true
@@ -449,7 +466,6 @@ export class Reader {
     this.changes = new Set()
     this.added = new Set()
     this.mutate(() => {
-      if (this.running) this.profile?.sync(this.s, this.rule)
       // Avoid quadratic work when a feed appends a large batch of new nodes.
       const insideAdded = (parent: HTMLElement) => {
         for (
@@ -472,7 +488,9 @@ export class Reader {
           else this.observe(root)
         }
       }
+      if (this.running) this.syncProfile()
       for (const parent of changes) {
+        if (parent === this.bio) continue
         this.untrack(parent)
         if (this.running && parent.isConnected)
           this.track(parent, segments(parent, this.s, this.include, this.rule))
@@ -486,6 +504,7 @@ export class Reader {
     this.observer.disconnect()
     this.viewport.disconnect()
     this.profile?.restore()
+    this.bio = undefined
     clearTimeout(this.timer)
     this.timer = 0
     this.changes.clear()

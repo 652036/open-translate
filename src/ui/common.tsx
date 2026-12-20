@@ -14,7 +14,8 @@ import {
 import { type Config, type Page, rpc, type Protocol } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import { engine, engineIds, type EngineId } from '../shared/catalog'
-import { langCodes, languages, type Lang, type Source } from '../shared/languages'
+import { langCodes, languageName, type Lang, type Source } from '../shared/languages'
+export { languageName } from '../shared/languages'
 import { explain } from '../shared/errors'
 import { isUserscript, scriptBridge } from '../shared/platform'
 
@@ -157,13 +158,6 @@ export function Tabs<T extends string>({
       ))}
     </div>
   )
-}
-export function languageName(id: Source, locale: 'zh' | 'en') {
-  if (id === 'auto') return locale === 'zh' ? '自动检测' : 'Detect language'
-  if (id === 'zh-CN') return locale === 'zh' ? '简体中文' : 'Chinese (Simplified)'
-  if (id === 'zh-TW') return locale === 'zh' ? '繁体中文' : 'Chinese (Traditional)'
-  const names = new Intl.DisplayNames([locale], { type: 'language' })
-  return names.of(id) ?? languages[id]
 }
 export function Language({
   value,

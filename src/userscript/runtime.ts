@@ -98,7 +98,7 @@ export class ManagerRuntime {
     record.users++
     this.groups.set(group, record)
     try {
-      return await this.queue.translate(
+      return await this.queue.translateWithSource(
         {
           provider,
           profile,
@@ -109,6 +109,7 @@ export class ManagerRuntime {
           previous: prior,
           realtime: data.realtime === true,
           webLabel: data.webLabel,
+          webBio: data.webBio === true,
           senses: data.senses,
           frame: profile?.selectionContext ? data.frame : undefined,
           tone: s.tone,

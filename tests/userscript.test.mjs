@@ -240,6 +240,47 @@ test('Touch tap translates and restores, long press opens controls, mobile drag 
   await ball.tap()
   await output.first().waitFor()
 })
+test('Touch dock and panel keep their anchor as browser bars resize the page, including after a drag', async (t) => {
+  const f = await fixture(t, { touch: true, width: 390, height: 830 })
+  const { page, ball, popup, command, button, reload, ctx, requests } = f
+  const resize = async (width, height) => {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    )
+  }
+  const initial = await boxCenter(ball)
+  for (const height of [742, 810, 830]) {
+    await resize(390, height)
+    assert.deepEqual(await boxCenter(ball), initial)
+  }
+  await command('翻译面板')
+  await f.screen('quick')
+  const top = (await popup.boundingBox()).y
+  await resize(390, 742)
+  assert.equal((await popup.boundingBox()).y, top)
+  await checkFit(f)
+  await button('关闭').tap()
+  const cdp = await ctx.newCDPSession(page)
+  const send = (type, point) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] })
+  await send('touchStart', initial)
+  await send('touchMove', { x: 20, y: 624 })
+  await send('touchEnd')
+  const dragged = { x: 22, y: 624 }
+  assert.deepEqual(await boxCenter(ball), dragged)
+  await resize(390, 830)
+  assert.deepEqual(await boxCenter(ball), dragged)
+  await reload()
+  assert.deepEqual(await boxCenter(ball), dragged)
+  await resize(390, 380)
+  assert.ok((await boxCenter(ball)).y <= 380 - 28)
+  await resize(830, 390)
+  assert.ok(Math.abs((await boxCenter(ball)).y - (624 / 742) * 390) <= 1)
+  await resize(390, 774)
+  assert.deepEqual(await boxCenter(ball), dragged)
+  assert.deepEqual(await requests(), [])
+})
 test('Pinning the side panel, Alt+S and Alt+W keep the page usable', async (t) => {
   const { ball, page, host, popup, screen, button, output, requests } = await fixture(t)
   await ball.hover()
@@ -868,6 +909,69 @@ test('A slow or missing manager acknowledgement never enables the cached fallbac
 const twitterUrl = 'https://x.com/north/status/1'
 const xSettings = (settings) => ({ 'ot.preferences.v1': JSON.stringify({ settings }) })
 const xResult = '[data-testid=tweetText]'
+test('X sources use Microsoft detection instead of the interface language and survive cached redraws', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    html: '<html lang="en"><article><div data-testid="User-Name">A Reader</div><div data-testid="tweetText" dir="auto" lang="und">今日はいい天気です。</div></article></html>',
+    width: 360,
+    height: 780,
+    touch: true,
+    values: xSettings({ provider: 'bing', mode: 'only' }),
+  })
+  const body = page.locator(xResult)
+  const original = await body.evaluate((el) => el.outerHTML)
+  await page.evaluate(() => {
+    window.fixture.response = JSON.stringify([
+      {
+        detectedLanguage: { language: 'ja', score: 1 },
+        translations: [{ text: '今天天气真好。', to: 'zh-Hans' }],
+      },
+    ])
+  })
+  for (let i = 0; i < 2; i++) {
+    await ball.tap()
+    await page.locator('[data-ot-source="译自日语"]').waitFor()
+    assert.equal(await page.locator('[data-ot-source]').count(), 1)
+    assert.equal(await body.innerText(), '今天天气真好。')
+    assert.deepEqual(
+      await body.evaluate((el) => {
+        const css = getComputedStyle(el, '::after')
+        return [css.content, css.display, css.whiteSpace, css.pointerEvents]
+      }),
+      ['"译自日语"', 'inline-block', 'nowrap', 'none'],
+    )
+    await ball.tap()
+    await body.filter({ hasText: '今日は' }).waitFor()
+    assert.equal(await body.evaluate((el) => el.outerHTML), original)
+  }
+  assert.equal((await requests()).length, 1)
+})
+test('X source labels are per post, exclude unknowns, and follow recycled rows', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    html: '<html lang="de"><article><div data-testid="tweetText" lang="fr-FR">Ceci est un test.</div><div role="link"><div data-testid="tweetText" lang="es">Buenas tardes.</div></div></article><article><div data-testid="tweetText">Unknown language.</div></article></html>',
+    values: xSettings({ mode: 'dual' }),
+  })
+  await ball.click()
+  const labels = page.locator('[data-ot-source]')
+  await page.locator('[data-ot-source="译自法语"]').waitFor()
+  await page.locator('[data-ot-source="译自西班牙语"]').waitFor()
+  await page.locator('article').last().locator('.text').waitFor()
+  assert.equal(await labels.count(), 2)
+  await page
+    .locator(xResult)
+    .first()
+    .evaluate((el) => {
+      el.lang = 'ko'
+      el.textContent = '좋은 아침이에요.'
+    })
+  await page.locator('[data-ot-source="译自韩语"]').waitFor()
+  assert.equal(await page.locator('[data-ot-source="译自法语"]').count(), 0)
+  assert.equal(await labels.count(), 2)
+  assert.equal((await requests()).length, 4)
+  await ball.click()
+  await labels.first().waitFor({ state: 'detached' })
+})
 test('X mobile full-page translation leaves names, stats and controls intact and preserves lists and quotes', async (t) => {
   const html = await readFile('tests/fixtures/twitter.html', 'utf8')
   const { page, ball, requests, output } = await fixture(t, {
@@ -923,6 +1027,7 @@ test('X mobile full-page translation leaves names, stats and controls intact and
   await page.locator(xResult).filter({ hasText: '谢谢' }).waitFor()
   await page.locator(xResult).filter({ hasText: '你在哪里' }).waitFor()
   assert.equal(await output.count(), 0, 'only mode should not insert extra translation nodes')
+  assert.equal(await page.locator('main [data-ot-source="译自英语"]').count(), 3)
   assert.deepEqual(await metrics(), layout)
   assert.equal(
     await page.evaluate(() =>
@@ -1675,6 +1780,132 @@ test('X profile controls and both company headlines stay local, keep layout and 
   assert.equal(await page.locator('.social a').first().innerText(), '66 Following')
   assert.equal(await page.locator('#late').innerText(), 'Subscribe')
   assert.deepEqual(await requests(), [])
+})
+
+test('X modern profile translates just the linked multiline bio, keeps the same nodes and restores it', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    html: await readFile('tests/fixtures/twitter-modern-profile.html', 'utf8'),
+    url: 'https://x.com/field_notes',
+    values: xSettings({ mode: 'only', provider: 'bing' }),
+    width: 390,
+    height: 830,
+    touch: true,
+  })
+  const main = page.locator('main')
+  const bio = page.locator('#bio')
+  const before = await main.innerHTML()
+  const identity = await page.locator('#identity').innerHTML()
+  await page.evaluate(() => {
+    window.bioLink = document.querySelector('#bio a')
+    window.bioLink.onclick = (e) => {
+      e.preventDefault()
+      window.clicked = true
+    }
+    window.fixture.answer = (text) =>
+      text
+        .replace('Co-founder & CTO at', '联合创始人兼 CTO')
+        .replace('building tools for', '开发工具，服务于')
+        .replace('Previously in game development | I love hackathons', '曾从事游戏开发 | 热爱黑客松')
+  })
+  await ball.tap()
+  await bio.filter({ hasText: '热爱黑客松' }).waitFor()
+  assert.equal(
+    await bio.innerText(),
+    '联合创始人兼 CTO @example_lab (YC W24), 开发工具，服务于 AI agents\n曾从事游戏开发 | 热爱黑客松 🧑‍💻',
+  )
+  assert.equal(await page.locator('#identity').innerHTML(), identity)
+  assert.equal(await page.locator('a[href$="/about"]').innerText(), '2024年12月加入')
+  assert.equal(await page.locator('a[href$="/following"]').innerText(), '103 正在关注')
+  assert.equal(await page.locator('#bio a').evaluate((el) => el === window.bioLink), true)
+  await page.locator('#bio a').tap()
+  assert.ok(await page.evaluate(() => window.clicked))
+  const calls = await requests()
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].text, /Co-founder.*\nPreviously/)
+  assert.doesNotMatch(
+    calls[0].text,
+    /example_lab|Field Notes|San Francisco|December|example\.org|Another Account|AI agents/,
+  )
+  assert.equal(await main.locator('[data-ot-concealed],[data-open-translate]').count(), 0)
+  await ball.tap()
+  assert.equal(await main.innerHTML(), before)
+})
+
+test('X modern profile follows late metadata, navigation, edits and removal while a request is pending', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: 'https://mobile.twitter.com/home',
+    values: xSettings({ mode: 'only', cache: false, enhance: false }),
+    html: '<html lang=en><main><header><div><h1>Public Name</h1><span>@field_notes</span></div><div dir=auto class="whitespace-pre-wrap text-body" id=bio>Sharing the news</div><a id=meta href="/other/about">Joined June 2023</a></header></main></html>',
+  })
+  const bio = page.locator('#bio')
+  await ball.click()
+  await page.evaluate(() => {
+    history.pushState({}, '', '/field_notes/media')
+    document.querySelector('main').append(document.createElement('br'))
+  })
+  await page.waitForTimeout(220)
+  assert.deepEqual(await requests(), [])
+  await page.locator('#meta').evaluate((a) => (a.href = '/field_notes/about'))
+  await bio.filter({ hasText: '译文 Sharing' }).waitFor()
+  assert.equal(await page.locator('#meta').innerText(), 'Joined June 2023')
+  await bio.evaluate((el) => {
+    window.fixture.hold = true
+    el.firstChild.data = 'Working on trains'
+  })
+  await page.waitForFunction(() => window.fixture.held.size > 0)
+  await page.evaluate(() => {
+    history.pushState({}, '', '/field_notes/status/121')
+    document.querySelector('main').append(document.createElement('br'))
+  })
+  await page.waitForFunction(() => window.fixture.cancelled > 0)
+  await page.evaluate(() => {
+    window.fixture.release()
+    document.querySelector('#bio').textContent = 'Account from another screen'
+  })
+  await page.waitForTimeout(220)
+  assert.equal(await bio.innerText(), 'Account from another screen')
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['Sharing the news', 'Working on trains'],
+  )
+  await ball.click()
+})
+
+test('X profile permits named descriptions in clickable headers without exposing metadata or private areas', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: 'https://x.com/field_notes',
+    values: xSettings({
+      mode: 'only',
+      rules: [{ domain: 'x.com', action: 'manual', include: '.allowed', exclude: '.blocked' }],
+    }),
+    html: '<html lang=en><main><header><div data-testid=UserName>Private Name</div><div data-testid=UserProfileHeader_Items><div role=button class=allowed><div data-testid=UserDescription id=bio><span>Building cloud tools</span><button>Hidden control</button></div></div><div data-testid=UserLocation>Test City</div></div></header><div data-testid=UserDescription>Outside rules</div></main></html>',
+  })
+  await ball.click()
+  const bio = page.locator('#bio')
+  await bio.filter({ hasText: '译文' }).waitFor()
+  assert.equal(await bio.locator('button').innerText(), 'Hidden control')
+  for (const [attr, val] of [
+    ['class', 'blocked'],
+    ['translate', 'no'],
+    ['contenteditable', 'true'],
+    ['aria-hidden', 'true'],
+  ]) {
+    await bio.evaluate(
+      (el, [name, value]) => {
+        for (const key of ['class', 'translate', 'contenteditable', 'aria-hidden'])
+          el.removeAttribute(key)
+        el.setAttribute(name, value)
+        el.firstElementChild.textContent = 'Excluded ' + name
+      },
+      [attr, val],
+    )
+    await page.waitForTimeout(210)
+  }
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['Building cloud tools'],
+  )
+  await ball.click()
 })
 
 test('X profile labels follow route and scope, leaving account names, feed and private widgets untouched', async (t) => {

@@ -1,8 +1,9 @@
 import { engine, webProvider, type EngineId, type WebProvider } from '../shared/catalog'
-import { identify } from '../shared/languages'
+import { identify, type Lang } from '../shared/languages'
+import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import { translateText, selectionFrame } from '../shared/text'
-import { HttpError, request, type Job } from './provider'
+import { HttpError, requestWithSource, type Job } from './provider'
 import { WebWindow, Pool, delay, type StartLog } from './rate'
 
 export { Pool } from './rate'
@@ -30,17 +31,20 @@ export class Lru<T> {
     this.entries.clear()
   }
 }
-type Pending = { users: Set<symbol>; promise: Promise<string>; controller: AbortController }
+type Pending = { users: Set<symbol>; promise: Promise<Translation>; controller: AbortController }
 export class TranslatorQueue {
   private pool = new Pool(3)
   private webPool = new Pool(3)
   private windows: Record<WebProvider, WebWindow>
   private pending = new Map<string, Pending>()
-  private cache = new Lru<string>(400)
+  private cache = new Lru<Translation>(400)
   private cooldown = new Map<EngineId, number>()
   private revision = 0
   constructor(
-    private readonly fetcher = request,
+    private readonly fetcher: (
+      job: Job,
+      signal?: AbortSignal,
+    ) => Promise<string | Translation> = requestWithSource,
     starts?: StartLog,
     bingStarts?: StartLog,
   ) {
@@ -92,10 +96,13 @@ export class TranslatorQueue {
       }
     }
   }
-  async translate(job: Job, hint: string | undefined, s: Settings, signal: AbortSignal) {
+  async translate(...args: Parameters<TranslatorQueue['translateWithSource']>) {
+    return (await this.translateWithSource(...args)).text
+  }
+  async translateWithSource(job: Job, hint: string | undefined, s: Settings, signal: AbortSignal) {
     if (signal.aborted) throw new Error('cancelled')
     const rev = this.revision
-    const { senses, frame: rawFrame, ...base } = job
+    const { senses, frame: rawFrame, webBio, ...base } = job
     const remote: Job = base
     const { text, provider, profile, source, target, tone } = remote
     if (webProvider(provider)) this.windows[provider].setLimit(s.minuteLimits[provider])
@@ -115,6 +122,7 @@ export class TranslatorQueue {
       text,
       s.enhance,
       job.webLabel,
+      webBio,
       senses,
       frame,
     ])
@@ -136,9 +144,15 @@ export class TranslatorQueue {
               : kind === 'chat' || kind === 'claude' || kind === 'gemini'
                 ? 3600
                 : 5000
-        const result = await translateText(
+        const languages = new Set<Lang>()
+        const translated = await translateText(
           text,
-          (chunk) => this.fetch({ ...remote, text: chunk, source: src }, signal),
+          async (chunk) => {
+            const part = await this.fetch({ ...remote, text: chunk, source: src }, signal)
+            if (typeof part === 'string') return part
+            if (part.detected) languages.add(part.detected)
+            return part.text
+          },
           s.glossary,
           target,
           limit,
@@ -148,10 +162,14 @@ export class TranslatorQueue {
                 senses,
                 webMT: webProvider(provider),
                 webLabels: webProvider(provider) && job.webLabel,
+                webBio: webProvider(provider) && webBio,
               }
             : undefined,
           webProvider(provider) ? frame : undefined,
         )
+        // A mixed-language post should not inherit a random chunk's language.
+        const detected = languages.size === 1 ? languages.values().next().value : undefined
+        const result = { text: translated, detected }
         if (s.cache && !signal.aborted && rev === this.revision) this.cache.set(key, result)
         return result
       })()
@@ -166,7 +184,7 @@ export class TranslatorQueue {
     const id = Symbol()
     current.users.add(id)
     // A cancelled reader should not have to wait a minute for another reader's copy.
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<Translation>((resolve, reject) => {
       const cancel = () => {
         current.users.delete(id)
         if (!current.users.size) current.controller.abort()

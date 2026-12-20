@@ -108,7 +108,7 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
   groups.set(name, record)
   record.users++
   try {
-    return await queue.translate(
+    return await queue.translateWithSource(
       {
         provider,
         profile,
@@ -120,6 +120,7 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
         tone: s.tone,
         realtime: data.realtime === true,
         webLabel: data.webLabel,
+        webBio: data.webBio === true,
         senses: data.senses,
         frame:
           sender.url && !sender.url.startsWith(extension) && profile?.selectionContext

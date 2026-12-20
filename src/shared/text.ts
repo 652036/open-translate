@@ -1,5 +1,5 @@
 import type { Lang, Source } from './languages'
-import { companyHeadline, technicalMeanings } from './brands'
+import { companyHeadline, profileTerms, technicalMeanings } from './brands'
 import {
   changeTitle,
   chineseSpacing,
@@ -109,6 +109,7 @@ export type TranslationOptions = {
   source: Source
   webMT?: boolean
   webLabels?: boolean
+  webBio?: boolean
   senses?: string[]
 }
 export function maskTerms(
@@ -171,8 +172,10 @@ export function maskTerms(
   const lookup = (key: string) => values.get(key) ?? key
   const fixed = new Set(existing)
   if (options) {
-    if (options.webMT && chinese && (options.source === 'auto' || options.source === 'en'))
+    if (options.webMT && chinese && (options.source === 'auto' || options.source === 'en')) {
+      if (options.webBio) masked = profileTerms(masked, token, target === 'zh-TW')
       masked = technicalMeanings(masked, token, target === 'zh-TW')
+    }
     if (options.webMT && needsSense(masked, options.source, target))
       masked = resolveSenses(masked, token, target, options.senses, names)
     masked = protectNames(masked, token, options.source, target, names, options.senses)

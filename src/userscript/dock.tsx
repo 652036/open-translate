@@ -9,6 +9,7 @@ import { dockKey, read } from './runtime'
 export type DockOptions = {
   side: 'right' | 'left'
   y: number
+  viewport?: { width: number; height: number }
   opacity: number
   small: boolean
   click: 'translate' | 'panel'
@@ -16,9 +17,15 @@ export type DockOptions = {
 }
 export function getDock(): DockOptions {
   const raw = read<Partial<DockOptions>>(dockKey)
+  const viewport = raw?.viewport
   return {
     side: raw?.side === 'left' ? 'left' : 'right',
     y: typeof raw?.y === 'number' ? Math.max(0, Math.min(1, raw.y)) : 0.43,
+    viewport:
+      viewport &&
+      [viewport.width, viewport.height].every((n) => Number.isSafeInteger(n) && n > 0 && n <= 32768)
+        ? viewport
+        : undefined,
     opacity: typeof raw?.opacity === 'number' ? Math.max(30, Math.min(100, raw.opacity)) : 70,
     small: raw?.small === true,
     click: raw?.click === 'panel' ? 'panel' : 'translate',
@@ -38,6 +45,7 @@ type Props = {
   close: () => void
   opened: boolean
   height: number
+  center: number
 }
 
 interface Gesture {
@@ -49,7 +57,7 @@ interface Gesture {
   moved: boolean
   held: boolean
 }
-export function Dock({ options, update, page, toggle, panel, close, opened, height }: Props) {
+export function Dock({ options, update, page, toggle, panel, close, opened, height, center }: Props) {
   const { s, t, config } = useSession()
   const gesture = useRef<Gesture | null>(null)
   const hold = useRef(0)
@@ -60,7 +68,7 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
   const [moving, move] = useState<{ x: number; y: number }>()
   const size = options.small ? 34 : 44
   const edge = options.side
-  const top = Math.max(6, Math.min(height - size - 6, Math.round(options.y * height - size / 2)))
+  const top = Math.max(6, Math.min(height - size - 6, Math.round(center - size / 2)))
   const enabled = page.running
   const target = matchingRule(s.rules, location.hostname)?.target ?? s.target
   const label = enabled
@@ -200,6 +208,9 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
             update({
               side: e.clientX < innerWidth / 2 ? 'left' : 'right',
               y: Math.max(0, Math.min(1, (e.clientY - g.dy + size / 2) / height)),
+              viewport: matchMedia('(pointer: coarse)').matches
+                ? { width: innerWidth, height }
+                : undefined,
             })
             move(undefined)
           }

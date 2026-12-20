@@ -156,6 +156,50 @@ export function protectTechnical(text: string, token: Tokenizer, priorAI = false
   })
 }
 
+// Bios often omit the verb in a former-employer list. Only resolve "ex."
+// at a field boundary and when the catalogue confirms an entire company name.
+export function profileTerms(text: string, token: Tokenizer, traditional: boolean) {
+  const employers = text.replace(
+    /(^|[\n|•·])([ \t]*)(?:ex[.:-][ \t]*|(?:previously|formerly) (?:at|with) +)([^\n|•·]+)/gi,
+    (whole, boundary, space, list: string) => {
+      const names: string[] = []
+      let cursor = 0
+      while (cursor < list.length) {
+        const tail = list.slice(cursor)
+        const separator = names.length ? /^(?:,[ \t]*| +(?:and|&) +)/i.exec(tail)?.[0] : ''
+        if (separator === undefined) break
+        const item = tail.slice(separator.length)
+        const first = item.match(/^\w+/)?.[0]
+        const entry =
+          first &&
+          candidates(first)?.find(
+            ({ id, name, ambiguous }) =>
+              item.slice(0, name.length).toLowerCase() === id &&
+              /^(?:$|,| +(?:and|&) |[ \t]*[.;]|[ \t]*$)/i.test(item.slice(name.length)) &&
+              (!ambiguous ||
+                ((familiarCompany.test(id) || aiProviders.test(id)) &&
+                  (names.length > 0 || item.startsWith(name)))),
+          )
+        if (!entry) break
+        names.push(entry.name)
+        cursor += separator.length + entry.name.length
+      }
+      if (!names.length) return whole
+      return (
+        boundary +
+        space +
+        token((traditional ? '曾任職於 ' : '曾任职于 ') + names.join('、')) +
+        list.slice(cursor)
+      )
+    },
+  )
+  // Some MT engines replace the joiner in a single emoji with a space.
+  return employers.replace(
+    /\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*(?:\u200D\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)+/gu,
+    token,
+  )
+}
+
 // These are established terms in cosmology and language modelling. Neither
 // initial capitals nor the mere presence of "AI" make them brand mentions.
 export function technicalMeanings(input: string, token: Tokenizer, traditional: boolean) {

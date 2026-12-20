@@ -402,7 +402,8 @@ test('a 1,200 paragraph feed schedules only nearby text and handles a large appe
   const initial = await command('start')
   assert.equal(initial.total, 1200)
   await page.locator('p').first().locator(tr).waitFor()
-  await delay(200)
+  // Wait for the initial visible batch, including requests queued behind it.
+  await eventually(async () => !(await command('status')).busy)
   assert.ok(calls.length <= 15)
   const before = calls.length
   await page.locator('main').evaluate((el) => {
@@ -517,6 +518,8 @@ test('X extension scopes both commands to public posts and restores original nod
   await eventually(async () => (await page.locator(tr).count()) === 6)
   const translated = page.locator('article ' + tr + ' .text')
   assert.equal(await translated.nth(1).innerText(), '转身往回走')
+  assert.equal(await translated.first().getAttribute('data-ot-source'), '译自英语')
+  assert.equal(await page.locator('[data-testid="card.wrapper"] [data-ot-source]').count(), 0)
   assert.deepEqual(
     calls.map((c) => c.text).sort(),
     [
@@ -534,10 +537,18 @@ test('X extension scopes both commands to public posts and restores original nod
   await eventually(async () => (await body.innerText()) === '译文 Demo by @maker #NewRelease')
   assert.ok(await original.isVisible())
   assert.equal(await body.locator(tr).count(), 0)
+  assert.equal(await body.getAttribute('data-ot-source'), '译自英语')
   await save({ scale: 130 })
   await body.locator('[data-ot-concealed]').first().waitFor({ state: 'attached' })
   assert.ok(await body.isVisible())
   assert.equal(await body.locator(tr).evaluate((el) => getComputedStyle(el).display), 'inline')
+  assert.equal(await body.getAttribute('data-ot-source'), null)
+  assert.equal(await body.locator('[data-ot-source]').count(), 1)
+  await save({ locale: 'en' })
+  await eventually(
+    async () =>
+      (await body.locator('.text').getAttribute('data-ot-source')) === 'Translated from English',
+  )
   assert.equal(await page.locator('[data-testid=User-Name] ' + tr).count(), 0)
   await save({ mode: 'dual', style: 'line' })
   await page
@@ -561,6 +572,27 @@ test('X extension scopes both commands to public posts and restores original nod
   await delay(220)
   assert.equal(calls.length, 6)
 })
+test('X modern profile in the extension bounds the bio, preserves both lines and leaves badges alone', async (t) => {
+  const { site, calls, stub, save } = await setup(t)
+  await save()
+  const { page, command } = await site(
+    '<html lang="en"><main><div><h1>Field Notes</h1><div class="whitespace-pre-wrap text-body" dir="auto">Official Badge</div><span>@field_notes</span></div><div id="bio" class="whitespace-pre-wrap text-body" dir="auto">I write books\nex. spotify, netflix</div><a href="/field_notes/about">Joined June 2023</a></main></html>',
+    'x.com',
+  )
+  await page.evaluate(() => history.pushState({}, '', '/field_notes'))
+  const original = await page.locator('main').innerHTML()
+  stub((text) => text.replace(/I write books (⟦\d+⟧)/, '我$1写书'))
+  await command('start')
+  const output = page.locator('#bio ' + tr + ' .text')
+  await output.waitFor()
+  assert.equal(await output.innerText(), '我写书\n曾任职于 Spotify、Netflix')
+  assert.equal(calls.length, 1)
+  assert.doesNotMatch(calls[0].text, /Badge|Notes|spotify|netflix|June/i)
+  assert.equal(await page.locator('main a').innerText(), '2023年6月加入')
+  await command('stop')
+  assert.equal(await page.locator('main').innerHTML(), original)
+})
+
 test('Senses stay local for selected words and respect explicit context opt-in and revocation across the extension boundary', async (t) => {
   const { site, save, calls, stub } = await setup(t)
   await save()

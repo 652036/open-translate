@@ -22,6 +22,15 @@ export class Controller {
   notice?: { text: string; error: boolean }
   options = getDock()
   height = innerHeight
+  private dockHeights = new Map([[innerWidth, innerHeight]])
+  // Mobile browsers resize the viewport while scrolling. Keep the anchor
+  // fixed for each orientation and use the live height only to avoid clipping.
+  get dockCenter() {
+    if (!matchMedia('(pointer: coarse)').matches) return this.height * this.options.y
+    const saved = this.options.viewport
+    const reference = saved?.width === innerWidth ? saved.height : this.dockHeights.get(innerWidth)
+    return (reference ?? this.height) * this.options.y
+  }
   temporary = false
   redraw: () => void = () => {}
   prompt?: () => void
@@ -261,6 +270,10 @@ export class Controller {
       'resize',
       () => {
         this.height = innerHeight
+        if (!this.dockHeights.has(innerWidth)) {
+          if (this.dockHeights.size >= 4) this.dockHeights.delete(this.dockHeights.keys().next().value!)
+          this.dockHeights.set(innerWidth, innerHeight)
+        }
         this.redraw()
       },
       { passive: true },

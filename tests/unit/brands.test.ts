@@ -9,6 +9,37 @@ const google = { source: 'auto', webMT: true } as const
 const local = () => assert.fail('Unexpected provider call')
 const names = (text: string) => protectBrands(text, (value) => '[' + value + ']')
 
+test('Former employer labels use the public catalogue only in bios and retain composite emoji', async () => {
+  const text = 'ex. databricks, amazon | I build tools 👨‍💻'
+  const sent: string[] = []
+  const s = normalizeSettings({ provider: 'bing', target: 'zh-CN', source: 'auto' })
+  const queue = new TranslatorQueue(async (job) => {
+    assert.equal(job.webBio, undefined)
+    sent.push(job.text)
+    return job.text.replace('I build tools', '我开发工具')
+  })
+  const run = (webBio: boolean) =>
+    queue.translate({ ...s, text, webBio }, 'en', s, new AbortController().signal)
+  assert.equal(await run(true), '曾任职于 Databricks、Amazon | 我开发工具 👨‍💻')
+  assert.doesNotMatch(sent[0], /databricks|amazon|👨|💻/i)
+  assert.match(await run(false), /^ex\./)
+  assert.equal(sent.length, 2)
+  for (const input of [
+    'An ex. of the problem',
+    'ex. apple pie',
+    'ex. Amazon rainforest',
+    'ex. apple, pear',
+    'ex. new words',
+  ]) {
+    const { masked, restore } = maskTerms(input, [], 'zh-CN', { ...google, webBio: true })
+    assert.equal(restore(masked), input)
+  }
+  assert.equal(
+    await translateText('ex. spotify, netflix', local, [], 'zh-TW', 1700, { ...google, webBio: true }),
+    '曾任職於 Spotify、Netflix',
+  )
+})
+
 test('IPO headlines and short appeals keep company names, direction, emphasis and inline marks', async () => {
   for (const [text, expected] of [
     ['Perplexity IPO before OpenAI. lol', 'Perplexity 比 OpenAI 先上市，哈哈。'],

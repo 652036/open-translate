@@ -382,7 +382,16 @@ export function BallPreferences({
       </div>
       <button
         class="secondary"
-        onClick={() => update({ side: 'right', y: 0.43, opacity: 70, small: false, click: 'translate' })}
+        onClick={() =>
+          update({
+            side: 'right',
+            y: 0.43,
+            viewport: undefined,
+            opacity: 70,
+            small: false,
+            click: 'translate',
+          })
+        }
       >
         <Check size={16} />
         {t('恢复默认外观', 'Restore defaults')}

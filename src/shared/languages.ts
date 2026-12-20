@@ -64,6 +64,15 @@ export type Lang = keyof typeof languages
 export type Source = Lang | 'auto'
 export const langCodes = Object.keys(languages) as Lang[]
 
+export function languageName(id: Source, locale: 'zh' | 'en') {
+  if (id === 'auto') return locale === 'zh' ? '自动检测' : 'Detect language'
+  if (id === 'zh-CN') return locale === 'zh' ? '简体中文' : 'Chinese (Simplified)'
+  if (id === 'zh-TW') return locale === 'zh' ? '繁体中文' : 'Chinese (Traditional)'
+  if (typeof Intl.DisplayNames !== 'function') return languages[id]
+  const names = new Intl.DisplayNames([locale], { type: 'language' })
+  return names.of(id) ?? languages[id]
+}
+
 export function normalizeLang(code?: string): Lang | undefined {
   const name = code?.trim().toLowerCase().replaceAll('_', '-') || ''
   if (/^zh(?:-|$)/.test(name)) return /^zh-(?:hant|tw|hk|mo)/.test(name) ? 'zh-TW' : 'zh-CN'

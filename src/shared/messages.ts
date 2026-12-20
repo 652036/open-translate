@@ -36,6 +36,7 @@ export type Action =
   | 'screenshot'
 export type PageMessage = { action: Action; approved?: boolean }
 export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
+export type Translation = { text: string; detected?: Lang }
 type Connection = Pick<Settings, 'provider' | 'connectionId'>
 export type Batch = Connection & {
   text: string
@@ -46,6 +47,7 @@ export type Batch = Connection & {
   realtime?: boolean
   webPrevious?: string
   webLabel?: boolean
+  webBio?: boolean
   senses?: string[]
   frame?: SelectionFrame
   group: string
@@ -57,7 +59,7 @@ export interface Protocol {
   save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
   approve: [Connection, boolean]
   revoke: [undefined, Config]
-  translate: [Batch, string]
+  translate: [Batch, Translation]
   cancel: [string, boolean]
   open: [{ page: Page }, boolean]
   add: [Omit<Bookmark, 'id' | 'created'>, boolean]
@@ -89,7 +91,10 @@ export async function rpc<K extends keyof Protocol>(
 export function confirmProvider({ provider, connectionId }: Settings) {
   return rpc('approve', { provider, connectionId })
 }
-export function translate(
+export async function translate(...args: Parameters<typeof translateWithSource>) {
+  return (await translateWithSource(...args)).text
+}
+export async function translateWithSource(
   s: Settings,
   text: string,
   group: string,
@@ -102,15 +107,16 @@ export function translate(
       | 'previous'
       | 'webPrevious'
       | 'webLabel'
+      | 'webBio'
       | 'frame'
       | 'senses'
       | 'realtime'
     >
   > & { localContext?: string | LocalWindow } = {},
-) {
+): Promise<Translation> {
   const { source = s.source, target = s.target, hint } = options
-  if (text.length > 30000) return Promise.reject<string>(new Error('length'))
-  if (s.provider === 'native') return localTranslate(s, text, source, target, hint)
+  if (text.length > 30000) throw new Error('length')
+  if (s.provider === 'native') return { text: await localTranslate(s, text, source, target, hint) }
   return rpc('translate', {
     text,
     group,
@@ -119,6 +125,7 @@ export function translate(
     previous: s.profiles[s.provider]?.context ? options.previous : undefined,
     webPrevious: s.profiles[s.provider]?.pageContext ? options.webPrevious : undefined,
     webLabel: options.webLabel,
+    webBio: options.webBio,
     frame: s.profiles[s.provider]?.selectionContext ? options.frame : undefined,
     senses:
       s.enhance && webProvider(s.provider) && needsSense(text, source, target)

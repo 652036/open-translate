@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildRequest, extract, HttpError, retryAfter, type Job } from '../../src/background/provider'
+import {
+  buildRequest,
+  extract,
+  extractTranslation,
+  HttpError,
+  retryAfter,
+  type Job,
+} from '../../src/background/provider'
 import { TranslatorQueue, Lru, Pool } from '../../src/background/queue'
 import { engineIds, engine } from '../../src/shared/catalog'
 import { defaults } from '../../src/shared/settings'
@@ -12,6 +19,53 @@ const job: Job = {
   text: 'Hello, world!',
   tone: 'natural',
 }
+test('source languages come from provider metadata only and stay with the cached text', async () => {
+  const google = { ...job, source: 'auto' as const }
+  const read = (code: unknown) => extractTranslation(google, [[['你好']], null, code])
+  assert.deepEqual(read('en-US'), { text: '你好', detected: 'en' })
+  assert.equal(read('zh-Hant').detected, 'zh-TW')
+  for (const code of [null, undefined, 'und', 'qme', { language: 'en' }, '<b>en</b>']) {
+    assert.equal(read(code).detected, undefined)
+  }
+  const microsoft = (score: number) =>
+    extractTranslation({ ...google, provider: 'bing' }, [
+      { detectedLanguage: { language: 'ja', score }, translations: [{ text: '你好', to: 'zh-Hans' }] },
+    ])
+  assert.equal(microsoft(0.95).detected, 'ja')
+  assert.equal(microsoft(0.1).detected, undefined)
+  assert.equal(
+    extractTranslation(
+      { ...google, provider: 'deepl' },
+      { translations: [{ text: '你好', detected_source_language: 'FR' }] },
+    ).detected,
+    'fr',
+  )
+  let calls = 0
+  const queue = new TranslatorQueue(async () => {
+    calls++
+    return read('en')
+  })
+  const get = () => queue.translateWithSource(google, 'zh-CN', defaults(), new AbortController().signal)
+  const results = await Promise.all([get(), get()])
+  assert.deepEqual(results, [read('en'), read('en')])
+  assert.deepEqual(await get(), read('en'))
+  assert.equal(calls, 1)
+})
+test('conflicting source languages across chunks do not mislabel the whole post', async () => {
+  let count = 0
+  const queue = new TranslatorQueue(async () => ({
+    text: '译文',
+    detected: ++count === 1 ? ('fr' as const) : ('en' as const),
+  }))
+  const result = await queue.translateWithSource(
+    { ...job, source: 'auto', text: 'A sentence about travelling. '.repeat(110) },
+    undefined,
+    defaults(),
+    new AbortController().signal,
+  )
+  assert.ok(count > 1)
+  assert.equal(result.detected, undefined)
+})
 test('each remote provider builds a bounded request that omits cookies, referrers and redirects', () => {
   for (const id of engineIds) {
     if (id === 'native') continue

@@ -33,16 +33,20 @@ function Popup({ c, screen }: { c: Controller; screen: Screen }) {
   const pinLabel = c.pinned ? t('取消固定', 'Unpin panel') : t('固定面板', 'Pin panel')
   const PinIcon = c.pinned ? PinOff : Pin
   const [height, setHeight] = useState(400)
+  const [anchor, setAnchor] = useState(10)
+  const center = c.dockCenter
   useLayoutEffect(() => {
     const node = dialog.current
     if (!node) return
     setHeight(node.offsetHeight)
+    // Keep the header under the pointer when status text or controls change.
+    setAnchor(Math.min(c.height - node.offsetHeight - 10, center - node.offsetHeight / 2))
     const ro = new ResizeObserver(() => setHeight(node.offsetHeight))
     ro.observe(node)
     return () => ro.disconnect()
-  }, [screen])
+  }, [screen, center, innerWidth])
   const side = options.side
-  const top = Math.max(10, Math.min(c.height - height - 10, c.height * options.y - height / 2))
+  const top = Math.max(10, Math.min(c.height - height - 10, anchor))
   const allow = () => {
     const accept = c.prompt
     c.close()
@@ -167,6 +171,7 @@ function App({ c }: { c: Controller }) {
             panel={c.open}
             toggle={() => c.run('toggle', true)}
             height={c.height}
+            center={c.dockCenter}
             opened={!!c.screen}
           />
         )}

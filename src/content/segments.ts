@@ -3,7 +3,15 @@ import { articleRegion, siteRegion, siteExclusions, site } from './sites'
 import { compact, hasWords, marker, maskTerms, stripMarkers } from '../shared/text'
 import { isIdentity, protectIdentities } from '../shared/quality'
 import { isTargetText } from '../shared/languages'
-import { readableTweet, tweetBodies, tweetBodyAt, tweetExcluded, twitter } from './twitter'
+import {
+  profileExcluded,
+  readableTweet,
+  tweetBodies,
+  tweetBodyAt,
+  tweetExcluded,
+  twitter,
+} from './twitter'
+import { profileBio } from './twitter-profile'
 import { players, meetings, xCaptions } from './caption-selectors'
 
 export const own = '[data-open-translate]'
@@ -92,7 +100,7 @@ export function composedClosest(start: Element, selector: string): Element | nul
   return null
 }
 
-function excluded(rule?: Rule, keepLinks = false) {
+function excluded(rule?: Rule, keepLinks = false, bio = false) {
   // X often marks an individual link as non-translatable. Keep its label
   // locally in the translation, while still respecting all other exclusions.
   const literal = keepLinks ? ':is([translate=no],.notranslate):not(a)' : '[translate=no],.notranslate'
@@ -100,7 +108,7 @@ function excluded(rule?: Rule, keepLinks = false) {
   return [
     forbidden,
     literal,
-    twitter ? tweetExcluded : siteExclusions,
+    twitter ? (bio ? profileExcluded : tweetExcluded) : siteExclusions,
     rule?.exclude,
     captions && validSelector(captions) && captions,
   ]
@@ -120,6 +128,7 @@ export type Segment = {
   hint: string
   marks: Mark[]
   textNodes?: Text[]
+  bio?: boolean
 }
 export function originalText(item: Segment) {
   return item.text
@@ -314,10 +323,14 @@ export function segments(
   s: Settings,
   include: string,
   rule?: Rule,
-  manual = false,
+  { manual = false, bio = false }: { manual?: boolean; bio?: boolean } = {},
 ): Segment[] {
-  if (twitter && !readableTweet(parent)) return []
-  if (composedClosest(parent, excluded(rule)) || !parent.isConnected || parent.isContentEditable)
+  if (twitter && !bio && !readableTweet(parent)) return []
+  if (
+    composedClosest(parent, excluded(rule, false, bio)) ||
+    !parent.isConnected ||
+    parent.isContentEditable
+  )
     return []
   const skip = excluded(rule, twitter)
   if (!manual && include && !composedClosest(parent, include)) return []
@@ -343,7 +356,7 @@ export function segments(
     if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
     if (!manual && skipTarget(text, s, hint)) return
     if (/^(https?:\/\/|www\.)\S+$/i.test(text)) return
-    result.push({ parent, nodes, text, marks, hint })
+    result.push({ parent, nodes, text, marks, hint, bio })
   }
   for (const child of parent.childNodes) {
     if (child instanceof Element) {
@@ -423,8 +436,10 @@ export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | 
   const { parent, nodes, hint } = segment
   if (
     !parent.isConnected ||
-    (twitter && (!readableTweet(parent) || (rule?.include && !composedClosest(parent, rule.include)))) ||
-    composedClosest(parent, excluded(rule)) ||
+    (twitter &&
+      ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) ||
+        (rule?.include && !composedClosest(parent, rule.include)))) ||
+    composedClosest(parent, excluded(rule, false, segment.bio)) ||
     parent.isContentEditable ||
     hidden(parent) ||
     nodes.some((n) => n.parentNode !== parent)
