@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.6.2
+// @version      0.6.3
 // @description  Click to translate the page and available video captions, click again to restore. Text goes to the selected service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译网页与可读取的视频字幕，再点还原。文字发往所选服务，默认 Google，可选微软翻译。
 // @author       Open Translate contributors
@@ -17,8 +17,8 @@
 // @noframes
 // @sandbox      DOM
 // @inject-into  content
-// @updateURL    none
-// @downloadURL  none
+// @updateURL    https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js
+// @downloadURL  https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_listValues
@@ -48,12 +48,14 @@
 // @connect      dashscope.aliyuncs.com
 // @connect      edge.microsoft.com
 // @connect      generativelanguage.googleapis.com
+// @connect      github.com
 // @connect      integrate.api.nvidia.com
 // @connect      localhost
 // @connect      models.github.ai
 // @connect      open.bigmodel.cn
 // @connect      openrouter.ai
 // @connect      qianfan.baidubce.com
+// @connect      raw.githubusercontent.com
 // @connect      translate.googleapis.com
 // @connect      translation.googleapis.com
 // ==/UserScript==
@@ -61,6 +63,9 @@
 // Built from src/userscript/index.tsx. Run npm run build:userscript to reproduce.
 "use strict";
 (() => {
+  // <define:__OT_UPDATE__>
+  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.6.3", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
+
   // node_modules/preact/dist/preact.mjs
   var n, t, r, i, f, u, o, e, l, c, a, s, h = /* @__PURE__ */ Symbol.for("pv"), p = {}, y = [], v = /^m(i|n|o|s|text|space)$/, w = Array.isArray, d = y.slice, _ = Object.assign;
   function g(n2) {
@@ -14606,6 +14611,218 @@ registerProcessor(
     );
   }
 
+  // src/userscript/updates.js
+  function createScriptUpdater({ key, name, namespace, version: version2, metaURL, downloadURL }) {
+    let claimKey = key + ".claim", parts = version2.split(".").map(Number), timer, flight, changed, found, unavailable = !1, retryAfter2 = 0;
+    function valid(value) {
+      return typeof value == "string" && /^\d{1,8}(?:\.\d{1,8}){2,3}$/.test(value) && value.split(".").length === parts.length;
+    }
+    function newer(value) {
+      if (!valid(value)) return !1;
+      let next = value.split(".").map(Number), difference = parts.findIndex((n2, i4) => n2 !== next[i4]);
+      return difference >= 0 && next[difference] > parts[difference];
+    }
+    function parse(response) {
+      let text = response?.responseText;
+      if (response?.status !== 200 || typeof text != "string" || text.length > 16384) return;
+      if (response.finalUrl) {
+        let url = new URL(response.finalUrl), target = url.origin + url.pathname, raw = metaURL.replace("https://github.com/", "https://raw.githubusercontent.com/").replace("/raw/", "/");
+        if (target !== metaURL && target !== raw && target !== raw.replace("/refs/heads/", "/")) return;
+      }
+      let lines = text.trim().split(/\r?\n/);
+      if (lines.shift() !== "// ==UserScript==" || lines.pop() !== "// ==/UserScript==") return;
+      let fields2 = /* @__PURE__ */ new Map();
+      for (let line of lines) {
+        let match = /^\/\/\s+@(\S+)(?:\s+(.+))?$/.exec(line);
+        if (!match) return;
+        let [, field, value] = match;
+        if (["namespace", "name", "version", "updateURL", "downloadURL"].includes(field)) {
+          if (fields2.has(field)) return;
+          fields2.set(field, value);
+        }
+      }
+      let latest = fields2.get("version");
+      if (fields2.get("name") === name && fields2.get("namespace") === namespace && fields2.get("updateURL") === metaURL && fields2.get("downloadURL") === downloadURL && valid(latest))
+        return latest;
+    }
+    function fetchVersion() {
+      return new Promise((resolve) => {
+        let handle2, done = !1, guard = setTimeout(() => {
+          finish();
+          try {
+            handle2?.abort?.();
+          } catch {
+          }
+        }, 16e3);
+        function finish(response) {
+          if (!done) {
+            done = !0, clearTimeout(guard);
+            try {
+              resolve(parse(response));
+            } catch {
+              resolve();
+            }
+          }
+        }
+        try {
+          handle2 = GM_xmlhttpRequest({
+            method: "GET",
+            url: metaURL,
+            responseType: "text",
+            // Use the manager's existing GitHub session, never a translation
+            // credential, report token, page URL or user-configurable mirror.
+            anonymous: !1,
+            fetch: !0,
+            redirect: "follow",
+            timeout: 15e3,
+            headers: { "Cache-Control": "no-cache" },
+            onload: finish,
+            onerror: () => finish(),
+            onabort: () => finish(),
+            ontimeout: () => finish()
+          });
+        } catch {
+          finish();
+        }
+      });
+    }
+    function save(record2) {
+      GM_setValue(key, JSON.stringify(record2));
+    }
+    function read2() {
+      let value = GM_getValue(key, ""), data;
+      try {
+        data = JSON.parse(value);
+      } catch {
+      }
+      let now = Date.now();
+      return (!Number.isSafeInteger(data?.at) || data.at < 0 || data.at > now) && (data = { at: now }, save(data)), data;
+    }
+    function state() {
+      try {
+        let { at, latest, failed } = read2(), status = valid(latest) ? "checked" : "idle";
+        return (unavailable || failed) && (status = "error"), navigator.onLine === !1 && (status = "offline"), flight && (status = "checking"), {
+          version: version2,
+          available: newer(latest) ? latest : "",
+          status,
+          next: at + 432e5
+        };
+      } catch {
+        return { version: version2, status: "error", available: "", next: 0 };
+      }
+    }
+    function schedule() {
+      if (clearTimeout(timer), flight || navigator.onLine === !1) return;
+      let next = state().next;
+      if (!next || unavailable) return;
+      let delay2 = Math.max(next, retryAfter2) - Date.now();
+      delay2 > 0 ? timer = setTimeout(schedule, delay2) : check2(!1);
+    }
+    async function run(manual) {
+      let previous = read2();
+      if (!manual && previous.at + 432e5 > Date.now() || previous.pending && Date.now() - previous.at < 16e3) return;
+      if (!manual) {
+        let delay2 = (document.hidden ? 1200 : 0) + Math.floor(Math.random() * 500);
+        if (await new Promise((resolve) => setTimeout(resolve, delay2)), read2().at !== previous.at) return;
+      }
+      let claim = Date.now() + "-" + Math.random();
+      GM_setValue(claimKey, claim), await new Promise((resolve) => setTimeout(resolve, 300));
+      let current3 = read2();
+      if (GM_getValue(claimKey) !== claim || current3.at !== previous.at) {
+        retryAfter2 = Date.now() + 1800 + Math.floor(Math.random() * 3e3);
+        return;
+      }
+      if (navigator.onLine === !1) return;
+      retryAfter2 = 0;
+      let at = Date.now();
+      save({ at, latest: current3.latest, pending: !0 });
+      let latest = await fetchVersion();
+      if (read2().at === at) {
+        if (!latest) return save({ at, latest: current3.latest, failed: !0 });
+        save({ at, latest }), !manual && newer(latest) && latest !== current3.latest && found?.(latest);
+      }
+    }
+    function check2(manual = !0) {
+      return flight || (unavailable = !1, flight = run(manual).catch(() => {
+        unavailable = !0;
+      }).finally(() => {
+        flight = void 0, schedule(), changed?.();
+      }), changed?.(), flight);
+    }
+    function start(onChange, onFound) {
+      if (!(window.top !== window || changed)) {
+        if (changed = onChange, found = onFound, typeof GM_addValueChangeListener == "function")
+          try {
+            GM_addValueChangeListener(claimKey, () => {
+            }), GM_addValueChangeListener(key, (_key, _old, _next, remote) => {
+              remote && (schedule(), changed());
+            });
+          } catch {
+          }
+        window.addEventListener("pageshow", schedule), window.addEventListener("online", () => {
+          schedule(), changed();
+        }), document.addEventListener("visibilitychange", () => {
+          document.hidden || schedule();
+        }), schedule();
+      }
+    }
+    return { start, state, check: check2, downloadURL };
+  }
+
+  // src/userscript/update.tsx
+  var updates = createScriptUpdater({ ...define_OT_UPDATE_default, key: "ot.scriptUpdate.v1" });
+  function UpdateAction() {
+    let { t: t3 } = useSession(), { available } = updates.state();
+    return available ? /* @__PURE__ */ a3(
+      "button",
+      {
+        class: "link ot-install",
+        onClick: (event) => {
+          event.isTrusted && window.open(updates.downloadURL, "_blank", "noopener,noreferrer");
+        },
+        children: [
+          /* @__PURE__ */ a3(Download, { size: 16 }),
+          t3("安装更新", "Install update"),
+          " · ",
+          available
+        ]
+      }
+    ) : null;
+  }
+  function UpdateStatus() {
+    let { t: t3 } = useSession(), { version: version2, status, available } = updates.state(), messages = {
+      idle: "",
+      checking: t3("正在检查…", "Checking…"),
+      checked: available ? "" : t3("已是最新版本", "Up to date"),
+      offline: t3("当前离线", "Offline"),
+      error: t3(
+        "检查失败，请确认已登录 GitHub 且有仓库权限。",
+        "Check failed. Sign in to GitHub with repository access."
+      )
+    };
+    return /* @__PURE__ */ a3("div", { class: "ot-update", children: [
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          disabled: status === "checking",
+          onClick: (event) => {
+            event.isTrusted && updates.check();
+          },
+          children: [
+            /* @__PURE__ */ a3(RefreshCw, { size: 17 }),
+            /* @__PURE__ */ a3("span", { children: t3("检查脚本更新", "Check for script updates") }),
+            /* @__PURE__ */ a3("kbd", { children: version2 })
+          ]
+        }
+      ),
+      /* @__PURE__ */ a3("div", { class: "ot-note", role: "status", children: [
+        t3("每 12 小时自动检查", "Auto-check every 12 hours"),
+        messages[status] && " · " + messages[status]
+      ] }),
+      /* @__PURE__ */ a3(UpdateAction, {})
+    ] });
+  }
+
   // src/userscript/controller.ts
   var Controller = class {
     constructor(host, root) {
@@ -14745,7 +14962,9 @@ registerProcessor(
         this.temporary = !1, this.updateDock({ hidden: this.options.hidden.filter((host) => host !== location.hostname) }), this.save({ floating: !0 }).then(() => {
           matchingRule(this.s.rules, location.hostname)?.action === "never" && this.open("quick");
         }, this.error);
-      }), GM_registerMenuCommand(t3("翻译服务与设置", "Services and settings"), () => this.open("services"));
+      }), GM_registerMenuCommand(t3("翻译服务与设置", "Services and settings"), () => this.open("services")), GM_registerMenuCommand(t3("检查脚本更新", "Check for script updates"), () => {
+        this.open("more"), updates.check(), this.root.querySelector(".ot-update")?.scrollIntoView({ block: "nearest" });
+      });
     }
     async mount() {
       let action = await mountPage({
@@ -14758,7 +14977,17 @@ registerProcessor(
       });
       return action ? (this.action = action, this.runtime.onChange = (_3, remote) => {
         remote && this.close(), this.redraw(), this.applied = action("settings"), this.applied.catch(this.error);
-      }, this.menus(), document.addEventListener("keydown", this.shortcuts, !0), document.addEventListener(
+      }, this.menus(), updates.start(
+        () => {
+          (this.screen === "more" || this.screen === "quick") && this.redraw();
+        },
+        (version2) => this.toast(
+          this.t(
+            `开译 ${version2} 已发布，可在「更多」中更新`,
+            `Open Translate ${version2} is available under More`
+          )
+        )
+      ), document.addEventListener("keydown", this.shortcuts, !0), document.addEventListener(
         "pointerdown",
         (e3) => {
           e3.isTrusted && (e3.target === this.host ? this.screen || this.rememberTarget() : this.screen && !this.pinned && this.screen !== "documents" && this.screen !== "text" && this.close());
@@ -14961,7 +15190,8 @@ registerProcessor(
       /* @__PURE__ */ a3("nav", { children: actions2.map(([Icon2, text, key]) => /* @__PURE__ */ a3("button", { onClick: () => open(key), children: [
         /* @__PURE__ */ a3(Icon2, { size: 19 }),
         text
-      ] }, key)) })
+      ] }, key)) }),
+      /* @__PURE__ */ a3(UpdateAction, {})
     ] });
   }
   function More({ open, run }) {
@@ -14982,11 +15212,14 @@ registerProcessor(
       [ShieldCheck, t3("隐私与数据", "Privacy & data"), () => open("privacy")],
       [EyeOff, t3("隐藏悬浮球", "Hide floating button"), () => open("hide")]
     ];
-    return /* @__PURE__ */ a3("div", { class: "ot-list", children: links.map(([Icon2, name, select, key]) => /* @__PURE__ */ a3("button", { onClick: select, children: [
-      /* @__PURE__ */ a3(Icon2, { size: 17 }),
-      /* @__PURE__ */ a3("span", { children: name }),
-      key ? /* @__PURE__ */ a3("kbd", { children: key }) : /* @__PURE__ */ a3(ChevronRight, { size: 15 })
-    ] }, name)) });
+    return /* @__PURE__ */ a3("div", { class: "ot-list", children: [
+      links.map(([Icon2, name, select, key]) => /* @__PURE__ */ a3("button", { onClick: select, children: [
+        /* @__PURE__ */ a3(Icon2, { size: 17 }),
+        /* @__PURE__ */ a3("span", { children: name }),
+        key ? /* @__PURE__ */ a3("kbd", { children: key }) : /* @__PURE__ */ a3(ChevronRight, { size: 15 })
+      ] }, name)),
+      /* @__PURE__ */ a3(UpdateStatus, {})
+    ] });
   }
   function Hide({
     options,
@@ -18145,6 +18378,24 @@ select.control {
     animation: none !important;
   }
 }
+
+.ot-update {
+  border-top: 1px solid var(--line);
+  margin-top: 3px;
+  padding-top: 4px;
+}
+.ot-update button {
+  width: 100%;
+}
+.ot-update .ot-note {
+  margin: 0 8px 4px;
+}
+.ot-app .ot-install {
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 5px;
+}
 `;
 
   // public/content.css
@@ -18298,7 +18549,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.6.2";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.6.3";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);

@@ -8,6 +8,7 @@ import { explain } from '../shared/errors'
 import { ManagerRuntime, dockKey, write } from './runtime'
 import { getDock, type DockOptions } from './dock'
 import type { Screen } from './quick'
+import { updates } from './update'
 
 export class Controller {
   readonly runtime = new ManagerRuntime()
@@ -234,6 +235,11 @@ export class Controller {
       }, this.error)
     })
     GM_registerMenuCommand(t('翻译服务与设置', 'Services and settings'), () => this.open('services'))
+    GM_registerMenuCommand(t('检查脚本更新', 'Check for script updates'), () => {
+      this.open('more')
+      void updates.check()
+      this.root.querySelector('.ot-update')?.scrollIntoView({ block: 'nearest' })
+    })
   }
   async mount() {
     const action = await mountPage({
@@ -254,6 +260,18 @@ export class Controller {
       this.applied.catch(this.error)
     }
     this.menus()
+    updates.start(
+      () => {
+        if (this.screen === 'more' || this.screen === 'quick') this.redraw()
+      },
+      (version) =>
+        this.toast(
+          this.t(
+            `开译 ${version} 已发布，可在「更多」中更新`,
+            `Open Translate ${version} is available under More`,
+          ),
+        ),
+    )
     document.addEventListener('keydown', this.shortcuts, true)
     document.addEventListener(
       'pointerdown',

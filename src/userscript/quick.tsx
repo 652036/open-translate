@@ -30,6 +30,7 @@ import type { Page, PageState, Action } from '../shared/messages'
 import { Pair, Tabs, ProviderSelect, Toggle, useSession } from '../ui/common'
 import { explain } from '../shared/errors'
 import type { DockOptions } from './dock'
+import { UpdateAction, UpdateStatus } from './update'
 
 export type Screen = Page | 'quick' | 'hide' | 'more' | 'ball' | 'allow'
 type Open = (screen: Screen, query?: string) => void
@@ -231,6 +232,7 @@ export function Quick({
           </button>
         ))}
       </nav>
+      <UpdateAction />
     </div>
   )
 }
@@ -263,6 +265,7 @@ export function More({ open, run }: { open: Open; run: (action: Action) => void 
           {key ? <kbd>{key}</kbd> : <ChevronRight size={15} />}
         </button>
       ))}
+      <UpdateStatus />
     </div>
   )
 }

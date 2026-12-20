@@ -11,7 +11,8 @@ declare function GM_xmlhttpRequest(options: {
   data?: string
   responseType: 'text'
   anonymous: boolean
-  redirect: 'error'
+  fetch?: boolean
+  redirect: 'error' | 'follow'
   timeout: number
   onload: (response: GMResponse) => void
   onerror: () => void
@@ -34,3 +35,10 @@ declare module '*.css' {
   export default text
 }
 declare const __OT_VERSION__: string
+declare const __OT_UPDATE__: {
+  name: string
+  namespace: string
+  version: string
+  metaURL: string
+  downloadURL: string
+}

@@ -4,9 +4,11 @@
 
 在浏览器中逐段对照阅读外文网页，翻译视频字幕、图片和文件。可以直接使用免密钥服务，也可以接入自己的 API、Ollama 或浏览器本地翻译模型。
 
-**0.6.2 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE) · [站点规则 MPL-2.0](third_party/immersive-translate/README.md)
+**0.6.3 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE) · [站点规则 MPL-2.0](third_party/immersive-translate/README.md)
 
 **[获取油猴版](userscript/open-translate.user.js)** · [安装说明与侧边操作](docs/USERSCRIPT.md)
+
+**0.6.3**　油猴版支持[每 12 小时自动检查更新](docs/USERSCRIPT.md#脚本更新)。安装一次新版后保留原来的脚本条目，在同一浏览器登录有仓库权限的 GitHub 账号。
 
 **0.6.2**　支持新版 X 主页简介。译文末尾用小字标出「译自英语」等来源语种。手机地址栏展开或收起时，悬浮球和面板尽量保持原位。
 
@@ -18,7 +20,7 @@ Google 和微软网页翻译英译中时，默认在本机结合[上下文](docs
 
 两种网页接口默认只设短时请求窗口，**每分钟上限可分别设置，留空不额外限制**。服务端仍可能限流。详见[请求计数说明](docs/PROVIDERS.md#网页翻译的请求计数)。
 
-默认开启**增强翻译**，保留账号、话题和常见产品型号。右键点击悬浮球可切换。已安装旧版时，打开油猴里原有的 Open Translate 条目，全选替换为新版完整脚本，保存并刷新网页。详见[英译中实例和测试结果](docs/QUALITY.md)。
+默认开启**增强翻译**，保留账号、话题和常见产品型号。右键点击悬浮球可切换。从 0.6.2 或更早版本升级时，请在油猴的原 Open Translate 条目中完整替换脚本，保存并刷新网页。详见[英译中实例和测试结果](docs/QUALITY.md)。
 
 [安装和使用](#安装和使用) · [能力对照与差距](docs/FEATURES.md) · [服务配置](docs/PROVIDERS.md) · [隐私说明](PRIVACY.md) · [开发与测试](CONTRIBUTING.md)
 
@@ -41,14 +43,14 @@ Google 和微软网页翻译英译中时，默认在本机结合[上下文](docs
 
 ### Chrome、Edge 等 Chromium 浏览器
 
-1. 取用 `open-translate-0.6.2-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
+1. 取用 `open-translate-0.6.3-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，打开「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的目录。从源码构建时选择 `dist/chromium`。
 4. 固定扩展，刷新一个普通网页。点击「翻译此页」或按 `Alt+A`，再次触发即可还原。可用 [示例短文](tests/fixtures/article.html) 检查阅读效果。
 
 ### Firefox
 
-解压 `open-translate-0.6.2-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
+解压 `open-translate-0.6.3-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
 
 声明的最低版本为 Chromium 128 和 Firefox 142。扩展商店、浏览器内部页面和受保护的 PDF 查看器会限制注入。本地网页需要另行开启文件网址访问权限，工作台选择本地文件无需此权限。
 

@@ -97,7 +97,7 @@ TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey
 
 ## 从 Git 备份恢复
 
-使用 `git clone open-translate-0.6.2.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
+使用 `git clone open-translate-0.6.3.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
 
 如需在自己登录的 GitHub 账号创建私有远端，可在干净的 `main` 分支手动运行下方命令。此操作会使用本机 GitHub CLI 的权限，可能创建私人仓库并推送当前提交。它不会在构建、安装或测试时自动执行。
 

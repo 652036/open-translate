@@ -2482,3 +2482,57 @@ test('No lookahead while paused, on live or hidden tracks, or when disabled', as
     assert.deepEqual(await starts(), ['First line.'])
   }
 })
+
+test('Userscript update controls work on mobile, follow the pinned URL and stay separate from translations', async (t) => {
+  const f = await fixture(t, { width: 320, height: 640, touch: true, csp: true })
+  const { page, popup, command, ball, button, requests, reload } = f
+  const meta = await readFile('userscript/open-translate.meta.js', 'utf8')
+  const newer = meta.replace(/(@version\s+)[\d.]+/, '$1' + '99.12.3')
+  const target = meta.match(/@downloadURL\s+(\S+)/)[1]
+  const descriptor = meta.match(/@updateURL\s+(\S+)/)[1]
+  assert.deepEqual(await requests(), [])
+  await page.evaluate((value) => {
+    window.fixture.response = value
+    window.open = (...args) => (window.fixture.opened = args)
+  }, newer)
+  await command('检查脚本更新')
+  const install = button(/安装更新.*99\.12\.3/)
+  await install.waitFor()
+  await checkFit(f)
+  const calls = await requests()
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, descriptor)
+  assert.equal(calls[0].method, 'GET')
+  assert.equal(calls[0].data, undefined)
+  await install.evaluate((el) => el.click())
+  assert.equal(await page.evaluate(() => window.fixture.opened), undefined)
+  await install.click()
+  assert.deepEqual(await page.evaluate(() => window.fixture.opened), [
+    target,
+    '_blank',
+    'noopener,noreferrer',
+  ])
+  await reload()
+  await ball.click({ button: 'right' })
+  await install.waitFor()
+  assert.deepEqual(await requests(), [])
+  await checkFit(f)
+  await button('更多').click()
+  const check = button(/检查脚本更新/)
+  await check.evaluate((b) => b.click())
+  assert.deepEqual(await requests(), [])
+  await page.evaluate(() => {
+    window.fixture.response = '<html>Sign in</html>'
+  })
+  await check.click()
+  await popup.getByText(/检查失败/).waitFor()
+  await checkFit(f)
+  await page.evaluate((value) => {
+    window.fixture.response = value
+  }, meta)
+  await check.click()
+  await popup.getByText(/已是最新版本/).waitFor()
+  assert.equal(await install.count(), 0)
+  assert.equal((await requests()).length, 2)
+  await checkFit(f)
+})

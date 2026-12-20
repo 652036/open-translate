@@ -8,12 +8,19 @@ import { speechBundle, audioWorklet } from './speech-worker.mjs'
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const repo = 'https://github.com/652036/open-translate'
+const scriptInfo = {
+  name: 'Open Translate · Bilingual web translation',
+  namespace: repo,
+  version,
+  metaURL: repo + '/raw/refs/heads/main/userscript/open-translate.meta.js',
+  downloadURL: repo + '/raw/refs/heads/main/userscript/open-translate.user.js',
+}
 const domains = [
   ...new Set(
     Object.values(engines)
       .filter((e) => e.url)
       .map((e) => new URL(e.url).hostname)
-      .concat(['127.0.0.1']),
+      .concat(['127.0.0.1', 'github.com', 'raw.githubusercontent.com']),
   ),
 ].sort()
 const icon = new Resvg(await readFile('public/icons/mark.svg'), { fitTo: { mode: 'width', value: 48 } })
@@ -22,7 +29,7 @@ const icon = new Resvg(await readFile('public/icons/mark.svg'), { fitTo: { mode:
   .toString('base64')
 const header = [
   '// ==UserScript==',
-  '// @name         Open Translate · Bilingual web translation',
+  '// @name         ' + scriptInfo.name,
   '// @name:zh-CN   Open Translate · 开译双语翻译',
   '// @name:zh-TW   Open Translate · 開譯雙語翻譯',
   '// @namespace    ' + repo,
@@ -40,8 +47,8 @@ const header = [
   '// @noframes',
   '// @sandbox      DOM',
   '// @inject-into  content',
-  '// @updateURL    none',
-  '// @downloadURL  none',
+  '// @updateURL    ' + scriptInfo.metaURL,
+  '// @downloadURL  ' + scriptInfo.downloadURL,
   ...[
     'GM_getValue',
     'GM_setValue',
@@ -86,6 +93,7 @@ const result = await build({
     __OT_AUDIO_WORKLET__: JSON.stringify(audioWorklet),
     __OT_SCRIPT__: 'true',
     __OT_VERSION__: JSON.stringify(version),
+    __OT_UPDATE__: JSON.stringify(scriptInfo),
     chrome: 'undefined',
   },
   banner: {
@@ -100,10 +108,13 @@ assert.ok(code.startsWith(header))
 assert.doesNotMatch(code, /@connect\s+\*|@require\s+https?:|\/\/\s*@grant\s+unsafeWindow/)
 assert.ok(!Object.keys(result.metafile.inputs).some((p) => /tesseract|pdfjs-dist|pdf-lib/.test(p)))
 const dest = 'userscript/open-translate.user.js'
+const meta = 'userscript/open-translate.meta.js'
 if (process.argv.includes('--check')) {
+  assert.equal(await readFile(meta, 'utf8'), header + '\n', 'Rebuild the userscript metadata')
   assert.ok((await readFile(dest, 'utf8')) === code, 'Rebuild userscript with npm run build:userscript')
 } else {
   await mkdir('userscript', { recursive: true })
   await writeFile(dest, code)
+  await writeFile(meta, header + '\n')
 }
 console.log(dest, version, Buffer.byteLength(code), 'bytes;', domains.length, 'explicit hosts')
