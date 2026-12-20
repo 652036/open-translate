@@ -1,6 +1,6 @@
 # Open Translate 油猴版
 
-[打开完整安装脚本](../userscript/open-translate.user.js) · [切换微软翻译](#如何切换到微软翻译) · [翻译服务](PROVIDERS.md) · [隐私说明](../PRIVACY.md) · [源码与测试](../CONTRIBUTING.md)
+[安装油猴版](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js) · [切换微软翻译](#如何切换到微软翻译) · [翻译服务](PROVIDERS.md) · [隐私说明](../PRIVACY.md) · [源码与测试](../CONTRIBUTING.md)
 
 安装一次，刷新普通网页，**单击右侧悬浮球就能逐段双语阅读，再点一次恢复原文**。日常翻译无需打开油猴菜单或设置页。中文浏览器默认译为简体中文，其他界面语言默认译为英语。要改目标语言，右键点击悬浮球，在面板右侧选择语言。
 
@@ -13,7 +13,7 @@
 ## 安装与更新
 
 1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)。Chrome 如果出现权限提示，在「管理扩展程序 → Tampermonkey → 详情」中打开「允许用户脚本」，并允许在目标网站上运行。
-2. 打开 [open-translate.user.js](../userscript/open-translate.user.js)。若浏览器显示油猴安装确认页，检查脚本名称和域名后点「安装」。若打开的是 GitHub 文件页，登录有仓库权限的账号，使用文件工具栏的「复制原始文件」或「下载原始文件」。
+2. 打开 [open-translate.user.js](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js)。若浏览器显示油猴安装确认页，检查脚本名称和域名后点「安装」。若直接下载了文件，可在管理面板导入。也可先[查看完整脚本](../userscript/open-translate.user.js)。
 3. 如果拿到的是源码文本，在油猴菜单点「添加新脚本」，全选并替换模板，粘贴包括首行 `// ==UserScript==` 在内的完整文件。按 `Ctrl+S` 或 `⌘S` 保存，然后刷新要翻译的网页。也可以在管理面板的「实用工具」里从文件导入下载的 `.user.js`。
 4. 只需启用一个 Open Translate 版本。脚本和浏览器扩展分别保存设置，同时启用时，先接管页面的版本会提供操作入口。
 
@@ -24,7 +24,7 @@
 - **每 12 小时检查**　首次运行开始计时。脚本在顶层网页运行时只读取 [open-translate.meta.js](../userscript/open-translate.meta.js) 的版本头。多个标签页共享上次检查时间。手机休眠或浏览器关闭后，到期的检查会在下次打开或恢复网页时补做一次。失败后等下个周期再自动检查。
 - **立即检查**　长按或右键悬浮球，进入「更多 → 检查脚本更新」。油猴菜单也有同名入口。手动检查后重新计时。有新版本时可以点击「安装更新」，由管理器打开确认页。
 - **自动安装**　Tampermonkey 5.5.1 可以在「管理面板 → 设置 → 脚本更新」把「检查间隔」选为「每 12 小时」，并勾选「自动安装」。此设置影响该管理器内的所有脚本。管理器会使用脚本头的 `@updateURL` 和 `@downloadURL`，有自己的检查周期与权限确认规则。脚本的 12 小时检查不会更改管理器的全局设置。新版通常在刷新网页后运行。
-- **私有仓库**　请在同一浏览器登录有访问权限的 GitHub 账号。某些管理器或隐私设置会隔离登录状态。若一直提示检查失败，可在登录后下载[完整脚本](../userscript/open-translate.user.js)，在油猴里覆盖原脚本。不要把访问令牌写进更新地址，也不要分享带临时签名的下载链接。
+- **检查失败**　公开仓库无需登录。请检查网络能否访问 `github.com` 和 `raw.githubusercontent.com`，并确认管理器允许脚本访问这两个域名。如果使用私有仓库，管理器还需要相应的访问权限。也可手动下载[完整脚本](../userscript/open-translate.user.js)覆盖原条目。请勿在更新地址里填写令牌。
 
 ## 增强翻译
 

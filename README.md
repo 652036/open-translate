@@ -6,9 +6,9 @@
 
 **0.6.3 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE) · [站点规则 MPL-2.0](third_party/immersive-translate/README.md)
 
-**[获取油猴版](userscript/open-translate.user.js)** · [安装说明与侧边操作](docs/USERSCRIPT.md)
+**[安装油猴版](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js)** · [查看脚本](userscript/open-translate.user.js) · [使用指南](docs/USERSCRIPT.md) · [从源码构建](#从源码构建)
 
-**0.6.3**　油猴版支持[每 12 小时自动检查更新](docs/USERSCRIPT.md#脚本更新)。安装一次新版后保留原来的脚本条目，在同一浏览器登录有仓库权限的 GitHub 账号。
+**0.6.3**　油猴版支持[每 12 小时自动检查更新](docs/USERSCRIPT.md#脚本更新)。保留原脚本条目即可沿用设置和收藏。公开仓库的安装和更新无需 GitHub 账号。
 
 **0.6.2**　支持新版 X 主页简介。译文末尾用小字标出「译自英语」等来源语种。手机地址栏展开或收起时，悬浮球和面板尽量保持原位。
 
@@ -52,7 +52,7 @@ Google 和微软网页翻译英译中时，默认在本机结合[上下文](docs
 
 解压 `open-translate-0.6.3-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
 
-声明的最低版本为 Chromium 128 和 Firefox 142。扩展商店、浏览器内部页面和受保护的 PDF 查看器会限制注入。本地网页需要另行开启文件网址访问权限，工作台选择本地文件无需此权限。
+扩展尚未上架商店，[已验证的功能与限制](docs/FEATURES.md)可供安装前参考。声明的最低版本为 Chromium 128 和 Firefox 142。扩展商店、浏览器内部页面和受保护的 PDF 查看器会限制注入。本地网页需要另行开启文件网址访问权限，工作台选择本地文件无需此权限。
 
 > **数据流向**  
 > 默认服务使用 Google 非官方网页翻译接口，可能受地区、限流和接口调整影响。首次翻译前请确认接收文字的服务。远程服务能看到提交的文字，API 密钥以未加密方式保存在本机。机密材料建议使用已验证的本地服务。详见 [隐私说明](PRIVACY.md)。
@@ -105,7 +105,14 @@ Google 和微软网页翻译英译中时，默认在本机结合[上下文](docs
 
 ## 从源码构建
 
-建议 Node.js 24 和 npm 11。所有 PDF、OCR、语言包和界面脚本都从锁定版本的依赖打入扩展。
+建议 Node.js 24 和 npm 11。解压[源码 ZIP](https://github.com/652036/open-translate/archive/refs/heads/main.zip) 后进入项目根目录，也可用 Git 获取源码。
+
+```sh
+git clone https://github.com/652036/open-translate.git
+cd open-translate
+```
+
+在项目根目录运行下面的命令。所有 PDF、OCR、语言包和界面脚本都从锁定版本的依赖打入扩展。
 
 ```sh
 npm ci
@@ -115,4 +122,8 @@ npm run package
 
 `dist/chromium` 与 `dist/firefox` 可以直接测试。单独构建油猴脚本时运行 `npm run build:userscript`，输出为 `userscript/open-translate.user.js`。`npm run package` 把两个扩展安装包、独立油猴脚本及其备用 ZIP 和 `SHA256SUMS` 写入 `artifacts/`。开发扩展时可执行 `npm run dev` 监听代码变更，重新加载扩展后再刷新网页。
 
-开译自有代码按 MIT 许可提供。[语音识别](third_party/vosk/README.md)使用 Apache-2.0 授权的 Vosk。[名称索引](third_party/brands/README.md)使用 CC0 与 MIT 数据。仓库保留沉浸式翻译 0.0.41 的[完整开源快照及授权说明](third_party/immersive-translate/README.md)。安装包使用修改后的 MPL-2.0 站点规则，不运行旧版脚本。现行商业客户端及服务端不包含在内。尚未发布到扩展商店，验证范围见[能力对照表](docs/FEATURES.md)。
+## 许可证与贡献
+
+开译自有代码按 [MIT 许可证](LICENSE) 提供，允许使用、修改和再分发。分发时请保留版权与许可声明。欢迎提交 [Issue](https://github.com/652036/open-translate/issues) 或按[贡献指南](CONTRIBUTING.md)提交改动。报告问题时请隐去密钥和私人内容。
+
+第三方文件保留各自的授权。[语音识别](third_party/vosk/README.md)使用 Apache-2.0 授权的 Vosk。[名称索引](third_party/brands/README.md)使用 CC0 与 MIT 数据。仓库保留沉浸式翻译 0.0.41 的[开源快照及授权说明](third_party/immersive-translate/README.md)。开译不运行旧版脚本，也不包含现行商业客户端或服务端。安装包使用修改后的 [MPL-2.0 站点规则](third_party/immersive-translate/sites.json)，再分发时请一并提供相应的修改源码和许可证。
