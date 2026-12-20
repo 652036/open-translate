@@ -18,7 +18,9 @@ import {
   supportsPrompt,
   supportsContext,
   supportsSelectionContext,
+  webProvider,
 } from '../shared/catalog'
+import { burstLimit, burstMs } from '../background/rate'
 import { newGroup, translate } from '../shared/messages'
 import { explain } from '../shared/errors'
 import { supportsNative } from '../shared/native'
@@ -38,13 +40,17 @@ export function Services({ requested }: { requested?: string }) {
   const [context, setContextual] = useState(!!profile?.context)
   const [pageContext, setPageContext] = useState(!!profile?.pageContext)
   const [selectionContext, setSelectionContext] = useState(!!profile?.selectionContext)
+  const [minuteLimit, setMinuteLimit] = useState(webProvider(id) ? String(s.minuteLimits[id] ?? '') : '')
   const [token, setToken] = useState('')
   const [failure, setFailure] = useState('')
   const [result, setResult] = useState('')
   const [busy, setBusy] = useState(false)
   const known = config.configured.includes(id) && url === endpoint(id, profile)
   const native = id === 'native'
-  const credentials = !['native', 'google', 'mymemory'].includes(id)
+  const credentials = !['native', 'google', 'bing', 'mymemory'].includes(id)
+  useEffect(() => {
+    setMinuteLimit(webProvider(id) ? String(s.minuteLimits[id] ?? '') : '')
+  }, [id, s.minuteLimits.google, s.minuteLimits.bing])
   useEffect(() => {
     setURL(endpoint(id, profile))
     setModel(profile?.model ?? def.model ?? '')
@@ -70,8 +76,13 @@ export function Services({ requested }: { requested?: string }) {
           )
     if (id === 'google')
       return t(
-        '无需密钥。每 60 秒最多发出 100 次请求，超出自动排队，不设每日上限。Google 的非官方网页接口仍可能限流、变更或无法访问。',
-        'No key needed. Up to 100 requests per rolling minute. Extra requests wait automatically, with no daily cap in this app. Google may limit, change or disable this unofficial endpoint.',
+        '无需密钥。Google 网页接口可能限流、变更或无法访问。',
+        'No key needed. Google may limit, change or disable this unofficial web endpoint.',
+      )
+    if (id === 'bing')
+      return t(
+        '微软翻译使用 Edge 网页接口，无需 Azure 密钥。微软可能限流、变更或停止提供该接口。',
+        'Uses the Edge web endpoint without an Azure key. Microsoft may limit, change or disable it.',
       )
     if (id === 'mymemory')
       return t(
@@ -109,6 +120,19 @@ export function Services({ requested }: { requested?: string }) {
     )
   }
   async function commit(test: boolean) {
+    if (
+      webProvider(id) &&
+      minuteLimit &&
+      (!/^[1-9]\d*$/.test(minuteLimit) || !Number.isSafeInteger(Number(minuteLimit)))
+    ) {
+      setFailure(
+        t(
+          '每分钟请求上限请填正整数，或留空使用默认值。',
+          'Enter a positive whole number or leave the minute limit blank.',
+        ),
+      )
+      return
+    }
     setFailure('')
     setResult('')
     setBusy(true)
@@ -128,8 +152,15 @@ export function Services({ requested }: { requested?: string }) {
         selectionContext,
         guide,
       }
+      const limits = webProvider(id)
+        ? { minuteLimits: { ...s.minuteLimits, [id]: minuteLimit ? Number(minuteLimit) : undefined } }
+        : {}
+      const profiles =
+        webProvider(id) && !profile && !selectionContext
+          ? s.profiles
+          : { ...s.profiles, [id]: newProfile }
       const saved = await save(
-        { provider: id, profiles: { ...s.profiles, [id]: newProfile } },
+        { provider: id, profiles, ...limits },
         { secret: token.trim() || undefined, approve: true },
       )
       setToken('')
@@ -211,6 +242,28 @@ export function Services({ requested }: { requested?: string }) {
             {!native && !def.custom && <small>{new URL(def.url).hostname}</small>}
           </div>
         </div>
+        {webProvider(id) && (
+          <div class="field">
+            <label for="minute-limit">{t('每分钟请求上限', 'Requests per minute')}</label>
+            <input
+              id="minute-limit"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={minuteLimit}
+              disabled={busy}
+              placeholder={t('留空，不额外限制每分钟次数', 'Blank for no extra minute limit')}
+              onInput={(e) => setMinuteLimit(e.currentTarget.value.trim())}
+              aria-describedby="minute-limit-note"
+            />
+            <small id="minute-limit-note">
+              {t(
+                `默认每 ${burstMs[id] / 1000} 秒最多 ${burstLimit} 次。填正整数可另设连续 60 秒上限，正文和字幕共享，超出排队。`,
+                `Up to ${burstLimit} requests per ${burstMs[id] / 1000} s. Add a positive rolling 60-second limit for text and captions. Extra requests wait.`,
+              )}
+            </small>
+          </div>
+        )}
         {def.custom && (
           <label class="field">
             {t('接口地址', 'Endpoint')}

@@ -5,9 +5,11 @@ import { TranslatorQueue } from '../src/background/queue.ts'
 import { request } from '../src/background/provider.ts'
 import { defaults } from '../src/shared/settings.ts'
 
+const microsoft = process.argv.includes('--microsoft')
+const service = microsoft ? 'Microsoft Translator' : 'Google'
 if (!process.argv.includes('--live')) {
   console.log(
-    'For the offline checks run npm test. To send the 16 synthetic fixtures to Google, run npm run test:quality -- --live.',
+    'For the offline checks run npm test. To send the 16 synthetic fixtures to Google, run npm run test:quality -- --live. Add --microsoft for Microsoft Translator only.',
   )
   process.exit(0)
 }
@@ -25,6 +27,8 @@ const queue = new TranslatorQueue(async (job, signal) => {
   return results.get(key)
 })
 const s = defaults('zh-CN')
+s.provider = microsoft ? 'bing' : 'google'
+console.log('Evaluating', service)
 const rows = []
 const totals = [0, 0]
 for (const [idx, { source, keep }] of cases.entries()) {
@@ -48,5 +52,5 @@ for (const [idx, { source, keep }] of cases.entries()) {
 console.table(rows)
 const total = cases.reduce((sum, item) => sum + item.keep.length, 0)
 console.log(
-  `Exact string matches with enhancements off ${totals[0]}/${total}, on ${totals[1]}/${total}. ${results.size} distinct Google requests.`,
+  `Exact string matches with enhancements off ${totals[0]}/${total}, on ${totals[1]}/${total}. ${results.size} distinct ${service} requests.`,
 )

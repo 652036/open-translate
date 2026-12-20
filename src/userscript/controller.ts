@@ -1,4 +1,5 @@
 import type { PageAction } from '../content/page'
+import { webProvider } from '../shared/catalog'
 import { mountPage } from '../content/page'
 import { useScriptBridge } from '../shared/platform'
 import { choose, matchingRule, type Settings } from '../shared/settings'
@@ -124,7 +125,7 @@ export class Controller {
           patch.target ||
           patch.tone ||
           patch.rules ||
-          (patch.enhance !== undefined && config.settings.provider === 'google'))
+          (patch.enhance !== undefined && webProvider(config.settings.provider)))
       ) {
         await this.action(previous.scope === 'full' ? 'full' : 'start')
       }

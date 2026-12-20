@@ -10,6 +10,7 @@ export type Job = {
   source: Source
   target: Lang
   tone: Settings['tone']
+  realtime?: boolean
   text: string
   previous?: string
   webLabel?: boolean
@@ -65,7 +66,7 @@ function prompt({ source, target, tone, profile, previous, frame }: Job) {
     'Resolve ambiguous words separately at each occurrence using local syntax, subject and nearby sentences. A repeated word can change meaning. Distinguish proper names from common nouns and figurative expressions from literal uses.',
     'Preserve negation, quantities, units, product names, versions, identifiers, @handles and #hashtags. Do not infer missing facts or add explanations.',
     target.startsWith('zh-') && tone !== 'literal'
-      ? '按中文习惯安排语序，先辨明动作主体和修饰关系。上下文明确时可省去重复代词，避免堆叠“的”和生硬的被动句。'
+      ? '先通读整段，辨明动作主体、受事和修饰关系。用自然的中文动宾搭配，区分能力、行为和行为产生的具体信息。产品、技术术语与缩写保留英文，同一对象前后用词一致。上下文明确时可省去重复代词，不要补写原文没有的事实。'
       : '',
     profile?.guide ? 'Editorial preferences: ' + profile.guide : '',
     frame
@@ -86,6 +87,21 @@ export class HttpError extends Error {
   ) {
     super('http:' + status)
   }
+}
+// RFC 9110 allows a delay in seconds or an HTTP date.
+export function retryAfter(value?: string | null) {
+  const field = value?.trim()
+  if (!field) return 0
+  if (/^\d+$/.test(field)) return Number.isSafeInteger(Number(field)) ? Number(field) : 0
+  if (!/^[A-Za-z]{3}/.test(field)) return 0
+  const deadline = Date.parse(field)
+  return Number.isFinite(deadline) ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0
+}
+// Microsoft sometimes reads bare numeric brackets around link labels as
+// quotation marks. Give the structural IDs a distinct spelling on the wire.
+// The shared translator still validates every boundary before rendering.
+function useMicrosoftMarkers(input: string) {
+  return /⟦\s*\d{1,12}\s*⟧/u.test(input) && !/OTM\s*\d+\s*Q/i.test(input)
 }
 export function buildRequest(job: Job) {
   const { provider, profile, key, text, source, target } = job
@@ -143,6 +159,12 @@ export function buildRequest(job: Job) {
     case 'cloud':
       headers['X-Goog-Api-Key'] = key!
       body = { q: text, source: src, target, format: 'text' }
+      break
+    case 'edge':
+      url.searchParams.set('to', microsoftLanguage(target))
+      if (src) url.searchParams.set('from', microsoftLanguage(src))
+      url.searchParams.set('isEnterpriseClient', 'false')
+      body = [useMicrosoftMarkers(text) ? text.replace(/⟦\s*(\d{1,12})\s*⟧/gu, '{{OTM$1Q}}') : text]
       break
     case 'azure':
       headers['Ocp-Apim-Subscription-Key'] = key!
@@ -216,7 +238,7 @@ export function buildRequest(job: Job) {
 }
 
 // This is the boundary for heterogeneous provider responses. Accept only bounded text.
-export function extract(provider: EngineId, raw: unknown) {
+export function extract(provider: EngineId, raw: unknown, original = '') {
   const data = raw as any
   let result: unknown
   switch (engine(provider).kind) {
@@ -239,6 +261,7 @@ export function extract(provider: EngineId, raw: unknown) {
     case 'libre':
       result = data?.translatedText
       break
+    case 'edge':
     case 'azure':
       result = data?.[0]?.translations?.[0]?.text
       break
@@ -262,6 +285,16 @@ export function extract(provider: EngineId, raw: unknown) {
       break
   }
   if (typeof result !== 'string' || !result.trim() || result.length > 50000) throw new Error('response')
+  if (provider === 'bing' && useMicrosoftMarkers(original)) {
+    // The service can duplicate a brace directly before an @mention.
+    // Never trim a brace that could belong to the original text.
+    const pattern = /[{}]/.test(original)
+      ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi
+      : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi
+    const restored = result.replace(pattern, '⟦$1⟧')
+    if (/OTM\s*\d+\s*Q/i.test(restored)) throw new Error('markers')
+    return restored
+  }
   if (provider === 'mymemory' || provider === 'googleCloud') return unescapeHtml(result)
   return result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, '')
 }
@@ -277,13 +310,12 @@ export async function request(job: Job, signal?: AbortSignal): Promise<string> {
   } catch {
     throw new Error(signal?.aborted ? 'cancelled' : timeout.aborted ? 'timeout' : 'network')
   }
-  if (!response.ok)
-    throw new HttpError(response.status, Number(response.headers.get('Retry-After') ?? 0))
+  if (!response.ok) throw new HttpError(response.status, retryAfter(response.headers.get('Retry-After')))
   let raw: unknown
   try {
     raw = await response.json()
   } catch {
     throw new Error('response')
   }
-  return extract(job.provider, raw)
+  return extract(job.provider, raw, job.text)
 }

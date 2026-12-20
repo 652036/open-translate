@@ -218,8 +218,8 @@ export class Overlay {
         'p',
         'source',
         this.t(
-          `仅将需要翻译的文字发送至 ${provider}。请勿翻译敏感信息。你可以在设置中更换服务或使用本地翻译。`,
-          `Text for translation will be sent to ${provider}. Avoid sensitive content. Choose another provider or local mode in settings.`,
+          `待译文字将发送至 ${provider}。翻译网页可包含视频字幕。请勿翻译敏感信息，可在设置中关闭字幕或更换服务。`,
+          `Text goes to ${provider}. Page translation can include video captions. Avoid sensitive content. Disable captions or change providers in settings.`,
         ),
       ),
     )

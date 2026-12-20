@@ -87,6 +87,11 @@ test('userscript audio translation uses real local recognition and synthetic aud
     assert.deepEqual(await rows.evaluateAll((els) => els.map((el) => el.lang)), ['en', 'zh-CN'])
     const dock = await ball.boundingBox()
     const line = await overlay.boundingBox()
+    const audio = await page.locator('audio').boundingBox()
+    assert.ok(Math.abs(line.x + line.width / 2 - audio.x - audio.width / 2) < 1)
+    assert.ok(
+      await rows.evaluateAll((els) => els.every((el) => getComputedStyle(el).textAlign === 'center')),
+    )
     assert.ok(
       line.x + line.width < dock.x || line.y > dock.y + dock.height || line.y + line.height < dock.y,
     )

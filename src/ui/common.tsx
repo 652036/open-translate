@@ -266,7 +266,7 @@ export function ProviderSelect({
       >
         {engineIds.map((id) => (
           <option key={id} value={id}>
-            {engine(id).name}
+            {id === 'bing' ? t('微软翻译 · 免密钥', 'Microsoft Translator · web') : engine(id).name}
             {id === 'native' ? t(' · 本地', ' · local') : ''}
           </option>
         ))}

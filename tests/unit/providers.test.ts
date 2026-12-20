@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildRequest, extract, HttpError, type Job } from '../../src/background/provider'
+import { buildRequest, extract, HttpError, retryAfter, type Job } from '../../src/background/provider'
 import { TranslatorQueue, Lru, Pool } from '../../src/background/queue'
 import { engineIds, engine } from '../../src/shared/catalog'
 import { defaults } from '../../src/shared/settings'
@@ -145,7 +145,13 @@ test('same text shares one request and cancellation of one consumer keeps the ot
   await q.translate(job, 'en', defaults(), second.signal)
   assert.equal(calls, 2)
 })
-test('429 suspends a provider; errors and disabled caching never write results into the LRU', async () => {
+test('429 suspends a provider across settings and cache changes, with seconds or HTTP dates', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 4, 3, 0, 0, 0, 120) })
+  assert.equal(retryAfter(' 10 '), 10)
+  assert.equal(retryAfter('Sun, 03 May 2026 00:00:10 GMT'), 10)
+  assert.equal(retryAfter('Sun, 03 May 2026 00:00:00 GMT'), 0)
+  assert.equal(retryAfter('-5'), 0)
+  assert.equal(retryAfter('never'), 0)
   let hits = 0
   const q = new TranslatorQueue(async () => {
     if (++hits === 1) throw new HttpError(429, 10)
@@ -157,6 +163,10 @@ test('429 suspends a provider; errors and disabled caching never write results i
   await assert.rejects(call(), /429/)
   assert.equal(hits, 1)
   q.clear()
+  q.setLimits({ google: 100 })
+  t.mock.timers.tick(9999)
+  await assert.rejects(call(), /429/)
+  t.mock.timers.tick(1)
   await call()
   await call()
   assert.equal(hits, 3)
@@ -228,4 +238,57 @@ test('additional context is user data, never instructions, and is isolated in th
     assert.equal(result, previous)
   }
   assert.equal(count, 2)
+})
+
+test('Microsoft Translator web uses plain text and never sends an Azure subscription or model key', () => {
+  const r = buildRequest({
+    ...job,
+    provider: 'bing',
+    source: 'auto',
+    target: 'zh-TW',
+    key: 'unused',
+    profile: { region: 'eastasia' },
+  })
+  assert.equal(r.url.origin, 'https://edge.microsoft.com')
+  assert.equal(r.url.pathname, '/translate/translatetext')
+  assert.equal(r.url.searchParams.get('to'), 'zh-Hant')
+  assert.equal(r.url.searchParams.has('from'), false)
+  assert.equal(r.url.searchParams.has('api-version'), false)
+  assert.deepEqual(JSON.parse(r.init.body as string), [job.text])
+  assert.equal(r.init.method, 'POST')
+  assert.equal(new Headers(r.init.headers).get('ocp-apim-subscription-key'), null)
+  assert.equal(new Headers(r.init.headers).get('authorization'), null)
+  assert.equal(
+    buildRequest({ ...job, provider: 'bing', source: 'zh-CN', target: 'en' }).url.searchParams.get(
+      'from',
+    ),
+    'zh-Hans',
+  )
+  assert.equal(extract('bing', [{ translations: [{ text: '早上好。', to: 'zh-Hans' }] }]), '早上好。')
+  assert.throws(() => extract('bing', []), /response/)
+})
+
+test('Microsoft round-trips structural boundaries and leaves literal marker-like strings alone', async () => {
+  const encode = (text: string) =>
+    JSON.parse(buildRequest({ ...job, provider: 'bing', text }).init.body as string)[0]
+  const decode = (text: string, original: string) =>
+    extract('bing', [{ translations: [{ text }] }], original)
+  const phrase = 'Try ⟦7⟧these tools⟦12⟧.'
+  assert.equal(encode(phrase), 'Try {{OTM7Q}}these tools{{OTM12Q}}.')
+  assert.equal(decode('试试{{OTM7Q}}这些工具{{ otm12q }}。', phrase), '试试⟦7⟧这些工具⟦12⟧。')
+  assert.equal(decode('{{OTM7Q}}}@name{{OTM12Q}}', '⟦7⟧@name⟦12⟧'), '⟦7⟧@name⟦12⟧')
+  assert.equal(decode('{{{OTM7Q}}工具{{OTM12Q}}}', '{⟦7⟧tools⟦12⟧}'), '{⟦7⟧工具⟦12⟧}')
+  for (const input of ['Use {{OTM7Q}} verbatim.', phrase + ' {{OTM7Q}}']) {
+    assert.equal(encode(input), input)
+    assert.equal(decode(input, input), input)
+  }
+  assert.throws(() => decode('无效 OTM7Q 标记。', phrase), /markers/)
+  const s = { ...defaults(), provider: 'bing' as const }
+  const queue = new TranslatorQueue(async (job) => {
+    const sent = encode(job.text)
+    if (sent.includes('OTM')) return decode('反向{{OTM12Q}}错误{{OTM7Q}}', job.text)
+    return job.text === 'Try' ? '试试' : job.text === 'these tools' ? '这些工具' : job.text
+  })
+  const answer = await queue.translate({ ...s, text: phrase }, 'en', s, new AbortController().signal)
+  assert.equal(answer, '试试 ⟦7⟧这些工具⟦12⟧.')
 })

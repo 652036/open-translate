@@ -1,4 +1,4 @@
-import { buildRequest, extract, HttpError, type Job } from '../background/provider'
+import { buildRequest, extract, HttpError, retryAfter, type Job } from '../background/provider'
 import { engine } from '../shared/catalog'
 
 /** Isolated manager transport, never page fetch or a relay through a website. */
@@ -44,13 +44,13 @@ export function requestViaManager(job: Job, signal?: AbortSignal): Promise<strin
               throw new Error('network')
             if (!response.status) throw new Error('network')
             if (response.status < 200 || response.status >= 300) {
-              const wait = /^retry-after:\s*(\d+)/im.exec(response.responseHeaders || '')
-              throw new HttpError(response.status, Number(wait?.[1] || 0))
+              const wait = /^retry-after:[ \t]*([^\r\n]+)/im.exec(response.responseHeaders || '')
+              throw new HttpError(response.status, retryAfter(wait?.[1]))
             }
             if (!response.responseText || response.responseText.length > 2000000)
               throw new Error('response')
             const data: unknown = JSON.parse(response.responseText)
-            done(undefined, extract(job.provider, data))
+            done(undefined, extract(job.provider, data, job.text))
           } catch (err) {
             done(err instanceof SyntaxError ? new Error('response') : err)
           }

@@ -4,6 +4,8 @@
 
 [目录](catalog.json)有 5,776 个不区分大小写的候选名称。2,489 个拼写较有辨识度，2,545 个可能有常用含义，另有 742 个可能是名称里的普通单词、地名或人名片段。后两组需要更多语境。名称、标识和商标属于各自权利人。数据不代表厂商认可本项目。
 
+[技术分类](technical.json)另存 LobeHub 的 354 个产品名称标识和 CSpell 的 235 个技术缩写。产品标识是上述索引的子集。识别新的组合名时，程序先检查原句中的产品、专业语境与普通词含义，再分别保护品牌、开发工具后缀或技术角色。大小写和原有的链接、强调标签都会保留。
+
 ## 公开数据
 
 | 来源                                                                                 | 快照版本 | 取用范围                           | 许可    |
@@ -12,7 +14,7 @@
 | [LobeHub Icons](https://www.npmjs.com/package/@lobehub/icons)                        | 6.21.0   | AI 公司和产品的标题                | MIT     |
 | [Compromise](https://www.npmjs.com/package/compromise)                               | 14.21.0  | 组织名称，地名和人名用于标注歧义   | MIT     |
 | [CSpell Companies](https://www.npmjs.com/package/@cspell/dict-companies)             | 3.2.15   | 公司词表中的候选拼写               | MIT     |
-| [CSpell Software Terms](https://www.npmjs.com/package/@cspell/dict-software-terms)   | 5.4.16   | 软件工具候选拼写                   | MIT     |
+| [CSpell Software Terms](https://www.npmjs.com/package/@cspell/dict-software-terms)   | 5.4.16   | 软件工具候选拼写与计算机缩写       | MIT     |
 | [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words) | 2.0.0    | 标注普通词歧义，不分发完整英文词表 | MIT     |
 
 [来源锁定记录](sources.json)包含 npm 包的完整性值、原始条数及生成文件的 SHA-256。[许可与归属](NOTICES.txt)随脚本和扩展分发。构建时会合并、过滤和去重，并用 Node 的英文地区名称补充歧义标注。[匹配逻辑](../../src/shared/brands.ts)使用完整单词边界、最长匹配和局部上下文。短缩写、新产品、部分非拉丁名称可能不在索引内。

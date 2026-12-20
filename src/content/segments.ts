@@ -4,6 +4,7 @@ import { compact, hasWords, marker, maskTerms, stripMarkers } from '../shared/te
 import { isIdentity, protectIdentities } from '../shared/quality'
 import { isTargetText } from '../shared/languages'
 import { readableTweet, tweetBodies, tweetBodyAt, tweetExcluded, twitter } from './twitter'
+import { players, meetings, xCaptions } from './caption-selectors'
 
 export const own = '[data-open-translate]'
 const forbidden = [
@@ -48,7 +49,11 @@ const forbidden = [
   '.player-timedtext',
   '.vjs-text-track-display',
   '[data-ot-captions]',
-].join(',')
+  ...players,
+  twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname],
+]
+  .filter(Boolean)
+  .join(',')
 const postText = '[data-testid=tweetText],[data-testid=UserDescription]'
 const blocksInsidePost =
   'p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article],' +
@@ -58,7 +63,7 @@ const chromeParts =
   'nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label'
 export function validSelector(input: string) {
   try {
-    document.querySelector(input)
+    document.createDocumentFragment().querySelector(input)
     return true
   } catch {
     return false
@@ -91,7 +96,14 @@ function excluded(rule?: Rule, keepLinks = false) {
   // X often marks an individual link as non-translatable. Keep its label
   // locally in the translation, while still respecting all other exclusions.
   const literal = keepLinks ? ':is([translate=no],.notranslate):not(a)' : '[translate=no],.notranslate'
-  return [forbidden, literal, twitter ? tweetExcluded : siteExclusions, rule?.exclude]
+  const captions = rule?.captionSelector
+  return [
+    forbidden,
+    literal,
+    twitter ? tweetExcluded : siteExclusions,
+    rule?.exclude,
+    captions && validSelector(captions) && captions,
+  ]
     .filter(Boolean)
     .join(',')
 }

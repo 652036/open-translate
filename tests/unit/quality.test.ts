@@ -7,7 +7,7 @@ import { normalizeSettings, defaults } from '../../src/shared/settings'
 import { chunks, contextExcerpt, maskTerms, translateText } from '../../src/shared/text'
 import { isIdentity } from '../../src/shared/quality'
 
-const google = { source: 'auto', google: true, webLabels: true } as const
+const google = { source: 'auto', webMT: true, webLabels: true } as const
 const translate = (text: string, callback: (text: string) => string) =>
   translateText(text, async (value) => callback(value), [], 'zh-CN', 1700, google)
 const local = () => assert.fail('this phrase should stay local')

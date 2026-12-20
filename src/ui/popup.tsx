@@ -214,7 +214,15 @@ function Popup() {
           !pdf &&
           !blocked && (
             <div class="fine">
-              {t(`翻译时，文字将发送到 ${service.name}。`, `Translating sends text to ${service.name}.`)}
+              {s.pageCaptions
+                ? t(
+                    `翻译时，正文和视频字幕将发送到 ${service.name}。`,
+                    `Text and video captions will go to ${service.name}.`,
+                  )
+                : t(
+                    `翻译时，文字将发送到 ${service.name}。`,
+                    `Translating sends text to ${service.name}.`,
+                  )}
             </div>
           )
         )}

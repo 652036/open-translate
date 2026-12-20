@@ -1,6 +1,6 @@
 {
   "name": "open-translate",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Bilingual web, video and document translation for Chromium, Firefox and Tampermonkey",
   "private": true,
   "type": "module",
@@ -26,6 +26,7 @@
     "test:live": "node --import tsx scripts/smoke-live.ts",
     "test:quality": "node --import tsx scripts/quality.mjs",
     "test:senses": "node --import tsx scripts/quality-senses.mjs",
+    "test:technical": "node --import tsx scripts/quality-technical.mjs",
     "test:office": "node --test tests/office-roundtrip.mjs",
     "publish:private": "node scripts/publish-private.mjs",
     "screenshots": "node scripts/screenshots.mjs",
@@ -36,6 +37,7 @@
     "check:userscript": "node --import tsx scripts/userscript.mjs --check",
     "test:userscript": "node --test tests/userscript.test.mjs",
     "test:speech": "node tests/speech.mjs",
+    "test:captions": "node tests/caption-timing.mjs",
     "test:tampermonkey": "node tests/userscript-manager.mjs"
   },
   "dependencies": {

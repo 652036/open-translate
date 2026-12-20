@@ -1,7 +1,7 @@
 import { choose, type Settings, type Rule } from '../shared/settings'
 import { cancel, newGroup, translate } from '../shared/messages'
 import { compact, hasWords } from '../shared/text'
-import { placeCaption, visibleRect, type ControlRect } from './media'
+import { captionRow, placeCaption, visibleRect, type ControlRect } from './media'
 import { validSelector } from './segments'
 import { englishModel, recognitionWorker, prepareWorklet } from './speech-engine'
 import { SpeechPhrases } from './speech-phrases'
@@ -85,7 +85,7 @@ export class Voice {
     const root = host.attachShadow({ mode: 'closed' })
     this.line.dir = 'auto'
     this.line.style.cssText =
-      'color:#fff;white-space:pre-line;text-wrap:balance;word-break:normal;overflow-wrap:anywhere;line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none'
+      'color:#fff;line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none'
     this.status.type = 'button'
     this.status.style.cssText =
       'display:block;margin:0 auto 4px;border:1px solid #fff3;color:white;background:#0a2724ed;pointer-events:auto;padding:3px 9px;cursor:pointer;border-radius:15px;font:12px/1.5 system-ui,sans-serif'
@@ -107,12 +107,9 @@ export class Voice {
       const block = document.createElement('span')
       block.dir = 'auto'
       block.lang = lang
-      block.style.display = 'block'
-      const words = document.createElement('span')
-      words.style.cssText =
-        'padding:.13em .44em;border-radius:6px;box-decoration-break:clone;background:#071a19eb'
-      words.textContent = text
-      block.append(words)
+      block.style.cssText =
+        captionRow + 'margin-top:.16em;padding:.04em .44em;border-radius:6px;background:#071a19eb'
+      block.textContent = text
       return block
     }
     this.line.replaceChildren()
@@ -327,7 +324,12 @@ export class Voice {
       }
     }, 6500)
     if (this.s.target === 'en') return
-    translate(this.s, text, this.group, { source: 'en', hint: 'en', localContext: previous }).then(
+    translate(this.s, text, this.group, {
+      source: 'en',
+      hint: 'en',
+      localContext: previous,
+      realtime: true,
+    }).then(
       (result) => {
         if (this.revision !== revision || !this.valid()) return
         this.show(this.s.mode === 'dual' && result !== text ? text : '', result)

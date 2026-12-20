@@ -4,7 +4,7 @@ import { matchingRule, normalizeSettings, type Bookmark } from '../shared/settin
 import type { Batch, Config, Message, Page, Protocol } from '../shared/messages'
 import { contextExcerpt } from '../shared/text'
 import { requestViaManager } from './transport'
-import { read, write, googleLog } from './storage'
+import { read, write, requestLog } from './storage'
 
 export { read, write } from './storage'
 
@@ -29,7 +29,7 @@ type Group = { controller: AbortController; users: number }
 /** One instance per top-level document. All privileged operations stay in
  * the script sandbox. Nothing is exposed on window or a DOM message channel. */
 export class ManagerRuntime {
-  private queue = new TranslatorQueue(requestViaManager, googleLog())
+  private queue = new TranslatorQueue(requestViaManager, requestLog('google'), requestLog('bing'))
   private groups = new Map<string, Group>()
   private state = storedState()
   private snapshot = publicConfig(this.state)
@@ -60,6 +60,7 @@ export class ManagerRuntime {
     const old = this.state
     const before = old.settings
     const after = next.settings
+    this.queue.setLimits(after.minuteLimits)
     const blocked = matchingRule(after.rules, location.hostname)?.action === 'never'
     if (blocked || !approved(next) || next.connectionId !== old.connectionId) this.stop()
     else if (
@@ -106,6 +107,7 @@ export class ManagerRuntime {
           target,
           text,
           previous: prior,
+          realtime: data.realtime === true,
           webLabel: data.webLabel,
           senses: data.senses,
           frame: profile?.selectionContext ? data.frame : undefined,

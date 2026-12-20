@@ -93,11 +93,27 @@ export function SettingsPage() {
       ),
     ],
     [
+      'pageCaptions',
+      t('翻译网页时一起翻译视频字幕', 'Include video captions with page translation'),
+      t(
+        '手动翻译网页时，一起翻译可见播放器的字幕。还原网页时停止。不会读取音频。',
+        'Translate visible player captions when you manually translate a page. Restoring stops linked captions. No audio is read.',
+      ),
+    ],
+    [
+      'captionPreload',
+      t('预翻译视频字幕', 'Translate video captions ahead'),
+      t(
+        '播放时可提前将当前字幕轨接下来 10 秒内的最多 3 条字幕交给所选服务。可能产生额外用量，尤其是跳过部分视频时。',
+        'While playing, send up to 3 upcoming cues within 10 seconds on the active track to the selected service. Skipping ahead may incur extra usage.',
+      ),
+    ],
+    [
       'subtitles',
       t('自动翻译字幕', 'Automatic captions'),
       t(
-        '新打开的页面会将已显示的视频或会议字幕发送至所选翻译服务。',
-        'Send visible video or meeting captions on new pages to the selected service.',
+        '打开新页面时就翻译可见的视频或会议字幕。会议字幕只翻译当前内容。',
+        'Translate video or meeting captions on new pages. Meeting captions use the current text only.',
       ),
     ],
     [

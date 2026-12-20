@@ -1,9 +1,9 @@
-import { engine, type EngineId } from '../shared/catalog'
+import { engine, webProvider, type EngineId, type WebProvider } from '../shared/catalog'
 import { identify } from '../shared/languages'
 import type { Settings } from '../shared/settings'
 import { translateText, selectionFrame } from '../shared/text'
 import { HttpError, request, type Job } from './provider'
-import { GoogleWindow, Pool, delay, type StartLog } from './rate'
+import { WebWindow, Pool, delay, type StartLog } from './rate'
 
 export { Pool } from './rate'
 
@@ -33,8 +33,8 @@ export class Lru<T> {
 type Pending = { users: Set<symbol>; promise: Promise<string>; controller: AbortController }
 export class TranslatorQueue {
   private pool = new Pool(3)
-  private googlePool = new Pool(3)
-  private google: GoogleWindow
+  private webPool = new Pool(3)
+  private windows: Record<WebProvider, WebWindow>
   private pending = new Map<string, Pending>()
   private cache = new Lru<string>(400)
   private cooldown = new Map<EngineId, number>()
@@ -42,16 +42,21 @@ export class TranslatorQueue {
   constructor(
     private readonly fetcher = request,
     starts?: StartLog,
+    bingStarts?: StartLog,
   ) {
-    this.google = new GoogleWindow(starts)
+    this.windows = { google: new WebWindow('google', starts), bing: new WebWindow('bing', bingStarts) }
+  }
+  setLimits(limits: Settings['minuteLimits']) {
+    this.windows.google.setLimit(limits.google)
+    this.windows.bing.setLimit(limits.bing)
   }
   clear() {
+    // Cache invalidation and preference changes must not reset a server's Retry-After.
     this.revision++
     this.cache.clear()
-    this.cooldown.clear()
   }
   private async fetch(job: Job, signal: AbortSignal) {
-    const google = job.provider === 'google'
+    const gate = webProvider(job.provider) ? this.windows[job.provider] : undefined
     const checkReady = () => {
       if (signal.aborted) throw new Error('cancelled')
       if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429)
@@ -70,16 +75,16 @@ export class TranslatorQueue {
     for (let attempt = 0; ; attempt++) {
       checkReady()
       try {
-        return await (google
-          ? this.googlePool.run(() => this.google.run(signal, send), signal)
-          : this.pool.run(send, signal))
+        return await (gate
+          ? this.webPool.run(() => gate.run(signal, send), signal, job.realtime)
+          : this.pool.run(send, signal, job.realtime))
       } catch (err) {
         if (!(err instanceof HttpError)) throw err
         // Never automatically resubmit paid requests.
         if (
           attempt ||
           ![502, 503, 504].includes(err.status) ||
-          !(google || job.provider === 'mymemory') ||
+          !(gate || job.provider === 'mymemory') ||
           !(err.retryAfter <= 2)
         )
           throw err
@@ -93,10 +98,11 @@ export class TranslatorQueue {
     const { senses, frame: rawFrame, ...base } = job
     const remote: Job = base
     const { text, provider, profile, source, target, tone } = remote
+    if (webProvider(provider)) this.windows[provider].setLimit(s.minuteLimits[provider])
     const frame = s.profiles[provider]?.selectionContext
       ? selectionFrame(rawFrame, text, s.glossary, target)
       : undefined
-    if (frame && provider !== 'google') remote.frame = frame
+    if (frame && !webProvider(provider)) remote.frame = frame
     const key = JSON.stringify([
       rev,
       provider,
@@ -125,7 +131,7 @@ export class TranslatorQueue {
         const limit =
           kind === 'memory'
             ? 480
-            : kind === 'gtx'
+            : kind === 'gtx' || kind === 'edge'
               ? 1700
               : kind === 'chat' || kind === 'claude' || kind === 'gemini'
                 ? 3600
@@ -137,9 +143,14 @@ export class TranslatorQueue {
           target,
           limit,
           s.enhance
-            ? { source, senses, google: kind === 'gtx', webLabels: kind === 'gtx' && job.webLabel }
+            ? {
+                source,
+                senses,
+                webMT: webProvider(provider),
+                webLabels: webProvider(provider) && job.webLabel,
+              }
             : undefined,
-          kind === 'gtx' ? frame : undefined,
+          webProvider(provider) ? frame : undefined,
         )
         if (s.cache && !signal.aborted && rev === this.revision) this.cache.set(key, result)
         return result

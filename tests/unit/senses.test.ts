@@ -4,7 +4,7 @@ import { defaults } from '../../src/shared/settings'
 import { TranslatorQueue } from '../../src/background/queue'
 import { maskTerms, translateText } from '../../src/shared/text'
 import { needsSense, selectionWindow, senseHints } from '../../src/shared/senses'
-const en = { source: 'auto', google: true } as const
+const en = { source: 'auto', webMT: true } as const
 const local = () => assert.fail('a resolved word should not need a request')
 test('selected verbs keep their grammatical role, including phrasal verbs and ambiguous noun phrases', async () => {
   for (const [input, word, expected] of [
@@ -144,7 +144,7 @@ test('low confidence, verbs, compounds and other languages stay with MT, terms t
   assert.equal(
     await translateText('bank', async () => '普通', [], 'zh-CN', 1700, {
       source: 'de',
-      google: true,
+      webMT: true,
       senses: ['finance'],
     }),
     '普通',
@@ -178,42 +178,47 @@ test('caching and concurrent de-duplication distinguish word senses, never attac
   assert.equal(await run('River.'), '靠近河岸.')
   assert.equal(calls.length, 2)
 })
-test('opt-in selection context isolates a short span in Google and retries the bare word on damaged boundaries', async () => {
-  const s = defaults()
-  const calls: string[] = []
-  let response = '他把⟦ 0 ⟧球拍⟦ 1 ⟧放在桌上。'
-  const queue = new TranslatorQueue(async (job) => {
-    assert.equal(job.frame, undefined)
-    calls.push(job.text)
-    return job.text.includes('⟦') ? response : '单词结果'
-  })
-  const get = (before = 'They put the') =>
-    queue.translate(
-      { ...s, text: 'bat', profile: s.profiles.google, frame: { before, after: 'on a table' } },
-      'en',
-      s,
-      new AbortController().signal,
-    )
-  assert.equal(await get(), '单词结果')
-  s.profiles.google = { selectionContext: true }
-  assert.equal(await get(), '球拍')
-  assert.equal(await get(), '球拍')
-  assert.deepEqual(calls, ['bat', 'They put the ⟦0⟧bat⟦1⟧ on a table'])
-  for (const [i, bad] of [
-    '不带标记的整句',
-    '⟦1⟧选项⟦0⟧',
-    '⟦0⟧重复⟦0⟧⟦1⟧',
-    '⟦0⟧⟦1⟧',
-    '⟦0⟧' + '字'.repeat(42) + '⟦1⟧',
-  ].entries()) {
-    response = bad
-    assert.equal(await get('Example ' + i), '单词结果')
-    assert.equal(calls.at(-1), 'bat')
-  }
-  s.profiles.google = {}
-  assert.equal(await get('Revoked context'), '单词结果')
-  assert.ok(!calls.some((text) => text.includes('Revoked')))
-})
+for (const provider of ['google', 'bing'] as const)
+  test(
+    provider +
+      ' opt-in selection context isolates a short span and retries the bare word on damaged boundaries',
+    async () => {
+      const s = { ...defaults(), provider }
+      const calls: string[] = []
+      let response = '他把⟦ 0 ⟧球拍⟦ 1 ⟧放在桌上。'
+      const queue = new TranslatorQueue(async (job) => {
+        assert.equal(job.frame, undefined)
+        calls.push(job.text)
+        return job.text.includes('⟦') ? response : '单词结果'
+      })
+      const get = (before = 'They put the') =>
+        queue.translate(
+          { ...s, text: 'bat', profile: s.profiles[provider], frame: { before, after: 'on a table' } },
+          'en',
+          s,
+          new AbortController().signal,
+        )
+      assert.equal(await get(), '单词结果')
+      s.profiles[provider] = { selectionContext: true }
+      assert.equal(await get(), '球拍')
+      assert.equal(await get(), '球拍')
+      assert.deepEqual(calls, ['bat', 'They put the ⟦0⟧bat⟦1⟧ on a table'])
+      for (const [i, bad] of [
+        '不带标记的整句',
+        '⟦1⟧选项⟦0⟧',
+        '⟦0⟧重复⟦0⟧⟦1⟧',
+        '⟦0⟧⟦1⟧',
+        '⟦0⟧' + '字'.repeat(42) + '⟦1⟧',
+      ].entries()) {
+        response = bad
+        assert.equal(await get('Example ' + i), '单词结果')
+        assert.equal(calls.at(-1), 'bat')
+      }
+      s.profiles[provider] = {}
+      assert.equal(await get('Revoked context'), '单词结果')
+      assert.ok(!calls.some((text) => text.includes('Revoked')))
+    },
+  )
 test('selection reference redacts identifiers, respects opt-in per provider and never becomes an instruction', async () => {
   const { selectionFrame } = await import('../../src/shared/text')
   const { sourceSentence } = await import('../../src/shared/senses')

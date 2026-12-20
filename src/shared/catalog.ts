@@ -3,6 +3,7 @@ export interface Engine {
   url: string
   kind:
     | 'gtx'
+    | 'edge'
     | 'qwen-mt'
     | 'memory'
     | 'cloud'
@@ -23,6 +24,12 @@ export const engines = {
     name: 'Google Translate',
     url: 'https://translate.googleapis.com/translate_a/single',
     kind: 'gtx',
+    free: true,
+  },
+  bing: {
+    name: 'Microsoft Translator',
+    url: 'https://edge.microsoft.com/translate/translatetext',
+    kind: 'edge',
     free: true,
   },
   native: { name: 'Chrome Translator', url: '', kind: 'native', free: true },
@@ -199,6 +206,10 @@ export const engines = {
   },
 } as const satisfies Record<string, Engine>
 export type EngineId = keyof typeof engines
+export type WebProvider = 'google' | 'bing'
+export function webProvider(id: EngineId): id is WebProvider {
+  return id === 'google' || id === 'bing'
+}
 export const engineIds = Object.keys(engines) as EngineId[]
 export function engine(id: EngineId): Engine {
   return engines[id]
@@ -219,7 +230,7 @@ export function supportsContext(id: EngineId) {
   return supportsPrompt(id) || engine(id).kind === 'deepl'
 }
 export function supportsSelectionContext(id: EngineId) {
-  return id === 'google' || supportsContext(id)
+  return webProvider(id) || supportsContext(id)
 }
 export function endpoint(id: EngineId, profile?: Profile) {
   const e = engine(id)

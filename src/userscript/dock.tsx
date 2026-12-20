@@ -70,7 +70,9 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
   const shortcut = options.click === 'panel' ? 'Alt+S' : 'Alt+A'
   const disclosure =
     !config.approved && options.click === 'translate' && !enabled
-      ? t('点击即同意发送待译文字至 ', 'Click to send text to ') + engine(s.provider).name
+      ? (s.pageCaptions
+          ? t('点击发送正文和视频字幕至 ', 'Click to send text and video captions to ')
+          : t('点击即同意发送待译文字至 ', 'Click to send text to ')) + engine(s.provider).name
       : undefined
   const delayHide = () => {
     clearTimeout(hide.current)

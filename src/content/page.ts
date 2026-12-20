@@ -1,10 +1,11 @@
 import { matchingRule, choose, type Settings } from '../shared/settings'
+import { webProvider } from '../shared/catalog'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
 import { normalizeLang } from '../shared/languages'
 import { compact, hasWords } from '../shared/text'
 import { Reader } from './reader'
 import { Overlay } from './overlay'
-import { Captions } from './captions'
+import { Captions, supportsPageCaptions } from './captions'
 import { Voice, selectedMedia } from './voice'
 import { captureDraft } from './input'
 import { blockAt, own, segments, snapshot, validSelector } from './segments'
@@ -38,7 +39,7 @@ function selection({ settings: s, rule }: ReturnType<typeof effective>) {
   if (!hasWords(text) || text.length > 10000) return
   const rect = range.getBoundingClientRect()
   const useFrame = s.profiles[s.provider]?.selectionContext
-  const useLocal = s.provider === 'google' && s.enhance && needsSense(text, s.source, s.target)
+  const useLocal = webProvider(s.provider) && s.enhance && needsSense(text, s.source, s.target)
   if (
     text.length <= 80 &&
     !/[⟦⟧@#\r\n]/.test(text) &&
@@ -105,14 +106,17 @@ export async function mountPage(hooks: PageHooks = {}) {
   const overlay = new Overlay(active.settings)
   let report = 0
   const reader = new Reader(active.settings, active.rule, (err) => {
-    if (err === 'noText')
+    if (
+      err === 'noText' &&
+      !((pageRequested || captions.enabled || voice) && document.querySelector('video'))
+    )
       overlay.info(
         t(
           '未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。',
           'No matching text. Check the target language or try Alt+W for the whole page.',
         ),
       )
-    else if (err) overlay.error(err)
+    else if (err && err !== 'noText') overlay.error(err)
     if (hooks.changed && !report)
       report = window.setTimeout(() => {
         report = 0
@@ -120,14 +124,47 @@ export async function mountPage(hooks: PageHooks = {}) {
       }, 150)
   })
   const floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect())
-  const captions = new Captions(active.settings, (err) => overlay.error(err), floatingRect)
+  const captions = new Captions(
+    active.settings,
+    (err) => overlay.error(err),
+    floatingRect,
+    () =>
+      overlay.info(
+        t(
+          '暂未读到字幕，请打开播放器 CC。若英文已嵌入画面，可试「声音翻译 · 英语」。',
+          'No captions detected yet. Enable CC, or try English audio translation for burned-in text.',
+        ),
+      ),
+  )
+  // Manual captions outlive a page restore. A manual off switch also takes
+  // precedence over subsequent taps for the remainder of the document.
+  let manualCaptions: boolean | undefined
+  let pageRequested = false
   let voice: Voice | undefined
   const t = (zh: string, en: string) => choose(active.settings, zh, en)
+  function syncCaptions(restart = false) {
+    const { settings: s, rule, blocked, approved } = active
+    const linked = pageRequested && reader.running && s.pageCaptions && supportsPageCaptions(rule)
+    const mode =
+      !approved || blocked || voice || manualCaptions === false
+        ? 'off'
+        : manualCaptions || (s.subtitles && linked)
+          ? 'manual'
+          : s.subtitles
+            ? 'auto'
+            : linked
+              ? 'page'
+              : 'off'
+    captions.setMode(mode, restart)
+  }
+  function captionsOn() {
+    return captions.enabled && (!captions.linked || !!document.querySelector('video'))
+  }
   function state(): PageState {
     return {
       ...reader.stats,
       host: location.hostname,
-      captions: captions.enabled,
+      captions: captionsOn(),
       voice: voice ? true : document.querySelector('video,audio') ? false : undefined,
       blocked: active.blocked,
       detected: normalizeLang(document.documentElement.lang),
@@ -178,7 +215,8 @@ export async function mountPage(hooks: PageHooks = {}) {
         media.currentSrc !== src
       )
         return overlay.error('changed')
-      captions.toggle(false)
+      manualCaptions = false
+      captions.setMode('off')
       voice?.stop()
       voice = new Voice(media, active.settings, active.rule, stopVoice, floatingRect)
       void voice.start()
@@ -196,6 +234,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     const rescan =
       before.rule?.include !== next.rule?.include ||
       before.rule?.exclude !== next.rule?.exclude ||
+      before.rule?.captionSelector !== next.rule?.captionSelector ||
       before.settings.scope !== s.scope ||
       before.settings.skipTarget !== s.skipTarget
     const style =
@@ -214,9 +253,23 @@ export async function mountPage(hooks: PageHooks = {}) {
         before.settings.subtitles !== s.subtitles)
     )
       stopVoice()
+    const resetCaptions =
+      changed ||
+      rescan ||
+      before.settings.cache !== s.cache ||
+      before.settings.captionPreload !== s.captionPreload ||
+      JSON.stringify(before.settings.glossary) !== JSON.stringify(s.glossary)
     if (next.blocked || !next.approved || changed || rescan) {
       reader.stop()
-      if (next.blocked || changed || !next.approved) captions.toggle(false)
+      if (!resume || next.blocked || !next.approved) pageRequested = false
+      if (
+        next.blocked ||
+        !next.approved ||
+        before.settings.connectionId !== s.connectionId ||
+        before.settings.provider !== s.provider
+      ) {
+        if (manualCaptions) manualCaptions = undefined
+      }
       overlay.dismiss()
     }
     captions.settings = s
@@ -227,8 +280,9 @@ export async function mountPage(hooks: PageHooks = {}) {
       if (resume || (next.rule?.action === 'auto' && (initial || before.rule?.action !== 'auto')))
         reader.start()
       else if (style) reader.restyle(reader.s)
-      if (initial || before.settings.subtitles !== s.subtitles) captions.toggle(s.subtitles)
     }
+    if (before.settings.subtitles !== s.subtitles) manualCaptions = s.subtitles ? undefined : false
+    syncCaptions(resetCaptions)
     update()
   }
   function authorized(run: () => void) {
@@ -293,6 +347,8 @@ export async function mountPage(hooks: PageHooks = {}) {
     if (name === 'stop' || (name === 'toggle' && reader.running)) {
       endHover()
       reader.stop()
+      pageRequested = false
+      syncCaptions()
       overlay.dismiss()
       update()
       return state()
@@ -301,7 +357,8 @@ export async function mountPage(hooks: PageHooks = {}) {
       if (name === 'voice') listen()
       else if (name === 'captions') {
         if (voice) stopVoice()
-        captions.toggle(!captions.enabled)
+        manualCaptions = !captionsOn()
+        syncCaptions()
         overlay.info(
           captions.enabled
             ? t(
@@ -311,8 +368,11 @@ export async function mountPage(hooks: PageHooks = {}) {
             : t('双语字幕已关闭', 'Bilingual captions off'),
         )
       } else if (name === 'retry') reader.retry()
-      else if (name === 'start' || name === 'toggle' || name === 'full')
+      else if (name === 'start' || name === 'toggle' || name === 'full') {
+        pageRequested = true
         reader.start(name === 'full' ? 'full' : active.settings.scope)
+        syncCaptions()
+      }
       update()
     })
     return state()

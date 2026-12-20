@@ -186,3 +186,19 @@ test('large dictionaries prefer language-specific translations and cannot consum
   const large = 'a'.repeat(30000)
   assert.equal(maskTerms(large, terms, 'zh-CN').masked, large)
 })
+
+test('Minute limits are optional independent positive integers and imports cannot change caption sharing', () => {
+  const safe = normalizeSettings({
+    pageCaptions: false,
+    captionPreload: false,
+    minuteLimits: { google: 17, bing: 2 },
+  })
+  assert.deepEqual(safe.minuteLimits, { google: 17, bing: 2 })
+  for (const bad of [0, '3', -2, 1.75, Infinity, NaN, 1e22]) {
+    assert.deepEqual(normalizeSettings({ minuteLimits: { google: bad, bing: bad } }).minuteLimits, {})
+  }
+  const imported = importPreferences({ version: 1, preferences: portable(defaults()) }, safe)
+  assert.equal(imported.pageCaptions, false)
+  assert.equal(imported.captionPreload, false)
+  assert.deepEqual(imported.minuteLimits, safe.minuteLimits)
+})

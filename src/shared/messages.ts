@@ -1,5 +1,5 @@
 import type { Bookmark, Settings, Rule } from './settings'
-import type { EngineId } from './catalog'
+import { webProvider, type EngineId } from './catalog'
 import type { Lang, Source } from './languages'
 import { localTranslate } from './native'
 import { needsSense, senseHints, type SelectionFrame, type LocalWindow } from './senses'
@@ -43,6 +43,7 @@ export type Batch = Connection & {
   target: Lang
   hint?: string
   previous?: string
+  realtime?: boolean
   webPrevious?: string
   webLabel?: boolean
   senses?: string[]
@@ -95,7 +96,15 @@ export function translate(
   options: Partial<
     Pick<
       Batch,
-      'source' | 'target' | 'hint' | 'previous' | 'webPrevious' | 'webLabel' | 'frame' | 'senses'
+      | 'source'
+      | 'target'
+      | 'hint'
+      | 'previous'
+      | 'webPrevious'
+      | 'webLabel'
+      | 'frame'
+      | 'senses'
+      | 'realtime'
     >
   > & { localContext?: string | LocalWindow } = {},
 ) {
@@ -106,12 +115,13 @@ export function translate(
     text,
     group,
     hint,
+    realtime: options.realtime,
     previous: s.profiles[s.provider]?.context ? options.previous : undefined,
     webPrevious: s.profiles[s.provider]?.pageContext ? options.webPrevious : undefined,
     webLabel: options.webLabel,
     frame: s.profiles[s.provider]?.selectionContext ? options.frame : undefined,
     senses:
-      s.enhance && s.provider === 'google' && needsSense(text, source, target)
+      s.enhance && webProvider(s.provider) && needsSense(text, source, target)
         ? (options.senses ?? senseHints(text, options.localContext ?? options.previous))
         : undefined,
     provider: s.provider,

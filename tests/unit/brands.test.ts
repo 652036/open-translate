@@ -5,7 +5,7 @@ import { protectBrands } from '../../src/shared/brands'
 import { normalizeSettings } from '../../src/shared/settings'
 import { TranslatorQueue } from '../../src/background/queue'
 
-const google = { source: 'auto', google: true } as const
+const google = { source: 'auto', webMT: true } as const
 const local = () => assert.fail('Unexpected provider call')
 const names = (text: string) => protectBrands(text, (value) => '[' + value + ']')
 
@@ -50,7 +50,7 @@ test('the local grammar declines dates, unknown entities, URLs, other engines an
   sent.length = 0
   await translateText(text, echo, [], 'zh-CN', 1700, { source: 'en' })
   await translateText(text, echo, [], 'fr', 1700, google)
-  await translateText(text, echo, [], 'zh-CN', 1700, { source: 'fr', google: true })
+  await translateText(text, echo, [], 'zh-CN', 1700, { source: 'fr', webMT: true })
   await translateText(text, echo, [], 'zh-CN', 1700)
   assert.deepEqual(sent, ['Boycott ⟦0⟧.', text, text, text])
 })
@@ -135,4 +135,100 @@ test('automatic protection does not need saved terms and only supplies aliases t
   s.enhance = false
   assert.equal(await run('Perplexity IPO before OpenAI. lol'), '普通译文')
   assert.equal(sent.at(-1), 'Perplexity IPO before OpenAI. lol')
+})
+
+test('New product combinations and technical roles survive markup and do not require a glossary', () => {
+  for (const text of [
+    'Gemini Agent just sent a reminder.',
+    'I tried gemini agent yesterday.',
+    'I asked Gemini Agent to review this. Gemini read it.',
+    'Gemini ⟦0⟧Agent⟦1⟧ can help.',
+    '⟦0⟧Gemini⟦1⟧ Agent runs here.',
+    'Our NorthwindAI Agent uses the Orion42 SDK.',
+    'The AI agent and the LLM Agent can share an API.',
+    'Install OpenAI Agents SDK with MCP.',
+    'Try Gemini Developer API in your next project.',
+    'Run the script with Claude Code CLI.',
+    'Agent Mode',
+    'Use an autonomous agent to review the code.',
+  ]) {
+    const x = maskTerms(text, [], 'zh-CN', google)
+    assert.doesNotMatch(
+      x.masked,
+      /\b(?:Gemini|agents?|NorthwindAI|Orion42|API|SDK|CLI|MCP|OpenAI|Claude)\b/i,
+      text,
+    )
+    assert.equal(x.restore(x.masked), text)
+  }
+  const glossary = maskTerms(
+    'Use Gemini Agent today.',
+    [{ from: 'Gemini Agent', to: '项目代号' }],
+    'zh-CN',
+    google,
+  )
+  assert.equal(glossary.restore(glossary.masked), 'Use 项目代号 today.')
+})
+
+test('Ordinary professions, astronomy, adjectives and verbs keep their normal senses', () => {
+  for (const text of [
+    'The zodiac sign Gemini appears on this chart.',
+    'I am a Gemini.',
+    'A real estate agent helped me buy this house.',
+    'Travel Agent of the Year',
+    'The AI can prompt you to check with a travel agent.',
+    'Contact Agent Smith about the new AI system.',
+    'The Secret Agent and a federal agent caught the spy.',
+    'An insurance agent got a prompt reply.',
+    'The cleaning agent removed the stain.',
+    'She has real insight into the problem.',
+  ]) {
+    const x = maskTerms(text, [], 'zh-CN', google)
+    assert.equal(x.masked, text, text)
+  }
+  const mixed = maskTerms(
+    'The AI agent helped an insurance agent. Gemini is a zodiac sign.',
+    [],
+    'zh-CN',
+    google,
+  )
+  assert.match(mixed.masked, /^The ⟦\d+⟧ helped an insurance agent\. Gemini is a zodiac sign\.$/)
+  const name = maskTerms('A new agent is ready.', [], 'zh-CN', { ...google, senses: ['ai'] })
+  assert.doesNotMatch(name.masked, /agent/)
+  const human = maskTerms('A booking agent is ready.', [], 'zh-CN', { ...google, senses: ['ai'] })
+  assert.match(human.masked, /booking agent/)
+})
+
+test('Delivery of information uses topical evidence for both web engines', async () => {
+  for (const [text, choice] of [
+    ['The research team sends us monthly insights.', '分析结果'],
+    ['The author shared valuable insights about the novel.', '见解'],
+    ['The dashboard returns personalized recommendations.', '建议'],
+    ['The lab shared its research findings.', 'research findings'],
+    ['Now it gives me insights every week.', '见解'],
+  ]) {
+    const x = maskTerms(text, [], 'zh-CN', google)
+    assert.ok(x.restore(x.masked).includes(choice), text)
+  }
+  const y = maskTerms('Now it gives me insights every week.', [], 'zh-TW', {
+    ...google,
+    senses: ['analysis'],
+  })
+  assert.equal(y.restore(y.masked), 'Now it gives me 分析結果 every week.')
+  for (const provider of ['google', 'bing'] as const) {
+    const s = normalizeSettings({ provider })
+    const calls: string[] = []
+    const queue = new TranslatorQueue(async (job) => {
+      assert.equal(job.provider, provider)
+      calls.push(job.text)
+      return 'OTX0Q 每周都会发来 OTX1Q。'
+    })
+    const result = await queue.translate(
+      { ...s, text: 'Gemini Agent sends me insights every week.' },
+      'en',
+      s,
+      new AbortController().signal,
+    )
+    assert.deepEqual(calls, ['OTX0Q sends me OTX1Q every week.'])
+    assert.equal(result, 'Gemini Agent 每周都会发来分析结果。')
+  }
 })

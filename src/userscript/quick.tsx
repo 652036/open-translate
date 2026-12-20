@@ -140,7 +140,9 @@ export function Quick({
         )}
         {!config.approved && !disabled && (
           <p class="ot-note">
-            {t('点击翻译即同意发送待译文字至 ', 'Translating sends text to ')}
+            {s.pageCaptions
+              ? t('点击翻译会发送正文和视频字幕至 ', 'Translating sends text and video captions to ')
+              : t('点击翻译即同意发送待译文字至 ', 'Translating sends text to ')}
             {engine(s.provider).name}
           </p>
         )}

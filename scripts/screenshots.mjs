@@ -1,12 +1,18 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { setup, eventually, translation } from '../tests/e2e/harness.mjs'
 import assert from 'node:assert/strict'
-import { launch, captureTwitter, captureUserscript } from '../tests/userscript-harness.mjs'
+import {
+  launch,
+  captureMicrosoft,
+  captureTwitter,
+  captureUserscript,
+} from '../tests/userscript-harness.mjs'
 
 const browser = await launch()
 try {
   await captureUserscript(browser, 'docs/screenshots')
   await captureTwitter(browser, 'docs/screenshots')
+  await captureMicrosoft(browser, 'docs/screenshots')
 } finally {
   await browser.close()
 }

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { unpack } from 'efrt'
 import { format } from 'prettier'
 
@@ -18,15 +19,17 @@ const sources = [
 ]
 const dir = 'third_party/brands/'
 const file = dir + 'catalog.json'
+const fields = dir + 'technical.json'
 const notices = dir + 'NOTICES.txt'
 const lock = dir + 'sources.json'
 const digest = (value) => createHash('sha256').update(value).digest('hex')
 const json = (obj) => format(JSON.stringify(obj), { parser: 'json', printWidth: 105 })
 const refresh = process.argv.includes('--refresh')
 const reproduce = process.argv.includes('--reproduce')
-const saved = refresh ? null : JSON.parse(await readFile(lock, 'utf8'))
+const saved =
+  refresh && !process.argv.includes('--pinned') ? null : JSON.parse(await readFile(lock, 'utf8'))
 
-function verify(data) {
+function verify(data, technical) {
   const seen = new Set()
   for (const list of [data.distinctive, data.ambiguous, data.fragments]) {
     for (const label of list) {
@@ -40,6 +43,10 @@ function verify(data) {
     assert.ok(seen.has(name), name)
   assert.ok(seen.size > 3300 && seen.size <= 12000)
   assert.ok(data.ambiguous.length > 400)
+  assert.ok(technical.products.length > 240 && technical.products.every((id) => seen.has(id)))
+  assert.ok(
+    technical.acronyms.length > 100 && technical.acronyms.every((id) => /^[A-Z][A-Z0-9]{2,7}$/.test(id)),
+  )
   assert.ok(JSON.stringify(data).length < 320000)
   console.log(
     seen.size,
@@ -173,7 +180,32 @@ async function collect(tmp) {
   data.distinctive.sort()
   data.ambiguous.sort()
   data.fragments.sort()
-  verify(data)
+  // Keep the source category separate from the flat list. Titles from a
+  // specialised catalogue are useful evidence for previously unseen compounds.
+  const software = gunzipSync(
+    execFileSync('tar', ['-xOf', tools.archive, 'package/dict/softwareTerms.txt.gz']),
+    { maxOutputLength: 4_000_000 },
+  ).toString('utf8')
+  const acronyms = [
+    software,
+    text(tools.archive, 'package/dict/computing-acronyms.txt'),
+    text(tools.archive, 'package/dict/software-tools.txt'),
+  ]
+    .join('\n')
+    .split(/\r?\n/)
+    .filter((word) => /^[A-Z][A-Z0-9]{2,7}$/.test(word) && !english.has(word.toLowerCase()))
+  const technical = {
+    products: [
+      ...new Set(
+        models
+          .map((name) => name.trim().replace(/\s+/g, ' ').toLowerCase())
+          .filter((name) => names.has(name)),
+      ),
+    ].sort(),
+    acronyms: [...new Set(acronyms)].sort(),
+  }
+  verify(data, technical)
+  const categories = await json(technical)
   const contents = await json(data)
   const notice =
     'Brand and product name index. No logos included. English word data used for ambiguity flags only.\n\n' +
@@ -189,10 +221,12 @@ async function collect(tmp) {
       toolCandidates: toolWords.length,
     },
     dataSha256: digest(contents),
+    technicalSha256: digest(categories),
     noticesSha256: digest(notice),
   })
   for (const [path, value] of [
     [file, contents],
+    [fields, categories],
     [notices, notice],
     [lock, provenance],
   ]) {
@@ -211,7 +245,9 @@ if (refresh || reproduce) {
 } else {
   assert.deepEqual(Object.keys(saved.sources), sources)
   const data = await readFile(file)
+  const technical = await readFile(fields)
+  assert.equal(digest(technical), saved.technicalSha256)
   assert.equal(digest(data), saved.dataSha256)
   assert.equal(digest(await readFile(notices)), saved.noticesSha256)
-  verify(JSON.parse(data))
+  verify(JSON.parse(data), JSON.parse(technical))
 }

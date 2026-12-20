@@ -1,4 +1,5 @@
 import { type Rule, type Settings } from '../shared/settings'
+import { webProvider } from '../shared/catalog'
 import { codeOf } from '../shared/errors'
 import { cancel, newGroup, translate } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
@@ -173,7 +174,7 @@ export class Reader {
   }
   private paragraphContext(item: Segment) {
     const local =
-      this.s.provider === 'google' &&
+      webProvider(this.s.provider) &&
       this.s.enhance &&
       needsSense(item.text, this.s.source, this.s.target)
     if (!this.running) return
@@ -265,7 +266,7 @@ export class Reader {
       const translated = await translate(this.s, item.text, task.group ?? this.group, {
         hint: item.hint,
         ...this.paragraphContext(item),
-        webLabel: this.s.enhance && this.s.provider === 'google' && isWebLabel(item),
+        webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item),
       })
       if (
         task.removed ||

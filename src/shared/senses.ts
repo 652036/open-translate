@@ -4,7 +4,11 @@ import type { Tokenizer } from './quality'
 // Only fixed topic IDs can leave the content script. Context is evidence,
 // never an instruction, a translation or an extra paragraph for Google.
 const clues = {
-  ai: /\b(?:LLMs?|AI|language models?|GPT(?:-?\d+)?|Gemini|ChatGPT|Claude|DeepSeek|neural networks?|inference|fine[- ]tun(?:e|ing)|model weights|tokeni[sz]ers?|transformer models?|system prompts?|Neon High)\b/i,
+  analysis:
+    /\b(?:analy[sz](?:e[ds]?|ing|is|t)|analytics|dashboards?|data(?:sets?)?|metrics?|statistics|reports?|surveys?|benchmarks?|research(?:es|ed|ing)?|trends?|predictions?|forecasts?|recommendations?|performance|monitoring|tracking)\b/i,
+  opinion:
+    /\b(?:author|writer|reader|memoir|essay|poem|philosoph\w*|perspective|reflection|wisdom|personal experience|lived experience)\b/i,
+  ai: /\b(?:LLMs?|AI|language models?|GPT(?:-?\d+)?|Gemini|ChatGPT|Claude|DeepSeek|neural networks?|inference|fine[- ]tun(?:e|ing)|model weights|tokeni[sz]ers?|transformer models?|system prompts?|AI assistants?|coding agents?|agentic|MCP|machine learning|Neon High)\b/i,
   design:
     /\b(?:aesthetics?|typography|art direction|designers?|visual design|artwork|music|literature|interior design|colour palette|color palette|architecture|curators?)\b/i,
   food: /\b(?:flavou?rs?|delicious|dishes|dish|dessert|kitchen|cook(?:ing|ed)?|salty|sweet|sour|bitter|ingredients?|soup|recipe|sauce|pizza|coffee|wine|cheese|meal|food|tomatoes|onions?|ginger|watermelon|apples|oranges?|peaches|grapes?|berries|bananas?|cakes?|cider|pies?|juice|tasty|restaurant|fruit|eat(?:ing)?|ate|baked|ripe|crisp)\b/i,
@@ -53,6 +57,14 @@ const clues = {
 type Topic = keyof typeof clues
 type Meaning = Partial<Record<Topic | 'verb', string>>
 const senses: Record<string, Meaning> = {
+  insights: { ai: '分析结果|分析結果', analysis: '分析结果|分析結果', opinion: '见解|見解' },
+  findings: { analysis: '研究结果|研究結果' },
+  recommendations: { analysis: '建议|建議' },
+  updates: { analysis: '最新进展|最新進展' },
+  agent: { ai: 'Agent' },
+  agents: { ai: 'Agents' },
+  prompt: { ai: 'Prompt' },
+  prompts: { ai: 'Prompts' },
   bank: { verb: '指望', finance: '银行|銀行', river: '河岸' },
   port: { verb: '移植', network: '端口|連接埠', shipping: '港口' },
   branch: { git: '分支', tree: '树枝|樹枝', finance: '分行' },
@@ -241,6 +253,24 @@ export function resolveSenses(
     const suffix = input.slice(index + word.length, index + word.length + 30)
     if (/[\w@#/.+-]$/.test(prefix) || /^(?:[-_/.]\w|\.\d)/.test(suffix)) return word
     const isolated = whole === key
+    // Product terms are kept in their source spelling by protectTechnical.
+    // Here they only participate in local topic extraction, including captions.
+    if (/^(?:agents?|prompts?)$/.test(key)) return word
+    // The object of a transfer verb is information being communicated.
+    // Do not treat countable reports or findings as an ability or a verb.
+    if (/^(?:insights|findings|recommendations|updates)$/.test(key)) {
+      const delivery =
+        /\b(?:giv(?:e[ns]?|ing)|gave|sends?|sent|sending|offers?|offered|share[ds]?|sharing|deliver(?:s|ed|ing)?|provide[ds]?|providing|receiv(?:e[ds]?|ing)|gets?|got|getting|bring(?:s|ing)?|brought|generat(?:e[ds]?|ing)|return(?:s|ed|ing)?)\s+(?:(?:me|us|you|them|her|him|users?|readers?|with|some|new|useful|valuable|daily|weekly|monthly|personalized|actionable|relevant|key|its|their)\s+){0,4}$/i.test(
+          input.slice(Math.max(0, index - 78), index),
+        )
+      if (!isolated && !delivery) return word
+      const choice =
+        decision(word, input, index, hints, aliases) ??
+        (delivery && key === 'insights' ? '见解|見解' : undefined)
+      if (!choice) return word
+      const [cn, tw] = choice.split('|')
+      return token(target === 'zh-TW' ? (tw ?? cn) : cn)
+    }
     if (!isolated) {
       if (key === 'taste') {
         if (

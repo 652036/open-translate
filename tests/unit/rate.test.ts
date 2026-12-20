@@ -12,7 +12,7 @@ const job: Job = {
   text: 'Read this sentence.',
   tone: 'natural',
 }
-const settings = { ...defaults(), cache: false, enhance: false }
+const settings = { ...defaults(), cache: false, enhance: false, minuteLimits: { google: 100 } }
 const signal = () => new AbortController().signal
 function clock(t: TestContext) {
   // Start very near a calendar minute boundary.
@@ -23,7 +23,8 @@ function clock(t: TestContext) {
   }
 }
 function history(size: number) {
-  let times = Array<number>(size).fill(Date.now())
+  // Prior minute history, outside both short burst windows.
+  let times = Array<number>(size).fill(Date.now() - 2000)
   return {
     read: () => times,
     write: (next: number[]) => {
@@ -32,7 +33,7 @@ function history(size: number) {
   }
 }
 
-test('Google starts at most 100 requests in every rolling minute and resumes without a total cap', async (t) => {
+test('With an explicit minute limit Google starts at most 100 requests in every rolling minute and resumes without a total cap', async (t) => {
   const tick = clock(t)
   const times: number[] = []
   const queue = new TranslatorQueue(async () => {
@@ -45,22 +46,23 @@ test('Google starts at most 100 requests in every rolling minute and resumes wit
   await tick(20_000)
   const rest = Promise.all(Array.from({ length: 300 }, (_, i) => run(i + 1)))
   await setImmediate()
+  assert.equal(times.length, 21)
+  for (let i = 0; i < 4; i++) await tick(1050)
   assert.equal(times.length, 100)
-  await tick(39_999)
+  await tick(35_799)
   assert.equal(times.length, 100)
   await tick(1)
   assert.equal(times.length, 101)
   await tick(19_999)
   assert.equal(times.length, 101)
   await tick(1)
+  assert.equal(times.length, 121)
+  for (let i = 0; i < 4; i++) await tick(1050)
   assert.equal(times.length, 200)
-  await tick(40_000)
-  assert.equal(times.length, 201)
-  await tick(20_000)
-  assert.equal(times.length, 300)
-  await tick(40_000)
+  for (let i = 0; i < 150 && times.length < 301; i++) await tick(1050)
   await rest
   assert.equal(times.length, 301)
+  for (let i = 20; i < times.length; i++) assert.ok(times[i] - times[i - 20] >= 1050)
   for (let i = 100; i < times.length; i++) assert.ok(times[i] - times[i - 100] >= 60_000)
 })
 
@@ -108,7 +110,7 @@ test('Cancellation frees both queue positions and shared callers without spendin
   cancel.abort()
   await Promise.all(cancelled)
   await setImmediate()
-  await tick(59_999)
+  await tick(57_999)
   assert.deepEqual(sent, [])
   await tick(1)
   assert.equal(await keep, '译文')
@@ -128,7 +130,7 @@ test('Chunks and repair attempts each await an actual request slot', async (t) =
     const result = queue.translate({ ...job, text }, undefined, settings, signal())
     await setImmediate()
     assert.equal(calls.length, 1)
-    await tick(59_999)
+    await tick(57_999)
     assert.equal(calls.length, 1)
     await tick(1)
     await result
@@ -149,14 +151,15 @@ test('A temporary server retry waits for its own slot. An upstream 429 is still 
   const pending = assert.rejects(run(), /429/)
   await setImmediate()
   await tick(600)
-  await tick(59_399)
+  await tick(57_399)
   assert.equal(calls, 1)
   await tick(1)
   await pending
   assert.equal(calls, 2)
   await tick(9999)
   await assert.rejects(run(), /429/)
-  assert.equal(store.read().length, 1)
+  // Both attempts started within 60 seconds. Rejecting during cooldown spends no slot.
+  assert.equal(store.read().length, 2)
   await tick(1)
   assert.equal(await run(), '译文')
   assert.equal(calls, 3)
@@ -176,7 +179,7 @@ test('A fresh worker restores the last minute and ignores malformed, future and 
   assert.equal(store.read().length, 100)
   const next = run()
   await setImmediate()
-  await tick(59_999)
+  await tick(57_999)
   assert.equal(times.length, 1)
   await tick(1)
   await next
@@ -204,4 +207,100 @@ test('Google admits three simultaneous network operations, without serializing r
   resolve()
   await batch
   assert.equal(calls, 6)
+})
+
+test('Default keyless services have distinct burst windows and no shared or 100/minute ceiling', async (t) => {
+  const tick = clock(t)
+  const starts: { google: number[]; bing: number[] } = { google: [], bing: [] }
+  const s = { ...settings, minuteLimits: {} }
+  const q = new TranslatorQueue(async ({ provider, text }) => {
+    starts[provider as 'google' | 'bing'].push(Date.now())
+    return text
+  })
+  const run = (provider: 'google' | 'bing', i: number) =>
+    q.translate({ ...job, provider, text: 'Item ' + i }, 'en', s, signal())
+  for (const id of ['google', 'bing'] as const) {
+    for (let i = 0; i < 20; i++) await run(id, i)
+    assert.equal(starts[id].length, 20)
+  }
+  const google = run('google', 20),
+    ms = run('bing', 20)
+  await setImmediate()
+  await tick(1049)
+  assert.equal(starts.google.length, 20)
+  await tick(1)
+  await google
+  assert.equal(starts.bing.length, 20)
+  await tick(200)
+  await ms
+  for (let i = 0; i < 5; i++) {
+    await tick(1250)
+    for (const provider of ['google', 'bing'] as const)
+      for (let j = 0; j < 20; j++) await run(provider, 21 + i * 20 + j)
+  }
+  for (const id of ['google', 'bing'] as const) {
+    assert.equal(starts[id].length, 121)
+    assert.ok(starts[id].at(-1)! - starts[id][0] < 60000)
+    for (let i = 20; i < starts[id].length; i++)
+      assert.ok(starts[id][i] - starts[id][i - 20] >= (id === 'google' ? 1050 : 1250))
+  }
+})
+
+test('Changing a minute cap rechecks blocked jobs without resetting history or starting other providers', async (t) => {
+  const tick = clock(t)
+  const sent: string[] = []
+  const q = new TranslatorQueue(async ({ text }) => {
+    sent.push(text)
+    return text
+  })
+  const call = (text: string, limit: number, provider: 'google' | 'bing' = 'google') =>
+    q.translate(
+      { ...job, text, provider },
+      'en',
+      { ...settings, minuteLimits: { [provider]: limit } },
+      signal(),
+    )
+  await call('Alpha', 1)
+  await tick(1000)
+  const pending = call('Beta', 1)
+  await tick(600)
+  assert.deepEqual(sent, ['Alpha'])
+  await call('Other', 1, 'bing')
+  q.setLimits({ google: 3, bing: 1 })
+  await pending
+  await tick(200)
+  await call('Gamma', 3)
+  const last = call('Delta', 1)
+  await setImmediate()
+  await tick(59999)
+  assert.deepEqual(sent, ['Alpha', 'Other', 'Beta', 'Gamma'])
+  await tick(1)
+  await last
+  assert.equal(sent.at(-1), 'Delta')
+  const later = call('Epsilon', 1)
+  await setImmediate()
+  q.setLimits({})
+  await later
+  assert.equal(sent.at(-1), 'Epsilon')
+})
+
+test('Realtime captions can pass waiting paragraphs without increasing concurrency', async () => {
+  const sent: string[] = []
+  let release!: () => void
+  const hold = new Promise<void>((yes) => {
+    release = yes
+  })
+  const q = new TranslatorQueue(async ({ text }) => {
+    sent.push(text)
+    await hold
+    return text
+  })
+  const run = (text: string, realtime = false) =>
+    q.translate({ ...job, text, realtime }, 'en', settings, signal())
+  const results = [run('a'), run('b'), run('c'), run('four'), run('five'), run('caption', true)]
+  await setImmediate()
+  assert.deepEqual(sent, ['a', 'b', 'c'])
+  release()
+  await Promise.all(results)
+  assert.deepEqual(sent, ['a', 'b', 'c', 'caption', 'four', 'five'])
 })

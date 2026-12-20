@@ -1,4 +1,5 @@
 import catalog from '../../third_party/brands/catalog.json'
+import technical from '../../third_party/brands/technical.json'
 import type { Tokenizer } from './quality'
 
 // The index is built lazily once per translation context. Match complete names
@@ -26,11 +27,134 @@ const organizationBefore =
 const organizationAfter =
   /^\s+(?:IPOs?|go(?:es|ing)? public|went public|stocks?|shares?|investors?|shareholders?|market cap|valuation|revenue|earnings|founders?|co-?founders?|CEO|CTO|CFO|employees?|engineers?|spokesperson|announc(?:es|ed|ing)|launch(?:es|ed|ing)|unveil(?:s|ed|ing)|rais(?:es|ed|ing) \$|acquir(?:es|ed|ing)|releas(?:es|ed|ing)|report(?:s|ed) earnings|fil(?:es|ed) for|is hiring|hires?|joins?|sues|Inc|Corp|LLC|Ltd)\b/i
 const productAfter =
-  /^\s+(?:Pro|AI|Enterprise|API|CLI|SDK|IDE|LLM|chatbot|assistant|apps?|browsers?|extensions?|plugins?|subscriptions?|pricing|accounts?|servers?|dashboard|models?|search engine|website|updates?|v?\d+\.\d+)\b/i
+  /^\s+(?:Pro|AI|Enterprise|API|CLI|SDK|IDE|LLM|chatbot|assistant|platform|apps?|browsers?|extensions?|plugins?|subscriptions?|pricing|accounts?|servers?|dashboard|models?|search engine|website|updates?|v?\d+\.\d+)\b/i
 const productBefore =
   /\b(?:using|use[sd]?|tr(?:y|ied)|install(?:ed|ing)?|download(?:ed|ing)?|subscrib(?:e|ed) to|switch(?:ed|ing)? to|powered by|built (?:with|on)|integrat(?:e|es|ed) with|sign(?:ed)? (?:in|up) (?:to|with))\s+$/i
 const aiProviders = /^(?:anthropic|perplexity|claude|gemini|mistral|grok|copilot|cursor|sora|codex)$/
 const familiarCompany = /^(?:google|facebook|twitter|amazon|nvidia|tesla|meta|youtube|apple)$/
+const products = new Set(technical.products)
+const acronyms = new Set(technical.acronyms)
+const technology =
+  /\b(?:AI|GenAI|LLMs?|GPT|MCP|RAG|APIs?|(?:S|A)DKs?|CLI|IDE|GPU|CPU|NLP|VLMs?|OCR|SaaS|DevOps|chatbots?|neural networks?|language models?|fine-tuning|inference|tool calls?|system prompts?|coding agents?|machine learning|software development|open[- ]source|command[- ]line|source code|code generation|runtime|npm|pip install|typescript|Node\.js|sandbox|debugging|workflow automation|runtime environments?|code samples?|software libraries|package managers?|function calls?|server[- ]side|client[- ]side|orchestration|code execution|toolsets?|deployments?)\b/i
+const initialism = /^(?:LLM|GPT|MCP|RAG|API|SDK|ADK|CLI|IDE|GPU|CPU|NLP|VLM|OCR|A2A)s?$/
+const technicalRole =
+  /\b(?:build(?:ing)?|creat(?:e[ds]?|ing)|define|evaluate|deploy(?:ing)?|develop|debug|orchestrate|configure|run|train|coding|autonomous|agentic|multi|remote|voice|code|workflow)[ -](?:(?:new|your|a|an|the|custom|first|own|local|text|realtime|voice|sandbox|software|AI) ){0,3}agents?\b|\bagents?-to-agent\b/i
+const technicalRoleTitle =
+  /^\s+(?:SDK|ADK|CLI|MCP|Tools?|Mode|Protocol|Platform|Development|Runtime|Engine|Framework|Orchestration|Logic|Config(?:uration)?|Builder|Skills|Toolkit)\b/i
+const languageUse =
+  /\b(?:framework|packages?|scripts?|interpreters?|runtimes?|libraries|library|modules?|functions?|programming|code|developers?|applications?|dependencies|versions?|examples?|tools?|pip|[23]\.\d+)\b/i
+const ordinaryAgent =
+  /\b(?:travel|insurance|estate|literary|special|federal|FBI|CIA|secret|talent|sports|free|sales|border|customs|patrol|rental|ticket|booking|shipping|chemical|cleaning|binding|causative|infectious|nerve|oxidizing|biological|law enforcement|undercover|recruitment|intelligence|field|covert|foreign|user)[ -]$/i
+const nonProduct =
+  /\b(?:zodiac|horoscopes?|astrolog\w*|constellations?|star sign|sun sign|moon sign|rising sign|air sign|planetary|born under|Mercury in|Taurus|Sagittarius|Capricorn)\b/i
+const productAction =
+  /\b(?:ask(?:s|ed|ing)?|gave|giv(?:e[sn]?|ing)|tell|told|call(?:s|ed|ing)?|prompt(?:ed|ing)?|quer(?:y|ied)|test(?:ed|ing)?|compare[ds]?|using|use[sd]?|try|tried|install(?:ed)?|switch(?:ed)? to|build with|integrat(?:e|ed|ing) with)\s*$/i
+const productPredicate =
+  /^\s+(?:(?:just|now|also|already|proactively|automatically|can|will|has)\s+){0,3}(?:answer|respond|repl(?:y|ie)|generat|summari[sz]|remind|send|sent|notif|support|integrat|writ|creat|suggest|recommend|reason|help|search|analy[sz]|translat)\w*\b/i
+
+function neighborhood(text: string, start: number, end: number) {
+  const left = text
+    .slice(Math.max(0, start - 130), start)
+    .split(/[.!?;\n]/)
+    .at(-1)!
+  const right = text.slice(end, end + 130).split(/[.!?;\n]/, 1)[0]
+  return (left + ' ' + right).replace(/⟦\d+⟧/gu, ' ')
+}
+export function technicalContext(text: string) {
+  if (technology.test(text) || technicalRole.test(text)) return true
+  const plain = text.replace(/⟦\d+⟧/gu, '')
+  for (const [, head] of plain.matchAll(/\b([A-Za-z]\w{1,40})\s+(?:AI |coding )?agents?\b/gi))
+    if (products.has(head.toLowerCase())) return true
+  return false
+}
+
+// Recognise new combinations by their components. A compound establishes
+// evidence for repeated mentions only inside this translation segment.
+// Inline markers separate runs and must never be swallowed as part of a name.
+export function protectTechnical(text: string, token: Tokenizer, priorAI = false) {
+  const names = new Set<string>()
+  const compound =
+    /(?<![\w@#])([a-z][\w-]{1,56})((?:⟦\d+⟧)*[ \t-]+(?:⟦\d+⟧)*)(agents?(?:[ \t]+(?:SDK|CLI|kit|mode|builder|studio|framework|toolkit))?|assistant|copilot|studio|developer (?:tools|API|SDK|CLI)|API|SDK|CLI|IDE|MCP|devtools|workbench|workspace|plugin|extension|cloud|enterprise|pro|mode|skills|toolkit)(?!\w)/gi
+  const technicalText = text.replace(
+    compound,
+    (whole: string, base: string, gap: string, suffix: string, offset: number) => {
+      const id = base.toLowerCase()
+      const role = /^agents?\b/i.test(suffix)
+      if (
+        role &&
+        (ordinaryAgent.test(base + ' ') ||
+          nonProduct.test(neighborhood(text, offset, offset + whole.length)))
+      )
+        return whole
+      const titled = /^[A-Z]/.test(base)
+      const identifier = /[a-z][A-Z]|[a-zA-Z]\d/.test(base)
+      const known =
+        products.has(id) || candidates(base)?.some((entry) => entry.id === id && !entry.fragment)
+      const shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base)
+      const strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix)
+      const repeated =
+        titled &&
+        strongTail &&
+        !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
+          base,
+        ) &&
+        (text.lastIndexOf(base) !== offset || text.indexOf(base) !== offset)
+      if (!(
+        identifier ||
+        (known && (titled || aiProviders.test(id))) ||
+        (shorthand && (role || strongTail || /^(?:mode|skills|toolkit)$/i.test(suffix))) ||
+        repeated
+      ))
+        return whole
+      if ((known || repeated) && !shorthand) names.add(id)
+      if (gap.includes('⟦')) return token(base) + gap + token(suffix)
+      return token(whole)
+    },
+  )
+  // Look for terminology in the original clause, before product masking
+  // removes the very words that disambiguate an adjacent technical noun.
+  const technicalTopic = priorAI || names.size > 0
+  return technicalText.replace(/(?<![\w@#])[a-z]\w{1,56}\b/gi, (word: string, offset: number) => {
+    const id = word.toLowerCase()
+    if (
+      names.has(id) &&
+      /[A-Z]/.test(word) &&
+      !nonProduct.test(neighborhood(technicalText, offset, offset + word.length))
+    )
+      return token(word)
+    if (initialism.test(word) || acronyms.has(word)) return token(word)
+    if (word === 'Python') {
+      const context = neighborhood(technicalText, offset, offset + word.length)
+      if (
+        (technicalTopic || languageUse.test(context)) &&
+        !/\b(?:snakes?|reptiles?|venom|prey|scales|coiled|constrictors?)\b/i.test(context)
+      )
+        return token(word)
+    }
+    if (!/^(?:agents?|prompts?|plugins?|chatbots?)$/i.test(word)) return word
+    const left = technicalText.slice(Math.max(0, offset - 38), offset).replace(/⟦\d+⟧/gu, '')
+    const right = technicalText
+      .slice(offset + word.length, offset + word.length + 36)
+      .replace(/⟦\d+⟧/gu, '')
+    if (
+      /^agents?$/i.test(word) &&
+      (ordinaryAgent.test(left) ||
+        /^\s+of (?:the |a )?(?:government|law|state|crown|change|infection)\b/i.test(right) ||
+        (/^\s+[A-Z][a-z]+\b/.test(right) && word === 'Agent' && !technicalRoleTitle.test(right)))
+    )
+      return word
+    if (
+      /^prompts?$/i.test(word) &&
+      (/^\s+(?:reply|response|action|payment|attention|arrival|delivery|service|assistance|me|you|him|her|them|us|a|an|the)\b/i.test(
+        right,
+      ) ||
+        /\b(?:to|will|may|might|can|could|should)\s+$/i.test(left))
+    )
+      return word
+    const standalone = /^[A-Z]/.test(word) && technicalText.replace(/^\s*#{1,6}\s+/, '').trim() === word
+    return standalone || technicalTopic || technicalRoleTitle.test(right) ? token(word) : word
+  })
+}
 
 // These are established terms in cosmology and language modelling. Neither
 // initial capitals nor the mere presence of "AI" make them brand mentions.
@@ -54,9 +178,17 @@ export function technicalMeanings(input: string, token: Tokenizer, traditional: 
     })
 }
 
-function likelyName(entry: Entry, written: string, before: string, after: string, inList: boolean) {
+function likelyName(
+  entry: Entry,
+  written: string,
+  before: string,
+  after: string,
+  inList: boolean,
+  technicalTopic: boolean,
+) {
   const { id, name, ambiguous, fragment } = entry
   const capitalized = /[A-Z]/.test(written)
+  if (products.has(id) && nonProduct.test(before + ' ' + after.split(/[.!?;\n]/, 1)[0])) return false
   // Direct lexical evidence wins over capitalization, even in all-caps captions.
   if (
     /^\s+(?:(?:is|was) (?:a |an |the )?(?:\w+ )?(?:name|planet|moon|star|city|country)|stock exchange)\b/i.test(
@@ -97,6 +229,28 @@ function likelyName(entry: Entry, written: string, before: string, after: string
   if (id === 'meta' && /^\s+(?:analysis|data|tags?|description|joke|commentary)\b/i.test(after))
     return false
   if (id === 'amazon' && /^\s+(?:rainforest|river|basin|jungle)\b/i.test(after)) return false
+  // Read the topic from the source, even when a following API name or
+  // acronym was masked earlier. Never let that override a literal sense.
+  if (
+    products.has(id) &&
+    capitalized &&
+    ((name.includes(' ') && written === name) ||
+      (technicalTopic && (aiProviders.test(id) || familiarCompany.test(id))))
+  )
+    return true
+  if (
+    products.has(id) &&
+    (capitalized || aiProviders.test(id)) &&
+    (productAction.test(before) ||
+      productPredicate.test(after) ||
+      (aiProviders.test(id) &&
+        /^\s+(?:platform|applications?|tools?|developer|interact|has access|to invoke)\b/i.test(
+          after,
+        )) ||
+      /^\s+(?:agents?|assistants?|API|SDK|CLI|IDE|models?|AI|chatbot)\b/i.test(after) ||
+      (!before.trim() && !after.trim() && aiProviders.test(id)))
+  )
+    return true
   // A fragment like "Data" or "Paris" can occur inside a company name
   // without being the company's name. Only strong evidence qualifies.
   if (fragment && !familiarCompany.test(id))
@@ -159,7 +313,7 @@ function likelyName(entry: Entry, written: string, before: string, after: string
   return name === written && /[a-z][A-Z]/.test(name)
 }
 
-export function protectBrands(text: string, token: Tokenizer) {
+export function protectBrands(text: string, token: Tokenizer, technicalTopic = false) {
   let result = '',
     cursor = 0
   for (const match of text.matchAll(/(?<![\w@#])\w+/g)) {
@@ -181,7 +335,7 @@ export function protectBrands(text: string, token: Tokenizer) {
         cursor > 0 &&
         start - cursor <= 12 &&
         /^(?:, ?|,? (?:and|or|vs\.?|&) )$/i.test(text.slice(cursor, start))
-      if (!likelyName(entry, written, before, after, inList)) continue
+      if (!likelyName(entry, written, before, after, inList, technicalTopic)) continue
       const name = /[A-Z]/.test(written) ? written : entry.name
       result += text.slice(cursor, start) + token(name)
       cursor = end

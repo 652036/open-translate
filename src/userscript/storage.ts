@@ -1,11 +1,5 @@
-import {
-  delay,
-  googleStartsKey,
-  googlePerMinute,
-  googleWindowMs,
-  recentGoogleStart,
-  type StartLog,
-} from '../background/rate'
+import { budget, delay, startsKey, minute, recentStart, type StartLog } from '../background/rate'
+import type { WebProvider } from '../shared/catalog'
 
 export function read<T>(key: string): T | undefined {
   try {
@@ -19,17 +13,17 @@ export function write(key: string, value: unknown) {
   GM_setValue(key, JSON.stringify(value))
 }
 
-const prefix = googleStartsKey + '.'
 const acknowledgementTimeout = 3000
 // A reply can be delayed after an approved request has already started. Other
 // tabs must keep its reservation until even the latest possible start expires.
-const pendingLifetime = acknowledgementTimeout + googleWindowMs
+const pendingLifetime = acknowledgementTimeout + minute
 type PageStarts = { key: string; starts: number[]; pending?: number }
 
 // GM values are cached by each userscript instance. For active tabs ask the
 // manager for its own snapshot, after publishing our reservation. The durable
 // per-document values also cover navigation and recently closed tabs.
-export function googleLog(): StartLog | undefined {
+export function requestLog(id: WebProvider): StartLog | undefined {
+  const prefix = startsKey(id) + '.'
   if (typeof GM_listValues !== 'function' || typeof GM_deleteValue !== 'function') return
   const live = typeof GM_getTabs === 'function' && typeof GM_saveTab === 'function'
   let key = ''
@@ -76,7 +70,7 @@ export function googleLog(): StartLog | undefined {
   }
   function scan() {
     const now = Date.now()
-    const expired = (time: number) => time <= now - googleWindowMs
+    const expired = (time: number) => time <= now - minute
     const logs = new Map<string, PageStarts>()
     try {
       for (const name of GM_listValues()) {
@@ -101,7 +95,7 @@ export function googleLog(): StartLog | undefined {
     const times: number[] = []
     let reserved = 0
     for (const [name, value] of logs) {
-      times.push(...value.starts.slice(0, googlePerMinute).filter((t) => recentGoogleStart(t, now)))
+      for (const t of value.starts) if (recentStart(t, now)) times.push(t)
       if (name !== key && value.pending !== undefined && now - value.pending < pendingLifetime)
         reserved++
     }
@@ -114,9 +108,9 @@ export function googleLog(): StartLog | undefined {
   }
   return {
     read: () => scan().times,
-    async reserve(signal, available) {
+    async reserve(signal, available, limit) {
       const now = Date.now()
-      starts = starts.filter((t) => recentGoogleStart(t, now))
+      starts = starts.filter((t) => recentStart(t, now))
       // Rotate a fully expired key before another tab can prune it.
       if (!starts.length) key = prefix + crypto.getRandomValues(new Uint32Array(3)).join('.')
       pending = now
@@ -134,14 +128,19 @@ export function googleLog(): StartLog | undefined {
           active = next
         } else {
           // Older managers only offer asynchronous propagation of GM values.
-          await delay(available <= 10 ? 160 : 35, signal)
+          await delay(available <= 2 ? 135 : 28, signal)
         }
         const { times, reserved } = scan()
-        if (times.length + reserved < googlePerMinute && Date.now() - now < acknowledgementTimeout)
-          return release
+        const slots = budget(
+          id,
+          times.sort((a, b) => b - a),
+          Date.now(),
+          limit,
+        ).available
+        if (slots > reserved && Date.now() - now < acknowledgementTimeout) return release
         release()
         // Back off with jitter if two pending reservations contested the last slot.
-        if (times.length < googlePerMinute) await delay(30 + Math.random() * 120, signal)
+        if (slots > 0) await delay(30 + Math.random() * 120, signal)
         return null
       } catch (err) {
         release()

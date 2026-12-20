@@ -1,6 +1,7 @@
 import { type Lang, type Source, langCodes } from './languages'
 import {
   type EngineId,
+  type WebProvider,
   type Profile,
   engineIds,
   engine,
@@ -34,6 +35,7 @@ export type Settings = {
   connectionId?: string
   provider: EngineId
   profiles: Partial<Record<EngineId, Profile>>
+  minuteLimits: Partial<Record<WebProvider, number>>
   source: Source
   target: Lang
   writing: Lang
@@ -51,6 +53,8 @@ export type Settings = {
   hoverKey: 'Alt' | 'Shift' | 'Control'
   tripleSpace: boolean
   subtitles: boolean
+  pageCaptions: boolean
+  captionPreload: boolean
   captionScale: number
   skipTarget: boolean
   enhance: boolean
@@ -63,6 +67,7 @@ export function defaults(locale = 'zh'): Settings {
   return {
     provider: 'google',
     profiles: {},
+    minuteLimits: {},
     source: 'auto',
     target: chinese ? 'zh-CN' : 'en',
     writing: chinese ? 'en' : 'zh-CN',
@@ -80,6 +85,8 @@ export function defaults(locale = 'zh'): Settings {
     hoverKey: 'Alt',
     tripleSpace: false,
     subtitles: false,
+    pageCaptions: true,
+    captionPreload: true,
     captionScale: 100,
     skipTarget: true,
     enhance: true,
@@ -151,12 +158,20 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
       : result.accent
   result.scale = clamp(value.scale, 70, 160)
   result.captionScale = clamp(value.captionScale, 70, 180)
+  if (record(value.minuteLimits)) {
+    for (const id of ['google', 'bing'] as const) {
+      const n = value.minuteLimits[id]
+      if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) result.minuteLimits[id] = n
+    }
+  }
   for (const key of [
     'floating',
     'selection',
     'hover',
     'tripleSpace',
     'subtitles',
+    'pageCaptions',
+    'captionPreload',
     'skipTarget',
     'enhance',
     'cache',
@@ -233,6 +248,9 @@ export function importPreferences(input: unknown, current: Settings): Settings {
   s.hoverKey = current.hoverKey
   s.tripleSpace = current.tripleSpace
   s.subtitles = current.subtitles
+  s.pageCaptions = current.pageCaptions
+  s.captionPreload = current.captionPreload
+  s.minuteLimits = current.minuteLimits
   return s
 }
 export function choose<T>(s: Pick<Settings, 'locale'>, zh: T, en: T): T {

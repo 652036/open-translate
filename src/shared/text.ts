@@ -107,7 +107,7 @@ const reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\
 const word = (c: string | undefined) => !!c && /[a-z0-9_]/i.test(c)
 export type TranslationOptions = {
   source: Source
-  google?: boolean
+  webMT?: boolean
   webLabels?: boolean
   senses?: string[]
 }
@@ -171,11 +171,11 @@ export function maskTerms(
   const lookup = (key: string) => values.get(key) ?? key
   const fixed = new Set(existing)
   if (options) {
-    if (options.google && chinese && (options.source === 'auto' || options.source === 'en'))
+    if (options.webMT && chinese && (options.source === 'auto' || options.source === 'en'))
       masked = technicalMeanings(masked, token, target === 'zh-TW')
-    if (options.google && needsSense(masked, options.source, target))
+    if (options.webMT && needsSense(masked, options.source, target))
       masked = resolveSenses(masked, token, target, options.senses, names)
-    masked = protectNames(masked, token, options.source, target, names)
+    masked = protectNames(masked, token, options.source, target, names, options.senses)
     // Collapse a fully masked link or a run of nested tags. Its position relative
     // to other formatting stays fixed; adjacent readable text remains translatable.
     masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
@@ -187,13 +187,13 @@ export function maskTerms(
   }
   const plain = (key: string) => stripMarkers(lookup(key))
   const english =
-    options?.google && target === 'zh-CN' && (options.source === 'auto' || options.source === 'en')
+    options?.webMT && target === 'zh-CN' && (options.source === 'auto' || options.source === 'en')
   if (english) masked = clarifyCredits(masked, lookup)
   const parts = english ? changeTitle(masked, plain) : { prefix: '', body: masked, suffix: '' }
-  // A word-shaped alias behaves like a noun in Google MT. Bracketed numbers
+  // A word-shaped alias behaves like a noun in web MT. Bracketed numbers
   // often end a clause. Keep ordinary markup markers intact for validation.
   const aliases = new Map<string, string>()
-  if (options?.google && chinese && !/OTX\s*\d+\s*Q/i.test(masked)) {
+  if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked)) {
     for (const [key] of masked.matchAll(marker)) {
       const value = plain(key)
       if (!value || !values.has(key) || aliases.has(key)) continue
@@ -288,7 +288,7 @@ async function translatePiece(
     if (!allowSplit || !core.includes('⟦')) throw new Error('markers')
     const runs = input.split(/(⟦\s*\d+\s*⟧)/gu)
     if (runs.length > 121) throw new Error('markers')
-    // On the free Google path, try the complete sentence with ordinary
+    // On web services, try the complete sentence with ordinary
     // bracketed markers before losing context to multiple short requests.
     if (sent.size && runs.filter(hasWords).length > 1) {
       return translatePiece(input, translate, { fixed, aliases: new Map() })
@@ -308,12 +308,12 @@ export async function translateText(
   target: Lang,
   limit: number,
   options?: TranslationOptions,
-  googleFrame?: SelectionFrame,
+  webFrame?: SelectionFrame,
 ) {
   const protection = maskTerms(text, glossary, target, options)
   const { masked, restore, parts } = protection
   if (
-    options?.google &&
+    options?.webMT &&
     (options.source === 'auto' || options.source === 'en') &&
     (target === 'zh-CN' || target === 'zh-TW') &&
     masked.includes('⟦')
@@ -326,12 +326,12 @@ export async function translateText(
     const local = label && translateLabel(label[2], options.source, target)
     if (label && local) return label[1] + local + label[3]
   }
-  // Google web translation has no context field. When the user has opted in,
+  // The web translation services have no context field. When the user has opted in,
   // ask for the highlighted phrase in its sentence. Only accept an unambiguous
   // pair of boundaries. If missing, retry just the selection through the
   // normal queue. Never show the entire reference sentence as the answer.
-  if (googleFrame && masked === text && !/[⟦⟧]/.test(text) && hasWords(text)) {
-    const input = [googleFrame.before, '⟦0⟧' + text + '⟦1⟧', googleFrame.after].filter(Boolean).join(' ')
+  if (webFrame && masked === text && !/[⟦⟧]/.test(text) && hasWords(text)) {
+    const input = [webFrame.before, '⟦0⟧' + text + '⟦1⟧', webFrame.after].filter(Boolean).join(' ')
     if (utf8.encode(input).length <= limit) {
       const output = await translate(input)
       const match = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output)

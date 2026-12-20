@@ -632,8 +632,13 @@ test('Page context in the manager stays out of other sections and excludes hidde
   assert.doesNotMatch(JSON.stringify(sent), /passcode/)
 })
 
+const googleHundred = {
+  'ot.preferences.v1': JSON.stringify({ settings: { minuteLimits: { google: 100 } } }),
+}
+
 test('Google minute limit survives reload. Restoring the page cancels queued requests', async (t) => {
   const { page, ball, requests, output, reload } = await fixture(t, {
+    values: googleHundred,
     html: '<html lang="en"><body><article><p>The first example.</p><p>A second paragraph.</p></article></body></html>',
   })
   const now = Date.now()
@@ -681,6 +686,7 @@ test('Google minute limit survives reload. Restoring the page cancels queued req
 
 test('Google queued subtitles discard expired cues and resume with the current line', async (t) => {
   const { page, ball, popup, requests } = await fixture(t, {
+    values: googleHundred,
     html: '<html lang=en><body><div class="ytp-caption-segment">Expired line</div></body></html>',
   })
   const now = Date.now()
@@ -705,8 +711,14 @@ test('Google queued subtitles discard expired cues and resume with the current l
 })
 
 test('Google tabs settle simultaneous claims on the last slot, even with delayed manager updates', async (t) => {
-  const first = await fixture(t, { html: '<article lang="en"><p>Read the first story.</p></article>' })
-  const second = await fixture(t, { html: '<article lang="en"><p>Read another story.</p></article>' })
+  const first = await fixture(t, {
+    values: googleHundred,
+    html: '<article lang="en"><p>Read the first story.</p></article>',
+  })
+  const second = await fixture(t, {
+    values: googleHundred,
+    html: '<article lang="en"><p>Read another story.</p></article>',
+  })
   const now = Date.now()
   for (const [sender, receiver] of [
     [first, second],
@@ -760,7 +772,10 @@ test('Google asks the manager for live counts when per-page GM values have not s
         '</p><p>Final paragraph ' +
         i +
         '</p></article>',
-      values: { 'ot.google.starts.v1.fixture': JSON.stringify({ starts: Array(97).fill(now - 59750) }) },
+      values: {
+        ...googleHundred,
+        'ot.google.starts.v1.fixture': JSON.stringify({ starts: Array(97).fill(now - 59750) }),
+      },
     })
     await fixtureTab.page.clock.setFixedTime(new Date(now))
     tabs.push(fixtureTab)
@@ -794,7 +809,10 @@ test('Closing an active tab retains its last Google request until it ages out', 
   const first = await fixture(t, {
     tabStore,
     html,
-    values: { 'ot.google.starts.v1.other': JSON.stringify({ starts: Array(99).fill(now - 59750) }) },
+    values: {
+      ...googleHundred,
+      'ot.google.starts.v1.other': JSON.stringify({ starts: Array(99).fill(now - 59750) }),
+    },
   })
   await first.page.clock.setFixedTime(new Date(now))
   await first.ball.click()
@@ -1852,4 +1870,376 @@ test('X profiles handle split dates, quotes and counts without treating headings
   await ball.click()
   assert.equal(await main.innerHTML(), original)
   assert.deepEqual(await requests(), [])
+})
+
+test('Microsoft Translator is separate from Azure, with persistent optional per-service minute limits', async (t) => {
+  const { page, ball, popup, command, screen, button, reload, requests, output } = await fixture(t, {
+    width: 390,
+    height: 780,
+    html: '<html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><article><p>We use Gemini Agent to review reports.</p></article></html>',
+  })
+  const settings = () =>
+    page.evaluate(() => JSON.parse(window.fixture.values['ot.preferences.v1']).settings)
+  const service = popup.getByLabel('翻译服务', { exact: true })
+  const field = popup.locator('#minute-limit')
+  const save = button('启用服务')
+  await command('翻译服务与设置')
+  await screen('services')
+  assert.equal(await field.inputValue(), '')
+  assert.match(await popup.locator('#minute-limit-note').textContent(), /1\.05 秒最多 20 次/)
+  await field.fill('13')
+  await save.click()
+  assert.deepEqual((await settings()).minuteLimits, { google: 13 })
+  await service.selectOption('microsoft')
+  assert.equal(await field.count(), 0)
+  assert.ok(await popup.locator('#api-key').count())
+  await service.selectOption('bing')
+  assert.match(await popup.locator('#minute-limit-note').textContent(), /1\.25 秒最多 20 次/)
+  assert.equal(await field.inputValue(), '')
+  assert.equal(await popup.locator('#api-key').count(), 0)
+  await checkFit({ page, popup })
+  for (const value of ['0', '-2', '1.5', '1e2', '9007199254740992']) {
+    await field.fill(value)
+    await save.click()
+    await popup.getByText(/每分钟请求上限请填正整数/).waitFor()
+    assert.equal((await settings()).provider, 'google')
+  }
+  await field.fill('17')
+  await save.click()
+  assert.deepEqual((await settings()).minuteLimits, { google: 13, bing: 17 })
+  assert.equal((await settings()).provider, 'bing')
+  assert.equal((await requests()).length, 0)
+  await reload()
+  await ball.click()
+  await output.filter({ hasText: 'Gemini Agent' }).waitFor()
+  const traffic = await requests()
+  assert.equal(traffic.length, 1)
+  const [request] = traffic
+  assert.equal(new URL(request.url).hostname, 'edge.microsoft.com')
+  assert.equal(request.method, 'POST')
+  assert.equal(request.target, 'zh-Hans')
+  assert.ok(request.anonymous)
+  assert.doesNotMatch(request.data, /Gemini|Agent/)
+  assert.deepEqual(JSON.parse(request.data), [request.text])
+  assert.doesNotMatch(JSON.stringify(request.headers), /authorization|subscription-key/i)
+  await command('翻译服务与设置')
+  await screen('services')
+  assert.equal(await field.inputValue(), '17')
+  await field.fill('')
+  await save.click()
+  assert.deepEqual((await settings()).minuteLimits, { google: 13 })
+  await service.selectOption('google')
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[data-open-translate=userscript]')
+        .shadowRoot.querySelector('#minute-limit')?.value === '13',
+  )
+  await field.fill('')
+  await save.click()
+  assert.deepEqual((await settings()).minuteLimits, {})
+})
+
+test('Centered subtitles follow the player on either dock side, rotation and fullscreen', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    width: 390,
+    height: 850,
+    touch: true,
+    html: `<!doctype html><html lang=en><meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>
+        body{margin:0;text-align:left}
+        #player{position:absolute;left:16px;right:16px;top:210px;height:220px}
+        video{display:block;width:100%;height:100%}
+        [data-testid=videoCaptions]{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:128px;line-height:26px;text-align:center}
+        @media (orientation:landscape){#player{left:14px;right:34%;top:0;height:100%}}
+        #player:fullscreen{inset:0;width:100%;height:100%}
+      </style>
+      <div id="player" data-testid="videoPlayer"><video muted playsinline></video>
+        <span data-testid="videoCaptions">A test of caption alignment.</span>
+      </div></html>`,
+  })
+  await page.evaluate(() => {
+    window.fixture.answer = () => '请在下一站下车换乘开往市中心方向的下一班列车。'
+  })
+  const source = page.locator('[data-testid=videoCaptions]')
+  const original = await source.evaluate((el) => el.outerHTML)
+  await ball.tap()
+  const host = page.locator('[data-open-translate=captions]')
+  const line = host.locator('div')
+  await line.filter({ hasText: '下一站' }).waitFor()
+  async function centered(multiple = false) {
+    await page.waitForFunction(() => {
+      const box = document.querySelector('[data-open-translate=captions]')?.getBoundingClientRect()
+      const video = document.querySelector('video').getBoundingClientRect()
+      return box && Math.abs(box.left + box.right - video.left - video.right) < 2
+    })
+    const video = await page.locator('video').boundingBox()
+    const expected = video.x + video.width / 2
+    const background = await line.boundingBox()
+    assert.ok(Math.abs(background.x + background.width / 2 - expected) < 1)
+    const originalBox = await source.boundingBox()
+    assert.ok(originalBox.height >= 52)
+    assert.ok(background.y + background.height + 5 <= originalBox.y)
+    const fragments = await line.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return Array.from(range.getClientRects(), (r) => ({ left: r.left, right: r.right }))
+    })
+    assert.ok(fragments.length >= (multiple ? 2 : 1))
+    for (const r of fragments) {
+      assert.ok(Math.abs((r.left + r.right) / 2 - expected) < 1, JSON.stringify({ r, expected }))
+      assert.ok(r.left >= video.x && r.right <= video.x + video.width)
+    }
+    assert.equal(await source.evaluate((el) => el.outerHTML), original)
+  }
+  await centered(true)
+  const point = await boxCenter(ball)
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.down()
+  await page.mouse.move(24, point.y, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForFunction(() => {
+    const root = document.querySelector('[data-open-translate=userscript]').shadowRoot
+    const dock = root.querySelector('.ot-ball').getBoundingClientRect()
+    const box = document.querySelector('[data-open-translate=captions]')?.getBoundingClientRect()
+    return dock.left < 2 && box?.left > dock.right && box.bottom > dock.top
+  })
+  await centered(true)
+  const area = await host.boundingBox()
+  assert.ok(area.x > (await ball.boundingBox()).width)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await centered()
+  await page.locator('#player').evaluate((el) => el.requestFullscreen())
+  await page.locator('#player [data-open-translate=captions]').waitFor()
+  await centered()
+  await page.evaluate(() => document.exitFullscreen())
+  await centered()
+  assert.equal((await requests()).length, 1)
+})
+
+test('A single mobile tap links X video captions, restores the page and respects manual off', async (t) => {
+  const { page, ball, popup, requests } = await fixture(t, {
+    url: twitterUrl,
+    width: 390,
+    height: 776,
+    touch: true,
+    values: xSettings({ mode: 'only', cache: false }),
+    html: '<html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><article><div data-testid="tweetText">Watch the film.</div><div data-testid="videoPlayer"></div></article><div data-testid="dmMessage"><div data-testid="videoPlayer"><video></video><span data-testid="videoCaption">Private text</span></div></div></html>',
+  })
+  await page.evaluate(() => {
+    window.audioStarts = 0
+    HTMLMediaElement.prototype.captureStream = () => {
+      window.audioStarts++
+      throw Error('unexpected capture')
+    }
+  })
+  await ball.tap()
+  await page.locator('article [data-testid=videoPlayer]').evaluate((el) => {
+    el.innerHTML =
+      '<video muted playsinline></video><span data-testid="videoCaptions">Only visible captions.</span>'
+    const v = el.querySelector('video')
+    Object.defineProperty(v, 'paused', { value: false })
+    v.dispatchEvent(new Event('playing'))
+  })
+  const overlay = page.locator('[data-open-translate=captions] div')
+  await overlay.filter({ hasText: '译文 Only visible captions.' }).waitFor()
+  const source = page.locator('[data-testid=videoCaptions]')
+  assert.equal(await source.textContent(), 'Only visible captions.')
+  await ball.tap()
+  await overlay.waitFor({ state: 'detached' })
+  await source.evaluate((el) => (el.textContent = 'While stopped.'))
+  await page.waitForTimeout(280)
+  assert.deepEqual((await requests()).map((r) => r.text).sort(), [
+    'Only visible captions.',
+    'Watch the film.',
+  ])
+  await ball.tap()
+  await overlay.filter({ hasText: 'While stopped.' }).waitFor()
+  await ball.click({ button: 'right' })
+  const toggle = popup.getByRole('switch', { name: '双语字幕' })
+  assert.equal(await toggle.getAttribute('aria-checked'), 'true')
+  await toggle.click()
+  await overlay.waitFor({ state: 'detached' })
+  await ball.tap()
+  await source.evaluate((el) => (el.textContent = 'Manual opt out.'))
+  await ball.tap()
+  await page.waitForTimeout(370)
+  assert.ok(!(await requests()).some((r) => /Private|opt out/.test(r.text)))
+  assert.equal(await page.evaluate(() => window.audioStarts), 0)
+  await ball.click({ button: 'right' })
+  await toggle.click()
+  await overlay.filter({ hasText: 'Manual opt out.' }).waitFor()
+  await ball.tap()
+  await source.evaluate((el) => (el.textContent = 'Kept enabled.'))
+  await overlay.filter({ hasText: 'Kept enabled.' }).waitFor()
+})
+
+test('Reader leaves disabled player, custom and meeting caption regions alone', async (t) => {
+  for (const [host, selector, settings] of [
+    ['notes.example', 'class="dplayer-subtitle"', { pageCaptions: false }],
+    [
+      'notes.example',
+      'class="dplayer-subtitle"',
+      { rules: [{ domain: 'notes.example', action: 'manual', include: 'p:first-child' }] },
+    ],
+    [
+      'notes.example',
+      'id="conference"',
+      { rules: [{ domain: 'notes.example', action: 'manual', captionSelector: '#conference' }] },
+    ],
+    ['meet.google.com', 'class="iOzk7"', {}],
+  ]) {
+    const { page, ball, requests, output } = await fixture(t, {
+      url: 'https://' + host + '/video',
+      values: xSettings({ ...settings, scope: 'full' }),
+      html:
+        '<article lang="en"><p>Read the article.</p><div><video></video><p ' +
+        selector +
+        '>This caption stays private.</p></div></article>',
+    })
+    await ball.click()
+    await output.first().waitFor()
+    await page.waitForTimeout(350)
+    assert.deepEqual(
+      (await requests()).map((r) => r.text),
+      ['Read the article.'],
+    )
+    assert.equal(await page.locator('[data-open-translate=captions]').count(), 0)
+  }
+})
+
+async function timedPlayer(t, settings = {}, options = {}) {
+  const f = await fixture(t, {
+    url: twitterUrl,
+    width: 390,
+    height: 780,
+    values: xSettings({ cache: false, ...settings }),
+    html: '<article><div data-testid="videoPlayer"><video muted playsinline></video></div></article>',
+  })
+  await f.page.evaluate(({ delay = 100, paused = false, duration = 60, mode = 'showing' }) => {
+    window.fixture.delay = delay
+    const video = document.querySelector('video')
+    const track = Object.assign(new EventTarget(), {
+      mode,
+      kind: 'subtitles',
+      language: 'en',
+      cues: [
+        new VTTCue(1, 2, 'First line.'),
+        new VTTCue(2, 3, 'Second line.'),
+        new VTTCue(4, 5, 'Third line.'),
+        new VTTCue(6, 7, 'Fourth line.'),
+        new VTTCue(18, 19, 'Distant line.'),
+        new VTTCue(26, 28, 'After seeking.'),
+      ],
+    })
+    const controls = (window.playback = {
+      video,
+      track,
+      time: 0,
+      paused,
+      duration,
+      tick(t) {
+        controls.time = t
+        track.dispatchEvent(new Event('cuechange'))
+      },
+      seek(t) {
+        video.dispatchEvent(new Event('seeking'))
+        controls.tick(t)
+        video.dispatchEvent(new Event('seeked'))
+      },
+    })
+    Object.defineProperty(track, 'activeCues', {
+      get: () => track.cues.filter((c) => c.startTime <= controls.time && c.endTime > controls.time),
+    })
+    const tracks = Object.assign([track], { addEventListener() {}, removeEventListener() {} })
+    Object.defineProperties(video, {
+      currentTime: { get: () => controls.time },
+      duration: { get: () => controls.duration },
+      paused: { get: () => controls.paused },
+      textTracks: { value: tracks },
+    })
+  }, options)
+  const overlay = f.page.locator('[data-open-translate=captions] div')
+  const tick = (time) => f.page.evaluate((time) => window.playback.tick(time), time)
+  const starts = async () => (await f.requests()).map((r) => r.text)
+  const sent = (text) =>
+    f.page.waitForFunction((text) => window.fixture.requests.some((r) => r.text === text), text)
+  await f.ball.click()
+  return { ...f, overlay, tick, starts, sent }
+}
+
+test('Only the next three timed captions are prefetched, reused in flight and painted when active', async (t) => {
+  const { page, overlay, tick, starts, sent } = await timedPlayer(t, {}, { delay: 540 })
+  await sent('Second line.')
+  assert.deepEqual(await starts(), ['First line.', 'Second line.'])
+  assert.equal(await overlay.count(), 0)
+  await tick(1.25)
+  await overlay.filter({ hasText: 'First line.' }).waitFor()
+  await sent('Fourth line.')
+  assert.deepEqual(await starts(), ['First line.', 'Second line.', 'Third line.', 'Fourth line.'])
+  await tick(2.3)
+  await overlay.filter({ hasText: 'Second line.' }).waitFor()
+  await tick(3.4)
+  await overlay.waitFor({ state: 'detached' })
+  await page.evaluate(() => (window.playback.track.cues[2].text = 'Edited caption.'))
+  await tick(4.1)
+  await overlay.filter({ hasText: 'Edited caption.' }).waitFor()
+  assert.deepEqual(await starts(), [
+    'First line.',
+    'Second line.',
+    'Third line.',
+    'Fourth line.',
+    'Edited caption.',
+  ])
+  await page.evaluate(() => window.playback.seek(26.3))
+  await overlay.filter({ hasText: 'After seeking.' }).waitFor()
+  assert.ok(!(await starts()).includes('Distant line.'))
+})
+
+test('Scrubbing or restoring cancels queued previews, even if the provider delivers an old response late', async (t) => {
+  const { page, ball, overlay, starts, sent } = await timedPlayer(t, {}, { delay: 500 })
+  await sent('Second line.')
+  await page.evaluate(() => {
+    window.fixture.late = true
+    window.fixture.delay = 20
+    window.playback.seek(26.5)
+  })
+  await overlay.filter({ hasText: 'After seeking.' }).waitFor()
+  await page.waitForTimeout(550)
+  assert.match(await overlay.textContent(), /After seeking/)
+  assert.equal(await page.evaluate(() => window.fixture.cancelled), 2)
+  await page.evaluate(() => {
+    window.fixture.delay = 650
+    window.playback.seek(17)
+  })
+  await sent('Distant line.')
+  await ball.click()
+  await page.waitForTimeout(740)
+  assert.equal(await overlay.count(), 0)
+  assert.equal((await starts()).filter((text) => text === 'After seeking.').length, 2)
+  assert.ok(await page.evaluate(() => window.fixture.cancelled >= 4))
+})
+
+test('No lookahead while paused, on live or hidden tracks, or when disabled', async (t) => {
+  for (const [settings, options] of [
+    [{ captionPreload: false }, {}],
+    [{}, { paused: true }],
+    [{}, { duration: Infinity }],
+    [{}, { mode: 'hidden' }],
+  ]) {
+    const { page, overlay, starts, tick } = await timedPlayer(t, settings, options)
+    await page.waitForTimeout(240)
+    assert.deepEqual(await starts(), [])
+    await tick(1.25)
+    if (options.mode === 'hidden') {
+      await page.waitForTimeout(320)
+      assert.equal(await overlay.count(), 0)
+      assert.deepEqual(await starts(), [])
+      continue
+    }
+    await overlay.filter({ hasText: 'First line.' }).waitFor()
+    await page.waitForTimeout(230)
+    assert.deepEqual(await starts(), ['First line.'])
+  }
 })

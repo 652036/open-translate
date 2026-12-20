@@ -299,6 +299,10 @@ test('native HTML5 subtitle tracks translate only showing cues and clear on trac
   })
   const overlay = page.locator('[data-open-translate=captions] div')
   await overlay.filter({ hasText: 'Live caption' }).waitFor()
+  const videoBox = await page.locator('video').boundingBox()
+  const translatedBox = await overlay.boundingBox()
+  const center = (rect) => rect.x + rect.width / 2
+  assert.ok(Math.abs(center(videoBox) - center(translatedBox)) < 1)
   assert.deepEqual(
     calls.map((c) => c.text),
     ['Live caption'],
@@ -463,7 +467,7 @@ test('writing requires explicit replacement, preserves surrounding text and refu
 
 test('Google minute budget is shared across tabs and resumes without reporting a service error', async (t) => {
   const { app, site, calls, save } = await setup(t)
-  await save()
+  await save({ minuteLimits: { google: 100 } })
   const first = await site('<main lang=en><p>First tab example</p></main>')
   const second = await site('<main lang=en><p>Second tab example</p></main>', 'other.example')
   await app.evaluate(() =>
@@ -612,4 +616,42 @@ test('Sites preserve native discussion rows, authors and links in an extension i
   assert.equal(calls.length, 1)
   await command('stop')
   assert.equal(await page.locator('main').innerHTML(), source)
+})
+
+test('Microsoft web translation shares its cap between article and video and resumes when the limit is cleared', async (t) => {
+  const { app, site, calls, save, ctx } = await setup(t)
+  const sent = []
+  await ctx.route('https://edge.microsoft.com/translate/translatetext**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const [text] = request.postDataJSON()
+    sent.push({ text, method: request.method(), to: url.searchParams.get('to') })
+    await route.fulfill({ json: [{ translations: [{ text: '译文 ' + text, to: 'zh-Hans' }] }] })
+  })
+  await save({ provider: 'bing', minuteLimits: { bing: 1, google: 1 } })
+  await app.evaluate(() => chrome.storage.session.set({ 'ot.google.starts.v1': [Date.now()] }))
+  const { command, page } = await site(
+    '<main lang=en><p>This is a public paragraph.</p><div><video></video><span class="dplayer-subtitle">Translate this subtitle.</span></div></main>',
+  )
+  await command('start')
+  await eventually(() => sent.length === 1)
+  await delay(340)
+  assert.equal(sent.length, 1)
+  assert.deepEqual(calls, [])
+  assert.equal((await command('status')).captions, true)
+  await save({ minuteLimits: { google: 1 } })
+  const overlay = page.locator('[data-open-translate=captions] div')
+  await overlay.filter({ hasText: '译文 Translate this subtitle.' }).waitFor()
+  await page.locator('p ' + tr).waitFor()
+  assert.equal(sent.length, 2)
+  assert.deepEqual(sent.map((r) => r.text).sort(), [
+    'This is a public paragraph.',
+    'Translate this subtitle.',
+  ])
+  assert.ok(sent.every((r) => r.to === 'zh-Hans' && r.method === 'POST'))
+  assert.equal(await page.locator('.dplayer-subtitle').textContent(), 'Translate this subtitle.')
+  await command('stop')
+  await overlay.waitFor({ state: 'detached' })
+  assert.equal((await command('status')).captions, false)
+  assert.deepEqual(calls, [])
 })

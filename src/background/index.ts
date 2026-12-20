@@ -22,18 +22,25 @@ import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
 import { TranslatorQueue } from './queue'
-import { googleStartsKey } from './rate'
+import { startsKey, type StartLog } from './rate'
 
 // One log per browser session, shared by all tabs and restored after MV3 worker suspension.
-const queue = new TranslatorQueue(undefined, {
-  async read() {
-    const data = await chrome.storage.session.get(googleStartsKey).catch(() => undefined)
-    return data?.[googleStartsKey]
-  },
-  write(starts) {
-    void chrome.storage.session.set({ [googleStartsKey]: starts }).catch(() => {})
-  },
-})
+function sessionLog(key: string): StartLog {
+  return {
+    async read() {
+      const data = await chrome.storage.session.get(key).catch(() => undefined)
+      return data?.[key]
+    },
+    write(starts) {
+      void chrome.storage.session.set({ [key]: starts }).catch(() => {})
+    },
+  }
+}
+const queue = new TranslatorQueue(
+  undefined,
+  sessionLog(startsKey('google')),
+  sessionLog(startsKey('bing')),
+)
 let generation = 0
 const groups = new Map<string, { controller: AbortController; users: number }>()
 const extension = chrome.runtime.getURL('')
@@ -111,6 +118,7 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
         text,
         previous,
         tone: s.tone,
+        realtime: data.realtime === true,
         webLabel: data.webLabel,
         senses: data.senses,
         frame:
@@ -203,6 +211,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
           change = { patch: {}, approve: true }
         } else change = data as Protocol['save'][0]
         const next = await saveState(old, change, type === 'revoke')
+        queue.setLimits(next.settings.minuteLimits)
         if (next.connectionId !== old.connectionId) {
           generation++
           for (const group of groups.values()) group.controller.abort()

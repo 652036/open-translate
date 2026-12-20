@@ -30,6 +30,7 @@ export function manifest(version, firefox) {
     permissions: ['activeTab', 'storage', 'contextMenus'],
     host_permissions: [
       'https://translate.googleapis.com/*',
+      'https://edge.microsoft.com/*',
       'https://api.mymemory.translated.net/*',
       'https://translation.googleapis.com/*',
       'https://api.cognitive.microsofttranslator.com/*',

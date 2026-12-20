@@ -4,6 +4,7 @@
  * the manager's confirmation page. The default test sends synthetic fixtures to Google.
  * Pass --offline-x for a local X layout and intercepted translation requests.
  * With --offline-x, --speech-pack PATH tests recognition on a synthetic audio file.
+ * Pass --live-microsoft to send just the synthetic post and subtitle to Microsoft.
  */
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -15,6 +16,8 @@ import { resolve } from 'node:path'
 import { readFile, mkdir } from 'node:fs/promises'
 
 const offline = process.argv.includes('--offline-x')
+const liveMicrosoft = process.argv.includes('--live-microsoft')
+assert.ok(!(liveMicrosoft && offline), 'Choose a live or offline test, not both')
 const path = process.env.TAMPERMONKEY_PATH
 assert.ok(path, 'Set TAMPERMONKEY_PATH to an unpacked copy of Tampermonkey for Chrome.')
 const ext = resolve(path)
@@ -49,8 +52,12 @@ const ctx = await chromium.launchPersistentContext('', {
   ignoreDefaultArgs: ['--disable-extensions'],
   args: [
     ...(offline
-      ? ['--host-resolver-rules=MAP x.com ~NOTFOUND,MAP translate.googleapis.com ~NOTFOUND']
-      : []),
+      ? [
+          '--host-resolver-rules=MAP x.com ~NOTFOUND,MAP translate.googleapis.com ~NOTFOUND,MAP edge.microsoft.com ~NOTFOUND',
+        ]
+      : liveMicrosoft
+        ? ['--host-resolver-rules=MAP x.com ~NOTFOUND,MAP translate.googleapis.com ~NOTFOUND']
+        : []),
     '--disable-extensions-except=' + ext,
     '--load-extension=' + ext,
     '--lang=zh-CN',
@@ -98,7 +105,9 @@ try {
     await checkProfile()
     const index = process.argv.indexOf('--speech-pack')
     if (index !== -1) await checkAudio(process.argv[index + 1])
-  } else await checkReader(url)
+    await checkMicrosoft()
+  } else if (liveMicrosoft) await checkMicrosoft()
+  else await checkReader(url)
 } finally {
   await ctx.close()
   server.close()
@@ -430,5 +439,96 @@ async function checkAudio(path) {
   await page.close()
   console.log(
     'Installed userscript ran local speech recognition, displayed the test translation and stopped.',
+  )
+}
+
+async function checkMicrosoft() {
+  const page = await ctx.newPage()
+  const errors = [],
+    calls = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.setViewportSize({ width: 390, height: 850 })
+  await ctx.route('https://edge.microsoft.com/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const body = request.postDataJSON()
+    const [text] = body
+    calls.push({ method: request.method(), to: url.searchParams.get('to'), text })
+    if (liveMicrosoft) {
+      if (
+        request.method() !== 'POST' ||
+        url.pathname !== '/translate/translatetext' ||
+        body.length !== 1 ||
+        !['OTX0Q sends me OTX1Q every week.', 'Next stop is Central Station.'].includes(text)
+      )
+        return route.abort()
+      return route.continue()
+    }
+    const reply = text.startsWith('Next stop') ? '下一站是中央车站。' : 'OTX0Q 每周都会发来 OTX1Q。'
+    await route.fulfill({
+      json: [{ translations: [{ text: reply, to: 'zh-Hans' }] }],
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+  await page.route('https://x.com/north/status/90', (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html lang=en><meta name=viewport content="width=device-width,initial-scale=1"><style>body{color:white;background:black;margin:16px;font:18px/1.45 system-ui}video{display:block;width:100%;height:201px;background:#183948;border-radius:14px} [data-testid=videoPlayer]{position:relative;margin-top:1em} [data-testid=videoCaptions]{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#000a;padding:0 7px}</style><main><article><h3 data-testid="User-Name">Field Notes @field_notes</h3><div data-testid="tweetText">Gemini Agent sends me insights every week.</div><div data-testid="videoPlayer"><video muted playsinline></video><span data-testid="videoCaptions">Next stop is Central Station.</span></div></article></main></html>',
+    }),
+  )
+  await page.goto('https://x.com/north/status/90')
+  await page.locator('[data-open-translate=userscript]').waitFor({ state: 'attached' })
+  const ui = await accessible(page)
+  const original = await page.locator('main').innerHTML()
+  await page.mouse.click(368, 366, { button: 'right' })
+  await ui.click('combobox', /^翻译服务$/)
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await ui.waitFor('StaticText', /Microsoft Translator/)
+  await page.keyboard.press('Escape')
+  assert.deepEqual(calls, [])
+  await page.mouse.click(368, 366)
+  const caption = page.locator('[data-open-translate=captions] div')
+  const post = page.locator('[data-testid=tweetText]')
+  if (liveMicrosoft) {
+    const output = post.locator('[data-open-translate=translation] .text')
+    await caption.waitFor({ timeout: 25000 })
+    await output.waitFor({ timeout: 25000 })
+    const translated = await output.innerText()
+    assert.match(translated, /Gemini Agent/)
+    assert.match(translated, /分析结果/)
+    assert.doesNotMatch(translated, /OTX|经纪人|双子座|洞察力/)
+    assert.match(await caption.innerText(), /\p{Script=Han}/u)
+    console.log('Microsoft Translator', translated, await caption.innerText())
+  } else {
+    await caption.filter({ hasText: '下一站是中央车站。' }).waitFor()
+    await post.filter({ hasText: 'Gemini Agent 每周都会发来分析结果。' }).waitFor()
+  }
+  assert.equal(calls.length, 2)
+  assert.ok(calls.every((call) => call.to === 'zh-Hans' && call.method === 'POST'))
+  assert.ok(calls.every((call) => !/Gemini|Agent|insights|field_notes/.test(call.text)))
+  const center = async (locator) => {
+    const box = await locator.boundingBox()
+    return box.x + box.width / 2
+  }
+  const videoCenter = await center(page.locator('video'))
+  assert.ok(Math.abs((await center(caption)) - videoCenter) < 1)
+  assert.ok(Math.abs((await center(page.locator('[data-testid=videoCaptions]'))) - videoCenter) < 1)
+  await page.mouse.move(1, 1)
+  await page.screenshot({
+    path: liveMicrosoft
+      ? 'test-results/manager-microsoft-live.png'
+      : 'test-results/manager-microsoft.png',
+  })
+  await page.mouse.click(368, 366)
+  await caption.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('main').innerHTML(), original)
+  assert.deepEqual(errors, [])
+  await page.close()
+  console.log(
+    'Installed script switched to Microsoft Translator, translated both post and caption via',
+    liveMicrosoft ? 'the live service' : 'a mock POST',
+    'and restored the original.',
   )
 }

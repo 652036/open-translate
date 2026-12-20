@@ -64,8 +64,9 @@ function installManager({ values, translations, simulateTabs }) {
   }
   window.GM_xmlhttpRequest = (options) => {
     const url = new URL(options.url)
-    const text = url.searchParams.get('q')
-    const target = url.searchParams.get('tl')
+    const microsoft = url.hostname === 'edge.microsoft.com'
+    const text = microsoft ? JSON.parse(options.data)[0] : url.searchParams.get('q')
+    const target = url.searchParams.get(microsoft ? 'to' : 'tl')
     const answer = m.answer?.(text) ?? translations[text] ?? '译文 ' + text
     requests.push({
       url: url.href,
@@ -82,7 +83,9 @@ function installManager({ values, translations, simulateTabs }) {
       const body =
         url.hostname === 'api.mymemory.translated.net'
           ? { responseStatus: 200, responseData: { translatedText: answer } }
-          : [[[answer, text]]]
+          : microsoft
+            ? [{ translations: [{ text: answer, to: target }] }]
+            : [[[answer, text]]]
       options.onload({
         responseText: m.response ?? JSON.stringify(body),
         status,
@@ -244,6 +247,34 @@ export async function captureTwitter(browser, dir) {
       .waitFor()
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: dir + '/twitter.png', animations: 'disabled', fullPage: true })
+  } finally {
+    await close()
+  }
+}
+
+export async function captureMicrosoft(browser, dir) {
+  const { page, popup, command, screen, close } = await setup(browser, {
+    width: 390,
+    height: 838,
+    touch: true,
+    url: 'https://x.com/field_notes',
+    html: await readFile('tests/fixtures/twitter-profile.html', 'utf8'),
+    values: {
+      'ot.preferences.v1': JSON.stringify({
+        settings: { provider: 'bing', target: 'zh-CN', theme: 'light', mode: 'only' },
+      }),
+    },
+  })
+  try {
+    await command('翻译服务与设置')
+    await screen('services')
+    await popup.locator('#minute-limit').waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    await popup.screenshot({ path: dir + '/microsoft.png', animations: 'disabled' })
+    await page.keyboard.press('Escape')
+    await command('翻译面板')
+    await screen('quick')
+    await popup.screenshot({ path: dir + '/microsoft-panel.png', animations: 'disabled' })
   } finally {
     await close()
   }

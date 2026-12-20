@@ -22,6 +22,7 @@ npm run verify
 | `npm run build:userscript`                                           | 单独生成可安装的 `userscript/open-translate.user.js`                                                                                      |
 | `npm run check:brands`                                               | 离线校验[名称数据、来源、许可证和校验值](third_party/brands/README.md)。维护版本时用 `npm run update:brands` 更新                         |
 | `npm run test:speech -- /path/to/vosk-model-small-en-us-0.15.tar.gz` | 构建后，用本地[英语识别包](third_party/vosk/README.md)和支持 flite 的 ffmpeg 测试油猴运行环境与 Chromium 扩展。翻译接口使用本地模拟响应   |
+| `npm run test:captions`                                              | 可选。在 Chromium 和 Firefox 播放 FFmpeg 本地生成的 WebM，用固定 500 毫秒的模拟服务比较定时字幕和逐句出现的网页字幕                       |
 | `npm run check:sites`                                                | 离线验证[历史开源快照、MPL 许可及 54 组站点规则](third_party/immersive-translate/README.md)，修改提取逻辑后用 `npm run import:sites` 重建 |
 | `npm run test:senses -- /path/to/cmn-eng.zip`                        | 离线复核多义词规则的覆盖范围，加 `--details` 输出样本行号、位置与选义结果                                                                 |
 | `npm run check:userscript`                                           | 重新构建到内存并逐字节比对仓库中的安装脚本                                                                                                |
@@ -34,8 +35,9 @@ npm run verify
 | `npm run test:office`                                                | 生成真实 Office 文件，经过扩展导出后，用独立库重新检查样式、文字、数值和公式                                                              |
 | `npm run screenshots`                                                | 用保存在 `tests/fixtures` 的示例句子和译文，在隔离浏览器中重现说明文档截图                                                                |
 | `npm run package`                                                    | 构建正式包，回读 ZIP 内容、清单和依赖，输出 SHA-256 文件                                                                                  |
-| `npm run test:live`                                                  | 可选联网检查，仅将固定英文测试句发送到 Google 网页接口和 MyMemory                                                                         |
-| `npm run test:quality -- --live`                                     | 可选。仅将仓库内的 16 条自拟样本用于 Google 的开关对照，见[评测说明](docs/QUALITY.md)                                                     |
+| `npm run test:live`                                                  | 可选联网检查，仅将固定英文测试句发送到 Google、微软网页翻译和 MyMemory                                                                    |
+| `npm run test:technical -- /path/to/english/*.md`                    | 离线统计本地技术文档中的专名保护范围                                                                                                      |
+| `npm run test:quality -- --live`                                     | 可选。用 16 条自拟样本比较增强翻译开关，默认 Google，加 `--microsoft` 只调用微软翻译，见[评测说明](docs/QUALITY.md)                       |
 
 `test:office` 需要能执行 `python3` 且已安装 `python-docx`、`python-pptx`、`openpyxl`。建议使用单独的 Python 虚拟环境。其他测试无需 Python。独立运行浏览器测试前先执行 `npm run build`。`EXTENSION_PATH` 可改为已解压的对应安装包目录。
 
@@ -59,7 +61,9 @@ X 站点测试用[本地示例页](tests/fixtures/twitter.html)和固定响应�
 TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey
 ```
 
-不向 X 或 Google 发送测试内容的版本使用 `TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey -- --offline-x`。测试将对应域名解析设为不可达并拦截页面和翻译请求，在 390 × 850 视口实测安装好的脚本、双语与仅译文切换、原生链接、控件、字号、行高和触摸还原。演示页和译文来自本地。
+验证微软翻译时加上 `-- --live-microsoft`。该模式在本地模拟 X 页面，安装后切换翻译服务，只把固定的示例帖子与一行字幕发给微软，检查译文中的名称和分析用语、双语字幕与还原。它不能与 `--offline-x` 一起使用。
+
+不向 X、Google 或微软发送测试内容的版本使用 `TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey -- --offline-x`。测试将对应域名解析设为不可达并拦截页面和翻译请求，在 390 × 850 视口实测安装好的脚本、双语与仅译文切换、原生链接、控件、字号、行高和触摸还原。演示页和译文来自本地。
 
 ## 代码结构
 
@@ -93,7 +97,7 @@ TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey
 
 ## 从 Git 备份恢复
 
-使用 `git clone open-translate-0.6.0.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
+使用 `git clone open-translate-0.6.1.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
 
 如需在自己登录的 GitHub 账号创建私有远端，可在干净的 `main` 分支手动运行下方命令。此操作会使用本机 GitHub CLI 的权限，可能创建私人仓库并推送当前提交。它不会在构建、安装或测试时自动执行。
 

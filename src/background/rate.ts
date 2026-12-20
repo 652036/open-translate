@@ -1,10 +1,29 @@
-/** Only the keyless Google web endpoint uses this rolling request budget. */
-export const googlePerMinute = 100
-export const googleWindowMs = 60_000
-export const googleStartsKey = 'ot.google.starts.v1'
+import type { WebProvider } from '../shared/catalog'
 
-export function recentGoogleStart(time: number, now: number) {
-  return Number.isSafeInteger(time) && time > now - googleWindowMs && time <= now
+// The short burst window and an optional user-selected rolling minute
+// are independent. Keep one minute of timestamps even if no minute cap is set
+// so changing it cannot reset recently used slots.
+export const minute = 60_000
+export const burstMs = { google: 1050, bing: 1250 } as const
+export const burstLimit = 20
+export const startsKey = (id: WebProvider) => 'ot.' + id + '.starts.v1'
+
+export function recentStart(time: number, now: number) {
+  return Number.isSafeInteger(time) && time > now - minute && time <= now
+}
+
+export function budget(id: WebProvider, starts: number[], now: number, limit?: number) {
+  // Newest first. After the limit is lowered, wait for the Nth newest
+  // entry to expire, not just the oldest one.
+  const interval = burstMs[id]
+  let recent = 0
+  while (recent < starts.length && starts[recent] > now - interval) recent++
+  const burstWait = recent < burstLimit ? 0 : starts[burstLimit - 1] + interval - now
+  const minuteWait = !limit || starts.length < limit ? 0 : starts[limit - 1] + minute - now
+  return {
+    wait: Math.max(burstWait, minuteWait),
+    available: Math.min(burstLimit - recent, limit ? limit - starts.length : Infinity),
+  }
 }
 
 function check(signal?: AbortSignal) {
@@ -28,21 +47,23 @@ export function delay(ms: number, signal: AbortSignal) {
 
 export class Pool {
   private waiting = new Set<() => void>()
+  private urgent = new Set<() => void>()
   private running = 0
   constructor(private readonly limit: number) {}
-  async run<T>(job: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  async run<T>(job: () => Promise<T>, signal?: AbortSignal, urgent = false): Promise<T> {
     check(signal)
     if (this.running >= this.limit) {
+      const queue = urgent ? this.urgent : this.waiting
       await new Promise<void>((resolve, reject) => {
         const ready = () => {
           signal?.removeEventListener('abort', cancel)
           resolve()
         }
         const cancel = () => {
-          this.waiting.delete(ready)
+          queue.delete(ready)
           reject(new Error('cancelled'))
         }
-        this.waiting.add(ready)
+        queue.add(ready)
         signal?.addEventListener('abort', cancel, { once: true })
       })
     } else this.running++
@@ -50,9 +71,10 @@ export class Pool {
       check(signal)
       return await job()
     } finally {
-      const next = this.waiting.values().next().value
+      const queue = this.urgent.size ? this.urgent : this.waiting
+      const next = queue.values().next().value
       if (next) {
-        this.waiting.delete(next)
+        queue.delete(next)
         next()
       } else this.running--
     }
@@ -64,45 +86,62 @@ export interface StartLog {
   write(starts: number[]): void
   /** In a userscript, return a cleanup callback on admission or null to recheck
    * after another document wins a simultaneous reservation. */
-  reserve?(signal: AbortSignal, available: number): Promise<(() => void) | null>
+  reserve?(signal: AbortSignal, available: number, limit?: number): Promise<(() => void) | null>
 }
 
-export class GoogleWindow {
+export class WebWindow {
   private serial = new Pool(1)
   private starts: number[] = []
-  constructor(private readonly log?: StartLog) {}
+  private limit?: number
+  private wake?: AbortController
+  constructor(
+    private id: WebProvider,
+    private readonly log?: StartLog,
+  ) {}
+
+  setLimit(limit?: number) {
+    if (limit === this.limit) return
+    this.limit = limit
+    this.wake?.abort()
+  }
 
   private async remaining() {
     const stored = await this.log?.read()
     const now = Date.now()
-    const recent = (time: number) => recentGoogleStart(time, now)
+    const recent = (time: number) => recentStart(time, now)
     this.starts = this.starts.filter(recent)
     if (Array.isArray(stored)) {
       // Never lose a local start if a manager's shared snapshot lags behind.
-      const shared = stored
-        .filter(recent)
-        .sort((a, b) => b - a)
-        .slice(0, googlePerMinute)
+      const shared = stored.filter(recent).sort((a, b) => b - a)
       for (let i = 0; i < shared.length; i++) this.starts[i] = Math.max(this.starts[i] ?? 0, shared[i])
     }
-    return this.starts.length < googlePerMinute ? 0 : this.starts.at(-1)! + googleWindowMs - now
+    return budget(this.id, this.starts, now, this.limit)
   }
 
-  async run<T>(signal: AbortSignal, send: () => Promise<T>): Promise<T> {
+  async run<T>(signal: AbortSignal, send: () => Promise<T>) {
     // Serialize admission, not the request. Delays are outside the network timeout.
     const { response } = await this.serial.run(async () => {
       for (;;) {
         check(signal)
-        const wait = await this.remaining()
+        const limit = this.limit
+        const { wait, available } = await this.remaining()
+        if (this.limit !== limit) continue
         if (wait > 0) {
-          // Re-read session storage during long waits, including in MV3 workers.
-          await delay(Math.min(wait, 20_000), signal)
+          const wake = (this.wake = new AbortController())
+          try {
+            await delay(Math.min(wait, 20_000), AbortSignal.any([signal, wake.signal]))
+          } catch (err) {
+            if (!wake.signal.aborted) throw err
+          } finally {
+            this.wake = undefined
+          }
           continue
         }
-        const release = await this.log?.reserve?.(signal, googlePerMinute - this.starts.length)
+        const release = await this.log?.reserve?.(signal, available, limit)
         if (release === null) continue
         try {
-          if (release && (await this.remaining()) > 0) continue
+          if (release && (await this.remaining()).wait > 0) continue
+          if (this.limit !== limit) continue
           check(signal)
           const response = send()
           this.starts.unshift(Date.now())

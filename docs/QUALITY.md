@@ -2,13 +2,13 @@
 
 [油猴安装文件](../userscript/open-translate.user.js) · [安装和更新](USERSCRIPT.md) · [服务与上下文](PROVIDERS.md) · [隐私说明](../PRIVACY.md)
 
-从 0.3.0 起默认开启。油猴版右键点击悬浮球，切换「增强翻译」。扩展版在「阅读与交互」里切换。默认 Google 服务无需密钥，开关不会自动启用另一家服务。
+从 0.3.0 起默认开启。油猴版右键点击悬浮球，切换「增强翻译」。扩展版在「阅读与交互」里切换。默认 Google 和可选的微软翻译网页接口均无需密钥，开关不会自动启用另一家服务。
 
 ## 公司和产品名称
 
-0.6.0 在增强英译简中、繁中时使用[公开名称索引](../third_party/brands/README.md)。随版本自动带入，浏览时不联网查词，也不用手动维护名单。词条是候选。程序优先匹配完整名称，再检查相邻动词、产品后缀、财务语境以及普通词义。曾经保存的个人术语仍然优先。
+增强英译简中、繁中时使用[公开名称索引](../third_party/brands/README.md)。随版本自动带入，浏览时不联网查词，也不用手动维护名单。词条是候选。程序优先匹配完整名称，再检查相邻动词、产品后缀、财务语境以及普通词义。曾经保存的个人术语仍然优先。
 
-| 英文片段                                   | 默认 Google 增强英译中的本地处理                   |
+| 英文片段                                   | Google 和微软网页翻译增强英译中的本地处理          |
 | ------------------------------------------ | -------------------------------------------------- |
 | `Perplexity IPO before OpenAI. lol`        | Perplexity 比 OpenAI 先上市，哈哈。                |
 | `- Boycott Anthropic.`                     | - 抵制 Anthropic。                                 |
@@ -18,7 +18,31 @@
 
 上表前两行来自确定的短句结构，测试无需调用翻译服务。只有两端名称可以确认时才在本地处理上市先后的句式。日期、其他语序、多行正文和无法确认的实体继续交给所选服务。这些例句没有验证新闻事实。品牌识别和名称保护也用于常规文本，但新产品、普通词、缩写和口语转写仍可能误判。
 
-用 32,028 条 Tatoeba 英文句子检查名称匹配，13 条触发了公开名称保护。该数字只描述样本中的匹配量，不能当作准确率。可用下方复核命令与 [名称回归测试](../tests/unit/brands.test.ts) 查看处理边界。
+用 32,028 条 Tatoeba 英文句子检查名称匹配，13 条触发了公开名称保护，新技术词匹配器没有额外触发。该数字只描述样本中的匹配量，不能当作准确率。可用下方复核命令与 [名称回归测试](../tests/unit/brands.test.ts) 查看处理边界。
+
+### 微软翻译中的链接与账号
+
+有些译文会把链接两侧的数字标记误读成书名号。结构校验失败时，旧的处理方式会拆开翻译，导致动词失去宾语。微软网页接口现在给结构标记加上字母前缀并用双花括号包裹，收到译文后还原并核对编号、数量、顺序和换行。原文已有相同代号时保留原来的表达，存疑时不改写链接。
+
+2026-12-20 在同一组 16 条自拟样本上，分别关闭、开启增强翻译。两轮合计的不同请求由改动前的 38 次减到 32 次，最终两种状态都保留了 40/40 个指定名称与格式标记。样本中介绍创作者的 `Meet` 从断句后的「见面」变为「认识一下」。设备演示句仍有「在 Safari 中运行于 iPad Pro」这样的生硬表达。数值只适用于这次测试，不代表整句质量或线上服务保证。
+
+### 技术词和普通词
+
+可用 `npm run test:technical -- /path/to/documents/*.md` 离线检查英文 Markdown 中有多少技术词在翻译前被保护。脚本跳过围栏代码、行内代码和链接地址，按段统计送译前后仍然可见的目标词数量，不输出段落正文。2026-12-20 下载了 12 份公开的 SDK 和工具说明，得到 810 个样本段落。`Gemini` 有 118/118 处被保护，`agent` 和 `agents` 合计 198/235 处，`SDK` 和 `SDKs` 合计 84/84 处。保留原词不等于语义正确。缺少技术线索的短标题仍可能漏判。
+
+先判断完整语境，再保护名称。举例来说，`Gemini Agent`、`Gemini Developer API` 和 `NorthwindAI Agent` 可以作为技术名称保留。链接或强调标签把名称分开时，按原标签边界分别保护。系统不会把一种用法固定到其他段落里的所有同名词。`a travel agent` 和 `the zodiac sign Gemini` 仍交给翻译服务按日常含义处理。
+
+表示传递信息的动词搭配复数 `insights` 时，会参考所在分句的线索。数据分析或 AI 报告语境优先选「分析结果」，作者分享看法可以选「见解」。单数 `insight` 表示个人能力时不套用这条判断。
+
+2026-12-20 用新版翻译队列和微软网页接口实测以下自拟例句，没有配置个人术语。
+
+| 英文                                                                             | 实际输出                                                            |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| I asked Gemini Agent to review the reports. Gemini sends me insights every week. | 我让 Gemini Agent 审核了这些报告。Gemini 每周都会给我发送分析结果。 |
+| We built a NorthwindAI Agent with a new SDK.                                     | 我们用新的 SDK 构建了一个 NorthwindAI Agent。                       |
+| A travel agent helped us plan a trip.                                            | 一位旅行社帮我们规划了一次旅行。                                    |
+
+最后一句没有把普通职业当作产品名，但服务混淆了机构和个人，比较自然的说法是「一位旅行顾问帮我们规划了行程」。同一测试环境中的 Google 网页接口返回 302 跳转，无法据此比较两家质量或判断额度。
 
 0.6.0 复核时，Google 网页接口对公开测试短句返回了 302 验证页面，无法据此判断额度。MyMemory 返回了正常中文。[合成语音的联网示例](../third_party/vosk/README.md#另一次联网试用)单独选择了 MyMemory。脚本不会在某服务出错时自动把同一段文字交给其他服务。
 
@@ -42,9 +66,9 @@
 可见范围限于公开客户端。无法从这里确认服务端的模型、训练数据或译后处理。当前商业版代码未纳入开译。0.5.0 引入了官方单独发布的[开源历史版 0.0.41](../third_party/immersive-translate/README.md)的站点规则，保留 MPL-2.0 许可及全部历史文件。安装包仅引用提取后的规则，不执行旧后台或加载商业版。评测比较的是 Open Translate 自己的两个版本。
 
 - **段落与链接**　[正文提取](../src/content/segments.ts)把帖子里包住账号的多层排版元素视作同一段，保留正常文章的分段。发送前复查隐藏区域、排除规则和可编辑内容。链接地址留在浏览器，译文只恢复允许的标记。原本写在文字里的网址另按文本规则处理。
-- **临时代号**　[专名识别](../src/shared/quality.ts)保护账号、话题、常见型号、技术标识符及版本。Google 译成中文时使用形似单词的代号，减少数字括号导致的断句。[还原逻辑](../src/shared/text.ts)检查编号与数量，允许独立词项换序，校验结构标记的相对顺序。无法安全恢复时分开重译可读部分，可能增加请求。
+- **临时代号**　[专名识别](../src/shared/quality.ts)保护账号、话题、常见型号、技术标识符及版本。两个网页接口译成中文时使用形似单词的代号，减少数字括号导致的断句。[还原逻辑](../src/shared/text.ts)检查编号与数量，允许独立词项换序，校验结构标记的相对顺序。无法安全恢复时分开重译可读部分，可能增加请求。
 - **语境与术语**　简中界面短语仅在识别出的控件、导航、标题等位置使用，优先考虑用户术语。识别 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/) 格式和带编号的 PR 引用。普通文章里单独出现的 `feat` 和 `PR` 仍由服务判断。
-- **前文参考**　DeepL 和支持提示词的模型可以分别为网页或工作台开启前文参考。两个选项默认关闭。默认 Google 流程不会拼接相邻段落，不会把网页地址或标题当作额外的翻译提示。
+- **前文参考**　DeepL 和支持提示词的模型可以分别为网页或工作台开启前文参考。两个选项默认关闭。默认情况下 Google 和微软网页翻译不会拼接相邻段落，不会把网页地址或标题当作额外的翻译提示。
 
 ## X 上的列表和专名
 
@@ -60,7 +84,7 @@
 
 ## 同一个词在不同语境中
 
-[词义规则](../src/shared/senses.ts)用于默认 Google 英译简中、繁中。个人术语优先。程序按每一次出现的位置判断，先看固定搭配、词性和当前分句，再参考同一段的其余部分。普通正文还可在本机参考同节相邻的可译段落，文本和文件可用同一选区内的上一段。不同话题分别缓存。匹配冲突或没有可靠证据时，保留服务的判断。
+[词义规则](../src/shared/senses.ts)用于 Google 和微软网页翻译的英译简中、繁中。个人术语优先。程序按每一次出现的位置判断，先看固定搭配、词性和当前分句，再参考同一段的其余部分。普通正文还可在本机参考同节相邻的可译段落，文本和文件可用同一选区内的上一段。不同话题分别缓存。匹配冲突或没有可靠证据时，保留服务的判断。
 
 | 原词   | 线索举例                                   | 本地选择             |
 | ------ | ------------------------------------------ | -------------------- |
@@ -72,7 +96,7 @@
 
 [离线测试](../tests/unit/senses.test.ts)覆盖 16 组配对词、动词搭配、多个语境同时出现、缓存隔离、个人术语、错误选区边界和授权。整句里，化学语境会取消型号保护，交由引擎翻译。规则可能出错，尤其是讽刺、双关、陌生品牌以及跨段省略。
 
-在下方列出的 Tatoeba 文件上运行 `npm run test:senses -- /path/to/cmn-eng.zip --details`。32,028 行里，217 行出现了 222 个候选词。逐个模拟划词时，本地为其中 74 处选定了词义，其余保留引擎判断。按整句处理时，30 行的文字会由本地规则调整。该统计衡量规则触发范围。样本也用于调试，不构成独立准确率评估。命令全程离线。
+在下方列出的 Tatoeba 文件上运行 `npm run test:senses -- /path/to/cmn-eng.zip --details`。32,028 行里，222 行出现了 227 个候选词。逐个模拟划词时，本地为其中 74 处选定了词义，其余保留引擎判断。按整句处理时，30 行的文字会由本地规则调整。该统计衡量规则触发范围。样本也用于调试，不构成独立准确率评估。命令全程离线。
 
 **划词参考原句**适用于本地词表之外的情形。它需要单独开启，可附加同一句内前后各最多 120 个字符。发送范围与不同引擎的实现见[服务说明](PROVIDERS.md#可选上下文)。0.5.0 复核时，Google 网页接口对测试环境返回了验证页。新版的网络请求、提取和回退使用模拟响应检查，未作在线译文质量比较。
 
@@ -95,9 +119,11 @@ PR 行是发布记录的子集。两版均完成 86 条，经过队列的翻译�
 
 ## 复跑和出处
 
-`npm test` 离线检查标记、换序、回退、分段、术语优先级和作用范围。`npm run test:quality -- --live` 只向 Google 发送[仓库内 16 条自拟样本](../tests/fixtures/quality.json)的两种处理结果，逐条输出开关对照。关闭增强翻译用于比较当前处理链，精确复现历史版本需要检出相应提交。联网结果可能变化。`npm run test:tampermonkey` 的真实安装步骤见[贡献说明](../CONTRIBUTING.md)。
+`npm test` 离线检查标记、换序、回退、分段、术语优先级和作用范围。`npm run test:quality -- --live` 向 Google 发送[仓库内 16 条自拟样本](../tests/fixtures/quality.json)的两种处理结果，逐条输出开关对照。关闭增强翻译用于比较当前处理链，精确复现历史版本需要检出相应提交。联网结果可能变化。`npm run test:tampermonkey` 的真实安装步骤见[贡献说明](../CONTRIBUTING.md)。
 
-外部语料仅用于本次抽查，仓库不分发其原文和译文。以下为样本索引。
+追加 `--microsoft` 可改用微软网页翻译运行上述 16 条样本，两次执行相互独立。外部语料只用于抽查，仓库不分发其原文和译文。以下为样本索引。
+
+- 技术文本取自以下 GitHub 仓库的英文 README。括号内为所用文件的 Git blob ID 前七位。Google 相关项目有 [adk-python](https://github.com/google/adk-python)（8a09022）、[gemini-cli](https://github.com/google-gemini/gemini-cli)（22cd5a1）、[python-genai](https://github.com/googleapis/python-genai)（4e84b60）、[js-genai](https://github.com/googleapis/js-genai)（196cddf）。其余为 [OpenAI Agents Python](https://github.com/openai/openai-agents-python)（40f490c）、[OpenAI Agents JS](https://github.com/openai/openai-agents-js)（c9b388a）、[Microsoft Agent Framework](https://github.com/microsoft/agent-framework)（937539b）、[Semantic Kernel](https://github.com/microsoft/semantic-kernel)（c21cc82）、[Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-python)（360a4b7）、[smolagents](https://github.com/huggingface/smolagents)（1c6efdf）、[LangChain](https://github.com/langchain-ai/langchain)（aeea8c3）、[MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)（52d9fda）。
 
 - [Tatoeba 中英句对](https://www.manythings.org/anki/)的 `cmn-eng.zip`，共 32,028 行，授权见 [Tatoeba 使用条款](https://tatoeba.org/en/terms_of_use)。文件 SHA-256 为 `d606361aa7312dcdfb15ef4fc51cb1e7ed8bc2dc608a7b192626cd36e8403106`。在 `cmn.txt` 中从 1 开始的行号为 `28770 21243 29692 21594 22312 29389 31459 19347 20350 31867 23557 21298 20993 19774 26998 25038`。
 - [Gitea v1.23.8](https://github.com/go-gitea/gitea/tree/v1.23.8/options/locale) 英文和简中语言文件配对。节名与键为 `activities install/run_user twofa_scratch install/env_config_keys show_timestamps cancel install/domain preview editor/buttons.list.unordered.tooltip install/mail_notify install/admin_email home/show_only_unarchived go_back install/mailer_user install/admin_name install/offline_mode`。
