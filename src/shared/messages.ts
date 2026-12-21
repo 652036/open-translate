@@ -53,10 +53,17 @@ export type Batch = Connection & {
   group: string
 }
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
+export type DockPatch = {
+  side?: 'left' | 'right'
+  y?: number
+  hideHost?: true
+  hideEverywhere?: true
+}
 export interface Protocol {
   speechWorker: [undefined, string]
   config: [undefined, Config]
   save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
+  dock: [DockPatch, Config]
   approve: [Connection, boolean]
   revoke: [undefined, Config]
   translate: [Batch, Translation]

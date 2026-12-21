@@ -20,7 +20,7 @@ import { codeOf } from '../shared/errors'
 import { engine, endpoint, originPattern } from '../shared/catalog'
 import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
-import { matchingRule } from '../shared/settings'
+import { matchingRule, normalizeHost } from '../shared/settings'
 import { TranslatorQueue } from './queue'
 import { startsKey, type StartLog } from './rate'
 
@@ -75,6 +75,39 @@ async function handoff(item: Handoff) {
 async function notifyTabs() {
   const tabs = await chrome.tabs.query({})
   for (const tab of tabs) if (tab.id !== undefined) pageMessage(tab.id, 'settings').catch(() => {})
+}
+function senderHost(url?: string) {
+  if (!url) return ''
+  try {
+    return normalizeHost(new URL(url).hostname)
+  } catch {
+    return ''
+  }
+}
+function filterConfig(config: Protocol['config'][1], trusted: boolean | undefined, url?: string) {
+  if (!trusted) {
+    const s = config.settings
+    const host = senderHost(url)
+    const r = host ? matchingRule(s.rules, host) : undefined
+    s.rules = r ? [r] : []
+    s.dock = {
+      ...s.dock,
+      hidden: host && s.dock.hidden.includes(host) ? [host] : [],
+    }
+    if (s.provider !== 'native') s.glossary = []
+    const profile = s.profiles[s.provider]
+    s.profiles =
+      profile?.pageContext || profile?.selectionContext
+        ? {
+            [s.provider]: {
+              pageContext: profile.pageContext,
+              selectionContext: profile.selectionContext,
+            },
+          }
+        : {}
+    config.configured = []
+  }
+  return config
 }
 async function remote(data: Protocol['translate'][0], sender: chrome.runtime.MessageSender) {
   const { text, provider, source, target, hint, group } = data
@@ -143,6 +176,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
     !trusted &&
     ![
       'config',
+      'dock',
       'approve',
       'translate',
       'cancel',
@@ -165,24 +199,26 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       return response.text()
     }
     case 'config': {
-      const config = publicConfig(await readState())
-      if (!trusted) {
-        const s = config.settings
-        const r = sender.url ? matchingRule(s.rules, new URL(sender.url).hostname) : undefined
-        s.rules = r ? [r] : []
-        if (s.provider !== 'native') s.glossary = []
-        const profile = s.profiles[s.provider]
-        s.profiles =
-          profile?.pageContext || profile?.selectionContext
-            ? {
-                [s.provider]: {
-                  pageContext: profile.pageContext,
-                  selectionContext: profile.selectionContext,
-                },
-              }
-            : {}
-        config.configured = []
-      }
+      return filterConfig(publicConfig(await readState()), trusted, sender.url)
+    }
+    case 'dock': {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('invalid')
+      const patch = data as Protocol['dock'][0]
+      const host = senderHost(sender.url)
+      const config = await locked(async () => {
+        const old = await readState()
+        const dock = { ...old.settings.dock }
+        let floating = old.settings.floating
+        if (patch.side === 'left' || patch.side === 'right') dock.side = patch.side
+        if (typeof patch.y === 'number' && Number.isFinite(patch.y))
+          dock.y = Math.max(0, Math.min(1, patch.y))
+        if (patch.hideHost === true && host)
+          dock.hidden = [...old.settings.dock.hidden.filter((h) => h !== host), host].slice(-500)
+        if (patch.hideEverywhere === true) floating = false
+        const next = await saveState(old, { patch: { dock, floating } })
+        return filterConfig(publicConfig(next), trusted, sender.url)
+      })
+      notifyTabs().catch(() => {})
       return config
     }
     case 'translate':

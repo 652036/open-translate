@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 import { chunks, maskTerms, translateText } from '../../src/shared/text'
 import {
   defaults,
+  dockDefaults,
   importPreferences,
   matchingRule,
+  normalizeDock,
   normalizeDomain,
+  normalizeHost,
   normalizeSettings,
   portable,
 } from '../../src/shared/settings'
@@ -201,4 +204,80 @@ test('Minute limits are optional independent positive integers and imports canno
   assert.equal(imported.pageCaptions, false)
   assert.equal(imported.captionPreload, false)
   assert.deepEqual(imported.minuteLimits, safe.minuteLimits)
+})
+
+test('dock settings normalize bounds, hostnames, cap hidden sites at 500, and round-trip through portable import', () => {
+  assert.deepEqual(defaults().dock, dockDefaults())
+  assert.equal(normalizeHost('https://Bücher.example:8080/path'), 'xn--bcher-kva.example')
+  assert.equal(normalizeHost('*.example.com'), '')
+  assert.equal(normalizeHost('javascript:alert(1)'), '')
+
+  const many = Array.from({ length: 520 }, (_, i) => `site-${i}.example`)
+  const dock = normalizeDock({
+    side: 'left',
+    y: 1.8,
+    opacity: 10,
+    small: true,
+    click: 'panel',
+    hidden: [
+      '*.wildcard.example',
+      'javascript:alert(1)',
+      '   ',
+      42,
+      'https://Upper.Example/page',
+      ...many,
+      'upper.example',
+    ],
+  })
+  assert.equal(dock.side, 'left')
+  assert.equal(dock.y, 1)
+  assert.equal(dock.opacity, 30)
+  assert.equal(dock.small, true)
+  assert.equal(dock.click, 'panel')
+  assert.equal(dock.hidden.length, 500)
+  assert.equal(dock.hidden[dock.hidden.length - 1], 'upper.example')
+  assert.ok(!dock.hidden.some((h) => h.includes('*') || h.includes('javascript')))
+
+  const invalid = normalizeDock({
+    side: 'top',
+    y: Number.NaN,
+    opacity: 999,
+    small: 'yes',
+    click: 'other',
+    hidden: 'example.com',
+  })
+  assert.deepEqual(invalid, { ...dockDefaults(), opacity: 100 })
+
+  const current = normalizeSettings({
+    ...defaults(),
+    dock: { side: 'left', y: 0.25, opacity: 85, small: true, click: 'panel', hidden: ['a.example'] },
+  })
+  const exported = portable(current)
+  assert.deepEqual(exported.dock, current.dock)
+
+  const imported = importPreferences(
+    {
+      version: 1,
+      preferences: {
+        ...exported,
+        dock: {
+          side: 'left',
+          y: -0.5,
+          opacity: 95,
+          small: true,
+          click: 'panel',
+          hidden: ['ok.example', '*.bad.example', 'javascript:1'],
+        },
+      },
+    },
+    defaults(),
+  )
+  assert.deepEqual(imported.dock, {
+    side: 'left',
+    y: 0,
+    opacity: 95,
+    small: true,
+    click: 'panel',
+    hidden: ['ok.example'],
+  })
 })

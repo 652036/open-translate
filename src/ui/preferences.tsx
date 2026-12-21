@@ -14,9 +14,11 @@ import {
   Info,
 } from 'lucide-preact'
 import {
+  dockDefaults,
   importPreferences,
   normalizeDomain,
   portable,
+  type DockSettings,
   type Rule,
   type Settings,
 } from '../shared/settings'
@@ -57,16 +59,15 @@ function styleOptions(t: (zh: string, en: string) => string): [Settings['style']
 export function SettingsPage() {
   const { s, t, error, save } = useSession()
   const set = (patch: Partial<Settings>) => save(patch).catch(error)
+  const setDock = (patch: Partial<DockSettings>) => set({ dock: { ...s.dock, ...patch } })
   const switches = [
     [
       'floating',
       t('网页悬浮按钮', 'Floating button'),
-      isUserscript
-        ? t(
-            '在网页侧边显示翻译开关，拖动可调整位置。',
-            'Drag the translation button to either edge of a page.',
-          )
-        : t('在网页右侧显示翻译开关。', 'Show a translation switch at the right edge.'),
+      t(
+        '在网页侧边显示翻译开关，拖动可调整位置。',
+        'Drag the translation button to either edge of a page.',
+      ),
     ],
     [
       'selection',
@@ -281,6 +282,84 @@ export function SettingsPage() {
           </Option>
         )}
       </section>
+      {!isUserscript && (
+        <section class="card stack options">
+          <h2>{t('悬浮按钮外观', 'Floating button appearance')}</h2>
+          <Option title={t('小号悬浮球', 'Compact button')}>
+            <Toggle
+              label={t('小号悬浮球', 'Compact button')}
+              checked={s.dock.small}
+              onChange={(small) => setDock({ small })}
+            />
+          </Option>
+          <Option title={t('停靠位置', 'Dock side')}>
+            <Tabs
+              label={t('停靠位置', 'Dock side')}
+              value={s.dock.side}
+              items={[
+                ['left', t('左', 'Left')],
+                ['right', t('右', 'Right')],
+              ]}
+              onSelect={(side) => setDock({ side })}
+            />
+          </Option>
+          <Option title={t('单击操作', 'Click action')}>
+            <Tabs
+              label={t('单击操作', 'Click action')}
+              value={s.dock.click}
+              items={[
+                ['translate', t('翻译', 'Translate')],
+                ['panel', t('设置', 'Settings')],
+              ]}
+              onSelect={(click) => setDock({ click })}
+            />
+          </Option>
+          <Option title={t('不透明度', 'Opacity')}>
+            <div class="slider">
+              <input
+                type="range"
+                aria-label={t('不透明度', 'Opacity')}
+                min={30}
+                max={100}
+                step={5}
+                value={s.dock.opacity}
+                onChange={(e) => setDock({ opacity: Number(e.currentTarget.value) })}
+              />
+              <span>{s.dock.opacity}%</span>
+            </div>
+          </Option>
+          <Option
+            title={t('隐藏网站', 'Hidden sites') + ' · ' + s.dock.hidden.length}
+            hint={t('已隐藏悬浮按钮的站点数量。', 'Sites where the floating button is hidden.')}
+          >
+            <button
+              class="secondary"
+              disabled={!s.dock.hidden.length}
+              onClick={() => setDock({ hidden: [] })}
+            >
+              <Trash2 size={15} />
+              {t('清空', 'Clear')}
+            </button>
+          </Option>
+          <Option
+            title={t('恢复默认外观', 'Restore defaults')}
+            hint={t(
+              '重置位置、尺寸、不透明度与单击操作，保留隐藏网站列表。',
+              'Reset side, position, size, opacity and click action. Keeps hidden sites.',
+            )}
+          >
+            <button
+              class="secondary"
+              onClick={() => {
+                const { hidden: _, ...defaults } = dockDefaults()
+                setDock(defaults)
+              }}
+            >
+              {t('恢复默认', 'Restore')}
+            </button>
+          </Option>
+        </section>
+      )}
       <section class="card stack shortcuts">
         <h2>
           <Keyboard size={20} />

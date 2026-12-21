@@ -9434,6 +9434,16 @@
 
   // src/shared/settings.ts
   var translationStyles = ["line", "tint", "plain", "underline", "blur"];
+  function dockDefaults() {
+    return {
+      side: "right",
+      y: 0.43,
+      opacity: 70,
+      small: !1,
+      click: "translate",
+      hidden: []
+    };
+  }
   function defaults(locale = "zh") {
     let chinese = locale.toLowerCase().startsWith("zh");
     return {
@@ -9452,6 +9462,7 @@
       locale: chinese ? "zh" : "en",
       tone: "natural",
       floating: !0,
+      dock: dockDefaults(),
       selection: !0,
       hover: !1,
       hoverKey: "Alt",
@@ -9488,6 +9499,26 @@
       return "";
     }
   }
+  function normalizeHost(raw) {
+    let input = raw.trim().toLowerCase();
+    if (!input || input.startsWith("*.") || /^[a-z][a-z0-9+.-]*:(?!\/\/)/i.test(input) && !/^\[[a-f0-9:]+\](:\d+)?$/i.test(input)) return "";
+    let domain = normalizeDomain(input);
+    return domain && !domain.startsWith("*.") ? domain : "";
+  }
+  function normalizeDock(value) {
+    let result = dockDefaults();
+    if (!record(value)) return result;
+    if (result.side = pick(["left", "right"], value.side, result.side), result.y = typeof value.y == "number" && Number.isFinite(value.y) ? Math.max(0, Math.min(1, value.y)) : result.y, result.opacity = clamp(value.opacity, 30, 100, result.opacity), result.small = value.small === !0, result.click = pick(["translate", "panel"], value.click, result.click), Array.isArray(value.hidden)) {
+      let seen = /* @__PURE__ */ new Set();
+      for (let raw of value.hidden) {
+        if (typeof raw != "string") continue;
+        let host = normalizeHost(clean2(raw));
+        host && (seen.delete(host), seen.add(host));
+      }
+      result.hidden = [...seen].slice(-500);
+    }
+    return result;
+  }
   function matchingRule(rules, host) {
     let name = host.toLowerCase();
     return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
@@ -9495,7 +9526,7 @@
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
     if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), result.dock = normalizeDock(value.dock), record(value.minuteLimits))
       for (let id of ["google", "bing"]) {
         let n2 = value.minuteLimits[id];
         typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
@@ -9600,7 +9631,7 @@
     ];
   }
   function SettingsPage() {
-    let { s: s3, t: t3, error, save } = useSession(), set = (patch) => save(patch).catch(error), switches = [
+    let { s: s3, t: t3, error, save } = useSession(), set = (patch) => save(patch).catch(error), setDock = (patch) => set({ dock: { ...s3.dock, ...patch } }), switches = [
       [
         "floating",
         t3("网页悬浮按钮", "Floating button"),
@@ -9813,6 +9844,99 @@
             onSelect: (hoverKey) => set({ hoverKey })
           }
         ) })
+      ] }),
+      !!0 && /* @__PURE__ */ a3("section", { class: "card stack options", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("悬浮按钮外观", "Floating button appearance") }),
+        /* @__PURE__ */ a3(Option, { title: t3("小号悬浮球", "Compact button"), children: /* @__PURE__ */ a3(
+          Toggle,
+          {
+            label: t3("小号悬浮球", "Compact button"),
+            checked: s3.dock.small,
+            onChange: (small) => setDock({ small })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("停靠位置", "Dock side"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            label: t3("停靠位置", "Dock side"),
+            value: s3.dock.side,
+            items: [
+              ["left", t3("左", "Left")],
+              ["right", t3("右", "Right")]
+            ],
+            onSelect: (side) => setDock({ side })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("单击操作", "Click action"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            label: t3("单击操作", "Click action"),
+            value: s3.dock.click,
+            items: [
+              ["translate", t3("翻译", "Translate")],
+              ["panel", t3("设置", "Settings")]
+            ],
+            onSelect: (click) => setDock({ click })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("不透明度", "Opacity"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("不透明度", "Opacity"),
+              min: 30,
+              max: 100,
+              step: 5,
+              value: s3.dock.opacity,
+              onChange: (e3) => setDock({ opacity: Number(e3.currentTarget.value) })
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: [
+            s3.dock.opacity,
+            "%"
+          ] })
+        ] }) }),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("隐藏网站", "Hidden sites") + " · " + s3.dock.hidden.length,
+            hint: t3("已隐藏悬浮按钮的站点数量。", "Sites where the floating button is hidden."),
+            children: /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                disabled: !s3.dock.hidden.length,
+                onClick: () => setDock({ hidden: [] }),
+                children: [
+                  /* @__PURE__ */ a3(Trash, { size: 15 }),
+                  t3("清空", "Clear")
+                ]
+              }
+            )
+          }
+        ),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("恢复默认外观", "Restore defaults"),
+            hint: t3(
+              "重置位置、尺寸、不透明度与单击操作，保留隐藏网站列表。",
+              "Reset side, position, size, opacity and click action. Keeps hidden sites."
+            ),
+            children: /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                onClick: () => {
+                  let { hidden: _3, ...defaults2 } = dockDefaults();
+                  setDock(defaults2);
+                },
+                children: t3("恢复默认", "Restore")
+              }
+            )
+          }
+        )
       ] }),
       /* @__PURE__ */ a3("section", { class: "card stack shortcuts", children: [
         /* @__PURE__ */ a3("h2", { children: [
@@ -12647,6 +12771,40 @@
   };
 
   // src/content/overlay.ts
+  var SVG_NS = "http://www.w3.org/2000/svg", ICONS = {
+    languages: ["m5 8 6 6", "m4 14 6-6 2-3", "M2 5h12", "M7 2h1", "m22 22-5-10-5 10", "M14 18h6"],
+    restore: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
+    settings: [
+      "M20 7h-9",
+      "M14 17H5",
+      "M17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+      "M7 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"
+    ],
+    star: [
+      "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"
+    ],
+    x: ["M18 6 6 18", "m6 6 12 12"],
+    globe: [
+      "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z",
+      "M2 12h20",
+      "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"
+    ],
+    eyeOff: [
+      "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
+      "M14.084 14.158a3 3 0 0 1-4.242-4.242",
+      "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+      "m2 2 20 20"
+    ]
+  };
+  function svgIcon(paths, size2, strokeWidth = 2) {
+    let svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"), svg.setAttribute("width", String(size2)), svg.setAttribute("height", String(size2)), svg.setAttribute("fill", "none"), svg.setAttribute("stroke", "currentColor"), svg.setAttribute("stroke-width", String(strokeWidth)), svg.setAttribute("stroke-linecap", "round"), svg.setAttribute("stroke-linejoin", "round"), svg.setAttribute("aria-hidden", "true");
+    for (let d3 of paths) {
+      let p3 = document.createElementNS(SVG_NS, "path");
+      p3.setAttribute("d", d3), svg.append(p3);
+    }
+    return svg;
+  }
   function element(tag, cls = "", text = "") {
     let node = document.createElement(tag);
     return node.className = cls, node.textContent = text, node;
@@ -12670,19 +12828,49 @@
   }
   var sheet = `
 :host{all:initial!important;position:fixed!important;inset:0!important;z-index:2147483646!important;pointer-events:none!important;display:block!important;direction:ltr!important;color-scheme:light dark!important}
-.wrap{--paper:#fff;--fg:#192825;--muted:#61706e;--surface:#f1f6f4;--line:#dbe4df;--accent:#066f62;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);text-align:left;letter-spacing:normal;word-break:normal}
-@media(prefers-color-scheme:dark){.system{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62}}
-.dark{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62}
+.wrap{--paper:#fff;--fg:#192825;--muted:#61706e;--surface:#f1f6f4;--line:#dbe4df;--accent:#066f62;--mint:#e6f5f2;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);text-align:left;letter-spacing:normal;word-break:normal}
+@media(prefers-color-scheme:dark){.system{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62;--mint:#1d3932}}
+.dark{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62;--mint:#1d3932}
 .wrap>*{pointer-events:auto;position:fixed;box-sizing:border-box}
 button{cursor:pointer;border:none;background:var(--surface);color:var(--fg);font:inherit;font-weight:550;border-radius:9px;padding:7px 11px;white-space:nowrap}
 button:hover{filter:brightness(.94)}
 button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .primary,.float.on{background:var(--accent);color:#fff}
+.dock{width:var(--ball,44px);height:var(--ball,44px);display:flex;align-items:center;z-index:3;touch-action:none;user-select:none;-webkit-touch-callout:none;opacity:var(--idle,.7);transition:opacity .18s}
+.dock[hidden]{display:none}
+.dock.hot,.dock.opened,.dock:hover,.dock.dragging,.dock:focus-within{opacity:1}
 .float,.quick{box-shadow:0 2px 6px #002d2312,0 5px 22px #002d231a;border:1px solid var(--line);background:var(--paper);padding:0}
-.float{right:9px;top:clamp(6px,58svh,100dvh - 46px);border-radius:13px;width:40px;height:40px;color:var(--fg);font-size:16px;transition:transform .16s}
-.float:hover{transform:translateX(-3px)}
+.float{touch-action:none;width:var(--ball,44px);height:var(--ball,44px);flex:none;display:grid;place-items:center;color:var(--accent);border-radius:50%;position:relative;z-index:2;transition:box-shadow .16s}
+.dock.right:not(.dragging) .float{border-radius:50% 0 0 50%;border-right:0}
+.dock.left:not(.dragging) .float{border-radius:0 50% 50% 0;border-left:0}
+.float.on{border-color:#ffffff80}
+.float:focus-visible{outline-offset:-3px}
+.float.loading::after{content:"";position:absolute;inset:3px;border-radius:50%;border:2px solid transparent;border-top-color:currentColor;animation:ot-spin 1.2s linear infinite;pointer-events:none}
+@keyframes ot-spin{to{transform:rotate(360deg)}}
+.flag{position:absolute;top:3px;left:3px;width:9px;height:9px;border-radius:50%;background:#ed712c;border:1px solid var(--paper);pointer-events:none}
+.flag[hidden]{display:none}
+.dock.dragging .float{cursor:grabbing;box-shadow:0 5px 25px #13352c38}
+.tools{display:flex;align-items:center;gap:2px;position:absolute;top:50%;height:var(--ball,44px);border-radius:999px;box-shadow:0 2px 6px #002b2210,0 10px 32px #002b221b;background:var(--paper);border:1px solid var(--line);transition:opacity .13s,transform .16s,visibility .13s;visibility:hidden;opacity:0;pointer-events:none}
+.dock.right .tools{right:8px;padding:3px calc(var(--ball,44px) - 3px) 3px 7px;transform:translate(12px,-50%);flex-direction:row-reverse}
+.dock.left .tools{left:8px;padding:3px 7px 3px calc(var(--ball,44px) - 3px);transform:translate(-12px,-50%)}
+.dock.hot:not(.dragging):not(.opened) .tools{opacity:1;pointer-events:auto;transform:translate(0,-50%);visibility:visible}
+.dock.hot:not(.dragging):not(.opened) .float:not(.on){border-color:transparent;box-shadow:none}
+.tools button{width:30px;height:30px;padding:0;border-radius:50%;background:transparent;color:var(--fg);display:grid;place-items:center}
+.tools button:hover{background:var(--mint);color:var(--accent);filter:none}
+.tip{position:absolute;width:max-content;max-width:min(280px,86vw);background:#112e2b;color:#f6fffc;padding:7px 11px;border-radius:9px;bottom:calc(100% + 8px);font-size:12px;line-height:1.55;pointer-events:none;box-shadow:0 2px 6px #002b2210,0 10px 32px #002b221b;display:none}
+.dock.right .tip{right:8px}
+.dock.left .tip{left:8px}
+.tip.below{top:calc(100% + 8px);bottom:auto}
+.dock.hot:not(.dragging):not(.opened) .tip{display:block}
+.tip kbd{margin-left:9px;font-size:11px;color:#c7e2db;background:transparent;border:none;font-family:inherit}
+.tip small{display:block;color:#cfede6;font-size:11px}
 .quick{background:var(--accent);color:white;border-radius:10px;padding:5px 12px;font-size:13px}
 .panel{background:var(--paper);max-width:calc(100vw - 24px);width:354px;border-radius:18px;box-shadow:0 10px 48px #09261c29,0 2px 9px #09261c10;border:1px solid var(--line);padding:16px;max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain}
+.panel.hide-menu{width:248px;padding:12px}
+.hide-list{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.hide-list button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:transparent;padding:8px 10px;border-radius:10px;font-weight:500}
+.hide-list button:hover{background:var(--surface);filter:none}
+.hide-note{margin:8px 4px 2px;font-size:12px;color:var(--muted);line-height:1.5}
 .heading,.buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .heading{font-size:13px;justify-content:space-between;font-weight:600}
 .close{padding:0 7px;font-size:18px;background:transparent}
@@ -12718,12 +12906,33 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           this.quick?.remove();
         },
         { passive: !0 }
+      ), window.addEventListener(
+        "resize",
+        () => {
+          this.dock && !this.moving && this.positionDock();
+        },
+        { passive: !0 }
       );
     }
     s;
     host = element("div");
     wrap = element("div", "wrap");
+    dock;
     float;
+    flag;
+    tools;
+    toolButtons = [];
+    tip;
+    status = { running: !1, busy: !1, failed: 0, approved: !1 };
+    actions;
+    hiddenTemporarily = !1;
+    hideOpen = !1;
+    moving;
+    gesture = null;
+    holdTimer = 0;
+    hideTimer = 0;
+    skipUntil = 0;
+    lastIconKey = "";
     floatingRect() {
       return this.float?.getBoundingClientRect();
     }
@@ -12737,10 +12946,173 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     t(zh2, en) {
       return choose(this.s, zh2, en);
     }
-    update(s3, running, toggle) {
-      if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.float?.remove(), !s3.floating) return;
-      let title = running ? this.t("显示原文", "Show original") : this.t("翻译网页", "Translate page");
-      this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = title + " · Alt+A", this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
+    setHot(hot) {
+      if (!(!this.dock || !this.tools)) {
+        this.dock.classList.toggle("hot", hot), this.tools.setAttribute("aria-hidden", String(!hot));
+        for (let b of this.toolButtons) b.tabIndex = hot ? 0 : -1;
+      }
+    }
+    reveal() {
+      clearTimeout(this.hideTimer), this.setHot(!0);
+    }
+    delayHide() {
+      clearTimeout(this.hideTimer), this.hideTimer = window.setTimeout(() => this.setHot(!1), 170);
+    }
+    activate() {
+      this.setHot(!1), this.s.dock.click === "panel" ? this.actions?.openPanel() : this.actions?.toggle();
+    }
+    removeDock() {
+      clearTimeout(this.holdTimer), clearTimeout(this.hideTimer), this.gesture = null, this.moving = void 0, this.lastIconKey = "", this.dock?.remove(), this.dock = void 0, this.float = void 0, this.flag = void 0, this.tools = void 0, this.toolButtons = [], this.tip = void 0;
+    }
+    ensureDock() {
+      if (this.dock) return;
+      let dock = element("div", "dock"), float = element("button", "float");
+      float.type = "button", float.dataset.otBall = "";
+      let flag = element("span", "flag");
+      flag.setAttribute("aria-hidden", "true"), flag.hidden = !0, float.append(flag), dock.addEventListener("pointerenter", (e3) => {
+        e3.pointerType === "mouse" && this.reveal();
+      }), dock.addEventListener("pointerleave", () => this.delayHide()), dock.addEventListener("focusin", (e3) => {
+        e3.target.matches(":focus-visible") && this.reveal();
+      }), dock.addEventListener("focusout", (e3) => {
+        dock.contains(e3.relatedTarget) || this.delayHide();
+      }), float.addEventListener(
+        "touchstart",
+        (e3) => {
+          e3.isTrusted && e3.cancelable && e3.preventDefault();
+        },
+        { passive: !1 }
+      ), float.addEventListener("contextmenu", (e3) => {
+        e3.preventDefault(), e3.stopPropagation(), e3.isTrusted && !this.gesture?.held && (this.setHot(!1), this.actions?.openPanel());
+      }), float.addEventListener("pointerdown", (e3) => {
+        if (!e3.isTrusted || e3.button !== 0 || !e3.isPrimary) return;
+        e3.stopPropagation();
+        let r3 = float.getBoundingClientRect(), g3 = {
+          id: e3.pointerId,
+          left: e3.clientX,
+          top: e3.clientY,
+          dx: e3.clientX - r3.x,
+          dy: e3.clientY - r3.y,
+          moved: !1,
+          held: !1
+        };
+        this.gesture = g3, this.skipUntil = 0;
+        try {
+          float.setPointerCapture(e3.pointerId);
+        } catch {
+        }
+        clearTimeout(this.holdTimer), this.holdTimer = window.setTimeout(() => {
+          this.gesture !== g3 || g3.moved || (g3.held = !0, this.skipUntil = Date.now() + 1e3, this.setHot(!1), this.actions?.openPanel());
+        }, 500);
+      }), float.addEventListener("pointermove", (e3) => {
+        let g3 = this.gesture;
+        if (!g3 || g3.id !== e3.pointerId || g3.held || !g3.moved && Math.hypot(e3.clientX - g3.left, e3.clientY - g3.top) < 7) return;
+        let size2 = this.s.dock.small ? 34 : 44;
+        g3.moved || (clearTimeout(this.holdTimer), g3.moved = !0, this.hideOpen && this.dismiss(), this.setHot(!1), dock.classList.add("dragging")), this.moving = {
+          x: Math.max(0, Math.min(innerWidth - size2, e3.clientX - g3.dx)),
+          y: Math.max(6, Math.min(innerHeight - size2 - 6, e3.clientY - g3.dy))
+        }, this.positionDock();
+      }), float.addEventListener("pointerup", (e3) => {
+        let g3 = this.gesture;
+        if (!g3 || g3.id !== e3.pointerId) return;
+        clearTimeout(this.holdTimer), this.gesture = null;
+        let touch = e3.pointerType === "touch";
+        if ((g3.moved || g3.held || touch) && (this.skipUntil = Date.now() + 800), touch && e3.isTrusted && !g3.moved && !g3.held && this.activate(), g3.moved) {
+          let size2 = this.s.dock.small ? 34 : 44, side = e3.clientX < innerWidth / 2 ? "left" : "right", y3 = Math.max(0, Math.min(1, (e3.clientY - g3.dy + size2 / 2) / Math.max(1, innerHeight)));
+          this.moving = void 0, dock.classList.remove("dragging"), this.s = { ...this.s, dock: { ...this.s.dock, side, y: y3 } }, this.renderDock(), this.actions?.persistDock({ side, y: y3 });
+        }
+      }), float.addEventListener("pointercancel", () => {
+        clearTimeout(this.holdTimer), this.gesture = null, this.moving = void 0, dock.classList.remove("dragging"), this.skipUntil = Date.now() + 800, this.positionDock();
+      }), float.addEventListener("click", (e3) => {
+        e3.stopPropagation(), !(!e3.isTrusted || e3.detail !== 0 && Date.now() < this.skipUntil) && this.activate();
+      });
+      let tools = element("div", "tools");
+      tools.setAttribute("aria-hidden", "true");
+      let settingsBtn = button("", () => {
+        this.setHot(!1), this.actions?.openPanel();
+      });
+      settingsBtn.append(svgIcon(ICONS.settings, 17));
+      let libraryBtn = button("", () => {
+        this.setHot(!1), this.actions?.openLibrary();
+      });
+      libraryBtn.append(svgIcon(ICONS.star, 17));
+      let hideBtn = button("", () => {
+        this.setHot(!1), this.openHide();
+      });
+      hideBtn.append(svgIcon(ICONS.x, 16));
+      for (let b of [settingsBtn, libraryBtn, hideBtn])
+        b.tabIndex = -1, tools.append(b);
+      let tip = element("div", "tip");
+      tip.setAttribute("role", "tooltip"), dock.append(float, tools, tip), this.wrap.append(dock), this.dock = dock, this.float = float, this.flag = flag, this.tools = tools, this.toolButtons = [settingsBtn, libraryBtn, hideBtn], this.tip = tip;
+    }
+    positionDock() {
+      if (!this.dock) return;
+      let size2 = this.s.dock.small ? 34 : 44;
+      if (this.dock.style.setProperty("--ball", size2 + "px"), this.dock.style.setProperty("--idle", String(this.s.dock.opacity / 100)), this.moving) {
+        this.dock.style.left = this.moving.x + "px", this.dock.style.right = "", this.dock.style.top = this.moving.y + "px";
+        return;
+      }
+      let top = Math.max(
+        6,
+        Math.min(innerHeight - size2 - 6, Math.round(innerHeight * this.s.dock.y - size2 / 2))
+      );
+      this.s.dock.side === "left" ? (this.dock.style.left = "0px", this.dock.style.right = "") : (this.dock.style.right = "0px", this.dock.style.left = ""), this.dock.style.top = top + "px", this.tip && this.tip.classList.toggle("below", top < 96);
+    }
+    renderDock() {
+      if (!this.dock || !this.float || !this.flag || !this.tip) return;
+      let { running, busy, failed, approved: approved2 } = this.status, progress = running && busy, edge = this.s.dock.side;
+      this.dock.classList.toggle("left", edge === "left"), this.dock.classList.toggle("right", edge === "right"), this.dock.classList.toggle("opened", this.hideOpen), this.dock.classList.toggle("dragging", !!this.moving);
+      let label = running ? this.t("显示原文", "Show original") : this.t("翻译成", "Translate to ") + languageName(this.s.target, this.s.locale), desc = this.s.dock.click === "panel" ? this.t("打开设置", "Open settings") : label, shortcut = this.s.dock.click === "translate" ? "Alt+A" : "", disclosure = !approved2 && this.s.dock.click === "translate" && !running ? (this.s.pageCaptions ? this.t("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : this.t("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(this.s.provider).name : "";
+      this.float.className = "float" + (running ? " on" : "") + (progress ? " loading" : ""), this.float.setAttribute("aria-label", desc), this.float.setAttribute("aria-pressed", String(running)), this.float.setAttribute("aria-busy", String(progress)), shortcut ? this.float.setAttribute("aria-keyshortcuts", shortcut) : this.float.removeAttribute("aria-keyshortcuts"), disclosure ? this.float.setAttribute("aria-description", disclosure) : this.float.removeAttribute("aria-description");
+      let iconKey = `${running ? "restore" : "languages"}:${this.s.dock.small ? 18 : 22}`;
+      this.lastIconKey !== iconKey && (this.lastIconKey = iconKey, this.float.querySelector("svg")?.remove(), this.float.prepend(
+        svgIcon(running ? ICONS.restore : ICONS.languages, this.s.dock.small ? 18 : 22, 2.15)
+      )), this.flag.hidden = failed <= 0;
+      let [settingsBtn, libraryBtn, hideBtn] = this.toolButtons;
+      if (settingsBtn) {
+        let l3 = this.t("设置", "Settings");
+        settingsBtn.title = l3, settingsBtn.setAttribute("aria-label", l3);
+      }
+      if (libraryBtn) {
+        let l3 = this.t("我的收藏", "Saved translations");
+        libraryBtn.title = l3, libraryBtn.setAttribute("aria-label", l3);
+      }
+      if (hideBtn) {
+        let l3 = this.t("隐藏悬浮球", "Hide floating button");
+        hideBtn.title = l3, hideBtn.setAttribute("aria-label", l3);
+      }
+      this.tip.textContent = "", this.tip.append(element("strong", "", desc)), shortcut && this.tip.append(element("kbd", "", shortcut)), disclosure && this.tip.append(element("small", "", disclosure)), this.positionDock();
+    }
+    openHide() {
+      let rect = this.float?.getBoundingClientRect(), panel = this.card(this.t("隐藏悬浮球", "Hide floating button"));
+      panel.classList.add("hide-menu"), this.hideOpen = !0, this.dock?.classList.add("opened");
+      let list = element("div", "hide-list"), addOption = (icon, label, onClick) => {
+        let item = button("", onClick);
+        item.append(svgIcon(icon, 16), element("span", "", label)), list.append(item);
+      };
+      addOption(ICONS.x, this.t("仅本页隐藏", "Hide until refresh"), () => {
+        this.hiddenTemporarily = !0, this.dismiss(), this.removeDock();
+      }), normalizeHost(location.hostname) && addOption(ICONS.globe, this.t("在此网站隐藏", "Hide on this site"), () => {
+        this.dismiss(), this.removeDock(), this.actions?.persistDock({ hideHost: !0 });
+      }), addOption(ICONS.eyeOff, this.t("在所有网站隐藏", "Hide everywhere"), () => {
+        this.dismiss(), this.removeDock(), this.actions?.persistDock({ hideEverywhere: !0 });
+      }), panel.append(
+        list,
+        element(
+          "p",
+          "hide-note",
+          this.t(
+            "可在扩展设置中重新开启。Alt+A 仍可翻译。",
+            "Re-enable in extension settings. Alt+A still translates."
+          )
+        )
+      ), rect && position(panel, rect);
+    }
+    update(s3, status, actions2) {
+      if (this.s = s3, this.status = status, this.actions = actions2, this.wrap.className = "wrap " + s3.theme, !s3.floating || this.hiddenTemporarily) {
+        this.hideOpen && this.dismiss(), this.removeDock();
+        return;
+      }
+      this.ensureDock(), this.renderDock();
     }
     info(message) {
       this.toast?.remove(), clearTimeout(this.timer), this.toast = element("div", "toast", message), this.toast.setAttribute("role", "status"), this.wrap.append(this.toast), this.timer = window.setTimeout(() => this.toast?.remove(), 3800);
@@ -12749,7 +13121,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.info(explain(err2, this.s.locale));
     }
     dismiss() {
-      this.hideOriginal(), this.panel?.remove(), this.panel = void 0, this.quick?.remove(), this.capture?.remove(), this.group && cancel(this.group), this.group = "";
+      this.hideOriginal(), this.hideOpen = !1, this.dock?.classList.remove("opened"), this.panel?.remove(), this.panel = void 0, this.quick?.remove(), this.capture?.remove(), this.group && cancel(this.group), this.group = "";
     }
     hideOriginal() {
       this.originalTip?.remove(), this.originalTip = void 0;
@@ -12901,7 +13273,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         start = void 0;
         let rect = box.getBoundingClientRect();
         if (overlay.remove(), !(rect.width < 8 || rect.height < 8)) {
-          this.float && (this.float.hidden = !0);
+          this.dock && (this.dock.hidden = !0);
           try {
             await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             let data = await rpc("capture"), image = new Image();
@@ -12921,7 +13293,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           } catch (err2) {
             this.error(err2);
           } finally {
-            this.float && (this.float.hidden = !1);
+            this.dock && (this.dock.hidden = !1);
           }
         }
       };
@@ -13740,8 +14112,8 @@ registerProcessor(
           "未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。",
           "No matching text. Check the target language or try Alt+W for the whole page."
         )
-      ) : err2 && err2 !== "noText" && overlay.error(err2), hooks.changed && !report && (report = window.setTimeout(() => {
-        report = 0, hooks.changed?.(state());
+      ) : err2 && err2 !== "noText" && overlay.error(err2), report || (report = window.setTimeout(() => {
+        report = 0, hooks.externalControl || updateOverlay(), hooks.changed?.(state());
       }, 150));
     }), floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect()), captions = new Captions2(
       active2.settings,
@@ -13771,17 +14143,37 @@ registerProcessor(
         detected: normalizeLang(document.documentElement.lang)
       };
     }
-    function update() {
+    function updateOverlay() {
+      let stats = reader.stats, host = normalizeHost(location.hostname), hiddenHost = !!host && active2.settings.dock.hidden.includes(host);
       overlay.update(
         {
           ...active2.settings,
-          floating: !hooks.externalControl && active2.settings.floating && !active2.blocked
+          floating: !hooks.externalControl && active2.settings.floating && !active2.blocked && !hiddenHost
         },
-        reader.running,
-        () => {
-          action("toggle");
+        {
+          running: stats.running,
+          busy: stats.busy,
+          failed: stats.failed,
+          approved: active2.approved
+        },
+        {
+          toggle: () => {
+            action("toggle");
+          },
+          openPanel: () => {
+            rpc("open", { page: "settings" });
+          },
+          openLibrary: () => {
+            rpc("open", { page: "library" });
+          },
+          persistDock: (patch) => {
+            rpc("dock", patch).then((next) => apply(effective(next))).catch((err2) => overlay.error(err2));
+          }
         }
-      ), hooks.changed?.(state());
+      );
+    }
+    function update() {
+      updateOverlay(), hooks.changed?.(state());
     }
     function stopVoice(error) {
       voice?.stop(), voice = void 0, error && overlay.error(error), hooks.changed?.(state());

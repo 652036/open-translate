@@ -1,4 +1,4 @@
-import { matchingRule, choose, type Settings } from '../shared/settings'
+import { matchingRule, choose, normalizeHost, type Settings } from '../shared/settings'
 import { webProvider } from '../shared/catalog'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
 import { normalizeLang } from '../shared/languages'
@@ -118,9 +118,10 @@ export async function mountPage(hooks: PageHooks = {}) {
         ),
       )
     else if (err && err !== 'noText') overlay.error(err)
-    if (hooks.changed && !report)
+    if (!report)
       report = window.setTimeout(() => {
         report = 0
+        if (!hooks.externalControl) updateOverlay()
         hooks.changed?.(state())
       }, 150)
   })
@@ -171,17 +172,41 @@ export async function mountPage(hooks: PageHooks = {}) {
       detected: normalizeLang(document.documentElement.lang),
     }
   }
-  function update() {
+  function updateOverlay() {
+    const stats = reader.stats
+    const host = normalizeHost(location.hostname)
+    const hiddenHost = !!host && active.settings.dock.hidden.includes(host)
     overlay.update(
       {
         ...active.settings,
-        floating: !hooks.externalControl && active.settings.floating && !active.blocked,
+        floating: !hooks.externalControl && active.settings.floating && !active.blocked && !hiddenHost,
       },
-      reader.running,
-      () => {
-        void action('toggle')
+      {
+        running: stats.running,
+        busy: stats.busy,
+        failed: stats.failed,
+        approved: active.approved,
+      },
+      {
+        toggle: () => {
+          void action('toggle')
+        },
+        openPanel: () => {
+          void rpc('open', { page: 'settings' })
+        },
+        openLibrary: () => {
+          void rpc('open', { page: 'library' })
+        },
+        persistDock: (patch) => {
+          void rpc('dock', patch)
+            .then((next) => apply(effective(next)))
+            .catch((err) => overlay.error(err))
+        },
       },
     )
+  }
+  function update() {
+    updateOverlay()
     hooks.changed?.(state())
   }
   function stopVoice(error?: string) {

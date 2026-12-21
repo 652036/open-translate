@@ -30,6 +30,14 @@ export type Bookmark = {
   target: Lang
   created: number
 }
+export type DockSettings = {
+  side: 'right' | 'left'
+  y: number
+  opacity: number
+  small: boolean
+  click: 'translate' | 'panel'
+  hidden: string[]
+}
 export type Settings = {
   /** Runtime version for rejecting requests from tabs with stale service settings. */
   connectionId?: string
@@ -48,6 +56,7 @@ export type Settings = {
   locale: 'zh' | 'en'
   tone: 'natural' | 'academic' | 'concise' | 'literal'
   floating: boolean
+  dock: DockSettings
   selection: boolean
   hover: boolean
   hoverKey: 'Alt' | 'Shift' | 'Control'
@@ -61,6 +70,16 @@ export type Settings = {
   cache: boolean
   rules: Rule[]
   glossary: Term[]
+}
+export function dockDefaults(): DockSettings {
+  return {
+    side: 'right',
+    y: 0.43,
+    opacity: 70,
+    small: false,
+    click: 'translate',
+    hidden: [],
+  }
 }
 export function defaults(locale = 'zh'): Settings {
   const chinese = locale.toLowerCase().startsWith('zh')
@@ -80,6 +99,7 @@ export function defaults(locale = 'zh'): Settings {
     locale: chinese ? 'zh' : 'en',
     tone: 'natural',
     floating: true,
+    dock: dockDefaults(),
     selection: true,
     hover: false,
     hoverKey: 'Alt',
@@ -128,6 +148,37 @@ export function normalizeDomain(raw: string) {
     return ''
   }
 }
+export function normalizeHost(raw: string) {
+  const input = raw.trim().toLowerCase()
+  if (!input || input.startsWith('*.')) return ''
+  if (/^[a-z][a-z0-9+.-]*:(?!\/\/)/i.test(input) && !/^\[[a-f0-9:]+\](:\d+)?$/i.test(input)) return ''
+  const domain = normalizeDomain(input)
+  return domain && !domain.startsWith('*.') ? domain : ''
+}
+export function normalizeDock(value: unknown): DockSettings {
+  const result = dockDefaults()
+  if (!record(value)) return result
+  result.side = pick(['left', 'right'], value.side, result.side)
+  result.y =
+    typeof value.y === 'number' && Number.isFinite(value.y)
+      ? Math.max(0, Math.min(1, value.y))
+      : result.y
+  result.opacity = clamp(value.opacity, 30, 100, result.opacity)
+  result.small = value.small === true
+  result.click = pick(['translate', 'panel'], value.click, result.click)
+  if (Array.isArray(value.hidden)) {
+    const seen = new Set<string>()
+    for (const raw of value.hidden) {
+      if (typeof raw !== 'string') continue
+      const host = normalizeHost(clean(raw))
+      if (!host) continue
+      seen.delete(host)
+      seen.add(host)
+    }
+    result.hidden = [...seen].slice(-500)
+  }
+  return result
+}
 export function matchingRule(rules: Rule[], host: string): Rule | undefined {
   const name = host.toLowerCase()
   return (
@@ -158,6 +209,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
       : result.accent
   result.scale = clamp(value.scale, 70, 160)
   result.captionScale = clamp(value.captionScale, 70, 180)
+  result.dock = normalizeDock(value.dock)
   if (record(value.minuteLimits)) {
     for (const id of ['google', 'bing'] as const) {
       const n = value.minuteLimits[id]
