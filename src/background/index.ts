@@ -55,20 +55,50 @@ function pageURL(page: Page, token?: string) {
     (token ? '?import=' + token : '')
   )
 }
+const handoffIndexKey = 'ot.handoffs.v1'
+const handoffBudget = 8 * 1024 * 1024
+type HandoffMeta = { key: string; created: number; size: number }
+let handoffQueue = Promise.resolve()
+function serialHandoff<T>(action: () => Promise<T>): Promise<T> {
+  const result = handoffQueue.then(action, action)
+  handoffQueue = result.then(
+    () => {},
+    () => {},
+  )
+  return result
+}
+async function readHandoffIndex(): Promise<HandoffMeta[]> {
+  const data = await chrome.storage.session.get(handoffIndexKey)
+  const raw = data[handoffIndexKey]
+  return Array.isArray(raw) ? (raw as HandoffMeta[]) : []
+}
 async function handoff(item: Handoff) {
   const token = crypto.randomUUID()
   const key = 'file:' + token
-  const session = chrome.storage.session
-  const contents = await session.get(null)
-  // One-time transfers disappear when read or at session end. Prune abandoned jobs.
-  const expired = Object.entries(contents)
-    .filter(
-      ([name, value]) =>
-        name.startsWith('file:') && Date.now() - (value as { created: number }).created > 300000,
-    )
-    .map(([name]) => name)
-  if (expired.length) await session.remove(expired)
-  await session.set({ [key]: { created: Date.now(), item } })
+  await serialHandoff(async () => {
+    const session = chrome.storage.session
+    const now = Date.now()
+    const entry = { created: now, item }
+    const size = JSON.stringify(entry).length
+    const existing = await readHandoffIndex()
+    const remove: string[] = []
+    const kept: HandoffMeta[] = []
+    // One-time transfers disappear when read or at session end. Prune abandoned jobs.
+    for (const meta of existing) {
+      if (now - meta.created > 300000) remove.push(meta.key)
+      else kept.push(meta)
+    }
+    let total = kept.reduce((sum, meta) => sum + meta.size, 0)
+    // Evict oldest transfers before exceeding the 10 MB MV3 session storage quota.
+    while (kept.length && total + size > handoffBudget) {
+      const oldest = kept.shift()!
+      total -= oldest.size
+      remove.push(oldest.key)
+    }
+    if (remove.length) await session.remove(remove)
+    kept.push({ key, created: now, size })
+    await session.set({ [key]: entry, [handoffIndexKey]: kept })
+  })
   await chrome.tabs.create({ url: pageURL('documents', token) })
   return true
 }
@@ -132,7 +162,7 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
       record.controller.signal,
     )
   } finally {
-    if (--record.users === 0) groups.delete(name)
+    if (--record.users === 0 && groups.get(name) === record) groups.delete(name)
   }
 }
 async function handle(message: Message, sender: chrome.runtime.MessageSender): Promise<unknown> {
@@ -188,7 +218,12 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
     case 'translate':
       return remote(data as Protocol['translate'][0], sender)
     case 'cancel': {
-      groups.get(`${sender.tab?.id}::${data}`)?.controller.abort()
+      const key = `${sender.tab?.id}::${data}`
+      const record = groups.get(key)
+      if (record) {
+        groups.delete(key)
+        record.controller.abort()
+      }
       return true
     }
     case 'revoke':
@@ -215,7 +250,9 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         queue.setLimits(next.settings.minuteLimits)
         if (next.connectionId !== old.connectionId) {
           generation++
-          for (const group of groups.values()) group.controller.abort()
+          const active = Array.from(groups.values())
+          groups.clear()
+          for (const group of active) group.controller.abort()
           queue.clear()
         } else if (
           type === 'save' &&
@@ -248,11 +285,21 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       return true
     case 'consume': {
       const key = 'file:' + data
-      const value = (await chrome.storage.session.get(key))[key] as
-        { item: Handoff; created: number } | undefined
-      await chrome.storage.session.remove(key)
-      if (value && Date.now() - value.created < 300000) return value.item
-      return undefined
+      return serialHandoff(async () => {
+        const stored = await chrome.storage.session.get([key, handoffIndexKey])
+        const value = stored[key] as { item: Handoff; created: number } | undefined
+        await chrome.storage.session.remove(key)
+        const existing = Array.isArray(stored[handoffIndexKey])
+          ? (stored[handoffIndexKey] as HandoffMeta[])
+          : []
+        if (existing.some((meta) => meta.key === key)) {
+          const next = existing.filter((meta) => meta.key !== key)
+          if (next.length) await chrome.storage.session.set({ [handoffIndexKey]: next })
+          else await chrome.storage.session.remove(handoffIndexKey)
+        }
+        if (value && Date.now() - value.created < 300000) return value.item
+        return undefined
+      })
     }
     case 'capture': {
       if (!sender.tab?.active || sender.tab.id === undefined) throw new Error('unavailable')
@@ -292,7 +339,13 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
   return true
 })
 function cancelTab(id: number) {
-  for (const [name, group] of groups) if (name.startsWith(id + '::')) group.controller.abort()
+  const prefix = id + '::'
+  for (const [name, group] of Array.from(groups.entries())) {
+    if (name.startsWith(prefix)) {
+      groups.delete(name)
+      group.controller.abort()
+    }
+  }
 }
 chrome.tabs.onRemoved.addListener(cancelTab)
 chrome.tabs.onUpdated.addListener((id, info) => {
@@ -306,15 +359,18 @@ const menus = [
   ['screenshot', 'translateScreenshot', ['page', 'image']],
 ] as const
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.removeAll().then(() => {
-    for (const [id, label, contexts] of menus)
-      chrome.contextMenus.create({
-        id,
-        title: chrome.i18n.getMessage(label),
-        contexts: [...contexts],
-        documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
-      })
-  })
+  chrome.contextMenus
+    .removeAll()
+    .then(() => {
+      for (const [id, label, contexts] of menus)
+        chrome.contextMenus.create({
+          id,
+          title: chrome.i18n.getMessage(label),
+          contexts: [...contexts],
+          documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
+        })
+    })
+    .catch(() => {})
 })
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'image' && info.srcUrl) {

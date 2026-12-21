@@ -30,11 +30,158 @@ function unpack(bytes: Uint8Array) {
   if (Object.keys(files).some((name) => /vbaProject\.bin$/i.test(name))) throw new Error('invalid')
   return files
 }
+const xhtmlEntities: Record<string, number> = {
+  nbsp: 160,
+  iexcl: 161,
+  cent: 162,
+  pound: 163,
+  curren: 164,
+  yen: 165,
+  brvbar: 166,
+  sect: 167,
+  uml: 168,
+  copy: 169,
+  ordf: 170,
+  laquo: 171,
+  not: 172,
+  shy: 173,
+  reg: 174,
+  macr: 175,
+  deg: 176,
+  plusmn: 177,
+  sup2: 178,
+  sup3: 179,
+  acute: 180,
+  micro: 181,
+  para: 182,
+  middot: 183,
+  cedil: 184,
+  sup1: 185,
+  ordm: 186,
+  raquo: 187,
+  frac14: 188,
+  frac12: 189,
+  frac34: 190,
+  iquest: 191,
+  Agrave: 192,
+  Aacute: 193,
+  Acirc: 194,
+  Atilde: 195,
+  Auml: 196,
+  Aring: 197,
+  AElig: 198,
+  Ccedil: 199,
+  Egrave: 200,
+  Eacute: 201,
+  Ecirc: 202,
+  Euml: 203,
+  Igrave: 204,
+  Iacute: 205,
+  Icirc: 206,
+  Iuml: 207,
+  ETH: 208,
+  Ntilde: 209,
+  Ograve: 210,
+  Oacute: 211,
+  Ocirc: 212,
+  Otilde: 213,
+  Ouml: 214,
+  times: 215,
+  Oslash: 216,
+  Ugrave: 217,
+  Uacute: 218,
+  Ucirc: 219,
+  Uuml: 220,
+  Yacute: 221,
+  THORN: 222,
+  szlig: 223,
+  agrave: 224,
+  aacute: 225,
+  acirc: 226,
+  atilde: 227,
+  auml: 228,
+  aring: 229,
+  aelig: 230,
+  ccedil: 231,
+  egrave: 232,
+  eacute: 233,
+  ecirc: 234,
+  euml: 235,
+  igrave: 236,
+  iacute: 237,
+  icirc: 238,
+  iuml: 239,
+  eth: 240,
+  ntilde: 241,
+  ograve: 242,
+  oacute: 243,
+  ocirc: 244,
+  otilde: 245,
+  ouml: 246,
+  divide: 247,
+  oslash: 248,
+  ugrave: 249,
+  uacute: 250,
+  ucirc: 251,
+  uuml: 252,
+  yacute: 253,
+  thorn: 254,
+  yuml: 255,
+  OElig: 338,
+  oelig: 339,
+  Scaron: 352,
+  scaron: 353,
+  Yuml: 376,
+  circ: 710,
+  tilde: 732,
+  ensp: 8194,
+  emsp: 8195,
+  thinsp: 8201,
+  zwnj: 8204,
+  zwj: 8205,
+  lrm: 8206,
+  rlm: 8207,
+  ndash: 8211,
+  mdash: 8212,
+  lsquo: 8216,
+  rsquo: 8217,
+  sbquo: 8218,
+  ldquo: 8220,
+  rdquo: 8221,
+  bdquo: 8222,
+  dagger: 8224,
+  Dagger: 8225,
+  bull: 8226,
+  hellip: 8230,
+  permil: 8240,
+  prime: 8242,
+  Prime: 8243,
+  lsaquo: 8249,
+  rsaquo: 8250,
+  oline: 8254,
+  euro: 8364,
+  trade: 8482,
+  larr: 8592,
+  uarr: 8593,
+  rarr: 8594,
+  darr: 8595,
+  harr: 8596,
+  minus: 8722,
+  infin: 8734,
+  ne: 8800,
+  le: 8804,
+  ge: 8805,
+}
 function xml(bytes: Uint8Array) {
   if (!bytes) throw new Error('invalid')
   const raw = strFromU8(bytes)
   if (/<!ENTITY/i.test(raw)) throw new Error('invalid')
-  const doc = new DOMParser().parseFromString(raw.replace(/&nbsp;/g, '&#160;'), 'application/xml')
+  const normalized = raw.replace(
+    /<!\[CDATA\[[\s\S]*?\]\]>|&([a-zA-Z][a-zA-Z0-9]*);/g,
+    (match, name?: string) =>
+      name && Object.hasOwn(xhtmlEntities, name) ? `&#${xhtmlEntities[name]};` : match,
+  )
+  const doc = new DOMParser().parseFromString(normalized, 'application/xml')
   if (doc.getElementsByTagName('parsererror').length) throw new Error('invalid')
   return doc
 }
@@ -57,9 +204,16 @@ function chapterPaths(files: Unzipped) {
     if (files[name] && !chapters.includes(name)) chapters.push(name)
   }
   if (files['META-INF/encryption.xml']) {
-    const paths = tags(xml(files['META-INF/encryption.xml']), 'CipherReference').map((e) =>
-      e.getAttribute('URI'),
-    )
+    const paths = tags(xml(files['META-INF/encryption.xml']), 'CipherReference')
+      .map((e) => e.getAttribute('URI'))
+      .filter((uri): uri is string => !!uri)
+      .map((uri) => {
+        try {
+          return decodeURIComponent(new URL(uri, 'https://book.invalid/').pathname.slice(1))
+        } catch {
+          return uri.replace(/^\/+/, '')
+        }
+      })
     if (chapters.some((name) => paths.includes(name))) throw new Error('encrypted')
   }
   if (!chapters.length) throw new Error('invalid')
@@ -87,10 +241,19 @@ function locations(kind: ArchiveKind, doc: Document) {
   }
   if (kind === 'xlsx') return [...tags(doc, 'si'), ...tags(doc, 'is')]
   const ns = kind === 'docx' ? 'wordprocessingml' : 'drawingml'
-  return tags(doc, 'p').filter((el) => el.namespaceURI?.includes(ns) && !tags(el, 'p').length)
+  return tags(doc, 'p').filter((el) => el.namespaceURI?.includes(ns))
+}
+function ownParagraph(node: Element, target: Element) {
+  for (let cur = node.parentElement; cur && cur !== target; cur = cur.parentElement) {
+    if (cur.localName === 'p' && cur.namespaceURI === target.namespaceURI) return false
+  }
+  return true
 }
 function textNodes(kind: ArchiveKind, el: Element) {
-  if (kind !== 'epub') return tags(el, 't').filter((n) => n.namespaceURI === el.namespaceURI)
+  if (kind !== 'epub')
+    return tags(el, 't').filter(
+      (n) => n.namespaceURI === el.namespaceURI && (kind === 'xlsx' || ownParagraph(n, el)),
+    )
   const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   const nodes: Node[] = []
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {

@@ -18,6 +18,40 @@ const acknowledgementTimeout = 3000
 // tabs must keep its reservation until even the latest possible start expires.
 const pendingLifetime = acknowledgementTimeout + minute
 type PageStarts = { key: string; starts: number[]; pending?: number }
+const tabStores = new WeakMap<object, Partial<Record<WebProvider, PageStarts>>>()
+
+function tabStoreFor(saveTab: object) {
+  let store = tabStores.get(saveTab)
+  if (!store) {
+    store = {}
+    tabStores.set(saveTab, store)
+  }
+  return store
+}
+
+function isPageStarts(value: unknown): value is PageStarts {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    typeof (value as PageStarts).key === 'string' &&
+    Array.isArray((value as PageStarts).starts)
+  )
+}
+
+function extractTabEntries(tabs: Record<string, unknown> = {}): PageStarts[] {
+  const entries: PageStarts[] = []
+  for (const raw of Object.values(tabs)) {
+    if (!raw || typeof raw !== 'object') continue
+    if (isPageStarts(raw)) {
+      entries.push(raw)
+      continue
+    }
+    for (const value of Object.values(raw as Record<string, unknown>)) {
+      if (isPageStarts(value)) entries.push(value)
+    }
+  }
+  return entries
+}
 
 // GM values are cached by each userscript instance. For active tabs ask the
 // manager for its own snapshot, after publishing our reservation. The durable
@@ -32,10 +66,13 @@ export function requestLog(id: WebProvider): StartLog | undefined {
   let active: PageStarts[] = []
 
   function publish() {
-    const entry = { key, starts, pending }
+    const entry: PageStarts = { key, starts: [...starts], pending }
     if (live) {
       try {
-        GM_saveTab(entry)
+        const store = tabStoreFor(GM_saveTab)
+        const merged = { ...store, [id]: entry }
+        GM_saveTab(merged)
+        store[id] = entry
       } catch {
         // Never downgrade to the cached path on a transient manager failure.
         if (pending !== undefined) return false
@@ -55,7 +92,7 @@ export function requestLog(id: WebProvider): StartLog | undefined {
       function finish(tabs: Record<string, unknown> = {}) {
         clearTimeout(timer)
         signal.removeEventListener('abort', stop)
-        resolve(Object.values(tabs) as PageStarts[])
+        resolve(extractTabEntries(tabs))
       }
       const stop = () => finish()
       const timer = setTimeout(stop, acknowledgementTimeout)

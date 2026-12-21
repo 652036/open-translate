@@ -14422,16 +14422,37 @@ registerProcessor(
   function write(key, value) {
     GM_setValue(key, JSON.stringify(value));
   }
-  var acknowledgementTimeout = 3e3, pendingLifetime = acknowledgementTimeout + 6e4;
+  var acknowledgementTimeout = 3e3, pendingLifetime = acknowledgementTimeout + 6e4, tabStores = /* @__PURE__ */ new WeakMap();
+  function tabStoreFor(saveTab) {
+    let store = tabStores.get(saveTab);
+    return store || (store = {}, tabStores.set(saveTab, store)), store;
+  }
+  function isPageStarts(value) {
+    return !!value && typeof value == "object" && typeof value.key == "string" && Array.isArray(value.starts);
+  }
+  function extractTabEntries(tabs = {}) {
+    let entries = [];
+    for (let raw of Object.values(tabs))
+      if (!(!raw || typeof raw != "object")) {
+        if (isPageStarts(raw)) {
+          entries.push(raw);
+          continue;
+        }
+        for (let value of Object.values(raw))
+          isPageStarts(value) && entries.push(value);
+      }
+    return entries;
+  }
   function requestLog(id) {
     let prefix = startsKey(id) + ".";
     if (typeof GM_listValues != "function" || typeof GM_deleteValue != "function") return;
     let live = typeof GM_getTabs == "function" && typeof GM_saveTab == "function", key = "", starts = [], pending, active2 = [];
     function publish() {
-      let entry = { key, starts, pending };
+      let entry = { key, starts: [...starts], pending };
       if (live)
         try {
-          GM_saveTab(entry);
+          let store = tabStoreFor(GM_saveTab), merged = { ...store, [id]: entry };
+          GM_saveTab(merged), store[id] = entry;
         } catch {
           if (pending !== void 0) return !1;
         }
@@ -14445,7 +14466,7 @@ registerProcessor(
     function snapshot2(signal) {
       return new Promise((resolve) => {
         function finish(tabs = {}) {
-          clearTimeout(timer), signal.removeEventListener("abort", stop), resolve(Object.values(tabs));
+          clearTimeout(timer), signal.removeEventListener("abort", stop), resolve(extractTabEntries(tabs));
         }
         let stop = () => finish(), timer = setTimeout(stop, acknowledgementTimeout);
         if (signal.aborted) return stop();
@@ -16220,11 +16241,156 @@ registerProcessor(
     if (Object.keys(files).some((name) => /vbaProject\.bin$/i.test(name))) throw new Error("invalid");
     return files;
   }
+  var xhtmlEntities = {
+    nbsp: 160,
+    iexcl: 161,
+    cent: 162,
+    pound: 163,
+    curren: 164,
+    yen: 165,
+    brvbar: 166,
+    sect: 167,
+    uml: 168,
+    copy: 169,
+    ordf: 170,
+    laquo: 171,
+    not: 172,
+    shy: 173,
+    reg: 174,
+    macr: 175,
+    deg: 176,
+    plusmn: 177,
+    sup2: 178,
+    sup3: 179,
+    acute: 180,
+    micro: 181,
+    para: 182,
+    middot: 183,
+    cedil: 184,
+    sup1: 185,
+    ordm: 186,
+    raquo: 187,
+    frac14: 188,
+    frac12: 189,
+    frac34: 190,
+    iquest: 191,
+    Agrave: 192,
+    Aacute: 193,
+    Acirc: 194,
+    Atilde: 195,
+    Auml: 196,
+    Aring: 197,
+    AElig: 198,
+    Ccedil: 199,
+    Egrave: 200,
+    Eacute: 201,
+    Ecirc: 202,
+    Euml: 203,
+    Igrave: 204,
+    Iacute: 205,
+    Icirc: 206,
+    Iuml: 207,
+    ETH: 208,
+    Ntilde: 209,
+    Ograve: 210,
+    Oacute: 211,
+    Ocirc: 212,
+    Otilde: 213,
+    Ouml: 214,
+    times: 215,
+    Oslash: 216,
+    Ugrave: 217,
+    Uacute: 218,
+    Ucirc: 219,
+    Uuml: 220,
+    Yacute: 221,
+    THORN: 222,
+    szlig: 223,
+    agrave: 224,
+    aacute: 225,
+    acirc: 226,
+    atilde: 227,
+    auml: 228,
+    aring: 229,
+    aelig: 230,
+    ccedil: 231,
+    egrave: 232,
+    eacute: 233,
+    ecirc: 234,
+    euml: 235,
+    igrave: 236,
+    iacute: 237,
+    icirc: 238,
+    iuml: 239,
+    eth: 240,
+    ntilde: 241,
+    ograve: 242,
+    oacute: 243,
+    ocirc: 244,
+    otilde: 245,
+    ouml: 246,
+    divide: 247,
+    oslash: 248,
+    ugrave: 249,
+    uacute: 250,
+    ucirc: 251,
+    uuml: 252,
+    yacute: 253,
+    thorn: 254,
+    yuml: 255,
+    OElig: 338,
+    oelig: 339,
+    Scaron: 352,
+    scaron: 353,
+    Yuml: 376,
+    circ: 710,
+    tilde: 732,
+    ensp: 8194,
+    emsp: 8195,
+    thinsp: 8201,
+    zwnj: 8204,
+    zwj: 8205,
+    lrm: 8206,
+    rlm: 8207,
+    ndash: 8211,
+    mdash: 8212,
+    lsquo: 8216,
+    rsquo: 8217,
+    sbquo: 8218,
+    ldquo: 8220,
+    rdquo: 8221,
+    bdquo: 8222,
+    dagger: 8224,
+    Dagger: 8225,
+    bull: 8226,
+    hellip: 8230,
+    permil: 8240,
+    prime: 8242,
+    Prime: 8243,
+    lsaquo: 8249,
+    rsaquo: 8250,
+    oline: 8254,
+    euro: 8364,
+    trade: 8482,
+    larr: 8592,
+    uarr: 8593,
+    rarr: 8594,
+    darr: 8595,
+    harr: 8596,
+    minus: 8722,
+    infin: 8734,
+    ne: 8800,
+    le: 8804,
+    ge: 8805
+  };
   function xml(bytes) {
     if (!bytes) throw new Error("invalid");
     let raw = strFromU8(bytes);
     if (/<!ENTITY/i.test(raw)) throw new Error("invalid");
-    let doc = new DOMParser().parseFromString(raw.replace(/&nbsp;/g, "&#160;"), "application/xml");
+    let normalized = raw.replace(
+      /<!\[CDATA\[[\s\S]*?\]\]>|&([a-zA-Z][a-zA-Z0-9]*);/g,
+      (match, name) => name && Object.hasOwn(xhtmlEntities, name) ? `&#${xhtmlEntities[name]};` : match
+    ), doc = new DOMParser().parseFromString(normalized, "application/xml");
     if (doc.getElementsByTagName("parsererror").length) throw new Error("invalid");
     return doc;
   }
@@ -16244,9 +16410,13 @@ registerProcessor(
       files[name] && !chapters.includes(name) && chapters.push(name);
     }
     if (files["META-INF/encryption.xml"]) {
-      let paths = tags(xml(files["META-INF/encryption.xml"]), "CipherReference").map(
-        (e3) => e3.getAttribute("URI")
-      );
+      let paths = tags(xml(files["META-INF/encryption.xml"]), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => {
+        try {
+          return decodeURIComponent(new URL(uri, "https://book.invalid/").pathname.slice(1));
+        } catch {
+          return uri.replace(/^\/+/, "");
+        }
+      });
       if (chapters.some((name) => paths.includes(name))) throw new Error("encrypted");
     }
     if (!chapters.length) throw new Error("invalid");
@@ -16269,10 +16439,18 @@ registerProcessor(
       );
     if (kind === "xlsx") return [...tags(doc, "si"), ...tags(doc, "is")];
     let ns = kind === "docx" ? "wordprocessingml" : "drawingml";
-    return tags(doc, "p").filter((el) => el.namespaceURI?.includes(ns) && !tags(el, "p").length);
+    return tags(doc, "p").filter((el) => el.namespaceURI?.includes(ns));
+  }
+  function ownParagraph(node, target) {
+    for (let cur = node.parentElement; cur && cur !== target; cur = cur.parentElement)
+      if (cur.localName === "p" && cur.namespaceURI === target.namespaceURI) return !1;
+    return !0;
   }
   function textNodes(kind, el) {
-    if (kind !== "epub") return tags(el, "t").filter((n2) => n2.namespaceURI === el.namespaceURI);
+    if (kind !== "epub")
+      return tags(el, "t").filter(
+        (n2) => n2.namespaceURI === el.namespaceURI && (kind === "xlsx" || ownParagraph(n2, el))
+      );
     let walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode())
       node.parentElement?.closest("script,style,code,math,[translate=no],.notranslate,[hidden]") || nodes.push(node);
