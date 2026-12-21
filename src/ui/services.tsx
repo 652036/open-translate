@@ -428,8 +428,8 @@ export function Services({ requested }: { requested?: string }) {
                 <h3>{t('网页上下文', 'Web page context')}</h3>
                 <small>
                   {t(
-                    '翻译网页正文时，附上同一节中紧邻且已提交翻译的上一段原文或标题，最多 480 字符。会额外发送文本，可能增加费用。',
-                    'Include up to 480 extra characters from the preceding paragraph or heading already submitted in this section. This can increase cost.',
+                    '翻译网页正文、字幕或声音时，附上同一节中紧邻的上一段原文、标题，或上一句字幕与语音，最多 480 字符。会额外发送文本，可能增加费用。',
+                    'Include up to 480 extra characters from the preceding paragraph or heading in this section, or the previous subtitle cue or spoken utterance on web pages. This can increase cost.',
                   )}
                 </small>
               </div>

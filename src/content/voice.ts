@@ -312,7 +312,7 @@ export class Voice {
     this.group = newGroup()
     this.pending = text
     const revision = ++this.revision
-    const previous = performance.now() - this.previousAt < 8000 ? this.previous : undefined
+    const previous = performance.now() - this.previousAt < 8000 ? this.previous || undefined : undefined
     this.show(this.s.mode === 'dual' || this.s.target === 'en' ? text : '')
     clearTimeout(this.expiry)
     this.expiry = window.setTimeout(() => {
@@ -328,6 +328,7 @@ export class Voice {
       source: 'en',
       hint: 'en',
       localContext: previous,
+      webPrevious: previous,
       realtime: true,
     }).then(
       (result) => {

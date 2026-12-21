@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { upcoming, cueText } from '../../src/content/caption-buffer'
+import { CaptionBuffer, upcoming, cueText } from '../../src/content/caption-buffer'
+import { defaults, type Settings } from '../../src/shared/settings'
+import type { Batch, Message } from '../../src/shared/messages'
+import { contextExcerpt } from '../../src/shared/text'
+import { buildRequest } from '../../src/background/provider'
+import { TranslatorQueue } from '../../src/background/queue'
 
 function cue(startTime: number, endTime: number, text = 'Line') {
   return { startTime, endTime, text } as VTTCue
@@ -56,4 +61,171 @@ test('Lookahead skips simultaneous speakers, stops at 10 seconds and tolerates u
     throw new Error('unavailable')
   }
   assert.equal(cueText(inaccessible), '')
+})
+
+test('CaptionBuffer forwards webPrevious under pageContext, matches take(), and shares TranslatorQueue cache keys with live cues', async () => {
+  const savedChrome = Object.getOwnPropertyDescriptor(globalThis, 'chrome')
+  const sent: Batch[] = []
+  let remoteCalls = 0
+  const queue = new TranslatorQueue(async (job) => {
+    remoteCalls++
+    return { text: `译:${job.previous ?? ''}|${job.text}` }
+  })
+  const settings: Settings = {
+    ...defaults(),
+    provider: 'openai',
+    captionPreload: true,
+    profiles: { openai: { pageContext: true } },
+  }
+
+  Object.defineProperty(globalThis, 'chrome', {
+    configurable: true,
+    writable: true,
+    value: {
+      runtime: {
+        sendMessage: async (message: Message) => {
+          if (message.type !== 'translate') return { ok: true, value: true }
+          const data = message.data as Batch
+          sent.push(data)
+          const profile = settings.profiles[data.provider]
+          const previous = contextExcerpt(
+            profile?.pageContext && data.webPrevious,
+            settings.glossary,
+            data.target,
+          )
+          const value = await queue.translateWithSource(
+            {
+              provider: data.provider,
+              profile,
+              key: 'TEST_KEY',
+              source: data.source,
+              target: data.target,
+              text: data.text,
+              previous,
+              tone: settings.tone,
+              realtime: data.realtime === true,
+              senses: data.senses,
+            },
+            data.hint,
+            settings,
+            new AbortController().signal,
+          )
+          return { ok: true, value }
+        },
+      },
+    },
+  })
+
+  try {
+    const first = cue(2, 4, 'The rocket cleared the tower.')
+    const second = cue(5, 7, 'It pitched downrange smoothly.')
+    const video = {
+      paused: false,
+      ended: false,
+      seeking: false,
+      playbackRate: 1,
+      duration: 60,
+      currentTime: 0.5,
+    } as unknown as HTMLVideoElement
+    const t = Object.assign(track([first, second]), { language: 'en' })
+    const buffer = new CaptionBuffer()
+
+    buffer.fill(video, t, settings, 'Ignition sequence started.')
+    assert.equal(sent.length, 2)
+    assert.equal(sent[0].webPrevious, 'Ignition sequence started.')
+    assert.equal(sent[1].webPrevious, 'The rocket cleared the tower.')
+
+    // Preloaded entries hit take() with matching threaded previous
+    const hit1 = buffer.take(first, 'The rocket cleared the tower.', 'en', 'Ignition sequence started.')
+    assert.ok(hit1)
+    assert.equal(await hit1.result, '译:Ignition sequence started.|The rocket cleared the tower.')
+
+    const hit2 = buffer.take(
+      second,
+      'It pitched downrange smoothly.',
+      'en',
+      'The rocket cleared the tower.',
+    )
+    assert.ok(hit2)
+    assert.equal(await hit2.result, '译:The rocket cleared the tower.|It pitched downrange smoothly.')
+    assert.equal(remoteCalls, 2)
+
+    // Live cue with the same previous hits the same TranslatorQueue cache entry (no extra remote call)
+    const livePrev = contextExcerpt('The rocket cleared the tower.', settings.glossary, settings.target)
+    const cached = await queue.translateWithSource(
+      {
+        provider: 'openai',
+        profile: settings.profiles.openai,
+        key: 'TEST_KEY',
+        source: settings.source,
+        target: settings.target,
+        text: 'It pitched downrange smoothly.',
+        previous: livePrev,
+        tone: settings.tone,
+        realtime: true,
+      },
+      'en',
+      settings,
+      new AbortController().signal,
+    )
+    assert.equal(cached.text, '译:The rocket cleared the tower.|It pitched downrange smoothly.')
+    assert.equal(remoteCalls, 2)
+
+    // buildRequest wraps LLM JSON { previous, text } and populates DeepL context
+    const openaiReq = buildRequest({
+      provider: 'openai',
+      key: 'TEST_KEY',
+      source: 'en',
+      target: 'zh-CN',
+      text: sent[1].text,
+      previous: livePrev,
+      tone: 'natural',
+    })
+    assert.deepEqual(JSON.parse(JSON.parse(openaiReq.init.body as string).messages[1].content), {
+      previous: 'The rocket cleared the tower.',
+      text: 'It pitched downrange smoothly.',
+    })
+    const deeplReq = buildRequest({
+      provider: 'deepl',
+      key: 'TEST_KEY',
+      source: 'en',
+      target: 'zh-CN',
+      text: sent[1].text,
+      previous: livePrev,
+      tone: 'natural',
+    })
+    assert.equal(JSON.parse(deeplReq.init.body as string).context, 'The rocket cleared the tower.')
+
+    // When pageContext is disabled, webPrevious is stripped and providers receive zero prior context
+    sent.length = 0
+    const disabled = { ...settings, profiles: { openai: { pageContext: false } } }
+    buffer.fill(video, t, disabled, 'Ignition sequence started.')
+    assert.equal(sent.length, 2)
+    assert.equal(sent[0].webPrevious, undefined)
+    assert.equal(sent[1].webPrevious, undefined)
+    const bareOpenai = buildRequest({
+      provider: 'openai',
+      key: 'TEST_KEY',
+      source: 'en',
+      target: 'zh-CN',
+      text: sent[1].text,
+      previous: undefined,
+      tone: 'natural',
+    })
+    assert.equal(JSON.parse(bareOpenai.init.body as string).messages[1].content, sent[1].text)
+    const bareDeepl = buildRequest({
+      provider: 'deepl',
+      key: 'TEST_KEY',
+      source: 'en',
+      target: 'zh-CN',
+      text: sent[1].text,
+      previous: undefined,
+      tone: 'natural',
+    })
+    assert.equal(JSON.parse(bareDeepl.init.body as string).context, undefined)
+    buffer.clear()
+  } finally {
+    if (savedChrome) Object.defineProperty(globalThis, 'chrome', savedChrome)
+    else delete (globalThis as Record<string, unknown>).chrome
+  }
 })

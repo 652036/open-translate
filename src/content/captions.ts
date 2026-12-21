@@ -174,11 +174,12 @@ export class Captions {
   private missingSince = 0
   private hinted = false
   private focus?: {
-    video: HTMLVideoElement
+    video?: HTMLVideoElement
     track?: TextTrack
-    src: string
+    src?: string
+    container?: Element
     page: string
-    time: number
+    time?: number
     last: number
     text: string
   }
@@ -186,7 +187,9 @@ export class Captions {
     if (!this.enabled) return
     if (
       document.hidden ||
-      (event.target === this.focus?.video && ['seeking', 'emptied', 'loadstart'].includes(event.type))
+      (this.focus?.video &&
+        event.target === this.focus.video &&
+        ['seeking', 'emptied', 'loadstart'].includes(event.type))
     )
       this.reset()
     this.schedule(0)
@@ -311,12 +314,14 @@ export class Captions {
     const focus = this.focus
     if (
       focus &&
-      (!video ||
-        focus.video !== video ||
-        focus.track !== cue?.track ||
-        focus.page !== location.pathname ||
-        focus.src !== video.currentSrc ||
-        Math.abs(focus.time - video.currentTime) >= 8)
+      (focus.page !== location.pathname ||
+        (focus.video
+          ? !video ||
+            focus.video !== video ||
+            focus.track !== cue?.track ||
+            focus.src !== video.currentSrc ||
+            Math.abs((focus.time ?? 0) - video.currentTime) >= 8
+          : now - focus.last > 8000 || (!!cue && (!!video || focus.container !== cue.container))))
     )
       this.reset()
     this.watch(cue)
@@ -351,6 +356,13 @@ export class Captions {
           this.missing()
         }
       } else this.missingSince = 0
+    } else {
+      this.focus ??= {
+        container: cue.container,
+        page: location.pathname,
+        last: now,
+        text: '',
+      }
     }
     const { text, hint, track, unit } = cue
     const s = this.settings
@@ -369,7 +381,13 @@ export class Captions {
         if (this.focus) this.focus.text = text.slice(-240)
         const group = (this.group = preview?.group ?? newGroup())
         const result =
-          preview?.result ?? translate(s, text, group, { hint, localContext: previous, realtime: true })
+          preview?.result ??
+          translate(s, text, group, {
+            hint,
+            localContext: previous,
+            webPrevious: previous || undefined,
+            realtime: true,
+          })
         this.display(cue, result)
       }
     }
@@ -383,10 +401,17 @@ export class Captions {
       const result = await response
       if (rev !== this.revision || !this.enabled) return
       const live = this.current()
-      if (!live || live.video !== cue.video || live.track !== cue.track || live.text !== cue.text) return
       if (
-        live.video &&
-        (this.focus?.src !== live.video.currentSrc || this.focus.page !== location.pathname)
+        !live ||
+        live.video !== cue.video ||
+        live.track !== cue.track ||
+        live.container !== cue.container ||
+        live.text !== cue.text
+      )
+        return
+      if (
+        (live.video && this.focus?.src !== live.video.currentSrc) ||
+        (this.focus && this.focus.page !== location.pathname)
       )
         return
       this.line.textContent = result

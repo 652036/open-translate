@@ -10982,8 +10982,8 @@
             /* @__PURE__ */ a3("div", { children: [
               /* @__PURE__ */ a3("h3", { children: t3("网页上下文", "Web page context") }),
               /* @__PURE__ */ a3("small", { children: t3(
-                "翻译网页正文时，附上同一节中紧邻且已提交翻译的上一段原文或标题，最多 480 字符。会额外发送文本，可能增加费用。",
-                "Include up to 480 extra characters from the preceding paragraph or heading already submitted in this section. This can increase cost."
+                "翻译网页正文、字幕或声音时，附上同一节中紧邻的上一段原文、标题，或上一句字幕与语音，最多 480 字符。会额外发送文本，可能增加费用。",
+                "Include up to 480 extra characters from the preceding paragraph or heading in this section, or the previous subtitle cue or spoken utterance on web pages. This can increase cost."
               ) })
             ] }),
             /* @__PURE__ */ a3(
@@ -13015,7 +13015,11 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (translatable(text, settings, hint)) {
           if (!this.entries.has(cue)) {
             if (pending >= 2) break;
-            let group = newGroup(), result = translate(settings, text, group, { hint, localContext: previous }), entry = {
+            let group = newGroup(), result = translate(settings, text, group, {
+              hint,
+              localContext: previous,
+              webPrevious: previous || void 0
+            }), entry = {
               text,
               hint,
               previous,
@@ -13162,7 +13166,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     hinted = !1;
     focus;
     wake = (event) => {
-      this.enabled && ((document.hidden || event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type)) && this.reset(), this.schedule(0));
+      this.enabled && ((document.hidden || this.focus?.video && event.target === this.focus.video && ["seeking", "emptied", "loadstart"].includes(event.type)) && this.reset(), this.schedule(0));
     };
     events = [
       "seeking",
@@ -13228,8 +13232,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       if (!this.enabled) return;
       this.schedule(document.hidden || this.linked && !document.querySelector("video") ? 900 : 180);
       let cue = this.current(), video = cue?.video, now = performance.now(), focus = this.focus;
-      if (focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== location.pathname || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue), this.source !== (cue?.text ?? "") && (this.clear(), this.source = cue?.text ?? ""), !cue) return;
-      video && (this.focus ??= {
+      if (focus && (focus.page !== location.pathname || (focus.video ? !video || focus.video !== video || focus.track !== cue?.track || focus.src !== video.currentSrc || Math.abs((focus.time ?? 0) - video.currentTime) >= 8 : now - focus.last > 8e3 || cue && (video || focus.container !== cue.container))) && this.reset(), this.watch(cue), this.source !== (cue?.text ?? "") && (this.clear(), this.source = cue?.text ?? ""), !cue) return;
+      video ? (this.focus ??= {
         video,
         track: cue.track,
         src: video.currentSrc,
@@ -13237,7 +13241,12 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         time: video.currentTime,
         last: now,
         text: ""
-      }, this.focus.time = video.currentTime, now - this.focus.last > 8e3 && (this.focus.text = ""), !cue.text && !cue.track && !video.paused && !video.ended && !this.hinted && this.mode !== "auto" ? this.missingSince ? now - this.missingSince > 5e3 && (this.hinted = !0, this.missing()) : this.missingSince = now : this.missingSince = 0);
+      }, this.focus.time = video.currentTime, now - this.focus.last > 8e3 && (this.focus.text = ""), !cue.text && !cue.track && !video.paused && !video.ended && !this.hinted && this.mode !== "auto" ? this.missingSince ? now - this.missingSince > 5e3 && (this.hinted = !0, this.missing()) : this.missingSince = now : this.missingSince = 0) : this.focus ??= {
+        container: cue.container,
+        page: location.pathname,
+        last: now,
+        text: ""
+      };
       let { text, hint, track, unit } = cue, s3 = this.settings;
       if (translatable(text, s3, hint)) {
         let parent = document.fullscreenElement ?? document.documentElement;
@@ -13246,7 +13255,12 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           if (!track && wait > 0) return this.schedule(Math.ceil(wait));
           let previous = this.focus?.text ?? "", preview = unit && this.buffer.take(unit, text, hint ?? "", previous);
           this.focus && (this.focus.text = text.slice(-240));
-          let group = this.group = preview?.group ?? newGroup(), result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
+          let group = this.group = preview?.group ?? newGroup(), result = preview?.result ?? translate(s3, text, group, {
+            hint,
+            localContext: previous,
+            webPrevious: previous || void 0,
+            realtime: !0
+          });
           this.display(cue, result);
         }
       }
@@ -13258,7 +13272,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         let result = await response;
         if (rev2 !== this.revision || !this.enabled) return;
         let live = this.current();
-        if (!live || live.video !== cue.video || live.track !== cue.track || live.text !== cue.text || live.video && (this.focus?.src !== live.video.currentSrc || this.focus.page !== location.pathname))
+        if (!live || live.video !== cue.video || live.track !== cue.track || live.container !== cue.container || live.text !== cue.text || live.video && this.focus?.src !== live.video.currentSrc || this.focus && this.focus.page !== location.pathname)
           return;
         this.line.textContent = result, this.line.lang = this.settings.target, this.position(live), (document.fullscreenElement ?? document.documentElement).append(this.host);
       } catch (err2) {
@@ -13589,13 +13603,14 @@ registerProcessor(
     translate(text) {
       if (!this.valid()) return;
       this.pending && cancel(this.group), this.group = newGroup(), this.pending = text;
-      let revision = ++this.revision, previous = performance.now() - this.previousAt < 8e3 ? this.previous : void 0;
+      let revision = ++this.revision, previous = performance.now() - this.previousAt < 8e3 && this.previous || void 0;
       this.show(this.s.mode === "dual" || this.s.target === "en" ? text : ""), clearTimeout(this.expiry), this.expiry = window.setTimeout(() => {
         this.revision === revision && (this.revision++, cancel(this.group), this.show(""), this.pending = "");
       }, 6500), this.s.target !== "en" && translate(this.s, text, this.group, {
         source: "en",
         hint: "en",
         localContext: previous,
+        webPrevious: previous,
         realtime: !0
       }).then(
         (result) => {

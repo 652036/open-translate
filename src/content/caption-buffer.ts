@@ -124,7 +124,11 @@ export class CaptionBuffer {
       if (!this.entries.has(cue)) {
         if (pending >= 2) break
         const group = newGroup()
-        const result = translate(settings, text, group, { hint, localContext: previous })
+        const result = translate(settings, text, group, {
+          hint,
+          localContext: previous,
+          webPrevious: previous || undefined,
+        })
         const entry: Preview = {
           text,
           hint,
