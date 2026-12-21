@@ -34,7 +34,7 @@ export class Lru<T> {
 type Pending = { users: Set<symbol>; promise: Promise<Translation>; controller: AbortController }
 export class TranslatorQueue {
   private pool = new Pool(3)
-  private webPool = new Pool(3)
+  private webPools: Record<WebProvider, Pool> = { google: new Pool(3), bing: new Pool(3) }
   private windows: Record<WebProvider, WebWindow>
   private pending = new Map<string, Pending>()
   private cache = new Lru<Translation>(400)
@@ -60,7 +60,9 @@ export class TranslatorQueue {
     this.cache.clear()
   }
   private async fetch(job: Job, signal: AbortSignal) {
-    const gate = webProvider(job.provider) ? this.windows[job.provider] : undefined
+    const provider = webProvider(job.provider) ? job.provider : undefined
+    const gate = provider ? this.windows[provider] : undefined
+    const pool = provider ? this.webPools[provider] : this.pool
     const checkReady = () => {
       if (signal.aborted) throw new Error('cancelled')
       if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429)
@@ -71,6 +73,7 @@ export class TranslatorQueue {
         if (err instanceof HttpError && err.status === 429) {
           const until = Date.now() + 1000 * Math.max(5, err.retryAfter || 0)
           this.cooldown.set(job.provider, Math.max(until, this.cooldown.get(job.provider) ?? 0))
+          gate?.wake()
         }
         throw err
       })
@@ -80,8 +83,8 @@ export class TranslatorQueue {
       checkReady()
       try {
         return await (gate
-          ? this.webPool.run(() => gate.run(signal, send), signal, job.realtime)
-          : this.pool.run(send, signal, job.realtime))
+          ? gate.run(signal, () => pool.run(send, signal, job.realtime), job.realtime, checkReady)
+          : pool.run(send, signal, job.realtime))
       } catch (err) {
         if (!(err instanceof HttpError)) throw err
         // Never automatically resubmit paid requests.

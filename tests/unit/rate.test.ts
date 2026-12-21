@@ -297,10 +297,139 @@ test('Realtime captions can pass waiting paragraphs without increasing concurren
   })
   const run = (text: string, realtime = false) =>
     q.translate({ ...job, text, realtime }, 'en', settings, signal())
-  const results = [run('a'), run('b'), run('c'), run('four'), run('five'), run('caption', true)]
+  const active = [run('a'), run('b'), run('c')]
+  await setImmediate()
+  const queued = [run('four'), run('five'), run('caption', true)]
   await setImmediate()
   assert.deepEqual(sent, ['a', 'b', 'c'])
   release()
-  await Promise.all(results)
+  await Promise.all([...active, ...queued])
   assert.deepEqual(sent, ['a', 'b', 'c', 'caption', 'four', 'five'])
+})
+
+test('Three or more rate-limited Google requests do not block Bing or occupy Bing concurrency slots', async (t) => {
+  const tick = clock(t)
+  const store = history(100)
+  let releaseBing!: () => void
+  const holdBing = new Promise<void>((done) => {
+    releaseBing = done
+  })
+  const sent: string[] = []
+  const q = new TranslatorQueue(async ({ provider, text }) => {
+    sent.push(provider + ':' + text)
+    if (provider === 'bing') await holdBing
+    return text
+  }, store)
+  const run = (provider: 'google' | 'bing', text: string) =>
+    q.translate({ ...job, provider, text }, 'en', settings, signal())
+  const google = ['g1', 'g2', 'g3', 'g4'].map((text) => run('google', text))
+  await setImmediate()
+  assert.deepEqual(sent, [])
+  const bing = ['b1', 'b2', 'b3', 'b4'].map((text) => run('bing', text))
+  await setImmediate()
+  assert.deepEqual(sent, ['bing:b1', 'bing:b2', 'bing:b3'])
+  releaseBing()
+  await Promise.all(bing)
+  assert.deepEqual(sent, ['bing:b1', 'bing:b2', 'bing:b3', 'bing:b4'])
+  await tick(57_999)
+  assert.equal(sent.length, 4)
+  await tick(1)
+  await Promise.all(google)
+  assert.equal(sent.length, 8)
+})
+
+test('Realtime captions preempt sleeping paragraphs on the next expiring rolling-minute slot', async (t) => {
+  const tick = clock(t)
+  const times = [Date.now() - 2000, ...Array<number>(99).fill(Date.now() - 1000)]
+  const store = {
+    read: () => times,
+    write: (next: number[]) => {
+      times.splice(0, times.length, ...next)
+    },
+  }
+  const sent: string[] = []
+  const q = new TranslatorQueue(async ({ text }) => {
+    sent.push(text)
+    return text
+  }, store)
+  const run = (text: string, realtime = false) =>
+    q.translate({ ...job, text, realtime }, 'en', settings, signal())
+  const paragraphs = ['p1', 'p2', 'p3', 'p4'].map((text) => run(text))
+  await setImmediate()
+  assert.deepEqual(sent, [])
+  const caption = run('caption', true)
+  await setImmediate()
+  await tick(57_999)
+  assert.deepEqual(sent, [])
+  await tick(1)
+  await caption
+  assert.deepEqual(sent, ['caption'])
+  await tick(1000)
+  await Promise.all(paragraphs)
+  assert.equal(sent[0], 'caption')
+  assert.equal(sent.length, 5)
+})
+
+test('Realtime captions preempt sleeping paragraphs on the next expiring burst-window slot', async (t) => {
+  const tick = clock(t)
+  const sent: string[] = []
+  const s = { ...settings, minuteLimits: {} }
+  const q = new TranslatorQueue(async ({ text }) => {
+    sent.push(text)
+    return text
+  })
+  const run = (text: string, realtime = false) =>
+    q.translate({ ...job, text, realtime }, 'en', s, signal())
+  await run('seed-0')
+  await tick(200)
+  await Promise.all(Array.from({ length: 19 }, (_, i) => run('seed-' + (i + 1))))
+  sent.length = 0
+  const paragraphs = ['p1', 'p2', 'p3', 'p4'].map((text) => run(text))
+  await setImmediate()
+  assert.deepEqual(sent, [])
+  const caption = run('caption', true)
+  await setImmediate()
+  await tick(849)
+  assert.deepEqual(sent, [])
+  await tick(1)
+  await caption
+  assert.deepEqual(sent, ['caption'])
+  await tick(200)
+  await Promise.all(paragraphs)
+  assert.equal(sent[0], 'caption')
+  assert.equal(sent.length, 5)
+})
+
+test('HTTP 429 cooldown wakes sleeping waiters immediately without waiting for the 20s slice or spending slots', async (t) => {
+  const tick = clock(t)
+  const store = history(99)
+  let rejectActive!: (err: Error) => void
+  const activeHold = new Promise<string>((_, reject) => {
+    rejectActive = reject
+  })
+  const sent: string[] = []
+  const q = new TranslatorQueue(async ({ provider, text }) => {
+    sent.push(provider + ':' + text)
+    if (provider === 'google' && text === 'active') return activeHold
+    return text
+  }, store)
+  const run = (text: string, provider: 'google' | 'bing' = 'google') =>
+    q.translate({ ...job, provider, text }, 'en', settings, signal())
+  const active = assert.rejects(run('active'), /429/)
+  await setImmediate()
+  assert.deepEqual(sent, ['google:active'])
+  assert.equal(store.read().length, 100)
+  const sleeping = ['w1', 'w2', 'w3'].map((text) => assert.rejects(run(text), /429/))
+  await setImmediate()
+  // Trigger HTTP 429 with a 10s Retry-After while w1..w3 are sleeping in WebWindow.
+  rejectActive(new HttpError(429, 10))
+  await Promise.all([active, ...sleeping])
+  // All sleeping waiters rejected immediately without advancing the clock or consuming slots.
+  assert.deepEqual(sent, ['google:active'])
+  assert.equal(store.read().length, 100)
+  // Bing remains unaffected by Google's 429 cooldown.
+  assert.equal(await run('bing-ok', 'bing'), 'bing-ok')
+  // Once the 10s cooldown and minute window expire, Google resumes normally.
+  await tick(58_000)
+  assert.equal(await run('recovered'), 'recovered')
 })

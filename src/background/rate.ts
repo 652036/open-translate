@@ -50,6 +50,9 @@ export class Pool {
   private urgent = new Set<() => void>()
   private running = 0
   constructor(private readonly limit: number) {}
+  get hasUrgent() {
+    return this.urgent.size > 0
+  }
   async run<T>(job: () => Promise<T>, signal?: AbortSignal, urgent = false): Promise<T> {
     check(signal)
     if (this.running >= this.limit) {
@@ -93,16 +96,21 @@ export class WebWindow {
   private serial = new Pool(1)
   private starts: number[] = []
   private limit?: number
-  private wake?: AbortController
+  private waiter?: AbortController
+  private waiterUrgent = false
   constructor(
     private id: WebProvider,
     private readonly log?: StartLog,
   ) {}
 
+  wake() {
+    this.waiter?.abort()
+  }
+
   setLimit(limit?: number) {
     if (limit === this.limit) return
     this.limit = limit
-    this.wake?.abort()
+    this.wake()
   }
 
   private async remaining() {
@@ -118,40 +126,63 @@ export class WebWindow {
     return budget(this.id, this.starts, now, this.limit)
   }
 
-  async run<T>(signal: AbortSignal, send: () => Promise<T>) {
+  async run<T>(signal: AbortSignal, send: () => Promise<T>, urgent = false, checkReady?: () => void) {
     // Serialize admission, not the request. Delays are outside the network timeout.
-    const { response } = await this.serial.run(async () => {
-      for (;;) {
-        check(signal)
-        const limit = this.limit
-        const { wait, available } = await this.remaining()
-        if (this.limit !== limit) continue
-        if (wait > 0) {
-          const wake = (this.wake = new AbortController())
-          try {
-            await delay(Math.min(wait, 20_000), AbortSignal.any([signal, wake.signal]))
-          } catch (err) {
-            if (!wake.signal.aborted) throw err
-          } finally {
-            this.wake = undefined
+    check(signal)
+    checkReady?.()
+    if (urgent && !this.waiterUrgent) this.wake()
+    for (;;) {
+      check(signal)
+      checkReady?.()
+      const result = await this.serial.run(
+        async () => {
+          for (;;) {
+            check(signal)
+            checkReady?.()
+            const limit = this.limit
+            const { wait, available } = await this.remaining()
+            if (this.limit !== limit) continue
+            check(signal)
+            checkReady?.()
+            if (wait > 0) {
+              if (!urgent && this.serial.hasUrgent) return null
+              const waiter = (this.waiter = new AbortController())
+              this.waiterUrgent = urgent
+              try {
+                await delay(Math.min(wait, 20_000), AbortSignal.any([signal, waiter.signal]))
+              } catch (err) {
+                if (!waiter.signal.aborted) throw err
+              } finally {
+                if (this.waiter === waiter) {
+                  this.waiter = undefined
+                  this.waiterUrgent = false
+                }
+              }
+              check(signal)
+              checkReady?.()
+              if (!urgent && this.serial.hasUrgent) return null
+              continue
+            }
+            const release = await this.log?.reserve?.(signal, available, limit)
+            if (release === null) continue
+            try {
+              if (release && (await this.remaining()).wait > 0) continue
+              if (this.limit !== limit) continue
+              check(signal)
+              checkReady?.()
+              const response = send()
+              this.starts.unshift(Date.now())
+              this.log?.write([...this.starts])
+              return { response }
+            } finally {
+              release?.()
+            }
           }
-          continue
-        }
-        const release = await this.log?.reserve?.(signal, available, limit)
-        if (release === null) continue
-        try {
-          if (release && (await this.remaining()).wait > 0) continue
-          if (this.limit !== limit) continue
-          check(signal)
-          const response = send()
-          this.starts.unshift(Date.now())
-          this.log?.write([...this.starts])
-          return { response }
-        } finally {
-          release?.()
-        }
-      }
-    }, signal)
-    return response
+        },
+        signal,
+        urgent,
+      )
+      if (result) return result.response
+    }
   }
 }

@@ -10616,6 +10616,9 @@
     waiting = /* @__PURE__ */ new Set();
     urgent = /* @__PURE__ */ new Set();
     running = 0;
+    get hasUrgent() {
+      return this.urgent.size > 0;
+    }
     async run(job, signal, urgent = !1) {
       if (check(signal), this.running >= this.limit) {
         let queue = urgent ? this.urgent : this.waiting;
@@ -10645,9 +10648,13 @@
     serial = new Pool(1);
     starts = [];
     limit;
-    wake;
+    waiter;
+    waiterUrgent = !1;
+    wake() {
+      this.waiter?.abort();
+    }
     setLimit(limit) {
-      limit !== this.limit && (this.limit = limit, this.wake?.abort());
+      limit !== this.limit && (this.limit = limit, this.wake());
     }
     async remaining() {
       let stored = await this.log?.read(), now = Date.now(), recent = (time) => recentStart(time, now);
@@ -10657,36 +10664,46 @@
       }
       return budget(this.id, this.starts, now, this.limit);
     }
-    async run(signal, send) {
-      let { response } = await this.serial.run(async () => {
-        for (; ; ) {
-          check(signal);
-          let limit = this.limit, { wait, available } = await this.remaining();
-          if (this.limit !== limit) continue;
-          if (wait > 0) {
-            let wake = this.wake = new AbortController();
-            try {
-              await delay(Math.min(wait, 2e4), AbortSignal.any([signal, wake.signal]));
-            } catch (err2) {
-              if (!wake.signal.aborted) throw err2;
-            } finally {
-              this.wake = void 0;
+    async run(signal, send, urgent = !1, checkReady) {
+      for (check(signal), checkReady?.(), urgent && !this.waiterUrgent && this.wake(); ; ) {
+        check(signal), checkReady?.();
+        let result = await this.serial.run(
+          async () => {
+            for (; ; ) {
+              check(signal), checkReady?.();
+              let limit = this.limit, { wait, available } = await this.remaining();
+              if (this.limit !== limit) continue;
+              if (check(signal), checkReady?.(), wait > 0) {
+                if (!urgent && this.serial.hasUrgent) return null;
+                let waiter = this.waiter = new AbortController();
+                this.waiterUrgent = urgent;
+                try {
+                  await delay(Math.min(wait, 2e4), AbortSignal.any([signal, waiter.signal]));
+                } catch (err2) {
+                  if (!waiter.signal.aborted) throw err2;
+                } finally {
+                  this.waiter === waiter && (this.waiter = void 0, this.waiterUrgent = !1);
+                }
+                if (check(signal), checkReady?.(), !urgent && this.serial.hasUrgent) return null;
+                continue;
+              }
+              let release = await this.log?.reserve?.(signal, available, limit);
+              if (release !== null)
+                try {
+                  if (release && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
+                  check(signal), checkReady?.();
+                  let response = send();
+                  return this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response };
+                } finally {
+                  release?.();
+                }
             }
-            continue;
-          }
-          let release = await this.log?.reserve?.(signal, available, limit);
-          if (release !== null)
-            try {
-              if (release && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
-              check(signal);
-              let response2 = send();
-              return this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response: response2 };
-            } finally {
-              release?.();
-            }
-        }
-      }, signal);
-      return response;
+          },
+          signal,
+          urgent
+        );
+        if (result) return result.response;
+      }
     }
   };
 
@@ -14200,7 +14217,7 @@ registerProcessor(
     }
     fetcher;
     pool = new Pool(3);
-    webPool = new Pool(3);
+    webPools = { google: new Pool(3), bing: new Pool(3) };
     windows;
     pending = /* @__PURE__ */ new Map();
     cache = new Lru(400);
@@ -14213,20 +14230,20 @@ registerProcessor(
       this.revision++, this.cache.clear();
     }
     async fetch(job, signal) {
-      let gate = webProvider(job.provider) ? this.windows[job.provider] : void 0, checkReady = () => {
+      let provider = webProvider(job.provider) ? job.provider : void 0, gate = provider ? this.windows[provider] : void 0, pool = provider ? this.webPools[provider] : this.pool, checkReady = () => {
         if (signal.aborted) throw new Error("cancelled");
         if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429);
       }, send = () => (checkReady(), this.fetcher(job, signal).catch((err2) => {
         if (err2 instanceof HttpError && err2.status === 429) {
           let until = Date.now() + 1e3 * Math.max(5, err2.retryAfter || 0);
-          this.cooldown.set(job.provider, Math.max(until, this.cooldown.get(job.provider) ?? 0));
+          this.cooldown.set(job.provider, Math.max(until, this.cooldown.get(job.provider) ?? 0)), gate?.wake();
         }
         throw err2;
       }));
       for (let attempt = 0; ; attempt++) {
         checkReady();
         try {
-          return await (gate ? this.webPool.run(() => gate.run(signal, send), signal, job.realtime) : this.pool.run(send, signal, job.realtime));
+          return await (gate ? gate.run(signal, () => pool.run(send, signal, job.realtime), job.realtime, checkReady) : pool.run(send, signal, job.realtime));
         } catch (err2) {
           if (!(err2 instanceof HttpError) || attempt || ![502, 503, 504].includes(err2.status) || !(gate || job.provider === "mymemory") || !(err2.retryAfter <= 2))
             throw err2;
