@@ -8832,7 +8832,25 @@
     let compiled = { lengths, terms };
     return cache.size >= 3 && cache.delete(cache.keys().next().value), cache.set(target, compiled), compiled;
   }
-  var reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu, word = (c3) => !!c3 && /[a-z0-9_]/i.test(c3);
+  var reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu, wordChar = /[\p{L}\p{M}\p{N}_]/u, unspacedScript = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u, word = (c3) => !!c3 && wordChar.test(c3) && !unspacedScript.test(c3);
+  function codePointAtIndex(text, index2) {
+    if (index2 < 0 || index2 >= text.length) return;
+    let high = text.charCodeAt(index2);
+    if (high >= 55296 && high <= 56319 && index2 + 1 < text.length) {
+      let low = text.charCodeAt(index2 + 1);
+      if (low >= 56320 && low <= 57343) return text.slice(index2, index2 + 2);
+    }
+    return text[index2];
+  }
+  function codePointBefore(text, index2) {
+    if (index2 <= 0 || index2 > text.length) return;
+    let prev = index2 - 1, low = text.charCodeAt(prev);
+    if (low >= 56320 && low <= 57343 && prev > 0) {
+      let high = text.charCodeAt(prev - 1);
+      if (high >= 55296 && high <= 56319) return text.slice(prev - 1, index2);
+    }
+    return text[prev];
+  }
   function maskTerms(text, glossary, target, options) {
     let { lengths, terms } = compile(glossary, target), chinese = !!options && (target === "zh-CN" || target === "zh-TW"), names = chinese ? modelAliases(text) : void 0, counter = 0, values = /* @__PURE__ */ new Map(), existing = new Set(Array.from(text.matchAll(marker), (m3) => m3[1])), token = (value) => {
       for (; existing.has(String(counter)); ) counter++;
@@ -8843,12 +8861,13 @@
       if (!terms.size || !input) return input;
       let cursor = 0, result = "";
       for (let i4 = 0; i4 < input.length; i4++) {
-        if (word(input[i4]) && word(input[i4 - 1])) continue;
+        if (word(codePointAtIndex(input, i4)) && word(codePointBefore(input, i4))) continue;
         let sizes = lengths.get(input[i4].toLowerCase());
         if (sizes)
           for (let size2 of sizes) {
             let end = i4 + size2;
-            if (end > input.length || word(input[end - 1]) && word(input[end])) continue;
+            if (end > input.length || word(codePointBefore(input, end)) && word(codePointAtIndex(input, end)))
+              continue;
             let value = terms.get(input.slice(i4, end).toLowerCase());
             if (value !== void 0) {
               result += input.slice(cursor, i4) + token(value), cursor = end, i4 = end - 1;

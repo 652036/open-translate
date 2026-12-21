@@ -44,6 +44,65 @@ test('glossary respects longest phrase, boundaries, literal regex, target langua
   )
 })
 
+test('glossary respects Unicode word boundaries across scripts, NFD marks, surrogate pairs and unspaced CJK', () => {
+  // French, German, Russian, and accented English words must not be corrupted by substring terms.
+  const { masked: euroMasked, restore: euroRestore } = maskTerms(
+    'La société parle darüber, Мир и Мировой, café, naïve, crème, façade, and мир.',
+    [
+      { from: 'soci', to: 'BAD' },
+      { from: 't', to: 'BAD' },
+      { from: 'dar', to: 'BAD' },
+      { from: 'ber', to: 'BAD' },
+      { from: 'мир', to: 'peace' },
+      { from: 'caf', to: 'BAD' },
+      { from: 'na', to: 'BAD' },
+      { from: 'cr', to: 'BAD' },
+      { from: 'fa', to: 'BAD' },
+      { from: 'ade', to: 'BAD' },
+      { from: 'café', to: 'coffeehouse' },
+    ],
+    'en',
+  )
+  assert.equal(
+    euroRestore(euroMasked),
+    'La société parle darüber, peace и Мировой, coffeehouse, naïve, crème, façade, and peace.',
+  )
+
+  // NFD decomposed text (base letter + combining mark) stays intact as one word.
+  const nfd = 'Visit cafe\u0301 and cafe today'
+  const { masked: nfdMasked, restore: nfdRestore } = maskTerms(
+    nfd,
+    [{ from: 'cafe', to: '咖啡馆' }],
+    'zh-CN',
+  )
+  assert.equal(nfdRestore(nfdMasked), 'Visit cafe\u0301 and 咖啡馆 today')
+
+  // Astral-plane Unicode letters (UTF-16 surrogate pairs) enforce word boundaries properly.
+  const astral = '𐐀cat cat𐐀 𐐀 cat 🍀cat'
+  const { masked: astralMasked, restore: astralRestore } = maskTerms(
+    astral,
+    [
+      { from: 'cat', to: '猫' },
+      { from: '𐐀', to: 'LETTER' },
+    ],
+    'zh-CN',
+  )
+  assert.equal(astralRestore(astralMasked), '𐐀cat cat𐐀 LETTER 猫 🍀猫')
+
+  // Unspaced CJK and Southeast Asian scripts still match glossary terms inside continuous text.
+  const { masked: cjkMasked, restore: cjkRestore } = maskTerms(
+    '使用人工智能技术、東京タワーを見る、ภาษาไทยดี',
+    [
+      { from: '人工智能', to: 'AI' },
+      { from: '東京', to: 'Tokyo' },
+      { from: 'タワー', to: 'Tower' },
+      { from: 'ไทย', to: 'Thai' },
+    ],
+    'en',
+  )
+  assert.equal(cjkRestore(cjkMasked), '使用AI技术、TokyoTowerを見る、ภาษาThaiดี')
+})
+
 test('untrusted long numeric markers cannot break placeholder allocation', () => {
   const existing = '⟦' + '9'.repeat(300) + '⟧'
   const { masked, restore } = maskTerms(

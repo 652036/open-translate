@@ -117,7 +117,29 @@ function compile(glossary: readonly Term[], target: Lang): Dictionary {
 }
 
 const reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu
-const word = (c: string | undefined) => !!c && /[a-z0-9_]/i.test(c)
+const wordChar = /[\p{L}\p{M}\p{N}_]/u
+const unspacedScript =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
+const word = (c: string | undefined) => !!c && wordChar.test(c) && !unspacedScript.test(c)
+function codePointAtIndex(text: string, index: number) {
+  if (index < 0 || index >= text.length) return undefined
+  const high = text.charCodeAt(index)
+  if (high >= 0xd800 && high <= 0xdbff && index + 1 < text.length) {
+    const low = text.charCodeAt(index + 1)
+    if (low >= 0xdc00 && low <= 0xdfff) return text.slice(index, index + 2)
+  }
+  return text[index]
+}
+function codePointBefore(text: string, index: number) {
+  if (index <= 0 || index > text.length) return undefined
+  const prev = index - 1
+  const low = text.charCodeAt(prev)
+  if (low >= 0xdc00 && low <= 0xdfff && prev > 0) {
+    const high = text.charCodeAt(prev - 1)
+    if (high >= 0xd800 && high <= 0xdbff) return text.slice(prev - 1, index)
+  }
+  return text[prev]
+}
 export type TranslationOptions = {
   source: Source
   webMT?: boolean
@@ -150,12 +172,16 @@ export function maskTerms(
     let cursor = 0,
       result = ''
     for (let i = 0; i < input.length; i++) {
-      if (word(input[i]) && word(input[i - 1])) continue
+      if (word(codePointAtIndex(input, i)) && word(codePointBefore(input, i))) continue
       const sizes = lengths.get(input[i].toLowerCase())
       if (!sizes) continue
       for (const size of sizes) {
         const end = i + size
-        if (end > input.length || (word(input[end - 1]) && word(input[end]))) continue
+        if (
+          end > input.length ||
+          (word(codePointBefore(input, end)) && word(codePointAtIndex(input, end)))
+        )
+          continue
         const value = terms.get(input.slice(i, end).toLowerCase())
         if (value === undefined) continue
         result += input.slice(cursor, i) + token(value)
