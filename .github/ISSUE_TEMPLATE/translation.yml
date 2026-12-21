@@ -1,0 +1,43 @@
+name: 译文反馈
+description: 反馈误译、漏译、专名或上下文识别问题
+title: '译文反馈 | '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        此处公开可见。请只提供有权分享的最短片段，隐去账号、网址参数和私人信息。请勿粘贴整页内容。
+  - type: input
+    id: environment
+    attributes:
+      label: 安装方式和版本
+      placeholder: 油猴版 0.6.6，Chrome
+    validations:
+      required: true
+  - type: input
+    id: service
+    attributes:
+      label: 翻译服务、语言方向和增强翻译开关
+      placeholder: 微软翻译，英语到简体中文，增强翻译已开启
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: 原文及必要的上下文
+      description: 场景是网页、字幕还是文件？如果同一个词有多种含义，可补充前后各一句。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际译文
+      description: 如果没有译文，请说明漏掉了哪一部分。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 建议译法或问题所在
+      description: 可以说明哪些专名应保留，或者译文在哪一处改变了原意。
+    validations:
+      required: true

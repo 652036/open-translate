@@ -2545,6 +2545,7 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
   const calls = await requests()
   assert.equal(calls.length, 1)
   assert.equal(calls[0].url, descriptor)
+  assert.equal(calls[0].anonymous, true)
   assert.equal(calls[0].method, 'GET')
   assert.equal(calls[0].data, undefined)
   await install.evaluate((el) => el.click())
@@ -2568,7 +2569,7 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
     window.fixture.response = '<html>Sign in</html>'
   })
   await check.click()
-  await popup.getByText(/检查失败/).waitFor()
+  await popup.getByText(/检查失败，请确认油猴能连接 GitHub。/).waitFor()
   await checkFit(f)
   await page.evaluate((value) => {
     window.fixture.response = value

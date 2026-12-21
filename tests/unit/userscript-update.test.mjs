@@ -28,6 +28,15 @@ const old = '0.0.0'
 
 test('the generated update descriptor is exactly the release header at the pinned main path', () => {
   const script = file(base + '.user.js')
+  const pkg = JSON.parse(file('package.json'))
+  const lock = JSON.parse(file('package-lock.json'))
+  assert.equal(config.version, pkg.version)
+  assert.equal(lock.version, pkg.version)
+  assert.equal(lock.packages[''].version, pkg.version)
+  assert.equal(pkg.repository.url, 'git+' + config.namespace + '.git')
+  assert.equal(field('homepageURL'), config.namespace)
+  assert.equal(field('supportURL'), pkg.bugs.url)
+  assert.equal(field('license'), 'MIT AND ISC AND MPL-2.0 AND Apache-2.0 AND CC0-1.0')
   assert.ok(script.startsWith(header))
   assert.equal(header.split('// ==/UserScript==')[1], '\n')
   assert.ok(header.length < 16384)
@@ -149,7 +158,7 @@ test('twelve-hour clock survives navigation, deduplicates tabs, and alerts only 
   assert.equal(req.url, config.metaURL)
   assert.equal(req.fetch, true)
   assert.equal(req.redirect, 'follow')
-  assert.equal(req.anonymous, false)
+  assert.equal(req.anonymous, true)
   assert.equal(req.data, undefined)
   assert.deepEqual(Object.keys(req.headers), ['Cache-Control'])
   assert.deepEqual(h.alerts, [next])
@@ -184,7 +193,7 @@ test('missed checks collapse to a single attempt on restore, including offline a
   assert.equal(h.requests.length, 2)
 })
 
-test('only the pinned identity and a numerically higher release are accepted, including a signed redirect', async () => {
+test('the version comparison is numeric and redirected query strings are never retained', async () => {
   const h = fixture()
   const tab = h.tab()
   for (const [version, available] of [
@@ -215,6 +224,26 @@ test('only the pinned identity and a numerically higher release are accepted, in
   assert.equal(h.requests.length, 3)
 })
 
+test('manual checks use public metadata without cookies and keep the original install URL', async () => {
+  const raw = config.metaURL.replace('github.com', 'raw.githubusercontent.com').replace('/raw/', '/')
+  for (const finalUrl of [config.metaURL, raw, raw.replace('/refs/heads/', '/')]) {
+    const h = fixture()
+    const tab = h.tab()
+    h.answer = (req) => req.onload({ status: 200, responseText: replacement(next), finalUrl })
+    const pending = tab.check()
+    await h.advance(500)
+    await pending
+    assert.equal(h.requests.length, 1)
+    const [req] = h.requests
+    assert.equal(req.anonymous, true)
+    assert.equal(req.url, config.metaURL)
+    assert.equal(req.data, undefined)
+    assert.deepEqual(Object.keys(req.headers), ['Cache-Control'])
+    assert.equal(tab.state().available, next)
+    assert.equal(tab.downloadURL, config.downloadURL)
+  }
+})
+
 test('no login pages, duplicates, swapped scripts or arbitrary installer URLs, even on HTTP 200', async () => {
   const h = fixture()
   const tab = h.tab()
@@ -232,6 +261,8 @@ test('no login pages, duplicates, swapped scripts or arbitrary installer URLs, e
     { responseText: text + '\nalert(1)' },
     { responseText: text + ' '.repeat(17000) },
     { finalUrl: 'https://github.com/login' },
+    { finalUrl: config.metaURL.replace('https://', 'https://example@') },
+    { finalUrl: config.metaURL.replace('/main/', '/other/') },
     { finalUrl: 'https://raw.githubusercontent.com.wrong.invalid/stuff' },
     { finalUrl: 'bad URL' },
   ]) {
@@ -247,6 +278,7 @@ test('no login pages, duplicates, swapped scripts or arbitrary installer URLs, e
   const count = h.requests.length
   await h.advance(interval - 1000)
   assert.equal(h.requests.length, count)
+  assert.ok(h.requests.every((req) => req.anonymous === true))
 })
 
 test('an unanswered request expires, stale callbacks are ignored and failed storage cannot start a request', async () => {

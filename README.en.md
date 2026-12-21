@@ -1,0 +1,49 @@
+<p align="center"><img src="public/icons/mark.svg" alt="" width="72"></p>
+
+# Open Translate
+
+[简体中文](README.md) · English
+
+Read web pages in two languages, translate video captions, or work with images and documents. Click the floating button to translate a page and click again to restore it. Open Translate runs as a standalone userscript or a browser extension.
+
+**[Install the userscript](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js)** · [Download the source](https://github.com/652036/open-translate/archive/refs/heads/main.zip) · [Build the extension](#build-the-extension) · [MIT](LICENSE)
+
+![Original English text with a Chinese translation under each paragraph](docs/screenshots/reading.png)
+
+## Quick start
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) and allow user scripts in your browser. Open the [install link](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js) and confirm the installation. If the browser downloads the file, import the `.user.js` file in Tampermonkey.
+2. Reload a page. Right-click or long-press the floating button to choose a language, translation service and display mode. You can also press `Alt+S`.
+3. Click the button or press `Alt+A` to translate. For video, turn on captions in the player first. The script can translate captions the player exposes. It cannot read subtitles painted directly into video frames.
+
+**Privacy.** The first translation sends the selected text and any linked captions to the chosen provider. The default is an unofficial Google Translate endpoint. Other options include Microsoft Translator, your own API and local models. API keys are stored locally without additional encryption. Check your provider before translating sensitive material. See the [privacy guide in Chinese](PRIVACY.md).
+
+**Updates.** Version 0.6.6 asks the userscript manager to check public metadata without login cookies every 12 hours. For an immediate check, open **More → Check for script updates**. Tampermonkey controls installation. Keep the original script entry when upgrading to preserve settings. You do not need a GitHub account.
+
+## Build the extension
+
+Use the extension for screenshots, image OCR and PDF translation. Install Node.js 24 and npm 11, then run the following commands in the project directory.
+
+```sh
+npm ci
+npm run package
+```
+
+- In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable developer mode and load `dist/chromium` as an unpacked extension.
+- In Firefox, open `about:debugging#/runtime/this-firefox` and load `dist/firefox/manifest.json` as a temporary add-on. Firefox removes temporary add-ons on restart.
+
+The extension and the userscript keep separate settings. Enable one at a time. The build writes ZIP files and checksums to `artifacts/`. The repository is public. The npm publication guard prevents accidental package uploads.
+
+## Contribute
+
+[Report a bug, a translation problem or a feature request](https://github.com/652036/open-translate/issues/new/choose) in English or Chinese. For mistranslations, include a short example, the output, your suggested wording, the language pair and the provider. Replace real account details with fictional ones.
+
+For a security issue, check [Security](https://github.com/652036/open-translate/security) for a private reporting option. If unavailable, open a blank issue requesting a private contact method. Keep vulnerability details and credentials out of public discussions.
+
+Fork the repository, create a branch from `main`, add regression coverage and explain what you tested. Run `npm run check` and `npm test`. If you change the userscript or shared code, run `npm run build:userscript`, review the generated files and verify them with `npm run check:userscript`. Include the generated changes in your pull request.
+
+[Contribution guide](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md) (in Chinese)
+
+## Licensing
+
+Original project code is licensed under the [MIT License](LICENSE). Third-party components retain their licenses, including [MPL-2.0 site rules](third_party/immersive-translate/README.md), [CC0 and MIT name data](third_party/brands/README.md), [Apache-2.0 speech components](third_party/vosk/README.md) and ISC/MIT icons. Preserve attribution, applicable license texts and the modified rule source when redistributing.

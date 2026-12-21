@@ -1,7 +1,15 @@
 {
   "name": "open-translate",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "description": "Bilingual web, video and document translation for Chromium, Firefox and Tampermonkey",
+  "homepage": "https://github.com/652036/open-translate#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/652036/open-translate.git"
+  },
+  "bugs": {
+    "url": "https://github.com/652036/open-translate/issues"
+  },
   "private": true,
   "type": "module",
   "license": "MIT",

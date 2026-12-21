@@ -1,4 +1,7 @@
+* text=auto eol=lf
+*.png binary
 userscript/*.user.js text eol=lf linguist-generated=true
+userscript/*.meta.js text eol=lf linguist-generated=true
 third_party/immersive-translate/*.zip binary linguist-vendored=true
 third_party/immersive-translate/LICENSE text eol=lf
 third_party/immersive-translate/sites.json text eol=lf
