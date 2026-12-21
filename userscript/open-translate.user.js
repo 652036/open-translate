@@ -1722,30 +1722,125 @@
     let short = name.split("-")[0];
     return short === "iw" ? "he" : short === "nb" || short === "nn" ? "no" : short === "tl" ? "fil" : Object.hasOwn(languages, short) ? short : void 0;
   }
-  function scriptLang(text) {
-    if (/[ぁ-ゟァ-ヿ]/u.test(text)) return "ja";
-    if (/[가-힣]/u.test(text)) return "ko";
-    if (new RegExp("\\p{Script=Han}", "u").test(text)) return "zh-CN";
-    if (/[\u0e00-\u0e7f]/.test(text)) return "th";
-    if (/[\u0590-\u05ff]/.test(text)) return "he";
-    if (/[\u0370-\u03ff]/.test(text)) return "el";
-    if (/[\u0400-\u04ff]/.test(text)) return /[їієґ]/i.test(text) ? "uk" : "ru";
-    if (/[\u0600-\u06ff]/.test(text)) return "ar";
-    if (/[\u0900-\u097f]/.test(text)) return "hi";
+  var SCRIPT_PATTERNS = {
+    kana: new RegExp("(?=\\p{L})(?:\\p{Script=Hiragana}|\\p{Script=Katakana}|ー)", "gu"),
+    hangul: new RegExp("(?=\\p{L})\\p{Script=Hangul}", "gu"),
+    han: new RegExp("(?=\\p{L})\\p{Script=Han}", "gu"),
+    cyrillic: new RegExp("(?=\\p{L})\\p{Script=Cyrillic}", "gu"),
+    arabic: new RegExp("(?=\\p{L})\\p{Script=Arabic}", "gu"),
+    devanagari: new RegExp("(?=\\p{L})\\p{Script=Devanagari}", "gu"),
+    thai: new RegExp("(?=\\p{L})\\p{Script=Thai}", "gu"),
+    hebrew: new RegExp("(?=\\p{L})\\p{Script=Hebrew}", "gu"),
+    greek: new RegExp("(?=\\p{L})\\p{Script=Greek}", "gu"),
+    latin: new RegExp("(?=\\p{L})\\p{Script=Latin}", "gu")
+  }, SCRIPT_LANGS = {
+    kana: /* @__PURE__ */ new Set(["ja"]),
+    hangul: /* @__PURE__ */ new Set(["ko"]),
+    han: /* @__PURE__ */ new Set(["zh-CN", "zh-TW", "ja"]),
+    cyrillic: /* @__PURE__ */ new Set(["ru", "uk", "bg", "sr", "mn", "kk"]),
+    arabic: /* @__PURE__ */ new Set(["ar", "fa", "ur"]),
+    devanagari: /* @__PURE__ */ new Set(["hi", "ne", "mr"]),
+    thai: /* @__PURE__ */ new Set(["th"]),
+    hebrew: /* @__PURE__ */ new Set(["he"]),
+    greek: /* @__PURE__ */ new Set(["el"]),
+    latin: /* @__PURE__ */ new Set([
+      "en",
+      "es",
+      "fr",
+      "de",
+      "pt",
+      "it",
+      "vi",
+      "id",
+      "ms",
+      "tr",
+      "nl",
+      "pl",
+      "sv",
+      "no",
+      "da",
+      "fi",
+      "cs",
+      "ro",
+      "hu",
+      "ca",
+      "sk",
+      "sl",
+      "et",
+      "lv",
+      "lt",
+      "hr",
+      "sw",
+      "fil",
+      "is",
+      "af",
+      "az",
+      "uz",
+      "eu",
+      "gl"
+    ])
+  }, SINGLE_SCRIPT_LANG = {
+    kana: "ja",
+    hangul: "ko",
+    thai: "th",
+    hebrew: "he",
+    greek: "el"
+  }, MAJORITY_SCRIPTS = [
+    "cyrillic",
+    "arabic",
+    "devanagari",
+    "thai",
+    "hebrew",
+    "greek",
+    "latin"
+  ];
+  function countLetters(text, pattern) {
+    return text.match(pattern)?.length ?? 0;
+  }
+  function scriptProfile(text) {
+    return {
+      kana: countLetters(text, SCRIPT_PATTERNS.kana),
+      hangul: countLetters(text, SCRIPT_PATTERNS.hangul),
+      han: countLetters(text, SCRIPT_PATTERNS.han),
+      cyrillic: countLetters(text, SCRIPT_PATTERNS.cyrillic),
+      arabic: countLetters(text, SCRIPT_PATTERNS.arabic),
+      devanagari: countLetters(text, SCRIPT_PATTERNS.devanagari),
+      thai: countLetters(text, SCRIPT_PATTERNS.thai),
+      hebrew: countLetters(text, SCRIPT_PATTERNS.hebrew),
+      greek: countLetters(text, SCRIPT_PATTERNS.greek),
+      latin: countLetters(text, SCRIPT_PATTERNS.latin),
+      total: countLetters(text, new RegExp("\\p{L}", "gu"))
+    };
+  }
+  function dominantScript(text) {
+    let counts = scriptProfile(text), { kana, hangul, han, total } = counts;
+    if (total === 0) return;
+    let ja = kana > 0 ? kana + han : 0;
+    if (ja > 0 && ja >= Math.max(1, (total - ja) / 2) && ja >= hangul) return "kana";
+    if (hangul > 0 && hangul >= Math.max(1, (total - hangul) / 2) && hangul >= han) return "hangul";
+    if (han > 0 && han >= Math.max(1, (total - han) / 2)) return "han";
+    for (let family of MAJORITY_SCRIPTS)
+      if (counts[family] * 2 > total) return family;
+  }
+  function isScriptCompatible(script, lang) {
+    return SCRIPT_LANGS[script].has(lang);
+  }
+  function scriptDefault(script, text) {
+    if (!script || script === "latin") return;
+    let single = SINGLE_SCRIPT_LANG[script];
+    if (single) return single;
+    if (script === "han") return "zh-CN";
+    if (script === "cyrillic") return /[їієґ]/i.test(text) ? "uk" : "ru";
+    if (script === "arabic") return "ar";
+    if (script === "devanagari") return "hi";
   }
   async function identify(text, hint) {
-    let strong = scriptLang(text), fallback = normalizeLang(hint);
-    if (strong === "zh-CN" && (fallback === "zh-TW" || fallback === "ja")) return fallback;
-    if (strong === "ja" || strong === "ko") return strong;
-    try {
-      return strong ?? fallback ?? "en";
-    } catch {
-    }
-    return strong ?? fallback ?? "en";
+    let script = dominantScript(text), fallback = normalizeLang(hint), single = script ? SINGLE_SCRIPT_LANG[script] : void 0;
+    return single || (script === "han" && (fallback === "zh-TW" || fallback === "ja") || fallback && (!script || isScriptCompatible(script, fallback)) ? fallback : scriptDefault(script, text) ?? "en");
   }
   function isTargetText(text, target, hint) {
-    let page = normalizeLang(hint), script = scriptLang(text);
-    return target === "zh-CN" || target === "zh-TW" ? script !== "zh-CN" || page === "ja" || page?.startsWith("zh-") && page !== target || target === "zh-TW" && page !== "zh-TW" ? !1 : (text.match(new RegExp("\\p{Script=Han}", "gu"))?.length ?? 0) >= Math.max(1, (text.match(/[a-z]/gi)?.length ?? 0) / 2) : target === "ja" || target === "ko" ? script === target : !!page && page === target && (!script || script === target);
+    let page = normalizeLang(hint), script = dominantScript(text);
+    return target === "zh-CN" || target === "zh-TW" ? !(script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target || target === "zh-TW" && page !== "zh-TW") : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
   }
 
   // third_party/brands/catalog.json

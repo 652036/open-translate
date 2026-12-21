@@ -9,7 +9,7 @@ import {
   normalizeSettings,
   portable,
 } from '../../src/shared/settings'
-import { isTargetText, normalizeLang } from '../../src/shared/languages'
+import { identify, isTargetText, normalizeLang, scriptLang, type Lang } from '../../src/shared/languages'
 import { validEndpoint, originPattern } from '../../src/shared/catalog'
 
 test('chunking is lossless and bounded by bytes without splitting markers or Unicode', () => {
@@ -201,4 +201,170 @@ test('Minute limits are optional independent positive integers and imports canno
   assert.equal(imported.pageCaptions, false)
   assert.equal(imported.captionPreload, false)
   assert.deepEqual(imported.minuteLimits, safe.minuteLimits)
+})
+
+test('mixed-script English with isolated Japanese or Korean terms is not skipped or misclassified', async () => {
+  const jaMixed =
+    'This English article explains the word ありがとう and how it is used in daily conversation.'
+  const jaKatakanaMixed = 'We watched a new アニメ episode after dinner with friends yesterday.'
+  const koMixed = 'The Korean greeting 안녕하세요 is one of the first phrases travelers learn.'
+  const koLoanMixed = 'Many people enjoy eating 김치 alongside barbecue dishes in restaurants.'
+
+  for (const text of [jaMixed, jaKatakanaMixed]) {
+    assert.equal(scriptLang(text), undefined)
+    assert.equal(isTargetText(text, 'ja'), false)
+    assert.equal(isTargetText(text, 'ja', 'en'), false)
+    assert.equal(isTargetText(text, 'ja', 'ja'), false)
+    assert.notEqual(await identify(text), 'ja')
+    assert.notEqual(await identify(text, 'en'), 'ja')
+    assert.notEqual(await identify(text, 'ja'), 'ja')
+  }
+
+  for (const text of [koMixed, koLoanMixed]) {
+    assert.equal(scriptLang(text), undefined)
+    assert.equal(isTargetText(text, 'ko'), false)
+    assert.equal(isTargetText(text, 'ko', 'en'), false)
+    assert.equal(isTargetText(text, 'ko', 'ko'), false)
+    assert.notEqual(await identify(text), 'ko')
+    assert.notEqual(await identify(text, 'en'), 'ko')
+    assert.notEqual(await identify(text, 'ko'), 'ko')
+  }
+
+  // Native Japanese and Korean (including short Latin technical terms) still classify as ja/ko.
+  assert.equal(isTargetText('日本語の文章を正しく判定します。', 'ja'), true)
+  assert.equal(isTargetText('JavaScriptの配列メソッド', 'ja'), true)
+  assert.equal(isTargetText('東京都', 'ja', 'ja'), true)
+  assert.equal(isTargetText('東京都', 'ja'), false)
+  assert.equal(isTargetText('東京都', 'zh-CN', 'ja'), false)
+  assert.equal(await identify('日本語の文章を正しく判定します。', 'en'), 'ja')
+
+  assert.equal(isTargetText('한국어 문장을 정확하게 판별합니다.', 'ko'), true)
+  assert.equal(isTargetText('React 컴포넌트 렌더링', 'ko'), true)
+  assert.equal(await identify('한국어 문장을 정확하게 판별합니다.', 'en'), 'ko')
+})
+
+test('shared-script languages skip native pages with matching hints and respect compatible hints in identify', async () => {
+  const samples: ReadonlyArray<{ lang: Lang; text: string; mismatchedHint: Lang; defaultLang: Lang }> = [
+    {
+      lang: 'fa',
+      text: 'این یک متن فارسی برای بررسی تشخیص زبان است.',
+      mismatchedHint: 'ar',
+      defaultLang: 'ar',
+    },
+    {
+      lang: 'ur',
+      text: 'یہ اردو زبان میں لکھا گیا ایک نمونہ جملہ ہے۔',
+      mismatchedHint: 'ar',
+      defaultLang: 'ar',
+    },
+    {
+      lang: 'bg',
+      text: 'Българският език е официален език в България.',
+      mismatchedHint: 'ru',
+      defaultLang: 'ru',
+    },
+    {
+      lang: 'sr',
+      text: 'Српски језик се пише ћирилицом и латиницом.',
+      mismatchedHint: 'ru',
+      defaultLang: 'ru',
+    },
+    {
+      lang: 'mn',
+      text: 'Монгол хэл нь Монгол Улсын албан ёсны хэл юм.',
+      mismatchedHint: 'ru',
+      defaultLang: 'ru',
+    },
+    {
+      lang: 'kk',
+      text: 'Қазақ тілі Қазақстан Республикасының мемлекеттік тілі.',
+      mismatchedHint: 'uk',
+      defaultLang: 'uk',
+    },
+    {
+      lang: 'ne',
+      text: 'नेपाली भाषा नेपालको आधिकारिक भाषा हो।',
+      mismatchedHint: 'hi',
+      defaultLang: 'hi',
+    },
+    {
+      lang: 'mr',
+      text: 'मराठी ही महाराष्ट्राची राजभाषा आहे.',
+      mismatchedHint: 'hi',
+      defaultLang: 'hi',
+    },
+  ]
+
+  for (const { lang, text, mismatchedHint, defaultLang } of samples) {
+    assert.equal(isTargetText(text, lang, lang), true, `native ${lang} with matching hint should skip`)
+    assert.equal(
+      isTargetText(text, lang, `${lang}-XX`),
+      true,
+      `native ${lang} with regional hint should skip`,
+    )
+    assert.equal(
+      isTargetText(text, lang, mismatchedHint),
+      false,
+      `${lang} target with mismatched ${mismatchedHint} hint should translate`,
+    )
+    assert.equal(isTargetText(text, lang), false, `${lang} target without hint should not skip`)
+    assert.equal(
+      isTargetText('This is an English paragraph on a foreign page.', lang, lang),
+      false,
+      `English text on ${lang} page should translate`,
+    )
+    assert.equal(await identify(text, lang), lang, `identify should prefer compatible ${lang} hint`)
+    assert.equal(
+      await identify(text, 'en'),
+      defaultLang,
+      `identify should ignore script-incompatible hint for ${lang}`,
+    )
+  }
+
+  // Cross-language Arabic page translated into Persian must not skip.
+  assert.equal(isTargetText('هذا نص عربي يجب ترجمته إلى الفارسية.', 'fa', 'ar'), false)
+})
+
+test('identify only short-circuits chrome.i18n.detectLanguage on dominant single-language scripts', async () => {
+  const prevChrome = (globalThis as { chrome?: unknown }).chrome
+  let calls = 0
+  ;(globalThis as { chrome?: unknown }).chrome = {
+    i18n: {
+      detectLanguage: async (text: string) => {
+        calls++
+        if (text.includes('ありがとう') || text.includes('안녕하세요')) {
+          return { isReliable: true, languages: [{ language: 'en', percentage: 95 }] }
+        }
+        if (text.includes('فارسی')) {
+          return { isReliable: false, languages: [{ language: 'ar', percentage: 60 }] }
+        }
+        return { isReliable: true, languages: [{ language: 'fa', percentage: 99 }] }
+      },
+    },
+  }
+  try {
+    // Dominant single-language scripts short-circuit before chrome.i18n.detectLanguage.
+    assert.equal(await identify('こんにちは世界'), 'ja')
+    assert.equal(await identify('안녕하세요 반갑습니다'), 'ko')
+    assert.equal(await identify('สวัสดีชาวโลก'), 'th')
+    assert.equal(await identify('שלום עולם'), 'he')
+    assert.equal(await identify('Γεια σου κόσμε'), 'el')
+    assert.equal(calls, 0)
+
+    // Mixed-script English with isolated kana/Hangul calls detectLanguage instead of short-circuiting.
+    assert.equal(await identify('The Japanese word ありがとう means thank you in English.'), 'en')
+    assert.equal(await identify('The Korean word 안녕하세요 means hello in English.'), 'en')
+    assert.equal(calls, 2)
+
+    // Unreliable browser detection falls back to script-compatible page hint instead of script default.
+    assert.equal(await identify('این یک متن فارسی است.', 'fa'), 'fa')
+    assert.equal(calls, 3)
+
+    // Reliable browser detection is still respected for shared-script text.
+    assert.equal(await identify('سلام دنیا و خوش آمدید.', 'ar'), 'fa')
+    assert.equal(calls, 4)
+  } finally {
+    if (prevChrome === undefined) delete (globalThis as { chrome?: unknown }).chrome
+    else (globalThis as { chrome?: unknown }).chrome = prevChrome
+  }
 })

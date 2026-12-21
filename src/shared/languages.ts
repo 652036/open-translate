@@ -83,46 +83,182 @@ export function normalizeLang(code?: string): Lang | undefined {
   return Object.hasOwn(languages, short) ? (short as Lang) : undefined
 }
 
-// Strong script evidence still works for short phrases where statistical detection often fails.
-export function scriptLang(text: string): Lang | undefined {
-  if (/[ぁ-ゟァ-ヿ]/u.test(text)) return 'ja'
-  if (/[가-힣]/u.test(text)) return 'ko'
-  if (/\p{Script=Han}/u.test(text)) return 'zh-CN'
-  if (/[\u0e00-\u0e7f]/.test(text)) return 'th'
-  if (/[\u0590-\u05ff]/.test(text)) return 'he'
-  if (/[\u0370-\u03ff]/.test(text)) return 'el'
-  if (/[\u0400-\u04ff]/.test(text)) return /[їієґ]/i.test(text) ? 'uk' : 'ru'
-  if (/[\u0600-\u06ff]/.test(text)) return 'ar'
-  if (/[\u0900-\u097f]/.test(text)) return 'hi'
+type ScriptFamily =
+  | 'kana'
+  | 'hangul'
+  | 'han'
+  | 'cyrillic'
+  | 'arabic'
+  | 'devanagari'
+  | 'thai'
+  | 'hebrew'
+  | 'greek'
+  | 'latin'
+
+type ScriptProfile = Record<ScriptFamily, number> & { total: number }
+
+const SCRIPT_PATTERNS: Record<ScriptFamily, RegExp> = {
+  kana: /(?=\p{L})(?:\p{Script=Hiragana}|\p{Script=Katakana}|ー)/gu,
+  hangul: /(?=\p{L})\p{Script=Hangul}/gu,
+  han: /(?=\p{L})\p{Script=Han}/gu,
+  cyrillic: /(?=\p{L})\p{Script=Cyrillic}/gu,
+  arabic: /(?=\p{L})\p{Script=Arabic}/gu,
+  devanagari: /(?=\p{L})\p{Script=Devanagari}/gu,
+  thai: /(?=\p{L})\p{Script=Thai}/gu,
+  hebrew: /(?=\p{L})\p{Script=Hebrew}/gu,
+  greek: /(?=\p{L})\p{Script=Greek}/gu,
+  latin: /(?=\p{L})\p{Script=Latin}/gu,
+}
+
+const SCRIPT_LANGS: Record<ScriptFamily, ReadonlySet<Lang>> = {
+  kana: new Set<Lang>(['ja']),
+  hangul: new Set<Lang>(['ko']),
+  han: new Set<Lang>(['zh-CN', 'zh-TW', 'ja']),
+  cyrillic: new Set<Lang>(['ru', 'uk', 'bg', 'sr', 'mn', 'kk']),
+  arabic: new Set<Lang>(['ar', 'fa', 'ur']),
+  devanagari: new Set<Lang>(['hi', 'ne', 'mr']),
+  thai: new Set<Lang>(['th']),
+  hebrew: new Set<Lang>(['he']),
+  greek: new Set<Lang>(['el']),
+  latin: new Set<Lang>([
+    'en',
+    'es',
+    'fr',
+    'de',
+    'pt',
+    'it',
+    'vi',
+    'id',
+    'ms',
+    'tr',
+    'nl',
+    'pl',
+    'sv',
+    'no',
+    'da',
+    'fi',
+    'cs',
+    'ro',
+    'hu',
+    'ca',
+    'sk',
+    'sl',
+    'et',
+    'lv',
+    'lt',
+    'hr',
+    'sw',
+    'fil',
+    'is',
+    'af',
+    'az',
+    'uz',
+    'eu',
+    'gl',
+  ]),
+}
+
+const SINGLE_SCRIPT_LANG: Partial<Record<ScriptFamily, Lang>> = {
+  kana: 'ja',
+  hangul: 'ko',
+  thai: 'th',
+  hebrew: 'he',
+  greek: 'el',
+}
+
+const MAJORITY_SCRIPTS: readonly ScriptFamily[] = [
+  'cyrillic',
+  'arabic',
+  'devanagari',
+  'thai',
+  'hebrew',
+  'greek',
+  'latin',
+]
+
+function countLetters(text: string, pattern: RegExp) {
+  return text.match(pattern)?.length ?? 0
+}
+
+function scriptProfile(text: string): ScriptProfile {
+  return {
+    kana: countLetters(text, SCRIPT_PATTERNS.kana),
+    hangul: countLetters(text, SCRIPT_PATTERNS.hangul),
+    han: countLetters(text, SCRIPT_PATTERNS.han),
+    cyrillic: countLetters(text, SCRIPT_PATTERNS.cyrillic),
+    arabic: countLetters(text, SCRIPT_PATTERNS.arabic),
+    devanagari: countLetters(text, SCRIPT_PATTERNS.devanagari),
+    thai: countLetters(text, SCRIPT_PATTERNS.thai),
+    hebrew: countLetters(text, SCRIPT_PATTERNS.hebrew),
+    greek: countLetters(text, SCRIPT_PATTERNS.greek),
+    latin: countLetters(text, SCRIPT_PATTERNS.latin),
+    total: countLetters(text, /\p{L}/gu),
+  }
+}
+
+function dominantScript(text: string): ScriptFamily | undefined {
+  const counts = scriptProfile(text)
+  const { kana, hangul, han, total } = counts
+  if (total === 0) return undefined
+  const ja = kana > 0 ? kana + han : 0
+  if (ja > 0 && ja >= Math.max(1, (total - ja) / 2) && ja >= hangul) return 'kana'
+  if (hangul > 0 && hangul >= Math.max(1, (total - hangul) / 2) && hangul >= han) return 'hangul'
+  if (han > 0 && han >= Math.max(1, (total - han) / 2)) return 'han'
+  for (const family of MAJORITY_SCRIPTS) {
+    if (counts[family] * 2 > total) return family
+  }
   return undefined
 }
 
+function isScriptCompatible(script: ScriptFamily, lang: Lang) {
+  return SCRIPT_LANGS[script].has(lang)
+}
+
+function scriptDefault(script: ScriptFamily | undefined, text: string): Lang | undefined {
+  if (!script || script === 'latin') return undefined
+  const single = SINGLE_SCRIPT_LANG[script]
+  if (single) return single
+  if (script === 'han') return 'zh-CN'
+  if (script === 'cyrillic') return /[їієґ]/i.test(text) ? 'uk' : 'ru'
+  if (script === 'arabic') return 'ar'
+  if (script === 'devanagari') return 'hi'
+  return undefined
+}
+
+// Strong script evidence still works for short phrases where statistical detection often fails.
+export function scriptLang(text: string): Lang | undefined {
+  return scriptDefault(dominantScript(text), text)
+}
+
 export async function identify(text: string, hint?: string): Promise<Lang> {
-  const strong = scriptLang(text)
+  const script = dominantScript(text)
   const fallback = normalizeLang(hint)
-  if (strong === 'zh-CN' && (fallback === 'zh-TW' || fallback === 'ja')) return fallback
-  if (strong === 'ja' || strong === 'ko') return strong
+  const single = script ? SINGLE_SCRIPT_LANG[script] : undefined
+  if (single) return single
+  if (script === 'han' && (fallback === 'zh-TW' || fallback === 'ja')) return fallback
   try {
-    if (typeof chrome === 'undefined' || !chrome.i18n?.detectLanguage) return strong ?? fallback ?? 'en'
-    const { languages, isReliable } = await chrome.i18n.detectLanguage(text)
-    const guessed = normalizeLang(languages[0]?.language)
-    if (guessed && (isReliable || (!fallback && languages[0]?.percentage > 75))) return guessed
+    if (typeof chrome !== 'undefined' && chrome.i18n?.detectLanguage) {
+      const { languages, isReliable } = await chrome.i18n.detectLanguage(text)
+      const guessed = normalizeLang(languages[0]?.language)
+      if (guessed && (isReliable || (!fallback && languages[0]?.percentage > 75))) return guessed
+    }
   } catch {
     /* Optional browser API. */
   }
-  return strong ?? fallback ?? 'en'
+  if (fallback && (!script || isScriptCompatible(script, fallback))) return fallback
+  return scriptDefault(script, text) ?? 'en'
 }
 
 export function isTargetText(text: string, target: Lang, hint?: string) {
   const page = normalizeLang(hint)
-  const script = scriptLang(text)
+  const script = dominantScript(text)
   if (target === 'zh-CN' || target === 'zh-TW') {
-    if (script !== 'zh-CN' || page === 'ja') return false
+    if (script !== 'han' || page === 'ja') return false
     if (page?.startsWith('zh-') && page !== target) return false
     if (target === 'zh-TW' && page !== 'zh-TW') return false
-    const han = text.match(/\p{Script=Han}/gu)?.length ?? 0
-    return han >= Math.max(1, (text.match(/[a-z]/gi)?.length ?? 0) / 2)
+    return true
   }
-  if (target === 'ja' || target === 'ko') return script === target
-  return !!page && page === target && (!script || script === target)
+  if (target === 'ja') return script === 'kana' || (page === 'ja' && script === 'han')
+  if (target === 'ko') return script === 'hangul'
+  return !!page && page === target && (!script || isScriptCompatible(script, target))
 }
