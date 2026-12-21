@@ -1,26 +1,39 @@
 import { createWorker, OEM, type Worker } from 'tesseract.js'
 import { asText, checkRows, type DocumentModel, type Row, type SearchLine } from './model'
+import { ocrLanguages, type OCRLanguage } from '../shared/ocr'
 import { compact, hasWords } from '../shared/text'
 import { labelPalette } from './palette'
 
-export const ocrLanguages = {
-  eng: 'English',
-  chi_sim: '简体中文',
-  jpn: '日本語',
-  kor: '한국어',
-  fra: 'Français',
-  deu: 'Deutsch',
-  spa: 'Español',
-  rus: 'Русский',
-}
-export type OCRLanguage = keyof typeof ocrLanguages
+export { ocrLanguages, type OCRLanguage }
 export type Progress = (fraction: number) => void
+
+export function formatOCRError(err: unknown, stage: 'init' | 'recognize'): Error {
+  const raw =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'string'
+        ? err
+        : err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
+          ? err.message
+          : ''
+  const detail = raw.replace(/\s+/g, ' ').trim().slice(0, 140)
+  if (/traineddata|lang|404|not found|failed to load/i.test(detail)) {
+    return new Error(detail ? `ocrLang:${detail}` : 'ocrLang')
+  }
+  if (stage === 'init' || /worker|wasm|webassembly|memory|abort/i.test(detail)) {
+    return new Error(detail ? `ocrWorker:${detail}` : 'ocrWorker')
+  }
+  return new Error(detail ? `ocr:${detail}` : 'ocr')
+}
 
 export class Recognizer {
   private worker?: Worker
+  private workerError?: unknown
   private report: Progress = () => {}
   constructor(private lang: OCRLanguage) {}
   async read(canvas: HTMLCanvasElement, progress: Progress, signal: AbortSignal) {
+    let stage: 'init' | 'recognize' = 'init'
+    this.workerError = undefined
     try {
       this.report = progress
       signal.throwIfAborted()
@@ -34,9 +47,12 @@ export class Recognizer {
         logger: (msg) => {
           if (msg.status === 'recognizing text') this.report(msg.progress)
         },
-        errorHandler: () => {},
+        errorHandler: (err) => {
+          this.workerError = err
+        },
       })
       signal.throwIfAborted()
+      stage = 'recognize'
       const { data } = await this.worker.recognize(canvas, {}, { text: true, blocks: true })
       signal.throwIfAborted()
       const rows: Row[] = []
@@ -74,8 +90,10 @@ export class Recognizer {
         }
       if (!rows.length && hasWords(data.text)) rows.push({ source: data.text.trim() })
       return rows
-    } catch {
-      throw new Error(signal.aborted ? 'cancelled' : 'ocr')
+    } catch (err) {
+      if (stage === 'init') this.worker = undefined
+      if (signal.aborted) throw new Error('cancelled')
+      throw formatOCRError(this.workerError ?? err, stage)
     }
   }
   async close() {
@@ -227,7 +245,7 @@ export function drawLabels(
     const text = values[i]?.trim()
     const box = row.box
     if (!box) return
-    if (!text) {
+    if (row.excluded || !text) {
       if (index) index.push(...(row.lines?.length ? row.lines : [{ text: row.source, box }]))
       return
     }

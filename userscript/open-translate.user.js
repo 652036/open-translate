@@ -9182,6 +9182,14 @@
       "本地识别失败，请检查图片或识别语言。",
       "Local OCR failed. Check the image or recognition language."
     ],
+    ocrWorker: [
+      "本地 OCR 引擎初始化失败，请刷新页面或重新打开扩展后重试。",
+      "Local OCR engine failed to initialize. Reload the page or reopen the extension and retry."
+    ],
+    ocrLang: [
+      "无法加载所选识别语言包，请重新安装或切换识别语言。",
+      "Could not load the selected OCR language pack. Reinstall or switch OCR language."
+    ],
     failed: ["处理失败，请重试或检查设置。", "Operation failed. Retry or check settings."],
     "http:400": [
       "请求无效，请检查语言和模型设置。",
@@ -9195,14 +9203,17 @@
       "The translation service is limiting requests. Try again later."
     ],
     "http:456": ["本月翻译额度已用完。", "Translation quota exhausted."]
-  };
+  }, ocrPrefix = /^(ocr|ocrWorker|ocrLang):(.+)$/;
   function codeOf(err2) {
-    let msg = err2 instanceof Error ? err2.message : typeof err2 == "string" ? err2 : "failed";
-    return Object.hasOwn(labels2, msg) || /^http:\d{3}$/.test(msg) ? msg : "failed";
+    let msg = err2 instanceof Error ? err2.message : typeof err2 == "string" ? err2 : "failed", ocrMatch = ocrPrefix.exec(msg);
+    return ocrMatch ? ocrMatch[1] : Object.hasOwn(labels2, msg) || /^http:\d{3}$/.test(msg) ? msg : "failed";
   }
   function explain(error, locale) {
-    let code = codeOf(error);
-    return labels2[code] ? labels2[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
+    let raw = error instanceof Error ? error.message : typeof error == "string" ? error : "", code = codeOf(error);
+    if (!labels2[code])
+      return (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
+    let base = labels2[code][locale === "zh" ? 0 : 1], detail = ocrPrefix.exec(raw)?.[2]?.trim();
+    return detail ? `${base} (${detail})` : base;
   }
 
   // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
@@ -9432,6 +9443,22 @@
     download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
   }
 
+  // src/shared/ocr.ts
+  var ocrLanguages = {
+    eng: "English",
+    chi_sim: "简体中文",
+    chi_tra: "繁體中文",
+    jpn: "日本語",
+    kor: "한국어",
+    fra: "Français",
+    deu: "Deutsch",
+    spa: "Español",
+    rus: "Русский",
+    "chi_sim+eng": "简体中文 + English",
+    "chi_tra+eng": "繁體中文 + English",
+    "jpn+eng": "日本語 + English"
+  };
+
   // src/shared/settings.ts
   var translationStyles = ["line", "tint", "plain", "underline", "blur"];
   function defaults(locale = "zh") {
@@ -9495,7 +9522,7 @@
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
     if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), typeof value.ocrLanguage == "string" && Object.hasOwn(ocrLanguages, value.ocrLanguage) && (result.ocrLanguage = value.ocrLanguage), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
       for (let id of ["google", "bing"]) {
         let n2 = value.minuteLimits[id];
         typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);

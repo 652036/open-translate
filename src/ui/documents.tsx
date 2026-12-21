@@ -21,12 +21,23 @@ import {
   ShieldCheck,
   ArrowRight,
   RefreshCw,
+  Eye,
+  EyeOff,
 } from 'lucide-preact'
 import { confirmProvider, newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
 import { markerList } from '../shared/text'
 import { explain, codeOf } from '../shared/errors'
-import { accepted, fileType, parseFile, transferredFile } from '../documents'
-import { type DocumentModel, type Mode, type Row, asText, htmlExport, toBlob } from '../documents/model'
+import { defaultOCRLanguage } from '../shared/ocr'
+import { accepted, fileType, imageExtensions, parseFile, transferredFile } from '../documents'
+import {
+  type DocumentModel,
+  type Mode,
+  type Row,
+  asText,
+  htmlExport,
+  replacePageRows,
+  toBlob,
+} from '../documents/model'
 import { ocrLanguages, type OCRLanguage, overlayImage } from '../documents/vision'
 import { download, Pair, Processing, ServicePicker, Tabs, useSession } from './common'
 
@@ -38,11 +49,13 @@ const sample =
 
 function Preview({
   model,
+  rows,
   page,
   values,
   name,
 }: {
   model: DocumentModel
+  rows: Row[]
   page: number
   values: string[]
   name: string
@@ -51,12 +64,14 @@ function Preview({
   const [image, setImage] = useState('')
   const [view, setView] = useState<'source' | 'translated'>('source')
   const [overlay, setOverlay] = useState('')
-  const hasBoxes = model.rows.some((r, i) => r.box && (r.section ?? 1) === page && values[i])
+  const hasBoxes = rows.some((r, i) => r.box && !r.excluded && (r.section ?? 1) === page && values[i])
+  const prevHasBoxes = useRef(false)
   useEffect(() => {
     let active = true
     setImage('')
     setOverlay('')
-    setView('source')
+    setView(hasBoxes ? 'translated' : 'source')
+    prevHasBoxes.current = hasBoxes
     model
       .image?.(page)
       .then((data) => {
@@ -70,10 +85,17 @@ function Preview({
     }
   }, [model, page])
   useEffect(() => {
+    if (!prevHasBoxes.current && hasBoxes) setView('translated')
+    else if (!hasBoxes) setView('source')
+    prevHasBoxes.current = hasBoxes
+  }, [hasBoxes])
+  useEffect(() => {
     let active = true
     if (image && view === 'translated' && hasBoxes) {
-      const translated = values.map((text, i) => ((model.rows[i].section ?? 1) === page ? text : ''))
-      overlayImage(image, model.rows, translated, !!model.layoutPdf)
+      const translated = values.map((text, i) =>
+        (rows[i]?.section ?? 1) === page && !rows[i]?.excluded ? text : '',
+      )
+      overlayImage(image, rows, translated, !!model.layoutPdf)
         .then((data) => {
           if (active) setOverlay(data)
         })
@@ -82,7 +104,7 @@ function Preview({
     return () => {
       active = false
     }
-  }, [view, image, values, hasBoxes])
+  }, [view, image, rows, values, hasBoxes])
   return (
     <div class="preview">
       {hasBoxes && (
@@ -127,10 +149,11 @@ export function Documents({
   const { s, t, error, save, reload, config, toast } = useSession()
   const [file, fileSet] = useState<File>()
   const [model, setModel] = useState<DocumentModel>()
+  const [rows, setRows] = useState<Row[]>([])
   const [transfer, receive] = useState<Handoff>()
-  const [ocr, changeOCR] = useState<OCRLanguage>('eng')
+  const [ocr, setOCR] = useState<OCRLanguage>(() => s.ocrLanguage ?? defaultOCRLanguage(s.source))
   const [force, forceOCR] = useState(false)
-  const [status, setStatus] = useState<'idle' | 'parse' | 'translate' | 'export'>('idle')
+  const [status, setStatus] = useState<'idle' | 'parse' | 'page-ocr' | 'translate' | 'export'>('idle')
   const [progress, setProgress] = useState(0)
   const [failure, setFailure] = useState('')
   const [errors, setErrors] = useState<Record<number, string>>({})
@@ -146,15 +169,31 @@ export function Documents({
   const group = useRef('')
   const parsing = useRef<AbortController>(null)
   const busy = status !== 'idle' || editing !== undefined
-  const rows = model?.rows ?? []
   const indexed = rows.map((r, i) => ({ r, i }))
   const pages = model?.pages ?? Math.ceil(rows.length / 24)
   const visible = model?.pages
     ? indexed.filter(({ r }) => (r.section ?? 1) === page)
     : indexed.slice((page - 1) * 24, page * 24)
-  const done = values.filter(Boolean).length
+  const activeCount = indexed.filter(({ r }) => !r.excluded).length
+  const done = indexed.filter(({ r, i }) => !r.excluded && values[i]).length
   const ext = file ? fileType(file.name) : ''
   const base = file?.name.replace(/\.[^.]+$/, '') ?? 'document'
+
+  useEffect(() => {
+    setOCR(s.ocrLanguage ?? defaultOCRLanguage(s.source))
+  }, [s.ocrLanguage, s.source])
+
+  function changeOCR(next: OCRLanguage) {
+    setOCR(next)
+    save({ ocrLanguage: next }).catch(error)
+  }
+
+  function toggleExclude(i: number) {
+    if (!model || busy) return
+    const nextRows = rows.map((row, idx) => (idx === i ? { ...row, excluded: !row.excluded } : row))
+    model.rows = nextRows
+    setRows(nextRows)
+  }
   const formatted = [
     'docx',
     'pptx',
@@ -202,6 +241,7 @@ export function Documents({
     reset()
     fileSet(undefined)
     setModel(undefined)
+    setRows([])
     receive(undefined)
   }
   useEffect(() => {
@@ -250,13 +290,16 @@ export function Documents({
     return () => clearTimeout(before)
   }, [printing])
   async function load(source: File | Handoff) {
+    const autoTranslate = !(source instanceof File) && source.kind === 'image' && config.approved
     reset()
     setModel(undefined)
+    setRows([])
     fileSet(undefined)
     setStatus('parse')
     setProgress(0)
     const controller = new AbortController()
     parsing.current = controller
+    let handedOffToTranslate = false
     try {
       const file = source instanceof File ? source : await transferredFile(source)
       if (controller.signal.aborted) return
@@ -275,23 +318,79 @@ export function Documents({
         parsed.dispose?.()
         return
       }
+      const initialValues = Array<string>(parsed.rows.length).fill('')
       setModel(parsed)
+      setRows(parsed.rows)
       selectExport(parsed.layoutPdf ? 'layout' : 'original')
-      setValues(Array(parsed.rows.length).fill(''))
+      setValues(initialValues)
+      if (autoTranslate && parsed.rows.length) {
+        handedOffToTranslate = true
+        void runTranslate(parsed.rows, initialValues, {}, false, true)
+      }
     } catch (e) {
       if (!controller.signal.aborted)
         setFailure(explain(codeOf(e) === 'failed' ? 'invalid' : e, s.locale))
+    } finally {
+      if (!controller.signal.aborted && !handedOffToTranslate) setStatus('idle')
+    }
+  }
+
+  async function ocrCurrentPage() {
+    if (!model?.ocrPage || busy) return
+    const controller = new AbortController()
+    parsing.current = controller
+    setStatus('page-ocr')
+    setProgress(0)
+    setFailure('')
+    try {
+      const recognized = await model.ocrPage(
+        page,
+        ocr,
+        (p) => {
+          if (!controller.signal.aborted) setProgress(p)
+        },
+        controller.signal,
+      )
+      if (controller.signal.aborted) return
+      if (!recognized.length) {
+        error('noText')
+        return
+      }
+      const replaced = replacePageRows(rows, values, errors, page, recognized)
+      model.rows = replaced.rows
+      setRows(replaced.rows)
+      setValues(replaced.values)
+      setErrors(replaced.errors)
+      toast(t('本页重新识别完成。', 'Page OCR complete.'))
+    } catch (e) {
+      if (!controller.signal.aborted) setFailure(explain(e, s.locale))
     } finally {
       if (!controller.signal.aborted) setStatus('idle')
     }
   }
 
-  async function start(onlyPage = false) {
-    if (!model || busy) return
+  async function runTranslate(
+    targetRows: Row[],
+    initialValues: string[],
+    initialErrors: Record<number, string>,
+    onlyPage = false,
+    skipConsentPrompt = false,
+  ) {
     const id = (group.current = newGroup())
-    const work = (onlyPage ? visible : indexed).filter(({ i }) => !values[i])
-    const results = values.slice()
-    const failed = { ...errors }
+    const allIndexed = targetRows.map((r, i) => ({ r, i }))
+    const scope = onlyPage
+      ? model?.pages
+        ? allIndexed.filter(({ r }) => (r.section ?? 1) === page)
+        : allIndexed.slice((page - 1) * 24, page * 24)
+      : allIndexed
+    const work = scope.filter(({ r, i }) => !r.excluded && !initialValues[i])
+    if (!work.length) {
+      group.current = ''
+      setStatus('idle')
+      return
+    }
+    const results = initialValues.slice()
+    const failed = { ...initialErrors }
     let next = 0,
       halt = false,
       lastRender = 0
@@ -303,6 +402,7 @@ export function Documents({
     setFailure('')
     try {
       if (!config.approved) {
+        if (skipConsentPrompt) return
         await confirmProvider(s)
         await reload()
       }
@@ -331,7 +431,7 @@ export function Documents({
       await Promise.all(Array.from({ length: s.provider === 'native' ? 1 : 3 }, worker))
       if (group.current !== id) return
       refresh()
-      if (!Object.keys(failed).length && results.every(Boolean))
+      if (!Object.keys(failed).length && targetRows.every((r, i) => r.excluded || results[i]))
         toast(t('翻译完成，可以导出了。', 'Translation complete. Ready to export.'))
     } catch (e) {
       if (group.current === id) setFailure(explain(e, s.locale))
@@ -342,9 +442,15 @@ export function Documents({
       }
     }
   }
+
+  async function start(onlyPage = false) {
+    if (!model || busy) return
+    await runTranslate(rows, values, errors, onlyPage)
+  }
   async function exportFile() {
     if (!file || !model || busy) return
     const filename = base + '.' + (mode === 'dual' ? 'bilingual' : s.target)
+    const activeValues = values.map((v, i) => (rows[i]?.excluded ? '' : v))
     if ((exportAs === 'layout' || exportAs === 'raster') && model.layoutPdf) {
       const controller = new AbortController()
       parsing.current = controller
@@ -353,7 +459,7 @@ export function Documents({
       setProgress(0)
       try {
         const output = await model.layoutPdf(
-          values,
+          activeValues,
           mode,
           (p) => {
             if (!signal.aborted) setProgress(p)
@@ -376,10 +482,10 @@ export function Documents({
       }
       const output =
         exportAs === 'html'
-          ? htmlExport(file.name, rows, values, mode, s.target)
+          ? htmlExport(file.name, rows, activeValues, mode, s.target)
           : exportAs === 'txt'
-            ? asText(rows, values, mode)
-            : model.serialize(values, mode, s.target)
+            ? asText(rows, activeValues, mode)
+            : model.serialize(activeValues, mode, s.target)
       download(toBlob(output), filename + '.' + output.extension)
     } catch (e) {
       error(e)
@@ -442,7 +548,7 @@ export function Documents({
     [FileText, t('办公文档', 'Documents'), 'PDF · DOCX · PPTX · XLSX'],
     [BookOpen, t('电子书与文本', 'E-books & text'), 'EPUB · TXT · Markdown'],
     [Subtitles, t('字幕与歌词', 'Captions & lyrics'), 'SRT · VTT · ASS · LRC'],
-    [Image, t('图片', 'Images'), 'PNG · JPG · WebP · BMP'],
+    [Image, t('图片', 'Images'), 'PNG · JPG · WebP · BMP · GIF · AVIF'],
   ] as const
   return (
     <>
@@ -462,7 +568,7 @@ export function Documents({
         ref={picker}
         type="file"
         hidden
-        accept={images ? '.png,.jpg,.jpeg,.webp,.bmp' : accepted}
+        accept={images ? imageExtensions.map((e) => '.' + e).join(',') : accepted}
         onChange={(e) => {
           const item = e.currentTarget.files?.[0]
           if (item) void load(item)
@@ -568,7 +674,7 @@ export function Documents({
       {failure && (
         <div role="alert" class="warning">
           {failure}
-          {!model && file && ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(ext) && (
+          {!model && file && ['pdf', ...imageExtensions].includes(ext) && (
             <div class="button-group">
               {retryButton}
               <button class="link" onClick={close}>
@@ -607,7 +713,7 @@ export function Documents({
                 disabled={busy}
               />
               <div class="button-group">
-                {status === 'translate' || status === 'export' ? (
+                {status === 'translate' || status === 'export' || status === 'page-ocr' ? (
                   <button class="secondary" onClick={stop}>
                     <Square size={15} />
                     {t('停止', 'Stop')}
@@ -617,19 +723,19 @@ export function Documents({
                     {pages > 1 && (
                       <button
                         class="secondary"
-                        disabled={busy || visible.every(({ i }) => values[i])}
+                        disabled={busy || visible.every(({ r, i }) => r.excluded || values[i])}
                         onClick={() => start(true)}
                       >
                         {t('翻译本页', 'This page')}
                       </button>
                     )}
-                    {done === rows.length ? (
+                    {done === activeCount && activeCount > 0 ? (
                       <button class="secondary" disabled={busy} onClick={reset}>
                         <RotateCcw size={16} />
                         {t('清空译文', 'Clear translations')}
                       </button>
                     ) : (
-                      <button class="primary" disabled={busy} onClick={() => start()}>
+                      <button class="primary" disabled={busy || !activeCount} onClick={() => start()}>
                         <Languages size={17} />
                         {done ? t('继续翻译', 'Resume') : t('翻译全文', 'Translate all')}
                       </button>
@@ -643,10 +749,13 @@ export function Documents({
                 <Processing provider={s.provider} />
               </small>
               <small>
-                {done} / {rows.length} {t('段', 'segments')}
+                {done} / {activeCount} {t('段', 'segments')}
               </small>
             </div>
-            <progress max={rows.length} value={done} />
+            <progress
+              max={status === 'page-ocr' ? 1 : Math.max(1, activeCount)}
+              value={status === 'page-ocr' ? progress || undefined : done}
+            />
           </section>
           <div class="row doc-nav">
             <Tabs
@@ -661,9 +770,24 @@ export function Documents({
               ]}
             />
             <div class="actions">
+              {model.ocrPage && (
+                <button
+                  class="secondary page-ocr-btn"
+                  disabled={busy}
+                  onClick={ocrCurrentPage}
+                  title={t('仅对当前页重新执行 OCR 识别', 'Run OCR on the current page only')}
+                >
+                  {status === 'page-ocr' ? (
+                    <LoaderCircle size={15} class="spin" />
+                  ) : (
+                    <ScanLine size={15} />
+                  )}
+                  {t('本页 OCR', 'OCR page')}
+                </button>
+              )}
               <button
                 class="icon-button"
-                disabled={page === 1 || editing !== undefined}
+                disabled={page === 1 || busy}
                 title={t('上一页', 'Previous')}
                 onClick={() => go(page - 1)}
               >
@@ -675,7 +799,7 @@ export function Documents({
               <button
                 class="icon-button"
                 title={t('下一页', 'Next')}
-                disabled={page === pages || editing !== undefined}
+                disabled={page === pages || busy}
                 onClick={() => go(page + 1)}
               >
                 <ChevronRight size={17} />
@@ -683,13 +807,15 @@ export function Documents({
             </div>
           </div>
           <div class={'card doc-view' + (model.image ? ' split-view' : '')}>
-            {model.image && <Preview model={model} page={page} values={values} name={base} />}
+            {model.image && (
+              <Preview model={model} rows={rows} page={page} values={values} name={base} />
+            )}
             <div class="extracted">
               {!visible.length && (
                 <div class="empty">{t('本页没有可翻译文字。', 'No text on this page.')}</div>
               )}
               {visible.map(({ r, i }) => (
-                <div class="doc-row" key={i}>
+                <div class={'doc-row' + (r.excluded ? ' excluded' : '')} key={i}>
                   <div class="row">
                     <small>
                       {r.section && !model.image ? t('章节 ', 'Section ') + r.section + '  ·  ' : ''}#
@@ -699,12 +825,26 @@ export function Documents({
                           {r.label}
                         </span>
                       )}
+                      {r.excluded && <span class="excluded-tag">{t('已排除', 'Excluded')}</span>}
                     </small>
                     <div class="actions">
-                      {errors[i] && (
+                      {errors[i] && !r.excluded && (
                         <button class="link" disabled={busy} onClick={() => start(true)}>
                           <RefreshCw size={14} />
                           {t('重试本页', 'Retry page')}
+                        </button>
+                      )}
+                      {r.box && editing !== i && (
+                        <button
+                          class="icon-button"
+                          title={
+                            r.excluded ? t('恢复此框', 'Include box') : t('排除此框', 'Exclude box')
+                          }
+                          aria-pressed={!!r.excluded}
+                          disabled={busy}
+                          onClick={() => toggleExclude(i)}
+                        >
+                          {r.excluded ? <EyeOff size={15} /> : <Eye size={15} />}
                         </button>
                       )}
                       {editing !== i && (
@@ -836,8 +976,8 @@ export function Documents({
           {rows.map((r, i) => (
             <section key={i}>
               {r.label && <small dir="ltr">{r.label}</small>}
-              {(mode === 'dual' || !values[i]) && <p dir="auto">{display(r, r.source)}</p>}
-              {values[i] && <p dir="auto">{display(r, values[i])}</p>}
+              {(mode === 'dual' || r.excluded || !values[i]) && <p dir="auto">{display(r, r.source)}</p>}
+              {!r.excluded && values[i] && <p dir="auto">{display(r, values[i])}</p>}
             </section>
           ))}
         </section>

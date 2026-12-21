@@ -1,4 +1,5 @@
 import type { Lang } from '../shared/languages'
+import type { OCRLanguage } from '../shared/ocr'
 export interface Box {
   x: number
   y: number
@@ -13,6 +14,7 @@ export type Row = {
   box?: Box
   lines?: SearchLine[]
   label?: string
+  excluded?: boolean
   display?: (text: string) => string
 }
 export type Mode = 'dual' | 'only'
@@ -21,6 +23,12 @@ export interface DocumentModel {
   rows: Row[]
   pages?: number
   image?: (section: number) => Promise<string>
+  ocrPage?: (
+    section: number,
+    lang: OCRLanguage,
+    progress: (fraction: number) => void,
+    signal: AbortSignal,
+  ) => Promise<Row[]>
   dispose?: () => void
   layoutPdf?: (
     translations: string[],
@@ -96,4 +104,48 @@ h1{font-size:1.7em}h2{border-bottom:1px solid #abd3c9;color:#17816f}section{marg
 p{white-space:pre-wrap;margin:.35em 0}p+p{border-inline-start:2px solid #17816f;padding-inline-start:1em}
 </style></head><body><h1>${escape(title)}</h1>${body}</body></html>`,
   }
+}
+
+export function replacePageRows(
+  rows: Row[],
+  values: string[],
+  errors: Record<number, string>,
+  page: number,
+  nextPageRows: Row[],
+) {
+  const nextRows: Row[] = []
+  const nextValues: string[] = []
+  const nextErrors: Record<number, string> = {}
+  let inserted = false
+  for (let i = 0; i < rows.length; i++) {
+    const section = rows[i].section ?? 1
+    if (section === page) {
+      if (!inserted) {
+        for (const row of nextPageRows) {
+          nextRows.push(row)
+          nextValues.push('')
+        }
+        inserted = true
+      }
+      continue
+    }
+    if (!inserted && section > page) {
+      for (const row of nextPageRows) {
+        nextRows.push(row)
+        nextValues.push('')
+      }
+      inserted = true
+    }
+    const targetIndex = nextRows.length
+    nextRows.push(rows[i])
+    nextValues.push(values[i] ?? '')
+    if (errors[i]) nextErrors[targetIndex] = errors[i]
+  }
+  if (!inserted) {
+    for (const row of nextPageRows) {
+      nextRows.push(row)
+      nextValues.push('')
+    }
+  }
+  return { rows: nextRows, values: nextValues, errors: nextErrors }
 }

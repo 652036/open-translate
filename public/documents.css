@@ -243,3 +243,20 @@ progress::-webkit-progress-value {
 .warning .button-group {
   margin-top: 10px;
 }
+.page-ocr-btn {
+  padding: 5px 11px;
+  font-size: 13px;
+  margin-inline-end: 6px;
+}
+.doc-row.excluded p {
+  opacity: 0.48;
+  text-decoration: line-through;
+}
+.excluded-tag {
+  margin-inline-start: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+}

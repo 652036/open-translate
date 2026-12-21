@@ -297,3 +297,101 @@ test('popup capture uses the selected rectangle and one-time local OCR handoff',
   assert.match(await result.locator('.extracted').innerText(), /Hello World/i)
   assert.equal(calls.length, 0)
 })
+
+test('OCR language persists across documents tabs and approved screenshot handoff auto-translates into overlay', async (t) => {
+  const { app, goto, site, popup, ctx, base, calls, worker, save } = await setup(t)
+  await goto('documents')
+  const ocrSelect = app.getByLabel('图片与扫描件的识别语言')
+  await ocrSelect.selectOption('chi_tra+eng')
+  await app.waitForFunction(async () => {
+    const res = await chrome.runtime.sendMessage({ type: 'config' })
+    return res.value.settings.ocrLanguage === 'chi_tra+eng'
+  })
+  const second = await ctx.newPage()
+  await second.goto(base + 'app.html#documents')
+  await second.locator('main h1:visible').first().waitFor()
+  assert.equal(await second.getByLabel('图片与扫描件的识别语言').inputValue(), 'chi_tra+eng')
+  await second.close()
+
+  // Switch back to English and approve provider so screenshot handoff auto-translates into overlay.
+  await save({ ocrLanguage: 'eng' }, true)
+  const { page } = await site('<div>Approved capture</div>')
+  await page.setViewportSize({ width: 1140, height: 300 })
+  await worker.evaluate(
+    (data) => {
+      chrome.tabs.captureVisibleTab = async () => data
+    },
+    'data:image/png;base64,' + pngFile().toString('base64'),
+  )
+  const click = await popup()
+  await click('nav button:nth-child(3)', true)
+  await page.bringToFront()
+  await page.waitForFunction(
+    () => document.elementFromPoint(60, 60)?.getAttribute('data-open-translate') === 'controls',
+  )
+  await page.mouse.move(25, 38)
+  await page.mouse.down()
+  await page.mouse.move(810, 255, { steps: 8 })
+  const [result] = await Promise.all([ctx.waitForEvent('page', { timeout: 6000 }), page.mouse.up()])
+  await result.waitForURL((url) => url.href.startsWith(base + 'app.html#documents'), { timeout: 7000 })
+  await result.locator('.doc-row .translated').first().waitFor({ timeout: 20000 })
+  assert.ok(calls.length > 0)
+  await result.locator('.preview a').waitFor({ timeout: 10000 })
+  assert.equal(await result.getByRole('button', { name: '译图' }).getAttribute('aria-pressed'), 'true')
+  assert.match(await result.locator('.preview img').getAttribute('src'), /^data:image\/png/)
+})
+
+test('scanned PDF with stray page number triggers auto-OCR, per-page OCR preserves other pages, and box exclude updates preview and PDF export', async (t) => {
+  const { app, choose, download, calls } = await fileUI(t)
+  const { StandardFonts } = await import('pdf-lib')
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  // Page 1: scanned image + stray page number header
+  const image = await doc.embedPng(pngFile())
+  const p1 = doc.addPage([570, 180])
+  p1.drawImage(image, { x: 0, y: 0, width: 570, height: 150 })
+  p1.drawText('Page 1', { font, size: 12, x: 20, y: 160 })
+  // Page 2: born-digital text with two paragraphs
+  const p2 = doc.addPage([570, 260])
+  p2.drawText('Second page heading', { font, size: 22, x: 40, y: 190 })
+  p2.drawText('Noisy watermark box', { font, size: 16, x: 40, y: 70 })
+  const buffer = Buffer.from(await doc.save())
+
+  await choose('mixed.pdf', buffer)
+  // Page 1 should have auto-OCR'd the embedded image despite 'Page 1' text header.
+  assert.match(await app.locator('.extracted').innerText(), /Hello World/i)
+  assert.equal(calls.length, 0)
+  // Translate page 1 only
+  await app.locator('.doc-run .secondary').click()
+  await app.locator('.doc-row .translated').first().waitFor()
+  const page1Translated = await app.locator('.doc-row .translated').first().textContent()
+  assert.match(page1Translated, /译文/)
+
+  // Go to page 2, translate page 2, then exclude the second row and verify preview + exported PDF
+  await app.getByTitle('下一页').click()
+  assert.match(await app.locator('.extracted').innerText(), /Second page heading/)
+  await app.locator('.doc-run .secondary').click()
+  await app.locator('.doc-row .translated').nth(1).waitFor()
+  await app.locator('.preview a').waitFor()
+  const beforeExcludeSrc = await app.locator('.preview img').getAttribute('src')
+  assert.equal(await app.locator('.doc-row').count(), 2)
+  await app.locator('.doc-row').nth(1).getByTitle('排除此框').click()
+  assert.ok(await app.locator('.doc-row').nth(1).locator('.excluded-tag').isVisible())
+  await app.waitForFunction(
+    (prev) => document.querySelector('.preview img')?.getAttribute('src') !== prev,
+    beforeExcludeSrc,
+  )
+  const exported = await download()
+  const pages = await readBackPdf(app, exported)
+  assert.match(pages[0].text, /译文/)
+  assert.match(pages[1].text, /译文 Second page heading/i)
+  assert.doesNotMatch(pages[1].text, /译文 Noisy watermark/i)
+
+  // Run per-page OCR on page 2 and verify page 2 rows are replaced while page 1 translation is preserved
+  await app.locator('.page-ocr-btn').click()
+  await app.locator('.notice').filter({ hasText: '本页重新识别完成' }).waitFor({ timeout: 20000 })
+  assert.equal(await app.locator('.doc-row .translated').count(), 0)
+  assert.match(await app.locator('.extracted').innerText(), /Second page heading/i)
+  await app.getByTitle('上一页').click()
+  assert.equal(await app.locator('.doc-row .translated').first().textContent(), page1Translated)
+})

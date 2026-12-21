@@ -80,6 +80,14 @@ const labels: Record<string, [string, string]> = {
     '本地识别失败，请检查图片或识别语言。',
     'Local OCR failed. Check the image or recognition language.',
   ],
+  ocrWorker: [
+    '本地 OCR 引擎初始化失败，请刷新页面或重新打开扩展后重试。',
+    'Local OCR engine failed to initialize. Reload the page or reopen the extension and retry.',
+  ],
+  ocrLang: [
+    '无法加载所选识别语言包，请重新安装或切换识别语言。',
+    'Could not load the selected OCR language pack. Reinstall or switch OCR language.',
+  ],
   failed: ['处理失败，请重试或检查设置。', 'Operation failed. Retry or check settings.'],
   'http:400': [
     '请求无效，请检查语言和模型设置。',
@@ -94,13 +102,19 @@ const labels: Record<string, [string, string]> = {
   ],
   'http:456': ['本月翻译额度已用完。', 'Translation quota exhausted.'],
 }
+const ocrPrefix = /^(ocr|ocrWorker|ocrLang):(.+)$/
 export function codeOf(err: unknown) {
   const msg = err instanceof Error ? err.message : typeof err === 'string' ? err : 'failed'
+  const ocrMatch = ocrPrefix.exec(msg)
+  if (ocrMatch) return ocrMatch[1]
   return Object.hasOwn(labels, msg) || /^http:\d{3}$/.test(msg) ? msg : 'failed'
 }
 export function explain(error: unknown, locale: 'zh' | 'en') {
+  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
   const code = codeOf(error)
   if (!labels[code])
     return (locale === 'zh' ? '服务响应异常' : 'Service error') + ' (HTTP ' + code.slice(5) + ')'
-  return labels[code][locale === 'zh' ? 0 : 1]
+  const base = labels[code][locale === 'zh' ? 0 : 1]
+  const detail = ocrPrefix.exec(raw)?.[2]?.trim()
+  return detail ? `${base} (${detail})` : base
 }

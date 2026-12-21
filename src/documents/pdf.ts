@@ -209,6 +209,60 @@ async function renderPage(page: PDFPageProxy, desiredWidth: number) {
   return canvas
 }
 
+const SPARSE_TEXT_CHARS = 80
+const LARGE_IMAGE_COVERAGE = 0.35
+
+export function pageImageCoverage(
+  ops: { fnArray: number[]; argsArray: unknown[][] },
+  pageArea: number,
+  OPS: Partial<Record<string, number>>,
+) {
+  if (!Number.isFinite(pageArea) || pageArea <= 0) return 0
+  const imageOps = new Set(
+    [
+      OPS.paintImageXObject,
+      OPS.paintInlineImageXObject,
+      OPS.paintImageXObjectRepeat,
+      OPS.paintJpegXObject,
+    ].filter((op): op is number => typeof op === 'number'),
+  )
+  type Matrix = [number, number, number, number, number, number]
+  const stack: Matrix[] = []
+  let ctm: Matrix = [1, 0, 0, 1, 0, 0]
+  let totalArea = 0
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const fn = ops.fnArray[i]
+    if (fn === OPS.save) {
+      stack.push([...ctm])
+    } else if (fn === OPS.restore) {
+      ctm = stack.pop() ?? [1, 0, 0, 1, 0, 0]
+    } else if (fn === OPS.transform) {
+      const m = ops.argsArray[i]
+      if (Array.isArray(m) && m.length >= 6 && m.every((v) => typeof v === 'number')) {
+        const [a, b, c, d, e, f] = m as Matrix
+        ctm = [
+          ctm[0] * a + ctm[2] * b,
+          ctm[1] * a + ctm[3] * b,
+          ctm[0] * c + ctm[2] * d,
+          ctm[1] * c + ctm[3] * d,
+          ctm[0] * e + ctm[2] * f + ctm[4],
+          ctm[1] * e + ctm[3] * f + ctm[5],
+        ]
+      }
+    } else if (imageOps.has(fn)) {
+      const area = Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2])
+      if (Number.isFinite(area) && area > 0) totalArea += Math.min(pageArea, area)
+    }
+  }
+  return Math.min(1, totalArea / pageArea)
+}
+
+export function shouldAutoOCR(paragraphs: Row[], imageCoverage: number) {
+  if (!paragraphs.length) return true
+  const chars = paragraphs.reduce((sum, row) => sum + row.source.replace(/\s+/g, '').length, 0)
+  return chars < SPARSE_TEXT_CHARS && imageCoverage >= LARGE_IMAGE_COVERAGE
+}
+
 export async function pdfDocument(
   bytes: Uint8Array,
   lang: OCRLanguage,
@@ -237,15 +291,25 @@ export async function pdfDocument(
     for (let n = 1; n <= doc.numPages; n++) {
       signal.throwIfAborted()
       const page = await doc.getPage(n)
+      const viewport = page.getViewport({ scale: 1 })
       const text = forceOCR
         ? []
         : ((await page.getTextContent()).items.filter((item) => 'str' in item) as Word[])
-      const paragraphs = pdfRows(text, page.getViewport({ scale: 1 }), n)
-      if (paragraphs.length) rows.push(...paragraphs)
+      const paragraphs = pdfRows(text, viewport, n)
+      let needsOCR = forceOCR || !paragraphs.length
+      if (!needsOCR) {
+        const chars = paragraphs.reduce((sum, row) => sum + row.source.replace(/\s+/g, '').length, 0)
+        if (chars < SPARSE_TEXT_CHARS) {
+          const ops = await page.getOperatorList()
+          const coverage = pageImageCoverage(ops, viewport.width * viewport.height, pdf.OPS)
+          needsOCR = shouldAutoOCR(paragraphs, coverage)
+        }
+      }
+      if (!needsOCR) rows.push(...paragraphs)
       else {
         const image = await renderPage(page, 1750)
         const recognized = await reader.read(image, (p) => progress((n - 1 + p) / doc.numPages), signal)
-        rows.push(...recognized.map((r) => ({ ...r, section: n })))
+        rows.push(...(recognized.length ? recognized.map((r) => ({ ...r, section: n })) : paragraphs))
         image.width = 0
       }
       page.cleanup()
@@ -253,7 +317,7 @@ export async function pdfDocument(
       if (rows.length > MAX_ROWS) throw new Error('large')
     }
     checkRows(rows)
-    return {
+    const model: DocumentModel = {
       rows,
       pages: doc.numPages,
       dispose: () => {
@@ -267,10 +331,24 @@ export async function pdfDocument(
         page.cleanup()
         return data
       },
+      async ocrPage(n, pageLang, onProgress, pageSignal) {
+        const pageReader = new Recognizer(pageLang)
+        const page = await doc.getPage(n)
+        const image = await renderPage(page, 1750)
+        try {
+          const recognized = await pageReader.read(image, onProgress, pageSignal)
+          return recognized.map((r) => ({ ...r, section: n }))
+        } finally {
+          image.width = 0
+          page.cleanup()
+          await pageReader.close()
+        }
+      },
       layoutPdf: (values, mode, onProgress, abort, searchable) =>
-        layoutPdf(doc, rows, values, mode, onProgress, abort, searchable),
-      serialize: (values, mode) => asText(rows, values, mode),
+        layoutPdf(doc, model.rows, values, mode, onProgress, abort, searchable),
+      serialize: (values, mode) => asText(model.rows, values, mode),
     }
+    return model
   } catch (e) {
     await task.destroy()
     if (signal.aborted) throw new Error('cancelled')

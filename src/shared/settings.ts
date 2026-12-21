@@ -1,4 +1,5 @@
 import { type Lang, type Source, langCodes } from './languages'
+import { ocrLanguages, type OCRLanguage } from './ocr'
 import {
   type EngineId,
   type WebProvider,
@@ -39,6 +40,7 @@ export type Settings = {
   source: Source
   target: Lang
   writing: Lang
+  ocrLanguage?: OCRLanguage
   mode: 'dual' | 'only'
   scope: 'article' | 'full'
   style: (typeof translationStyles)[number]
@@ -145,6 +147,9 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   result.source = pick(['auto', ...langCodes], value.source, result.source)
   result.target = pick(langCodes, value.target, result.target)
   result.writing = pick(langCodes, value.writing, result.writing)
+  if (typeof value.ocrLanguage === 'string' && Object.hasOwn(ocrLanguages, value.ocrLanguage)) {
+    result.ocrLanguage = value.ocrLanguage as OCRLanguage
+  }
   result.mode = pick(['dual', 'only'], value.mode, result.mode)
   result.scope = pick(['article', 'full'], value.scope, result.scope)
   result.style = pick(translationStyles, value.style, result.style)
