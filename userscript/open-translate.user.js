@@ -8375,7 +8375,7 @@
     String.raw`(^|\bthat )${subject}((?: is| was|['’]s) not| (?:is|was)n['’]t) ${predicate}`,
     "i"
   ), positiveHead = new RegExp(
-    String.raw`\.[ \t]*((?:⟦\d+⟧)?(?:\r?\n)+)?[ \t]*(?:but,? )?${subject}( is| was|['’]s) ${predicate}`,
+    String.raw`\.((?:[ \t\r\n]|⟦\d+⟧)*)(?:but,? )?${subject}( is| was|['’]s) ${predicate}`,
     "i"
   );
   function contrast(text, names, read2) {
@@ -8385,7 +8385,7 @@
     if (/[\r\n"“”!?]|\b(?:if|unless)\b/i.test(intro)) return;
     let rest = text.slice(first.index + first[0].length), split = positiveHead.exec(rest);
     if (!split) return;
-    let [, line = "", repeat, copula, relation = ""] = split;
+    let [, gap = "", repeat, copula, relation = ""] = split;
     if (label.toLowerCase() !== relation.toLowerCase() || head.toLowerCase() !== repeat.toLowerCase() && repeat.toLowerCase() !== "it") return;
     let past = /was/i.test(verb);
     if (past !== /was/i.test(copula)) return;
@@ -8399,7 +8399,8 @@
         return;
       for (let [key] of content.matchAll(/⟦\d+⟧/gu)) if (!names.has(key)) return;
     }
-    if (lineGap(line, read2) === void 0) return;
+    let line = lineGap(gap, read2);
+    if (line === void 0) return;
     let question = /^(?:it|this|that)$/i.test(head) && (/^whether /i.test(label) || /^(?:a matter of|about) /i.test(label) && /^whether /i.test(left) && /^whether /i.test(right)), topic = question ? intro ? "the question" : "The question" : head, shared = question && !/^whether /i.test(label) ? "" : label;
     return {
       body: intro + topic + (past ? " was not " : " is not ") + shared + left + ", " + line + "but " + shared + right,
@@ -8407,15 +8408,11 @@
     };
   }
   function connectChinese(translated, line) {
-    let boundary2 = line.match(/⟦\d+⟧/)?.[0] ?? `
-`, index2 = translated.indexOf(boundary2);
-    if (index2 < 0) return translated;
-    let left = translated.slice(0, index2).trimEnd(), right = translated.slice(index2 + boundary2.length).trimStart(), relation = left.match(/(?:不在[于於]|不是|并非|並非)/)?.[0];
+    let markers = line.match(/⟦\d+⟧/gu), boundary2 = markers ? new RegExp(markers.join(String.raw`\s*`), "u").exec(translated) : /(?:\r?\n)+/.exec(translated);
+    if (!boundary2) return translated;
+    let left = translated.slice(0, boundary2.index).trimEnd(), right = translated.slice(boundary2.index + boundary2[0].length).trimStart(), relation = left.match(/(?:不在[于於]|不是|并非|並非)/)?.[0];
     if (!relation || !/[，,]$/.test(left)) return translated;
-    let connective = relation.startsWith("不在") ? "而" + relation.slice(1) : "而是", joined = right.replace(
-      /^(?:而(?:是|在[于於])|但是|但(?!是|凡|愿|願))(?!在[于於]|[，,])/,
-      connective
-    );
+    let connective = relation.startsWith("不在") ? "而" + relation.slice(1) : "而是", pattern = relation.startsWith("不在") ? /^(?:而(?:是|在[于於])|(?:但是|但(?!是|凡|愿|願))(?:[，,][ \t]*)?)(?:在[于於])?/ : /^(?:而(?:是|在[于於])|(?:但是|但(?!是|凡|愿|願))(?:[，,][ \t]*)?)/, joined = right.replace(pattern, connective);
     return left + line + joined;
   }
   function chineseClauses(input, names, read2, traditional) {

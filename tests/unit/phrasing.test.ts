@@ -3,6 +3,7 @@ import test from 'node:test'
 import { TranslatorQueue } from '../../src/background/queue'
 import { buildRequest } from '../../src/background/provider'
 import { normalizeSettings } from '../../src/shared/settings'
+import { connectChinese } from '../../src/shared/phrasing'
 import { chunks, maskTerms, markerList, translateText } from '../../src/shared/text'
 
 const enhanced = { source: 'auto', webMT: true } as const
@@ -140,6 +141,100 @@ test('Parallel clauses are still one contextual request. Only their own line bou
   ]) {
     const p = maskTerms(source, [], 'zh-CN', enhanced)
     assert.equal(p.parts.body, normalized)
+  }
+})
+
+test('Multi-break contrast gaps preserve all break markers and rewrite comma or 在于 connectors cleanly', async () => {
+  const first = 'It is not a matter of whether the system works.'
+  const rest = 'It is a matter of whether we can still trust the result when the data changes.'
+  for (const [gap, line] of [
+    ['  ⟦0⟧\n ⟦1⟧\n ', '⟦0⟧\n ⟦1⟧\n'],
+    ['  ⟦0⟧⟦1⟧\n ', '⟦0⟧⟦1⟧\n'],
+  ]) {
+    const source = first + gap + rest
+    const expectedBody =
+      'The question is not whether the system works, ' +
+      line +
+      'but whether we can still trust the result when the data changes.'
+    const inputs: string[] = []
+    const output = await translate(source, async (value) => {
+      inputs.push(value)
+      return `问题不在于系统是否有效， ${value.includes('⟦2⟧') ? '⟦2⟧' : '⟦0⟧ ⟦1⟧'} 但是，当数据变化时我们还能否相信结果。`
+    })
+    assert.deepEqual(inputs, [
+      line === '⟦0⟧⟦1⟧\n' ? expectedBody.replace('⟦0⟧⟦1⟧', '⟦2⟧') : expectedBody,
+    ])
+    assert.equal(output, `问题不在于系统是否有效，${line}而在于当数据变化时我们还能否相信结果。`)
+    assert.equal(markerList(output), markerList(source))
+  }
+
+  for (const [input, line, expected] of [
+    [
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n但是，当数据变化时我们还能否相信结果。',
+      '⟦0⟧\n ⟦1⟧\n',
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n而在于当数据变化时我们还能否相信结果。',
+    ],
+    [
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n但，当数据变化时我们还能否相信结果。',
+      '⟦0⟧\n ⟦1⟧\n',
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n而在于当数据变化时我们还能否相信结果。',
+    ],
+    [
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n但是在于当数据变化时我们还能否相信结果。',
+      '⟦0⟧\n ⟦1⟧\n',
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n而在于当数据变化时我们还能否相信结果。',
+    ],
+    [
+      '問題不在於系統是否有效，⟦0⟧⟦1⟧\n但是在於當數據變化時我們還能否相信結果。',
+      '⟦0⟧⟦1⟧\n',
+      '問題不在於系統是否有效，⟦0⟧⟦1⟧\n而在於當數據變化時我們還能否相信結果。',
+    ],
+    [
+      '问题不是系统是否有效，⟦0⟧\n ⟦1⟧\n但是，数据变化后结果是否可信。',
+      '⟦0⟧\n ⟦1⟧\n',
+      '问题不是系统是否有效，⟦0⟧\n ⟦1⟧\n而是数据变化后结果是否可信。',
+    ],
+    [
+      '问题不是系统是否有效，⟦0⟧\n ⟦1⟧\n但是在于数据变化后结果是否可信。',
+      '⟦0⟧\n ⟦1⟧\n',
+      '问题不是系统是否有效，⟦0⟧\n ⟦1⟧\n而是在于数据变化后结果是否可信。',
+    ],
+    [
+      '问题不在于系统是否有效，\n\n但是，当数据变化时我们还能否相信结果。',
+      '\n\n',
+      '问题不在于系统是否有效，\n\n而在于当数据变化时我们还能否相信结果。',
+    ],
+    [
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n但凡数据变化，我们就要重新验证。',
+      '⟦0⟧\n ⟦1⟧\n',
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n但凡数据变化，我们就要重新验证。',
+    ],
+    [
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n但愿数据变化后结果依然可信。',
+      '⟦0⟧\n ⟦1⟧\n',
+      '问题不在于系统是否有效，⟦0⟧\n ⟦1⟧\n但愿数据变化后结果依然可信。',
+    ],
+    [
+      '问题不在于系统是否有效，⟦1⟧\n ⟦0⟧\n但是，当数据变化时我们还能否相信结果。',
+      '⟦0⟧\n ⟦1⟧\n',
+      '问题不在于系统是否有效，⟦1⟧\n ⟦0⟧\n但是，当数据变化时我们还能否相信结果。',
+    ],
+    [
+      '问题不在于系统是否有效，⟦0⟧ 而且 ⟦1⟧\n但是，当数据变化时我们还能否相信结果。',
+      '⟦0⟧\n ⟦1⟧\n',
+      '问题不在于系统是否有效，⟦0⟧ 而且 ⟦1⟧\n但是，当数据变化时我们还能否相信结果。',
+    ],
+  ]) {
+    assert.equal(connectChinese(input, line), expected)
+  }
+
+  for (const nonBreak of [
+    `${first} ⟦0⟧ ${rest}`,
+    `${first} OpenAI\n${rest}`,
+    `${first} ⟦0⟧\n OpenAI\n${rest}`,
+  ]) {
+    const p = maskTerms(nonBreak, [], 'zh-CN', enhanced)
+    assert.deepEqual(p.parts, { prefix: '', body: p.masked, suffix: '' }, nonBreak)
   }
 })
 

@@ -167,7 +167,7 @@ const negativeHead = new RegExp(
   'i',
 )
 const positiveHead = new RegExp(
-  String.raw`\.[ \t]*((?:⟦\d+⟧)?(?:\r?\n)+)?[ \t]*(?:but,? )?${subject}( is| was|['’]s) ${predicate}`,
+  String.raw`\.((?:[ \t\r\n]|⟦\d+⟧)*)(?:but,? )?${subject}( is| was|['’]s) ${predicate}`,
   'i',
 )
 
@@ -180,7 +180,7 @@ function contrast(text: string, names: Names, read: Reading) {
   const rest = text.slice(first.index + first[0].length)
   const split = positiveHead.exec(rest)
   if (!split) return
-  const [, line = '', repeat, copula, relation = ''] = split
+  const [, gap = '', repeat, copula, relation = ''] = split
   if (label.toLowerCase() !== relation.toLowerCase()) return
   if (head.toLowerCase() !== repeat.toLowerCase() && repeat.toLowerCase() !== 'it') return
   const past = /was/i.test(verb)
@@ -205,7 +205,8 @@ function contrast(text: string, names: Names, read: Reading) {
       return
     for (const [key] of content.matchAll(/⟦\d+⟧/gu)) if (!names.has(key)) return
   }
-  if (lineGap(line, read) === undefined) return
+  const line = lineGap(gap, read)
+  if (line === undefined) return
 
   const question =
     /^(?:it|this|that)$/i.test(head) &&
@@ -231,18 +232,20 @@ function contrast(text: string, names: Names, read: Reading) {
 // Only the joined source boundary authorizes a matching Chinese connector.
 // Leave an unrelated "but" or a provider's freely reordered wording alone.
 export function connectChinese(translated: string, line: string) {
-  const boundary = line.match(/⟦\d+⟧/)?.[0] ?? '\n'
-  const index = translated.indexOf(boundary)
-  if (index < 0) return translated
-  const left = translated.slice(0, index).trimEnd()
-  const right = translated.slice(index + boundary.length).trimStart()
+  const markers = line.match(/⟦\d+⟧/gu)
+  const boundary = markers
+    ? new RegExp(markers.join(String.raw`\s*`), 'u').exec(translated)
+    : /(?:\r?\n)+/.exec(translated)
+  if (!boundary) return translated
+  const left = translated.slice(0, boundary.index).trimEnd()
+  const right = translated.slice(boundary.index + boundary[0].length).trimStart()
   const relation = left.match(/(?:不在[于於]|不是|并非|並非)/)?.[0]
   if (!relation || !/[，,]$/.test(left)) return translated
   const connective = relation.startsWith('不在') ? '而' + relation.slice(1) : '而是'
-  const joined = right.replace(
-    /^(?:而(?:是|在[于於])|但是|但(?!是|凡|愿|願))(?!在[于於]|[，,])/,
-    connective,
-  )
+  const pattern = relation.startsWith('不在')
+    ? /^(?:而(?:是|在[于於])|(?:但是|但(?!是|凡|愿|願))(?:[，,][ \t]*)?)(?:在[于於])?/
+    : /^(?:而(?:是|在[于於])|(?:但是|但(?!是|凡|愿|願))(?:[，,][ \t]*)?)/
+  const joined = right.replace(pattern, connective)
   return left + line + joined
 }
 
