@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 安装、升级与常见问题
+    url: https://github.com/652036/open-translate/blob/main/docs/USERSCRIPT.md
+    about: 查看油猴的安装、更新与常见故障处理
+  - name: 安全问题
+    url: https://github.com/652036/open-translate/blob/main/SECURITY.md
+    about: 先阅读私密反馈说明，请勿在公开 Issue 中披露漏洞细节

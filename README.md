@@ -2,37 +2,32 @@
 
 # Open Translate · 开译
 
-在浏览器中逐段对照阅读外文网页，翻译视频字幕、图片和文件。可以直接使用免密钥服务，也可以接入自己的 API、Ollama 或浏览器本地翻译模型。
+简体中文 · [English](README.en.md)
 
-**0.6.5 开发预览版** · Tampermonkey · Manifest V3 · TypeScript · Preact · [MIT](LICENSE) · [站点规则 MPL-2.0](third_party/immersive-translate/README.md)
+开源双语翻译工具，支持网页、视频字幕、图片和文件。单击右侧悬浮球开始翻译，再点一次还原。支持中文和英文界面。
 
-**[安装油猴版](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js)** · [查看脚本](userscript/open-translate.user.js) · [使用指南](docs/USERSCRIPT.md) · [从源码构建](#从源码构建)
+**[安装油猴版](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js)** · [使用指南](docs/USERSCRIPT.md) · [下载源码](https://github.com/652036/open-translate/archive/refs/heads/main.zip) · [构建浏览器扩展](#从源码构建)
 
-**0.6.5**　Google 和微软网页翻译的[增强英译中](docs/QUALITY.md#比较转折和反问)会结合上下句处理成对比较、跨行转折和反问中的称呼。保留原帖的空行和账号链接。
-
-**0.6.3**　油猴版支持[每 12 小时自动检查更新](docs/USERSCRIPT.md#脚本更新)。保留原脚本条目即可沿用设置和收藏。私有仓库的更新需要访问权限，也可以下载完整脚本覆盖原条目。
-
-**0.6.2**　支持新版 X 主页简介。译文末尾用小字标出「译自英语」等来源语种。手机地址栏展开或收起时，悬浮球和面板尽量保持原位。
-
-长按或右键悬浮球，可改用[「微软翻译 · 免密钥」](docs/USERSCRIPT.md#如何切换到微软翻译)。打开播放器 CC，**单击悬浮球**即可一起翻译正文和可读取的视频字幕。播放带时间轴的视频时，可提前翻译未来 10 秒内最多 3 条字幕。再点一次还原。只有英语声音时可尝试[本机听译](docs/USERSCRIPT.md#只有声音时)，首次使用需要确认下载约 41 MB 的模型。
-
-Google 和微软网页翻译英译中时，默认在本机结合[上下文](docs/QUALITY.md#同一个词在不同语境中)和[公开名称索引](third_party/brands/README.md)识别产品、技术词和多义词。无需手动维护术语库。[X 个人主页](docs/USERSCRIPT.md#x推特)上的常见标签可原位翻译，账号和人名保留原样。另有 54 组[站点规则](third_party/immersive-translate/README.md)。
-
-**[X／推特阅读](docs/USERSCRIPT.md#x推特)**　 作者名、账号栏、时间和互动数据保持原样。回复、引用帖各自翻译。「仅译文」优先在原位替换文字，沿用原帖的字号、行高、换行和链接。手机上照常轻触右侧悬浮球即可。
-
-两种网页接口默认只设短时请求窗口，**每分钟上限可分别设置，留空不额外限制**。服务端仍可能限流。详见[请求计数说明](docs/PROVIDERS.md#网页翻译的请求计数)。
-
-默认开启**增强翻译**，保留账号、话题和常见产品型号。右键点击悬浮球可切换。从 0.6.2 或更早版本升级时，请在油猴的原 Open Translate 条目中完整替换脚本，保存并刷新网页。详见[英译中实例和测试结果](docs/QUALITY.md)。
-
-[安装和使用](#安装和使用) · [能力对照与差距](docs/FEATURES.md) · [服务配置](docs/PROVIDERS.md) · [隐私说明](PRIVACY.md) · [开发与测试](CONTRIBUTING.md)
+[0.6.6 开发预览版](CHANGELOG.md) · Tampermonkey · Chromium · Firefox · [MIT](LICENSE) · [第三方许可](#许可证与贡献)
 
 ![浏览器中的中英双语阅读，逐段插入译文并保留原有插图与导航](docs/screenshots/reading.png)
+
+## 可以做什么
+
+- **[网页和 X／推特](docs/USERSCRIPT.md#x推特)**　逐段双语对照，或只显示译文。翻译帖子、回复和个人简介，保留作者栏、账号链接、时间和互动计数。另有 [54 组站点规则](third_party/immersive-translate/README.md)。
+- **[英译中](docs/QUALITY.md)**　Google 和微软网页翻译默认开启增强翻译，在本机结合上下文和[公开名称索引](third_party/brands/README.md)判断多义词、产品名、技术词和跨句转折。
+- **[视频和音频](docs/USERSCRIPT.md#只有声音时)**　打开播放器 CC，单击浮球即可同时翻译正文和可读取的字幕。可预翻译未来 10 秒内最多 3 条定时字幕。只有英语声音时，可尝试本机听译，首次使用需确认下载约 41 MB 的模型。
+- **[翻译服务](docs/PROVIDERS.md)**　长按或右键悬浮球可切换到[微软翻译](docs/USERSCRIPT.md#如何切换到微软翻译)，也可配置自己的 API、Ollama 或浏览器本地模型。Google 和微软网页接口的[每分钟请求上限](docs/PROVIDERS.md#网页翻译的请求计数)可分别设置，留空只保留短时限制。
+
+[功能范围](docs/FEATURES.md) · [隐私说明](PRIVACY.md) · [反馈问题](https://github.com/652036/open-translate/issues/new/choose) · [参与开发](CONTRIBUTING.md) · [安全报告](SECURITY.md)
 
 ## 安装和使用
 
 ### 油猴 Tampermonkey
 
-把 [open-translate.user.js](userscript/open-translate.user.js) 导入油猴，或在「添加新脚本」里用完整文件替换模板，保存后刷新网页。**单击右侧悬浮球翻译，再点还原**。右键、长按或按 `Alt+S` 打开面板，拖动可以换边并记住位置。第一次点击翻译球即会将正文与可读取的视频字幕交给默认的 Google 非官方网页接口。要先选服务，请右键开面板。
+1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)，打开 [open-translate.user.js](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js) 并确认安装。浏览器若直接下载了文件，可将它导入油猴。无需登录 GitHub。
+2. 刷新网页，单击右侧悬浮球即可翻译。默认会把待译文字交给 Google 非官方网页接口。要先换服务，长按、右键或按 `Alt+S` 打开面板。
+3. 脚本[每 12 小时匿名检查更新](docs/USERSCRIPT.md#脚本更新)。从 0.6.3 及以后版本升级可点「更多 → 检查脚本更新」。更早版本请用完整脚本覆盖原条目，以保留设置和收藏。
 
 油猴版独立运行，支持网页、划词、输入、字幕、文本和部分文件格式。PDF、图片 OCR 和截图需要下面的浏览器扩展。两种版本的设置独立，建议只启用其中一种。详见[油猴版使用说明](docs/USERSCRIPT.md)。
 
@@ -45,14 +40,14 @@ Google 和微软网页翻译英译中时，默认在本机结合[上下文](docs
 
 ### Chrome、Edge 等 Chromium 浏览器
 
-1. 取用 `open-translate-0.6.5-chromium.zip` 并解压到长期保留的目录。如果只有源码，先按下方说明构建。
+1. [从源码构建](#从源码构建)得到 `dist/chromium` 目录。已有 `open-translate-0.6.6-chromium.zip` 时可直接解压并保留目录。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，打开「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的目录。从源码构建时选择 `dist/chromium`。
 4. 固定扩展，刷新一个普通网页。点击「翻译此页」或按 `Alt+A`，再次触发即可还原。可用 [示例短文](tests/fixtures/article.html) 检查阅读效果。
 
 ### Firefox
 
-解压 `open-translate-0.6.5-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
+[从源码构建](#从源码构建)，或解压已有的 `open-translate-0.6.6-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
 
 扩展尚未上架商店，[已验证的功能与限制](docs/FEATURES.md)可供安装前参考。声明的最低版本为 Chromium 128 和 Firefox 142。扩展商店、浏览器内部页面和受保护的 PDF 查看器会限制注入。本地网页需要另行开启文件网址访问权限，工作台选择本地文件无需此权限。
 
@@ -118,7 +113,6 @@ cd open-translate
 
 ```sh
 npm ci
-npm run build
 npm run package
 ```
 
@@ -126,6 +120,6 @@ npm run package
 
 ## 许可证与贡献
 
-开译自有代码按 [MIT 许可证](LICENSE) 提供，允许使用、修改和再分发。分发时请保留版权与许可声明。欢迎提交 [Issue](https://github.com/652036/open-translate/issues) 或按[贡献指南](CONTRIBUTING.md)提交改动。报告问题时请隐去密钥和私人内容。
+开译自有代码按 [MIT 许可证](LICENSE) 提供，允许使用、修改和再分发。分发时请保留版权与许可声明。欢迎[报告问题、反馈译文或提议功能](https://github.com/652036/open-translate/issues/new/choose)。提交改动前请阅读[贡献指南](CONTRIBUTING.md)和[社区行为准则](CODE_OF_CONDUCT.md)。涉及安全或隐私的问题请按[安全报告指南](SECURITY.md)处理。
 
-第三方文件保留各自的授权。[语音识别](third_party/vosk/README.md)使用 Apache-2.0 授权的 Vosk。[名称索引](third_party/brands/README.md)使用 CC0 与 MIT 数据。仓库保留沉浸式翻译 0.0.41 的[开源快照及授权说明](third_party/immersive-translate/README.md)。开译不运行旧版脚本，也不包含现行商业客户端或服务端。安装包使用修改后的 [MPL-2.0 站点规则](third_party/immersive-translate/sites.json)，再分发时请一并提供相应的修改源码和许可证。
+第三方文件保留各自的授权。Lucide 图标使用 ISC 和 MIT 许可。[语音识别](third_party/vosk/README.md)使用 Apache-2.0 授权的 Vosk。[名称索引](third_party/brands/README.md)使用 CC0 与 MIT 数据。仓库保留沉浸式翻译 0.0.41 的[开源快照及授权说明](third_party/immersive-translate/README.md)。开译不运行旧版脚本，也不包含现行商业客户端或服务端。安装包使用修改后的 [MPL-2.0 站点规则](third_party/immersive-translate/sites.json)，再分发时请一并提供相应的修改源码和许可证。
