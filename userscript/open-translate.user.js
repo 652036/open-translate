@@ -16255,9 +16255,9 @@ registerProcessor(
   function pathsFor(kind, files) {
     if (kind === "epub") return chapterPaths(files);
     let pattern = {
-      docx: /^word\/(document|footnotes|endnotes|header\d+|footer\d+)\.xml$/,
-      pptx: /^ppt\/slides\/slide\d+\.xml$/,
-      xlsx: /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/
+      docx: /^word\/(?:document|footnotes|endnotes|comments|header\d+|footer\d+|charts\/chart\d+|diagrams\/data\d+)\.xml$/,
+      pptx: /^ppt\/(?:slides\/slide\d+|notesSlides\/notesSlide\d+|charts\/chart\d+|diagrams\/data\d+)\.xml$/,
+      xlsx: /^xl\/(?:sharedStrings|worksheets\/sheet\d+|charts\/chart\d+|diagrams\/data\d+)\.xml$/
     }[kind];
     return Object.keys(files).filter((name) => pattern.test(name)).sort((a4, b) => a4.localeCompare(b, "en", { numeric: !0 }));
   }
@@ -16267,9 +16267,14 @@ registerProcessor(
       return Array.from(doc.querySelectorAll(paragraphs)).filter(
         (el) => !el.querySelector(paragraphs) && !el.closest("nav,script,style,pre,code,[translate=no],.notranslate,[hidden]")
       );
-    if (kind === "xlsx") return [...tags(doc, "si"), ...tags(doc, "is")];
-    let ns = kind === "docx" ? "wordprocessingml" : "drawingml";
-    return tags(doc, "p").filter((el) => el.namespaceURI?.includes(ns) && !tags(el, "p").length);
+    if (kind === "xlsx") {
+      let drawing = tags(doc, "p").filter(
+        (el) => el.namespaceURI?.includes("drawingml") && !tags(el, "p").length
+      );
+      return [...tags(doc, "si"), ...tags(doc, "is"), ...drawing];
+    }
+    let match = (uri) => kind === "docx" ? !!uri && (uri.includes("wordprocessingml") || uri.includes("drawingml")) : !!uri && uri.includes("drawingml");
+    return tags(doc, "p").filter((el) => match(el.namespaceURI) && !tags(el, "p").length);
   }
   function textNodes(kind, el) {
     if (kind !== "epub") return tags(el, "t").filter((n2) => n2.namespaceURI === el.namespaceURI);
@@ -16278,28 +16283,140 @@ registerProcessor(
       node.parentElement?.closest("script,style,code,math,[translate=no],.notranslate,[hidden]") || nodes.push(node);
     return nodes;
   }
+  function directChild(el, localName) {
+    for (let child of Array.from(el.children))
+      if (child.localName === localName && child.namespaceURI === el.namespaceURI) return child;
+    return null;
+  }
+  function dominantRunProps(el) {
+    let runs2 = tags(el, "r").filter((r3) => r3.namespaceURI === el.namespaceURI);
+    if (!runs2.length) return null;
+    let serializer = new XMLSerializer(), counts = /* @__PURE__ */ new Map();
+    for (let run of runs2) {
+      let text = tags(run, "t").filter((t3) => t3.namespaceURI === run.namespaceURI).map((t3) => t3.textContent ?? "").join(""), weight = text.replace(/\s+/g, "").length || text.length;
+      if (!weight) continue;
+      let rPr = directChild(run, "rPr"), key = rPr ? serializer.serializeToString(rPr) : "", entry = counts.get(key);
+      entry ? entry.weight += weight : counts.set(key, { weight, node: rPr });
+    }
+    let best = null;
+    for (let entry of counts.values())
+      (!best || entry.weight > best.weight) && (best = entry);
+    return best?.node ?? null;
+  }
+  function applyRunProps(run, rPr) {
+    if (!run || run.localName !== "r") return;
+    let existing = directChild(run, "rPr");
+    existing && existing.remove(), rPr && run.insertBefore(rPr.cloneNode(!0), run.firstChild);
+  }
   function insert(kind, el, dst, dual, lang) {
-    let doc = el.ownerDocument, make = (name) => doc.createElementNS(el.namespaceURI, el.prefix ? el.prefix + ":" + name : name), original = textNodes(kind, el);
+    let doc = el.ownerDocument, make = (name) => doc.createElementNS(el.namespaceURI, el.prefix ? el.prefix + ":" + name : name), original = textNodes(kind, el), isSpreadsheetText = kind === "xlsx" && (el.localName === "si" || el.localName === "is"), isDrawing = !!el.namespaceURI?.includes("drawingml"), rPr = kind === "epub" ? null : dominantRunProps(el);
+    if (isSpreadsheetText) {
+      let runs2 = Array.from(el.children).filter(
+        (c3) => c3.localName === "r" && c3.namespaceURI === el.namespaceURI
+      );
+      if (runs2.length) {
+        if (!dual) {
+          let keep = runs2[0];
+          for (let extra of runs2.slice(1)) extra.remove();
+          applyRunProps(keep, rPr);
+          let tNodes = tags(keep, "t").filter((t3) => t3.namespaceURI === el.namespaceURI), target = tNodes[0] ?? make("t");
+          tNodes.length || keep.append(target);
+          for (let extra of tNodes.slice(1)) extra.remove();
+          /^\s|\s$/.test(dst) && target.setAttribute("xml:space", "preserve"), target.textContent = dst;
+          return;
+        }
+        let run = make("r");
+        rPr && run.append(rPr.cloneNode(!0));
+        let text = make("t");
+        text.setAttribute("xml:space", "preserve"), text.textContent = `
+` + dst, run.append(text);
+        let phonetic = Array.from(el.children).find(
+          (c3) => c3.namespaceURI === el.namespaceURI && (c3.localName === "rPh" || c3.localName === "phoneticPr")
+        );
+        el.insertBefore(run, phonetic ?? null);
+        return;
+      }
+      if (!dual) {
+        original.forEach((node, index2) => {
+          index2 === 0 ? (node instanceof Element && /^\s|\s$/.test(dst) && node.setAttribute("xml:space", "preserve"), node.textContent = dst) : node.textContent = "";
+        });
+        return;
+      }
+      let last = original.at(-1);
+      last && (last.textContent = (last.textContent ?? "") + `
+` + dst, last instanceof Element && /^\s|\s$/.test(last.textContent) && last.setAttribute("xml:space", "preserve"));
+      return;
+    }
     if (!dual) {
-      original.forEach((node, index2) => {
+      if (original.forEach((node, index2) => {
         node.textContent = index2 === 0 ? dst : "";
-      });
+      }), kind !== "epub" && original[0] instanceof Element) {
+        let parentRun = original[0].parentElement;
+        parentRun && parentRun.namespaceURI === el.namespaceURI && applyRunProps(parentRun, rPr);
+      }
       return;
     }
     if (kind === "epub") {
       let span = make("span");
       span.setAttribute("lang", lang), span.setAttribute("dir", "auto"), span.textContent = dst, el.append(make("br"), span);
-    } else if (kind === "xlsx") {
-      let last = original.at(-1);
-      last && (last.textContent += `
-` + dst);
+    } else if (isDrawing) {
+      let br = make("br");
+      rPr && br.append(rPr.cloneNode(!0));
+      let run = make("r"), text = make("t");
+      rPr && run.append(rPr.cloneNode(!0)), text.textContent = dst, run.append(text);
+      let end = tags(el, "endParaRPr")[0] ?? null;
+      el.insertBefore(br, end), el.insertBefore(run, end);
     } else {
       let run = make("r"), text = make("t");
-      if (kind === "docx" && run.append(make("br")), text.textContent = dst, run.append(text), kind === "pptx") {
-        let end = tags(el, "endParaRPr")[0] ?? null;
-        el.insertBefore(make("br"), end), el.insertBefore(run, end);
-      } else el.append(run);
+      rPr && run.append(rPr.cloneNode(!0)), run.append(make("br")), /^\s|\s$/.test(dst) && text.setAttribute("xml:space", "preserve"), text.textContent = dst, run.append(text), el.append(run);
     }
+  }
+  function enableXlsxWrapText(files, output, modifiedShared, sheetDocs) {
+    let stylesBytes = files["xl/styles.xml"];
+    if (!stylesBytes) return;
+    let stylesDoc = xml(stylesBytes), cellXfs = tags(stylesDoc, "cellXfs")[0];
+    if (!cellXfs) return;
+    let xfs = Array.from(cellXfs.children).filter(
+      (c3) => c3.localName === "xf" && c3.namespaceURI === cellXfs.namespaceURI
+    );
+    if (!xfs.length) return;
+    let wrapCache = /* @__PURE__ */ new Map(), stylesDirty = !1, wrappedStyleIndex = (baseIndex) => {
+      let cached = wrapCache.get(baseIndex);
+      if (cached !== void 0) return cached;
+      let sourceXf = xfs[baseIndex] ?? xfs[0], existingAlign = directChild(sourceXf, "alignment");
+      if (existingAlign?.getAttribute("wrapText") === "1" || existingAlign?.getAttribute("wrapText") === "true")
+        return wrapCache.set(baseIndex, baseIndex), baseIndex;
+      let clone = sourceXf.cloneNode(!0);
+      clone.setAttribute("applyAlignment", "1");
+      let align = directChild(clone, "alignment");
+      align || (align = stylesDoc.createElementNS(
+        cellXfs.namespaceURI,
+        cellXfs.prefix ? cellXfs.prefix + ":alignment" : "alignment"
+      ), clone.append(align)), align.setAttribute("wrapText", "1"), cellXfs.append(clone), xfs.push(clone);
+      let nextIndex = xfs.length - 1;
+      return cellXfs.setAttribute("count", String(xfs.length)), wrapCache.set(baseIndex, nextIndex), stylesDirty = !0, nextIndex;
+    }, sheetPaths = Object.keys(files).filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name));
+    for (let sheetPath of sheetPaths) {
+      let tracked = sheetDocs.get(sheetPath);
+      if (!tracked && !modifiedShared.size) continue;
+      let doc = tracked?.doc ?? xml(files[sheetPath]), targets = new Set(tracked?.wrappedCells ?? []);
+      if (modifiedShared.size)
+        for (let cell of tags(doc, "c")) {
+          if (cell.getAttribute("t") !== "s") continue;
+          let v3 = directChild(cell, "v");
+          if (!v3) continue;
+          let idx = Number(v3.textContent?.trim());
+          Number.isInteger(idx) && modifiedShared.has(idx) && targets.add(cell);
+        }
+      if (targets.size) {
+        for (let cell of targets) {
+          let current3 = Number(cell.getAttribute("s") ?? "0"), base = Number.isInteger(current3) && current3 >= 0 ? current3 : 0;
+          cell.setAttribute("s", String(wrappedStyleIndex(base)));
+        }
+        output[sheetPath] = strToU8(new XMLSerializer().serializeToString(doc));
+      }
+    }
+    stylesDirty && (output["xl/styles.xml"] = strToU8(new XMLSerializer().serializeToString(stylesDoc)));
   }
   function bookDocument(bytes, kind) {
     let files = unpack2(bytes), paths = pathsFor(kind, files), rows = [], refs = /* @__PURE__ */ new Map();
@@ -16321,15 +16438,18 @@ registerProcessor(
         kind === "epub" && (output.mimetype = [strToU8(media.epub), { level: 0 }]), Object.keys(files).forEach((name) => {
           name !== "mimetype" && (output[name] = files[name]);
         });
+        let dual = mode === "dual", modifiedShared = /* @__PURE__ */ new Set(), sheetDocs = /* @__PURE__ */ new Map();
         for (let [path, indexes] of refs) {
-          let doc = xml(files[path]), items = locations(kind, doc);
+          let doc = xml(files[path]), items = locations(kind, doc), wrappedCells = /* @__PURE__ */ new Set();
           for (let [n2, index2] of indexes) {
             let text = values[index2];
-            text && insert(kind, items[n2], text, mode === "dual", lang);
+            if (!text) continue;
+            let target = items[n2];
+            insert(kind, target, text, dual, lang), kind === "xlsx" && dual && (path === "xl/sharedStrings.xml" && target.localName === "si" ? modifiedShared.add(n2) : target.localName === "is" && target.parentElement?.localName === "c" && wrappedCells.add(target.parentElement));
           }
-          output[path] = strToU8(new XMLSerializer().serializeToString(doc));
+          output[path] = strToU8(new XMLSerializer().serializeToString(doc)), kind === "xlsx" && dual && wrappedCells.size && sheetDocs.set(path, { doc, wrappedCells });
         }
-        return { mime: media[kind], extension: kind, content: zipSync(output, { level: 4 }) };
+        return kind === "xlsx" && dual && (modifiedShared.size || sheetDocs.size) && enableXlsxWrapText(files, output, modifiedShared, sheetDocs), { mime: media[kind], extension: kind, content: zipSync(output, { level: 4 }) };
       }
     };
   }
@@ -16344,15 +16464,183 @@ registerProcessor(
       return new TextDecoder("gb18030").decode(bytes);
     }
   }
+  function scanCodeSpanEnd(s3, start) {
+    let ticks = 0;
+    for (; start + ticks < s3.length && s3[start + ticks] === "`"; ) ticks++;
+    let j2 = start + ticks;
+    for (; j2 < s3.length; ) {
+      if (s3[j2] === "`") {
+        let run = 0;
+        for (; j2 + run < s3.length && s3[j2 + run] === "`"; ) run++;
+        if (run === ticks) return j2 + run;
+        j2 += run;
+        continue;
+      }
+      j2++;
+    }
+    return -1;
+  }
+  function scanBalancedBrackets(s3, openIdx) {
+    let depth = 0;
+    for (let j2 = openIdx; j2 < s3.length; j2++) {
+      if (s3[j2] === "\\" && j2 + 1 < s3.length) {
+        j2++;
+        continue;
+      }
+      if (s3[j2] === "`") {
+        let codeEnd = scanCodeSpanEnd(s3, j2);
+        if (codeEnd !== -1) {
+          j2 = codeEnd - 1;
+          continue;
+        }
+      }
+      if (s3[j2] === "[") depth++;
+      else if (s3[j2] === "]" && (depth--, depth === 0))
+        return j2;
+    }
+    return -1;
+  }
+  function scanBalancedParens(s3, openIdx) {
+    let depth = 0;
+    for (let j2 = openIdx; j2 < s3.length; j2++) {
+      if (s3[j2] === "\\" && j2 + 1 < s3.length) {
+        j2++;
+        continue;
+      }
+      if (s3[j2] === "(") depth++;
+      else if (s3[j2] === ")" && (depth--, depth === 0))
+        return j2;
+    }
+    return -1;
+  }
   function protect(line) {
-    let literals = [];
+    let literals = [], mask = (value) => `⟦${literals.push(value) - 1}⟧`, scan = (input) => {
+      let out = "";
+      for (let i4 = 0; i4 < input.length; ) {
+        let ch = input[i4];
+        if (ch === "⟦") {
+          let m3 = /^⟦\d+⟧/.exec(input.slice(i4));
+          if (m3) {
+            out += mask(m3[0]), i4 += m3[0].length;
+            continue;
+          }
+        }
+        if (ch === "`") {
+          let end = scanCodeSpanEnd(input, i4);
+          if (end !== -1) {
+            out += mask(input.slice(i4, end)), i4 = end;
+            continue;
+          }
+        }
+        if (ch === "!" && input[i4 + 1] === "[") {
+          let closeBracket = scanBalancedBrackets(input, i4 + 1);
+          if (closeBracket !== -1 && input[closeBracket + 1] === "(") {
+            let closeParen = scanBalancedParens(input, closeBracket + 1);
+            if (closeParen !== -1) {
+              out += mask(input.slice(i4, closeParen + 1)), i4 = closeParen + 1;
+              continue;
+            }
+          }
+        }
+        if (ch === "[") {
+          let closeBracket = scanBalancedBrackets(input, i4);
+          if (closeBracket !== -1 && input[closeBracket + 1] === "(") {
+            let closeParen = scanBalancedParens(input, closeBracket + 1);
+            if (closeParen !== -1) {
+              out += mask("["), out += scan(input.slice(i4 + 1, closeBracket)), out += mask(input.slice(closeBracket, closeParen + 1)), i4 = closeParen + 1;
+              continue;
+            }
+          }
+        }
+        if (ch === "<") {
+          let m3 = /^<[^>]+>/.exec(input.slice(i4));
+          if (m3) {
+            out += mask(m3[0]), i4 += m3[0].length;
+            continue;
+          }
+        }
+        if (ch === "{" && input[i4 + 1] === "\\") {
+          let m3 = /^\{\\[^}]*\}/.exec(input.slice(i4));
+          if (m3) {
+            out += mask(m3[0]), i4 += m3[0].length;
+            continue;
+          }
+        }
+        out += ch, i4++;
+      }
+      return out;
+    };
     return {
-      source: line.replace(
-        /⟦\d+⟧|`[^`]*`|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)|<[^>]+>|\{\\[^}]*\}/g,
-        (value) => `⟦${literals.push(value) - 1}⟧`
-      ),
+      source: scan(line),
       restore: (result) => result.replace(marker, (_3, id) => literals[Number(id)] ?? "")
     };
+  }
+  function parseBlockPrefix(line) {
+    let cursor = 0, continuation = "", quote2 = "", isHeading = !1, isList = !1;
+    for (; cursor < line.length; ) {
+      let rest = line.slice(cursor), quoteMatch = /^ {0,3}> ?/.exec(rest);
+      if (quoteMatch) {
+        cursor += quoteMatch[0].length, continuation += quoteMatch[0], quote2 += quoteMatch[0];
+        continue;
+      }
+      let listMatch = /^( *)([-+*]|\d+[.)]) +/.exec(rest);
+      if (listMatch && (listMatch[1].length < 4 || isList)) {
+        isList = !0, cursor += listMatch[0].length, continuation += " ".repeat(listMatch[0].length);
+        let taskMatch = /^\[[ xX]\] +/.exec(line.slice(cursor));
+        taskMatch && (cursor += taskMatch[0].length);
+        continue;
+      }
+      let headingMatch = /^ {0,3}#{1,6} +/.exec(rest);
+      if (headingMatch) {
+        isHeading = !0, cursor += headingMatch[0].length;
+        break;
+      }
+      break;
+    }
+    return { full: line.slice(0, cursor), continuation, quote: quote2, isHeading, isList };
+  }
+  function splitTableRow(line) {
+    let parts = [], start = 0;
+    for (let i4 = 0; i4 < line.length; i4++) {
+      if (line[i4] === "\\" && i4 + 1 < line.length) {
+        i4++;
+        continue;
+      }
+      if (line[i4] === "`") {
+        let end = scanCodeSpanEnd(line, i4);
+        if (end !== -1) {
+          i4 = end - 1;
+          continue;
+        }
+      }
+      line[i4] === "|" && (parts.push(line.slice(start, i4)), start = i4 + 1);
+    }
+    return parts.push(line.slice(start)), parts;
+  }
+  function isTableDelimiter(line) {
+    if (!line.includes("|")) return !1;
+    let trimmed = line.trim();
+    if (!trimmed) return !1;
+    let cells = trimmed.replace(/^\|/, "").replace(/\|$/, "").split("|");
+    return cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell.trim()));
+  }
+  function isTableStart(lines, index2) {
+    if (index2 + 1 >= lines.length) return !1;
+    let header = lines[index2];
+    return !header.trim() || !header.includes("|") ? !1 : isTableDelimiter(lines[index2 + 1]);
+  }
+  function isThematicBreak(line) {
+    return /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(line);
+  }
+  function isLinkRefDef(line) {
+    return /^ {0,3}\[[^\]]+\]:/.test(line);
+  }
+  function fenceToken(line) {
+    return /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1] ?? "";
+  }
+  function isClosingFence(line, open) {
+    let ch = open[0];
+    return !!new RegExp(`^ {0,3}${ch === "`" ? "`" : "~"}{${open.length},}\\s*$`).exec(line);
   }
   var mime = {
     srt: "application/x-subrip",
@@ -16406,8 +16694,117 @@ registerProcessor(
         let spoken = parts.slice(timestamp + 1), label = parts[timestamp].trim().split(/\s+/).slice(0, 3).join(" ").replace("-->", "→");
         segment(spoken.join(newline), compact(spoken.join(" ")), "", newline, "subtitle", label);
       }
-    } else {
-      let fence = "", frontMatter = !1;
+    } else if (extension === "md" || extension === "markdown") {
+      let emitTableRow = (line) => {
+        let parts = splitTableRow(line), hasLeadingPipe = parts.length > 1 && !parts[0].trim(), hasTrailingPipe = parts.length > 1 && !parts[parts.length - 1].trim(), startIdx = hasLeadingPipe ? 1 : 0, endIdx = hasTrailingPipe ? parts.length - 1 : parts.length;
+        for (let p3 = 0; p3 < parts.length; p3++) {
+          p3 > 0 && literal("|");
+          let cell = parts[p3];
+          if (p3 < startIdx || p3 >= endIdx) {
+            literal(cell);
+            continue;
+          }
+          let match = /^(\s*)([\s\S]*?)(\s*)$/.exec(cell), [, lead, content, trail] = match;
+          if (!content) {
+            literal(cell);
+            continue;
+          }
+          let masked = protect(content);
+          if (!hasWords(masked.source)) {
+            literal(cell);
+            continue;
+          }
+          let rowIdx = rows.length;
+          rows.push({ source: masked.source, display: masked.restore }), formatters.push((values, dual) => {
+            let translated = values[rowIdx];
+            if (!translated) return cell;
+            let escaped = translated.replace(/\r?\n/g, " ").replace(/(?<!\\)\|/g, "\\|"), safe = masked.restore(escaped).trim();
+            return safe ? dual ? lead + content + "<br>" + safe + trail : lead + safe + trail : cell;
+          });
+        }
+      }, i4 = 0;
+      for (; i4 < lines.length; ) {
+        i4 > 0 && literal(newline);
+        let line = lines[i4];
+        if (i4 === 0 && /^---\s*$/.test(line)) {
+          for (literal(line), i4++; i4 < lines.length; ) {
+            literal(newline), literal(lines[i4]);
+            let close = /^(?:---|\.\.\.)\s*$/.test(lines[i4]);
+            if (i4++, close) break;
+          }
+          continue;
+        }
+        if (!line.trim()) {
+          literal(line), i4++;
+          continue;
+        }
+        let commentStart = line.indexOf("<!--");
+        if (commentStart !== -1 && !line.slice(0, commentStart).trim()) {
+          literal(line);
+          let closedOnSameLine = line.indexOf("-->", commentStart + 4) !== -1;
+          if (i4++, !closedOnSameLine)
+            for (; i4 < lines.length; ) {
+              literal(newline), literal(lines[i4]);
+              let closed = lines[i4].includes("-->");
+              if (i4++, closed) break;
+            }
+          continue;
+        }
+        let quoteLead = /^(?: {0,3}> ?)*/.exec(line)?.[0] ?? "", openFence = fenceToken(line.slice(quoteLead.length));
+        if (openFence) {
+          for (literal(line), i4++; i4 < lines.length; ) {
+            let next = lines[i4];
+            if (quoteLead && !next.startsWith(quoteLead.trimEnd())) break;
+            literal(newline), literal(next);
+            let rest = quoteLead && next.startsWith(quoteLead) ? next.slice(quoteLead.length) : next, closed = isClosingFence(rest, openFence);
+            if (i4++, closed) break;
+          }
+          continue;
+        }
+        if (/^(?:    |\t)/.test(line) || isThematicBreak(line) || isLinkRefDef(line)) {
+          literal(line), i4++;
+          continue;
+        }
+        if (isTableStart(lines, i4)) {
+          for (emitTableRow(lines[i4]), literal(newline), literal(lines[i4 + 1]), i4 += 2; i4 < lines.length; ) {
+            let rowLine = lines[i4];
+            if (!rowLine.trim() || !rowLine.includes("|") || /^(?:    |\t)/.test(rowLine) || fenceToken(rowLine) || /^ {0,3}#{1,6} +/.test(rowLine) || /^ {0,3}>/.test(rowLine))
+              break;
+            literal(newline), emitTableRow(rowLine), i4++;
+          }
+          continue;
+        }
+        if (/^ *\|/.test(line)) {
+          literal(line), i4++;
+          continue;
+        }
+        let prefix = parseBlockPrefix(line), blockLines = [line], bodies = [line.slice(prefix.full.length).trim()];
+        if (i4++, !prefix.isHeading && !/(?:  |\\)$/.test(line))
+          for (; i4 < lines.length; ) {
+            let next = lines[i4];
+            if (!next.trim()) break;
+            let nextComment = next.indexOf("<!--");
+            if (nextComment !== -1 && !next.slice(0, nextComment).trim()) break;
+            let nextQuoteLead = /^(?: {0,3}> ?)*/.exec(next)?.[0] ?? "";
+            if (fenceToken(next.slice(nextQuoteLead.length)) || isThematicBreak(next) || isLinkRefDef(next) || isTableStart(lines, i4) || /^ *\|/.test(next)) break;
+            if (prefix.quote) {
+              if (nextQuoteLead.replace(/\s+/g, "") !== prefix.quote.replace(/\s+/g, "")) break;
+            } else if (nextQuoteLead || !prefix.isList && /^(?:    |\t)/.test(next)) break;
+            let rest = next.slice(nextQuoteLead.length);
+            if (!rest.trim() || /^ {0,3}#{1,6} +/.test(rest) || /^ {0,3}(?:[-+*]|\d+[.)]) +/.test(rest) || /^ {0,3}>/.test(rest) || isThematicBreak(rest) || (blockLines.push(next), bodies.push(rest.trim()), i4++, /(?:  |\\)$/.test(next))) break;
+          }
+        let original = blockLines.join(newline), body = compact(bodies.join(" ")), mask = protect(body);
+        if (!hasWords(mask.source)) {
+          literal(original);
+          continue;
+        }
+        let rowIdx = rows.length;
+        rows.push({ source: mask.source, display: mask.restore }), formatters.push((values, dual) => {
+          let translated = values[rowIdx] && mask.restore(values[rowIdx]).trim();
+          return translated ? dual ? original + "  " + newline + prefix.continuation + translated : prefix.full + translated : original;
+        });
+      }
+    } else
       for (let [index2, line] of lines.entries()) {
         if (index2 && literal(newline), !line.trim()) {
           literal(line);
@@ -16429,36 +16826,11 @@ registerProcessor(
             continue;
           }
           literal(match[1]), segment(match[2], match[2], "", " / ", "lrc", match[1]);
-        } else if (extension === "md" || extension === "markdown") {
-          if ((index2 === 0 || frontMatter) && /^---\s*$/.test(line)) {
-            frontMatter = !frontMatter, literal(line);
-            continue;
-          }
-          let token = line.trimStart().match(/^(`{3,}|~{3,})/)?.[1];
-          if (token && !frontMatter) {
-            fence ? token.startsWith(fence) && (fence = "") : fence = token, literal(line);
-            continue;
-          }
-          if (fence || frontMatter || /^(?:    |\t| *\[[^\]]+\]:| *\|| *<!--)/.test(line)) {
-            literal(line);
-            continue;
-          }
-          let prefix = line.match(/^(\s*(?:#{1,6} |[-+*] |\d+[.)] |> )?)/)?.[0] ?? "", body = line.slice(prefix.length), mask = protect(body);
-          if (!hasWords(mask.source)) {
-            literal(line);
-            continue;
-          }
-          let i4 = rows.length;
-          rows.push({ source: mask.source, display: mask.restore }), formatters.push((values, dual) => {
-            let translated = values[i4] && mask.restore(values[i4]);
-            return translated ? dual ? line + "  " + newline + prefix.replace(/(?:#{1,6} |[-+*] |\d+[.)] )$/, (match) => " ".repeat(match.length)) + translated : prefix + translated : line;
-          });
         } else {
           let prefix = line.match(/^\s*/)?.[0] ?? "";
           segment(line, line.trim(), prefix);
         }
       }
-    }
     return checkRows(rows), {
       rows,
       serialize(values, mode) {

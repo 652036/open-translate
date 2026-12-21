@@ -88,9 +88,9 @@ test('Markdown protects link targets, inline code, front matter and fenced code'
   const doc = plainDocument(source, 'md')
   assert.deepEqual(
     doc.rows.map((r) => r.source),
-    ['Notes', 'See [this⟦0⟧ or ⟦1⟧.'],
+    ['Notes', 'See ⟦0⟧this⟦1⟧ or ⟦2⟧.'],
   )
-  const out = doc.serialize(['笔记', '参见[这里⟦0⟧或⟦1⟧。'], 'only', 'zh-CN')
+  const out = doc.serialize(['笔记', '参见⟦0⟧这里⟦1⟧或⟦2⟧。'], 'only', 'zh-CN')
   assert.equal(
     out.content,
     source
@@ -98,6 +98,128 @@ test('Markdown protects link targets, inline code, front matter and fenced code'
       .replace('See [this', '参见[这里')
       .replace(' or ', '或')
       .replace(code + '.', code + '。'),
+  )
+})
+test('Markdown scanner merges wrapped paragraphs, translates GFM tables, preserves nested prefixes and skips multi-line comments', () => {
+  const source = [
+    'First line of a wrapped',
+    'paragraph across two lines.',
+    '',
+    '<!--',
+    'Hidden comment line',
+    'Still inside comment',
+    '-->',
+    '',
+    '    indentedCode()',
+    '',
+    '| Feature | Count | Notes |',
+    '| --- | :---: | --- |',
+    '| Tables | 42 | Keep `a|b` intact |',
+    '',
+    '> > Nested quote',
+    '> > continues here.',
+    '> - List inside quote',
+    '- [x] Completed task',
+    '- [ ] Pending task',
+    '',
+    'Read [Rust](https://en.wikipedia.org/wiki/Rust_(programming_language)) and [nested](https://example.com/a(b(c))d).',
+    '',
+    '![Diagram](https://example.com/fig_(1).png)',
+    '',
+  ].join('\n')
+  const doc = plainDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'First line of a wrapped paragraph across two lines.',
+      'Feature',
+      'Count',
+      'Notes',
+      'Tables',
+      'Keep ⟦0⟧ intact',
+      'Nested quote continues here.',
+      'List inside quote',
+      'Completed task',
+      'Pending task',
+      'Read ⟦0⟧Rust⟦1⟧ and ⟦2⟧nested⟦3⟧.',
+    ],
+  )
+  const translated = [
+    '跨两行的折行段落。',
+    '功能',
+    '数量',
+    '说明',
+    '表格',
+    '保持 ⟦0⟧ 完整',
+    '嵌套引用继续。',
+    '引用中的列表',
+    '已完成任务',
+    '待办任务',
+    '阅读 ⟦0⟧Rust 语言⟦1⟧ 和 ⟦2⟧嵌套链接⟦3⟧。',
+  ]
+  const only = doc.serialize(translated, 'only', 'zh-CN').content
+  assert.equal(
+    only,
+    [
+      '跨两行的折行段落。',
+      '',
+      '<!--',
+      'Hidden comment line',
+      'Still inside comment',
+      '-->',
+      '',
+      '    indentedCode()',
+      '',
+      '| 功能 | 数量 | 说明 |',
+      '| --- | :---: | --- |',
+      '| 表格 | 42 | 保持 `a|b` 完整 |',
+      '',
+      '> > 嵌套引用继续。',
+      '> - 引用中的列表',
+      '- [x] 已完成任务',
+      '- [ ] 待办任务',
+      '',
+      '阅读 [Rust 语言](https://en.wikipedia.org/wiki/Rust_(programming_language)) 和 [嵌套链接](https://example.com/a(b(c))d)。',
+      '',
+      '![Diagram](https://example.com/fig_(1).png)',
+      '',
+    ].join('\n'),
+  )
+  const dual = doc.serialize(translated, 'dual', 'zh-CN').content
+  assert.equal(
+    dual,
+    [
+      'First line of a wrapped',
+      'paragraph across two lines.  ',
+      '跨两行的折行段落。',
+      '',
+      '<!--',
+      'Hidden comment line',
+      'Still inside comment',
+      '-->',
+      '',
+      '    indentedCode()',
+      '',
+      '| Feature<br>功能 | Count<br>数量 | Notes<br>说明 |',
+      '| --- | :---: | --- |',
+      '| Tables<br>表格 | 42 | Keep `a|b` intact<br>保持 `a|b` 完整 |',
+      '',
+      '> > Nested quote',
+      '> > continues here.  ',
+      '> > 嵌套引用继续。',
+      '> - List inside quote  ',
+      '>   引用中的列表',
+      '- [x] Completed task  ',
+      '  已完成任务',
+      '- [ ] Pending task  ',
+      '  待办任务',
+      '',
+      'Read [Rust](https://en.wikipedia.org/wiki/Rust_(programming_language)) and [nested](https://example.com/a(b(c))d).  ',
+      '阅读 [Rust 语言](https://en.wikipedia.org/wiki/Rust_(programming_language)) 和 [嵌套链接](https://example.com/a(b(c))d)。',
+      '',
+      '![Diagram](https://example.com/fig_(1).png)',
+      '',
+    ].join('\n'),
   )
 })
 test('plain text maintains whitespace and UTF-16LE is decoded', () => {
