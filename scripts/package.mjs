@@ -73,14 +73,24 @@ const script = await readFile('userscript/open-translate.user.js')
 assert.ok(script.toString().startsWith('// ==UserScript==\n'))
 assert.equal(script.toString().match(/@version\s+(\S+)/)?.[1], version)
 assert.ok(script.toString().includes(siteNotices))
+assert.ok(script.length < 750000, 'The optional speech engine must load on demand')
 await writeFile(join(out, scriptName), script)
 assert.deepEqual(await readFile(join(out, scriptName)), script)
 checksums.push(createHash('sha256').update(script).digest('hex') + '  ' + scriptName)
 console.log(join(out, scriptName), script.length, 'bytes')
+const workerName = name + '-' + version + '-speech-worker.js.gz'
+const workerAsset = await readFile('userscript/open-translate-speech-worker.js.gz')
+const workerHash = createHash('sha256').update(workerAsset).digest('hex')
+assert.ok(script.toString().includes(workerHash), 'Userscript must pin the speech worker SHA-256 digest')
+await writeFile(join(out, workerName), workerAsset)
+assert.deepEqual(await readFile(join(out, workerName)), workerAsset)
+checksums.push(workerHash + '  ' + workerName)
+console.log(join(out, workerName), workerAsset.length, 'bytes')
 // Keep a ZIP fallback for clients that block direct JS downloads.
 const archiveName = name + '-' + version + '-userscript.zip'
 const files = {
   'open-translate.user.js': new Uint8Array(script),
+  'open-translate-speech-worker.js.gz': new Uint8Array(workerAsset),
   'README.md': new Uint8Array(await readFile('userscript/README.md')),
   LICENSE: new Uint8Array(await readFile('LICENSE')),
 }

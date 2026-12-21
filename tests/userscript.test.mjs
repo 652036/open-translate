@@ -2579,3 +2579,88 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
   assert.equal((await requests()).length, 2)
   await checkFit(f)
 })
+
+test('Userscript speech worker loads on demand via GM_xmlhttpRequest, verifies SHA-256, caches, and rejects tampering', async (t) => {
+  const html = `<!doctype html><html lang="en"><body>
+    <article><p id="one">Only a few steps away.</p></article>
+    <audio controls src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA" style="width:300px;height:40px"></audio>
+  </body></html>`
+  const f = await fixture(t, { html })
+  const { page, ball, popup, controls, output, requests } = f
+  let modelRequests = 0
+  await page.route('https://ccoreilly.github.io/**', async (route) => {
+    modelRequests++
+    await route.abort()
+  })
+  const startVoice = async () => {
+    await ball.click({ button: 'right' })
+    await popup.getByRole('switch', { name: '声音翻译' }).click()
+    await controls.getByText('开始听译').click()
+  }
+  const workerRequests = () => page.evaluate(() => window.fixture.workerRequests)
+  // Normal page load must never download the speech worker.
+  assert.deepEqual(await workerRequests(), [])
+
+  // 1. Tampered network response fails verification, shows retryable error, does not cache, and leaves page translation working.
+  await page.evaluate(() => {
+    window.fixture.workerMode = 'tamper'
+  })
+  await startVoice()
+  await controls
+    .locator('.toast')
+    .filter({ hasText: /英语识别引擎下载或校验失败/ })
+    .waitFor()
+  assert.equal((await workerRequests()).length, 1)
+  assert.equal((await workerRequests())[0].anonymous, true)
+  assert.equal((await workerRequests())[0].redirect, 'error')
+  assert.equal((await workerRequests())[0].responseType, 'arraybuffer')
+  assert.equal(modelRequests, 0)
+  await ball.click()
+  await output.first().waitFor()
+  assert.match(await page.locator('#one .text').innerText(), /译文 Only a few/)
+  await ball.click()
+  await output.first().waitFor({ state: 'detached' })
+  assert.equal((await requests()).length, 1)
+
+  // 2. Valid download verifies SHA-256, caches, and boots the real worker (reaching model download).
+  await page.evaluate(() => {
+    window.fixture.workerMode = 'ok'
+  })
+  await startVoice()
+  await controls
+    .locator('.toast')
+    .filter({ hasText: /英语识别包下载或校验失败/ })
+    .waitFor({ timeout: 15000 })
+  assert.equal((await workerRequests()).length, 2)
+  assert.equal(modelRequests, 1)
+
+  // 3. Repeat session reuses verified local cache with zero additional worker network requests.
+  await controls.locator('.toast').waitFor({ state: 'detached' })
+  await startVoice()
+  await controls
+    .locator('.toast')
+    .filter({ hasText: /英语识别包下载或校验失败/ })
+    .waitFor({ timeout: 15000 })
+  assert.equal((await workerRequests()).length, 2)
+  assert.equal(modelRequests, 2)
+
+  // 4. Corrupted cached entry fails SHA-256 check, discards the invalid entry, and surfaces error without booting worker.
+  await controls.locator('.toast').waitFor({ state: 'detached' })
+  await page.evaluate(async () => {
+    const cache = await caches.open('open-translate-speech-v1')
+    const url = window.fixture.workerRequests[0].url
+    await cache.put(url, new Response(new Uint8Array([1, 2, 3, 4])))
+  })
+  await startVoice()
+  await controls
+    .locator('.toast')
+    .filter({ hasText: /英语识别引擎下载或校验失败/ })
+    .waitFor()
+  assert.equal((await workerRequests()).length, 2)
+  assert.equal(modelRequests, 2)
+  const remaining = await page.evaluate(async () => {
+    const cache = await caches.open('open-translate-speech-v1')
+    return !!(await cache.match(window.fixture.workerRequests[0].url))
+  })
+  assert.equal(remaining, false)
+})

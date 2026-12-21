@@ -4,16 +4,23 @@ import assert from 'node:assert/strict'
 import { Resvg } from '@resvg/resvg-js'
 import { engines } from '../src/shared/catalog.ts'
 import { siteNotices } from './site-notices.mjs'
-import { speechBundle, audioWorklet } from './speech-worker.mjs'
+import { speechWorkerGzip, speechWorkerSha256, audioWorklet } from './speech-worker.mjs'
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const repo = 'https://github.com/652036/open-translate'
+const rawBase = 'https://raw.githubusercontent.com/652036/open-translate/refs/heads/main/'
+const workerFile = 'userscript/open-translate-speech-worker.js.gz'
 const scriptInfo = {
   name: 'Open Translate · Bilingual web translation',
   namespace: repo,
   version,
   metaURL: repo + '/raw/refs/heads/main/userscript/open-translate.meta.js',
   downloadURL: repo + '/raw/refs/heads/main/userscript/open-translate.user.js',
+}
+const speechAsset = {
+  url: rawBase + workerFile,
+  size: speechWorkerGzip.byteLength,
+  sha256: speechWorkerSha256,
 }
 const domains = [
   ...new Set(
@@ -89,7 +96,8 @@ const result = await build({
   jsxImportSource: 'preact',
   metafile: true,
   define: {
-    __OT_SPEECH__: JSON.stringify(speechBundle),
+    __OT_SPEECH__: '""',
+    __OT_SPEECH_WORKER__: JSON.stringify(speechAsset),
     __OT_AUDIO_WORKLET__: JSON.stringify(audioWorklet),
     __OT_SCRIPT__: 'true',
     __OT_VERSION__: JSON.stringify(version),
@@ -107,14 +115,31 @@ const code = result.outputFiles[0].text
 assert.ok(code.startsWith(header))
 assert.doesNotMatch(code, /@connect\s+\*|@require\s+https?:|\/\/\s*@grant\s+unsafeWindow/)
 assert.ok(!Object.keys(result.metafile.inputs).some((p) => /tesseract|pdfjs-dist|pdf-lib/.test(p)))
+assert.ok(Buffer.byteLength(code) < 750000, 'Userscript exceeds 750,000-byte size budget')
 const dest = 'userscript/open-translate.user.js'
 const meta = 'userscript/open-translate.meta.js'
 if (process.argv.includes('--check')) {
   assert.equal(await readFile(meta, 'utf8'), header + '\n', 'Rebuild the userscript metadata')
   assert.ok((await readFile(dest, 'utf8')) === code, 'Rebuild userscript with npm run build:userscript')
+  assert.equal(
+    Buffer.compare(await readFile(workerFile), speechWorkerGzip),
+    0,
+    'Rebuild userscript speech worker with npm run build:userscript',
+  )
 } else {
   await mkdir('userscript', { recursive: true })
   await writeFile(dest, code)
   await writeFile(meta, header + '\n')
+  await writeFile(workerFile, speechWorkerGzip)
 }
-console.log(dest, version, Buffer.byteLength(code), 'bytes;', domains.length, 'explicit hosts')
+console.log(
+  dest,
+  version,
+  Buffer.byteLength(code),
+  'bytes;',
+  workerFile,
+  speechWorkerGzip.byteLength,
+  'bytes;',
+  domains.length,
+  'explicit hosts',
+)

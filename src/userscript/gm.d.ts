@@ -1,6 +1,7 @@
 interface GMResponse {
   status: number
   responseText: string
+  response?: ArrayBuffer | string
   responseHeaders?: string
   finalUrl?: string
 }
@@ -9,7 +10,7 @@ declare function GM_xmlhttpRequest(options: {
   method: string
   headers?: Record<string, string>
   data?: string
-  responseType: 'text'
+  responseType: 'text' | 'arraybuffer'
   anonymous: boolean
   fetch?: boolean
   redirect: 'error' | 'follow'
@@ -41,4 +42,9 @@ declare const __OT_UPDATE__: {
   version: string
   metaURL: string
   downloadURL: string
+}
+declare const __OT_SPEECH_WORKER__: {
+  url: string
+  size: number
+  sha256: string
 }

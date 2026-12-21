@@ -180,7 +180,7 @@ export class Voice {
     this.show('')
     this.label(this.t('准备英语识别', 'Preparing English'))
     this.timer = window.setInterval(() => this.position(), 240)
-    this.deadline = window.setTimeout(() => this.close('speechUnavailable'), 15000)
+    this.deadline = window.setTimeout(() => this.close('speechWorker'), 60000)
     try {
       // Must be created on the user's click, even when the model is still loading.
       this.context = new AudioContext({ sampleRate: 16000 })
@@ -191,12 +191,17 @@ export class Voice {
       if (!this.buffered && !this.context.createScriptProcessor) return this.close('speechUnavailable')
       if (this.stopped) return
       this.worker = await recognitionWorker(signal)
+      clearTimeout(this.deadline)
+      this.deadline = window.setTimeout(() => this.close('speechUnavailable'), 15000)
       this.worker.onerror = () => {
         if (!this.stopped) this.close('speechUnavailable')
       }
       this.worker.onmessage = ({ data }: { data: Answer }) => this.receive(data)
-    } catch {
-      if (!this.stopped) this.close('speechUnavailable')
+    } catch (err) {
+      if (!this.stopped)
+        this.close(
+          err instanceof Error && err.message === 'speechWorker' ? 'speechWorker' : 'speechUnavailable',
+        )
     }
   }
   private async load() {

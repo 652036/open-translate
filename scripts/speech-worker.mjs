@@ -44,5 +44,7 @@ assert.doesNotMatch(loader, /new Function\(|new_\(Function,|\beval\(|fetch\(wasm
 assert.match(loader, /wasmBinaryFile="data:application\/octet-stream;base64,AGFzbQ/)
 const worker = await readFile('src/content/speech-worker.js', 'utf8')
 export const speechWorker = loader + '\n' + worker
-export const speechBundle = gzipSync(speechWorker, { level: 9 }).toString('base64')
+export const speechWorkerGzip = gzipSync(speechWorker, { level: 9 })
+export const speechWorkerSha256 = createHash('sha256').update(speechWorkerGzip).digest('hex')
+export const speechBundle = speechWorkerGzip.toString('base64')
 export const audioWorklet = await readFile('src/content/speech-worklet.js', 'utf8')

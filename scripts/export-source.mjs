@@ -35,10 +35,15 @@ assert.deepEqual(
   await readFile(dir + prefix + '.user.js'),
   await readFile('userscript/open-translate.user.js'),
 )
+assert.deepEqual(
+  await readFile(dir + prefix + '-speech-worker.js.gz'),
+  await readFile('userscript/open-translate-speech-worker.js.gz'),
+)
 const list = [
   prefix + '-chromium.zip',
   prefix + '-firefox.zip',
   prefix + '.user.js',
+  prefix + '-speech-worker.js.gz',
   prefix + '-userscript.zip',
   source,
   bundle,

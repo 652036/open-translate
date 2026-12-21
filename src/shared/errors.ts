@@ -15,6 +15,10 @@ const labels: Record<string, [string, string]> = {
     '英语识别包下载或校验失败，请检查网络并重试。',
     'Could not download or verify the English model. Check the connection and retry.',
   ],
+  speechWorker: [
+    '英语识别引擎下载或校验失败，请检查网络并重试。',
+    'Could not download or verify the English speech engine. Check the connection and retry.',
+  ],
   speechSlow: [
     '设备暂时跟不上音频，已停止听译。请降低播放速度再试。',
     'Recognition fell behind and stopped. Try a slower playback speed.',

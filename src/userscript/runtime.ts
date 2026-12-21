@@ -5,6 +5,7 @@ import type { Batch, Config, Message, Page, Protocol } from '../shared/messages'
 import { contextExcerpt } from '../shared/text'
 import { requestViaManager } from './transport'
 import { read, write, requestLog } from './storage'
+import { loadSpeechWorker } from './speech-worker'
 
 export { read, write } from './storage'
 
@@ -124,6 +125,8 @@ export class ManagerRuntime {
   }
   async send({ type, data }: Message): Promise<unknown> {
     switch (type) {
+      case 'speechWorker':
+        return loadSpeechWorker()
       case 'config':
         return this.config
       case 'save':

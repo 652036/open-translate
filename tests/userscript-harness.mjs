@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 export const script = await readFile('userscript/open-translate.user.js', 'utf8')
+export const speechWorkerAsset = await readFile('userscript/open-translate-speech-worker.js.gz')
 export const example = await readFile('tests/fixtures/article.html', 'utf8')
 const translations = JSON.parse(await readFile('tests/fixtures/demonstration.json', 'utf8'))
 const article = `<!doctype html><html lang="en" data-theme="fixture">
@@ -29,9 +30,12 @@ function installManager({ values, translations, simulateTabs }) {
   const listeners = new Map()
   const commands = {}
   const requests = []
+  const workerRequests = []
   const m = (window.fixture = {
     values,
     requests,
+    workerRequests,
+    workerMode: 'ok',
     commands,
     fail: 0,
     delay: 10,
@@ -73,6 +77,44 @@ function installManager({ values, translations, simulateTabs }) {
   }
   window.GM_xmlhttpRequest = (options) => {
     const url = new URL(options.url)
+    if (options.responseType === 'arraybuffer' && url.pathname.endsWith('-speech-worker.js.gz')) {
+      workerRequests.push({
+        url: url.href,
+        method: options.method,
+        responseType: options.responseType,
+        anonymous: options.anonymous,
+        redirect: options.redirect,
+      })
+      let aborted = false
+      const run = async () => {
+        if (m.workerMode === 'offline') {
+          if (!aborted) options.onerror()
+          return
+        }
+        const b64 = await window.loadFixtureSpeechWorker()
+        if (aborted) return
+        const bin = atob(b64)
+        const bytes = new Uint8Array(bin.length)
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+        if (m.workerMode === 'tamper') bytes[bytes.length - 1] ^= 0xff
+        options.onload({
+          status: m.workerStatus ?? 200,
+          responseText: '',
+          response: bytes.buffer,
+          finalUrl: m.workerRedirect ?? url.href,
+        })
+      }
+      const timer = setTimeout(() => {
+        void run()
+      }, m.delay)
+      return {
+        abort() {
+          aborted = true
+          clearTimeout(timer)
+          options.onabort()
+        },
+      }
+    }
     const microsoft = url.hostname === 'edge.microsoft.com'
     const text = microsoft ? JSON.parse(options.data)[0] : url.searchParams.get('q')
     const target = url.searchParams.get(microsoft ? 'to' : 'tl')
@@ -146,6 +188,7 @@ export async function setup(
   })
   const errors = []
   const page = await ctx.newPage()
+  await page.exposeFunction('loadFixtureSpeechWorker', () => speechWorkerAsset.toString('base64'))
   if (tabStore) {
     tabStore.set(page, {})
     page.on('close', () => tabStore.delete(page))
