@@ -2579,3 +2579,67 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
   assert.equal((await requests()).length, 2)
   await checkFit(f)
 })
+
+test('Rolling DOM captions keep overlay mounted with zero cancellations and clear immediately when empty', async (t) => {
+  const { page, ball, popup, requests } = await fixture(t, {
+    url: 'https://www.youtube.com/watch?v=live1',
+    html: '<html lang=en><body><div class="html5-video-player"><video muted playsinline style="width:640px;height:360px"></video><div class="ytp-caption-window-container"><span class="ytp-caption-segment"></span></div></div></body></html>',
+  })
+  await ball.click({ button: 'right' })
+  await popup.getByRole('switch', { name: '双语字幕' }).click()
+  await page.evaluate(() => {
+    window.fixture.delay = 350
+    window.captionStats = { seen: false, blanks: 0, updates: [] }
+    const check = () => {
+      const host = document.querySelector('[data-open-translate=captions]')
+      const text = host?.shadowRoot?.textContent ?? ''
+      if (host && text) {
+        window.captionStats.seen = true
+        if (window.captionStats.updates.at(-1) !== text) window.captionStats.updates.push(text)
+      } else if (window.captionStats.seen) {
+        window.captionStats.blanks++
+      }
+      if (!window.captionStats.stop) requestAnimationFrame(check)
+    }
+    check()
+  })
+  const words = [
+    'Today',
+    'we',
+    'are',
+    'testing',
+    'rolling',
+    'live',
+    'captions',
+    'without',
+    'any',
+    'flickering',
+    'issues',
+  ]
+  for (let i = 0; i < words.length; i++) {
+    const text = words.slice(0, i + 1).join(' ')
+    await page.locator('.ytp-caption-segment').evaluate((el, value) => {
+      el.textContent = value
+    }, text)
+    if (i < words.length - 1) await page.waitForTimeout(250)
+  }
+  const subtitle = page.locator('[data-open-translate=captions] div')
+  await subtitle.filter({ hasText: '译文 ' + words.join(' ') }).waitFor()
+  const stats = await page.evaluate(() => {
+    window.captionStats.stop = true
+    return {
+      blanks: window.captionStats.blanks,
+      updates: window.captionStats.updates,
+      cancelled: window.fixture.cancelled,
+    }
+  })
+  assert.equal(stats.blanks, 0)
+  assert.equal(stats.cancelled, 0)
+  assert.ok(stats.updates.length >= 2, 'Expected progressive updates: ' + JSON.stringify(stats.updates))
+  assert.ok((await requests()).length < words.length)
+
+  await page.locator('.ytp-caption-segment').evaluate((el) => {
+    el.textContent = ''
+  })
+  await subtitle.waitFor({ state: 'detached' })
+})

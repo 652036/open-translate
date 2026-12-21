@@ -154,6 +154,82 @@ function currentCue(rule?: Rule, linked = false): Cue | undefined {
     }
 }
 
+const DISCRETE_SETTLE_MS = 40
+const ROLLING_CADENCE_MS = 300
+const STABILIZE_PAUSE_MS = 1200
+
+function normalizeCaption(text: string) {
+  return compact(text)
+    .toLowerCase()
+    .replace(/[.!?,;:…，。！？；：]+$/u, '')
+    .trim()
+}
+
+function captionWords(text: string) {
+  return normalizeCaption(text).match(/[\p{L}\p{N}]+/gu) ?? []
+}
+
+function commonPrefixLength(a: string, b: string) {
+  const limit = Math.min(a.length, b.length)
+  let i = 0
+  while (i < limit && a[i] === b[i]) i++
+  return i
+}
+
+export function hasSentenceBoundary(text: string) {
+  return /[.!?。！？…]["'”’)\]]*$/u.test(text.trim())
+}
+
+export function isRollingUpdate(previous: string, next: string) {
+  if (!previous || !next || previous === next) return false
+  const a = normalizeCaption(previous)
+  const b = normalizeCaption(next)
+  if (!a || !b) return false
+  if (a === b) return true
+  if (b.startsWith(a) && (a.length >= 2 || b[a.length] === ' ' || /[^\x00-\x7f]/.test(a))) return true
+  if (a.startsWith(b) && b.length >= Math.max(2, Math.ceil(a.length * 0.6))) return true
+  const prefixChars = commonPrefixLength(a, b)
+  if (prefixChars >= Math.max(8, Math.floor(Math.min(a.length, b.length) * 0.6))) return true
+  const wa = captionWords(a)
+  const wb = captionWords(b)
+  if (wa.length && wb.length) {
+    let lead = 0
+    while (lead < wa.length && lead < wb.length && wa[lead] === wb[lead]) lead++
+    if (lead >= 2 && lead >= Math.ceil(wa.length * 0.5)) return true
+    const maxOverlap = Math.min(wa.length, wb.length)
+    for (let k = maxOverlap; k >= 2; k--) {
+      let match = true
+      for (let i = 0; i < k; i++) {
+        if (wa[wa.length - k + i] !== wb[i]) {
+          match = false
+          break
+        }
+      }
+      if (match && (k >= 3 || k >= Math.ceil(wa.length * 0.4))) return true
+    }
+    if (wa.length >= 3 && wb.length >= 3) {
+      const counts = new Map<string, number>()
+      for (const word of wa) counts.set(word, (counts.get(word) ?? 0) + 1)
+      let shared = 0
+      for (const word of wb) {
+        const count = counts.get(word) ?? 0
+        if (count > 0) {
+          shared++
+          counts.set(word, count - 1)
+        }
+      }
+      if (shared >= 3 && shared / Math.min(wa.length, wb.length) >= 0.6) return true
+    }
+  }
+  if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a) && /[^\x00-\x7f]/.test(b)) {
+    const minChars = Math.max(4, Math.ceil(a.length * 0.4))
+    for (let k = Math.min(a.length, b.length); k >= minChars; k--) {
+      if (b.startsWith(a.slice(-k))) return true
+    }
+  }
+  return false
+}
+
 export type CaptionMode = 'off' | 'page' | 'manual' | 'auto'
 /** Follow one player. The page action excludes meetings and custom text feeds. */
 export class Captions {
@@ -167,6 +243,9 @@ export class Captions {
   private host = document.createElement('div')
   private line = document.createElement('div')
   private source = ''
+  private dispatchedSource = ''
+  private rolling = false
+  private pendingSince = 0
   private revision = 0
   private changed = 0
   private group = ''
@@ -270,11 +349,17 @@ export class Captions {
         })
     }
   }
-  private clear() {
+  private cancelPending() {
     if (this.group) cancel(this.group)
     this.group = ''
     this.revision++
+  }
+  private clear() {
+    this.cancelPending()
     this.source = ''
+    this.dispatchedSource = ''
+    this.rolling = false
+    this.pendingSince = 0
     this.changed = performance.now()
     this.line.textContent = ''
     this.host.remove()
@@ -320,9 +405,25 @@ export class Captions {
     )
       this.reset()
     this.watch(cue)
-    if (this.source !== (cue?.text ?? '')) {
-      this.clear()
-      this.source = cue?.text ?? ''
+    const nextText = cue?.text ?? ''
+    if (this.source !== nextText) {
+      if (!nextText) {
+        if (!cue?.track && this.source && this.focus) this.focus.text = this.source.slice(-240)
+        this.clear()
+      } else if (!cue?.track && this.source && isRollingUpdate(this.source, nextText)) {
+        this.source = nextText
+        this.changed = now
+        this.rolling = true
+        if (!this.pendingSince) this.pendingSince = now
+      } else {
+        if (!cue?.track && this.source && this.focus) this.focus.text = this.source.slice(-240)
+        this.cancelPending()
+        this.source = nextText
+        this.dispatchedSource = ''
+        this.rolling = false
+        this.pendingSince = 0
+        this.changed = now
+      }
     }
     if (!cue) return
     if (video) {
@@ -354,36 +455,68 @@ export class Captions {
     }
     const { text, hint, track, unit } = cue
     const s = this.settings
-    if (translatable(text, s, hint)) {
+    if (text && !translatable(text, s, hint)) {
+      this.clear()
+      this.source = text
+    } else if (translatable(text, s, hint)) {
       const parent = document.fullscreenElement ?? document.documentElement
       if (this.line.textContent && this.host.parentElement !== parent) parent.append(this.host)
       this.position(cue)
       if (this.focus) this.focus.last = now
-      if (!this.group) {
+      if (
+        !track &&
+        this.focus &&
+        !this.group &&
+        this.source === this.dispatchedSource &&
+        now - this.changed >= STABILIZE_PAUSE_MS
+      ) {
+        this.focus.text = text.slice(-240)
+      }
+      if (!this.group && text !== this.dispatchedSource) {
         // Live regions may assemble a single sentence in several DOM writes.
         // Native cuechange already gives us an atomic snapshot.
-        const wait = 40 - (now - this.changed)
-        if (!track && wait > 0) return this.schedule(Math.ceil(wait))
+        if (!track) {
+          const wait = this.rolling
+            ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed))
+            : DISCRETE_SETTLE_MS - (now - this.changed)
+          if (wait > 0) return this.schedule(Math.ceil(wait))
+        }
         const previous = this.focus?.text ?? ''
         const preview = unit && this.buffer.take(unit, text, hint ?? '', previous)
-        if (this.focus) this.focus.text = text.slice(-240)
+        if (this.focus && (track || hasSentenceBoundary(text))) this.focus.text = text.slice(-240)
         const group = (this.group = preview?.group ?? newGroup())
+        this.dispatchedSource = text
+        this.pendingSince = 0
         const result =
           preview?.result ?? translate(s, text, group, { hint, localContext: previous, realtime: true })
-        this.display(cue, result)
+        this.display(cue, group, result)
       }
     }
     if (video && track && this.mode !== 'auto' && supportsPageCaptions(this.rule)) {
       this.buffer.fill(video, track, s, this.focus?.text ?? '')
     } else this.buffer.clear()
   }
-  private async display(cue: Cue, response: Promise<string>) {
+  private async display(cue: Cue, group: string, response: Promise<string>) {
     const rev = this.revision
     try {
       const result = await response
+      if (this.group === group) this.group = ''
       if (rev !== this.revision || !this.enabled) return
       const live = this.current()
-      if (!live || live.video !== cue.video || live.track !== cue.track || live.text !== cue.text) return
+      if (
+        !live ||
+        live.video !== cue.video ||
+        live.track !== cue.track ||
+        (live.text !== cue.text && (cue.track || !isRollingUpdate(cue.text, live.text)))
+      ) {
+        if (
+          !cue.track &&
+          ((this.source && this.source !== this.dispatchedSource) ||
+            (live?.text && live.text !== this.dispatchedSource))
+        )
+          this.schedule(0)
+        return
+      }
       if (
         live.video &&
         (this.focus?.src !== live.video.currentSrc || this.focus.page !== location.pathname)
@@ -393,10 +526,26 @@ export class Captions {
       this.line.lang = this.settings.target
       this.position(live)
       ;(document.fullscreenElement ?? document.documentElement).append(this.host)
+      if (
+        !cue.track &&
+        ((this.source && this.source !== this.dispatchedSource) ||
+          (live.text && live.text !== this.dispatchedSource))
+      )
+        this.schedule(0)
     } catch (err) {
+      if (this.group === group) this.group = ''
       if (rev === this.revision && Date.now() - this.lastError > 15000) {
         this.error(err)
         this.lastError = Date.now()
+      }
+      if (
+        this.enabled &&
+        rev === this.revision &&
+        !cue.track &&
+        this.source &&
+        this.source !== this.dispatchedSource
+      ) {
+        this.schedule(0)
       }
     }
   }

@@ -13132,6 +13132,59 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         ) ?? void 0
       };
   }
+  var DISCRETE_SETTLE_MS = 40, ROLLING_CADENCE_MS = 300, STABILIZE_PAUSE_MS = 1200;
+  function normalizeCaption(text) {
+    return compact(text).toLowerCase().replace(/[.!?,;:…，。！？；：]+$/u, "").trim();
+  }
+  function captionWords(text) {
+    return normalizeCaption(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+  }
+  function commonPrefixLength(a4, b) {
+    let limit = Math.min(a4.length, b.length), i4 = 0;
+    for (; i4 < limit && a4[i4] === b[i4]; ) i4++;
+    return i4;
+  }
+  function hasSentenceBoundary(text) {
+    return /[.!?。！？…]["'”’)\]]*$/u.test(text.trim());
+  }
+  function isRollingUpdate(previous, next) {
+    if (!previous || !next || previous === next) return !1;
+    let a4 = normalizeCaption(previous), b = normalizeCaption(next);
+    if (!a4 || !b) return !1;
+    if (a4 === b || b.startsWith(a4) && (a4.length >= 2 || b[a4.length] === " " || /[^\x00-\x7f]/.test(a4)) || a4.startsWith(b) && b.length >= Math.max(2, Math.ceil(a4.length * 0.6)) || commonPrefixLength(a4, b) >= Math.max(8, Math.floor(Math.min(a4.length, b.length) * 0.6))) return !0;
+    let wa = captionWords(a4), wb = captionWords(b);
+    if (wa.length && wb.length) {
+      let lead = 0;
+      for (; lead < wa.length && lead < wb.length && wa[lead] === wb[lead]; ) lead++;
+      if (lead >= 2 && lead >= Math.ceil(wa.length * 0.5)) return !0;
+      let maxOverlap = Math.min(wa.length, wb.length);
+      for (let k3 = maxOverlap; k3 >= 2; k3--) {
+        let match = !0;
+        for (let i4 = 0; i4 < k3; i4++)
+          if (wa[wa.length - k3 + i4] !== wb[i4]) {
+            match = !1;
+            break;
+          }
+        if (match && (k3 >= 3 || k3 >= Math.ceil(wa.length * 0.4))) return !0;
+      }
+      if (wa.length >= 3 && wb.length >= 3) {
+        let counts = /* @__PURE__ */ new Map();
+        for (let word2 of wa) counts.set(word2, (counts.get(word2) ?? 0) + 1);
+        let shared = 0;
+        for (let word2 of wb) {
+          let count = counts.get(word2) ?? 0;
+          count > 0 && (shared++, counts.set(word2, count - 1));
+        }
+        if (shared >= 3 && shared / Math.min(wa.length, wb.length) >= 0.6) return !0;
+      }
+    }
+    if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a4) && /[^\x00-\x7f]/.test(b)) {
+      let minChars = Math.max(4, Math.ceil(a4.length * 0.4));
+      for (let k3 = Math.min(a4.length, b.length); k3 >= minChars; k3--)
+        if (b.startsWith(a4.slice(-k3))) return !0;
+    }
+    return !1;
+  }
   var Captions2 = class {
     constructor(settings, error, control, missing) {
       this.settings = settings;
@@ -13154,6 +13207,9 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     host = document.createElement("div");
     line = document.createElement("div");
     source = "";
+    dispatchedSource = "";
+    rolling = !1;
+    pendingSince = 0;
     revision = 0;
     changed = 0;
     group = "";
@@ -13204,8 +13260,11 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         childList: !0
       }));
     }
+    cancelPending() {
+      this.group && cancel(this.group), this.group = "", this.revision++;
+    }
     clear() {
-      this.group && cancel(this.group), this.group = "", this.revision++, this.source = "", this.changed = performance.now(), this.line.textContent = "", this.host.remove();
+      this.cancelPending(), this.source = "", this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = performance.now(), this.line.textContent = "", this.host.remove();
     }
     reset() {
       this.watch(), this.focus = void 0, this.missingSince = 0, this.buffer.clear(), this.clear();
@@ -13228,7 +13287,9 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       if (!this.enabled) return;
       this.schedule(document.hidden || this.linked && !document.querySelector("video") ? 900 : 180);
       let cue = this.current(), video = cue?.video, now = performance.now(), focus = this.focus;
-      if (focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== location.pathname || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue), this.source !== (cue?.text ?? "") && (this.clear(), this.source = cue?.text ?? ""), !cue) return;
+      focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== location.pathname || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue);
+      let nextText = cue?.text ?? "";
+      if (this.source !== nextText && (nextText ? !cue?.track && this.source && isRollingUpdate(this.source, nextText) ? (this.source = nextText, this.changed = now, this.rolling = !0, this.pendingSince || (this.pendingSince = now)) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.cancelPending(), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), !cue) return;
       video && (this.focus ??= {
         video,
         track: cue.track,
@@ -13239,30 +13300,40 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         text: ""
       }, this.focus.time = video.currentTime, now - this.focus.last > 8e3 && (this.focus.text = ""), !cue.text && !cue.track && !video.paused && !video.ended && !this.hinted && this.mode !== "auto" ? this.missingSince ? now - this.missingSince > 5e3 && (this.hinted = !0, this.missing()) : this.missingSince = now : this.missingSince = 0);
       let { text, hint, track, unit } = cue, s3 = this.settings;
-      if (translatable(text, s3, hint)) {
+      if (text && !translatable(text, s3, hint))
+        this.clear(), this.source = text;
+      else if (translatable(text, s3, hint)) {
         let parent = document.fullscreenElement ?? document.documentElement;
-        if (this.line.textContent && this.host.parentElement !== parent && parent.append(this.host), this.position(cue), this.focus && (this.focus.last = now), !this.group) {
-          let wait = 40 - (now - this.changed);
-          if (!track && wait > 0) return this.schedule(Math.ceil(wait));
+        if (this.line.textContent && this.host.parentElement !== parent && parent.append(this.host), this.position(cue), this.focus && (this.focus.last = now), !track && this.focus && !this.group && this.source === this.dispatchedSource && now - this.changed >= STABILIZE_PAUSE_MS && (this.focus.text = text.slice(-240)), !this.group && text !== this.dispatchedSource) {
+          if (!track) {
+            let wait = this.rolling ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed)) : DISCRETE_SETTLE_MS - (now - this.changed);
+            if (wait > 0) return this.schedule(Math.ceil(wait));
+          }
           let previous = this.focus?.text ?? "", preview = unit && this.buffer.take(unit, text, hint ?? "", previous);
-          this.focus && (this.focus.text = text.slice(-240));
-          let group = this.group = preview?.group ?? newGroup(), result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
-          this.display(cue, result);
+          this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
+          let group = this.group = preview?.group ?? newGroup();
+          this.dispatchedSource = text, this.pendingSince = 0;
+          let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
+          this.display(cue, group, result);
         }
       }
       video && track && this.mode !== "auto" && supportsPageCaptions(this.rule) ? this.buffer.fill(video, track, s3, this.focus?.text ?? "") : this.buffer.clear();
     }
-    async display(cue, response) {
+    async display(cue, group, response) {
       let rev2 = this.revision;
       try {
         let result = await response;
-        if (rev2 !== this.revision || !this.enabled) return;
+        if (this.group === group && (this.group = ""), rev2 !== this.revision || !this.enabled) return;
         let live = this.current();
-        if (!live || live.video !== cue.video || live.track !== cue.track || live.text !== cue.text || live.video && (this.focus?.src !== live.video.currentSrc || this.focus.page !== location.pathname))
+        if (!live || live.video !== cue.video || live.track !== cue.track || live.text !== cue.text && (cue.track || !isRollingUpdate(cue.text, live.text))) {
+          !cue.track && (this.source && this.source !== this.dispatchedSource || live?.text && live.text !== this.dispatchedSource) && this.schedule(0);
           return;
-        this.line.textContent = result, this.line.lang = this.settings.target, this.position(live), (document.fullscreenElement ?? document.documentElement).append(this.host);
+        }
+        if (live.video && (this.focus?.src !== live.video.currentSrc || this.focus.page !== location.pathname))
+          return;
+        this.line.textContent = result, this.line.lang = this.settings.target, this.position(live), (document.fullscreenElement ?? document.documentElement).append(this.host), !cue.track && (this.source && this.source !== this.dispatchedSource || live.text && live.text !== this.dispatchedSource) && this.schedule(0);
       } catch (err2) {
-        rev2 === this.revision && Date.now() - this.lastError > 15e3 && (this.error(err2), this.lastError = Date.now());
+        this.group === group && (this.group = ""), rev2 === this.revision && Date.now() - this.lastError > 15e3 && (this.error(err2), this.lastError = Date.now()), this.enabled && rev2 === this.revision && !cue.track && this.source && this.source !== this.dispatchedSource && this.schedule(0);
       }
     }
   };
