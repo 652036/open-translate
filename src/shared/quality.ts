@@ -46,76 +46,81 @@ const apiName =
 const reference = /\b(?:PR|MR) #\d{1,12}\b/g
 // High-confidence English interface labels. Ambiguous one-word nouns stay with the
 // provider. An explicit personal glossary has priority over these local equivalents.
-const labels = new Map(
+const labels = new Map<string, readonly [string, string]>(
   Object.entries({
-    'go back': '返回',
-    'back to top': '返回顶部',
-    'go to homepage': '返回首页',
-    'go home': '返回首页',
-    'previous page': '上一页',
-    'next page': '下一页',
-    'show more': '显示更多',
-    'show less': '收起',
-    'read more': '阅读全文',
-    'learn more': '了解更多',
-    'load more': '加载更多',
-    'view all': '查看全部',
-    'see all': '查看全部',
-    'view details': '查看详情',
-    'show details': '显示详情',
-    'hide details': '隐藏详情',
-    'sign in': '登录',
-    'sign up': '注册',
-    'sign out': '退出登录',
-    'log in': '登录',
-    'log out': '退出登录',
-    'create account': '创建账号',
-    'forgot password?': '忘记密码？',
-    'reset password': '重置密码',
-    'change password': '修改密码',
-    'remember me': '记住我',
-    'email address': '电子邮箱',
-    'save changes': '保存更改',
-    'discard changes': '放弃更改',
-    'try again': '重试',
-    'copy link': '复制链接',
-    'copy to clipboard': '复制到剪贴板',
-    'open in new tab': '在新标签页中打开',
-    'open in a new tab': '在新标签页中打开',
-    'view source': '查看源代码',
-    'source code': '源代码',
-    'release notes': '版本说明',
-    'report a bug': '报告问题',
-    'new issue': '新建议题',
-    'pull request': '拉取请求',
-    'pull requests': '拉取请求',
-    'new pull request': '新建拉取请求',
-    'merge pull request': '合并拉取请求',
-    'privacy policy': '隐私政策',
-    'terms of service': '服务条款',
-    'no results found': '未找到结果',
-    'show password': '显示密码',
-    'hide password': '隐藏密码',
-    'choose file': '选择文件',
-    'reply to thread': '回复讨论',
-    'show replies': '显示回复',
-    'add a comment': '添加评论',
-    'send message': '发送消息',
-    'follow back': '回关',
-    'view profile': '查看个人资料',
-    'enable notifications': '开启通知',
-    'turn on notifications': '开启通知',
-    'two-factor authentication': '双重验证',
-    'edit profile': '编辑个人资料',
-    'all rights reserved.': '保留所有权利。',
-    'coming soon': '即将推出',
+    'go back': ['返回', '返回'],
+    'back to top': ['返回顶部', '返回頂部'],
+    'go to homepage': ['返回首页', '返回首頁'],
+    'go home': ['返回首页', '返回首頁'],
+    'previous page': ['上一页', '上一頁'],
+    'next page': ['下一页', '下一頁'],
+    'show more': ['显示更多', '顯示更多'],
+    'show less': ['收起', '收合'],
+    'read more': ['阅读全文', '閱讀全文'],
+    'learn more': ['了解更多', '了解更多'],
+    'load more': ['加载更多', '載入更多'],
+    'view all': ['查看全部', '檢視全部'],
+    'see all': ['查看全部', '查看全部'],
+    'view details': ['查看详情', '查看詳細資訊'],
+    'show details': ['显示详情', '顯示詳細資訊'],
+    'hide details': ['隐藏详情', '隱藏詳細資訊'],
+    'sign in': ['登录', '登入'],
+    'sign up': ['注册', '註冊'],
+    'sign out': ['退出登录', '登出'],
+    'log in': ['登录', '登入'],
+    'log out': ['退出登录', '登出'],
+    'create account': ['创建账号', '建立帳號'],
+    'forgot password?': ['忘记密码？', '忘記密碼？'],
+    'reset password': ['重置密码', '重設密碼'],
+    'change password': ['修改密码', '變更密碼'],
+    'remember me': ['记住我', '記住我'],
+    'email address': ['电子邮箱', '電子郵件地址'],
+    'save changes': ['保存更改', '儲存變更'],
+    'discard changes': ['放弃更改', '捨棄變更'],
+    'try again': ['重试', '重試'],
+    'copy link': ['复制链接', '複製連結'],
+    'copy to clipboard': ['复制到剪贴板', '複製到剪貼簿'],
+    'open in new tab': ['在新标签页中打开', '在新分頁中開啟'],
+    'open in a new tab': ['在新标签页中打开', '在新分頁中開啟'],
+    'view source': ['查看源代码', '檢視原始碼'],
+    'source code': ['源代码', '原始碼'],
+    'release notes': ['版本说明', '版本說明'],
+    'report a bug': ['报告问题', '回報問題'],
+    'new issue': ['新建议题', '新增議題'],
+    'pull request': ['拉取请求', '提取要求'],
+    'pull requests': ['拉取请求', '提取要求'],
+    'new pull request': ['新建拉取请求', '新增提取要求'],
+    'merge pull request': ['合并拉取请求', '合併提取要求'],
+    'privacy policy': ['隐私政策', '隱私權政策'],
+    'terms of service': ['服务条款', '服務條款'],
+    'no results found': ['未找到结果', '找不到結果'],
+    'show password': ['显示密码', '顯示密碼'],
+    'hide password': ['隐藏密码', '隱藏密碼'],
+    'choose file': ['选择文件', '選擇檔案'],
+    'reply to thread': ['回复讨论', '回覆討論串'],
+    'show replies': ['显示回复', '顯示回覆'],
+    'add a comment': ['添加评论', '新增留言'],
+    'send message': ['发送消息', '傳送訊息'],
+    'follow back': ['回关', '回追'],
+    'view profile': ['查看个人资料', '檢視個人檔案'],
+    'enable notifications': ['开启通知', '開啟通知'],
+    'turn on notifications': ['开启通知', '開啟通知'],
+    'two-factor authentication': ['双重验证', '雙重驗證'],
+    'edit profile': ['编辑个人资料', '編輯個人檔案'],
+    'all rights reserved.': ['保留所有权利。', '保留所有權利。'],
+    'coming soon': ['即将推出', '即將推出'],
   }),
 )
 
 export function translateLabel(input: string, source: Source, target: Lang) {
-  if (target !== 'zh-CN' || (source !== 'en' && source !== 'auto') || input.length > 64) return
+  if (
+    (target !== 'zh-CN' && target !== 'zh-TW') ||
+    (source !== 'en' && source !== 'auto') ||
+    input.length > 64
+  )
+    return
   const trimmed = input.trim()
-  const result = labels.get(trimmed.toLowerCase())
+  const result = labels.get(trimmed.toLowerCase())?.[target === 'zh-TW' ? 1 : 0]
   return result && input.replace(trimmed, result)
 }
 
@@ -199,7 +204,7 @@ export function clarifyCredits(input: string, lookup: (key: string) => string) {
         return asset[2] + ' from ' + asset[1] + "'s official website"
       const platform = field.match(/^(⟦\d+⟧) running (?:on|in|via) (⟦\d+⟧)$/i)
       if (platform && /^(?:iPad|iPhone|Pixel|Galaxy|Xperia)\b/.test(lookup(platform[1]))) {
-        const browser = lookup(platform[2]).match(/^移动版 (Safari|Chrome|Firefox|Edge)$/)
+        const browser = lookup(platform[2]).match(/^(?:移动版|行動版) (Safari|Chrome|Firefox|Edge)$/)
         if (browser) return 'running in ' + browser[1] + ' on ' + platform[1]
       }
       return field
@@ -220,19 +225,20 @@ export function chineseSpacing(text: string) {
 }
 // Do not let a release credit or a PR number become the subject of a sentence.
 // Restrict commit labels to the Conventional Commits prefix syntax.
-const changeLabels = new Map(
+const changeLabels = new Map<string, readonly [string, string]>(
   Object.entries({
-    feat: '新功能',
-    fix: '修复',
-    perf: '性能优化',
-    refactor: '重构',
-    docs: '文档',
-    chore: '维护',
-    ci: '持续集成',
-    deps: '依赖更新',
+    feat: ['新功能', '新功能'],
+    fix: ['修复', '修復'],
+    perf: ['性能优化', '效能最佳化'],
+    refactor: ['重构', '重構'],
+    docs: ['文档', '文件'],
+    chore: ['维护', '維護'],
+    ci: ['持续集成', '持續整合'],
+    deps: ['依赖更新', '依賴更新'],
   }),
 )
-export function changeTitle(input: string, plain: (key: string) => string) {
+export function changeTitle(input: string, plain: (key: string) => string, target: Lang = 'zh-CN') {
+  const tw = target === 'zh-TW'
   let prefix = '',
     body = input,
     suffix = ''
@@ -248,12 +254,12 @@ export function changeTitle(input: string, plain: (key: string) => string) {
       body = credit[4]
       suffix = ' ' + credit[5]
       if (/^Revert .+/.test(body)) {
-        prefix += '撤销更改：'
+        prefix += tw ? '還原變更：' : '撤销更改：'
         body = body.slice(7)
       }
     }
     const heading = body.match(/^([a-z]{2,8})(\([\w./-]{1,50}\))?(!?): (.+)$/)
-    const label = heading && changeLabels.get(heading[1])
+    const label = heading && changeLabels.get(heading[1])?.[tw ? 1 : 0]
     if (heading && label) {
       prefix += label + (heading[2] || '') + heading[3] + '：'
       body = heading[4]

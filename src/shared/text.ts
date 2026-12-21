@@ -226,10 +226,9 @@ export function maskTerms(
     })
   }
   const plain = (key: string) => stripMarkers(lookup(key))
-  const english = webChinese && target === 'zh-CN'
-  if (english) masked = clarifyCredits(masked, lookup)
-  let parts: { prefix: string; body: string; suffix: string; line?: string } = english
-    ? changeTitle(masked, plain)
+  if (webChinese) masked = clarifyCredits(masked, lookup)
+  let parts: { prefix: string; body: string; suffix: string; line?: string } = webChinese
+    ? changeTitle(masked, plain, target)
     : { prefix: '', body: masked, suffix: '' }
   if (webChinese && !options?.literal && parts.body === masked) {
     const plan = chineseClauses(masked, nameKeys, plain, target === 'zh-TW')

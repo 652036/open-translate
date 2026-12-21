@@ -346,3 +346,29 @@ test('Microsoft round-trips structural boundaries and leaves literal marker-like
   const answer = await queue.translate({ ...s, text: phrase }, 'en', s, new AbortController().signal)
   assert.equal(answer, '试试 ⟦7⟧这些工具⟦12⟧.')
 })
+
+test('LLM prompts send dedicated Traditional Chinese guidance for zh-TW without Simplified leakage', () => {
+  const simplifiedGuidance = /[读动体饰关转让较连语达换确组双范围问对区话称评价宾为产术缩词时复补写没实]/
+  const readPrompt = (
+    provider: 'openai' | 'claude' | 'gemini',
+    target: 'zh-CN' | 'zh-TW',
+    tone: Job['tone'],
+  ) => {
+    const req = buildRequest({ ...job, provider, target, tone, key: 'example' })
+    const body = JSON.parse(req.init.body as string)
+    return (body.system ?? body.system_instruction?.parts[0].text ?? body.messages[0].content) as string
+  }
+  for (const provider of ['openai', 'claude', 'gemini'] as const) {
+    for (const tone of ['natural', 'academic', 'concise'] as const) {
+      const tw = readPrompt(provider, 'zh-TW', tone)
+      assert.ok(tw.includes('先通讀整段，辨明動作主體、受事與修飾關係。'), provider + ':' + tone)
+      assert.ok(tw.includes('具體資訊'), provider + ':' + tone)
+      assert.doesNotMatch(tw, simplifiedGuidance, provider + ':' + tone)
+    }
+    const cn = readPrompt(provider, 'zh-CN', 'natural')
+    assert.ok(cn.includes('先通读整段，辨明动作主体、受事和修饰关系。'), provider)
+    assert.ok(cn.includes('具体信息'), provider)
+    assert.ok(!readPrompt(provider, 'zh-TW', 'literal').includes('先通讀整段'), provider)
+    assert.ok(!readPrompt(provider, 'zh-CN', 'literal').includes('先通读整段'), provider)
+  }
+})

@@ -5,7 +5,7 @@ import { buildRequest } from '../../src/background/provider'
 import { TranslatorQueue } from '../../src/background/queue'
 import { normalizeSettings, defaults } from '../../src/shared/settings'
 import { chunks, contextExcerpt, maskTerms, translateText } from '../../src/shared/text'
-import { isIdentity } from '../../src/shared/quality'
+import { changeTitle, isIdentity, translateLabel } from '../../src/shared/quality'
 
 const google = { source: 'auto', webMT: true, webLabels: true } as const
 const translate = (text: string, callback: (text: string) => string) =>
@@ -33,9 +33,11 @@ test('local web labels have narrow language and phrase boundaries and defer to u
   assert.equal(await translate(' Sign In ', local), ' 登录 ')
   assert.equal(await translate('⟦0⟧Go back⟦1⟧', local), '⟦0⟧返回⟦1⟧')
   assert.equal(await translate('go back to work', () => '回去工作'), '回去工作')
+  assert.equal(await translateText('Go Back', local, [], 'zh-TW', 480, google), '返回')
+  assert.equal(await translateText(' Sign In ', local, [], 'zh-TW', 480, google), ' 登入 ')
   assert.equal(
-    await translateText('Go Back', async () => '返回上一頁', [], 'zh-TW', 480, google),
-    '返回上一頁',
+    await translateText('Go Back', local, [{ from: 'go back', to: '回上一頁' }], 'zh-TW', 480, google),
+    '回上一頁',
   )
   assert.equal(
     await translateText('Go Back', async () => '其他', [], 'zh-CN', 480, { ...google, source: 'de' }),
@@ -293,4 +295,130 @@ test('a service may reorder names within a line but cannot swap ranked entries a
   })
   assert.equal(calls.length, 2)
   assert.equal(result, '第一名 Gemini Helium ⟦0⟧\n第二名 GPT 6.3 Astra')
+})
+
+test('zh-TW supports all 61 curated UI labels, mobile credit clarification and Traditional commit titles', async () => {
+  const twLabels: Record<string, string> = {
+    'go back': '返回',
+    'back to top': '返回頂部',
+    'go to homepage': '返回首頁',
+    'go home': '返回首頁',
+    'previous page': '上一頁',
+    'next page': '下一頁',
+    'show more': '顯示更多',
+    'show less': '收合',
+    'read more': '閱讀全文',
+    'learn more': '了解更多',
+    'load more': '載入更多',
+    'view all': '檢視全部',
+    'see all': '查看全部',
+    'view details': '查看詳細資訊',
+    'show details': '顯示詳細資訊',
+    'hide details': '隱藏詳細資訊',
+    'sign in': '登入',
+    'sign up': '註冊',
+    'sign out': '登出',
+    'log in': '登入',
+    'log out': '登出',
+    'create account': '建立帳號',
+    'forgot password?': '忘記密碼？',
+    'reset password': '重設密碼',
+    'change password': '變更密碼',
+    'remember me': '記住我',
+    'email address': '電子郵件地址',
+    'save changes': '儲存變更',
+    'discard changes': '捨棄變更',
+    'try again': '重試',
+    'copy link': '複製連結',
+    'copy to clipboard': '複製到剪貼簿',
+    'open in new tab': '在新分頁中開啟',
+    'open in a new tab': '在新分頁中開啟',
+    'view source': '檢視原始碼',
+    'source code': '原始碼',
+    'release notes': '版本說明',
+    'report a bug': '回報問題',
+    'new issue': '新增議題',
+    'pull request': '提取要求',
+    'pull requests': '提取要求',
+    'new pull request': '新增提取要求',
+    'merge pull request': '合併提取要求',
+    'privacy policy': '隱私權政策',
+    'terms of service': '服務條款',
+    'no results found': '找不到結果',
+    'show password': '顯示密碼',
+    'hide password': '隱藏密碼',
+    'choose file': '選擇檔案',
+    'reply to thread': '回覆討論串',
+    'show replies': '顯示回覆',
+    'add a comment': '新增留言',
+    'send message': '傳送訊息',
+    'follow back': '回追',
+    'view profile': '檢視個人檔案',
+    'enable notifications': '開啟通知',
+    'turn on notifications': '開啟通知',
+    'two-factor authentication': '雙重驗證',
+    'edit profile': '編輯個人檔案',
+    'all rights reserved.': '保留所有權利。',
+    'coming soon': '即將推出',
+  }
+  assert.equal(Object.keys(twLabels).length, 61)
+  for (const [en, expected] of Object.entries(twLabels)) {
+    assert.equal(translateLabel(en, 'en', 'zh-TW'), expected, en)
+    assert.equal(translateLabel(en.toUpperCase(), 'auto', 'zh-TW'), expected, en)
+    assert.ok(translateLabel(en, 'en', 'zh-CN'), en)
+  }
+  assert.equal(translateLabel('Sign In', 'de', 'zh-TW'), undefined)
+  assert.equal(translateLabel('Sign In', 'en', 'ja'), undefined)
+
+  const translateTW = (text: string, callback: (text: string) => string) =>
+    translateText(text, async (value) => callback(value), [], 'zh-TW', 1700, google)
+
+  assert.equal(await translateTW('mobile safari', local), '行動版 Safari')
+  const creditSample =
+    'Gemini 3.1 Nova + ⟦0⟧@DesignWorks⟦1⟧ official 3D asset (from their website) + iPad Pro running in mobile Safari + hand tracking'
+  assert.equal(
+    await translateTW(creditSample, (sent) => {
+      assert.equal(
+        sent,
+        "OTX0Q + 3D asset from @OTX1Q's official website + running in Safari on OTX2Q + hand tracking",
+      )
+      return 'OTX0Q + 來自 @OTX1Q 官方網站的 3D 資產 + 在 OTX2Q 上的 Safari 中執行 + 手部追蹤'
+    }),
+    'Gemini 3.1 Nova + 來自 ⟦0⟧@DesignWorks⟦1⟧ 官方網站的 3D 資產 + 在 iPad Pro 上的 Safari 中執行 + 手部追蹤',
+  )
+
+  const commitPairs: [string, string][] = [
+    ['feat', '新功能'],
+    ['fix', '修復'],
+    ['perf', '效能最佳化'],
+    ['refactor', '重構'],
+    ['docs', '文件'],
+    ['chore', '維護'],
+    ['ci', '持續整合'],
+    ['deps', '依賴更新'],
+  ]
+  for (const [kind, expected] of commitPairs) {
+    assert.deepEqual(
+      changeTitle(`${kind}: update flow`, (k) => k, 'zh-TW'),
+      {
+        prefix: `${expected}：`,
+        body: 'update flow',
+        suffix: '',
+      },
+    )
+  }
+  assert.equal(
+    await translateTW('@patch-team (Casey): Revert fix(parser)!: handle empty input PR #734', (sent) => {
+      assert.equal(sent, 'handle empty input')
+      return '處理空輸入'
+    }),
+    '@patch-team (Casey)：還原變更：修復(parser)!：處理空輸入 PR #734',
+  )
+  assert.equal(
+    await translate('@patch-team (Casey): Revert fix(parser)!: handle empty input PR #734', (sent) => {
+      assert.equal(sent, 'handle empty input')
+      return '处理空输入'
+    }),
+    '@patch-team (Casey)：撤销更改：修复(parser)!：处理空输入 PR #734',
+  )
 })
