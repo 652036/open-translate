@@ -12570,8 +12570,13 @@
       }
     }
     paragraph(el) {
-      let bio = twitter && profileBio(), parent = bio && bio.contains(el) ? bio : blockAt(el, "", this.s.enhance);
-      if (!parent || composedClosest(parent, own) || this.tasks.has(parent) || this.rule?.exclude && !validSelector(this.rule.exclude) || twitter && this.rule?.include && !validSelector(this.rule.include)) return;
+      let host = composedClosest(el, own), target = host?.parentElement ?? el, bio = twitter && profileBio(), parent = bio && bio.contains(target) ? bio : blockAt(target, "", this.s.enhance);
+      if (!parent) return;
+      if (this.tasks.has(parent)) {
+        this.s.mode === "dual" && (this.mutate(() => this.untrack(parent)), parent === this.bio && (this.bio = void 0), this.feedback());
+        return;
+      }
+      if (host || composedClosest(parent, own) || this.rule?.exclude && !validSelector(this.rule.exclude) || twitter && this.rule?.include && !validSelector(this.rule.include)) return;
       this.observe();
       let tree = parent.getRootNode();
       tree instanceof ShadowRoot && this.observeShadow(tree), parent === bio && (this.bio = bio), this.track(
@@ -12676,16 +12681,23 @@
 .wrap>*{pointer-events:auto;position:fixed;box-sizing:border-box}
 button{cursor:pointer;border:none;background:var(--surface);color:var(--fg);font:inherit;font-weight:550;border-radius:9px;padding:7px 11px;white-space:nowrap}
 button:hover{filter:brightness(.94)}
-button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
+button:focus-visible,select:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
+select{cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:12px;border-radius:8px;padding:4px 8px;max-width:100%;min-width:0;flex:1 1 120px}
 .primary,.float.on{background:var(--accent);color:#fff}
 .float,.quick{box-shadow:0 2px 6px #002d2312,0 5px 22px #002d231a;border:1px solid var(--line);background:var(--paper);padding:0}
 .float{right:9px;top:clamp(6px,58svh,100dvh - 46px);border-radius:13px;width:40px;height:40px;color:var(--fg);font-size:16px;transition:transform .16s}
 .float:hover{transform:translateX(-3px)}
 .quick{background:var(--accent);color:white;border-radius:10px;padding:5px 12px;font-size:13px}
 .panel{background:var(--paper);max-width:calc(100vw - 24px);width:354px;border-radius:18px;box-shadow:0 10px 48px #09261c29,0 2px 9px #09261c10;border:1px solid var(--line);padding:16px;max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain}
-.heading,.buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.heading,.heading-actions,.controls,.buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .heading{font-size:13px;justify-content:space-between;font-weight:600}
+.heading.drag{cursor:grab;user-select:none;touch-action:none}
+.heading.dragging{cursor:grabbing}
+.heading-actions{gap:4px;flex-wrap:nowrap}
+.pin{padding:3px 8px;font-size:12px;color:var(--muted);border-radius:7px}
+.pin[aria-pressed=true]{background:var(--accent);color:#fff}
 .close{padding:0 7px;font-size:18px;background:transparent}
+.controls{margin-top:10px}
 .source,.result{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:min(18vh,130px);font-size:13px;color:var(--muted);margin:10px 0;line-height:1.65}
 .result{font-size:16px;color:var(--fg);max-height:min(36vh,260px);border-top:1px solid var(--line);padding-top:12px}
 .original{pointer-events:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;font-size:14px;line-height:1.5;max-height:45vh;overflow:hidden;border-radius:12px}
@@ -12698,30 +12710,33 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 `, Overlay = class {
     constructor(s3) {
       this.s = s3;
-      this.host.dataset.openTranslate = "controls", this.host.translate = !1;
-      let root = this.host.attachShadow({ mode: "closed" });
-      addSheet(root, sheet), root.append(this.wrap), document.documentElement.append(this.host), document.addEventListener(
+      this.host.dataset.openTranslate = "controls", this.host.translate = !1, this.root = this.host.attachShadow({ mode: "closed" }), addSheet(this.root, sheet), this.root.append(this.wrap), document.documentElement.append(this.host), document.addEventListener(
         "pointerdown",
         (e3) => {
-          e3.target !== this.host && this.dismiss();
+          e3.target !== this.host && (this.pinned ? (this.hideOriginal(), this.hideSelection()) : this.dismiss());
         },
         !0
       ), document.addEventListener(
         "keydown",
         (e3) => {
-          e3.key === "Escape" && this.dismiss();
+          if (e3.key === "Escape") this.dismiss();
+          else if (e3.key === "Enter" && e3.isTrusted && !e3.isComposing && !e3.shiftKey && !e3.ctrlKey && !e3.altKey && !e3.metaKey && this.onEnter) {
+            let active2 = this.root.activeElement;
+            active2 instanceof HTMLElement && active2.matches("button,select,input,textarea,a") || (e3.preventDefault(), e3.stopPropagation(), this.onEnter());
+          }
         },
         !0
       ), window.addEventListener(
         "scroll",
         () => {
-          this.quick?.remove();
+          this.hideSelection();
         },
         { passive: !0 }
       );
     }
     s;
     host = element("div");
+    root;
     wrap = element("div", "wrap");
     float;
     floatingRect() {
@@ -12734,11 +12749,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     timer = 0;
     group = "";
     capture;
+    configured = [];
+    pinned = !1;
+    dragged = !1;
+    consentOpen = !1;
+    onEnter;
+    get consenting() {
+      return this.consentOpen && !!this.panel;
+    }
     t(zh2, en) {
       return choose(this.s, zh2, en);
     }
-    update(s3, running, toggle) {
-      if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.float?.remove(), !s3.floating) return;
+    update(s3, running, toggle, configured = this.configured) {
+      if (this.s = s3, this.configured = configured, this.wrap.className = "wrap " + s3.theme, this.float?.remove(), !s3.floating) return;
       let title = running ? this.t("显示原文", "Show original") : this.t("翻译网页", "Translate page");
       this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = title + " · Alt+A", this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
     }
@@ -12748,8 +12771,11 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     error(err2) {
       this.info(explain(err2, this.s.locale));
     }
+    hideSelection() {
+      this.quick?.remove(), this.quick = void 0;
+    }
     dismiss() {
-      this.hideOriginal(), this.panel?.remove(), this.panel = void 0, this.quick?.remove(), this.capture?.remove(), this.group && cancel(this.group), this.group = "";
+      this.hideOriginal(), this.panel?.remove(), this.panel = void 0, this.hideSelection(), this.capture?.remove(), this.capture = void 0, this.pinned = !1, this.dragged = !1, this.consentOpen = !1, this.onEnter = void 0, this.group && cancel(this.group), this.group = "";
     }
     hideOriginal() {
       this.originalTip?.remove(), this.originalTip = void 0;
@@ -12760,17 +12786,48 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       tip.setAttribute("role", "tooltip"), tip.dir = "auto", this.wrap.append(tip), this.originalTip = tip, position(tip, new DOMRect(x4, y3, 0, 0));
     }
     selection(rect, open) {
-      this.quick?.remove(), this.quick = button(this.t("译", "Translate"), open, "quick"), this.wrap.append(this.quick), position(this.quick, rect);
+      this.hideSelection(), this.quick = button(this.t("译", "Translate"), open, "quick"), this.wrap.append(this.quick), position(this.quick, rect);
     }
-    card(title) {
+    card(title, options) {
       this.dismiss();
       let panel = element("div", "panel");
       panel.setAttribute("role", "dialog"), panel.setAttribute("aria-label", title);
-      let heading2 = element("div", "heading"), close = button("×", () => this.dismiss(), "close");
-      return close.setAttribute("aria-label", this.t("关闭", "Close")), heading2.append(element("span", "", title), close), panel.append(heading2), this.wrap.append(panel), this.panel = panel, panel;
+      let heading2 = element("div", "heading" + (options?.draggable ? " drag" : "")), titleEl = element("span", "title", title), actions2 = element("div", "heading-actions");
+      if (options?.pinnable) {
+        let pin = button(
+          this.t("固定", "Pin"),
+          () => {
+            this.pinned = !this.pinned, pin.setAttribute("aria-pressed", String(this.pinned)), pin.textContent = this.pinned ? this.t("已固定", "Pinned") : this.t("固定", "Pin");
+          },
+          "pin"
+        );
+        pin.setAttribute("aria-pressed", "false"), pin.setAttribute("aria-label", this.t("固定窗口", "Pin card")), actions2.append(pin);
+      }
+      let close = button("×", () => this.dismiss(), "close");
+      if (close.setAttribute("aria-label", this.t("关闭", "Close")), actions2.append(close), heading2.append(titleEl, actions2), options?.draggable) {
+        let dragging = !1, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+        heading2.addEventListener("pointerdown", (e3) => {
+          !e3.isTrusted || e3.pointerType === "mouse" && e3.button !== 0 || e3.target?.closest("button,select,input,textarea,a") || (dragging = !0, startX = e3.clientX, startY = e3.clientY, origLeft = panel.offsetLeft, origTop = panel.offsetTop, heading2.setPointerCapture(e3.pointerId), heading2.classList.add("dragging"));
+        }), heading2.addEventListener("pointermove", (e3) => {
+          if (!dragging) return;
+          let pad = 12, left = Math.max(
+            pad,
+            Math.min(origLeft + (e3.clientX - startX), innerWidth - panel.offsetWidth - pad)
+          ), top = Math.max(
+            pad,
+            Math.min(origTop + (e3.clientY - startY), innerHeight - panel.offsetHeight - pad)
+          );
+          panel.style.left = left + "px", panel.style.top = top + "px", this.dragged = !0;
+        });
+        let stopDrag = () => {
+          dragging && (dragging = !1, heading2.classList.remove("dragging"));
+        };
+        heading2.addEventListener("pointerup", stopDrag), heading2.addEventListener("pointercancel", stopDrag);
+      }
+      return panel.append(heading2), this.wrap.append(panel), this.panel = panel, { panel, titleEl };
     }
     voicePrompt(accept) {
-      let panel = this.card(this.t("英语声音翻译", "Translate English audio")), provider = engine(this.s.provider).name, destination = this.s.target === "en" || this.s.provider === "native" ? this.t("文字仅在本机处理。", "Text stays on this device.") : this.t("识别出的文字会发送给 " + provider + "。", "Recognised text goes to " + provider + ".");
+      let { panel } = this.card(this.t("英语声音翻译", "Translate English audio")), provider = engine(this.s.provider).name, destination = this.s.target === "en" || this.s.provider === "native" ? this.t("文字仅在本机处理。", "Text stays on this device.") : this.t("识别出的文字会发送给 " + provider + "。", "Recognised text goes to " + provider + ".");
       panel.append(
         element(
           "p",
@@ -12794,7 +12851,9 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       ), panel.append(controls), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0));
     }
     consent(accept) {
-      let panel = this.card("Open Translate"), provider = engine(this.s.provider).name;
+      let { panel } = this.card("Open Translate");
+      this.consentOpen = !0;
+      let provider = engine(this.s.provider).name;
       panel.append(
         element(
           "p",
@@ -12820,57 +12879,87 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       ), panel.append(buttons), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0));
     }
     async preview(text, rect, draft, context) {
-      let s3 = this.s, target = draft ? s3.writing : s3.target, source = draft ? "auto" : s3.source, panel = this.card(`${engine(s3.provider).name}   ·   ${target}`), group = this.group = newGroup(), value = element("div", "result", this.t("正在翻译…", "Translating…"));
+      let s3 = this.s, currentTarget = draft ? s3.writing : s3.target, currentProvider = s3.provider, source = draft ? "auto" : s3.source, detectedSource = source !== "auto" ? source : scriptLang(text) ?? normalizeLang(document.documentElement.lang), headingText = () => `${engine(currentProvider).name}   ·   ${currentTarget}`, { panel, titleEl } = this.card(headingText(), { pinnable: !0, draggable: !0 }), controls = element("div", "controls"), providerSelect = element("select");
+      providerSelect.setAttribute("aria-label", this.t("翻译服务", "Provider"));
+      let availableProviders = engineIds.filter(
+        (id) => id === currentProvider || s3.provider !== "native" && (engine(id).free && !engine(id).custom || this.configured.includes(id))
+      );
+      for (let id of availableProviders) {
+        let opt = element("option", "", engine(id).name);
+        opt.value = id, opt.selected = id === currentProvider, providerSelect.append(opt);
+      }
+      let targetSelect = element("select");
+      targetSelect.setAttribute("aria-label", this.t("目标语言", "Target language"));
+      for (let code of langCodes) {
+        let opt = element("option", "", languageName(code, s3.locale));
+        opt.value = code, opt.selected = code === currentTarget, targetSelect.append(opt);
+      }
+      controls.append(providerSelect, targetSelect);
+      let value = element("div", "result", this.t("正在翻译…", "Translating…"));
       value.setAttribute("role", "status"), value.dir = "auto";
       let buttons = element("div", "buttons");
-      panel.append(element("div", "source", text), value, buttons), position(panel, rect);
-      try {
-        let result = await translate(s3, text, group, {
-          target,
-          source,
-          localContext: context?.localContext,
-          frame: context?.frame
-        });
-        if (group !== this.group) return;
-        value.textContent = result;
-        let copy = button(this.t("复制", "Copy"), async () => {
-          try {
-            await navigator.clipboard.writeText(result), copy.textContent = this.t("已复制", "Copied");
-          } catch {
-            this.info(this.t("请手动选择译文复制", "Select the translation to copy manually."));
-          }
-        }), save = button(this.t("收藏", "Save"), async () => {
-          try {
-            await rpc("add", { original: text, translation: result, source, target }), save.textContent = this.t("已收藏", "Saved");
-          } catch (err2) {
-            this.error(err2);
-          }
-        });
-        draft && buttons.append(
-          button(
-            this.t("替换原文", "Replace"),
-            () => {
+      panel.append(controls, element("div", "source", text), value, buttons), position(panel, rect);
+      let run = async () => {
+        this.group && cancel(this.group);
+        let group = this.group = newGroup();
+        this.onEnter = void 0, titleEl.textContent = headingText(), panel.setAttribute("aria-label", headingText()), value.textContent = this.t("正在翻译…", "Translating…"), buttons.replaceChildren();
+        try {
+          let translated = await translateWithSource({ ...s3, provider: currentProvider }, text, group, {
+            target: currentTarget,
+            source,
+            localContext: context?.localContext,
+            frame: context?.frame
+          });
+          if (group !== this.group || this.panel !== panel) return;
+          let result = translated.text;
+          detectedSource = translated.detected ?? detectedSource, value.textContent = result;
+          let copy = button(this.t("复制", "Copy"), async () => {
+            try {
+              await navigator.clipboard.writeText(result), copy.textContent = this.t("已复制", "Copied");
+            } catch {
+              this.info(this.t("请手动选择译文复制", "Select the translation to copy manually."));
+            }
+          }), save = button(this.t("收藏", "Save"), async () => {
+            try {
+              await rpc("add", { original: text, translation: result, source, target: currentTarget }), save.textContent = this.t("已收藏", "Saved");
+            } catch (err2) {
+              this.error(err2);
+            }
+          });
+          if (draft) {
+            let runReplace = () => {
               draft.apply(result) ? this.dismiss() : this.info(this.t("输入内容已变更，请重新翻译。", "Text changed. Translate again."));
-            },
-            "primary"
-          )
-        ), buttons.append(copy, save), "speechSynthesis" in window && buttons.append(
-          button(this.t("朗读", "Listen"), () => {
-            let utterance = new SpeechSynthesisUtterance(result);
-            utterance.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(utterance);
-          })
-        );
-      } catch (err2) {
-        value.textContent = explain(err2, s3.locale), buttons.append(
-          button(this.t("重试", "Retry"), () => {
-            this.preview(text, rect, draft, context);
-          }),
-          button(this.t("设置", "Settings"), () => {
-            rpc("open", { page: "services" });
-          })
-        );
-      }
-      position(panel, rect);
+            };
+            this.onEnter = runReplace, buttons.append(button(this.t("替换原文", "Replace"), runReplace, "primary"));
+          }
+          buttons.append(copy, save), "speechSynthesis" in window && buttons.append(
+            button(this.t("朗读原文", "Listen source"), () => {
+              let utterance = new SpeechSynthesisUtterance(text);
+              detectedSource && (utterance.lang = detectedSource), speechSynthesis.cancel(), speechSynthesis.speak(utterance);
+            }),
+            button(this.t("朗读", "Listen"), () => {
+              let utterance = new SpeechSynthesisUtterance(result);
+              utterance.lang = currentTarget, speechSynthesis.cancel(), speechSynthesis.speak(utterance);
+            })
+          );
+        } catch (err2) {
+          if (group !== this.group || this.panel !== panel) return;
+          this.onEnter = void 0, value.textContent = explain(err2, s3.locale), buttons.append(
+            button(this.t("重试", "Retry"), () => {
+              run();
+            }),
+            button(this.t("设置", "Settings"), () => {
+              rpc("open", { page: "services" });
+            })
+          );
+        }
+        !this.dragged && this.panel === panel && position(panel, rect);
+      };
+      providerSelect.addEventListener("change", () => {
+        currentProvider = providerSelect.value, run();
+      }), targetSelect.addEventListener("change", () => {
+        currentTarget = targetSelect.value, run();
+      }), await run();
     }
     screenshot() {
       this.dismiss(), this.toast?.remove();
@@ -13629,9 +13718,9 @@ registerProcessor(
   };
 
   // src/content/input.ts
-  var privateField = '[autocomplete*="cc-" i],[autocomplete*="password" i],[autocomplete~="one-time-code" i],[type=password i],[aria-secret=true]';
+  var privateField = '[autocomplete*="cc-" i],[autocomplete*="password" i],[autocomplete~="one-time-code" i],[type=password i],[aria-secret=true]', tripleSpace = /[\u00a0 ]{3}$/;
   function privateControl(el) {
-    return el.closest(privateField) || el.closest("[translate=no],.notranslate") ? !0 : /passw(or)?d|secret|token|api[-_ ]?key|security[-_ ]?code|credit[-_ ]?card|cvv|cvc|(?:^|[^a-z])(?:otp|pin|2fa|mfa)(?:[^a-z]|$)|验证码|密码|密钥|银行卡|信用卡/i.test(
+    return composedClosest(el, privateField) || composedClosest(el, "[translate=no],.notranslate") ? !0 : /passw(or)?d|secret|token|api[-_ ]?key|security[-_ ]?code|credit[-_ ]?card|cvv|cvc|(?:^|[^a-z])(?:otp|pin|2fa|mfa)(?:[^a-z]|$)|验证码|密码|密钥|银行卡|信用卡/i.test(
       [
         el.getAttribute("name"),
         el.id,
@@ -13640,6 +13729,27 @@ registerProcessor(
         el.getAttribute("autocomplete")
       ].join(" ")
     );
+  }
+  function deepActiveElement(root = document) {
+    let active2 = root.activeElement;
+    for (; active2?.shadowRoot?.activeElement && active2.shadowRoot.activeElement !== active2; )
+      active2 = active2.shadowRoot.activeElement;
+    return active2;
+  }
+  function stripTripleSpace(raw, caret) {
+    if (caret !== void 0 && caret >= 3 && caret <= raw.length) {
+      let before = raw.slice(0, caret);
+      if (tripleSpace.test(before)) return before.replace(tripleSpace, "") + raw.slice(caret);
+    }
+    return raw.replace(tripleSpace, "");
+  }
+  function rootSelection(el) {
+    let root = el.getRootNode();
+    if (root instanceof ShadowRoot && "getSelection" in root) {
+      let getSel = root.getSelection;
+      if (typeof getSel == "function") return getSel.call(root) ?? getSelection();
+    }
+    return getSelection();
   }
   function dispatch(el, text) {
     el.dispatchEvent(
@@ -13652,15 +13762,15 @@ registerProcessor(
     );
   }
   function captureDraft(removeTrigger = !1) {
-    let active2 = document.activeElement;
+    let active2 = deepActiveElement();
     if (!(active2 instanceof HTMLElement) || privateControl(active2)) return;
     let rect = active2.getBoundingClientRect();
     if (active2 instanceof HTMLTextAreaElement || active2 instanceof HTMLInputElement) {
       let el = active2;
       if (el instanceof HTMLInputElement && !["text", "search"].includes(el.type) || el.disabled || el.readOnly) return;
-      let value = el.value, start = el.selectionStart ?? 0, end = el.selectionEnd ?? 0;
-      start === end && (start = 0, end = value.length);
-      let raw = value.slice(start, end), text = removeTrigger ? raw.replace(/ {3}$/, "") : raw;
+      let value = el.value, start = el.selectionStart ?? 0, end = el.selectionEnd ?? 0, caret;
+      start === end && (caret = start, start = 0, end = value.length);
+      let raw = value.slice(start, end), text = removeTrigger ? stripTripleSpace(raw, caret) : raw;
       return text.trim() ? {
         text,
         rect,
@@ -13670,9 +13780,14 @@ registerProcessor(
       } : void 0;
     }
     if (active2.isContentEditable) {
-      let selection2 = getSelection(), range = selection2?.rangeCount ? selection2.getRangeAt(0).cloneRange() : document.createRange();
-      (range.collapsed || !active2.contains(range.commonAncestorContainer)) && range.selectNodeContents(active2);
-      let raw = range.toString(), text = removeTrigger ? raw.replace(/ {3}$/, "") : raw;
+      let selection2 = rootSelection(active2), current3 = selection2?.rangeCount ? selection2.getRangeAt(0).cloneRange() : void 0, range = current3 ? current3.cloneRange() : document.createRange(), caret, collapsed = !current3 || range.collapsed || !active2.contains(range.commonAncestorContainer);
+      collapsed && range.selectNodeContents(active2);
+      let raw = range.toString();
+      if (removeTrigger && collapsed && current3 && active2.contains(current3.startContainer)) {
+        let before = document.createRange();
+        before.setStart(range.startContainer, range.startOffset), before.setEnd(current3.startContainer, current3.startOffset), caret = before.toString().length;
+      }
+      let text = removeTrigger ? stripTripleSpace(raw, caret) : raw;
       return !compact(text) || !selection2 ? void 0 : {
         text,
         rect,
@@ -13686,11 +13801,17 @@ registerProcessor(
   // src/content/page.ts
   function effective(config) {
     let rule = matchingRule(config.settings.rules, location.hostname);
-    return { settings: {
-      ...config.settings,
-      target: rule?.target ?? config.settings.target,
-      style: rule?.style ?? config.settings.style
-    }, rule, approved: config.approved, blocked: rule?.action === "never" };
+    return {
+      settings: {
+        ...config.settings,
+        target: rule?.target ?? config.settings.target,
+        style: rule?.style ?? config.settings.style
+      },
+      rule,
+      approved: config.approved,
+      blocked: rule?.action === "never",
+      configured: config.configured
+    };
   }
   function selection({ settings: s3, rule }) {
     let selected = getSelection();
@@ -13780,7 +13901,8 @@ registerProcessor(
         reader.running,
         () => {
           action("toggle");
-        }
+        },
+        active2.configured
       ), hooks.changed?.(state());
     }
     function stopVoice(error) {
@@ -13864,39 +13986,74 @@ registerProcessor(
         )) : name === "retry" ? reader.retry() : (name === "start" || name === "toggle" || name === "full") && (pageRequested = !0, reader.start(name === "full" ? "full" : active2.settings.scope), syncCaptions()), update();
       }), state());
     }
-    document.addEventListener("mouseup", (e3) => {
-      !e3.isTrusted || active2.blocked || !active2.settings.selection || e3.button !== 0 || e3.target === overlay.host || requestAnimationFrame(() => {
-        let sel = selection(active2);
-        sel && overlay.selection(
-          sel.rect,
-          () => authorized(() => {
-            overlay.preview(sel.text, sel.rect, void 0, sel);
-          })
-        );
-      });
+    let selectionTimer = 0, selectionFrame2 = 0, pointerSelecting = !1;
+    function clearSelectionSchedule() {
+      clearTimeout(selectionTimer), selectionTimer = 0, cancelAnimationFrame(selectionFrame2), selectionFrame2 = 0;
+    }
+    function showSelection() {
+      if (active2.blocked || !active2.settings.selection) return;
+      let sel = selection(active2);
+      sel && (sel.rect.width > 0 || sel.rect.height > 0) ? overlay.selection(
+        sel.rect,
+        () => authorized(() => {
+          overlay.preview(sel.text, sel.rect, void 0, sel);
+        })
+      ) : overlay.hideSelection();
+    }
+    function scheduleSelection(delayMs) {
+      clearSelectionSchedule(), delayMs <= 0 ? selectionFrame2 = requestAnimationFrame(() => {
+        selectionFrame2 = 0, showSelection();
+      }) : selectionTimer = window.setTimeout(() => {
+        selectionTimer = 0, showSelection();
+      }, delayMs);
+    }
+    document.addEventListener(
+      "pointerdown",
+      (e3) => {
+        e3.isTrusted && e3.target !== overlay.host && (e3.pointerType !== "mouse" || e3.button === 0) && (pointerSelecting = !0);
+      },
+      !0
+    ), document.addEventListener("pointercancel", () => {
+      pointerSelecting = !1;
+    }), document.addEventListener("pointerup", (e3) => {
+      pointerSelecting = !1, !(!e3.isTrusted || active2.blocked || !active2.settings.selection || e3.pointerType === "mouse" && e3.button !== 0 || e3.target === overlay.host) && scheduleSelection(0);
+    }), document.addEventListener("keyup", (e3) => {
+      !e3.isTrusted || active2.blocked || !active2.settings.selection || e3.target === overlay.host || (e3.key === "Shift" || e3.key.startsWith("Arrow") || e3.key === "Home" || e3.key === "End" || e3.key === "PageUp" || e3.key === "PageDown" || (e3.ctrlKey || e3.metaKey) && e3.key.toLowerCase() === "a") && scheduleSelection(0);
+    }), document.addEventListener("selectionchange", () => {
+      if (active2.blocked || !active2.settings.selection) return;
+      let selected = getSelection();
+      if (!selected || !selected.rangeCount || selected.isCollapsed) {
+        clearSelectionSchedule(), overlay.hideSelection();
+        return;
+      }
+      pointerSelecting || scheduleSelection(180);
     });
-    let hover = 0, hovered;
+    let hover = 0, hovered, hoverPrompted = !1;
     function endHover() {
-      clearTimeout(hover), hover = 0, hovered = void 0, overlay.hideOriginal();
+      clearTimeout(hover), hover = 0, hovered = void 0, hoverPrompted = !1, overlay.hideOriginal();
     }
     document.addEventListener(
       "mousemove",
       (e3) => {
-        if (!e3.isTrusted || !active2.settings.hover || active2.blocked || !active2.approved) return;
+        if (!e3.isTrusted || !active2.settings.hover || active2.blocked) return;
         let key = active2.settings.hoverKey, target = e3.composedPath()[0] ?? e3.target;
         if (!e3.getModifierState(key) || e3.buttons || e3.metaKey || e3.getModifierState("AltGraph") || Number(e3.altKey) + Number(e3.shiftKey) + Number(e3.ctrlKey) !== 1) {
-          hovered && endHover();
+          (hovered || hoverPrompted) && endHover();
           return;
         }
-        if (hovered === target || (endHover(), !(target instanceof Element) || target === overlay.host || target.closest("input,textarea,select,[contenteditable=true]")))
+        if (!active2.approved && (overlay.consenting || hoverPrompted) || hovered === target || (endHover(), !(target instanceof Element) || target === overlay.host || target.closest("input,textarea,select,[contenteditable=true]")))
           return;
         hovered = target;
         let { clientX: x4, clientY: y3 } = e3;
         hover = window.setTimeout(() => {
-          if (!target.isConnected || !active2.settings.hover || key !== active2.settings.hoverKey || active2.blocked || !active2.approved)
+          if (hover = 0, !target.isConnected || !active2.settings.hover || key !== active2.settings.hoverKey || active2.blocked)
             return;
-          let original = reader.original(target);
-          original ? overlay.original(original, x4, y3) : reader.paragraph(target);
+          let runHover = () => {
+            if (hoverPrompted = !1, !target.isConnected || active2.blocked) return;
+            let original = reader.original(target);
+            original ? overlay.original(original, x4, y3) : reader.paragraph(target);
+          };
+          active2.approved ? runHover() : !overlay.consenting && !hoverPrompted && (hoverPrompted = !0, authorized(runHover));
         }, 330);
       },
       { passive: !0 }
@@ -13909,7 +14066,7 @@ registerProcessor(
     ), window.addEventListener("blur", endHover), window.addEventListener("scroll", endHover, { capture: !0, passive: !0 }), document.addEventListener("pointerdown", endHover, !0), document.addEventListener("mouseleave", endHover);
     let spaces = 0, lastTime = 0;
     return document.addEventListener("keyup", (e3) => {
-      if (!(!e3.isTrusted || !active2.settings.tripleSpace || active2.blocked || e3.isComposing || !active2.approved)) {
+      if (!(!e3.isTrusted || !active2.settings.tripleSpace || active2.blocked || e3.isComposing)) {
         if (e3.key !== " " || e3.ctrlKey || e3.altKey || e3.metaKey) {
           spaces = 0;
           return;
@@ -14560,8 +14717,12 @@ registerProcessor(
     }
     async remote(data) {
       let { provider, connectionId, text, source, target, hint, group } = data, state = this.state, s3 = state.settings;
-      if (state.connectionId !== connectionId || s3.provider !== provider) throw new Error("changed");
-      if (!approved(state)) throw new Error("consent");
+      if (!engineIds.includes(provider)) throw new Error("invalid");
+      if (state.connectionId !== connectionId) throw new Error("changed");
+      if (!approved(state) || s3.provider === "native" && provider !== "native")
+        throw new Error("consent");
+      if (provider !== s3.provider && !(engine(provider).free && !engine(provider).custom) && !secret(state, provider))
+        throw new Error("key");
       if (matchingRule(s3.rules, location.hostname)?.action === "never") throw new Error("blocked");
       if (!text.trim() || text.length > 3e4) throw new Error("length");
       let profile = s3.profiles[provider], prior = contextExcerpt(

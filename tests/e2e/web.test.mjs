@@ -439,8 +439,6 @@ test('writing requires explicit replacement, preserves surrounding text and refu
     el.setSelectionRange(3, 8)
   })
   const replace = async () => {
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
   }
   await command('input')
@@ -686,4 +684,171 @@ test('Microsoft web translation shares its cap between article and video and res
   await overlay.waitFor({ state: 'detached' })
   assert.equal((await command('status')).captions, false)
   assert.deepEqual(calls, [])
+})
+
+test('hover and triple-space prompt for consent before approval and run immediately after approval', async (t) => {
+  const { site, save, calls, rpc } = await setup(t)
+  await save({ hover: true, tripleSpace: true, writing: 'fr', floating: false }, false)
+  const { page } = await site(
+    '<main><p id="p1">Hover before consent</p><p id="p2">Second paragraph</p><textarea>Draft note</textarea></main>',
+  )
+  assert.equal((await rpc('config')).approved, false)
+  await page.keyboard.down('Alt')
+  await page.locator('#p1').hover()
+  await delay(420)
+  // Repeated mousemove while consent is open must not trigger translation or duplicate prompts.
+  await page.locator('#p2').hover()
+  await delay(150)
+  await page.keyboard.up('Alt')
+  assert.equal(calls.length, 0)
+  // Consent card focus order after page textarea: textarea (Tab 1), Close (Tab 2), Allow & translate (Tab 3).
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await page.locator('#p1 ' + tr).waitFor()
+  assert.equal((await rpc('config')).approved, true)
+  assert.deepEqual(
+    calls.map((c) => c.text),
+    ['Hover before consent'],
+  )
+
+  // Revoke approval and verify triple-space prompts for consent and translates immediately once approved.
+  await rpc('revoke')
+  await save({ hover: false, tripleSpace: true, writing: 'fr', floating: false }, false)
+  assert.equal((await rpc('config')).approved, false)
+  const field = page.locator('textarea')
+  await field.focus()
+  await field.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length))
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Space')
+  await delay(200)
+  assert.equal(calls.length, 1)
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await eventually(() => calls.some((c) => c.text === 'Draft note' && c.lang === 'fr'))
+  await page.keyboard.press('Enter')
+  await eventually(async () => (await field.inputValue()) === '译文 Draft note')
+})
+
+test('keyboard and touch selections show the quick translate button and open the preview card', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({ selection: true, floating: false })
+  const { page } = await site(
+    '<main><p id="kb">Keyboard selection words</p><p id="touch">Touch selection phrase</p></main>',
+  )
+  // Keyboard selection via Shift+ArrowRight extending an initial selection range.
+  await page.evaluate(() => {
+    const p = document.querySelector('#kb')
+    const r = document.createRange()
+    r.setStart(p.firstChild, 0)
+    r.setEnd(p.firstChild, 1)
+    const s = getSelection()
+    s.removeAllRanges()
+    s.addRange(r)
+  })
+  await page.keyboard.down('Shift')
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.up('Shift')
+  await delay(120)
+  // Quick translate button is the only button in the closed overlay root (floating: false).
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await eventually(() => calls.some((c) => c.text === 'Keyboard'))
+  await page.keyboard.press('Escape')
+
+  // Touch / selectionchange selection without mouseup.
+  await page.evaluate(() => {
+    const s = getSelection()
+    s.removeAllRanges()
+    s.selectAllChildren(document.querySelector('#touch'))
+  })
+  await delay(260)
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await eventually(() => calls.some((c) => c.text === 'Touch selection phrase'))
+})
+
+test('bilingual hover restores a single translated paragraph without touching siblings', async (t) => {
+  const { site, save } = await setup(t)
+  await save({ hover: true, mode: 'dual' })
+  const { page, command } = await site(
+    '<main><p id="p1">First bilingual paragraph</p><p id="p2">Second bilingual paragraph</p></main>',
+  )
+  await command('start')
+  await page.locator('#p1 ' + tr).waitFor()
+  await page.locator('#p2 ' + tr).waitFor()
+  await page.keyboard.down('Alt')
+  await page.locator('#p1').hover()
+  await page.locator('#p1 ' + tr).waitFor({ state: 'detached' })
+  await page.keyboard.up('Alt')
+  await delay(240)
+  assert.equal(await page.locator('#p1 ' + tr).count(), 0)
+  assert.equal(await page.locator('#p2 ' + tr).count(), 1)
+  // Hovering the restored paragraph again re-translates only that paragraph.
+  await page.keyboard.down('Alt')
+  await page.locator('#p1').hover()
+  await page.locator('#p1 ' + tr).waitFor()
+  await page.keyboard.up('Alt')
+  assert.equal(await page.locator('#p2 ' + tr).count(), 1)
+})
+
+test('open Shadow DOM inputs, non-breaking triple-space and mid-text cursors replace safely without form submit', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({ tripleSpace: true, writing: 'fr', floating: false })
+  const { page, command } = await site(`<main>
+    <form id="f">
+      <input-host></input-host>
+      <secret-host></secret-host>
+      <protected-host translate="no"></protected-host>
+    </form>
+    <div id="rich" contenteditable="true">Hello world</div>
+  </main>
+  <script>
+    document.querySelector('#f').addEventListener('submit', (e) => {
+      e.preventDefault()
+      window.submitted = true
+    })
+    document.querySelector('input-host').attachShadow({ mode: 'open' }).innerHTML =
+      '<input id="s-in" type="text" value="Shadow draft">'
+    document.querySelector('secret-host').attachShadow({ mode: 'open' }).innerHTML =
+      '<input id="s-pw" type="password" value="TOP_SECRET">'
+    document.querySelector('protected-host').attachShadow({ mode: 'open' }).innerHTML =
+      '<input id="s-no" type="text" value="NO_TRANSLATE">'
+  </script>`)
+
+  // Sensitive and [translate=no] fields inside open Shadow DOM must be excluded.
+  await page.locator('secret-host input').focus()
+  await command('input')
+  await page.locator('protected-host input').focus()
+  await command('input')
+  await delay(150)
+  assert.equal(calls.length, 0)
+
+  // Normal input inside open Shadow DOM is captured and replaced via Enter without submitting form.
+  await page.locator('input-host input').focus()
+  await command('input')
+  await eventually(() => calls.some((c) => c.text === 'Shadow draft' && c.lang === 'fr'))
+  await page.keyboard.press('Enter')
+  await eventually(
+    async () => (await page.locator('input-host input').inputValue()) === '译文 Shadow draft',
+  )
+  assert.equal(await page.evaluate(() => !!window.submitted), false)
+
+  // Mid-text triple-space in contenteditable (including NBSP inserted by browser) strips spaces before caret.
+  await page.locator('#rich').focus()
+  await page.evaluate(() => {
+    const el = document.querySelector('#rich')
+    const r = document.createRange()
+    r.setStart(el.firstChild, 5)
+    r.collapse(true)
+    const s = getSelection()
+    s.removeAllRanges()
+    s.addRange(r)
+  })
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Space')
+  await eventually(() => calls.some((c) => c.text === 'Hello world' && c.lang === 'fr'))
+  await page.keyboard.press('Enter')
+  await eventually(async () => (await page.locator('#rich').textContent()) === '译文 Hello world')
+  assert.ok(!calls.some((c) => /TOP_SECRET|NO_TRANSLATE/.test(c.text)))
 })

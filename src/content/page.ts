@@ -19,7 +19,13 @@ function effective(config: Config) {
     target: rule?.target ?? config.settings.target,
     style: rule?.style ?? config.settings.style,
   }
-  return { settings, rule, approved: config.approved, blocked: rule?.action === 'never' }
+  return {
+    settings,
+    rule,
+    approved: config.approved,
+    blocked: rule?.action === 'never',
+    configured: config.configured,
+  }
 }
 function selection({ settings: s, rule }: ReturnType<typeof effective>) {
   const selected = getSelection()
@@ -181,6 +187,7 @@ export async function mountPage(hooks: PageHooks = {}) {
       () => {
         void action('toggle')
       },
+      active.configured,
     )
     hooks.changed?.(state())
   }
@@ -379,35 +386,99 @@ export async function mountPage(hooks: PageHooks = {}) {
     })
     return state()
   }
-  document.addEventListener('mouseup', (e) => {
+  let selectionTimer = 0
+  let selectionFrame = 0
+  let pointerSelecting = false
+  function clearSelectionSchedule() {
+    clearTimeout(selectionTimer)
+    selectionTimer = 0
+    cancelAnimationFrame(selectionFrame)
+    selectionFrame = 0
+  }
+  function showSelection() {
+    if (active.blocked || !active.settings.selection) return
+    const sel = selection(active)
+    if (sel && (sel.rect.width > 0 || sel.rect.height > 0))
+      overlay.selection(sel.rect, () =>
+        authorized(() => void overlay.preview(sel.text, sel.rect, undefined, sel)),
+      )
+    else overlay.hideSelection()
+  }
+  function scheduleSelection(delayMs: number) {
+    clearSelectionSchedule()
+    if (delayMs <= 0) {
+      selectionFrame = requestAnimationFrame(() => {
+        selectionFrame = 0
+        showSelection()
+      })
+    } else {
+      selectionTimer = window.setTimeout(() => {
+        selectionTimer = 0
+        showSelection()
+      }, delayMs)
+    }
+  }
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.isTrusted && e.target !== overlay.host && (e.pointerType !== 'mouse' || e.button === 0))
+        pointerSelecting = true
+    },
+    true,
+  )
+  document.addEventListener('pointercancel', () => {
+    pointerSelecting = false
+  })
+  document.addEventListener('pointerup', (e) => {
+    pointerSelecting = false
     if (
       !e.isTrusted ||
       active.blocked ||
       !active.settings.selection ||
-      e.button !== 0 ||
+      (e.pointerType === 'mouse' && e.button !== 0) ||
       e.target === overlay.host
     )
       return
-    requestAnimationFrame(() => {
-      const sel = selection(active)
-      if (sel)
-        overlay.selection(sel.rect, () =>
-          authorized(() => void overlay.preview(sel.text, sel.rect, undefined, sel)),
-        )
-    })
+    scheduleSelection(0)
+  })
+  document.addEventListener('keyup', (e) => {
+    if (!e.isTrusted || active.blocked || !active.settings.selection || e.target === overlay.host) return
+    if (
+      e.key === 'Shift' ||
+      e.key.startsWith('Arrow') ||
+      e.key === 'Home' ||
+      e.key === 'End' ||
+      e.key === 'PageUp' ||
+      e.key === 'PageDown' ||
+      ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a')
+    )
+      scheduleSelection(0)
+  })
+  document.addEventListener('selectionchange', () => {
+    if (active.blocked || !active.settings.selection) return
+    const selected = getSelection()
+    if (!selected || !selected.rangeCount || selected.isCollapsed) {
+      clearSelectionSchedule()
+      overlay.hideSelection()
+      return
+    }
+    if (pointerSelecting) return
+    scheduleSelection(180)
   })
   let hover = 0
   let hovered: Element | undefined
+  let hoverPrompted = false
   function endHover() {
     clearTimeout(hover)
     hover = 0
     hovered = undefined
+    hoverPrompted = false
     overlay.hideOriginal()
   }
   document.addEventListener(
     'mousemove',
     (e) => {
-      if (!e.isTrusted || !active.settings.hover || active.blocked || !active.approved) return
+      if (!e.isTrusted || !active.settings.hover || active.blocked) return
       const key = active.settings.hoverKey
       const target = e.composedPath()[0] ?? e.target
       if (
@@ -417,9 +488,10 @@ export async function mountPage(hooks: PageHooks = {}) {
         e.getModifierState('AltGraph') ||
         Number(e.altKey) + Number(e.shiftKey) + Number(e.ctrlKey) !== 1
       ) {
-        if (hovered) endHover()
+        if (hovered || hoverPrompted) endHover()
         return
       }
+      if (!active.approved && (overlay.consenting || hoverPrompted)) return
       if (hovered === target) return
       endHover()
       if (
@@ -431,17 +503,26 @@ export async function mountPage(hooks: PageHooks = {}) {
       hovered = target
       const { clientX: x, clientY: y } = e
       hover = window.setTimeout(() => {
+        hover = 0
         if (
           !target.isConnected ||
           !active.settings.hover ||
           key !== active.settings.hoverKey ||
-          active.blocked ||
-          !active.approved
+          active.blocked
         )
           return
-        const original = reader.original(target)
-        if (original) overlay.original(original, x, y)
-        else reader.paragraph(target)
+        const runHover = () => {
+          hoverPrompted = false
+          if (!target.isConnected || active.blocked) return
+          const original = reader.original(target)
+          if (original) overlay.original(original, x, y)
+          else reader.paragraph(target)
+        }
+        if (active.approved) runHover()
+        else if (!overlay.consenting && !hoverPrompted) {
+          hoverPrompted = true
+          authorized(runHover)
+        }
       }, 330)
     },
     { passive: true },
@@ -462,14 +543,7 @@ export async function mountPage(hooks: PageHooks = {}) {
   let spaces = 0,
     lastTime = 0
   document.addEventListener('keyup', (e) => {
-    if (
-      !e.isTrusted ||
-      !active.settings.tripleSpace ||
-      active.blocked ||
-      e.isComposing ||
-      !active.approved
-    )
-      return
+    if (!e.isTrusted || !active.settings.tripleSpace || active.blocked || e.isComposing) return
     if (e.key !== ' ' || e.ctrlKey || e.altKey || e.metaKey) {
       spaces = 0
       return

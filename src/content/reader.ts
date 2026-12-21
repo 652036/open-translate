@@ -373,9 +373,20 @@ export class Reader {
     }
   }
   paragraph(el: Element) {
+    const host = composedClosest(el, own)
+    const target = host?.parentElement ?? el
     const bio = twitter && profileBio()
-    const parent = bio && bio.contains(el) ? bio : blockAt(el, '', this.s.enhance)
-    if (!parent || composedClosest(parent, own) || this.tasks.has(parent)) return
+    const parent = bio && bio.contains(target) ? bio : blockAt(target, '', this.s.enhance)
+    if (!parent) return
+    if (this.tasks.has(parent)) {
+      if (this.s.mode === 'dual') {
+        this.mutate(() => this.untrack(parent))
+        if (parent === this.bio) this.bio = undefined
+        this.feedback()
+      }
+      return
+    }
+    if (host || composedClosest(parent, own)) return
     if (this.rule?.exclude && !validSelector(this.rule.exclude)) return
     if (twitter && this.rule?.include && !validSelector(this.rule.include)) return
     this.observe()

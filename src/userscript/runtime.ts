@@ -1,3 +1,4 @@
+import { engine, engineIds } from '../shared/catalog'
 import { TranslatorQueue } from '../background/queue'
 import { approved, publicConfig, withSettings, withBookmark, secret, type State } from '../shared/state'
 import { matchingRule, normalizeSettings, type Bookmark } from '../shared/settings'
@@ -84,8 +85,16 @@ export class ManagerRuntime {
     const { provider, connectionId, text, source, target, hint, group } = data
     const state = this.state
     const s = state.settings
-    if (state.connectionId !== connectionId || s.provider !== provider) throw new Error('changed')
-    if (!approved(state)) throw new Error('consent')
+    if (!engineIds.includes(provider)) throw new Error('invalid')
+    if (state.connectionId !== connectionId) throw new Error('changed')
+    if (!approved(state) || (s.provider === 'native' && provider !== 'native'))
+      throw new Error('consent')
+    if (
+      provider !== s.provider &&
+      !(engine(provider).free && !engine(provider).custom) &&
+      !secret(state, provider)
+    )
+      throw new Error('key')
     if (matchingRule(s.rules, location.hostname)?.action === 'never') throw new Error('blocked')
     if (!text.trim() || text.length > 30000) throw new Error('length')
     const profile = s.profiles[provider]

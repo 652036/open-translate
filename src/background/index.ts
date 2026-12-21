@@ -17,7 +17,7 @@ import {
   pageMessage,
 } from '../shared/messages'
 import { codeOf } from '../shared/errors'
-import { engine, endpoint, originPattern } from '../shared/catalog'
+import { engine, engineIds, endpoint, originPattern } from '../shared/catalog'
 import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
@@ -84,8 +84,15 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
     throw new Error('invalid')
   const state = await readState()
   const s = state.settings
-  if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
-  if (!approved(state)) throw new Error('consent')
+  if (!engineIds.includes(provider)) throw new Error('invalid')
+  if (data.connectionId !== state.connectionId) throw new Error('changed')
+  if (!approved(state) || (s.provider === 'native' && provider !== 'native')) throw new Error('consent')
+  if (
+    provider !== s.provider &&
+    !(engine(provider).free && !engine(provider).custom) &&
+    !secret(state, provider)
+  )
+    throw new Error('key')
   if (sender.url && !sender.url.startsWith(extension)) {
     const rule = matchingRule(s.rules, new URL(sender.url).hostname)
     if (rule?.action === 'never') throw new Error('blocked')
@@ -181,7 +188,6 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
                 },
               }
             : {}
-        config.configured = []
       }
       return config
     }

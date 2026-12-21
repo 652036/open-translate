@@ -2579,3 +2579,79 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
   assert.equal((await requests()).length, 2)
   await checkFit(f)
 })
+
+test('Preview card supports inline language and provider switching, source audio, pinning, dragging and Enter replace', async (t) => {
+  const { page, ball, controls, output, requests } = await fixture(t)
+  await page.evaluate(() => {
+    window.spoken = []
+    window.speechSynthesis.cancel = () => {}
+    window.speechSynthesis.speak = (u) => window.spoken.push({ text: u.text, lang: u.lang })
+  })
+  // Approve via floating ball once, then restore page.
+  await ball.click()
+  await output.nth(2).waitFor()
+  await ball.click()
+  await output.first().waitFor({ state: 'detached' })
+
+  await page.locator('#one').evaluate((el) => getSelection().selectAllChildren(el))
+  await page.keyboard.press('Alt+q')
+  const panel = controls.locator('.panel')
+  await panel.locator('.result').filter({ hasText: '译文' }).waitFor()
+
+  // Switch target language inline without mutating global settings.
+  await panel.getByLabel('目标语言').selectOption('ja')
+  await page.waitForFunction(() => window.fixture.requests.some((r) => r.target === 'ja'))
+  await panel.locator('.result').filter({ hasText: '译文' }).waitFor()
+
+  // Switch provider inline without mutating global settings.
+  await panel.getByLabel('翻译服务').selectOption('bing')
+  await page.waitForFunction(() =>
+    window.fixture.requests.some((r) => new URL(r.url).hostname === 'edge.microsoft.com'),
+  )
+  await panel.locator('.result').filter({ hasText: '译文' }).waitFor()
+  const stored = await page.evaluate(() => JSON.parse(window.fixture.values['ot.preferences.v1']))
+  assert.equal(stored.settings.target, 'zh-CN')
+  assert.equal(stored.settings.provider, 'google')
+
+  // Source and translated audio buttons set utterance.lang appropriately.
+  await panel.getByRole('button', { name: '朗读原文' }).click()
+  await panel.getByRole('button', { name: '朗读', exact: true }).click()
+  const spoken = await page.evaluate(() => window.spoken)
+  assert.equal(spoken.length, 2)
+  assert.equal(spoken[0].text, 'Only a few steps away.')
+  assert.equal(spoken[0].lang, 'en')
+  assert.equal(spoken[1].lang, 'ja')
+
+  // Pinning ignores outside clicks; dragging moves the card; Escape still dismisses.
+  const pin = panel.getByRole('button', { name: '固定窗口' })
+  await pin.click()
+  assert.equal(await pin.getAttribute('aria-pressed'), 'true')
+  await page.locator('article h1').click()
+  await page.waitForTimeout(100)
+  assert.equal(await panel.count(), 1)
+
+  const before = await panel.boundingBox()
+  const head = await panel.locator('.heading').boundingBox()
+  await page.mouse.move(head.x + 20, head.y + head.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(head.x + 120, head.y + 80, { steps: 5 })
+  await page.mouse.up()
+  const after = await panel.boundingBox()
+  assert.ok(after.x > before.x + 50 && after.y > before.y + 30)
+
+  await page.keyboard.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+
+  // Enter confirms Replace for draft previews only when focus is not on another control.
+  await page.locator('textarea').focus()
+  await page.keyboard.press('Alt+i')
+  await panel.getByRole('button', { name: '替换原文' }).waitFor()
+  await panel.getByRole('button', { name: '复制' }).focus()
+  await page.keyboard.press('Enter')
+  assert.equal(await page.locator('textarea').inputValue(), 'Draft letter')
+  await page.locator('textarea').focus()
+  await page.keyboard.press('Enter')
+  await panel.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('textarea').inputValue(), '译文 Draft letter')
+  assert.ok((await requests()).some((r) => r.text === 'Draft letter'))
+})

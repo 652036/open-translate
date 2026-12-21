@@ -1,10 +1,13 @@
 import { compact } from '../shared/text'
+import { composedClosest } from './segments'
 
 export type Draft = { text: string; rect: DOMRect; apply: (result: string) => boolean }
 const privateField =
   '[autocomplete*="cc-" i],[autocomplete*="password" i],[autocomplete~="one-time-code" i],[type=password i],[aria-secret=true]'
+const tripleSpace = /[\u00a0 ]{3}$/
 function privateControl(el: HTMLElement) {
-  if (el.closest(privateField) || el.closest('[translate=no],.notranslate')) return true
+  if (composedClosest(el, privateField) || composedClosest(el, '[translate=no],.notranslate'))
+    return true
   return /passw(or)?d|secret|token|api[-_ ]?key|security[-_ ]?code|credit[-_ ]?card|cvv|cvc|(?:^|[^a-z])(?:otp|pin|2fa|mfa)(?:[^a-z]|$)|验证码|密码|密钥|银行卡|信用卡/i.test(
     [
       el.getAttribute('name'),
@@ -14,6 +17,28 @@ function privateControl(el: HTMLElement) {
       el.getAttribute('autocomplete'),
     ].join(' '),
   )
+}
+function deepActiveElement(root: Document | ShadowRoot = document): Element | null {
+  let active = root.activeElement
+  while (active?.shadowRoot?.activeElement && active.shadowRoot.activeElement !== active) {
+    active = active.shadowRoot.activeElement
+  }
+  return active
+}
+function stripTripleSpace(raw: string, caret?: number) {
+  if (caret !== undefined && caret >= 3 && caret <= raw.length) {
+    const before = raw.slice(0, caret)
+    if (tripleSpace.test(before)) return before.replace(tripleSpace, '') + raw.slice(caret)
+  }
+  return raw.replace(tripleSpace, '')
+}
+function rootSelection(el: HTMLElement): Selection | null {
+  const root = el.getRootNode()
+  if (root instanceof ShadowRoot && 'getSelection' in root) {
+    const getSel = (root as ShadowRoot & { getSelection?: () => Selection | null }).getSelection
+    if (typeof getSel === 'function') return getSel.call(root) ?? getSelection()
+  }
+  return getSelection()
 }
 function dispatch(el: HTMLElement, text: string) {
   el.dispatchEvent(
@@ -26,7 +51,7 @@ function dispatch(el: HTMLElement, text: string) {
   )
 }
 export function captureDraft(removeTrigger = false): Draft | undefined {
-  const active = document.activeElement
+  const active = deepActiveElement()
   if (!(active instanceof HTMLElement) || privateControl(active)) return
   const rect = active.getBoundingClientRect()
   if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) {
@@ -36,12 +61,14 @@ export function captureDraft(removeTrigger = false): Draft | undefined {
     const value = el.value
     let start = el.selectionStart ?? 0,
       end = el.selectionEnd ?? 0
+    let caret: number | undefined
     if (start === end) {
+      caret = start
       start = 0
       end = value.length
     }
     const raw = value.slice(start, end)
-    const text = removeTrigger ? raw.replace(/ {3}$/, '') : raw
+    const text = removeTrigger ? stripTripleSpace(raw, caret) : raw
     if (!text.trim()) return
     return {
       text,
@@ -57,12 +84,20 @@ export function captureDraft(removeTrigger = false): Draft | undefined {
     }
   }
   if (active.isContentEditable) {
-    const selection = getSelection()
-    const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : document.createRange()
-    if (range.collapsed || !active.contains(range.commonAncestorContainer))
-      range.selectNodeContents(active)
+    const selection = rootSelection(active)
+    const current = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined
+    const range = current ? current.cloneRange() : document.createRange()
+    let caret: number | undefined
+    const collapsed = !current || range.collapsed || !active.contains(range.commonAncestorContainer)
+    if (collapsed) range.selectNodeContents(active)
     const raw = range.toString()
-    const text = removeTrigger ? raw.replace(/ {3}$/, '') : raw
+    if (removeTrigger && collapsed && current && active.contains(current.startContainer)) {
+      const before = document.createRange()
+      before.setStart(range.startContainer, range.startOffset)
+      before.setEnd(current.startContainer, current.startOffset)
+      caret = before.toString().length
+    }
+    const text = removeTrigger ? stripTripleSpace(raw, caret) : raw
     if (!compact(text) || !selection) return
     return {
       text,
