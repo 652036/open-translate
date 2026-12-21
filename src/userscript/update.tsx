@@ -30,8 +30,8 @@ export function UpdateStatus() {
     checked: available ? '' : t('已是最新版本', 'Up to date'),
     offline: t('当前离线', 'Offline'),
     error: t(
-      '检查失败，请确认已登录 GitHub 且有仓库权限。',
-      'Check failed. Sign in to GitHub with repository access.',
+      '检查失败，请确认油猴能连接 GitHub。',
+      'Update check failed. Make sure the script manager can reach GitHub.',
     ),
   }
   return (

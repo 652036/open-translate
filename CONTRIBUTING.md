@@ -2,12 +2,30 @@
 
 建议使用 Node.js 24、npm 11 和 Git。项目不需要 .env 文件、后端或真实密钥。
 
+## 反馈与讨论
+
+欢迎用中文或英文[提交 Issue](https://github.com/652036/open-translate/issues/new/choose)。请先搜索相似问题，遵守[社区行为准则](CODE_OF_CONDUCT.md)。安全漏洞或意外泄露请按[安全报告指南](SECURITY.md)处理。
+
+- **译文问题**　提供能复现问题的短句、实际译文和建议译文。注明语言方向、翻译服务、是否开启增强翻译。专名或多义词可补一句上下文，再给一个含义不同的例子。
+- **安装、排版或功能异常**　写明开译和浏览器版本、平台、复现步骤和预期结果。油猴版请补充管理器版本。动态页面可说明何时滚动、切换标签或跳转视频。
+- **功能建议**　说清使用场景和想完成的操作。涉及额外联网或权限时，说明预期的数据流向。
+
+Issue、PR 和提交历史对外公开。用虚构内容制作最小示例。给截图打码，删除账号、请求头、密钥、带参数的链接和私人文件。请勿粘贴整页内容或导出完整设置。
+
 ## 提交改动
 
-1. 在 GitHub 上派生项目，克隆自己的副本，从 `main` 新建一个分支。也可以先提交 Issue 说明问题、浏览器版本和复现步骤。
-2. 用虚构的测试数据复现问题，补上回归测试。请勿附上真实账号、密钥、私人网页或未经脱敏的截图。
-3. 运行相关测试。若更改影响油猴脚本，先运行 `npm run build:userscript`，将生成的脚本与版本头一起提交。用 `npm run check:userscript` 确认它们与源码一致。
-4. 向上游 `main` 提交 Pull Request，说明改动、验证方式和已知限制。引入第三方代码或数据时请注明来源、版本和许可。
+1. 在 GitHub 上 Fork 本项目，克隆自己的副本，从最新的 `main` 建立分支。每个 PR 集中处理一个问题。
+2. 跟随现有的 TypeScript 和 Preact 写法，使用 UTF-8、LF 和两空格缩进。用 `npm run format:check` 检查格式。修复问题时补一条回归测试，改动翻译规则时也测试不该触发的情况。
+3. 按下表选择验证命令。修改脚本或共用逻辑后运行 `npm run build:userscript`，提交源码和有变化的 `.user.js`、`.meta.js`。不要手改生成文件。普通贡献无需自行提升版本。
+4. 向 `652036/open-translate` 的 `main` 提交 PR，说明改动目的、实测结果和未验证的环境。引入第三方代码或数据时，注明来源、版本、修改内容和许可证，保留相应声明。
+
+| 改动               | 建议验证                                                                |
+| ------------------ | ----------------------------------------------------------------------- |
+| 文档               | 在 GitHub 预览排版，检查文件路径、标题链接和隐私提示                    |
+| 共用逻辑或翻译服务 | `npm run check`、`npm test`，并验证受影响的安装方式                     |
+| 油猴或网页布局     | `npm run check:userscript`、`npm run test:userscript`，共用代码再测扩展 |
+| 浏览器扩展         | `npm run build`、`npm run test:e2e`，涉及浏览器差异时补测 Firefox       |
+| 词库或站点规则     | `npm run check:brands` 或 `npm run check:sites`，核对归属与可复现性     |
 
 ## 本机构建
 
@@ -24,7 +42,7 @@ npm run verify
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run check`                                                      | TypeScript 严格检查，包含未使用变量和参数                                                                                                 |
 | `npm run format:check`                                               | 检查 Prettier 排版，`npm run format` 可修正                                                                                               |
-| `npm test`                                                           | 分段、占位标记、术语、语言、文档、请求协议、并发、滚动限流、缓存、取消、私有仓库保护                                                      |
+| `npm test`                                                           | 分段、占位标记、术语、语言、文档、请求协议、并发、滚动限流、缓存、取消、匿名更新和发布保护                                                |
 | `npm run verify`                                                     | 类型检查、单元测试、三个构建产物、扩展与油猴脚本的浏览器测试                                                                              |
 | `npm run build:userscript`                                           | 单独生成可安装的 `userscript/open-translate.user.js`                                                                                      |
 | `npm run check:brands`                                               | 离线校验[名称数据、来源、许可证和校验值](third_party/brands/README.md)。维护版本时用 `npm run update:brands` 更新                         |
@@ -84,7 +102,7 @@ TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey
 | `src/ui`         | Preact 弹窗和工作台。语言选择、服务配置、文件预览、术语、收藏、偏好和隐私入口 |
 | `src/documents`  | 文件格式解析与序列化，PDF 坐标和绘制、OCR 及图像导出                          |
 | `public`         | 扩展 HTML、CSS、图标、本地化消息。运行时不依赖 CDN                            |
-| `scripts`        | 生成浏览器清单、esbuild 打包、截图、平台测试和可选私有仓库初始化              |
+| `scripts`        | 生成浏览器清单、esbuild 打包、截图、平台测试和源码归档                        |
 | `tests`          | 单元测试、浏览器回归、跨文件格式读回、Firefox 与可访问性检查                  |
 
 ## 修改原则
@@ -102,17 +120,13 @@ TAMPERMONKEY_PATH=/path/to/tampermonkey npm run test:tampermonkey
 4. 打开导出的文档并检查页码、列、字体和身边可用的阅读器。扫描件和图片要复核识别错误与重叠文本框。
 5. 发布前运行 `npx --yes web-ext@10.10.0 lint --source-dir dist/firefox`。当前依赖的构建代码可能触发动态执行与 HTML 赋值告警，需逐项审查。通过本地测试不表示已通过商店审核。
 
-## 从 Git 备份恢复
+## 维护与发布
 
-使用 `git clone open-translate-0.6.5.bundle open-translate` 恢复包含提交记录的主分支。只有源码 ZIP 时可以直接构建，但 ZIP 不包含 Git 元数据。
+`main` 上的 `userscript/open-translate.meta.js` 和 `userscript/open-translate.user.js` 同时是用户的更新源。合并前特别留意版本、脚本身份、服务域名与新增权限。更改安装地址或命名空间会影响旧版升级。
 
-如需在自己登录的 GitHub 账号创建私有远端，可在干净的 `main` 分支手动运行下方命令。此操作会使用本机 GitHub CLI 的权限，可能创建私人仓库并推送当前提交。它不会在构建、安装或测试时自动执行。
+1. 发布时按语义化版本规则同步更新 `package.json` 和 `package-lock.json` 的项目版本。将用户可见的变更和升级提示写入 [CHANGELOG.md](CHANGELOG.md)，核对 README 和隐私说明。
+2. 重新生成油猴脚本，运行 `npm run verify:all`。检查生成文件的差异和打包后的 `artifacts/SHA256SUMS`，确保版本文件与脚本头一致。不要提交 `dist/`、`artifacts/`、账号凭据或测试记录。
+3. 在干净的 `main` 分支上，完成打包后可运行 `npm run export:source` 生成源码 ZIP 和 Git 备份。源码 ZIP 可直接构建。Git 备份含主分支历史，分发前请检查历史内容。
+4. 发布后在未登录状态下下载[版本头](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js)和[安装文件](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js)，核对版本和校验值。用旧版的「检查脚本更新」验证升级入口。
 
-```sh
-gh auth status
-node scripts/publish-private.mjs YOUR_GITHUB_LOGIN
-```
-
-脚本仅允许当前账号下的 `open-translate`。只在仓库查询明确返回 404 时申请创建私有空仓库。推送前检查所有者、私有可见性、写入权限和远端引用。已有不同提交时会停止，不会强推。完成后检查远端提交和可见性。脚本使用明确的 HTTPS 目的地址，保留克隆时的本地 `origin` 配置。
-
-若连接返回 403，请由具有建仓权限的仓库所有者完成授权或手动创建私有空仓库。无需向任何人发送访问令牌。
+`package.json` 的 `private: true` 用来防止误发布到 npm。项目源码公开，安装和构建不需要 GitHub 令牌。历史工具 `npm run publish:private` 只供自行初始化独立的私有备份，拒绝写入公开仓库，不参与构建、贡献或正式发布。
