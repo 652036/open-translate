@@ -123,6 +123,8 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
     `
     a {color:${twitter ? 'var(--ot-link,inherit)' : 'inherit'};text-underline-offset:.15em}
     code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
+    .ot-formula {display:inline-block}
+    svg, img {vertical-align:middle;max-width:100%}
     .text{display:${display};margin-block-start:${only ? '0' : '.35em'};--accent:${s.accent}}
     .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
     .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
@@ -148,7 +150,7 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
   if (only) {
     const shadow = parent.getRootNode() instanceof ShadowRoot
     const conceal = (node: Node) => {
-      if (node instanceof HTMLElement) {
+      if (node instanceof Element) {
         if (controls) {
           if (node.matches(tweetControls)) return
           if (node.querySelector(tweetControls)) {
@@ -157,9 +159,12 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
           }
         }
         const previous = node.getAttribute('data-ot-concealed')
-        node.dataset.otConcealed = 'true'
+        node.setAttribute('data-ot-concealed', 'true')
         // The document-level stylesheet cannot cross a shadow boundary.
-        if (shadow) {
+        if (
+          shadow &&
+          (node instanceof HTMLElement || node instanceof SVGElement || node instanceof MathMLElement)
+        ) {
           const hadStyle = node.hasAttribute('style')
           const display = node.style.getPropertyValue('display')
           const priority = node.style.getPropertyPriority('display')
@@ -173,7 +178,7 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
           })
         }
         undo.push(() => {
-          if (previous === null) delete node.dataset.otConcealed
+          if (previous === null) node.removeAttribute('data-ot-concealed')
           else node.setAttribute('data-ot-concealed', previous)
         })
       } else if (node.nodeType === Node.TEXT_NODE) {

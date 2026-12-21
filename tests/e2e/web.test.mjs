@@ -687,3 +687,110 @@ test('Microsoft web translation shares its cap between article and video and res
   assert.equal((await command('status')).captions, false)
   assert.deepEqual(calls, [])
 })
+
+test('inline excluded elements stay in one segment as sanitized local placeholders across modes and restore cleanly', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({
+    rules: [{ domain: 'reading.example', action: 'manual', exclude: '.excluded-custom' }],
+  })
+  const dot =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+  const html = `<!doctype html><html lang="en"><body><main>
+    <p id="brand">The <span translate="no">OpenAI</span> API returns JSON.</p>
+    <p id="svg-p">Click the <svg width="16" height="16" viewBox="0 0 16 16" onclick="window.xss=1"><script>window.xss=2</script><foreignObject><div>XSS_TEXT</div></foreignObject><a href="javascript:alert(1)"><circle cx="8" cy="8" r="6"></circle></a></svg> icon to continue.</p>
+    <p id="katex-p">Einstein wrote <span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">E = mc^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">E=mc2</span></span> in 1905.</p>
+    <p id="katex-plain">Inline formula <span class="katex">FORMULA_XYZ</span> stays inline.</p>
+    <p id="nested-span">See <span>the <span class="notranslate">React</span> documentation</span> for details.</p>
+    <p id="nested-link">Read <a href="https://example.com/k8s">the <span translate="no">Kubernetes</span> guide</a> first.</p>
+    <p id="strike-img">Replace <del>LegacyToken</del> with <img src="${dot}" alt="badge" width="12" height="12"> now.</p>
+    <p id="omitted-p">Public text <span hidden>HIDDEN_SECRET</span><span aria-hidden="true">ARIA_SECRET</span><span class="sr-only">SR_SECRET</span><span class="excluded-custom">RULE_SECRET</span> here.</p>
+  </main></body></html>`
+  const { page, command } = await site(html)
+  const source = await page.locator('body').innerHTML()
+  await page.evaluate(() => {
+    window.xss = 0
+    window.k8sLink = document.querySelector('#nested-link a')
+    window.k8sLink.addEventListener('click', (e) => {
+      e.preventDefault()
+      window.k8sClicked = true
+    })
+  })
+
+  await command('start')
+  await eventually(async () => (await command('status')).done === 9)
+
+  // Every paragraph with direct or nested inline excluded elements produces exactly 1 dual host.
+  for (const id of [
+    '#brand',
+    '#svg-p',
+    '#katex-p',
+    '#katex-plain',
+    '#nested-span',
+    '#nested-link',
+    '#strike-img',
+  ]) {
+    assert.equal(await page.locator(id + ' ' + tr).count(), 1, `expected 1 dual host in ${id}`)
+  }
+  // Omitted exclusions remain run boundaries (2 segments around the omitted spans).
+  assert.equal(await page.locator('#omitted-p ' + tr).count(), 2)
+
+  // Outbound payload keeps the opaque ⟦0⟧ placeholder for direct translate=no and leaks no excluded text.
+  assert.ok(calls.some((c) => c.text.startsWith('The ⟦0⟧ ') && c.text.includes('returns')))
+  assert.ok(
+    !calls.some((c) =>
+      /OpenAI|React|Kubernetes|LegacyToken|FORMULA_XYZ|mc\^2|mc2|XSS_TEXT|HIDDEN_SECRET|ARIA_SECRET|SR_SECRET|RULE_SECRET/i.test(
+        c.text,
+      ),
+    ),
+    `excluded content leaked in outbound calls: ${JSON.stringify(calls)}`,
+  )
+
+  // Rendered dual translations preserve brand names, links, formulas, strikethrough, and sanitized SVG/img.
+  assert.match(await page.locator('#brand ' + tr + ' .text').textContent(), /OpenAI/)
+  assert.match(await page.locator('#nested-span ' + tr + ' .text').textContent(), /React/)
+  assert.equal(
+    await page.locator('#nested-link ' + tr + ' a').getAttribute('href'),
+    'https://example.com/k8s',
+  )
+  assert.match(await page.locator('#nested-link ' + tr + ' a').textContent(), /Kubernetes/)
+  assert.equal(await page.locator('#strike-img ' + tr + ' del').textContent(), 'LegacyToken')
+  assert.equal(await page.locator('#strike-img ' + tr + ' img').getAttribute('alt'), 'badge')
+  assert.equal(await page.locator('#katex-p ' + tr + ' math').count(), 1)
+  assert.equal(await page.locator('#katex-plain ' + tr + ' .ot-formula').textContent(), 'FORMULA_XYZ')
+  assert.equal(await page.locator('#svg-p ' + tr + ' svg circle').count(), 1)
+  assert.equal(await page.locator('#svg-p ' + tr + ' svg script').count(), 0)
+  assert.equal(await page.locator('#svg-p ' + tr + ' svg foreignObject').count(), 0)
+  assert.equal(await page.locator('#svg-p ' + tr + ' svg').getAttribute('onclick'), null)
+  assert.equal(await page.locator('#svg-p ' + tr + ' svg a').getAttribute('href'), null)
+  await page.locator('#svg-p ' + tr + ' svg').click()
+  assert.equal(await page.evaluate(() => window.xss), 0)
+
+  // Omitted exclusions do not appear in rendered output.
+  assert.doesNotMatch(
+    (await page.locator('#omitted-p ' + tr + ' .text').allTextContents()).join(' '),
+    /HIDDEN_SECRET|ARIA_SECRET|SR_SECRET|RULE_SECRET/,
+  )
+
+  // Switching to translation-only mode conceals original inline elements including direct <svg>.
+  await save({ mode: 'only' })
+  await page.locator('#svg-p > svg[data-ot-concealed="true"]').waitFor({ state: 'attached' })
+  assert.equal(await page.locator('#svg-p > svg').isVisible(), false)
+  assert.equal(
+    await page.locator('#brand > span[translate="no"]:not([data-open-translate])').isVisible(),
+    false,
+  )
+  assert.equal(await page.locator('#svg-p ' + tr + ' svg').isVisible(), true)
+  assert.match(await page.locator('#nested-link ' + tr + ' a').textContent(), /Kubernetes/)
+
+  // Switching back to dual and stopping restores exact DOM and event listeners.
+  await save({ mode: 'dual' })
+  await page.locator('#svg-p > svg').waitFor({ state: 'visible' })
+  await command('stop')
+  assert.equal(await page.locator('body').innerHTML(), source)
+  await page.locator('#nested-link > a').click()
+  assert.ok(
+    await page.evaluate(
+      () => window.k8sClicked && window.k8sLink === document.querySelector('#nested-link a'),
+    ),
+  )
+})

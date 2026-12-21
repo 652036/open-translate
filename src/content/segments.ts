@@ -15,7 +15,9 @@ import { profileBio } from './twitter-profile'
 import { players, meetings, xCaptions } from './caption-selectors'
 
 export const own = '[data-open-translate]'
-const forbidden = [
+const inlineCode = 'code,kbd,samp,var'
+const inlineMedia = '.katex,.MathJax,math,svg,img'
+const omittedForbidden = [
   own,
   'head',
   'script',
@@ -26,15 +28,7 @@ const forbidden = [
   'iframe',
   'object',
   'canvas',
-  'svg',
-  'math',
   'pre',
-  'code',
-  'kbd',
-  'samp',
-  'var',
-  's',
-  'del',
   'textarea',
   'input',
   'select',
@@ -45,8 +39,6 @@ const forbidden = [
   'form [autocomplete]',
   '[role=textbox]',
   '[contenteditable]:not([contenteditable=false])',
-  '.katex',
-  '.MathJax',
   '[hidden]',
   '[inert]',
   '[aria-hidden=true]',
@@ -62,6 +54,7 @@ const forbidden = [
 ]
   .filter(Boolean)
   .join(',')
+const preservedForbidden = [inlineCode, 's', 'del', 'svg', 'math', '.katex', '.MathJax'].join(',')
 const postText = '[data-testid=tweetText],[data-testid=UserDescription]'
 const blocksInsidePost =
   'p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article],' +
@@ -100,14 +93,18 @@ export function composedClosest(start: Element, selector: string): Element | nul
   return null
 }
 
-function excluded(rule?: Rule, keepLinks = false, bio = false) {
+function inlineLiteralSelector(keepLinks = false) {
   // X often marks an individual link as non-translatable. Keep its label
   // locally in the translation, while still respecting all other exclusions.
-  const literal = keepLinks ? ':is([translate=no],.notranslate):not(a)' : '[translate=no],.notranslate'
+  return keepLinks
+    ? ':is([translate=no],.notranslate):not(a),s,del'
+    : '[translate=no],.notranslate,s,del'
+}
+
+function omittedExcluded(rule?: Rule, bio = false) {
   const captions = rule?.captionSelector
   return [
-    forbidden,
-    literal,
+    omittedForbidden,
     twitter ? (bio ? profileExcluded : tweetExcluded) : siteExclusions,
     rule?.exclude,
     captions && validSelector(captions) && captions,
@@ -116,10 +113,17 @@ function excluded(rule?: Rule, keepLinks = false, bio = false) {
     .join(',')
 }
 
+function excluded(rule?: Rule, keepLinks = false, bio = false) {
+  const literal = keepLinks ? ':is([translate=no],.notranslate):not(a)' : '[translate=no],.notranslate'
+  return [omittedExcluded(rule, bio), preservedForbidden, literal].filter(Boolean).join(',')
+}
+
 export type Mark =
   | { type: 'open'; tag: 'a' | 'em' | 'strong'; href?: string }
   | { type: 'close' }
   | { type: 'code' | 'text' | 'emoji'; value: string }
+  | { type: 'literal'; value: string; tag?: 's' | 'del' }
+  | { type: 'inline'; value: string; node?: Element }
   | { type: 'br' | 'newline' }
 export type Segment = {
   parent: HTMLElement
@@ -154,7 +158,7 @@ export function isWebLabel(item: Segment) {
 function blockSelector(include: string) {
   return include ? structural + ',' + include : structural
 }
-function hidden(element: HTMLElement) {
+function hidden(element: Element) {
   const style = getComputedStyle(element)
   if (
     style.display === 'none' ||
@@ -165,8 +169,187 @@ function hidden(element: HTMLElement) {
     return true
   return (
     style.display !== 'contents' &&
+    typeof element.checkVisibility === 'function' &&
     !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
   )
+}
+
+function isBlockDisplay(element: Element) {
+  if (element.getAttribute('display')?.toLowerCase() === 'block') return true
+  if (typeof getComputedStyle !== 'function') return false
+  const display = getComputedStyle(element).display
+  return (
+    !!display &&
+    display !== 'none' &&
+    display !== 'contents' &&
+    display !== 'math' &&
+    !display.startsWith('inline')
+  )
+}
+
+function hasBlockDescendant(element: Element, blocks: string) {
+  const tag = element.localName.toLowerCase()
+  return tag !== 'svg' && tag !== 'math' && !!element.querySelector(blocks)
+}
+
+function isInlinePreserved(element: Element, omitted: string, blocks: string, keepLinks: boolean) {
+  if (
+    element.matches(omitted) ||
+    element.matches(blocks) ||
+    hasBlockDescendant(element, blocks) ||
+    isBlockDisplay(element)
+  )
+    return false
+  return element.matches(inlineLiteralSelector(keepLinks)) || element.matches(inlineMedia)
+}
+
+const unsafeTags = new Set([
+  'script',
+  'foreignobject',
+  'iframe',
+  'object',
+  'embed',
+  'style',
+  'link',
+  'meta',
+  'base',
+  'noscript',
+  'template',
+  'slot',
+  'animate',
+  'set',
+  'animatetransform',
+  'animatemotion',
+  'handler',
+  'listener',
+])
+const urlAttributes = new Set([
+  'href',
+  'xlink:href',
+  'src',
+  'action',
+  'formaction',
+  'poster',
+  'data',
+  'background',
+])
+const safeRasterDataUrl = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon);/i
+const unsafeStylePattern = /javascript:|vbscript:|expression\s*\(|@import|url\s*\(/i
+
+function isSafeUrl(value: string, allowDataImage = false) {
+  const normalized = value.replace(/[\u0000-\u0020]+/g, '')
+  if (!normalized) return false
+  if (normalized.startsWith('#')) return true
+  if (/^https?:/i.test(normalized)) return true
+  if (allowDataImage && safeRasterDataUrl.test(normalized)) return true
+  return false
+}
+
+export function sanitizeInlineMarkup<T extends Element>(root: T): T {
+  const clean = (element: Element) => {
+    for (const child of Array.from(element.children)) {
+      if (unsafeTags.has(child.localName.toLowerCase())) {
+        child.remove()
+      } else {
+        clean(child)
+      }
+    }
+    const isImg = element.localName.toLowerCase() === 'img'
+    for (const attr of Array.from(element.attributes)) {
+      const name = attr.name.toLowerCase()
+      if (name.startsWith('on') || name === 'srcdoc') {
+        element.removeAttribute(attr.name)
+      } else if (urlAttributes.has(name)) {
+        if (!isSafeUrl(attr.value, isImg && name === 'src')) element.removeAttribute(attr.name)
+      } else if (name === 'style' && unsafeStylePattern.test(attr.value)) {
+        element.removeAttribute(attr.name)
+      }
+    }
+  }
+  clean(root)
+  return root
+}
+
+function visibleText(node: Node, omitted: string, checkStyle: boolean): string {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
+  if (!(node instanceof Element)) return ''
+  if (node.matches(omitted) || (checkStyle && hidden(node))) return ''
+  return Array.from(node.childNodes, (child) => visibleText(child, omitted, checkStyle)).join('')
+}
+
+function cloneSvg(svg: Element) {
+  const clone = sanitizeInlineMarkup(svg.cloneNode(true) as Element)
+  if (
+    !clone.hasAttribute('width') &&
+    !clone.hasAttribute('height') &&
+    typeof svg.getBoundingClientRect === 'function'
+  ) {
+    const rect = svg.getBoundingClientRect()
+    if (rect.width > 0 && rect.height > 0) {
+      clone.setAttribute('width', String(Math.round(rect.width * 100) / 100))
+      clone.setAttribute('height', String(Math.round(rect.height * 100) / 100))
+    }
+  }
+  return clone
+}
+
+function snapshotInlineMedia(element: Element, omitted: string, checkStyle: boolean): Mark | undefined {
+  const tag = element.localName.toLowerCase()
+  if (tag === 'img') {
+    const img = element as HTMLImageElement
+    const alt = img.getAttribute('alt') ?? ''
+    const src = img.currentSrc || img.getAttribute('src') || ''
+    if (src && isSafeUrl(src, true)) {
+      const clone = document.createElement('img')
+      clone.src = src
+      clone.alt = alt
+      const title = img.getAttribute('title')
+      if (title) clone.title = title
+      const width = img.getAttribute('width')
+      const height = img.getAttribute('height')
+      if (width && /^\d+(?:\.\d+)?$/.test(width)) clone.setAttribute('width', width)
+      if (height && /^\d+(?:\.\d+)?$/.test(height)) clone.setAttribute('height', height)
+      if (!width && !height && typeof img.getBoundingClientRect === 'function') {
+        const rect = img.getBoundingClientRect()
+        if (rect.width > 0 && rect.height > 0) {
+          clone.style.width = `${Math.round(rect.width * 100) / 100}px`
+          clone.style.height = `${Math.round(rect.height * 100) / 100}px`
+        }
+      }
+      return { type: 'inline', value: alt, node: clone }
+    }
+    return alt ? { type: 'inline', value: alt } : undefined
+  }
+  if (tag === 'svg') {
+    const value =
+      element.getAttribute('aria-label') || element.querySelector('title')?.textContent?.trim() || ''
+    return { type: 'inline', value, node: cloneSvg(element) }
+  }
+  if (tag === 'math') {
+    const value =
+      element.getAttribute('aria-label') ||
+      element.querySelector('annotation')?.textContent?.trim() ||
+      compact(visibleText(element, omitted, checkStyle))
+    return { type: 'inline', value, node: sanitizeInlineMarkup(element.cloneNode(true) as Element) }
+  }
+  // .katex / .MathJax: prefer native MathML or inline SVG without page CSS,
+  // falling back to accessible plain text when only CSS-laid-out HTML exists.
+  const math = element.querySelector('math')
+  if (math) {
+    const value =
+      element.getAttribute('aria-label') ||
+      math.querySelector('annotation')?.textContent?.trim() ||
+      compact(visibleText(math, omitted, checkStyle))
+    return { type: 'inline', value, node: sanitizeInlineMarkup(math.cloneNode(true) as Element) }
+  }
+  const svg = element.querySelector('svg')
+  if (svg) {
+    const value =
+      element.getAttribute('aria-label') || compact(visibleText(element, omitted, checkStyle))
+    return { type: 'inline', value, node: cloneSvg(svg) }
+  }
+  const value = element.getAttribute('aria-label') || compact(visibleText(element, omitted, checkStyle))
+  return value ? { type: 'inline', value } : undefined
 }
 
 // A short post can contain several presentation-only divs around a single
@@ -176,9 +359,18 @@ function postParagraph(element: Element) {
   return post && !post.querySelector(blocksInsidePost) ? post : undefined
 }
 
-function serialize(nodes: Node[], skip: string, enhance: boolean, post: boolean, checkStyle = false) {
+function serialize(
+  nodes: Node[],
+  omitted: string,
+  blocks: string,
+  keepLinks: boolean,
+  enhance: boolean,
+  post: boolean,
+  checkStyle = false,
+) {
   const marks: Mark[] = []
   const textNodes: Text[] = []
+  const literalSelector = inlineLiteralSelector(keepLinks)
   function token(mark: Mark) {
     return `⟦${marks.push(mark) - 1}⟧`
   }
@@ -194,10 +386,9 @@ function serialize(nodes: Node[], skip: string, enhance: boolean, post: boolean,
         ? value.replace(/\n[ \t]*\n/g, () => token({ type: 'br' }) + token({ type: 'br' }))
         : value
     }
-    if (!(node instanceof HTMLElement) || node.matches(own) || (checkStyle && hidden(node))) return ''
-    if (node.matches('code,kbd,samp,var')) return token({ type: 'code', value: node.textContent ?? '' })
-    if (node.matches(skip)) return ''
-    if (node.tagName === 'BR') return token({ type: 'br' })
+    if (!(node instanceof Element) || node.matches(own) || (checkStyle && hidden(node))) return ''
+    if (node.matches(omitted)) return ''
+    if (node.matches(inlineCode)) return token({ type: 'code', value: node.textContent ?? '' })
     if (
       post &&
       node instanceof HTMLImageElement &&
@@ -207,6 +398,21 @@ function serialize(nodes: Node[], skip: string, enhance: boolean, post: boolean,
     ) {
       return token({ type: 'emoji', value: node.alt })
     }
+    if (node.matches(literalSelector)) {
+      if (node.matches(blocks) || node.querySelector(blocks) || isBlockDisplay(node)) return ''
+      const value = visibleText(node, omitted, checkStyle)
+      if (!value) return ''
+      const lower = node.localName.toLowerCase()
+      const tag = lower === 's' || lower === 'del' ? lower : undefined
+      return token({ type: 'literal', value, tag })
+    }
+    if (node.matches(inlineMedia)) {
+      if (node.matches(blocks) || hasBlockDescendant(node, blocks) || isBlockDisplay(node)) return ''
+      const mark = snapshotInlineMedia(node, omitted, checkStyle)
+      return mark ? token(mark) : ''
+    }
+    if (!(node instanceof HTMLElement)) return ''
+    if (node.tagName === 'BR') return token({ type: 'br' })
     if (node instanceof HTMLAnchorElement && (twitter || /^https?:$/.test(node.protocol))) {
       const safe = /^https?:$/.test(node.protocol)
       const open = safe ? token({ type: 'open', tag: 'a', href: node.href }) : ''
@@ -290,6 +496,21 @@ export function richText(host: HTMLElement, translated: string, marks: Mark[]) {
       const code = document.createElement('code')
       code.textContent = mark.value
       container.append(code)
+    } else if (mark?.type === 'literal') {
+      const el = document.createElement(mark.tag ?? 'span')
+      el.translate = false
+      el.textContent = mark.value
+      container.append(el)
+    } else if (mark?.type === 'inline') {
+      if (mark.node) {
+        container.append(mark.node.cloneNode(true))
+      } else if (mark.value) {
+        const span = document.createElement('span')
+        span.translate = false
+        span.className = 'ot-formula'
+        span.textContent = mark.value
+        container.append(span)
+      }
     } else if (mark?.type === 'br' || mark?.type === 'newline')
       container.append(document.createElement('br'))
     else if (mark?.type === 'text' || mark?.type === 'emoji') container.append(mark.value)
@@ -332,7 +553,7 @@ export function segments(
     parent.isContentEditable
   )
     return []
-  const skip = excluded(rule, twitter)
+  const omitted = omittedExcluded(rule, bio)
   if (!manual && include && !composedClosest(parent, include)) return []
   const blocks = blockSelector(include)
   const post = twitter ? parent : s.enhance ? postParagraph(parent) : undefined
@@ -352,7 +573,7 @@ export function segments(
     const nodes = run
     run = []
     if (!nodes.length) return
-    const { text, marks } = serialize(nodes, skip, s.enhance, !!post)
+    const { text, marks } = serialize(nodes, omitted, blocks, twitter, s.enhance, !!post)
     if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
     if (!manual && skipTarget(text, s, hint)) return
     if (/^(https?:\/\/|www\.)\S+$/i.test(text)) return
@@ -366,14 +587,17 @@ export function segments(
         continue
       }
       if (post) {
-        if (!child.matches(skip) || child.matches('code,kbd,samp,var')) run.push(child)
+        if (!child.matches(omitted) || child.matches(inlineCode)) run.push(child)
         continue
       }
       if (
-        child.matches('img,picture,canvas,svg,math,iframe') ||
+        child.matches('picture,canvas,iframe') ||
         child.matches(blocks) ||
-        child.querySelector(blocks) ||
-        (!child.matches('code,kbd,samp,var') && child.matches(skip))
+        hasBlockDescendant(child, blocks) ||
+        child.matches(omitted) ||
+        (!child.matches(inlineCode) &&
+          (child.matches(inlineMedia) || child.matches(inlineLiteralSelector(twitter))) &&
+          !isInlinePreserved(child, omitted, blocks, twitter))
       ) {
         flush()
         continue
@@ -447,7 +671,9 @@ export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | 
     return
   const { text, marks, textNodes } = serialize(
     nodes,
-    excluded(rule, twitter),
+    omittedExcluded(rule, segment.bio),
+    blockSelector(rule?.include ?? ''),
+    twitter,
     s.enhance,
     twitter || (s.enhance && postParagraph(parent) === parent),
     true,

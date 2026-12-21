@@ -11923,7 +11923,7 @@
   }, xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
 
   // src/content/segments.ts
-  var own = "[data-open-translate]", forbidden = [
+  var own = "[data-open-translate]", inlineCode = "code,kbd,samp,var", inlineMedia = ".katex,.MathJax,math,svg,img", omittedForbidden = [
     own,
     "head",
     "script",
@@ -11934,15 +11934,7 @@
     "iframe",
     "object",
     "canvas",
-    "svg",
-    "math",
     "pre",
-    "code",
-    "kbd",
-    "samp",
-    "var",
-    "s",
-    "del",
     "textarea",
     "input",
     "select",
@@ -11953,8 +11945,6 @@
     "form [autocomplete]",
     "[role=textbox]",
     "[contenteditable]:not([contenteditable=false])",
-    ".katex",
-    ".MathJax",
     "[hidden]",
     "[inert]",
     "[aria-hidden=true]",
@@ -11967,7 +11957,7 @@
     "[data-ot-captions]",
     ...players,
     twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname]
-  ].filter(Boolean).join(","), postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
+  ].filter(Boolean).join(","), preservedForbidden = [inlineCode, "s", "del", "svg", "math", ".katex", ".MathJax"].join(","), postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
   function validSelector(input) {
     try {
       return document.createDocumentFragment().querySelector(input), !0;
@@ -11995,15 +11985,21 @@
     }
     return null;
   }
-  function excluded(rule, keepLinks = !1, bio = !1) {
-    let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector;
+  function inlineLiteralSelector(keepLinks = !1) {
+    return keepLinks ? ":is([translate=no],.notranslate):not(a),s,del" : "[translate=no],.notranslate,s,del";
+  }
+  function omittedExcluded(rule, bio = !1) {
+    let captions = rule?.captionSelector;
     return [
-      forbidden,
-      literal,
+      omittedForbidden,
       twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions,
       rule?.exclude,
       captions && validSelector(captions) && captions
     ].filter(Boolean).join(",");
+  }
+  function excluded(rule, keepLinks = !1, bio = !1) {
+    let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate";
+    return [omittedExcluded(rule, bio), preservedForbidden, literal].filter(Boolean).join(",");
   }
   function originalText(item) {
     return item.text.replace(/(⟦\d+⟧)\n/g, "$1").replace(marker, (_3, id) => {
@@ -12025,14 +12021,114 @@
   }
   function hidden(element2) {
     let style = getComputedStyle(element2);
-    return style.display === "none" || style.visibility !== "visible" || style.opacity === "0" || style.contentVisibility === "hidden" ? !0 : style.display !== "contents" && !element2.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 });
+    return style.display === "none" || style.visibility !== "visible" || style.opacity === "0" || style.contentVisibility === "hidden" ? !0 : style.display !== "contents" && typeof element2.checkVisibility == "function" && !element2.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 });
+  }
+  function isBlockDisplay(element2) {
+    if (element2.getAttribute("display")?.toLowerCase() === "block") return !0;
+    if (typeof getComputedStyle != "function") return !1;
+    let display = getComputedStyle(element2).display;
+    return !!display && display !== "none" && display !== "contents" && display !== "math" && !display.startsWith("inline");
+  }
+  function hasBlockDescendant(element2, blocks) {
+    let tag = element2.localName.toLowerCase();
+    return tag !== "svg" && tag !== "math" && !!element2.querySelector(blocks);
+  }
+  function isInlinePreserved(element2, omitted, blocks, keepLinks) {
+    return element2.matches(omitted) || element2.matches(blocks) || hasBlockDescendant(element2, blocks) || isBlockDisplay(element2) ? !1 : element2.matches(inlineLiteralSelector(keepLinks)) || element2.matches(inlineMedia);
+  }
+  var unsafeTags = /* @__PURE__ */ new Set([
+    "script",
+    "foreignobject",
+    "iframe",
+    "object",
+    "embed",
+    "style",
+    "link",
+    "meta",
+    "base",
+    "noscript",
+    "template",
+    "slot",
+    "animate",
+    "set",
+    "animatetransform",
+    "animatemotion",
+    "handler",
+    "listener"
+  ]), urlAttributes = /* @__PURE__ */ new Set([
+    "href",
+    "xlink:href",
+    "src",
+    "action",
+    "formaction",
+    "poster",
+    "data",
+    "background"
+  ]), safeRasterDataUrl = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon);/i, unsafeStylePattern = /javascript:|vbscript:|expression\s*\(|@import|url\s*\(/i;
+  function isSafeUrl(value, allowDataImage = !1) {
+    let normalized = value.replace(/[\u0000-\u0020]+/g, "");
+    return normalized ? !!(normalized.startsWith("#") || /^https?:/i.test(normalized) || allowDataImage && safeRasterDataUrl.test(normalized)) : !1;
+  }
+  function sanitizeInlineMarkup(root) {
+    let clean3 = (element2) => {
+      for (let child of Array.from(element2.children))
+        unsafeTags.has(child.localName.toLowerCase()) ? child.remove() : clean3(child);
+      let isImg = element2.localName.toLowerCase() === "img";
+      for (let attr of Array.from(element2.attributes)) {
+        let name = attr.name.toLowerCase();
+        name.startsWith("on") || name === "srcdoc" ? element2.removeAttribute(attr.name) : urlAttributes.has(name) ? isSafeUrl(attr.value, isImg && name === "src") || element2.removeAttribute(attr.name) : name === "style" && unsafeStylePattern.test(attr.value) && element2.removeAttribute(attr.name);
+      }
+    };
+    return clean3(root), root;
+  }
+  function visibleText(node, omitted, checkStyle) {
+    return node.nodeType === Node.TEXT_NODE ? node.textContent ?? "" : !(node instanceof Element) || node.matches(omitted) || checkStyle && hidden(node) ? "" : Array.from(node.childNodes, (child) => visibleText(child, omitted, checkStyle)).join("");
+  }
+  function cloneSvg(svg) {
+    let clone = sanitizeInlineMarkup(svg.cloneNode(!0));
+    if (!clone.hasAttribute("width") && !clone.hasAttribute("height") && typeof svg.getBoundingClientRect == "function") {
+      let rect = svg.getBoundingClientRect();
+      rect.width > 0 && rect.height > 0 && (clone.setAttribute("width", String(Math.round(rect.width * 100) / 100)), clone.setAttribute("height", String(Math.round(rect.height * 100) / 100)));
+    }
+    return clone;
+  }
+  function snapshotInlineMedia(element2, omitted, checkStyle) {
+    let tag = element2.localName.toLowerCase();
+    if (tag === "img") {
+      let img = element2, alt = img.getAttribute("alt") ?? "", src = img.currentSrc || img.getAttribute("src") || "";
+      if (src && isSafeUrl(src, !0)) {
+        let clone = document.createElement("img");
+        clone.src = src, clone.alt = alt;
+        let title = img.getAttribute("title");
+        title && (clone.title = title);
+        let width = img.getAttribute("width"), height = img.getAttribute("height");
+        if (width && /^\d+(?:\.\d+)?$/.test(width) && clone.setAttribute("width", width), height && /^\d+(?:\.\d+)?$/.test(height) && clone.setAttribute("height", height), !width && !height && typeof img.getBoundingClientRect == "function") {
+          let rect = img.getBoundingClientRect();
+          rect.width > 0 && rect.height > 0 && (clone.style.width = `${Math.round(rect.width * 100) / 100}px`, clone.style.height = `${Math.round(rect.height * 100) / 100}px`);
+        }
+        return { type: "inline", value: alt, node: clone };
+      }
+      return alt ? { type: "inline", value: alt } : void 0;
+    }
+    if (tag === "svg")
+      return { type: "inline", value: element2.getAttribute("aria-label") || element2.querySelector("title")?.textContent?.trim() || "", node: cloneSvg(element2) };
+    if (tag === "math")
+      return { type: "inline", value: element2.getAttribute("aria-label") || element2.querySelector("annotation")?.textContent?.trim() || compact(visibleText(element2, omitted, checkStyle)), node: sanitizeInlineMarkup(element2.cloneNode(!0)) };
+    let math = element2.querySelector("math");
+    if (math)
+      return { type: "inline", value: element2.getAttribute("aria-label") || math.querySelector("annotation")?.textContent?.trim() || compact(visibleText(math, omitted, checkStyle)), node: sanitizeInlineMarkup(math.cloneNode(!0)) };
+    let svg = element2.querySelector("svg");
+    if (svg)
+      return { type: "inline", value: element2.getAttribute("aria-label") || compact(visibleText(element2, omitted, checkStyle)), node: cloneSvg(svg) };
+    let value = element2.getAttribute("aria-label") || compact(visibleText(element2, omitted, checkStyle));
+    return value ? { type: "inline", value } : void 0;
   }
   function postParagraph(element2) {
     let post = element2.closest(postText2);
     return post && !post.querySelector(blocksInsidePost) ? post : void 0;
   }
-  function serialize(nodes, skip2, enhance, post, checkStyle = !1) {
-    let marks = [], textNodes2 = [];
+  function serialize(nodes, omitted, blocks, keepLinks, enhance, post, checkStyle = !1) {
+    let marks = [], textNodes2 = [], literalSelector = inlineLiteralSelector(keepLinks);
     function token(mark) {
       return `⟦${marks.push(mark) - 1}⟧`;
     }
@@ -12042,12 +12138,24 @@
         let value = (node.textContent ?? "").replace(marker, keep);
         return twitter ? (checkStyle && value.trim() && textNodes2.push(node), value) : post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
       }
-      if (!(node instanceof HTMLElement) || node.matches(own) || checkStyle && hidden(node)) return "";
-      if (node.matches("code,kbd,samp,var")) return token({ type: "code", value: node.textContent ?? "" });
-      if (node.matches(skip2)) return "";
-      if (node.tagName === "BR") return token({ type: "br" });
+      if (!(node instanceof Element) || node.matches(own) || checkStyle && hidden(node) || node.matches(omitted)) return "";
+      if (node.matches(inlineCode)) return token({ type: "code", value: node.textContent ?? "" });
       if (post && node instanceof HTMLImageElement && node.alt.length <= 24 && /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(node.alt) && !new RegExp("\\p{L}", "u").test(node.alt))
         return token({ type: "emoji", value: node.alt });
+      if (node.matches(literalSelector)) {
+        if (node.matches(blocks) || node.querySelector(blocks) || isBlockDisplay(node)) return "";
+        let value = visibleText(node, omitted, checkStyle);
+        if (!value) return "";
+        let lower = node.localName.toLowerCase();
+        return token({ type: "literal", value, tag: lower === "s" || lower === "del" ? lower : void 0 });
+      }
+      if (node.matches(inlineMedia)) {
+        if (node.matches(blocks) || hasBlockDescendant(node, blocks) || isBlockDisplay(node)) return "";
+        let mark = snapshotInlineMedia(node, omitted, checkStyle);
+        return mark ? token(mark) : "";
+      }
+      if (!(node instanceof HTMLElement)) return "";
+      if (node.tagName === "BR") return token({ type: "br" });
       if (node instanceof HTMLAnchorElement && (twitter || /^https?:$/.test(node.protocol))) {
         let safe = /^https?:$/.test(node.protocol), open = safe ? token({ type: "open", tag: "a", href: node.href }) : "", start = marks.length, editable = textNodes2.length, label2 = inner(node);
         if (twitter) {
@@ -12098,6 +12206,16 @@
       else if (mark?.type === "code") {
         let code = document.createElement("code");
         code.textContent = mark.value, container.append(code);
+      } else if (mark?.type === "literal") {
+        let el = document.createElement(mark.tag ?? "span");
+        el.translate = !1, el.textContent = mark.value, container.append(el);
+      } else if (mark?.type === "inline") {
+        if (mark.node)
+          container.append(mark.node.cloneNode(!0));
+        else if (mark.value) {
+          let span = document.createElement("span");
+          span.translate = !1, span.className = "ot-formula", span.textContent = mark.value, container.append(span);
+        }
       } else mark?.type === "br" || mark?.type === "newline" ? container.append(document.createElement("br")) : (mark?.type === "text" || mark?.type === "emoji") && container.append(mark.value);
       cursor = match.index + match[0].length;
     }
@@ -12124,7 +12242,7 @@
     if (twitter && !bio && !readableTweet(parent)) return [];
     if (composedClosest(parent, excluded(rule, !1, bio)) || !parent.isConnected || parent.isContentEditable)
       return [];
-    let skip2 = excluded(rule, twitter);
+    let omitted = omittedExcluded(rule, bio);
     if (!manual && include && !composedClosest(parent, include)) return [];
     let blocks = blockSelector(include), post = twitter ? parent : s3.enhance ? postParagraph(parent) : void 0;
     if (post && post !== parent) return [];
@@ -12133,7 +12251,7 @@
     let hint = composedClosest(parent, "[lang]")?.getAttribute("lang") || "", result = [], run = [], flush = () => {
       let nodes = run;
       if (run = [], !nodes.length) return;
-      let { text, marks } = serialize(nodes, skip2, s3.enhance, !!post);
+      let { text, marks } = serialize(nodes, omitted, blocks, twitter, s3.enhance, !!post);
       !hasWords(text) || text.length > 3e4 || marks.length > 500 || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint, bio });
     };
     for (let child of parent.childNodes) {
@@ -12144,10 +12262,10 @@
           continue;
         }
         if (post) {
-          (!child.matches(skip2) || child.matches("code,kbd,samp,var")) && run.push(child);
+          (!child.matches(omitted) || child.matches(inlineCode)) && run.push(child);
           continue;
         }
-        if (child.matches("img,picture,canvas,svg,math,iframe") || child.matches(blocks) || child.querySelector(blocks) || !child.matches("code,kbd,samp,var") && child.matches(skip2)) {
+        if (child.matches("picture,canvas,iframe") || child.matches(blocks) || hasBlockDescendant(child, blocks) || child.matches(omitted) || !child.matches(inlineCode) && (child.matches(inlineMedia) || child.matches(inlineLiteralSelector(twitter))) && !isInlinePreserved(child, omitted, blocks, twitter)) {
           flush();
           continue;
         }
@@ -12191,7 +12309,9 @@
       return;
     let { text, marks, textNodes: textNodes2 } = serialize(
       nodes,
-      excluded(rule, twitter),
+      omittedExcluded(rule, segment.bio),
+      blockSelector(rule?.include ?? ""),
+      twitter,
       s3.enhance,
       twitter || s3.enhance && postParagraph(parent) === parent,
       !0
@@ -12286,6 +12406,8 @@
       `
     a {color:${twitter ? "var(--ot-link,inherit)" : "inherit"};text-underline-offset:.15em}
     code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
+    .ot-formula {display:inline-block}
+    svg, img {vertical-align:middle;max-width:100%}
     .text{display:${display};margin-block-start:${only ? "0" : ".35em"};--accent:${s3.accent}}
     .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
     .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
@@ -12303,7 +12425,7 @@
     let undo = [];
     if (only) {
       let shadow = parent.getRootNode() instanceof ShadowRoot, conceal = (node) => {
-        if (node instanceof HTMLElement) {
+        if (node instanceof Element) {
           if (controls) {
             if (node.matches(tweetControls)) return;
             if (node.querySelector(tweetControls)) {
@@ -12312,14 +12434,14 @@
             }
           }
           let previous = node.getAttribute("data-ot-concealed");
-          if (node.dataset.otConcealed = "true", shadow) {
+          if (node.setAttribute("data-ot-concealed", "true"), shadow && (node instanceof HTMLElement || node instanceof SVGElement || node instanceof MathMLElement)) {
             let hadStyle = node.hasAttribute("style"), display2 = node.style.getPropertyValue("display"), priority = node.style.getPropertyPriority("display");
             node.style.setProperty("display", "none", "important"), undo.push(() => {
               node.style.display === "none" && (display2 ? node.style.setProperty("display", display2, priority) : node.style.removeProperty("display"), !hadStyle && !node.getAttribute("style") && node.removeAttribute("style"));
             });
           }
           undo.push(() => {
-            previous === null ? delete node.dataset.otConcealed : node.setAttribute("data-ot-concealed", previous);
+            previous === null ? node.removeAttribute("data-ot-concealed") : node.setAttribute("data-ot-concealed", previous);
           });
         } else if (node.nodeType === Node.TEXT_NODE) {
           let wrapper = document.createElement("span");
