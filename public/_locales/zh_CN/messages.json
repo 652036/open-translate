@@ -1,0 +1,29 @@
+{
+  "title": {
+    "message": "Open Translate · 开译"
+  },
+  "description": {
+    "message": "网页双语阅读、划词与输入翻译、视频字幕、图片识别和文档翻译。支持自定义翻译服务和本地模型。"
+  },
+  "translatePage": {
+    "message": "翻译网页 / 显示原文"
+  },
+  "translateSelection": {
+    "message": "翻译选中文字"
+  },
+  "translateInput": {
+    "message": "翻译输入框内容"
+  },
+  "translateImage": {
+    "message": "翻译图片"
+  },
+  "translateScreenshot": {
+    "message": "截图翻译"
+  },
+  "translateFull": {
+    "message": "翻译整个页面"
+  },
+  "toggleCaptions": {
+    "message": "开关双语字幕"
+  }
+}

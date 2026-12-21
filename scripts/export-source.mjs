@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { unzipSync } from 'fflate'
+
+// Export a single tracked tree. Project history and local configuration stay out of the archive.
+const git = (...args) =>
+  execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+const { name, version } = JSON.parse(await readFile('package.json', 'utf8'))
+const prefix = name + '-' + version
+assert.equal(name, 'open-translate')
+assert.match(version, /^\d+\.\d+\.\d+$/)
+assert.equal(git('branch', '--show-current'), 'main', 'Check out main')
+assert.equal(git('status', '--porcelain'), '', 'Commit all intended source changes first')
+const sha = git('rev-parse', 'HEAD')
+const dir = 'artifacts/'
+await mkdir(dir, { recursive: true })
+const source = prefix + '-source.zip'
+git('archive', '--format=zip', '--prefix=' + name + '/', '--output=' + dir + source, sha)
+const contents = unzipSync(await readFile(dir + source))
+const tracked = git('ls-tree', '-r', '-z', '--name-only', sha).split('\0').filter(Boolean)
+const files = Object.keys(contents).filter((n) => !n.endsWith('/'))
+assert.deepEqual(files.sort(), tracked.map((n) => name + '/' + n).sort())
+for (const f of tracked) assert.deepEqual(Buffer.from(contents[name + '/' + f]), await readFile(f), f)
+assert.deepEqual(
+  await readFile(dir + prefix + '.user.js'),
+  await readFile('userscript/open-translate.user.js'),
+)
+const list = [
+  prefix + '-chromium.zip',
+  prefix + '-firefox.zip',
+  prefix + '.user.js',
+  prefix + '-userscript.zip',
+  source,
+]
+const sums = []
+for (const file of list) {
+  const bytes = await readFile(dir + file)
+  sums.push(createHash('sha256').update(bytes).digest('hex') + '  ' + file)
+  console.log(file, bytes.length + ' bytes')
+}
+await writeFile(dir + 'SHA256SUMS', sums.join('\n') + '\n')
+console.log('Verified ' + files.length + ' source files from ' + sha)

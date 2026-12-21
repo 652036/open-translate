@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Profile</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #000;
+      color: #eee;
+      font:
+        15px/1.4 system-ui,
+        sans-serif;
+    }
+    main {
+      margin: auto;
+      max-width: 600px;
+    }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+    header,
+    .social,
+    .actions,
+    .meta,
+    [role='tablist'] {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header {
+      padding: 9px 16px;
+      line-height: 1.25;
+    }
+    .banner {
+      height: 98px;
+      background: linear-gradient(110deg, #17314b, #488a9b);
+    }
+    .avatar {
+      border: 3px solid #000;
+      color: #cfe4ee;
+      background: #203f5e;
+      font-size: 23px;
+      border-radius: 50%;
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      margin-top: -37px;
+    }
+    .info {
+      padding: 0 16px 12px;
+    }
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h2 {
+      font-size: 21px;
+      margin-top: 8px;
+    }
+    h3 {
+      font-size: 18px;
+    }
+    .meta,
+    .social,
+    .muted {
+      color: #9aa4ae;
+      font-size: 14px;
+    }
+    [data-testid='UserDescription'] {
+      margin: 14px 0;
+    }
+    .social {
+      margin: 10px 0;
+    }
+    .social strong {
+      color: #fff;
+    }
+    .actions {
+      margin: 14px 0;
+    }
+    button {
+      border-radius: 22px;
+      background: #eee;
+      color: #111;
+      flex: 1;
+      border: 0;
+      font:
+        600 15px system-ui,
+        sans-serif;
+      padding: 9px 15px;
+    }
+    button:first-child {
+      background: #000;
+      color: #fff;
+      border: 1px solid #494d50;
+    }
+    .promo {
+      padding: 14px;
+      border-radius: 16px;
+      background: #052820;
+    }
+    .promo button {
+      background: #1a98df;
+      color: #fff;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    [role='tablist'] {
+      justify-content: space-around;
+      border-bottom: 1px solid #333;
+      gap: 3px;
+      padding: 0 12px;
+      color: #bbb;
+    }
+    [role='tab'] {
+      padding: 11px 0;
+      font-size: 14px;
+    }
+    [role='tab']:first-child {
+      border-bottom: 3px solid #1a98df;
+      color: #fff;
+    }
+    article {
+      padding: 14px 16px;
+      border-bottom: 1px solid #333;
+    }
+    [data-testid='tweetText'] {
+      margin-top: 6px;
+      font-size: 16px;
+      white-space: pre-wrap;
+    }
+  </style>
+  <body>
+    <main data-testid="primaryColumn">
+      <header>
+        <span aria-hidden="true">←</span>
+        <div>
+          <h3>Field Notes</h3>
+          <div class="muted" id="posts">82 posts</div>
+        </div>
+      </header>
+      <div class="banner"></div>
+      <div class="info">
+        <div class="avatar" aria-hidden="true">FN</div>
+        <div data-testid="UserName">
+          <h2>Field Notes</h2>
+          <div class="muted">@field_notes</div>
+        </div>
+        <div data-testid="UserDescription" lang="zh">Web3，LLM Agent，一起探索 AI 的落地与应用</div>
+        <div class="meta" data-testid="UserProfileHeader_Items">
+          <span data-testid="UserLocation">UK</span
+          ><span data-testid="UserJoinDate">Joined August 2024</span>
+        </div>
+        <div class="social">
+          <a href="/field_notes/following"><strong>65</strong> <span>Following</span></a>
+          <a href="/field_notes/verified_followers"><strong>47</strong> <span>Followers</span></a>
+        </div>
+        <p class="muted" id="connection">Not followed by anyone you’re following</p>
+        <div class="actions">
+          <button id="dm"><span>Message</span></button><button id="follow"><span>Follow</span></button>
+        </div>
+        <div class="promo">
+          <strong><span>@reader</span><span>, you aren’t verified yet</span></strong>
+          <div class="muted">
+            Get verified like <b>@field_notes</b> to stand out and get boosted reach.
+          </div>
+          <button>Get verified</button>
+        </div>
+      </div>
+      <nav role="tablist">
+        <a role="tab" href="/field_notes">Posts</a
+        ><a role="tab" href="/field_notes/with_replies">Replies</a
+        ><a role="tab" href="/field_notes/highlights">Highlights</a
+        ><a role="tab" href="/field_notes/media">Media</a>
+      </nav>
+      <article>
+        <strong data-testid="User-Name">Field Notes <span class="muted">@field_notes</span></strong>
+        <div data-testid="tweetText" lang="en"><span>Perplexity IPO before OpenAI. lol</span></div>
+      </article>
+      <article>
+        <strong data-testid="User-Name">Avery Park <span class="muted">@avery_demo</span></strong>
+        <div data-testid="tweetText" lang="en">- Boycott Anthropic.</div>
+      </article>
+    </main>
+  </body>
+</html>

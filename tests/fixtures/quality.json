@@ -1,0 +1,66 @@
+[
+  {
+    "source": "Thanks to @NorthwindStudio for sharing this demo. #OpenSource",
+    "keep": ["@NorthwindStudio", "#OpenSource"]
+  },
+  {
+    "source": "Gemini 3.1 Nova + @DesignWorks official 3D asset (from their website) + iPad Pro running in mobile Safari + hand tracking",
+    "keep": ["Gemini 3.1 Nova", "@DesignWorks", "iPad Pro", "Safari"]
+  },
+  {
+    "source": "A demo by ⟦0⟧@PixelLab⟦1⟧, powered by GPT-4.1 mini. #WebDev",
+    "keep": ["⟦0⟧@PixelLab⟦1⟧", "GPT-4.1 mini", "#WebDev"]
+  },
+  {
+    "source": "Tested on iPhone 16 Pro Max and Pixel 9 Pro. @MobileTeam",
+    "keep": ["iPhone 16 Pro Max", "Pixel 9 Pro", "@MobileTeam"]
+  },
+  {
+    "source": "Built with Claude 3.5 Sonnet + Three.js + WebGPU. #CreativeCoding",
+    "keep": ["Claude 3.5 Sonnet", "Three.js", "WebGPU", "#CreativeCoding"]
+  },
+  {
+    "source": "See ⟦0⟧@CraftAndCode⟦1⟧ for the full story about #MachineLearning.",
+    "keep": ["⟦0⟧@CraftAndCode⟦1⟧", "#MachineLearning"]
+  },
+  {
+    "source": "I tried GPT 4.2 Orion yesterday. It supports real-time voice input.",
+    "keep": ["GPT 4.2 Orion"]
+  },
+  {
+    "source": "Thanks @TedTalks and @OpenDesign for the feedback!",
+    "keep": ["@TedTalks", "@OpenDesign"]
+  },
+  {
+    "source": "Watch the new demo on mobile safari. #AppleVisionPro",
+    "keep": ["Safari", "#AppleVisionPro"]
+  },
+  {
+    "source": "My first post on #DeepLearning and #DataScience.",
+    "keep": ["#DeepLearning", "#DataScience"]
+  },
+  {
+    "source": "Get v2.1.3-beta.2 from ⟦0⟧the release page⟦1⟧.",
+    "keep": ["v2.1.3-beta.2", "⟦0⟧", "⟦1⟧"]
+  },
+  {
+    "source": "I use VS Code with GitHub Copilot and Node.js 22.",
+    "keep": ["VS Code", "GitHub Copilot", "Node.js 22"]
+  },
+  {
+    "source": "⟦0⟧@NaturePhoto⟦1⟧ shared a photo from our safari in Kenya.",
+    "keep": ["⟦0⟧@NaturePhoto⟦1⟧"]
+  },
+  {
+    "source": "The UI is now much faster on Android 15. #MobileDev",
+    "keep": ["Android 15", "#MobileDev"]
+  },
+  {
+    "source": "A quick look at our latest project with @DeskLab. #IndustrialDesign",
+    "keep": ["@DeskLab", "#IndustrialDesign"]
+  },
+  {
+    "source": "Meet @SilverFox, the artist behind ⟦0⟧this project⟦1⟧. #DigitalArt",
+    "keep": ["@SilverFox", "⟦0⟧", "⟦1⟧", "#DigitalArt"]
+  }
+]

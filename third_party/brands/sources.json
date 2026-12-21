@@ -1,0 +1,44 @@
+{
+  "sources": {
+    "simple-icons": {
+      "version": "16.41.0",
+      "integrity": "sha512-29nOUWjDlGmcPn2IOPbYRsvDDPnQgtI3WHv2Fm/BD4eVe8rtdf+h07v4rAEco0B/jx9H3vsFjPbKZzrbzs/xbQ==",
+      "license": "CC0-1.0"
+    },
+    "@lobehub/icons": {
+      "version": "6.21.0",
+      "integrity": "sha512-ANEV7R18wYm9rdgFsBItzF/hJeUVbNhjTeZ+xRTqkNTVm8utkSDU77YtByi/TeGmeDo3zi4VUHCtQsBJ7WfbJw==",
+      "license": "MIT"
+    },
+    "compromise": {
+      "version": "14.21.0",
+      "integrity": "sha512-b33R1jm4wbJ2I/PmhrMmQkmYs9T5pcQ/KwbwPHt63Q4FN4n7F+otgarsHV9NSV0ijuaw0RHHg/MyK+E4sFpSzg==",
+      "license": "MIT"
+    },
+    "an-array-of-english-words": {
+      "version": "2.0.0",
+      "integrity": "sha512-FXnNvZSOI27kkKXeLSquhaTGP7z198UOQ4txaYO9fCfrjCh+D5SV7G7XqzEH0229+pAi4cjBEZ4WIQYgjKtO7Q==",
+      "license": "MIT"
+    },
+    "@cspell/dict-companies": {
+      "version": "3.2.15",
+      "integrity": "sha512-v6haYDyoK3qDJZ948MdmGeteM3/cXh0F91kW8N++ALoDHa36I8AuS37XNpLFxrgUwR+7zRJIl3EP9CqjIBxwmA==",
+      "license": "MIT"
+    },
+    "@cspell/dict-software-terms": {
+      "version": "5.4.16",
+      "integrity": "sha512-SvD4j6rmSG7NNQB4ZL/sooDmTkLl5+mGGFLPBUuhJ+krI7H+Bj5EqKT00iJCyPptbIcbulvBHuGJZpwnlwhpHg==",
+      "license": "MIT"
+    }
+  },
+  "raw": {
+    "icons": 3478,
+    "ai": 360,
+    "organizations": 334,
+    "companyCandidates": 1843,
+    "toolCandidates": 352
+  },
+  "dataSha256": "0f2cd22becc7cc80a67c3594529f7b65a9303b4e702a03ad61792d714e088e8a",
+  "technicalSha256": "b3fe05db915c86f328c26b9b98515a530c2881c6177ee1be6a38457f3e889bc5",
+  "noticesSha256": "a78cfce3e7ea0eb5328872e9fd776ba656f9c0880f1fa7405cc1f345b1145240"
+}

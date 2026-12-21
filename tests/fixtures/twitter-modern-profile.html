@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Field Notes (@field_notes) / X</title>
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+      color: #eee;
+      font:
+        15px/1.4 system-ui,
+        sans-serif;
+    }
+    main {
+      margin: auto;
+      padding: 0 16px;
+      max-width: 568px;
+    }
+    a {
+      color: #49aff6;
+      text-decoration: none;
+    }
+    .whitespace-pre-wrap {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    h1 {
+      font-size: 21px;
+      margin: 12px 0 0;
+    }
+    .details,
+    .counts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      margin: 8px 0;
+    }
+    .secondary,
+    .counts a,
+    a[href$='/about'] {
+      color: #a2aab3;
+    }
+    #bio {
+      margin: 12px 0;
+    }
+  </style>
+  <body>
+    <main>
+      <header>
+        <h2>Field Notes</h2>
+        <div class="secondary">238 posts</div>
+      </header>
+      <div>
+        <div id="identity">
+          <div>
+            <a href="/field_notes/photo" aria-label="Opens profile photo"></a>
+            <h1 class="whitespace-pre-wrap">Field Notes ☁️</h1>
+            <a href="/example_lab">Example Lab</a>
+          </div>
+          <div class="whitespace-pre-wrap text-body secondary">@field_notes</div>
+        </div>
+        <!-- prettier-ignore -->
+        <div id="bio" dir="auto" class="font-chirp whitespace-pre-wrap text-text text-body"><span>Co-founder &amp; CTO at </span><a href="https://x.com/example_lab">@<!-- -->example_lab</a><span> (YC W24), building tools for AI agents
+Previously in game development | I love hackathons 🧑‍💻</span></div>
+        <div class="details">
+          <span>San Francisco, CA</span>
+          <a href="https://t.co/sample">example.org</a>
+          <a href="/Field_Notes/about">Joined December 2024</a>
+        </div>
+        <div class="counts">
+          <a href="/field_notes/following"><b>103</b> <span>Following</span></a>
+          <a href="/field_notes/verified_followers"><b>562</b> <span>Followers</span></a>
+        </div>
+      </div>
+      <section>
+        <h2>Who to follow</h2>
+        <div dir="auto" class="whitespace-pre-wrap text-body">Another Account</div>
+      </section>
+    </main>
+  </body>
+</html>

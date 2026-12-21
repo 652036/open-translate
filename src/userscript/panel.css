@@ -1,0 +1,567 @@
+:host {
+  all: initial !important;
+  display: block !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483647 !important;
+  pointer-events: none !important;
+  direction: ltr !important;
+  isolation: isolate !important;
+  writing-mode: horizontal-tb !important;
+}
+.ot-app {
+  background: transparent;
+  pointer-events: none;
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  text-rendering: auto;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  --float-shadow: 0 2px 6px #002b2210, 0 10px 32px #002b221b;
+}
+.ot-dock,
+.ot-dialog,
+.ot-notice {
+  pointer-events: auto;
+  position: fixed;
+}
+.ot-dock {
+  width: var(--ball);
+  height: var(--ball);
+  display: flex;
+  align-items: center;
+  z-index: 3;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  opacity: var(--idle);
+  transition: opacity 0.18s;
+}
+.ot-dock.hot,
+.ot-dock.opened,
+.ot-dock:hover,
+.ot-dock.dragging,
+.ot-dock:focus-within {
+  opacity: 1;
+}
+.ot-ball {
+  touch-action: none;
+  width: var(--ball);
+  height: var(--ball);
+  flex: none;
+  color: var(--accent);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-shadow:
+    0 2px 6px #1025161a,
+    0 4px 20px #0028191c;
+  position: relative;
+  z-index: 2;
+}
+.ot-dock.right:not(.dragging) .ot-ball {
+  border-radius: 50% 0 0 50%;
+  border-right: 0;
+}
+.ot-dock.left:not(.dragging) .ot-ball {
+  border-radius: 0 50% 50% 0;
+  border-left: 0;
+}
+.ot-ball.active {
+  background: var(--brand);
+  color: white;
+  border-color: #ffffff80;
+}
+.ot-ball:focus-visible {
+  outline-offset: -3px;
+}
+.ot-ball svg {
+  stroke-width: 2.2;
+}
+.ot-ball.loading-page::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: currentColor;
+  animation: ot-spin 1.2s linear infinite;
+}
+@keyframes ot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ot-flag {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ed712c;
+  border: 1px solid var(--paper);
+}
+.ot-dock.dragging .ot-ball {
+  cursor: grabbing;
+  box-shadow: 0 5px 25px #13352c38;
+}
+.ot-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  position: absolute;
+  top: 50%;
+  height: var(--ball);
+  border-radius: 999px;
+  box-shadow: var(--float-shadow);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  transition:
+    opacity 0.13s,
+    transform 0.16s,
+    visibility 0.13s;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.ot-dock.right .ot-tools {
+  right: 8px;
+  padding: 3px calc(var(--ball) - 3px) 3px 7px;
+  transform: translate(12px, -50%);
+  flex-direction: row-reverse;
+}
+.ot-dock.left .ot-tools {
+  left: 8px;
+  padding: 3px 7px 3px calc(var(--ball) - 3px);
+  transform: translate(-12px, -50%);
+}
+.ot-dock.hot .ot-tools {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(0, -50%);
+  visibility: visible;
+}
+.ot-dock.hot .ot-ball:not(.active) {
+  border-color: transparent;
+  box-shadow: none;
+}
+.ot-tools button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--body);
+}
+.ot-tools button:hover {
+  background: var(--mint);
+  color: var(--accent);
+}
+.ot-tip {
+  position: absolute;
+  width: max-content;
+  max-width: min(280px, 86vw);
+  background: #112e2b;
+  color: #f6fffc;
+  padding: 7px 11px;
+  border-radius: 9px;
+  bottom: calc(100% + 8px);
+  font-size: 12px;
+  line-height: 1.55;
+  pointer-events: none;
+  box-shadow: var(--float-shadow);
+}
+.ot-dock.right .ot-tip {
+  right: 8px;
+}
+.ot-dock.left .ot-tip {
+  left: 8px;
+}
+.ot-tip.below {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+.ot-tip kbd {
+  margin-left: 9px;
+  font-size: 11px;
+  color: #c7e2db;
+  background: transparent;
+  border: none;
+}
+.ot-tip small {
+  display: block;
+  color: #cfede6;
+  font-size: 11px;
+}
+.ot-dialog {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: min(358px, calc(100vw - 78px));
+  max-height: calc(100dvh - 20px);
+  border-radius: 19px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow:
+    0 12px 50px #12322d29,
+    0 3px 10px #12322d14;
+  overflow: hidden;
+}
+.ot-dialog.wide {
+  width: min(674px, calc(100vw - 78px));
+  background: var(--bg);
+}
+.ot-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--paper);
+  padding: 12px 13px 9px 17px;
+  min-height: 53px;
+}
+.ot-header strong {
+  font-size: 16px;
+  letter-spacing: -0.5px;
+  flex: 1;
+}
+.ot-header button {
+  flex: none;
+}
+.ot-header .ot-pin[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--accent);
+}
+.ot-logo {
+  display: grid;
+  place-items: center;
+  background: var(--brand);
+  color: white;
+  width: 27px;
+  height: 27px;
+  border-radius: 8px;
+}
+.ot-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  width: 100%;
+  min-height: 0;
+}
+.wide .ot-body {
+  padding: 19px;
+  border-top: 1px solid var(--line);
+}
+.ot-quick {
+  padding: 2px 16px 10px;
+}
+.ot-quick .page-box {
+  border: 1px solid var(--line);
+  background: var(--shade);
+  border-radius: 14px;
+  padding: 12px;
+}
+.ot-quick .page-host,
+.ot-app .pref {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ot-quick .page-host {
+  min-height: 23px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ot-quick .page-host span:first-of-type {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ot-quick .tiny,
+.ot-quick .count {
+  flex: none;
+  color: var(--accent);
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 3px 7px;
+  margin-left: auto;
+  background: var(--mint);
+}
+.ot-quick .pair {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 0;
+}
+.ot-quick .pair select {
+  font-size: 14px;
+  padding: 8px 20px 8px 5px;
+}
+.ot-quick .mode-row {
+  margin: 10px 0;
+}
+.ot-quick .mode-row .tabs {
+  background: color-mix(in srgb, var(--accent) 7%, var(--paper));
+}
+.ot-quick button.big {
+  width: 100%;
+  min-height: 42px;
+  font-size: 15px;
+  border-radius: 10px;
+  position: relative;
+}
+.ot-quick button.big kbd {
+  position: absolute;
+  right: 10px;
+  color: #fff;
+  background: #ffffff15;
+  border: 1px solid #fff4;
+  font-size: 10px;
+  padding: 2px 6px;
+}
+.ot-quick .prefs {
+  margin: 7px 1px;
+}
+.ot-app .pref {
+  font-size: 13px;
+  min-height: 40px;
+  gap: 9px;
+}
+.ot-app .pref > svg {
+  color: var(--muted);
+}
+.ot-app .pref > span {
+  margin-right: auto;
+  flex: none;
+}
+.ot-quick .pref .select-wrap {
+  max-width: 164px;
+  color: var(--accent);
+}
+.ot-quick .pref select {
+  text-align: right;
+  font-size: 13px;
+  padding: 5px 21px 5px 3px;
+}
+.ot-quick .pref .select-wrap > svg {
+  right: 1px;
+}
+.ot-quick .pref .icon-button {
+  min-width: 24px;
+  width: 24px;
+  height: 26px;
+}
+.ot-quick nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  gap: 5px;
+}
+.ot-quick nav button {
+  flex-direction: column;
+  font-size: 12px;
+  gap: 4px;
+  color: var(--body);
+  padding: 6px 0;
+}
+.ot-quick nav button:hover,
+.ot-list button:hover {
+  color: var(--accent);
+  background: var(--shade);
+}
+.ot-app .ot-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+  line-height: 1.6;
+}
+.ot-warning {
+  font-size: 12px;
+  color: var(--danger);
+  margin-top: 8px;
+}
+.ot-list,
+.ot-pref,
+.ot-consent {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 15px 15px;
+  gap: 4px;
+}
+.ot-list button {
+  justify-content: flex-start;
+  min-height: 39px;
+  padding: 8px;
+  gap: 12px;
+}
+.ot-list button span {
+  flex: 1;
+  text-align: start;
+}
+.ot-list button > svg {
+  color: var(--muted);
+}
+.ot-consent {
+  padding: 10px 19px 20px;
+  gap: 12px;
+}
+.ot-pref {
+  padding: 3px 20px 17px;
+}
+.ot-pref input[type='range'] {
+  width: 43%;
+}
+.ot-pref .secondary {
+  margin-top: 9px;
+}
+.ot-notice {
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(90vw, 430px);
+  color: white;
+  background: #13372e;
+  padding: 10px 16px;
+  border-radius: 10px;
+  box-shadow: var(--float-shadow);
+  z-index: 5;
+  pointer-events: none;
+}
+.ot-notice.danger {
+  background: #9a3727;
+}
+.ot-app .page-heading {
+  margin-bottom: 16px;
+}
+.ot-app .page-heading h1 {
+  font-size: 21px;
+}
+.ot-app .stack {
+  padding: 18px;
+  gap: 16px;
+}
+.ot-app .item-row,
+.ot-app .term-form {
+  grid-template-columns: 1fr 1fr;
+}
+.ot-app .links-grid {
+  grid-template-columns: 1fr 1fr;
+}
+.ot-app .ot-files textarea {
+  resize: vertical;
+}
+.ot-app .ot-files p {
+  white-space: pre-wrap;
+}
+.ot-app .ot-files .row {
+  justify-content: space-between;
+}
+.ot-app .key-input {
+  padding: 9px 12px;
+  min-height: 42px;
+}
+.ot-app .key-input button:last-child {
+  margin-left: auto;
+}
+.ot-app .content .row,
+.ot-app .content .foot-row {
+  flex-wrap: wrap;
+}
+.ot-app .content .field,
+.ot-app .content .row > div {
+  min-width: 0;
+}
+.ot-app .content .foot-row {
+  align-items: flex-start;
+  flex-direction: column;
+}
+@media (max-width: 540px) {
+  .ot-app .ot-dock.opened {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .ot-dialog,
+  .ot-dialog.wide {
+    width: calc(100vw - 20px);
+    left: 10px !important;
+    right: auto !important;
+    z-index: 4;
+  }
+  .ot-app .wide .ot-body {
+    padding: 12px;
+  }
+  .ot-app .stack {
+    padding: 14px;
+  }
+  .ot-app .page-heading h1 {
+    font-size: 20px;
+  }
+  .ot-app .page-heading p {
+    font-size: 13px;
+  }
+  .ot-app .tabs button {
+    padding-inline: 7px;
+  }
+  .ot-app .item-row,
+  .ot-app .term-form,
+  .ot-app .links-grid {
+    grid-template-columns: 1fr;
+  }
+  .ot-app .content .pair select {
+    padding-inline: 3px 19px;
+  }
+  .ot-app .content select.control {
+    min-width: 90px;
+    max-width: 100%;
+  }
+  .ot-tools button {
+    width: 32px;
+  }
+  .ot-dialog .ot-list button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 355px) {
+  .ot-quick button.big kbd {
+    display: none;
+  }
+  .ot-app .pref {
+    gap: 6px;
+  }
+  .ot-app .pref > span {
+    flex: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.ot-update {
+  border-top: 1px solid var(--line);
+  margin-top: 3px;
+  padding-top: 4px;
+}
+.ot-update button {
+  width: 100%;
+}
+.ot-update .ot-note {
+  margin: 0 8px 4px;
+}
+.ot-app .ot-install {
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 5px;
+}
