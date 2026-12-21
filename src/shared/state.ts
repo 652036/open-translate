@@ -7,23 +7,33 @@ type Vault = Partial<Record<EngineId, KeyEntry>>
 export interface State {
   settings: Settings
   vault: Vault
-  approved?: string
+  approved?: string[]
   connectionId?: string
 }
-export function signature(s: Settings) {
-  return JSON.stringify([s.provider, endpoint(s.provider, s.profiles[s.provider])])
+export function normalizeApproved(raw: unknown): string[] {
+  if (Array.isArray(raw))
+    return [...new Set(raw.filter((v): v is string => typeof v === 'string' && v.length > 0))]
+  if (typeof raw === 'string' && raw) return [raw]
+  return []
+}
+export function signature(s: Settings, provider: EngineId = s.provider) {
+  return JSON.stringify([provider, endpoint(provider, s.profiles[provider])])
 }
 export function secret(state: State, id: EngineId) {
   const entry = state.vault[id]
   return entry && entry.url === endpoint(id, state.settings.profiles[id]) ? entry.key : undefined
 }
-export function approved(state: State) {
-  return state.settings.provider === 'native' || signature(state.settings) === state.approved
+export function approved(state: State, provider: EngineId = state.settings.provider) {
+  return (
+    provider === 'native' ||
+    normalizeApproved(state.approved).includes(signature(state.settings, provider))
+  )
 }
 export function publicConfig(state: State): Config {
   return {
     settings: { ...state.settings, connectionId: state.connectionId },
     approved: approved(state),
+    approvedProviders: engineIds.filter((id) => approved(state, id)),
     configured: engineIds.filter((id) => !!secret(state, id)),
   }
 }
@@ -39,7 +49,7 @@ function uniqueId() {
 }
 export function withSettings(
   state: State,
-  { patch, secret: key, approve }: Protocol['save'][0],
+  { patch, secret: key, approve, approveProvider }: Protocol['save'][0],
   revoke = false,
 ) {
   const settings = normalizeSettings({ ...state.settings, ...patch })
@@ -55,18 +65,40 @@ export function withSettings(
     if (key.trim()) vault[id] = { key: key.trim(), url }
     else delete vault[id]
   }
+  const previousApproved = normalizeApproved(state.approved)
+  const retained = revoke
+    ? []
+    : previousApproved.filter((entry) => {
+        for (const engineId of engineIds) {
+          if (signature(state.settings, engineId) !== entry) continue
+          if (engineId === id && key !== undefined) return false
+          if (signature(settings, engineId) !== entry) return false
+          if (
+            JSON.stringify(settings.profiles[engineId]) !==
+            JSON.stringify(state.settings.profiles[engineId])
+          )
+            return false
+          if (!engine(engineId).free && !vault[engineId]) return false
+          return true
+        }
+        return false
+      })
+  const invalidated = previousApproved.length !== retained.length
   const changed =
     revoke ||
     key !== undefined ||
+    invalidated ||
     signature(state.settings) !== signature(settings) ||
     JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id])
-  const next = {
+  const targetId = approveProvider ?? id
+  const nextApproved = approve ? [...new Set([...retained, signature(settings, targetId)])] : retained
+  const next: State = {
     settings,
     vault,
-    approved: approve ? signature(settings) : changed ? '' : state.approved,
+    approved: nextApproved,
     connectionId: changed ? uniqueId() : state.connectionId,
   }
-  if (approve && !engine(id).free && !secret(next, id)) throw new Error('key')
+  if (approve && !engine(targetId).free && !secret(next, targetId)) throw new Error('key')
   return next
 }
 

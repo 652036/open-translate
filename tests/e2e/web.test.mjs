@@ -687,3 +687,136 @@ test('Microsoft web translation shares its cap between article and video and res
   assert.equal((await command('status')).captions, false)
   assert.deepEqual(calls, [])
 })
+
+test('path-prefix rules rank by specificity, re-evaluate on SPA navigation, and enforce per-site provider consent', async (t) => {
+  const { ctx, site, calls, save, rpc } = await setup(t)
+  const bing = []
+  await ctx.route('https://edge.microsoft.com/translate/translatetext**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const [text] = request.postDataJSON()
+    bing.push({ text, to: url.searchParams.get('to') })
+    await route.fulfill({
+      json: [{ translations: [{ text: 'BING ' + text, to: url.searchParams.get('to') }] }],
+    })
+  })
+  await save({
+    provider: 'google',
+    rules: [
+      { domain: 'reading.example', action: 'manual', mode: 'dual' },
+      {
+        domain: 'reading.example',
+        path: '/docs',
+        action: 'auto',
+        mode: 'only',
+        target: 'ja',
+        provider: 'bing',
+      },
+      { domain: 'reading.example', path: '/docs/private', action: 'never' },
+    ],
+  })
+  // Route reading.example/docs/* to serve the same article HTML
+  await ctx.route('https://reading.example/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><html lang="en"><body><main><p id="p1">Documentation paragraph.</p></main></body></html>',
+    }),
+  )
+  const { page, command } = await site(
+    '<!doctype html><html lang="en"><body><main><p id="p1">Documentation paragraph.</p></main></body></html>',
+  )
+  await page.goto('https://reading.example/docs/intro')
+  await delay(300)
+  // Bing is not approved yet, so auto-translation must NOT send text to bing or google
+  assert.deepEqual(bing, [])
+  assert.deepEqual(calls, [])
+
+  // Now explicitly approve bing
+  await rpc('save', { patch: {}, approve: true, approveProvider: 'bing' })
+  await page.reload()
+  await page.locator('#p1 [data-ot-concealed]').first().waitFor({ state: 'attached' })
+  await page
+    .locator('#p1 ' + tr)
+    .filter({ hasText: 'BING Documentation paragraph.' })
+    .waitFor()
+  assert.ok(bing.some((r) => r.to === 'ja'))
+  assert.deepEqual(calls, [])
+
+  // SPA navigation into /docs/private must disable and restore
+  await page.evaluate(() => history.pushState({}, '', '/docs/private/secret'))
+  await eventually(async () => (await command('status')).blocked === true)
+  await page.locator('#p1 ' + tr).waitFor({ state: 'detached' })
+  const countBefore = bing.length
+
+  // SPA navigation back to /docs/guide must re-activate /docs auto rule
+  await page.evaluate(() => history.pushState({}, '', '/docs/guide'))
+  await eventually(async () => (await command('status')).blocked === false)
+  await page.locator('#p1 ' + tr).waitFor()
+  assert.ok(bing.length >= countBefore)
+})
+
+test('popup quick controls support one-click site blocking, enhance toggle, and wildcard rule forking', async (t) => {
+  const { app, site, popup, save, rpc } = await setup(t)
+  await save({
+    enhance: false,
+    rules: [{ domain: '*.docs.example', action: 'manual', target: 'fr' }],
+  })
+  await site(
+    '<!doctype html><html lang="en"><body><main><p>Hello world.</p></main></body></html>',
+    'api.docs.example',
+  )
+  await popup()
+
+  // Toggle enhance switch inside popup
+  await app.evaluate(() => {
+    const doc = chrome.extension.getViews({ type: 'popup' })[0].document
+    const sw = doc.querySelector('[role=switch]')
+    sw.click()
+  })
+  await eventually(async () => (await rpc('config')).settings.enhance === true)
+
+  // Switch scope to "仅此站点" and pick "仅译文", which should fork *.docs.example into api.docs.example
+  await app.evaluate(() => {
+    const doc = chrome.extension.getViews({ type: 'popup' })[0].document
+    const buttons = [...doc.querySelectorAll('button')]
+    buttons.find((b) => b.textContent.trim() === '仅此站点').click()
+  })
+  await app.evaluate(() => {
+    const doc = chrome.extension.getViews({ type: 'popup' })[0].document
+    const buttons = [...doc.querySelectorAll('button')]
+    buttons.find((b) => b.textContent.trim() === '仅译文').click()
+  })
+  await eventually(async () => {
+    const { rules } = (await rpc('config')).settings
+    return (
+      rules.some((r) => r.domain === '*.docs.example' && r.target === 'fr' && !r.mode) &&
+      rules.some((r) => r.domain === 'api.docs.example' && r.mode === 'only')
+    )
+  })
+
+  // One-click site disable ("禁用") and re-enable ("恢复此站翻译")
+  await app.evaluate(() => {
+    const doc = chrome.extension.getViews({ type: 'popup' })[0].document
+    const buttons = [...doc.querySelectorAll('button')]
+    buttons.find((b) => b.textContent.trim() === '禁用').click()
+  })
+  await eventually(async () => {
+    const { rules } = (await rpc('config')).settings
+    return rules.some((r) => r.domain === 'api.docs.example' && r.action === 'never')
+  })
+  await eventually(async () => {
+    const text = await app.evaluate(
+      () =>
+        chrome.extension.getViews({ type: 'popup' })[0]?.document.querySelector('.big')?.textContent ||
+        '',
+    )
+    return text.includes('恢复此站翻译')
+  })
+  await app.evaluate(() => {
+    chrome.extension.getViews({ type: 'popup' })[0].document.querySelector('.big').click()
+  })
+  await eventually(async () => {
+    const { rules } = (await rpc('config')).settings
+    return rules.some((r) => r.domain === 'api.docs.example' && r.action === 'manual')
+  })
+})

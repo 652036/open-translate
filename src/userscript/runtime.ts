@@ -1,5 +1,14 @@
 import { TranslatorQueue } from '../background/queue'
-import { approved, publicConfig, withSettings, withBookmark, secret, type State } from '../shared/state'
+import {
+  approved,
+  normalizeApproved,
+  publicConfig,
+  withSettings,
+  withBookmark,
+  secret,
+  type State,
+} from '../shared/state'
+import { engine, engineIds } from '../shared/catalog'
 import { matchingRule, normalizeSettings, type Bookmark } from '../shared/settings'
 import type { Batch, Config, Message, Page, Protocol } from '../shared/messages'
 import { contextExcerpt } from '../shared/text'
@@ -16,7 +25,7 @@ function storedState(): State {
   return {
     settings: normalizeSettings(raw?.settings, navigator.language),
     vault: raw?.vault && typeof raw.vault === 'object' ? raw.vault : {},
-    approved: typeof raw?.approved === 'string' ? raw.approved : '',
+    approved: normalizeApproved(raw?.approved),
     connectionId: typeof raw?.connectionId === 'string' ? raw.connectionId : undefined,
   }
 }
@@ -61,8 +70,10 @@ export class ManagerRuntime {
     const before = old.settings
     const after = next.settings
     this.queue.setLimits(after.minuteLimits)
-    const blocked = matchingRule(after.rules, location.hostname)?.action === 'never'
-    if (blocked || !approved(next) || next.connectionId !== old.connectionId) this.stop()
+    const rule = matchingRule(after.rules, location.hostname, location.pathname)
+    const blocked = rule?.action === 'never'
+    const activeProvider = rule?.provider ?? after.provider
+    if (blocked || !approved(next, activeProvider) || next.connectionId !== old.connectionId) this.stop()
     else if (
       before.cache !== after.cache ||
       before.enhance !== after.enhance ||
@@ -84,9 +95,13 @@ export class ManagerRuntime {
     const { provider, connectionId, text, source, target, hint, group } = data
     const state = this.state
     const s = state.settings
-    if (state.connectionId !== connectionId || s.provider !== provider) throw new Error('changed')
-    if (!approved(state)) throw new Error('consent')
-    if (matchingRule(s.rules, location.hostname)?.action === 'never') throw new Error('blocked')
+    const rule = matchingRule(s.rules, location.hostname, location.pathname)
+    if (rule?.action === 'never') throw new Error('blocked')
+    const allowedProvider = rule?.provider ?? s.provider
+    if (state.connectionId !== connectionId || (provider !== allowedProvider && provider !== s.provider))
+      throw new Error('changed')
+    if (!engine(provider).free && !secret(state, provider)) throw new Error('key')
+    if (!approved(state, provider)) throw new Error('consent')
     if (!text.trim() || text.length > 30000) throw new Error('length')
     const profile = s.profiles[provider]
     const prior = contextExcerpt(
@@ -131,12 +146,9 @@ export class ManagerRuntime {
       case 'approve': {
         const request = data as Protocol['approve'][0]
         this.refresh()
-        if (
-          request.provider !== this.state.settings.provider ||
-          request.connectionId !== this.state.connectionId
-        )
+        if (!engineIds.includes(request.provider) || request.connectionId !== this.state.connectionId)
           throw new Error('changed')
-        this.save({ patch: {}, approve: true })
+        this.save({ patch: {}, approve: true, approveProvider: request.provider })
         return true
       }
       case 'revoke':

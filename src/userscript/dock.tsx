@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { Languages, RotateCcw, Settings2, Star, X } from 'lucide-preact'
 import type { PageState } from '../shared/messages'
 import { engine } from '../shared/catalog'
-import { matchingRule } from '../shared/settings'
+import { effectiveForPage, isProviderApproved } from '../shared/rules'
 import { languageName, useSession } from '../ui/common'
 import { dockKey, read } from './runtime'
 
@@ -70,17 +70,18 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
   const edge = options.side
   const top = Math.max(6, Math.min(height - size - 6, Math.round(center - size / 2)))
   const enabled = page.running
-  const target = matchingRule(s.rules, location.hostname)?.target ?? s.target
+  const active = effectiveForPage(s, location.hostname, location.pathname).settings
+  const target = active.target
   const label = enabled
     ? t('显示原文', 'Show original')
     : t('翻译成', 'Translate to ') + languageName(target, s.locale)
   const desc = options.click === 'panel' ? t('打开翻译面板', 'Open translation panel') : label
   const shortcut = options.click === 'panel' ? 'Alt+S' : 'Alt+A'
   const disclosure =
-    !config.approved && options.click === 'translate' && !enabled
+    !isProviderApproved(config, active.provider) && options.click === 'translate' && !enabled
       ? (s.pageCaptions
           ? t('点击发送正文和视频字幕至 ', 'Click to send text and video captions to ')
-          : t('点击即同意发送待译文字至 ', 'Click to send text to ')) + engine(s.provider).name
+          : t('点击即同意发送待译文字至 ', 'Click to send text to ')) + engine(active.provider).name
       : undefined
   const delayHide = () => {
     clearTimeout(hide.current)

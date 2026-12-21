@@ -17,6 +17,8 @@ import {
   ArrowUpRight,
   LoaderCircle,
   RefreshCw,
+  WandSparkles,
+  SlidersHorizontal,
 } from 'lucide-preact'
 import { Brand, Provider, Pair, Tabs, Toggle, ProviderSelect, useSession } from './common'
 import {
@@ -27,8 +29,14 @@ import {
   type PageState,
   type Action,
 } from '../shared/messages'
-import { matchingRule } from '../shared/settings'
-import { engine } from '../shared/catalog'
+import { type Rule } from '../shared/settings'
+import {
+  effectiveForPage,
+  isProviderApproved,
+  isProviderConfigured,
+  mutateSiteRule,
+} from '../shared/rules'
+import { endpoint, engine, originPattern, type EngineId } from '../shared/catalog'
 import { explain } from '../shared/errors'
 
 function Popup() {
@@ -38,17 +46,27 @@ function Popup() {
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [storeError, setError] = useState('')
+  const [overrideScope, setOverrideScope] = useState<'global' | 'site'>()
   const page = tab?.url && /^(https?|file):/.test(tab.url) ? new URL(tab.url) : undefined
   const domain = page?.hostname ?? state?.host ?? ''
+  const pathname = page?.pathname ?? state?.path ?? '/'
   const pdf = page?.pathname.toLowerCase().endsWith('.pdf')
-  const rule = matchingRule(s.rules, domain)
-  const blocked = rule?.action === 'never'
+  const { settings: active, rule, blocked } = effectiveForPage(s, domain, pathname)
+  const hasSiteOverrides = !!(rule?.mode || rule?.scope || rule?.provider || rule?.target)
+  const applyTo = overrideScope ?? (domain && hasSiteOverrides ? 'site' : 'global')
+  const activeApproved = isProviderApproved(config, active.provider)
   const running = !!state?.running
-  const service = engine(s.provider)
-  const open = (page: Page) =>
-    rpc('open', { page })
+  const service = engine(active.provider)
+  const open = (page: Page, query?: string) =>
+    rpc('open', { page, query })
       .then(() => window.close())
       .catch(error)
+  const openSiteRules = () => {
+    const params = new URLSearchParams()
+    if (domain) params.set('domain', domain)
+    if (pathname && pathname !== '/') params.set('path', pathname)
+    return open('sites', params.toString() || undefined)
+  }
   useEffect(() => {
     let closed = false
     let interval = 0
@@ -78,6 +96,34 @@ function Popup() {
       clearInterval(interval)
     }
   }, [])
+  async function ensureAuthorized(provider: EngineId) {
+    if (!isProviderConfigured(config, provider)) {
+      await open('services', 'engine=' + provider)
+      return false
+    }
+    const def = engine(provider)
+    if (def.custom || def.optional) {
+      const origin = originPattern(endpoint(provider, s.profiles[provider]))
+      if (!(await chrome.permissions.contains({ origins: [origin] }))) {
+        const granted = await chrome.permissions.request({ origins: [origin] }).catch(() => false)
+        if (!granted) {
+          await open('services', 'engine=' + provider)
+          return false
+        }
+      }
+    }
+    if (!isProviderApproved(config, provider)) {
+      await confirmProvider({ provider, connectionId: s.connectionId })
+      await reload()
+    }
+    return true
+  }
+  async function updateSiteRule(patch: Partial<Rule>) {
+    if (!domain) return
+    const { rules } = mutateSiteRule(s.rules, domain, pathname, patch)
+    await save({ rules })
+    if (tab?.id) setState(await pageMessage(tab.id, 'settings').catch(() => state))
+  }
   async function run(action: Action) {
     if (!tab?.id) return
     setBusy(true)
@@ -89,13 +135,8 @@ function Popup() {
         window.close()
         return
       }
-      if (action !== 'screenshot' && !(running && action === 'toggle') && !config.approved) {
-        if (!service.free && !config.configured.includes(s.provider)) {
-          await open('services')
-          return
-        }
-        await confirmProvider(s)
-        await reload()
+      if (action !== 'screenshot' && !(running && action === 'toggle') && !activeApproved) {
+        if (!(await ensureAuthorized(active.provider))) return
       }
       const result = await pageMessage(tab.id, action, true)
       setState(result)
@@ -107,14 +148,12 @@ function Popup() {
       setBusy(false)
     }
   }
-  async function site(value: boolean) {
+  async function setSiteAction(nextAction: Rule['action']) {
     if (!domain) return
     setBusy(true)
     try {
-      if (value && !config.approved) await confirmProvider(s)
-      await rpc('rule', { ...rule, domain, action: value ? 'auto' : 'manual' })
-      await reload()
-      if (tab?.id) setState(await pageMessage(tab.id, 'settings'))
+      if (nextAction === 'auto' && !(await ensureAuthorized(active.provider))) return
+      await updateSiteRule({ action: nextAction })
     } catch (e) {
       error(e)
     } finally {
@@ -122,11 +161,15 @@ function Popup() {
     }
   }
   const unavailable = !state && !pdf
+  const shownScope = applyTo === 'site' ? active.scope : s.scope
+  const shownMode = applyTo === 'site' ? active.mode : s.mode
+  const shownProvider = applyTo === 'site' ? active.provider : s.provider
+  const shownTarget = applyTo === 'site' || rule?.target ? active.target : s.target
   const label = pdf
     ? t('打开 PDF 翻译', 'Open PDF translator')
     : running
       ? t('显示原文', 'Show original')
-      : s.scope === 'article'
+      : active.scope === 'article'
         ? t('翻译此页', 'Translate page')
         : t('翻译整页', 'Translate entire page')
   const message =
@@ -153,7 +196,9 @@ function Popup() {
       <div class="page-box">
         <div class="page-host">
           <Globe2 size={14} />
-          <span>{domain || t('当前页面', 'Current tab')}</span>
+          <span title={domain + (rule?.path ?? '')}>
+            {domain ? domain + (rule?.path ?? '') : t('当前页面', 'Current tab')}
+          </span>
           {running ? (
             <span class="count">
               {state?.done} / {state?.total} {t('段', '')}
@@ -161,31 +206,58 @@ function Popup() {
           ) : (
             <button
               class="tiny"
-              onClick={() => save({ scope: s.scope === 'article' ? 'full' : 'article' }).catch(error)}
+              onClick={() => {
+                const nextScope = shownScope === 'article' ? 'full' : 'article'
+                if (applyTo === 'site' && domain) updateSiteRule({ scope: nextScope }).catch(error)
+                else save({ scope: nextScope }).catch(error)
+              }}
             >
-              {s.scope === 'article' ? <BookOpen size={13} /> : <PanelTop size={13} />}
-              {s.scope === 'article' ? t('智能正文', 'Article') : t('整个页面', 'Full page')}
+              {shownScope === 'article' ? <BookOpen size={13} /> : <PanelTop size={13} />}
+              {shownScope === 'article' ? t('智能正文', 'Article') : t('整个页面', 'Full page')}
             </button>
           )}
         </div>
+        {domain && (
+          <div class="scope-bar">
+            <Tabs
+              label={t('设置范围', 'Apply changes to')}
+              value={applyTo}
+              onSelect={(v) => setOverrideScope(v)}
+              items={[
+                ['global', t('全局默认', 'Global')],
+                ['site', t('仅此站点', 'This site')],
+              ]}
+            />
+            <button
+              type="button"
+              class="tiny"
+              title={t('编辑站点规则', 'Edit site rules')}
+              onClick={() => openSiteRules()}
+            >
+              <SlidersHorizontal size={12} />
+              {t('规则', 'Rules')}
+            </button>
+          </div>
+        )}
         <Pair
           source={s.source}
-          target={rule?.target ?? s.target}
+          target={shownTarget}
           detected={state?.detected}
           onChange={(source, target) => {
-            if (rule?.target)
-              save({
-                source,
-                rules: s.rules.map((r) => (r.domain === rule.domain ? { ...r, target } : r)),
-              }).catch(error)
-            else save({ source, target }).catch(error)
+            if (domain && (applyTo === 'site' || rule?.target)) {
+              const { rules } = mutateSiteRule(s.rules, domain, pathname, { target })
+              save({ source, rules }).catch(error)
+            } else save({ source, target }).catch(error)
           }}
         />
         <div class="mode-row">
           <Tabs
             label={t('显示模式', 'Display')}
-            value={s.mode}
-            onSelect={(mode) => save({ mode }).catch(error)}
+            value={shownMode}
+            onSelect={(mode) => {
+              if (applyTo === 'site' && domain) updateSiteRule({ mode }).catch(error)
+              else save({ mode }).catch(error)
+            }}
             items={[
               ['dual', t('双语对照', 'Bilingual')],
               ['only', t('仅译文', 'Translation')],
@@ -195,7 +267,7 @@ function Popup() {
         <button
           class="primary big"
           disabled={!loaded || busy || (unavailable && !pdf)}
-          onClick={() => (blocked ? site(false) : run('toggle'))}
+          onClick={() => (blocked ? setSiteAction('manual') : run('toggle'))}
         >
           {busy || !loaded ? (
             <LoaderCircle class="spin" size={18} />
@@ -210,7 +282,7 @@ function Popup() {
         {loaded && unavailable ? (
           <div class="fine">{explain('unavailable', s.locale)}</div>
         ) : (
-          !config.approved &&
+          !activeApproved &&
           !pdf &&
           !blocked && (
             <div class="fine">
@@ -239,30 +311,47 @@ function Popup() {
       <div class="prefs">
         <div class="pref">
           <Server size={16} />
-          <span>{t('翻译服务', 'Service')}</span>
+          <span>
+            {t('翻译服务', 'Service')}
+            {applyTo === 'site' && rule?.provider ? ` · ${t('本站', 'Site')}` : ''}
+          </span>
           <ProviderSelect
-            value={s.provider}
+            value={shownProvider}
             change={async (id) => {
-              if (
-                (!engine(id).free && !config.configured.includes(id)) ||
-                (engine(id).custom && !s.profiles[id])
-              ) {
-                await chrome.tabs.create({
-                  url: chrome.runtime.getURL('app.html#services?engine=' + id),
-                })
-                window.close()
-              } else save({ provider: id }).catch(error)
+              if (!isProviderConfigured(config, id)) {
+                await open('services', 'engine=' + id)
+              } else if (applyTo === 'site' && domain) {
+                await updateSiteRule({ provider: id }).catch(error)
+              } else {
+                save({ provider: id }).catch(error)
+              }
             }}
           />
         </div>
         <div class="pref">
           <Globe2 size={16} />
-          <span>{t('总是翻译此网站', 'Always translate this site')}</span>
+          <span>{t('此站规则', 'This site')}</span>
+          <Tabs
+            label={t('此站规则', 'This site')}
+            value={rule?.action ?? 'manual'}
+            items={[
+              ['manual', t('手动', 'Manual')],
+              ['auto', t('自动', 'Auto')],
+              ['never', t('禁用', 'Never')],
+            ]}
+            onSelect={(value) => {
+              if (!domain || busy) return
+              void setSiteAction(value)
+            }}
+          />
+        </div>
+        <div class="pref">
+          <WandSparkles size={16} />
+          <span>{t('增强翻译', 'Translation enhancements')}</span>
           <Toggle
-            label={t('总是翻译此网站', 'Always translate this site')}
-            checked={rule?.action === 'auto'}
-            disabled={!domain || unavailable || busy || blocked}
-            onChange={site}
+            label={t('增强翻译', 'Translation enhancements')}
+            checked={s.enhance}
+            onChange={(enhance) => save({ enhance }).catch(error)}
           />
         </div>
         <div class="pref">

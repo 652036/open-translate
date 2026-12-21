@@ -16,12 +16,16 @@ import {
 import {
   importPreferences,
   normalizeDomain,
+  normalizePath,
   portable,
+  ruleKey,
   type Rule,
   type Settings,
 } from '../shared/settings'
+import { isProviderApproved, isProviderConfigured, upsertRule } from '../shared/rules'
+import { profileFor } from '../content/sites'
 import { confirmProvider, rpc } from '../shared/messages'
-import { engine } from '../shared/catalog'
+import { engine, engineIds, type EngineId } from '../shared/catalog'
 import { languages as languageList, type Lang } from '../shared/languages'
 import { Language, Pair, Tabs, Toggle, downloadJSON, useSession, languageName } from './common'
 
@@ -318,23 +322,47 @@ export function SettingsPage() {
     </>
   )
 }
-const blank: Rule = { domain: '', action: 'manual', include: '', exclude: '' }
-export function Sites() {
+const blank: Rule = { domain: '', path: '', action: 'manual', include: '', exclude: '' }
+export function Sites({
+  initialDomain,
+  initialPath,
+}: {
+  initialDomain?: string
+  initialPath?: string
+} = {}) {
   const { s, save, toast, t, error, config } = useSession()
-  const [form, set] = useState<Rule>(blank)
-  const [edit, setEdit] = useState('')
+  const preDomain = initialDomain ? normalizeDomain(initialDomain) : ''
+  const prePath = initialPath ? normalizePath(initialPath) : undefined
+  const preExisting = preDomain
+    ? s.rules.find((r) => ruleKey(r) === ruleKey({ domain: preDomain, path: prePath }))
+    : undefined
+  const [form, set] = useState<Rule>(() =>
+    preExisting
+      ? { ...blank, ...preExisting, path: preExisting.path ?? '' }
+      : preDomain
+        ? { ...blank, domain: preDomain, path: prePath ?? '' }
+        : blank,
+  )
+  const [edit, setEdit] = useState(() => (preExisting ? ruleKey(preExisting) : ''))
   const [search, filter] = useState('')
   const actions: [Rule['action'], string][] = [
     ['manual', t('手动', 'Manual')],
     ['auto', t('自动翻译', 'Automatic')],
     ['never', t('禁用', 'Disabled')],
   ]
+  const enteredDomain = normalizeDomain(form.domain)
+  const enteredPath = normalizePath(form.path || '')
+  const builtIn = enteredDomain
+    ? profileFor(enteredDomain.replace(/^\*\./, ''), enteredPath || '/')
+    : undefined
+  const effectiveProvider = form.provider ?? s.provider
   async function submit() {
     const domain = normalizeDomain(form.domain)
     if (!domain) {
       toast(t('请填写网站域名，例如 example.org', 'Enter a domain such as example.org'), true)
       return
     }
+    const path = normalizePath(form.path || '')
     try {
       for (const selector of [form.include, form.exclude, form.captionSelector])
         if (selector) document.querySelector(selector)
@@ -342,14 +370,31 @@ export function Sites() {
       toast(t('CSS 选择器无效', 'Invalid CSS selector'), true)
       return
     }
-    if (s.rules.length >= 500 && !edit && !s.rules.some((r) => r.domain === domain)) {
+    const nextRule: Rule = {
+      ...form,
+      domain,
+      path,
+      provider: form.provider || undefined,
+      mode: form.mode || undefined,
+      scope: form.scope || undefined,
+    }
+    const key = ruleKey(nextRule)
+    if (s.rules.length >= 500 && !edit && !s.rules.some((r) => ruleKey(r) === key)) {
       error('large')
       return
     }
     try {
-      if (!config.approved && form.action === 'auto') await confirmProvider(s)
+      if (form.action === 'auto') {
+        if (!isProviderConfigured(config, effectiveProvider)) {
+          error(engine(effectiveProvider).custom ? 'endpoint' : 'key')
+          return
+        }
+        if (!isProviderApproved(config, effectiveProvider)) {
+          await confirmProvider({ provider: effectiveProvider, connectionId: s.connectionId })
+        }
+      }
       await save({
-        rules: [{ ...form, domain }, ...s.rules.filter((r) => r.domain !== domain && r.domain !== edit)],
+        rules: upsertRule(s.rules, nextRule, edit || undefined),
       })
       toast(t('站点规则已保存', 'Rule saved'))
       set(blank)
@@ -365,29 +410,92 @@ export function Sites() {
           <h1>{t('站点规则', 'Site rules')}</h1>
           <p>
             {t(
-              '精确域名优先于通配符。通配符仅匹配子域名。',
-              'Exact matches take precedence. Wildcards cover subdomains only.',
+              '精确域名与更长的路径前缀优先于通配符。通配符仅匹配子域名。',
+              'Exact hosts and longer path prefixes take precedence. Wildcards cover subdomains only.',
             )}
           </p>
         </div>
       </div>
       <section class="card stack">
         <h2>{edit ? t('编辑规则', 'Edit rule') : t('新增规则', 'New rule')}</h2>
-        <div class="form-grid">
+        <div class="form-grid" key="host-path">
           <label class="field">
             {t('域名', 'Domain')}
             <input
               value={form.domain}
-              onInput={(e) => set({ ...form, domain: e.currentTarget.value })}
+              onInput={(e) => {
+                const domain = e.currentTarget.value
+                set((f) => ({ ...f, domain }))
+              }}
               placeholder="example.org / *.example.org"
             />
+          </label>
+          <label class="field">
+            {t('路径前缀（可选）', 'Path prefix (optional)')}
+            <input
+              value={form.path ?? ''}
+              onInput={(e) => {
+                const path = e.currentTarget.value
+                set((f) => ({ ...f, path }))
+              }}
+              placeholder="/docs"
+              maxLength={256}
+            />
+          </label>
+        </div>
+        {enteredDomain ? (
+          <div class="callout" key="builtin" data-builtin-profile={builtIn ? 'active' : 'none'}>
+            <Info size={17} />
+            <p>
+              {builtIn
+                ? t(
+                    `内置站点适配已启用（${builtIn.include.length} 项正文规则${builtIn.path ? ' · 含路径适配' : ''}${builtIn.multilingual ? ' · 多语言内容' : ''}）。下方选择器可按需覆盖。`,
+                    `Built-in site profile active (${builtIn.include.length} include selectors${builtIn.path ? ' · path-scoped' : ''}${builtIn.multilingual ? ' · multilingual' : ''}). Custom selectors below override it.`,
+                  )
+                : t(
+                    '此域名无内置站点适配，将使用通用智能正文识别。',
+                    'No built-in profile for this domain; generic article detection will be used.',
+                  )}
+            </p>
+          </div>
+        ) : null}
+        <Tabs
+          value={form.action}
+          label={t('站点行为', 'Rule action')}
+          items={actions}
+          onSelect={(action) => set((f) => ({ ...f, action }))}
+        />
+        <div class="form-grid" key="provider-target">
+          <label class="field">
+            {t('翻译服务', 'Translation service')}
+            <select
+              class="control"
+              value={form.provider ?? ''}
+              onChange={(e) => {
+                const provider = (e.currentTarget.value as EngineId) || undefined
+                set((f) => ({ ...f, provider }))
+              }}
+            >
+              <option value="">{t('跟随全局设置', 'Use global settings')}</option>
+              {engineIds.map((id) => (
+                <option key={id} value={id}>
+                  {id === 'bing'
+                    ? t('微软翻译 · 免密钥', 'Microsoft Translator · web')
+                    : engine(id).name}
+                  {id === 'native' ? t(' · 本地', ' · local') : ''}
+                </option>
+              ))}
+            </select>
           </label>
           <label class="field">
             {t('目标语言', 'Target language')}
             <select
               class="control"
               value={form.target ?? ''}
-              onChange={(e) => set({ ...form, target: (e.currentTarget.value as Lang) || undefined })}
+              onChange={(e) => {
+                const target = (e.currentTarget.value as Lang) || undefined
+                set((f) => ({ ...f, target }))
+              }}
             >
               <option value="">{t('跟随全局设置', 'Use global settings')}</option>
               {Object.keys(languageList).map((code) => (
@@ -398,19 +506,48 @@ export function Sites() {
             </select>
           </label>
         </div>
-        <Tabs
-          value={form.action}
-          label={t('站点行为', 'Rule action')}
-          items={actions}
-          onSelect={(action) => set({ ...form, action })}
-        />
-        <div class="form-grid">
+        <div class="form-grid" key="mode-scope">
+          <label class="field">
+            {t('显示模式', 'Display mode')}
+            <select
+              class="control"
+              value={form.mode ?? ''}
+              onChange={(e) => {
+                const mode = (e.currentTarget.value as Rule['mode']) || undefined
+                set((f) => ({ ...f, mode }))
+              }}
+            >
+              <option value="">{t('跟随全局设置', 'Use global settings')}</option>
+              <option value="dual">{t('双语对照', 'Bilingual')}</option>
+              <option value="only">{t('仅译文', 'Translation only')}</option>
+            </select>
+          </label>
+          <label class="field">
+            {t('翻译范围', 'Page scope')}
+            <select
+              class="control"
+              value={form.scope ?? ''}
+              onChange={(e) => {
+                const scope = (e.currentTarget.value as Rule['scope']) || undefined
+                set((f) => ({ ...f, scope }))
+              }}
+            >
+              <option value="">{t('跟随全局设置', 'Use global settings')}</option>
+              <option value="article">{t('智能正文', 'Article')}</option>
+              <option value="full">{t('整个页面', 'Full page')}</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-grid" key="selectors">
           <label class="field">
             {t('只翻译这些区域（可选）', 'Include selector (optional)')}
             <input
               placeholder="article, .content"
               value={form.include || ''}
-              onInput={(e) => set({ ...form, include: e.currentTarget.value })}
+              onInput={(e) => {
+                const include = e.currentTarget.value
+                set((f) => ({ ...f, include }))
+              }}
             />
           </label>
           <label class="field">
@@ -418,19 +555,23 @@ export function Sites() {
             <input
               placeholder=".sidebar, .private"
               value={form.exclude || ''}
-              onInput={(e) => set({ ...form, exclude: e.currentTarget.value })}
+              onInput={(e) => {
+                const exclude = e.currentTarget.value
+                set((f) => ({ ...f, exclude }))
+              }}
             />
           </label>
         </div>
-        <div class="form-grid">
+        <div class="form-grid" key="style-caption">
           <label class="field">
             {t('本站译文样式', 'Site translation style')}
             <select
               class="control"
               value={form.style ?? ''}
-              onChange={(e) =>
-                set({ ...form, style: (e.currentTarget.value as Rule['style']) || undefined })
-              }
+              onChange={(e) => {
+                const style = (e.currentTarget.value as Rule['style']) || undefined
+                set((f) => ({ ...f, style }))
+              }}
             >
               <option value="">{t('跟随全局设置', 'Use global settings')}</option>
               {styleOptions(t).map(([style, label]) => (
@@ -446,7 +587,10 @@ export function Sites() {
               value={form.captionSelector ?? ''}
               placeholder=".player .active-cue"
               maxLength={256}
-              onInput={(e) => set({ ...form, captionSelector: e.currentTarget.value })}
+              onInput={(e) => {
+                const captionSelector = e.currentTarget.value
+                set((f) => ({ ...f, captionSelector }))
+              }}
             />
           </label>
         </div>
@@ -462,8 +606,8 @@ export function Sites() {
           <small>
             {form.action === 'auto'
               ? t(
-                  `网页文字将自动交给 ${engine(s.provider).name} 处理。`,
-                  `Page text will be processed automatically by ${engine(s.provider).name}.`,
+                  `网页文字将自动交给 ${engine(effectiveProvider).name} 处理。`,
+                  `Page text will be processed automatically by ${engine(effectiveProvider).name}.`,
                 )
               : t('使用 CSS 选择器，多个区域用逗号分隔。', 'Separate CSS selectors with commas.')}
           </small>
@@ -497,7 +641,7 @@ export function Sites() {
               aria-label={t('搜索', 'Search')}
               value={search}
               onInput={(e) => filter(e.currentTarget.value)}
-              placeholder={t('搜索域名', 'Search domains')}
+              placeholder={t('搜索域名或路径', 'Search domains or paths')}
             />
           </div>
         </div>
@@ -508,13 +652,22 @@ export function Sites() {
           </div>
         )}
         {s.rules
-          .filter((r) => r.domain.includes(search.toLowerCase()))
+          .filter((r) => ruleKey(r).toLowerCase().includes(search.toLowerCase()))
           .map((r) => (
-            <div class="row" key={r.domain}>
+            <div class="row" key={ruleKey(r)}>
               <div>
-                <b>{r.domain}</b>
+                <b>{ruleKey(r)}</b>
                 <small>
                   {actions.find(([k]) => k === r.action)?.[1]}
+                  {r.provider ? ' · ' + engine(r.provider).name : ''}
+                  {r.mode
+                    ? ' · ' +
+                      (r.mode === 'only' ? t('仅译文', 'Translation only') : t('双语对照', 'Bilingual'))
+                    : ''}
+                  {r.scope
+                    ? ' · ' +
+                      (r.scope === 'full' ? t('整个页面', 'Full page') : t('智能正文', 'Article'))
+                    : ''}
                   {r.target ? ' · ' + languageName(r.target, s.locale) : ''}
                   {r.style ? ' · ' + styleOptions(t).find(([v]) => v === r.style)?.[1] : ''}
                   {r.captionSelector ? ' · ' + t('字幕', 'Captions') : ''}
@@ -525,8 +678,8 @@ export function Sites() {
                   class="icon-button"
                   title={t('编辑', 'Edit')}
                   onClick={() => {
-                    setEdit(r.domain)
-                    set(r)
+                    setEdit(ruleKey(r))
+                    set({ ...blank, ...r, path: r.path ?? '' })
                     scrollPanelToTop()
                   }}
                 >
@@ -536,7 +689,7 @@ export function Sites() {
                   class="icon-button"
                   title={t('删除', 'Delete')}
                   onClick={() =>
-                    save({ rules: s.rules.filter((rule) => rule.domain !== r.domain) }).catch(error)
+                    save({ rules: s.rules.filter((rule) => ruleKey(rule) !== ruleKey(r)) }).catch(error)
                   }
                 >
                   <Trash2 size={16} />
@@ -618,11 +771,13 @@ export function Privacy() {
             'Audio translation needs confirmation each time. English recognition runs on device without a microphone. First use on a site downloads a 41 MB model from ccoreilly.github.io. Your selected service translates the recognised text.',
           )}
         </p>
-        {s.provider !== 'native' && (
+        {(s.provider !== 'native' ||
+          config.approved ||
+          (config.approvedProviders?.some((id) => id !== 'native') ?? false)) && (
           <Option
             title={t('翻译服务授权', 'Provider authorization')}
             hint={
-              config.approved
+              config.approved || (config.approvedProviders?.some((id) => id !== 'native') ?? false)
                 ? t(
                     '撤回后停止当前任务，清空内存缓存，自动翻译将暂停至下次授权。',
                     'Revoking stops current jobs, clears the memory cache and pauses automatic translation until you allow it again.',
@@ -635,7 +790,9 @@ export function Privacy() {
           >
             <button
               class="secondary"
-              disabled={!config.approved}
+              disabled={
+                !config.approved && !(config.approvedProviders?.some((id) => id !== 'native') ?? false)
+              }
               onClick={async () => {
                 try {
                   await rpc('revoke')

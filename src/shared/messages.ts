@@ -20,6 +20,7 @@ export type PageState = {
   scope: Settings['scope']
   detected?: Lang
   host: string
+  path?: string
 }
 export type Action =
   | 'toggle'
@@ -35,7 +36,12 @@ export type Action =
   | 'retry'
   | 'screenshot'
 export type PageMessage = { action: Action; approved?: boolean }
-export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
+export type Config = {
+  settings: Settings
+  approved: boolean
+  approvedProviders?: EngineId[]
+  configured: EngineId[]
+}
 export type Translation = { text: string; detected?: Lang }
 type Connection = Pick<Settings, 'provider' | 'connectionId'>
 export type Batch = Connection & {
@@ -56,12 +62,15 @@ export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?
 export interface Protocol {
   speechWorker: [undefined, string]
   config: [undefined, Config]
-  save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
+  save: [
+    { patch: Partial<Settings>; secret?: string; approve?: boolean; approveProvider?: EngineId },
+    Config,
+  ]
   approve: [Connection, boolean]
   revoke: [undefined, Config]
   translate: [Batch, Translation]
   cancel: [string, boolean]
-  open: [{ page: Page }, boolean]
+  open: [{ page: Page; query?: string }, boolean]
   add: [Omit<Bookmark, 'id' | 'created'>, boolean]
   items: [undefined, Bookmark[]]
   forget: [string, Bookmark[]]
@@ -88,7 +97,7 @@ export async function rpc<K extends keyof Protocol>(
     return reply.value
   }
 }
-export function confirmProvider({ provider, connectionId }: Settings) {
+export function confirmProvider({ provider, connectionId }: Connection) {
   return rpc('approve', { provider, connectionId })
 }
 export async function translate(...args: Parameters<typeof translateWithSource>) {

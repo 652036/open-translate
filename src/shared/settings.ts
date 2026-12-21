@@ -14,7 +14,11 @@ import {
 export const translationStyles = ['line', 'tint', 'plain', 'underline', 'blur'] as const
 export type Rule = {
   domain: string
+  path?: string
   action: 'manual' | 'auto' | 'never'
+  provider?: EngineId
+  mode?: Settings['mode']
+  scope?: Settings['scope']
   include?: string
   exclude?: string
   captionSelector?: string
@@ -128,14 +132,46 @@ export function normalizeDomain(raw: string) {
     return ''
   }
 }
-export function matchingRule(rules: Rule[], host: string): Rule | undefined {
+export function normalizePath(raw: string): string | undefined {
+  const trimmed = raw.trim().slice(0, 256)
+  if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) return undefined
+  const cut = trimmed.split(/[?#]/, 1)[0]
+  if (!cut) return undefined
+  const prefixed = cut.startsWith('/') ? cut : '/' + cut
+  const collapsed = prefixed.replace(/\/{2,}/g, '/').replace(/\/+$/, '')
+  return collapsed || undefined
+}
+export function ruleKey(rule: Pick<Rule, 'domain' | 'path'>) {
+  return rule.domain + (rule.path ?? '')
+}
+function matchPath(rulePath: string | undefined, pathname: string) {
+  if (!rulePath) return true
+  const current = normalizePath(pathname)
+  if (!current) return false
+  return current === rulePath || current.startsWith(rulePath + '/')
+}
+export function matchingRule(rules: Rule[], host: string, pathname = '/'): Rule | undefined {
   const name = host.toLowerCase()
-  return (
-    rules.find((rule) => rule.domain === name) ??
-    rules
-      .filter((r) => r.domain.startsWith('*.') && name.endsWith(r.domain.slice(1)))
-      .sort((a, b) => b.domain.length - a.domain.length)[0]
-  )
+  const matched = rules.filter((rule) => {
+    const hostMatch =
+      rule.domain === name || (rule.domain.startsWith('*.') && name.endsWith(rule.domain.slice(1)))
+    return hostMatch && matchPath(rule.path, pathname)
+  })
+  if (!matched.length) return undefined
+  const rank = (r: Rule) => {
+    const exact = r.domain === name
+    const hasPath = !!r.path
+    if (exact && hasPath) return 4
+    if (exact) return 3
+    if (hasPath) return 2
+    return 1
+  }
+  return matched.sort((a, b) => {
+    const tierDiff = rank(b) - rank(a)
+    if (tierDiff) return tierDiff
+    if (b.domain.length !== a.domain.length) return b.domain.length - a.domain.length
+    return (b.path?.length ?? 0) - (a.path?.length ?? 0)
+  })[0]
 }
 
 export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
@@ -198,10 +234,16 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
     for (const raw of value.rules.slice(0, 500)) {
       if (!record(raw)) continue
       const domain = normalizeDomain(clean(raw.domain))
-      if (!domain || result.rules.some((r) => r.domain === domain)) continue
+      const path = normalizePath(clean(raw.path, 256))
+      const key = ruleKey({ domain, path })
+      if (!domain || result.rules.some((r) => ruleKey(r) === key)) continue
       result.rules.push({
         domain,
+        path,
         action: pick(['auto', 'never', 'manual'], raw.action, 'manual'),
+        provider: engineIds.includes(raw.provider as EngineId) ? (raw.provider as EngineId) : undefined,
+        mode: raw.mode === 'dual' || raw.mode === 'only' ? raw.mode : undefined,
+        scope: raw.scope === 'article' || raw.scope === 'full' ? raw.scope : undefined,
         include: clean(raw.include, 512),
         exclude: clean(raw.exclude, 512),
         captionSelector: clean(raw.captionSelector, 256) || undefined,
@@ -228,8 +270,11 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
 
 // Import preferences without accepting a new server, provider or automatic data sharing policy.
 export function portable(settings: Settings) {
-  const { profiles, provider, connectionId, ...rest } = settings
-  return rest
+  const { profiles, provider, connectionId, rules, ...rest } = settings
+  return {
+    ...rest,
+    rules: rules.map(({ provider: _provider, ...rule }) => rule),
+  }
 }
 export function importPreferences(input: unknown, current: Settings): Settings {
   if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error('invalid')
@@ -238,7 +283,7 @@ export function importPreferences(input: unknown, current: Settings): Settings {
     profiles: current.profiles,
     provider: current.provider,
   })
-  s.rules = s.rules.map((r) => ({
+  s.rules = s.rules.map(({ provider: _provider, ...r }) => ({
     ...r,
     action: r.action === 'auto' ? 'manual' : r.action,
     // A remote settings file cannot convert page text into an automatic caption feed.

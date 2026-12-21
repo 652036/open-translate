@@ -17,10 +17,10 @@ import {
   pageMessage,
 } from '../shared/messages'
 import { codeOf } from '../shared/errors'
-import { engine, endpoint, originPattern } from '../shared/catalog'
+import { engine, engineIds, endpoint, originPattern } from '../shared/catalog'
 import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
-import { matchingRule } from '../shared/settings'
+import { matchingRule, ruleKey } from '../shared/settings'
 import { TranslatorQueue } from './queue'
 import { startsKey, type StartLog } from './rate'
 
@@ -47,13 +47,19 @@ const extension = chrome.runtime.getURL('')
 const access = chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })
 access?.catch(() => {})
 
-function pageURL(page: Page, token?: string) {
-  return (
-    chrome.runtime.getURL('app.html') +
-    '#' +
-    encodeURIComponent(page) +
-    (token ? '?import=' + token : '')
-  )
+function pageURL(page: Page, token?: string, query?: string) {
+  const suffix = token ? '?import=' + token : query ? '?' + query : ''
+  return chrome.runtime.getURL('app.html') + '#' + encodeURIComponent(page) + suffix
+}
+function ruleForSender(rules: Parameters<typeof matchingRule>[0], sender: chrome.runtime.MessageSender) {
+  const raw = sender.frameId === 0 && sender.tab?.url ? sender.tab.url : sender.url
+  if (!raw || raw.startsWith(extension)) return undefined
+  try {
+    const url = new URL(raw)
+    return matchingRule(rules, url.hostname, url.pathname)
+  } catch {
+    return undefined
+  }
 }
 async function handoff(item: Handoff) {
   const token = crypto.randomUUID()
@@ -84,12 +90,14 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
     throw new Error('invalid')
   const state = await readState()
   const s = state.settings
-  if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
-  if (!approved(state)) throw new Error('consent')
-  if (sender.url && !sender.url.startsWith(extension)) {
-    const rule = matchingRule(s.rules, new URL(sender.url).hostname)
-    if (rule?.action === 'never') throw new Error('blocked')
-  }
+  const rule = ruleForSender(s.rules, sender)
+  if (rule?.action === 'never') throw new Error('blocked')
+  const allowedProvider =
+    sender.url && !sender.url.startsWith(extension) ? (rule?.provider ?? s.provider) : s.provider
+  if (provider !== allowedProvider || data.connectionId !== state.connectionId)
+    throw new Error('changed')
+  if (!engine(provider).free && !secret(state, provider)) throw new Error('key')
+  if (!approved(state, provider)) throw new Error('consent')
   const profile = s.profiles[provider]
   if (
     (engine(provider).custom || engine(provider).optional) &&
@@ -158,29 +166,36 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
     case 'speechWorker': {
       // Return one packaged resource to our top-frame script. No caller URL
       // or external script source is accepted and no public resource is exposed.
-      if (!sender.tab || sender.frameId !== 0 || !publicConfig(await readState()).approved)
+      const state = await readState()
+      const rule = ruleForSender(state.settings.rules, sender)
+      const effectiveProvider = rule?.provider ?? state.settings.provider
+      if (!sender.tab || sender.frameId !== 0 || !approved(state, effectiveProvider))
         throw new Error('invalid')
       const response = await fetch(chrome.runtime.getURL('speech-worker.js'))
       if (!response.ok) throw new Error('unavailable')
       return response.text()
     }
     case 'config': {
-      const config = publicConfig(await readState())
+      const state = await readState()
+      const config = publicConfig(state)
       if (!trusted) {
         const s = config.settings
-        const r = sender.url ? matchingRule(s.rules, new URL(sender.url).hostname) : undefined
+        const r = ruleForSender(s.rules, sender)
+        const effectiveProvider = r?.provider ?? s.provider
         s.rules = r ? [r] : []
-        if (s.provider !== 'native') s.glossary = []
-        const profile = s.profiles[s.provider]
+        if (effectiveProvider !== 'native') s.glossary = []
+        const profile = s.profiles[effectiveProvider]
         s.profiles =
           profile?.pageContext || profile?.selectionContext
             ? {
-                [s.provider]: {
+                [effectiveProvider]: {
                   pageContext: profile.pageContext,
                   selectionContext: profile.selectionContext,
                 },
               }
             : {}
+        config.approved = approved(state, effectiveProvider)
+        config.approvedProviders = undefined
         config.configured = []
       }
       return config
@@ -202,14 +217,18 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
           change = { patch: {} }
         } else if (type === 'rule') {
           const rule = data as Protocol['rule'][0]
+          const key = ruleKey(rule)
           change = {
-            patch: { rules: [rule, ...old.settings.rules.filter((r) => r.domain !== rule.domain)] },
+            patch: { rules: [rule, ...old.settings.rules.filter((r) => ruleKey(r) !== key)] },
           }
         } else if (type === 'approve') {
           const approval = data as Protocol['approve'][0]
-          if (old.settings.provider !== approval.provider || old.connectionId !== approval.connectionId)
-            throw new Error('changed')
-          change = { patch: {}, approve: true }
+          const matchedRule = ruleForSender(old.settings.rules, sender)
+          const allowed = trusted
+            ? engineIds.includes(approval.provider)
+            : approval.provider === (matchedRule?.provider ?? old.settings.provider)
+          if (!allowed || old.connectionId !== approval.connectionId) throw new Error('changed')
+          change = { patch: {}, approve: true, approveProvider: approval.provider }
         } else change = data as Protocol['save'][0]
         const next = await saveState(old, change, type === 'revoke')
         queue.setLimits(next.settings.minuteLimits)
@@ -230,9 +249,11 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       if (type !== 'approve') notifyTabs().catch(() => {})
       return type === 'approve' ? true : config
     }
-    case 'open':
-      await chrome.tabs.create({ url: pageURL((data as Protocol['open'][0]).page) })
+    case 'open': {
+      const target = data as Protocol['open'][0]
+      await chrome.tabs.create({ url: pageURL(target.page, undefined, target.query) })
       return true
+    }
     case 'add':
       return locked(() => remember(data as Protocol['add'][0]))
     case 'items':

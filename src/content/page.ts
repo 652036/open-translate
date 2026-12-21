@@ -1,4 +1,5 @@
-import { matchingRule, choose, type Settings } from '../shared/settings'
+import { choose, type Settings } from '../shared/settings'
+import { effectiveForPage, isProviderApproved } from '../shared/rules'
 import { webProvider } from '../shared/catalog'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
 import { normalizeLang } from '../shared/languages'
@@ -13,13 +14,17 @@ import { blockAt, own, segments, snapshot, validSelector } from './segments'
 import { needsSense, selectionWindow, sourceSentence } from '../shared/senses'
 
 function effective(config: Config) {
-  const rule = matchingRule(config.settings.rules, location.hostname)
-  const settings = {
-    ...config.settings,
-    target: rule?.target ?? config.settings.target,
-    style: rule?.style ?? config.settings.style,
+  const { settings, rule, blocked } = effectiveForPage(
+    config.settings,
+    location.hostname,
+    location.pathname,
+  )
+  return {
+    settings,
+    rule,
+    approved: isProviderApproved(config, settings.provider),
+    blocked,
   }
-  return { settings, rule, approved: config.approved, blocked: rule?.action === 'never' }
 }
 function selection({ settings: s, rule }: ReturnType<typeof effective>) {
   const selected = getSelection()
@@ -165,6 +170,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     return {
       ...reader.stats,
       host: location.hostname,
+      path: location.pathname,
       captions: captionsOn(),
       voice: voice ? true : document.querySelector('video,audio') ? false : undefined,
       blocked: active.blocked,
@@ -481,6 +487,16 @@ export async function mountPage(hooks: PageHooks = {}) {
       write(true)
     }
   })
+  let lastPath = location.pathname
+  function checkPath() {
+    if (location.pathname === lastPath) return
+    lastPath = location.pathname
+    void action('settings')
+  }
+  window.addEventListener('popstate', checkPath)
+  const nav = (window as Window & { navigation?: EventTarget }).navigation
+  nav?.addEventListener?.('navigatesuccess', checkPath)
+  window.setInterval(checkPath, 500)
   apply(active, true)
   return action
 }

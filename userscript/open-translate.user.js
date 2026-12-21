@@ -1748,6 +1748,220 @@
     return target === "zh-CN" || target === "zh-TW" ? script !== "zh-CN" || page === "ja" || page?.startsWith("zh-") && page !== target || target === "zh-TW" && page !== "zh-TW" ? !1 : (text.match(new RegExp("\\p{Script=Han}", "gu"))?.length ?? 0) >= Math.max(1, (text.match(/[a-z]/gi)?.length ?? 0) / 2) : target === "ja" || target === "ko" ? script === target : !!page && page === target && (!script || script === target);
   }
 
+  // src/shared/settings.ts
+  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
+  function defaults(locale = "zh") {
+    let chinese = locale.toLowerCase().startsWith("zh");
+    return {
+      provider: "google",
+      profiles: {},
+      minuteLimits: {},
+      source: "auto",
+      target: chinese ? "zh-CN" : "en",
+      writing: chinese ? "en" : "zh-CN",
+      mode: "dual",
+      scope: "article",
+      style: "line",
+      scale: 100,
+      accent: "#078373",
+      theme: "system",
+      locale: chinese ? "zh" : "en",
+      tone: "natural",
+      floating: !0,
+      selection: !0,
+      hover: !1,
+      hoverKey: "Alt",
+      tripleSpace: !1,
+      subtitles: !1,
+      pageCaptions: !0,
+      captionPreload: !0,
+      captionScale: 100,
+      skipTarget: !0,
+      enhance: !0,
+      cache: !0,
+      rules: [],
+      glossary: []
+    };
+  }
+  function pick(list, value, fallback) {
+    return list.includes(value) ? value : fallback;
+  }
+  function clamp(value, min, max2, fallback = 100) {
+    return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
+  }
+  function record(v3) {
+    return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
+  }
+  function clean(s3, max2 = 300) {
+    return typeof s3 == "string" ? s3.trim().slice(0, max2) : "";
+  }
+  function normalizeDomain(raw) {
+    let input = raw.trim().toLowerCase(), wildcard = input.startsWith("*.");
+    try {
+      let value = wildcard ? input.slice(2) : input, url = new URL(value.includes("://") ? value : "https://" + value);
+      return !/^https?:$/.test(url.protocol) || url.username || url.password || url.hostname.includes("*") || !/^[a-z0-9_.-]+$|^\[[a-f0-9:]+\]$/.test(url.hostname) || wildcard && !url.hostname.includes(".") ? "" : (wildcard ? "*." : "") + url.hostname;
+    } catch {
+      return "";
+    }
+  }
+  function normalizePath(raw) {
+    let trimmed = raw.trim().slice(0, 256);
+    if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) return;
+    let cut = trimmed.split(/[?#]/, 1)[0];
+    return cut && (cut.startsWith("/") ? cut : "/" + cut).replace(/\/{2,}/g, "/").replace(/\/+$/, "") || void 0;
+  }
+  function ruleKey(rule) {
+    return rule.domain + (rule.path ?? "");
+  }
+  function matchPath(rulePath, pathname) {
+    if (!rulePath) return !0;
+    let current3 = normalizePath(pathname);
+    return current3 ? current3 === rulePath || current3.startsWith(rulePath + "/") : !1;
+  }
+  function matchingRule(rules, host, pathname = "/") {
+    let name = host.toLowerCase(), matched = rules.filter((rule) => (rule.domain === name || rule.domain.startsWith("*.") && name.endsWith(rule.domain.slice(1))) && matchPath(rule.path, pathname));
+    if (!matched.length) return;
+    let rank = (r3) => {
+      let exact = r3.domain === name, hasPath = !!r3.path;
+      return exact && hasPath ? 4 : exact ? 3 : hasPath ? 2 : 1;
+    };
+    return matched.sort((a4, b) => {
+      let tierDiff = rank(b) - rank(a4);
+      return tierDiff || (b.domain.length !== a4.domain.length ? b.domain.length - a4.domain.length : (b.path?.length ?? 0) - (a4.path?.length ?? 0));
+    })[0];
+  }
+  function normalizeSettings(value, locale = "zh") {
+    let result = defaults(locale);
+    if (!record(value)) return result;
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+      for (let id of ["google", "bing"]) {
+        let n2 = value.minuteLimits[id];
+        typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
+      }
+    for (let key of [
+      "floating",
+      "selection",
+      "hover",
+      "tripleSpace",
+      "subtitles",
+      "pageCaptions",
+      "captionPreload",
+      "skipTarget",
+      "enhance",
+      "cache"
+    ])
+      typeof value[key] == "boolean" && (result[key] = value[key]);
+    if (record(value.profiles))
+      for (let id of engineIds) {
+        let p3 = value.profiles[id];
+        if (!record(p3)) continue;
+        let url = clean(p3.url, 1024);
+        result.profiles[id] = {
+          url: engine(id).custom && validEndpoint(url) ? url : void 0,
+          model: clean(p3.model, 128) || void 0,
+          region: clean(p3.region, 64) || void 0,
+          guide: supportsPrompt(id) && clean(p3.guide, 500) || void 0,
+          context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
+          pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
+          selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
+        };
+      }
+    if (Array.isArray(value.rules))
+      for (let raw of value.rules.slice(0, 500)) {
+        if (!record(raw)) continue;
+        let domain = normalizeDomain(clean(raw.domain)), path = normalizePath(clean(raw.path, 256)), key = ruleKey({ domain, path });
+        !domain || result.rules.some((r3) => ruleKey(r3) === key) || result.rules.push({
+          domain,
+          path,
+          action: pick(["auto", "never", "manual"], raw.action, "manual"),
+          provider: engineIds.includes(raw.provider) ? raw.provider : void 0,
+          mode: raw.mode === "dual" || raw.mode === "only" ? raw.mode : void 0,
+          scope: raw.scope === "article" || raw.scope === "full" ? raw.scope : void 0,
+          include: clean(raw.include, 512),
+          exclude: clean(raw.exclude, 512),
+          captionSelector: clean(raw.captionSelector, 256) || void 0,
+          style: translationStyles.find((v3) => v3 === raw.style),
+          target: langCodes.includes(raw.target) ? raw.target : void 0
+        });
+      }
+    if (Array.isArray(value.glossary))
+      for (let raw of value.glossary.slice(0, 2e3)) {
+        if (!record(raw)) continue;
+        let from = clean(raw.from, 100), to = clean(raw.to, 200);
+        from && to && result.glossary.push({
+          from,
+          to,
+          target: langCodes.includes(raw.target) ? raw.target : void 0
+        });
+      }
+    return result;
+  }
+  function portable(settings) {
+    let { profiles, provider, connectionId, rules, ...rest } = settings;
+    return {
+      ...rest,
+      rules: rules.map(({ provider: _provider, ...rule }) => rule)
+    };
+  }
+  function importPreferences(input, current3) {
+    if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
+    let s3 = normalizeSettings({
+      ...input.preferences,
+      profiles: current3.profiles,
+      provider: current3.provider
+    });
+    return s3.rules = s3.rules.map(({ provider: _provider, ...r3 }) => ({
+      ...r3,
+      action: r3.action === "auto" ? "manual" : r3.action,
+      // A remote settings file cannot convert page text into an automatic caption feed.
+      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
+    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
+  }
+  function choose(s3, zh2, en) {
+    return s3.locale === "zh" ? zh2 : en;
+  }
+
+  // src/shared/rules.ts
+  function upsertRule(rules, next, replaceKey) {
+    let key = ruleKey(next);
+    return [
+      next,
+      ...rules.filter((r3) => {
+        let existing = ruleKey(r3);
+        return existing !== key && (!replaceKey || existing !== replaceKey);
+      })
+    ];
+  }
+  function mutateSiteRule(rules, host, pathname = "/", patch = {}) {
+    let domain = normalizeDomain(host);
+    if (!domain) return { rules, rule: { domain: "", action: "manual", ...patch } };
+    let matched = matchingRule(rules, domain, pathname), isWildcard = !!matched?.domain.startsWith("*."), base = matched ? { ...matched, domain: isWildcard ? domain : matched.domain } : { domain, action: "manual" }, path = patch.path !== void 0 ? normalizePath(patch.path) : base.path ? normalizePath(base.path) : void 0, next = {
+      ...base,
+      ...patch,
+      domain,
+      path
+    }, replaceKey = matched && !isWildcard ? ruleKey(matched) : void 0;
+    return { rules: upsertRule(rules, next, replaceKey), rule: next };
+  }
+  function effectiveForPage(settings, host, pathname = "/") {
+    let rule = host ? matchingRule(settings.rules, host, pathname) : void 0;
+    return { settings: {
+      ...settings,
+      provider: rule?.provider ?? settings.provider,
+      mode: rule?.mode ?? settings.mode,
+      scope: rule?.scope ?? settings.scope,
+      target: rule?.target ?? settings.target,
+      style: rule?.style ?? settings.style
+    }, rule, blocked: rule?.action === "never" };
+  }
+  function isProviderApproved(config, provider) {
+    return provider === "native" ? !0 : config.approvedProviders ? config.approvedProviders.includes(provider) : config.approved;
+  }
+  function isProviderConfigured(config, provider) {
+    let def = engine(provider);
+    return !(!def.free && !config.configured.includes(provider) || def.custom && !config.settings.profiles[provider]);
+  }
+
   // third_party/brands/catalog.json
   var catalog_default = {
     distinctive: [
@@ -8501,7 +8715,7 @@
   function needsSense(text, source, target) {
     return (source === "en" || source === "auto") && (target === "zh-CN" || target === "zh-TW") && testWord.test(text);
   }
-  function clean(input) {
+  function clean2(input) {
     return input.replace(
       /https?:\/\/[^\s⟦⟧<>]+|(?<![\w.+-])[\w.+-]+@[\w.-]+\.\w+|[@#][\w.-]+|⟦\s*\d+\s*⟧/giu,
       " "
@@ -8546,12 +8760,12 @@
         return ["finance"];
     }
     let candidates2 = /* @__PURE__ */ new Set();
-    for (let [word2] of clean(text).matchAll(words))
+    for (let [word2] of clean2(text).matchAll(words))
       for (let topic of optionsFor(word2.toLowerCase())) candidates2.add(topic);
-    let evidence = typeof context == "string" ? context : context.before + " " + context.after, result = topics(clean(evidence.slice(-480)), candidates2);
+    let evidence = typeof context == "string" ? context : context.before + " " + context.after, result = topics(clean2(evidence.slice(-480)), candidates2);
     if (result.length) return result;
     if (typeof context != "string" && context.nearby) {
-      let broader = topics(clean(context.nearby), candidates2);
+      let broader = topics(clean2(context.nearby), candidates2);
       if (broader.length) return broader;
     }
   }
@@ -9432,148 +9646,323 @@
     download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
   }
 
-  // src/shared/settings.ts
-  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
-  function defaults(locale = "zh") {
-    let chinese = locale.toLowerCase().startsWith("zh");
-    return {
-      provider: "google",
-      profiles: {},
-      minuteLimits: {},
-      source: "auto",
-      target: chinese ? "zh-CN" : "en",
-      writing: chinese ? "en" : "zh-CN",
-      mode: "dual",
-      scope: "article",
-      style: "line",
-      scale: 100,
-      accent: "#078373",
-      theme: "system",
-      locale: chinese ? "zh" : "en",
-      tone: "natural",
-      floating: !0,
-      selection: !0,
-      hover: !1,
-      hoverKey: "Alt",
-      tripleSpace: !1,
-      subtitles: !1,
-      pageCaptions: !0,
-      captionPreload: !0,
-      captionScale: 100,
-      skipTarget: !0,
-      enhance: !0,
-      cache: !0,
-      rules: [],
-      glossary: []
-    };
-  }
-  function pick(list, value, fallback) {
-    return list.includes(value) ? value : fallback;
-  }
-  function clamp(value, min, max2, fallback = 100) {
-    return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
-  }
-  function record(v3) {
-    return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
-  }
-  function clean2(s3, max2 = 300) {
-    return typeof s3 == "string" ? s3.trim().slice(0, max2) : "";
-  }
-  function normalizeDomain(raw) {
-    let input = raw.trim().toLowerCase(), wildcard = input.startsWith("*.");
-    try {
-      let value = wildcard ? input.slice(2) : input, url = new URL(value.includes("://") ? value : "https://" + value);
-      return !/^https?:$/.test(url.protocol) || url.username || url.password || url.hostname.includes("*") || !/^[a-z0-9_.-]+$|^\[[a-f0-9:]+\]$/.test(url.hostname) || wildcard && !url.hostname.includes(".") ? "" : (wildcard ? "*." : "") + url.hostname;
-    } catch {
-      return "";
+  // third_party/immersive-translate/sites.json
+  var sites_default = [
+    {
+      hosts: ["twitter.com", "tweetdeck.twitter.com", "mobile.twitter.com"],
+      include: [
+        '[data-testid="tweetText"]',
+        ".tweet-text",
+        ".js-quoted-tweet-text",
+        "[data-testid='card.layoutSmall.detail'] > div:nth-child(2)",
+        "[data-testid='developerBuiltCardContainer'] > div:nth-child(2)",
+        "[data-testid='card.layoutLarge.detail'] > div:nth-child(2)"
+      ],
+      multilingual: !0
+    },
+    {
+      hosts: ["news.ycombinator.com"],
+      include: [
+        ".titleline > a",
+        ".comment",
+        ".toptext",
+        "a.hn-item-title",
+        ".hn-comment-text",
+        ".hn-story-title"
+      ]
+    },
+    {
+      hosts: ["www.reddit.com"],
+      include: [
+        "h1",
+        "[data-click-id=body] h3",
+        "[data-click-id=background] h3",
+        "[data-testid=comment]",
+        "[data-adclicklocation=media]",
+        ".Comment__body",
+        "faceplate-batch .md"
+      ],
+      multilingual: !0
+    },
+    {
+      hosts: ["old.reddit.com"],
+      path: "/\\.compact$",
+      include: [".title > a", ".usertext-body"],
+      multilingual: !0
+    },
+    {
+      hosts: ["old.reddit.com"],
+      include: ["p.title > a", "[role=main] .md-container"],
+      multilingual: !0
+    },
+    { hosts: ["finance.yahoo.com"], path: "^/$", include: ["h3"] },
+    {
+      hosts: ["www.bloomberg.com"],
+      path: "^/[A-Za-z0-9]*$",
+      include: [
+        "article h3",
+        "article .single-story-module__headline-link",
+        "article [data-tracking-type=Story]",
+        "article .story-list-story__info__headline"
+      ]
+    },
+    { hosts: ["translatewebpages.org"], path: "^/result/.+", include: ["div"] },
+    {
+      hosts: ["www.cell.com"],
+      include: [
+        "div.section-paragraph > div.section-paragraph > div.section-paragraph",
+        "section > div.section-paragraph",
+        "h4",
+        "h3",
+        "h2"
+      ]
+    },
+    { hosts: ["www.msdmanuals.com"], include: [], exclude: [".d-none"] },
+    { hosts: ["www.reuters.com"], include: ["main"] },
+    { hosts: ["finance.yahoo.com"], path: "^/news(?:/|$)", include: ["[role=article]"] },
+    { hosts: ["www.whatsonweibo.com"], include: ["#mvp-post-main"] },
+    { hosts: ["www.wsj.com", "www.economist.com"], include: ["main"] },
+    { hosts: ["mail.jabber.org", "antirez.com"], include: ["pre"] },
+    { hosts: ["github.com"], include: [".markdown-title", ".markdown-body"], multilingual: !0 },
+    { hosts: ["www.youtube.com"], include: ["#content-text"], multilingual: !0 },
+    {
+      hosts: ["www.facebook.com"],
+      include: ["div[data-ad-comet-preview=message] > div > div"],
+      multilingual: !0
+    },
+    {
+      hosts: ["*.substack.com", "substack.com"],
+      include: [".post-preview-title", ".post-preview-description", ".post", ".comment-body"]
+    },
+    { hosts: ["www.nature.com"], include: ["article"] },
+    {
+      hosts: ["seekingalpha.com"],
+      include: [
+        "[data-test-id='post-list-item'] h3",
+        "div.wsb_section",
+        "[data-test-id=card-container]"
+      ],
+      splitBreaks: !0
+    },
+    { hosts: ["hn.algolia.com"], include: [".Story_title"] },
+    {
+      hosts: ["read.readwise.io"],
+      include: ['div[class^="_titleRow_"]', 'div[class^="_description_"]', "#document-text-content"],
+      multilingual: !0
+    },
+    {
+      hosts: ["www.inoreader.com"],
+      include: [".article_title", ".article_content"],
+      multilingual: !0
+    },
+    {
+      hosts: ["mail.google.com"],
+      include: [
+        "h2[data-thread-perm-id]",
+        "span[data-thread-id]",
+        "div[data-message-id] :is(h1,h2,h3,h4,h5,h6,ol,p,li)"
+      ],
+      multilingual: !0
+    },
+    {
+      hosts: ["www.producthunt.com"],
+      include: [
+        "h2",
+        "div.layoutCompact div[class^='styles_htmlText__']",
+        ".fontWeight-400.fontSize-desktop-16.color-lighter-grey",
+        "a[href^='/discussions/'].fontWeight-600",
+        "div.color-darker-grey.fontSize-14.fontWeight-400.noOfLines-undefined",
+        "div.color-darker-grey.fontSize-16.fontWeight-400.noOfLines-undefined",
+        "div[class^='styles_htmlText__']"
+      ]
+    },
+    { hosts: ["arxiv.org"], include: ["blockquote.abstract", "h1"] },
+    { hosts: ["discord.com"], include: ["div[id^='message-content-']"], multilingual: !0 },
+    {
+      hosts: ["web.telegram.org"],
+      path: "^/(?:[akz]/|$)",
+      include: [".text-content"],
+      multilingual: !0
+    },
+    { hosts: ["gist.github.com"], include: [".markdown-body", ".readme"], multilingual: !0 },
+    { hosts: ["www.politico.com"], include: ["main"] },
+    { hosts: ["lobste.rs"], include: [".u-repost-of", ".comment_text"] },
+    { hosts: ["*.slack.com"], include: [".p-rich_text_section"], multilingual: !0 },
+    { hosts: ["1paragraph.app"], include: ["[xmlns='http://www.w3.org/1999/xhtml']"] },
+    { hosts: ["www.nytimes.com"], include: ["h1", "[name=articleBody]"] },
+    { hosts: ["reader.960960.xyz"], include: ["body > *"] },
+    {
+      hosts: [
+        "stackoverflow.com",
+        "superuser.com",
+        "askubuntu.com",
+        "serverfault.com",
+        "stackexchange.com",
+        "*.stackexchange.com"
+      ],
+      include: [".s-post-summary--content-title", "h1 > a", ".comment-copy", "[itemprop=text]"]
+    },
+    {
+      hosts: ["app.daily.dev"],
+      include: ["h1", ".typo-body", "article h3", "[class^=markdown_markdown]"]
+    },
+    {
+      hosts: [
+        "www.google.com",
+        "www.google.co.uk",
+        "www.google.com.hk",
+        "www.google.com.tw",
+        "www.google.co.jp",
+        "www.google.de",
+        "www.google.fr",
+        "www.google.ca",
+        "www.google.com.au",
+        "www.google.co.in",
+        "www.google.es",
+        "www.google.it"
+      ],
+      include: [
+        "h2",
+        "a h3",
+        "div[data-content-feature='1'] > div",
+        "a [aria-level='3']",
+        "a [aria-level='3'] + div",
+        ".Uroaid"
+      ],
+      multilingual: !0
+    },
+    { hosts: ["www.urbandictionary.com"], include: ["div.meaning", "div.example"] },
+    {
+      hosts: ["answers.microsoft.com"],
+      include: [
+        "h1",
+        "div.thread-message-content div.thread-message-content-body-text",
+        "div.thread-message-content-body-text"
+      ]
+    },
+    {
+      hosts: ["www.getrevue.co"],
+      include: [".item-header", ".revue-p", ".introduction-subject", ".revue-ul > li", ".header-text"]
+    },
+    {
+      hosts: ["www.pixelmator.com"],
+      path: "^/community(?:/|$)",
+      include: [".content", ".topic-title", ".topictitle"]
+    },
+    {
+      hosts: ["kyivindependent.com"],
+      include: [
+        "[class^=CardFeaturedBlock_cardFeaturedBlock__title]",
+        "[class^=CardBasic_cardBasic__title]",
+        "[class^=CardExclusive_cardExclusive__title]",
+        "[class^=card-horizontal-small_cardHorizontalSmall__title]",
+        "article"
+      ]
+    },
+    { hosts: ["lowendtalk.com"], include: ["[role=heading]", "h1", ".userContent"] },
+    {
+      hosts: ["zlibrary24tuxziyiyfr7zd46ytefdqbqd2axkmxm4o5374ptpc52fad.onion"],
+      include: [".blogText", ".jscommentsCommentText"]
+    },
+    { hosts: ["www.sciencedirect.com"], include: ["h1", "article"] },
+    {
+      hosts: ["www.linkedin.com"],
+      include: [".feed-shared-update-v2__description-wrapper", "article.jobs-description__container"]
+    },
+    { hosts: ["www.indiehackers.com"], include: ["h1", ".feed-item__title-link", ".content"] },
+    { hosts: ["libreddit.de"], include: ["h2.post_title", ".comment_body > .md"] },
+    { hosts: ["www.notion.so", "*.notion.site", "notion.site"], include: ["div[data-block-id]"] },
+    {
+      hosts: ["www.newyorker.com"],
+      include: ["h1", "[data-testid=SummaryItemHed]", "[data-testid=BodyWrapper]"]
+    },
+    {
+      hosts: ["start.me"],
+      include: [
+        ".rss-article__title",
+        ".rss-articles-list__article-link",
+        ".rss-showcase__title",
+        ".rss-showcase__text"
+      ]
+    },
+    {
+      hosts: ["developer.apple.com"],
+      path: "^/documentation(?:/|$)",
+      include: [".contenttable .content", "h3.title"]
     }
+  ];
+
+  // src/content/sites.ts
+  var sites = sites_default;
+  function profileFor(host, path) {
+    return sites.find(
+      (rule) => rule.hosts.some(
+        (domain) => domain.startsWith("*.") ? host.endsWith(domain.slice(1)) && host.length > domain.length - 1 : host === domain
+      ) && (!rule.path || new RegExp(rule.path).test(path))
+    );
   }
-  function matchingRule(rules, host) {
-    let name = host.toLowerCase();
-    return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
+  var current2 = {
+    "github.com": ".comment-body,[data-testid=issue-title],.repository-content h1,.markdown-body",
+    "mail.google.com": "div[data-message-id] :is(.a3s,[data-message-body],.ii.gt)",
+    "www.youtube.com": "#title h1,#description-inline-expander,#content-text,#video-title,#description-text",
+    "m.youtube.com": "ytm-slim-video-metadata-section-renderer h1,ytm-comment-renderer .comment-text,ytm-video-with-context-renderer h3",
+    "www.reddit.com": "shreddit-post,shreddit-comment,[data-testid=post-container]",
+    "www.google.com": "#search,#rso,#rhs",
+    "news.ycombinator.com": ".titleline,.commtext,.toptext",
+    "www.bing.com": "#b_results,#b_context",
+    "www.facebook.com": "[data-ad-preview=message],[data-ad-comet-preview=message],[data-testid=post_message]",
+    "web.telegram.org": ".message-content .text-content,.message .translatable-message,.message .message-text",
+    "www.linkedin.com": ".feed-shared-update-v2__description,.update-components-text,.comments-comment-item__main-content",
+    "arxiv.org": "h1.title,blockquote.abstract",
+    "stackoverflow.com": ".s-prose,.js-post-body,.question-hyperlink",
+    "www.producthunt.com": "[data-test=post-name],[data-test=post-tagline]",
+    "bsky.app": "[data-testid=postText],[data-testid=postThreadItem-by-author] [data-testid=postText]"
+  }, metadata = {
+    "www.reddit.com": '[slot=authorName],[slot=author-name],a[href^="/user/"],[data-testid=post_author_link]',
+    "www.facebook.com": "[data-hovercard],h2,h3",
+    "mail.google.com": ".gH,.gK,.gD,[email],[role=toolbar],[role=menu],[role=dialog],[data-draft-id],.M9",
+    "github.com": "a.author,.author-link,[data-testid=issue-body-header-author],.timeline-comment-header",
+    "old.reddit.com": "a.author,.tagline,.midcol,.flat-list",
+    "m.youtube.com": ".comment-header,.comment-title,.comment-author",
+    "discord.com": "[class^=username],[class^=timestamp]",
+    "web.telegram.org": ".peer-title,.message-time,.sender-title,.time",
+    "www.linkedin.com": ".update-components-actor,.comments-post-meta",
+    "www.youtube.com": "#author-text,#published-time-text",
+    "news.ycombinator.com": ".sitestr,.yclinks,.comhead,.reply,.hnuser",
+    "bsky.app": "[data-testid=profileHeaderDisplayName],[data-testid=profileHeaderHandle]"
+  }, hostname = typeof location > "u" ? "" : location.hostname, site = hostname ? profileFor(hostname, location.pathname) : void 0, omit = Object.hasOwn(metadata, hostname) ? metadata[hostname] : void 0, independentPosts = !!site?.multilingual || !!omit, siteExclusions = [
+    site?.exclude?.join(","),
+    omit,
+    independentPosts && "time,[role=toolbar],[role=menuitem],[role=button]"
+  ].filter(Boolean).join(","), knownSite = !!site || Object.hasOwn(current2, hostname);
+  function siteRegion() {
+    let host = location.hostname, rule = profileFor(host, location.pathname), selectors = [Object.hasOwn(current2, host) ? current2[host] : "", ...rule?.include ?? []].filter(Boolean).join(",");
+    return selectors && (independentPosts || document.querySelector(selectors)) ? selectors : document.querySelector("#mastodon") ? ".status__content__text,.status__content--text" : document.querySelector('meta[property="og:site_name"][content="Nitter"]') ? ".tweet-content,.quote-text" : "";
   }
-  function normalizeSettings(value, locale = "zh") {
-    let result = defaults(locale);
-    if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
-      for (let id of ["google", "bing"]) {
-        let n2 = value.minuteLimits[id];
-        typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
+  function articleRegion() {
+    let paragraphs2 = document.querySelectorAll("p");
+    if (paragraphs2.length < 3 || paragraphs2.length > 800) return "";
+    let totals = /* @__PURE__ */ new Map(), best = 0, total = 0, count = 0, seed;
+    for (let p3 of paragraphs2) {
+      if (p3.closest(
+        'aside,nav,footer,form,[role=navigation],[hidden],[aria-hidden=true],[contenteditable],[id*="comment" i],[class*="comment" i],[translate=no],.notranslate,.sidebar,[data-open-translate]'
+      ))
+        continue;
+      let score = (p3.textContent || "").trim().length;
+      if (!(score < 60 || !p3.getClientRects().length)) {
+        count++, total += score, score > best && (best = score, seed = p3);
+        for (let el = p3.parentElement; el && el !== document.body; el = el.parentElement)
+          totals.set(el, (totals.get(el) ?? 0) + score);
       }
-    for (let key of [
-      "floating",
-      "selection",
-      "hover",
-      "tripleSpace",
-      "subtitles",
-      "pageCaptions",
-      "captionPreload",
-      "skipTarget",
-      "enhance",
-      "cache"
-    ])
-      typeof value[key] == "boolean" && (result[key] = value[key]);
-    if (record(value.profiles))
-      for (let id of engineIds) {
-        let p3 = value.profiles[id];
-        if (!record(p3)) continue;
-        let url = clean2(p3.url, 1024);
-        result.profiles[id] = {
-          url: engine(id).custom && validEndpoint(url) ? url : void 0,
-          model: clean2(p3.model, 128) || void 0,
-          region: clean2(p3.region, 64) || void 0,
-          guide: supportsPrompt(id) && clean2(p3.guide, 500) || void 0,
-          context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
-          pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
-          selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
-        };
-      }
-    if (Array.isArray(value.rules))
-      for (let raw of value.rules.slice(0, 500)) {
-        if (!record(raw)) continue;
-        let domain = normalizeDomain(clean2(raw.domain));
-        !domain || result.rules.some((r3) => r3.domain === domain) || result.rules.push({
-          domain,
-          action: pick(["auto", "never", "manual"], raw.action, "manual"),
-          include: clean2(raw.include, 512),
-          exclude: clean2(raw.exclude, 512),
-          captionSelector: clean2(raw.captionSelector, 256) || void 0,
-          style: translationStyles.find((v3) => v3 === raw.style),
-          target: langCodes.includes(raw.target) ? raw.target : void 0
-        });
-      }
-    if (Array.isArray(value.glossary))
-      for (let raw of value.glossary.slice(0, 2e3)) {
-        if (!record(raw)) continue;
-        let from = clean2(raw.from, 100), to = clean2(raw.to, 200);
-        from && to && result.glossary.push({
-          from,
-          to,
-          target: langCodes.includes(raw.target) ? raw.target : void 0
-        });
-      }
-    return result;
-  }
-  function portable(settings) {
-    let { profiles, provider, connectionId, ...rest } = settings;
-    return rest;
-  }
-  function importPreferences(input, current3) {
-    if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
-    let s3 = normalizeSettings({
-      ...input.preferences,
-      profiles: current3.profiles,
-      provider: current3.provider
-    });
-    return s3.rules = s3.rules.map((r3) => ({
-      ...r3,
-      action: r3.action === "auto" ? "manual" : r3.action,
-      // A remote settings file cannot convert page text into an automatic caption feed.
-      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
-  }
-  function choose(s3, zh2, en) {
-    return s3.locale === "zh" ? zh2 : en;
+    }
+    if (count < 3 || total < 480 || !seed) return "";
+    for (let el = seed.parentElement; el && el !== document.body; el = el.parentElement) {
+      let score = totals.get(el) ?? 0;
+      if (score === best || score < total * 0.4) continue;
+      let selector = el.id ? "#" + CSS.escape(el.id) : Array.from(el.classList, (c3) => "." + CSS.escape(c3)).join("");
+      if (selector && document.querySelectorAll(selector).length === 1) return selector;
+    }
+    return "";
   }
 
   // src/ui/preferences.tsx
@@ -9843,19 +10232,25 @@
       ] })
     ] });
   }
-  var blank = { domain: "", action: "manual", include: "", exclude: "" };
-  function Sites() {
-    let { s: s3, save, toast, t: t3, error, config } = useSession(), [form, set] = s2(blank), [edit, setEdit] = s2(""), [search, filter] = s2(""), actions2 = [
+  var blank = { domain: "", path: "", action: "manual", include: "", exclude: "" };
+  function Sites({
+    initialDomain,
+    initialPath
+  } = {}) {
+    let { s: s3, save, toast, t: t3, error, config } = useSession(), preDomain = initialDomain ? normalizeDomain(initialDomain) : "", prePath = initialPath ? normalizePath(initialPath) : void 0, preExisting = preDomain ? s3.rules.find((r3) => ruleKey(r3) === ruleKey({ domain: preDomain, path: prePath })) : void 0, [form, set] = s2(
+      () => preExisting ? { ...blank, ...preExisting, path: preExisting.path ?? "" } : preDomain ? { ...blank, domain: preDomain, path: prePath ?? "" } : blank
+    ), [edit, setEdit] = s2(() => preExisting ? ruleKey(preExisting) : ""), [search, filter] = s2(""), actions2 = [
       ["manual", t3("手动", "Manual")],
       ["auto", t3("自动翻译", "Automatic")],
       ["never", t3("禁用", "Disabled")]
-    ];
+    ], enteredDomain = normalizeDomain(form.domain), enteredPath = normalizePath(form.path || ""), builtIn = enteredDomain ? profileFor(enteredDomain.replace(/^\*\./, ""), enteredPath || "/") : void 0, effectiveProvider = form.provider ?? s3.provider;
     async function submit() {
       let domain = normalizeDomain(form.domain);
       if (!domain) {
         toast(t3("请填写网站域名，例如 example.org", "Enter a domain such as example.org"), !0);
         return;
       }
+      let path = normalizePath(form.path || "");
       try {
         for (let selector of [form.include, form.exclude, form.captionSelector])
           selector && document.querySelector(selector);
@@ -9863,13 +10258,28 @@
         toast(t3("CSS 选择器无效", "Invalid CSS selector"), !0);
         return;
       }
-      if (s3.rules.length >= 500 && !edit && !s3.rules.some((r3) => r3.domain === domain)) {
+      let nextRule = {
+        ...form,
+        domain,
+        path,
+        provider: form.provider || void 0,
+        mode: form.mode || void 0,
+        scope: form.scope || void 0
+      }, key = ruleKey(nextRule);
+      if (s3.rules.length >= 500 && !edit && !s3.rules.some((r3) => ruleKey(r3) === key)) {
         error("large");
         return;
       }
       try {
-        !config.approved && form.action === "auto" && await confirmProvider(s3), await save({
-          rules: [{ ...form, domain }, ...s3.rules.filter((r3) => r3.domain !== domain && r3.domain !== edit)]
+        if (form.action === "auto") {
+          if (!isProviderConfigured(config, effectiveProvider)) {
+            error(engine(effectiveProvider).custom ? "endpoint" : "key");
+            return;
+          }
+          isProviderApproved(config, effectiveProvider) || await confirmProvider({ provider: effectiveProvider, connectionId: s3.connectionId });
+        }
+        await save({
+          rules: upsertRule(s3.rules, nextRule, edit || void 0)
         }), toast(t3("站点规则已保存", "Rule saved")), set(blank), setEdit("");
       } catch (e3) {
         error(e3);
@@ -9879,8 +10289,8 @@
       /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
         /* @__PURE__ */ a3("h1", { children: t3("站点规则", "Site rules") }),
         /* @__PURE__ */ a3("p", { children: t3(
-          "精确域名优先于通配符。通配符仅匹配子域名。",
-          "Exact matches take precedence. Wildcards cover subdomains only."
+          "精确域名与更长的路径前缀优先于通配符。通配符仅匹配子域名。",
+          "Exact hosts and longer path prefixes take precedence. Wildcards cover subdomains only."
         ) })
       ] }) }),
       /* @__PURE__ */ a3("section", { class: "card stack", children: [
@@ -9892,8 +10302,68 @@
               "input",
               {
                 value: form.domain,
-                onInput: (e3) => set({ ...form, domain: e3.currentTarget.value }),
+                onInput: (e3) => {
+                  let domain = e3.currentTarget.value;
+                  set((f4) => ({ ...f4, domain }));
+                },
                 placeholder: "example.org / *.example.org"
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("路径前缀（可选）", "Path prefix (optional)"),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                value: form.path ?? "",
+                onInput: (e3) => {
+                  let path = e3.currentTarget.value;
+                  set((f4) => ({ ...f4, path }));
+                },
+                placeholder: "/docs",
+                maxLength: 256
+              }
+            )
+          ] })
+        ] }, "host-path"),
+        enteredDomain ? /* @__PURE__ */ a3("div", { class: "callout", "data-builtin-profile": builtIn ? "active" : "none", children: [
+          /* @__PURE__ */ a3(Info, { size: 17 }),
+          /* @__PURE__ */ a3("p", { children: builtIn ? t3(
+            `内置站点适配已启用（${builtIn.include.length} 项正文规则${builtIn.path ? " · 含路径适配" : ""}${builtIn.multilingual ? " · 多语言内容" : ""}）。下方选择器可按需覆盖。`,
+            `Built-in site profile active (${builtIn.include.length} include selectors${builtIn.path ? " · path-scoped" : ""}${builtIn.multilingual ? " · multilingual" : ""}). Custom selectors below override it.`
+          ) : t3(
+            "此域名无内置站点适配，将使用通用智能正文识别。",
+            "No built-in profile for this domain; generic article detection will be used."
+          ) })
+        ] }, "builtin") : null,
+        /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: form.action,
+            label: t3("站点行为", "Rule action"),
+            items: actions2,
+            onSelect: (action) => set((f4) => ({ ...f4, action }))
+          }
+        ),
+        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("翻译服务", "Translation service"),
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                value: form.provider ?? "",
+                onChange: (e3) => {
+                  let provider = e3.currentTarget.value || void 0;
+                  set((f4) => ({ ...f4, provider }));
+                },
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
+                  engineIds.map((id) => /* @__PURE__ */ a3("option", { value: id, children: [
+                    id === "bing" ? t3("微软翻译 · 免密钥", "Microsoft Translator · web") : engine(id).name,
+                    id === "native" ? t3(" · 本地", " · local") : ""
+                  ] }, id))
+                ]
               }
             )
           ] }),
@@ -9904,7 +10374,10 @@
               {
                 class: "control",
                 value: form.target ?? "",
-                onChange: (e3) => set({ ...form, target: e3.currentTarget.value || void 0 }),
+                onChange: (e3) => {
+                  let target = e3.currentTarget.value || void 0;
+                  set((f4) => ({ ...f4, target }));
+                },
                 children: [
                   /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
                   Object.keys(languages).map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
@@ -9912,16 +10385,47 @@
               }
             )
           ] })
-        ] }),
-        /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: form.action,
-            label: t3("站点行为", "Rule action"),
-            items: actions2,
-            onSelect: (action) => set({ ...form, action })
-          }
-        ),
+        ] }, "provider-target"),
+        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("显示模式", "Display mode"),
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                value: form.mode ?? "",
+                onChange: (e3) => {
+                  let mode = e3.currentTarget.value || void 0;
+                  set((f4) => ({ ...f4, mode }));
+                },
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
+                  /* @__PURE__ */ a3("option", { value: "dual", children: t3("双语对照", "Bilingual") }),
+                  /* @__PURE__ */ a3("option", { value: "only", children: t3("仅译文", "Translation only") })
+                ]
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("翻译范围", "Page scope"),
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                value: form.scope ?? "",
+                onChange: (e3) => {
+                  let scope = e3.currentTarget.value || void 0;
+                  set((f4) => ({ ...f4, scope }));
+                },
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
+                  /* @__PURE__ */ a3("option", { value: "article", children: t3("智能正文", "Article") }),
+                  /* @__PURE__ */ a3("option", { value: "full", children: t3("整个页面", "Full page") })
+                ]
+              }
+            )
+          ] })
+        ] }, "mode-scope"),
         /* @__PURE__ */ a3("div", { class: "form-grid", children: [
           /* @__PURE__ */ a3("label", { class: "field", children: [
             t3("只翻译这些区域（可选）", "Include selector (optional)"),
@@ -9930,7 +10434,10 @@
               {
                 placeholder: "article, .content",
                 value: form.include || "",
-                onInput: (e3) => set({ ...form, include: e3.currentTarget.value })
+                onInput: (e3) => {
+                  let include = e3.currentTarget.value;
+                  set((f4) => ({ ...f4, include }));
+                }
               }
             )
           ] }),
@@ -9941,11 +10448,14 @@
               {
                 placeholder: ".sidebar, .private",
                 value: form.exclude || "",
-                onInput: (e3) => set({ ...form, exclude: e3.currentTarget.value })
+                onInput: (e3) => {
+                  let exclude = e3.currentTarget.value;
+                  set((f4) => ({ ...f4, exclude }));
+                }
               }
             )
           ] })
-        ] }),
+        ] }, "selectors"),
         /* @__PURE__ */ a3("div", { class: "form-grid", children: [
           /* @__PURE__ */ a3("label", { class: "field", children: [
             t3("本站译文样式", "Site translation style"),
@@ -9954,7 +10464,10 @@
               {
                 class: "control",
                 value: form.style ?? "",
-                onChange: (e3) => set({ ...form, style: e3.currentTarget.value || void 0 }),
+                onChange: (e3) => {
+                  let style = e3.currentTarget.value || void 0;
+                  set((f4) => ({ ...f4, style }));
+                },
                 children: [
                   /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
                   styleOptions(t3).map(([style, label]) => /* @__PURE__ */ a3("option", { value: style, children: label }, style))
@@ -9970,19 +10483,22 @@
                 value: form.captionSelector ?? "",
                 placeholder: ".player .active-cue",
                 maxLength: 256,
-                onInput: (e3) => set({ ...form, captionSelector: e3.currentTarget.value })
+                onInput: (e3) => {
+                  let captionSelector = e3.currentTarget.value;
+                  set((f4) => ({ ...f4, captionSelector }));
+                }
               }
             )
           ] })
-        ] }),
+        ] }, "style-caption"),
         form.captionSelector && /* @__PURE__ */ a3("small", { children: t3(
           "双语字幕开启时，此选择器匹配的可见文字会交给翻译服务。请只选中当前字幕。",
           "While captions are on, matching visible text goes to the provider. Limit this to the active cue."
         ) }),
         /* @__PURE__ */ a3("div", { class: "foot-row", children: [
           /* @__PURE__ */ a3("small", { children: form.action === "auto" ? t3(
-            `网页文字将自动交给 ${engine(s3.provider).name} 处理。`,
-            `Page text will be processed automatically by ${engine(s3.provider).name}.`
+            `网页文字将自动交给 ${engine(effectiveProvider).name} 处理。`,
+            `Page text will be processed automatically by ${engine(effectiveProvider).name}.`
           ) : t3("使用 CSS 选择器，多个区域用逗号分隔。", "Separate CSS selectors with commas.") }),
           /* @__PURE__ */ a3("div", { class: "button-group", children: [
             edit && /* @__PURE__ */ a3(
@@ -10017,7 +10533,7 @@
                 "aria-label": t3("搜索", "Search"),
                 value: search,
                 onInput: (e3) => filter(e3.currentTarget.value),
-                placeholder: t3("搜索域名", "Search domains")
+                placeholder: t3("搜索域名或路径", "Search domains or paths")
               }
             )
           ] })
@@ -10026,11 +10542,14 @@
           /* @__PURE__ */ a3(Earth, { size: 30 }),
           /* @__PURE__ */ a3("p", { children: t3("这里会列出你设置过的站点。", "Your site preferences will appear here.") })
         ] }),
-        s3.rules.filter((r3) => r3.domain.includes(search.toLowerCase())).map((r3) => /* @__PURE__ */ a3("div", { class: "row", children: [
+        s3.rules.filter((r3) => ruleKey(r3).toLowerCase().includes(search.toLowerCase())).map((r3) => /* @__PURE__ */ a3("div", { class: "row", children: [
           /* @__PURE__ */ a3("div", { children: [
-            /* @__PURE__ */ a3("b", { children: r3.domain }),
+            /* @__PURE__ */ a3("b", { children: ruleKey(r3) }),
             /* @__PURE__ */ a3("small", { children: [
               actions2.find(([k3]) => k3 === r3.action)?.[1],
+              r3.provider ? " · " + engine(r3.provider).name : "",
+              r3.mode ? " · " + (r3.mode === "only" ? t3("仅译文", "Translation only") : t3("双语对照", "Bilingual")) : "",
+              r3.scope ? " · " + (r3.scope === "full" ? t3("整个页面", "Full page") : t3("智能正文", "Article")) : "",
               r3.target ? " · " + languageName(r3.target, s3.locale) : "",
               r3.style ? " · " + styleOptions(t3).find(([v3]) => v3 === r3.style)?.[1] : "",
               r3.captionSelector ? " · " + t3("字幕", "Captions") : ""
@@ -10043,7 +10562,7 @@
                 class: "icon-button",
                 title: t3("编辑", "Edit"),
                 onClick: () => {
-                  setEdit(r3.domain), set(r3), scrollPanelToTop();
+                  setEdit(ruleKey(r3)), set({ ...blank, ...r3, path: r3.path ?? "" }), scrollPanelToTop();
                 },
                 children: /* @__PURE__ */ a3(Pencil, { size: 16 })
               }
@@ -10053,12 +10572,12 @@
               {
                 class: "icon-button",
                 title: t3("删除", "Delete"),
-                onClick: () => save({ rules: s3.rules.filter((rule) => rule.domain !== r3.domain) }).catch(error),
+                onClick: () => save({ rules: s3.rules.filter((rule) => ruleKey(rule) !== ruleKey(r3)) }).catch(error),
                 children: /* @__PURE__ */ a3(Trash, { size: 16 })
               }
             )
           ] })
-        ] }, r3.domain))
+        ] }, ruleKey(r3)))
       ] })
     ] });
   }
@@ -10106,11 +10625,11 @@
           "声音翻译每次都需确认。英语识别在本机完成，不调用麦克风。首次在本站使用会从 ccoreilly.github.io 下载约 41 MB 的模型。识别出的文字由所选服务翻译。",
           "Audio translation needs confirmation each time. English recognition runs on device without a microphone. First use on a site downloads a 41 MB model from ccoreilly.github.io. Your selected service translates the recognised text."
         ) }),
-        s3.provider !== "native" && /* @__PURE__ */ a3(
+        (s3.provider !== "native" || config.approved || (config.approvedProviders?.some((id) => id !== "native") ?? !1)) && /* @__PURE__ */ a3(
           Option,
           {
             title: t3("翻译服务授权", "Provider authorization"),
-            hint: config.approved ? t3(
+            hint: config.approved || (config.approvedProviders?.some((id) => id !== "native") ?? !1) ? t3(
               "撤回后停止当前任务，清空内存缓存，自动翻译将暂停至下次授权。",
               "Revoking stops current jobs, clears the memory cache and pauses automatic translation until you allow it again."
             ) : t3(
@@ -10121,7 +10640,7 @@
               "button",
               {
                 class: "secondary",
-                disabled: !config.approved,
+                disabled: !config.approved && !(config.approvedProviders?.some((id) => id !== "native") ?? !1),
                 onClick: async () => {
                   try {
                     await rpc("revoke"), await reload(), toast(t3("已撤回授权", "Authorization revoked"));
@@ -11584,325 +12103,6 @@
       return parent.dataset.otUnclamp = "true", () => {
         delete parent.dataset.otUnclamp;
       };
-  }
-
-  // third_party/immersive-translate/sites.json
-  var sites_default = [
-    {
-      hosts: ["twitter.com", "tweetdeck.twitter.com", "mobile.twitter.com"],
-      include: [
-        '[data-testid="tweetText"]',
-        ".tweet-text",
-        ".js-quoted-tweet-text",
-        "[data-testid='card.layoutSmall.detail'] > div:nth-child(2)",
-        "[data-testid='developerBuiltCardContainer'] > div:nth-child(2)",
-        "[data-testid='card.layoutLarge.detail'] > div:nth-child(2)"
-      ],
-      multilingual: !0
-    },
-    {
-      hosts: ["news.ycombinator.com"],
-      include: [
-        ".titleline > a",
-        ".comment",
-        ".toptext",
-        "a.hn-item-title",
-        ".hn-comment-text",
-        ".hn-story-title"
-      ]
-    },
-    {
-      hosts: ["www.reddit.com"],
-      include: [
-        "h1",
-        "[data-click-id=body] h3",
-        "[data-click-id=background] h3",
-        "[data-testid=comment]",
-        "[data-adclicklocation=media]",
-        ".Comment__body",
-        "faceplate-batch .md"
-      ],
-      multilingual: !0
-    },
-    {
-      hosts: ["old.reddit.com"],
-      path: "/\\.compact$",
-      include: [".title > a", ".usertext-body"],
-      multilingual: !0
-    },
-    {
-      hosts: ["old.reddit.com"],
-      include: ["p.title > a", "[role=main] .md-container"],
-      multilingual: !0
-    },
-    { hosts: ["finance.yahoo.com"], path: "^/$", include: ["h3"] },
-    {
-      hosts: ["www.bloomberg.com"],
-      path: "^/[A-Za-z0-9]*$",
-      include: [
-        "article h3",
-        "article .single-story-module__headline-link",
-        "article [data-tracking-type=Story]",
-        "article .story-list-story__info__headline"
-      ]
-    },
-    { hosts: ["translatewebpages.org"], path: "^/result/.+", include: ["div"] },
-    {
-      hosts: ["www.cell.com"],
-      include: [
-        "div.section-paragraph > div.section-paragraph > div.section-paragraph",
-        "section > div.section-paragraph",
-        "h4",
-        "h3",
-        "h2"
-      ]
-    },
-    { hosts: ["www.msdmanuals.com"], include: [], exclude: [".d-none"] },
-    { hosts: ["www.reuters.com"], include: ["main"] },
-    { hosts: ["finance.yahoo.com"], path: "^/news(?:/|$)", include: ["[role=article]"] },
-    { hosts: ["www.whatsonweibo.com"], include: ["#mvp-post-main"] },
-    { hosts: ["www.wsj.com", "www.economist.com"], include: ["main"] },
-    { hosts: ["mail.jabber.org", "antirez.com"], include: ["pre"] },
-    { hosts: ["github.com"], include: [".markdown-title", ".markdown-body"], multilingual: !0 },
-    { hosts: ["www.youtube.com"], include: ["#content-text"], multilingual: !0 },
-    {
-      hosts: ["www.facebook.com"],
-      include: ["div[data-ad-comet-preview=message] > div > div"],
-      multilingual: !0
-    },
-    {
-      hosts: ["*.substack.com", "substack.com"],
-      include: [".post-preview-title", ".post-preview-description", ".post", ".comment-body"]
-    },
-    { hosts: ["www.nature.com"], include: ["article"] },
-    {
-      hosts: ["seekingalpha.com"],
-      include: [
-        "[data-test-id='post-list-item'] h3",
-        "div.wsb_section",
-        "[data-test-id=card-container]"
-      ],
-      splitBreaks: !0
-    },
-    { hosts: ["hn.algolia.com"], include: [".Story_title"] },
-    {
-      hosts: ["read.readwise.io"],
-      include: ['div[class^="_titleRow_"]', 'div[class^="_description_"]', "#document-text-content"],
-      multilingual: !0
-    },
-    {
-      hosts: ["www.inoreader.com"],
-      include: [".article_title", ".article_content"],
-      multilingual: !0
-    },
-    {
-      hosts: ["mail.google.com"],
-      include: [
-        "h2[data-thread-perm-id]",
-        "span[data-thread-id]",
-        "div[data-message-id] :is(h1,h2,h3,h4,h5,h6,ol,p,li)"
-      ],
-      multilingual: !0
-    },
-    {
-      hosts: ["www.producthunt.com"],
-      include: [
-        "h2",
-        "div.layoutCompact div[class^='styles_htmlText__']",
-        ".fontWeight-400.fontSize-desktop-16.color-lighter-grey",
-        "a[href^='/discussions/'].fontWeight-600",
-        "div.color-darker-grey.fontSize-14.fontWeight-400.noOfLines-undefined",
-        "div.color-darker-grey.fontSize-16.fontWeight-400.noOfLines-undefined",
-        "div[class^='styles_htmlText__']"
-      ]
-    },
-    { hosts: ["arxiv.org"], include: ["blockquote.abstract", "h1"] },
-    { hosts: ["discord.com"], include: ["div[id^='message-content-']"], multilingual: !0 },
-    {
-      hosts: ["web.telegram.org"],
-      path: "^/(?:[akz]/|$)",
-      include: [".text-content"],
-      multilingual: !0
-    },
-    { hosts: ["gist.github.com"], include: [".markdown-body", ".readme"], multilingual: !0 },
-    { hosts: ["www.politico.com"], include: ["main"] },
-    { hosts: ["lobste.rs"], include: [".u-repost-of", ".comment_text"] },
-    { hosts: ["*.slack.com"], include: [".p-rich_text_section"], multilingual: !0 },
-    { hosts: ["1paragraph.app"], include: ["[xmlns='http://www.w3.org/1999/xhtml']"] },
-    { hosts: ["www.nytimes.com"], include: ["h1", "[name=articleBody]"] },
-    { hosts: ["reader.960960.xyz"], include: ["body > *"] },
-    {
-      hosts: [
-        "stackoverflow.com",
-        "superuser.com",
-        "askubuntu.com",
-        "serverfault.com",
-        "stackexchange.com",
-        "*.stackexchange.com"
-      ],
-      include: [".s-post-summary--content-title", "h1 > a", ".comment-copy", "[itemprop=text]"]
-    },
-    {
-      hosts: ["app.daily.dev"],
-      include: ["h1", ".typo-body", "article h3", "[class^=markdown_markdown]"]
-    },
-    {
-      hosts: [
-        "www.google.com",
-        "www.google.co.uk",
-        "www.google.com.hk",
-        "www.google.com.tw",
-        "www.google.co.jp",
-        "www.google.de",
-        "www.google.fr",
-        "www.google.ca",
-        "www.google.com.au",
-        "www.google.co.in",
-        "www.google.es",
-        "www.google.it"
-      ],
-      include: [
-        "h2",
-        "a h3",
-        "div[data-content-feature='1'] > div",
-        "a [aria-level='3']",
-        "a [aria-level='3'] + div",
-        ".Uroaid"
-      ],
-      multilingual: !0
-    },
-    { hosts: ["www.urbandictionary.com"], include: ["div.meaning", "div.example"] },
-    {
-      hosts: ["answers.microsoft.com"],
-      include: [
-        "h1",
-        "div.thread-message-content div.thread-message-content-body-text",
-        "div.thread-message-content-body-text"
-      ]
-    },
-    {
-      hosts: ["www.getrevue.co"],
-      include: [".item-header", ".revue-p", ".introduction-subject", ".revue-ul > li", ".header-text"]
-    },
-    {
-      hosts: ["www.pixelmator.com"],
-      path: "^/community(?:/|$)",
-      include: [".content", ".topic-title", ".topictitle"]
-    },
-    {
-      hosts: ["kyivindependent.com"],
-      include: [
-        "[class^=CardFeaturedBlock_cardFeaturedBlock__title]",
-        "[class^=CardBasic_cardBasic__title]",
-        "[class^=CardExclusive_cardExclusive__title]",
-        "[class^=card-horizontal-small_cardHorizontalSmall__title]",
-        "article"
-      ]
-    },
-    { hosts: ["lowendtalk.com"], include: ["[role=heading]", "h1", ".userContent"] },
-    {
-      hosts: ["zlibrary24tuxziyiyfr7zd46ytefdqbqd2axkmxm4o5374ptpc52fad.onion"],
-      include: [".blogText", ".jscommentsCommentText"]
-    },
-    { hosts: ["www.sciencedirect.com"], include: ["h1", "article"] },
-    {
-      hosts: ["www.linkedin.com"],
-      include: [".feed-shared-update-v2__description-wrapper", "article.jobs-description__container"]
-    },
-    { hosts: ["www.indiehackers.com"], include: ["h1", ".feed-item__title-link", ".content"] },
-    { hosts: ["libreddit.de"], include: ["h2.post_title", ".comment_body > .md"] },
-    { hosts: ["www.notion.so", "*.notion.site", "notion.site"], include: ["div[data-block-id]"] },
-    {
-      hosts: ["www.newyorker.com"],
-      include: ["h1", "[data-testid=SummaryItemHed]", "[data-testid=BodyWrapper]"]
-    },
-    {
-      hosts: ["start.me"],
-      include: [
-        ".rss-article__title",
-        ".rss-articles-list__article-link",
-        ".rss-showcase__title",
-        ".rss-showcase__text"
-      ]
-    },
-    {
-      hosts: ["developer.apple.com"],
-      path: "^/documentation(?:/|$)",
-      include: [".contenttable .content", "h3.title"]
-    }
-  ];
-
-  // src/content/sites.ts
-  var sites = sites_default;
-  function profileFor(host, path) {
-    return sites.find(
-      (rule) => rule.hosts.some(
-        (domain) => domain.startsWith("*.") ? host.endsWith(domain.slice(1)) && host.length > domain.length - 1 : host === domain
-      ) && (!rule.path || new RegExp(rule.path).test(path))
-    );
-  }
-  var current2 = {
-    "github.com": ".comment-body,[data-testid=issue-title],.repository-content h1,.markdown-body",
-    "mail.google.com": "div[data-message-id] :is(.a3s,[data-message-body],.ii.gt)",
-    "www.youtube.com": "#title h1,#description-inline-expander,#content-text,#video-title,#description-text",
-    "m.youtube.com": "ytm-slim-video-metadata-section-renderer h1,ytm-comment-renderer .comment-text,ytm-video-with-context-renderer h3",
-    "www.reddit.com": "shreddit-post,shreddit-comment,[data-testid=post-container]",
-    "www.google.com": "#search,#rso,#rhs",
-    "news.ycombinator.com": ".titleline,.commtext,.toptext",
-    "www.bing.com": "#b_results,#b_context",
-    "www.facebook.com": "[data-ad-preview=message],[data-ad-comet-preview=message],[data-testid=post_message]",
-    "web.telegram.org": ".message-content .text-content,.message .translatable-message,.message .message-text",
-    "www.linkedin.com": ".feed-shared-update-v2__description,.update-components-text,.comments-comment-item__main-content",
-    "arxiv.org": "h1.title,blockquote.abstract",
-    "stackoverflow.com": ".s-prose,.js-post-body,.question-hyperlink",
-    "www.producthunt.com": "[data-test=post-name],[data-test=post-tagline]",
-    "bsky.app": "[data-testid=postText],[data-testid=postThreadItem-by-author] [data-testid=postText]"
-  }, metadata = {
-    "www.reddit.com": '[slot=authorName],[slot=author-name],a[href^="/user/"],[data-testid=post_author_link]',
-    "www.facebook.com": "[data-hovercard],h2,h3",
-    "mail.google.com": ".gH,.gK,.gD,[email],[role=toolbar],[role=menu],[role=dialog],[data-draft-id],.M9",
-    "github.com": "a.author,.author-link,[data-testid=issue-body-header-author],.timeline-comment-header",
-    "old.reddit.com": "a.author,.tagline,.midcol,.flat-list",
-    "m.youtube.com": ".comment-header,.comment-title,.comment-author",
-    "discord.com": "[class^=username],[class^=timestamp]",
-    "web.telegram.org": ".peer-title,.message-time,.sender-title,.time",
-    "www.linkedin.com": ".update-components-actor,.comments-post-meta",
-    "www.youtube.com": "#author-text,#published-time-text",
-    "news.ycombinator.com": ".sitestr,.yclinks,.comhead,.reply,.hnuser",
-    "bsky.app": "[data-testid=profileHeaderDisplayName],[data-testid=profileHeaderHandle]"
-  }, hostname = typeof location > "u" ? "" : location.hostname, site = hostname ? profileFor(hostname, location.pathname) : void 0, omit = Object.hasOwn(metadata, hostname) ? metadata[hostname] : void 0, independentPosts = !!site?.multilingual || !!omit, siteExclusions = [
-    site?.exclude?.join(","),
-    omit,
-    independentPosts && "time,[role=toolbar],[role=menuitem],[role=button]"
-  ].filter(Boolean).join(","), knownSite = !!site || Object.hasOwn(current2, hostname);
-  function siteRegion() {
-    let host = location.hostname, rule = profileFor(host, location.pathname), selectors = [Object.hasOwn(current2, host) ? current2[host] : "", ...rule?.include ?? []].filter(Boolean).join(",");
-    return selectors && (independentPosts || document.querySelector(selectors)) ? selectors : document.querySelector("#mastodon") ? ".status__content__text,.status__content--text" : document.querySelector('meta[property="og:site_name"][content="Nitter"]') ? ".tweet-content,.quote-text" : "";
-  }
-  function articleRegion() {
-    let paragraphs2 = document.querySelectorAll("p");
-    if (paragraphs2.length < 3 || paragraphs2.length > 800) return "";
-    let totals = /* @__PURE__ */ new Map(), best = 0, total = 0, count = 0, seed;
-    for (let p3 of paragraphs2) {
-      if (p3.closest(
-        'aside,nav,footer,form,[role=navigation],[hidden],[aria-hidden=true],[contenteditable],[id*="comment" i],[class*="comment" i],[translate=no],.notranslate,.sidebar,[data-open-translate]'
-      ))
-        continue;
-      let score = (p3.textContent || "").trim().length;
-      if (!(score < 60 || !p3.getClientRects().length)) {
-        count++, total += score, score > best && (best = score, seed = p3);
-        for (let el = p3.parentElement; el && el !== document.body; el = el.parentElement)
-          totals.set(el, (totals.get(el) ?? 0) + score);
-      }
-    }
-    if (count < 3 || total < 480 || !seed) return "";
-    for (let el = seed.parentElement; el && el !== document.body; el = el.parentElement) {
-      let score = totals.get(el) ?? 0;
-      if (score === best || score < total * 0.4) continue;
-      let selector = el.id ? "#" + CSS.escape(el.id) : Array.from(el.classList, (c3) => "." + CSS.escape(c3)).join("");
-      if (selector && document.querySelectorAll(selector).length === 1) return selector;
-    }
-    return "";
   }
 
   // src/content/caption-selectors.ts
@@ -13685,12 +13885,17 @@ registerProcessor(
 
   // src/content/page.ts
   function effective(config) {
-    let rule = matchingRule(config.settings.rules, location.hostname);
-    return { settings: {
-      ...config.settings,
-      target: rule?.target ?? config.settings.target,
-      style: rule?.style ?? config.settings.style
-    }, rule, approved: config.approved, blocked: rule?.action === "never" };
+    let { settings, rule, blocked } = effectiveForPage(
+      config.settings,
+      location.hostname,
+      location.pathname
+    );
+    return {
+      settings,
+      rule,
+      approved: isProviderApproved(config, settings.provider),
+      blocked
+    };
   }
   function selection({ settings: s3, rule }) {
     let selected = getSelection();
@@ -13765,6 +13970,7 @@ registerProcessor(
       return {
         ...reader.stats,
         host: location.hostname,
+        path: location.pathname,
         captions: captionsOn(),
         voice: voice ? !0 : document.querySelector("video,audio") ? !1 : void 0,
         blocked: active2.blocked,
@@ -13908,7 +14114,7 @@ registerProcessor(
       !0
     ), window.addEventListener("blur", endHover), window.addEventListener("scroll", endHover, { capture: !0, passive: !0 }), document.addEventListener("pointerdown", endHover, !0), document.addEventListener("mouseleave", endHover);
     let spaces = 0, lastTime = 0;
-    return document.addEventListener("keyup", (e3) => {
+    document.addEventListener("keyup", (e3) => {
       if (!(!e3.isTrusted || !active2.settings.tripleSpace || active2.blocked || e3.isComposing || !active2.approved)) {
         if (e3.key !== " " || e3.ctrlKey || e3.altKey || e3.metaKey) {
           spaces = 0;
@@ -13916,7 +14122,12 @@ registerProcessor(
         }
         e3.timeStamp - lastTime > 480 && (spaces = 0), lastTime = e3.timeStamp, ++spaces === 3 && (spaces = 0, write2(!0));
       }
-    }), apply(active2, !0), action;
+    });
+    let lastPath = location.pathname;
+    function checkPath() {
+      location.pathname !== lastPath && (lastPath = location.pathname, action("settings"));
+    }
+    return window.addEventListener("popstate", checkPath), window.navigation?.addEventListener?.("navigatesuccess", checkPath), window.setInterval(checkPath, 500), apply(active2, !0), action;
   }
 
   // src/background/provider.ts
@@ -14305,20 +14516,24 @@ registerProcessor(
   };
 
   // src/shared/state.ts
-  function signature(s3) {
-    return JSON.stringify([s3.provider, endpoint(s3.provider, s3.profiles[s3.provider])]);
+  function normalizeApproved(raw) {
+    return Array.isArray(raw) ? [...new Set(raw.filter((v3) => typeof v3 == "string" && v3.length > 0))] : typeof raw == "string" && raw ? [raw] : [];
+  }
+  function signature(s3, provider = s3.provider) {
+    return JSON.stringify([provider, endpoint(provider, s3.profiles[provider])]);
   }
   function secret(state, id) {
     let entry = state.vault[id];
     return entry && entry.url === endpoint(id, state.settings.profiles[id]) ? entry.key : void 0;
   }
-  function approved(state) {
-    return state.settings.provider === "native" || signature(state.settings) === state.approved;
+  function approved(state, provider = state.settings.provider) {
+    return provider === "native" || normalizeApproved(state.approved).includes(signature(state.settings, provider));
   }
   function publicConfig(state) {
     return {
       settings: { ...state.settings, connectionId: state.connectionId },
       approved: approved(state),
+      approvedProviders: engineIds.filter((id) => approved(state, id)),
       configured: engineIds.filter((id) => !!secret(state, id))
     };
   }
@@ -14327,7 +14542,7 @@ registerProcessor(
       ""
     );
   }
-  function withSettings(state, { patch, secret: key, approve }, revoke = !1) {
+  function withSettings(state, { patch, secret: key, approve, approveProvider }, revoke = !1) {
     let settings = normalizeSettings({ ...state.settings, ...patch }), id = settings.provider, url = endpoint(id, settings.profiles[id]), vault = { ...state.vault };
     for (let engineId of engineIds)
       endpoint(engineId, settings.profiles[engineId]) !== vault[engineId]?.url && delete vault[engineId];
@@ -14335,13 +14550,18 @@ registerProcessor(
       if (typeof key != "string" || key.length > 4096 || /[\r\n]/.test(key)) throw new Error("key");
       key.trim() ? vault[id] = { key: key.trim(), url } : delete vault[id];
     }
-    let changed = revoke || key !== void 0 || signature(state.settings) !== signature(settings) || JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id]), next = {
+    let previousApproved = normalizeApproved(state.approved), retained = revoke ? [] : previousApproved.filter((entry) => {
+      for (let engineId of engineIds)
+        if (signature(state.settings, engineId) === entry)
+          return !(engineId === id && key !== void 0 || signature(settings, engineId) !== entry || JSON.stringify(settings.profiles[engineId]) !== JSON.stringify(state.settings.profiles[engineId]) || !engine(engineId).free && !vault[engineId]);
+      return !1;
+    }), invalidated = previousApproved.length !== retained.length, changed = revoke || key !== void 0 || invalidated || signature(state.settings) !== signature(settings) || JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id]), targetId = approveProvider ?? id, nextApproved = approve ? [.../* @__PURE__ */ new Set([...retained, signature(settings, targetId)])] : retained, next = {
       settings,
       vault,
-      approved: approve ? signature(settings) : changed ? "" : state.approved,
+      approved: nextApproved,
       connectionId: changed ? uniqueId() : state.connectionId
     };
-    if (approve && !engine(id).free && !secret(next, id)) throw new Error("key");
+    if (approve && !engine(targetId).free && !secret(next, targetId)) throw new Error("key");
     return next;
   }
   function withBookmark(bookmarks, data) {
@@ -14519,7 +14739,7 @@ registerProcessor(
     return {
       settings: normalizeSettings(raw?.settings, navigator.language),
       vault: raw?.vault && typeof raw.vault == "object" ? raw.vault : {},
-      approved: typeof raw?.approved == "string" ? raw.approved : "",
+      approved: normalizeApproved(raw?.approved),
       connectionId: typeof raw?.connectionId == "string" ? raw.connectionId : void 0
     };
   }
@@ -14552,17 +14772,22 @@ registerProcessor(
     }
     apply(next, remote) {
       let old = this.state, before = old.settings, after = next.settings;
-      return this.queue.setLimits(after.minuteLimits), matchingRule(after.rules, location.hostname)?.action === "never" || !approved(next) || next.connectionId !== old.connectionId ? this.stop() : (before.cache !== after.cache || before.enhance !== after.enhance || before.tone !== after.tone || JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)) && this.queue.clear(), this.state = next, this.snapshot = publicConfig(next), this.onChange?.(this.snapshot, remote), this.snapshot;
+      this.queue.setLimits(after.minuteLimits);
+      let rule = matchingRule(after.rules, location.hostname, location.pathname), blocked = rule?.action === "never", activeProvider = rule?.provider ?? after.provider;
+      return blocked || !approved(next, activeProvider) || next.connectionId !== old.connectionId ? this.stop() : (before.cache !== after.cache || before.enhance !== after.enhance || before.tone !== after.tone || JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)) && this.queue.clear(), this.state = next, this.snapshot = publicConfig(next), this.onChange?.(this.snapshot, remote), this.snapshot;
     }
     save(change, revoke = !1) {
       let next = withSettings(this.state, change, revoke);
       return write(preferencesKey, next), this.apply(next, !1);
     }
     async remote(data) {
-      let { provider, connectionId, text, source, target, hint, group } = data, state = this.state, s3 = state.settings;
-      if (state.connectionId !== connectionId || s3.provider !== provider) throw new Error("changed");
-      if (!approved(state)) throw new Error("consent");
-      if (matchingRule(s3.rules, location.hostname)?.action === "never") throw new Error("blocked");
+      let { provider, connectionId, text, source, target, hint, group } = data, state = this.state, s3 = state.settings, rule = matchingRule(s3.rules, location.hostname, location.pathname);
+      if (rule?.action === "never") throw new Error("blocked");
+      let allowedProvider = rule?.provider ?? s3.provider;
+      if (state.connectionId !== connectionId || provider !== allowedProvider && provider !== s3.provider)
+        throw new Error("changed");
+      if (!engine(provider).free && !secret(state, provider)) throw new Error("key");
+      if (!approved(state, provider)) throw new Error("consent");
       if (!text.trim() || text.length > 3e4) throw new Error("length");
       let profile = s3.profiles[provider], prior = contextExcerpt(
         profile?.pageContext && data.webPrevious || profile?.context && data.previous,
@@ -14603,9 +14828,9 @@ registerProcessor(
           return this.save(data);
         case "approve": {
           let request = data;
-          if (this.refresh(), request.provider !== this.state.settings.provider || request.connectionId !== this.state.connectionId)
+          if (this.refresh(), !engineIds.includes(request.provider) || request.connectionId !== this.state.connectionId)
             throw new Error("changed");
-          return this.save({ patch: {}, approve: !0 }), !0;
+          return this.save({ patch: {}, approve: !0, approveProvider: request.provider }), !0;
         }
         case "revoke":
           return this.save({ patch: {} }, !0);
@@ -14645,7 +14870,7 @@ registerProcessor(
     };
   }
   function Dock({ options, update, page, toggle, panel, close, opened, height, center }) {
-    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, target = matchingRule(s3.rules, location.hostname)?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = options.click === "panel" ? "Alt+S" : "Alt+A", disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(s3.provider).name : void 0, delayHide = () => {
+    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, active2 = effectiveForPage(s3, location.hostname, location.pathname).settings, target = active2.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = options.click === "panel" ? "Alt+S" : "Alt+A", disclosure = !isProviderApproved(config, active2.provider) && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(active2.provider).name : void 0, delayHide = () => {
       clearTimeout(hide.current), hide.current = window.setTimeout(() => show(!1), 170);
     };
     function reveal() {
@@ -15095,8 +15320,8 @@ registerProcessor(
     save = async (patch, options) => {
       let previous = this.page, config = this.runtime.save({ patch, ...options });
       if (this.action && this.applied) {
-        let next = await this.applied;
-        previous.running && !next.running && config.approved && !next.blocked && (patch.source || patch.target || patch.tone || patch.rules || patch.enhance !== void 0 && webProvider(config.settings.provider)) && await this.action(previous.scope === "full" ? "full" : "start");
+        let next = await this.applied, active2 = effectiveForPage(config.settings, location.hostname, location.pathname);
+        previous.running && !next.running && isProviderApproved(config, active2.settings.provider) && !next.blocked && (patch.source || patch.target || patch.tone || patch.rules || patch.enhance !== void 0 && webProvider(active2.settings.provider)) && await this.action(previous.scope === "full" ? "full" : "start");
       }
       return config;
     };
@@ -15119,8 +15344,18 @@ registerProcessor(
     };
     async execute(action, direct) {
       if (!this.action) return;
-      let current3 = this.config, stop = action === "stop" || action === "toggle" && this.page.running;
-      direct && !stop && !this.page.blocked && !current3.approved && await confirmProvider(current3.settings), this.observeState(await this.action(action, !0));
+      let current3 = this.config, stop = action === "stop" || action === "toggle" && this.page.running, active2 = effectiveForPage(current3.settings, location.hostname, location.pathname);
+      if (direct && !stop && !this.page.blocked && !isProviderApproved(current3, active2.settings.provider)) {
+        if (!isProviderConfigured(current3, active2.settings.provider)) {
+          this.open("services", "engine=" + active2.settings.provider);
+          return;
+        }
+        await confirmProvider({
+          provider: active2.settings.provider,
+          connectionId: current3.settings.connectionId
+        });
+      }
+      this.observeState(await this.action(action, !0));
     }
     shortcuts = (e3) => {
       if (!e3.isTrusted || e3.defaultPrevented || e3.isComposing || e3.repeat) return;
@@ -15147,7 +15382,7 @@ registerProcessor(
         () => this.run("full")
       ), GM_registerMenuCommand(t3("双语字幕", "Bilingual captions"), () => this.run("captions")), GM_registerMenuCommand(t3("显示悬浮球", "Show floating button"), () => {
         this.temporary = !1, this.updateDock({ hidden: this.options.hidden.filter((host) => host !== location.hostname) }), this.save({ floating: !0 }).then(() => {
-          matchingRule(this.s.rules, location.hostname)?.action === "never" && this.open("quick");
+          effectiveForPage(this.s, location.hostname, location.pathname).blocked && this.open("quick");
         }, this.error);
       }), GM_registerMenuCommand(t3("翻译服务与设置", "Services and settings"), () => this.open("services")), GM_registerMenuCommand(t3("检查脚本更新", "Check for script updates"), () => {
         this.open("more"), updates.check(), this.root.querySelector(".ot-update")?.scrollIntoView({ block: "nearest" });
@@ -15198,22 +15433,34 @@ registerProcessor(
     run,
     open
   }) {
-    let { config, s: s3, t: t3, save, error } = useSession(), rule = matchingRule(s3.rules, page.host), target = rule?.target ?? s3.target, auto = rule?.action === "auto", disabled = rule?.action === "never", autoLabel = t3("总是翻译此网站", "Always translate this site"), captionLabel = t3("双语字幕", "Bilingual captions"), enhanceLabel = t3("增强翻译", "Translation enhancements");
+    let { config, s: s3, t: t3, save, error } = useSession(), [overrideScope, setOverrideScope] = s2(), pathname = page.path ?? location.pathname, { settings: active2, rule, blocked: disabled } = effectiveForPage(s3, page.host, pathname), hasSiteOverrides = !!(rule?.mode || rule?.scope || rule?.provider || rule?.target), applyTo = overrideScope ?? (page.host && hasSiteOverrides ? "site" : "global"), activeApproved = isProviderApproved(config, active2.provider), shownScope = applyTo === "site" ? active2.scope : s3.scope, shownMode = applyTo === "site" ? active2.mode : s3.mode, shownProvider = applyTo === "site" ? active2.provider : s3.provider, shownTarget = applyTo === "site" || rule?.target ? active2.target : s3.target, captionLabel = t3("双语字幕", "Bilingual captions"), enhanceLabel = t3("增强翻译", "Translation enhancements");
+    function openSiteRules() {
+      let params = new URLSearchParams();
+      page.host && params.set("domain", page.host), pathname && pathname !== "/" && params.set("path", pathname), open("sites", params.toString());
+    }
     async function changeRule(change) {
       if (!page.host) return;
-      let next = { action: "manual", ...rule, domain: page.host, ...change };
-      await save({ rules: [next, ...s3.rules.filter((r3) => r3.domain !== page.host)] });
+      let { rules } = mutateSiteRule(s3.rules, page.host, pathname, change);
+      await save({ rules });
     }
-    async function enableAuto(enabled) {
-      if (enabled && !config.approved) {
-        let name = engine(s3.provider).name;
-        if (!window.confirm(
-          t3("后续访问本网站时，自动将待译文字发送至 ", "Automatically send text from this site to ") + name + "?"
-        ))
-          return;
-        await save({}, { approve: !0 });
+    async function setSiteAction(nextAction) {
+      if (page.host) {
+        if (nextAction === "auto") {
+          if (!isProviderConfigured(config, active2.provider)) {
+            open("services", "engine=" + active2.provider);
+            return;
+          }
+          if (!activeApproved) {
+            let name = engine(active2.provider).name;
+            if (!window.confirm(
+              t3("后续访问本网站时，自动将待译文字发送至 ", "Automatically send text from this site to ") + name + "?"
+            ))
+              return;
+            await confirmProvider({ provider: active2.provider, connectionId: s3.connectionId });
+          }
+        }
+        await changeRule({ action: nextAction });
       }
-      await changeRule({ action: enabled ? "auto" : "manual" });
     }
     let ActionIcon = page.running ? RotateCcw : Languages, actions2 = [
       [ScanText, t3("文本", "Text"), "text"],
@@ -15225,7 +15472,7 @@ registerProcessor(
       /* @__PURE__ */ a3("div", { class: "page-box", children: [
         /* @__PURE__ */ a3("div", { class: "page-host", children: [
           /* @__PURE__ */ a3(Earth, { size: 14 }),
-          /* @__PURE__ */ a3("span", { children: page.host }),
+          /* @__PURE__ */ a3("span", { title: page.host + (rule?.path ?? ""), children: page.host + (rule?.path ?? "") }),
           page.running && /* @__PURE__ */ a3("span", { class: "count", children: [
             page.done,
             " / ",
@@ -15236,8 +15483,38 @@ registerProcessor(
             {
               type: "button",
               class: "tiny",
-              onClick: () => save({ scope: s3.scope === "article" ? "full" : "article" }).catch(error),
-              children: s3.scope === "article" ? t3("智能正文", "Smart") : t3("整个页面", "Full page")
+              onClick: () => {
+                let nextScope = shownScope === "article" ? "full" : "article";
+                applyTo === "site" && page.host ? changeRule({ scope: nextScope }).catch(error) : save({ scope: nextScope }).catch(error);
+              },
+              children: shownScope === "article" ? t3("智能正文", "Smart") : t3("整个页面", "Full page")
+            }
+          )
+        ] }),
+        page.host && /* @__PURE__ */ a3("div", { class: "scope-bar", children: [
+          /* @__PURE__ */ a3(
+            Tabs,
+            {
+              label: t3("设置范围", "Apply changes to"),
+              value: applyTo,
+              onSelect: (v3) => setOverrideScope(v3),
+              items: [
+                ["global", t3("全局默认", "Global")],
+                ["site", t3("仅此站点", "This site")]
+              ]
+            }
+          ),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "tiny",
+              title: t3("编辑站点规则", "Edit site rules"),
+              onClick: openSiteRules,
+              children: [
+                /* @__PURE__ */ a3(ListFilter, { size: 12 }),
+                t3("规则", "Rules")
+              ]
             }
           )
         ] }),
@@ -15245,28 +15522,28 @@ registerProcessor(
           Pair,
           {
             source: s3.source,
-            target,
+            target: shownTarget,
             detected: page.detected,
-            onChange: (source, target2) => {
-              if (rule?.target) {
-                let next = { ...rule, domain: page.host, target: target2 };
-                save({ source, rules: [next, ...s3.rules.filter((r3) => r3.domain !== page.host)] }).catch(
-                  error
-                );
-              } else save({ source, target: target2 }).catch(error);
+            onChange: (source, target) => {
+              if (page.host && (applyTo === "site" || rule?.target)) {
+                let { rules } = mutateSiteRule(s3.rules, page.host, pathname, { target });
+                save({ source, rules }).catch(error);
+              } else save({ source, target }).catch(error);
             }
           }
         ),
         /* @__PURE__ */ a3("div", { class: "mode-row", children: /* @__PURE__ */ a3(
           Tabs,
           {
-            value: s3.mode,
+            value: shownMode,
             label: t3("显示模式", "Display mode"),
             items: [
               ["dual", t3("双语对照", "Bilingual")],
               ["only", t3("仅译文", "Translation only")]
             ],
-            onSelect: (mode) => save({ mode }).catch(error)
+            onSelect: (mode) => {
+              applyTo === "site" && page.host ? changeRule({ mode }).catch(error) : save({ mode }).catch(error);
+            }
           }
         ) }),
         disabled ? /* @__PURE__ */ a3(
@@ -15282,9 +15559,9 @@ registerProcessor(
           page.running ? t3("显示原文", "Show original") : t3("翻译此页", "Translate page"),
           /* @__PURE__ */ a3("kbd", { children: "Alt A" })
         ] }),
-        !config.approved && !disabled && /* @__PURE__ */ a3("p", { class: "ot-note", children: [
+        !activeApproved && !disabled && /* @__PURE__ */ a3("p", { class: "ot-note", children: [
           s3.pageCaptions ? t3("点击翻译会发送正文和视频字幕至 ", "Translating sends text and video captions to ") : t3("点击翻译即同意发送待译文字至 ", "Translating sends text to "),
-          engine(s3.provider).name
+          engine(active2.provider).name
         ] }),
         page.failed > 0 && /* @__PURE__ */ a3("div", { class: "ot-warning", children: [
           explain(page.lastError, s3.locale),
@@ -15298,16 +15575,17 @@ registerProcessor(
       /* @__PURE__ */ a3("div", { class: "prefs", children: [
         /* @__PURE__ */ a3("div", { class: "pref", children: [
           /* @__PURE__ */ a3(Languages, { size: 16 }),
-          /* @__PURE__ */ a3("span", { children: t3("翻译服务", "Service") }),
+          /* @__PURE__ */ a3("span", { children: [
+            t3("翻译服务", "Service"),
+            applyTo === "site" && rule?.provider ? ` · ${t3("本站", "Site")}` : ""
+          ] }),
           /* @__PURE__ */ a3(
             ProviderSelect,
             {
-              value: s3.provider,
+              value: shownProvider,
               change: (provider) => {
-                let def = engine(provider);
-                if (!def.free && !config.configured.includes(provider) || def.custom && !s3.profiles[provider])
-                  return open("services", "engine=" + provider);
-                save({ provider }).catch(error);
+                if (!isProviderConfigured(config, provider)) return open("services", "engine=" + provider);
+                applyTo === "site" && page.host ? changeRule({ provider }).catch(error) : save({ provider }).catch(error);
               }
             }
           ),
@@ -15323,6 +15601,25 @@ registerProcessor(
           )
         ] }),
         /* @__PURE__ */ a3("div", { class: "pref", children: [
+          /* @__PURE__ */ a3(Earth, { size: 16 }),
+          /* @__PURE__ */ a3("span", { children: t3("此站规则", "This site") }),
+          /* @__PURE__ */ a3(
+            Tabs,
+            {
+              label: t3("此站规则", "This site"),
+              value: rule?.action ?? "manual",
+              items: [
+                ["manual", t3("手动", "Manual")],
+                ["auto", t3("自动", "Auto")],
+                ["never", t3("禁用", "Never")]
+              ],
+              onSelect: (value) => {
+                page.host && setSiteAction(value).catch(error);
+              }
+            }
+          )
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "pref", children: [
           /* @__PURE__ */ a3(WandSparkles, { size: 16 }),
           /* @__PURE__ */ a3("span", { children: enhanceLabel }),
           /* @__PURE__ */ a3(
@@ -15331,19 +15628,6 @@ registerProcessor(
               checked: s3.enhance,
               label: enhanceLabel,
               onChange: (enhance) => save({ enhance }).catch(error)
-            }
-          )
-        ] }),
-        /* @__PURE__ */ a3("div", { class: "pref", children: [
-          /* @__PURE__ */ a3(Earth, { size: 16 }),
-          /* @__PURE__ */ a3("span", { children: autoLabel }),
-          /* @__PURE__ */ a3(
-            Toggle,
-            {
-              label: autoLabel,
-              checked: auto,
-              disabled: !page.host || disabled,
-              onChange: (v3) => enableAuto(v3).catch(error)
             }
           )
         ] }),
@@ -18290,9 +18574,28 @@ select.control {
 }
 .ot-quick .page-host {
   min-height: 23px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-size: 12px;
   color: var(--muted);
+}
+.ot-quick .scope-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ot-quick .scope-bar .tabs {
+  flex: 1;
+  background: color-mix(in srgb, var(--accent) 7%, var(--paper));
+  padding: 2px;
+}
+.ot-quick .scope-bar .tabs button {
+  padding: 3px 7px;
+  font-size: 12px;
+}
+.ot-quick .scope-bar .tiny {
+  margin-left: 0;
+  padding: 4px 7px;
 }
 .ot-quick .page-host span:first-of-type {
   min-width: 0;
@@ -18348,8 +18651,16 @@ select.control {
 }
 .ot-app .pref {
   font-size: 13px;
-  min-height: 40px;
-  gap: 9px;
+  min-height: 36px;
+  gap: 8px;
+}
+.ot-app .pref .tabs {
+  padding: 2px;
+  gap: 2px;
+}
+.ot-app .pref .tabs button {
+  padding: 3px 7px;
+  font-size: 12px;
 }
 .ot-app .pref > svg {
   color: var(--muted);
@@ -18675,7 +18986,7 @@ select.control {
             screen === "allow" && /* @__PURE__ */ a3("div", { class: "ot-consent", children: [
               /* @__PURE__ */ a3("p", { children: [
                 t3("待译文字将发送到 ", "Text for translation will be sent to "),
-                /* @__PURE__ */ a3("strong", { children: engine(c3.s.provider).name }),
+                /* @__PURE__ */ a3("strong", { children: engine(effectiveForPage(c3.s, location.hostname, location.pathname).settings.provider).name }),
                 t3("，请勿提交敏感信息。", ". Avoid sensitive text.")
               ] }),
               /* @__PURE__ */ a3("button", { class: "primary", onClick: allow, children: [
@@ -18700,7 +19011,13 @@ select.control {
             screen === "ball" && /* @__PURE__ */ a3(BallPreferences, { options, update: c3.updateDock }),
             screen === "settings" && /* @__PURE__ */ a3(SettingsPage, {}),
             screen === "services" && /* @__PURE__ */ a3(Services, { requested: new URLSearchParams(c3.query).get("engine") || void 0 }),
-            screen === "sites" && /* @__PURE__ */ a3(Sites, {}),
+            screen === "sites" && /* @__PURE__ */ a3(
+              Sites,
+              {
+                initialDomain: new URLSearchParams(c3.query).get("domain") || location.hostname || void 0,
+                initialPath: new URLSearchParams(c3.query).get("path") || void 0
+              }
+            ),
             screen === "privacy" && /* @__PURE__ */ a3(Privacy, {}),
             screen === "library" && /* @__PURE__ */ a3(Library, {}),
             screen === "glossary" && /* @__PURE__ */ a3(Glossary, {}),

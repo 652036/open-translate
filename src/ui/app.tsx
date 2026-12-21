@@ -109,7 +109,13 @@ function App() {
           </div>
           {page === 'services' && <Services key={hash} requested={params.get('engine') ?? undefined} />}
           {page === 'settings' && <SettingsPage />}
-          {page === 'sites' && <Sites />}
+          {page === 'sites' && (
+            <Sites
+              key={hash}
+              initialDomain={params.get('domain') ?? undefined}
+              initialPath={params.get('path') ?? undefined}
+            />
+          )}
           {page === 'privacy' && <Privacy />}
           {page === 'glossary' && <Glossary />}
           {page === 'library' && <Library />}

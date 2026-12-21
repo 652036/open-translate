@@ -1,6 +1,6 @@
 import { type Bookmark, normalizeSettings } from '../shared/settings'
 import type { Protocol } from '../shared/messages'
-import { withSettings, withBookmark, type State } from '../shared/state'
+import { withSettings, withBookmark, normalizeApproved, type State } from '../shared/state'
 export { publicConfig, secret, approved } from '../shared/state'
 let snapshot: Promise<State> | undefined
 // Loading settings once per segment would repeatedly deserialize a potentially large glossary.
@@ -31,7 +31,7 @@ async function loadState(): Promise<State> {
   return {
     settings: normalizeSettings(preferences, chrome.i18n.getUILanguage()),
     vault: (vault as State['vault']) || {},
-    approved: approved as string | undefined,
+    approved: normalizeApproved(approved),
     connectionId: typeof connectionId === 'string' ? connectionId : undefined,
   }
 }
@@ -41,7 +41,7 @@ export async function saveState(state: State, change: Protocol['save'][0], revok
   await chrome.storage.local.set({
     preferences: settings,
     vault,
-    approved: next.approved || '',
+    approved: next.approved ?? [],
     connectionId: next.connectionId ?? null,
   })
   snapshot = Promise.resolve(next)

@@ -24,9 +24,16 @@ import {
   RefreshCw,
   WandSparkles,
 } from 'lucide-preact'
+import { useState } from 'preact/hooks'
 import { engine } from '../shared/catalog'
-import { matchingRule, type Rule } from '../shared/settings'
-import type { Page, PageState, Action } from '../shared/messages'
+import { type Rule } from '../shared/settings'
+import {
+  effectiveForPage,
+  isProviderApproved,
+  isProviderConfigured,
+  mutateSiteRule,
+} from '../shared/rules'
+import { confirmProvider, type Page, type PageState, type Action } from '../shared/messages'
 import { Pair, Tabs, ProviderSelect, Toggle, useSession } from '../ui/common'
 import { explain } from '../shared/errors'
 import type { DockOptions } from './dock'
@@ -45,32 +52,50 @@ export function Quick({
   open: Open
 }) {
   const { config, s, t, save, error } = useSession()
-  const rule = matchingRule(s.rules, page.host)
-  const target = rule?.target ?? s.target
-  const auto = rule?.action === 'auto'
-  const disabled = rule?.action === 'never'
-  const autoLabel = t('总是翻译此网站', 'Always translate this site')
+  const [overrideScope, setOverrideScope] = useState<'global' | 'site'>()
+  const pathname = page.path ?? location.pathname
+  const { settings: active, rule, blocked: disabled } = effectiveForPage(s, page.host, pathname)
+  const hasSiteOverrides = !!(rule?.mode || rule?.scope || rule?.provider || rule?.target)
+  const applyTo = overrideScope ?? (page.host && hasSiteOverrides ? 'site' : 'global')
+  const activeApproved = isProviderApproved(config, active.provider)
+  const shownScope = applyTo === 'site' ? active.scope : s.scope
+  const shownMode = applyTo === 'site' ? active.mode : s.mode
+  const shownProvider = applyTo === 'site' ? active.provider : s.provider
+  const shownTarget = applyTo === 'site' || rule?.target ? active.target : s.target
   const captionLabel = t('双语字幕', 'Bilingual captions')
   const enhanceLabel = t('增强翻译', 'Translation enhancements')
+  function openSiteRules() {
+    const params = new URLSearchParams()
+    if (page.host) params.set('domain', page.host)
+    if (pathname && pathname !== '/') params.set('path', pathname)
+    open('sites', params.toString())
+  }
   async function changeRule(change: Partial<Rule>) {
     if (!page.host) return
-    const next: Rule = { action: 'manual', ...rule, domain: page.host, ...change }
-    await save({ rules: [next, ...s.rules.filter((r) => r.domain !== page.host)] })
+    const { rules } = mutateSiteRule(s.rules, page.host, pathname, change)
+    await save({ rules })
   }
-  async function enableAuto(enabled: boolean) {
-    if (enabled && !config.approved) {
-      const name = engine(s.provider).name
-      if (
-        !window.confirm(
-          t('后续访问本网站时，自动将待译文字发送至 ', 'Automatically send text from this site to ') +
-            name +
-            '?',
-        )
-      )
+  async function setSiteAction(nextAction: Rule['action']) {
+    if (!page.host) return
+    if (nextAction === 'auto') {
+      if (!isProviderConfigured(config, active.provider)) {
+        open('services', 'engine=' + active.provider)
         return
-      await save({}, { approve: true })
+      }
+      if (!activeApproved) {
+        const name = engine(active.provider).name
+        if (
+          !window.confirm(
+            t('后续访问本网站时，自动将待译文字发送至 ', 'Automatically send text from this site to ') +
+              name +
+              '?',
+          )
+        )
+          return
+        await confirmProvider({ provider: active.provider, connectionId: s.connectionId })
+      }
     }
-    await changeRule({ action: enabled ? 'auto' : 'manual' })
+    await changeRule({ action: nextAction })
   }
   const ActionIcon = page.running ? RotateCcw : Languages
   const actions = [
@@ -84,7 +109,7 @@ export function Quick({
       <div class="page-box">
         <div class="page-host">
           <Globe2 size={14} />
-          <span>{page.host}</span>
+          <span title={page.host + (rule?.path ?? '')}>{page.host + (rule?.path ?? '')}</span>
           {page.running && (
             <span class="count">
               {page.done} / {page.total}
@@ -94,34 +119,61 @@ export function Quick({
             <button
               type="button"
               class="tiny"
-              onClick={() => save({ scope: s.scope === 'article' ? 'full' : 'article' }).catch(error)}
+              onClick={() => {
+                const nextScope = shownScope === 'article' ? 'full' : 'article'
+                if (applyTo === 'site' && page.host) changeRule({ scope: nextScope }).catch(error)
+                else save({ scope: nextScope }).catch(error)
+              }}
             >
-              {s.scope === 'article' ? t('智能正文', 'Smart') : t('整个页面', 'Full page')}
+              {shownScope === 'article' ? t('智能正文', 'Smart') : t('整个页面', 'Full page')}
             </button>
           )}
         </div>
+        {page.host && (
+          <div class="scope-bar">
+            <Tabs
+              label={t('设置范围', 'Apply changes to')}
+              value={applyTo}
+              onSelect={(v) => setOverrideScope(v)}
+              items={[
+                ['global', t('全局默认', 'Global')],
+                ['site', t('仅此站点', 'This site')],
+              ]}
+            />
+            <button
+              type="button"
+              class="tiny"
+              title={t('编辑站点规则', 'Edit site rules')}
+              onClick={openSiteRules}
+            >
+              <ListFilter size={12} />
+              {t('规则', 'Rules')}
+            </button>
+          </div>
+        )}
         <Pair
           source={s.source}
-          target={target}
+          target={shownTarget}
           detected={page.detected}
           onChange={(source, target) => {
-            if (rule?.target) {
-              const next = { ...rule, domain: page.host, target }
-              save({ source, rules: [next, ...s.rules.filter((r) => r.domain !== page.host)] }).catch(
-                error,
-              )
+            if (page.host && (applyTo === 'site' || rule?.target)) {
+              const { rules } = mutateSiteRule(s.rules, page.host, pathname, { target })
+              save({ source, rules }).catch(error)
             } else save({ source, target }).catch(error)
           }}
         />
         <div class="mode-row">
           <Tabs
-            value={s.mode}
+            value={shownMode}
             label={t('显示模式', 'Display mode')}
             items={[
               ['dual', t('双语对照', 'Bilingual')],
               ['only', t('仅译文', 'Translation only')],
             ]}
-            onSelect={(mode) => save({ mode }).catch(error)}
+            onSelect={(mode) => {
+              if (applyTo === 'site' && page.host) changeRule({ mode }).catch(error)
+              else save({ mode }).catch(error)
+            }}
           />
         </div>
         {disabled ? (
@@ -139,12 +191,12 @@ export function Quick({
             <kbd>Alt A</kbd>
           </button>
         )}
-        {!config.approved && !disabled && (
+        {!activeApproved && !disabled && (
           <p class="ot-note">
             {s.pageCaptions
               ? t('点击翻译会发送正文和视频字幕至 ', 'Translating sends text and video captions to ')
               : t('点击翻译即同意发送待译文字至 ', 'Translating sends text to ')}
-            {engine(s.provider).name}
+            {engine(active.provider).name}
           </p>
         )}
         {page.failed > 0 && (
@@ -160,17 +212,16 @@ export function Quick({
       <div class="prefs">
         <div class="pref">
           <Languages size={16} />
-          <span>{t('翻译服务', 'Service')}</span>
+          <span>
+            {t('翻译服务', 'Service')}
+            {applyTo === 'site' && rule?.provider ? ` · ${t('本站', 'Site')}` : ''}
+          </span>
           <ProviderSelect
-            value={s.provider}
+            value={shownProvider}
             change={(provider) => {
-              const def = engine(provider)
-              if (
-                (!def.free && !config.configured.includes(provider)) ||
-                (def.custom && !s.profiles[provider])
-              )
-                return open('services', 'engine=' + provider)
-              save({ provider }).catch(error)
+              if (!isProviderConfigured(config, provider)) return open('services', 'engine=' + provider)
+              if (applyTo === 'site' && page.host) changeRule({ provider }).catch(error)
+              else save({ provider }).catch(error)
             }}
           />
           <button
@@ -183,22 +234,29 @@ export function Quick({
           </button>
         </div>
         <div class="pref">
+          <Globe2 size={16} />
+          <span>{t('此站规则', 'This site')}</span>
+          <Tabs
+            label={t('此站规则', 'This site')}
+            value={rule?.action ?? 'manual'}
+            items={[
+              ['manual', t('手动', 'Manual')],
+              ['auto', t('自动', 'Auto')],
+              ['never', t('禁用', 'Never')],
+            ]}
+            onSelect={(value) => {
+              if (!page.host) return
+              setSiteAction(value).catch(error)
+            }}
+          />
+        </div>
+        <div class="pref">
           <WandSparkles size={16} />
           <span>{enhanceLabel}</span>
           <Toggle
             checked={s.enhance}
             label={enhanceLabel}
             onChange={(enhance) => save({ enhance }).catch(error)}
-          />
-        </div>
-        <div class="pref">
-          <Globe2 size={16} />
-          <span>{autoLabel}</span>
-          <Toggle
-            label={autoLabel}
-            checked={auto}
-            disabled={!page.host || disabled}
-            onChange={(v) => enableAuto(v).catch(error)}
           />
         </div>
         <div class="pref">

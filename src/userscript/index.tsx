@@ -2,6 +2,7 @@ import { render } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ChevronLeft, Languages, Settings, X, ArrowRight, Pin, PinOff } from 'lucide-preact'
 import { engine } from '../shared/catalog'
+import { effectiveForPage } from '../shared/rules'
 import { Session } from '../ui/common'
 import { SettingsPage, Sites, Privacy } from '../ui/preferences'
 import { Glossary, Library } from '../ui/library'
@@ -114,7 +115,12 @@ function Popup({ c, screen }: { c: Controller; screen: Screen }) {
           <div class="ot-consent">
             <p>
               {t('待译文字将发送到 ', 'Text for translation will be sent to ')}
-              <strong>{engine(c.s.provider).name}</strong>
+              <strong>
+                {
+                  engine(effectiveForPage(c.s, location.hostname, location.pathname).settings.provider)
+                    .name
+                }
+              </strong>
               {t('，请勿提交敏感信息。', '. Avoid sensitive text.')}
             </p>
             <button class="primary" onClick={allow}>
@@ -146,7 +152,12 @@ function Popup({ c, screen }: { c: Controller; screen: Screen }) {
         {screen === 'services' && (
           <Services requested={new URLSearchParams(c.query).get('engine') || undefined} />
         )}
-        {screen === 'sites' && <Sites />}
+        {screen === 'sites' && (
+          <Sites
+            initialDomain={new URLSearchParams(c.query).get('domain') || location.hostname || undefined}
+            initialPath={new URLSearchParams(c.query).get('path') || undefined}
+          />
+        )}
         {screen === 'privacy' && <Privacy />}
         {screen === 'library' && <Library />}
         {screen === 'glossary' && <Glossary />}

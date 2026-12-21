@@ -214,3 +214,33 @@ test('Web context only includes an eligible adjacent source, is scoped separatel
   await eventually(async () => (await page.locator('[data-open-translate=translation]').count()) === 6)
   assert.ok(sent.length >= 6 && sent.every((s) => !s.previous))
 })
+
+test('Site Rules pre-fills domain and path, shows built-in profile status, saves overrides, and strips provider on export', async (t) => {
+  const { app, goto, rpc } = await setup(t)
+  await goto('sites?domain=github.com&path=/org/repo/issues/1')
+  assert.equal(await app.getByPlaceholder('example.org / *.example.org').inputValue(), 'github.com')
+  assert.equal(await app.getByPlaceholder('/docs').inputValue(), '/org/repo/issues/1')
+  await app
+    .locator('.callout')
+    .filter({ hasText: /内置站点适配已启用|Built-in site profile active/ })
+    .waitFor()
+  await app.locator('.card').getByLabel('翻译服务').selectOption('bing')
+  await app.getByLabel('显示模式').selectOption('only')
+  await app.getByLabel('翻译范围').selectOption('full')
+  await app.getByRole('button', { name: '保存规则' }).click()
+  await eventually(async () => (await rpc('config')).settings.rules.length === 1)
+  const [rule] = (await rpc('config')).settings.rules
+  assert.equal(rule.domain, 'github.com')
+  assert.equal(rule.path, '/org/repo/issues/1')
+  assert.equal(rule.provider, 'bing')
+  assert.equal(rule.mode, 'only')
+  assert.equal(rule.scope, 'full')
+  await goto('privacy')
+  const [download] = await Promise.all([
+    app.waitForEvent('download'),
+    app.getByRole('button', { name: '导出' }).click(),
+  ])
+  const exported = JSON.parse(await readFile(await download.path(), 'utf8'))
+  assert.equal(exported.preferences.rules[0].path, '/org/repo/issues/1')
+  assert.equal(exported.preferences.rules[0].provider, undefined)
+})

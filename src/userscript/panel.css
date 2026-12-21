@@ -272,9 +272,28 @@
 }
 .ot-quick .page-host {
   min-height: 23px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-size: 12px;
   color: var(--muted);
+}
+.ot-quick .scope-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ot-quick .scope-bar .tabs {
+  flex: 1;
+  background: color-mix(in srgb, var(--accent) 7%, var(--paper));
+  padding: 2px;
+}
+.ot-quick .scope-bar .tabs button {
+  padding: 3px 7px;
+  font-size: 12px;
+}
+.ot-quick .scope-bar .tiny {
+  margin-left: 0;
+  padding: 4px 7px;
 }
 .ot-quick .page-host span:first-of-type {
   min-width: 0;
@@ -330,8 +349,16 @@
 }
 .ot-app .pref {
   font-size: 13px;
-  min-height: 40px;
-  gap: 9px;
+  min-height: 36px;
+  gap: 8px;
+}
+.ot-app .pref .tabs {
+  padding: 2px;
+  gap: 2px;
+}
+.ot-app .pref .tabs button {
+  padding: 3px 7px;
+  font-size: 12px;
 }
 .ot-app .pref > svg {
   color: var(--muted);

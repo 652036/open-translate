@@ -143,7 +143,7 @@ test('Hover tools, in-page display changes, language, smart scope, auto rule and
   await popup.locator('.pair select').last().selectOption('ja')
   await page.waitForFunction(() => window.fixture.requests.some((req) => req.target === 'ja'))
   await output.first().waitFor()
-  await popup.getByRole('switch', { name: '总是翻译此网站' }).click()
+  await button('自动').click()
   await reload()
   await output.nth(2).waitFor()
   assert.ok((await requests()).every((r) => r.target === 'ja'))
@@ -151,7 +151,7 @@ test('Hover tools, in-page display changes, language, smart scope, auto rule and
   await output.first().waitFor({ state: 'detached' })
   await page.keyboard.press('Alt+s')
   await screen('quick')
-  await popup.getByRole('switch', { name: '总是翻译此网站' }).click()
+  await button('手动').click()
   await reload()
   assert.equal(await ball.getAttribute('aria-pressed'), 'false')
   assert.deepEqual(await requests(), [])
@@ -2578,4 +2578,42 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
   assert.equal(await install.count(), 0)
   assert.equal((await requests()).length, 2)
   await checkFit(f)
+})
+
+test('Userscript quick panel supports per-site overrides, wildcard forking, and one-click site disable', async (t) => {
+  const f = await fixture(t, {
+    url: 'https://api.docs.example/moon#article',
+    values: {
+      'ot.preferences.v1': JSON.stringify({
+        settings: {
+          rules: [{ domain: '*.docs.example', action: 'manual', target: 'fr' }],
+        },
+      }),
+    },
+  })
+  const { page, ball, screen, button, reload, requests } = f
+  await ball.click({ button: 'right' })
+  await screen('quick')
+  await checkFit(f)
+  await button('仅此站点').click()
+  await button('仅译文').click()
+  const savedAfterFork = await page.evaluate(
+    () => JSON.parse(window.fixture.values['ot.preferences.v1']).settings,
+  )
+  assert.ok(
+    savedAfterFork.rules.some((r) => r.domain === '*.docs.example' && r.target === 'fr' && !r.mode),
+    'wildcard rule must stay intact',
+  )
+  assert.ok(
+    savedAfterFork.rules.some((r) => r.domain === 'api.docs.example' && r.mode === 'only'),
+    'exact-host rule must be forked with per-site mode override',
+  )
+  await button('禁用').click()
+  await button('在此网站恢复翻译').waitFor()
+  await reload()
+  assert.deepEqual(await requests(), [])
+  await page.keyboard.press('Alt+s')
+  await screen('quick')
+  await button('在此网站恢复翻译').click()
+  await button(/翻译此页/).waitFor()
 })

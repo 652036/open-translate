@@ -2,7 +2,8 @@ import type { PageAction } from '../content/page'
 import { webProvider } from '../shared/catalog'
 import { mountPage } from '../content/page'
 import { useScriptBridge } from '../shared/platform'
-import { choose, matchingRule, type Settings } from '../shared/settings'
+import { choose, type Settings } from '../shared/settings'
+import { effectiveForPage, isProviderApproved, isProviderConfigured } from '../shared/rules'
 import { confirmProvider, type Action, type PageState, type Protocol } from '../shared/messages'
 import { explain } from '../shared/errors'
 import { ManagerRuntime, dockKey, write } from './runtime'
@@ -126,16 +127,17 @@ export class Controller {
     const config = this.runtime.save({ patch, ...options })
     if (this.action && this.applied) {
       const next = await this.applied
+      const active = effectiveForPage(config.settings, location.hostname, location.pathname)
       if (
         previous.running &&
         !next.running &&
-        config.approved &&
+        isProviderApproved(config, active.settings.provider) &&
         !next.blocked &&
         (patch.source ||
           patch.target ||
           patch.tone ||
           patch.rules ||
-          (patch.enhance !== undefined && webProvider(config.settings.provider)))
+          (patch.enhance !== undefined && webProvider(active.settings.provider)))
       ) {
         await this.action(previous.scope === 'full' ? 'full' : 'start')
       }
@@ -178,9 +180,22 @@ export class Controller {
     if (!this.action) return
     const current = this.config
     const stop = action === 'stop' || (action === 'toggle' && this.page.running)
-    if (direct && !stop && !this.page.blocked && !current.approved) {
+    const active = effectiveForPage(current.settings, location.hostname, location.pathname)
+    if (
+      direct &&
+      !stop &&
+      !this.page.blocked &&
+      !isProviderApproved(current, active.settings.provider)
+    ) {
+      if (!isProviderConfigured(current, active.settings.provider)) {
+        this.open('services', 'engine=' + active.settings.provider)
+        return
+      }
       // Only a trusted, explicitly labelled translation control can opt in.
-      await confirmProvider(current.settings)
+      await confirmProvider({
+        provider: active.settings.provider,
+        connectionId: current.settings.connectionId,
+      })
     }
     this.observeState(await this.action(action, true))
   }
@@ -231,7 +246,7 @@ export class Controller {
       this.temporary = false
       this.updateDock({ hidden: this.options.hidden.filter((host) => host !== location.hostname) })
       void this.save({ floating: true }).then(() => {
-        if (matchingRule(this.s.rules, location.hostname)?.action === 'never') this.open('quick')
+        if (effectiveForPage(this.s, location.hostname, location.pathname).blocked) this.open('quick')
       }, this.error)
     })
     GM_registerMenuCommand(t('翻译服务与设置', 'Services and settings'), () => this.open('services'))
