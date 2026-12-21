@@ -205,6 +205,7 @@
   .row:has(> .pair),
   .row:has(> .select-wrap),
   .row:has(> .button-group),
+  .row:has(> .swatches),
   .foot-row,
   .row.doc-run {
     flex-direction: column;

@@ -9460,6 +9460,10 @@
       pageCaptions: !0,
       captionPreload: !0,
       captionScale: 100,
+      captionColor: "#ffffff",
+      captionBgOpacity: 90,
+      captionOffset: 0,
+      captionHideOriginal: !1,
       skipTarget: !0,
       enhance: !0,
       cache: !0,
@@ -9495,7 +9499,7 @@
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
     if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), result.captionColor = typeof value.captionColor == "string" && /^#[0-9a-f]{6}$/i.test(value.captionColor) ? value.captionColor.toLowerCase() : result.captionColor, result.captionBgOpacity = clamp(value.captionBgOpacity, 0, 100, result.captionBgOpacity), result.captionOffset = clamp(value.captionOffset, -10, 40, result.captionOffset), record(value.minuteLimits))
       for (let id of ["google", "bing"]) {
         let n2 = value.minuteLimits[id];
         typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
@@ -9508,6 +9512,7 @@
       "subtitles",
       "pageCaptions",
       "captionPreload",
+      "captionHideOriginal",
       "skipTarget",
       "enhance",
       "cache"
@@ -9775,27 +9780,154 @@
             }
           )
         ] }) }),
-        ["scale", "captionScale"].map((key) => {
-          let label = key === "scale" ? t3("网页译文大小", "Page text size") : t3("字幕大小", "Caption size");
-          return /* @__PURE__ */ a3(Option, { title: label, children: /* @__PURE__ */ a3("div", { class: "slider", children: [
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                type: "range",
-                "aria-label": label,
-                min: 70,
-                max: key === "scale" ? 160 : 180,
-                step: 5,
-                value: s3[key],
-                onChange: (e3) => set({ [key]: Number(e3.currentTarget.value) })
-              }
+        /* @__PURE__ */ a3(Option, { title: t3("网页译文大小", "Page text size"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("网页译文大小", "Page text size"),
+              min: 70,
+              max: 160,
+              step: 5,
+              value: s3.scale,
+              onChange: (e3) => set({ scale: Number(e3.currentTarget.value) })
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: [
+            s3.scale,
+            "%"
+          ] })
+        ] }) })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("字幕外观", "Caption appearance") }),
+        /* @__PURE__ */ a3("div", { class: "caption-preview", "aria-label": t3("字幕效果预览", "Caption style preview"), children: /* @__PURE__ */ a3(
+          "div",
+          {
+            class: "caption-preview-stack",
+            style: { bottom: Math.max(4, Math.min(54, 14 + s3.captionOffset)) + "%" },
+            children: [
+              /* @__PURE__ */ a3(
+                "span",
+                {
+                  class: "caption-preview-line",
+                  style: {
+                    color: s3.captionColor,
+                    background: `rgba(9, 27, 24, ${Number((s3.captionBgOpacity / 100).toFixed(2))})`,
+                    fontSize: Math.min(24, Math.max(12, Math.round(15 * s3.captionScale / 100))) + "px"
+                  },
+                  children: t3("每种语言都为我们打开一扇新窗。", "Every language opens a new window.")
+                }
+              ),
+              !s3.captionHideOriginal && /* @__PURE__ */ a3("span", { class: "caption-preview-original", children: "Every language opens a different window on the world." })
+            ]
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("字幕大小", "Caption size"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("字幕大小", "Caption size"),
+              min: 70,
+              max: 180,
+              step: 5,
+              value: s3.captionScale,
+              onChange: (e3) => set({ captionScale: Number(e3.currentTarget.value) })
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: [
+            s3.captionScale,
+            "%"
+          ] })
+        ] }) }),
+        /* @__PURE__ */ a3(Option, { title: t3("字幕文字颜色", "Caption text color"), children: /* @__PURE__ */ a3("div", { class: "swatches", children: [
+          ["#ffffff", "#ffe066", "#7ce8ff", "#a8f0b5", "#ffd6e0"].map((color) => /* @__PURE__ */ a3(
+            "button",
+            {
+              "aria-label": t3("字幕颜色", "Caption color") + " " + color,
+              "aria-pressed": color === s3.captionColor.toLowerCase(),
+              style: { background: color },
+              onClick: () => set({ captionColor: color })
+            },
+            color
+          )),
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "color",
+              "aria-label": t3("自定义字幕颜色", "Custom caption color"),
+              title: t3("自定义颜色", "Custom color"),
+              value: s3.captionColor,
+              onChange: (e3) => set({ captionColor: e3.currentTarget.value })
+            }
+          )
+        ] }) }),
+        /* @__PURE__ */ a3(Option, { title: t3("字幕背景不透明度", "Background opacity"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("字幕背景不透明度", "Background opacity"),
+              min: 0,
+              max: 100,
+              step: 5,
+              value: s3.captionBgOpacity,
+              onChange: (e3) => set({ captionBgOpacity: Number(e3.currentTarget.value) })
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: [
+            s3.captionBgOpacity,
+            "%"
+          ] })
+        ] }) }),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("字幕垂直偏移", "Vertical offset"),
+            hint: t3(
+              "向上调整可避开播放器进度条。",
+              "Raise subtitles to stay clear of player scrubbers and controls."
             ),
-            /* @__PURE__ */ a3("span", { children: [
-              s3[key],
-              "%"
+            children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+              /* @__PURE__ */ a3(
+                "input",
+                {
+                  type: "range",
+                  "aria-label": t3("字幕垂直偏移", "Vertical offset"),
+                  min: -10,
+                  max: 40,
+                  step: 2,
+                  value: s3.captionOffset,
+                  onChange: (e3) => set({ captionOffset: Number(e3.currentTarget.value) })
+                }
+              ),
+              /* @__PURE__ */ a3("span", { children: [
+                s3.captionOffset > 0 ? "+" : "",
+                s3.captionOffset,
+                "%"
+              ] })
             ] })
-          ] }) }, key);
-        })
+          }
+        ),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("隐藏原视频字幕", "Hide original video captions"),
+            hint: t3(
+              "开启字幕翻译时隐藏播放器原有字幕，关闭后立即恢复。",
+              "Hide matched player cues or native tracks while caption translation runs, and restore them when stopped."
+            ),
+            children: /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3("隐藏原视频字幕", "Hide original video captions"),
+                checked: s3.captionHideOriginal,
+                onChange: (captionHideOriginal) => set({ captionHideOriginal })
+              }
+            )
+          }
+        )
       ] }),
       /* @__PURE__ */ a3("section", { class: "card stack options", children: [
         /* @__PURE__ */ a3("h2", { children: t3("快捷操作", "Quick actions") }),
@@ -11914,13 +12046,38 @@
     ".bilibili-player-video-subtitle-panel-text",
     ".dplayer-subtitle",
     ".plyr__captions .plyr__caption",
-    '[data-purpose="captions-cue-text"]'
-  ], meetings = {
-    "meet.google.com": ".iOzk7,.ygicle",
-    "teams.microsoft.com": '[data-tid="closed-caption-text"]',
-    "teams.live.com": '[data-tid="closed-caption-text"]',
-    "app.zoom.us": ".live-transcription-subtitle__item,.closed-caption-subtitle__item"
-  }, xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
+    '[data-purpose="captions-cue-text"]',
+    ".vp-captions",
+    ".player-captions-container__caption-line",
+    ".atvwebplayersdk-captions-text",
+    ".dss-subtitle-renderer-cue",
+    ".rc-VideoCaptions .caption-text",
+    ".rc-CaptionsOverlay .caption-text",
+    '.rc-CaptionsOverlay [data-testid="captions-text"]'
+  ], meetings = [
+    { exact: ["meet.google.com"], selector: ".iOzk7,.ygicle" },
+    {
+      exact: ["teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft"],
+      selector: '[data-tid="closed-caption-text"]'
+    },
+    {
+      suffix: ["zoom.us"],
+      selector: ".live-transcription-subtitle__item,.closed-caption-subtitle__item"
+    },
+    {
+      suffix: ["webex.com"],
+      selector: '[data-test="closed-caption-text"],.closed-caption-text,.captions-text'
+    }
+  ];
+  function meetingSelector(hostname2) {
+    let host = hostname2.trim().toLowerCase().replace(/\.$/, "");
+    if (host) {
+      for (let entry of meetings)
+        if (entry.exact?.includes(host) || entry.suffix?.some((domain) => host === domain || host.endsWith("." + domain)))
+          return entry.selector;
+    }
+  }
+  var xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
 
   // src/content/segments.ts
   var own = "[data-open-translate]", forbidden = [
@@ -11966,7 +12123,7 @@
     ".vjs-text-track-display",
     "[data-ot-captions]",
     ...players,
-    twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname]
+    twitter ? xCaptions : meetingSelector(location.hostname)
   ].filter(Boolean).join(","), postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
   function validSelector(input) {
     try {
@@ -12930,19 +13087,30 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 
   // src/content/media.ts
   var captionRow = "display:block;box-sizing:border-box;width:fit-content;max-width:100%;margin-inline:auto;text-align:center;white-space:pre-line;overflow-wrap:anywhere;text-wrap:balance;";
-  function visibleRect(node) {
-    if (document.fullscreenElement && !document.fullscreenElement.contains(node) || twitter && (/^\/(?:i\/)?(?:messages|chat|compose)(?:\/|$)/i.test(location.pathname) || node.closest(
+  function captionBackground(opacity, rgb = "9, 27, 24") {
+    let alpha = Math.max(0, Math.min(100, opacity)) / 100;
+    return `rgba(${rgb}, ${Number(alpha.toFixed(2))})`;
+  }
+  function composedContains(ancestor, node) {
+    for (let el = node; el; el = shadowHost(el))
+      if (ancestor.contains(el)) return !0;
+    return !1;
+  }
+  function visibleRect(node, ignoreOpacity = !1) {
+    if (document.fullscreenElement && !composedContains(document.fullscreenElement, node) || twitter && (/^\/(?:i\/)?(?:messages|chat|compose)(?:\/|$)/i.test(location.pathname) || composedClosest(
+      node,
       '[data-testid^="dm" i],[data-testid=conversation],[data-testid=tweetText],[data-testid=UserDescription]'
     )))
       return;
     let r3 = node.getBoundingClientRect();
-    if (!(!r3.width || !r3.height || r3.top >= innerHeight || r3.bottom <= 0 || r3.left >= innerWidth || r3.right <= 0 || !node.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) || node.closest(
+    if (!(!r3.width || !r3.height || r3.top >= innerHeight || r3.bottom <= 0 || r3.left >= innerWidth || r3.right <= 0 || !node.checkVisibility({ checkOpacity: !ignoreOpacity, checkVisibilityCSS: !0 }) || composedClosest(
+      node,
       "[data-open-translate],[hidden],[inert],[aria-hidden=true],[translate=no],textarea,input,[contenteditable]:not([contenteditable=false])"
     ) || getComputedStyle(node).visibility === "hidden"))
       return r3;
   }
-  function placeCaption(host, line, rect, scale, control, mode, originalTop) {
-    let audio = mode === "audio", y3 = audio ? rect.top >= 148 ? rect.top - 6 : rect.bottom + 136 : rect.top + rect.height * (mode === "voice" ? 0.84 : 0.78), top = Math.min(innerHeight - 12, Math.max(82, y3));
+  function placeCaption(host, line, rect, scale, control, mode, originalTop, offset = 0) {
+    let audio = mode === "audio", ratio = Math.max(0.2, Math.min(0.96, (mode === "voice" ? 0.84 : 0.78) - offset / 100)), y3 = audio ? rect.top >= 148 ? rect.top - 6 : rect.bottom + 136 : rect.top + rect.height * ratio, top = Math.min(innerHeight - 12, Math.max(82, y3));
     originalTop !== void 0 && originalTop > rect.top + rect.height * 0.35 && originalTop < rect.bottom && (top = Math.min(top, Math.max(82, originalTop - 6)));
     let x4 = (Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2, half = Math.min(x4, innerWidth - x4) - 8, ball = control();
     if (ball?.width && ball.height && ball.top < top + 6 && ball.bottom > top - 170 * scale / 100) {
@@ -13038,13 +13206,40 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   };
 
   // src/content/captions.ts
-  function supportsPageCaptions(rule) {
-    return !rule?.captionSelector && !Object.hasOwn(meetings, location.hostname) && !/(?:^|\.)(?:zoom\.us|teams\.cloud\.microsoft|webex\.com)$/.test(location.hostname);
+  var MAX_SHADOW_DEPTH = 6;
+  function queryComposedAll(selector, root = document, maxDepth = MAX_SHADOW_DEPTH) {
+    let results = [], visited = /* @__PURE__ */ new Set(), queue = [
+      { node: root, depth: 0 }
+    ];
+    for (let i4 = 0; i4 < queue.length; i4++) {
+      let { node, depth } = queue[i4];
+      if (visited.has(node) || (visited.add(node), node instanceof Element && node.matches(own))) continue;
+      for (let match of node.querySelectorAll(selector))
+        composedClosest(match, own) || results.push(match);
+      if (depth >= maxDepth) continue;
+      node instanceof HTMLElement && node.shadowRoot && queue.push({ node: node.shadowRoot, depth: depth + 1 });
+      let walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT, {
+        acceptNode(candidate) {
+          return candidate.matches(own) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      for (let cur = walker.nextNode(); cur; cur = walker.nextNode()) {
+        let el = cur;
+        el instanceof HTMLElement && el.shadowRoot && queue.push({ node: el.shadowRoot, depth: depth + 1 });
+      }
+    }
+    return results;
   }
-  function activeText(video) {
+  function hasVideo() {
+    return queryComposedAll("video").length > 0;
+  }
+  function supportsPageCaptions(rule, hostname2 = location.hostname) {
+    return !rule?.captionSelector && !meetingSelector(hostname2);
+  }
+  function activeText(video, hiddenTracks) {
     let gap;
     for (let track of Array.from(video.textTracks)) {
-      if (track.mode !== "showing" || !["captions", "subtitles"].includes(track.kind)) continue;
+      if (!(track.mode === "showing" || track.mode === "hidden" && !!hiddenTracks?.has(track)) || !["captions", "subtitles"].includes(track.kind)) continue;
       let cues;
       try {
         cues = Array.from(track.activeCues ?? []);
@@ -13064,29 +13259,35 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     }
     return gap;
   }
-  function captionText(el, exclude) {
+  function hasOwnZeroOpacity(p3, stopAt) {
+    for (let cur = p3; cur && cur !== stopAt; cur = cur.parentElement)
+      if (getComputedStyle(cur).opacity === "0") return !0;
+    return !1;
+  }
+  function captionText(el, exclude, ignoreRootOpacity = !1) {
     let output = [], walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       let p3 = node.parentElement;
-      p3 && visibleRect(p3) && (!exclude || !p3.closest(exclude)) && output.push(node.textContent ?? "");
+      p3 && visibleRect(p3, ignoreRootOpacity) && (!ignoreRootOpacity || !hasOwnZeroOpacity(p3, el)) && (!exclude || !composedClosest(p3, exclude)) && output.push(node.textContent ?? "");
     }
     return output.join("");
   }
   function ownerOf(el) {
-    let scope = twitter ? el.closest("[data-testid=videoComponent], article") : null;
-    for (let p3 = el.parentElement; p3 && p3 !== document.body; p3 = p3.parentElement) {
-      let videos = p3.querySelectorAll("video");
-      if (videos.length) return videos.length === 1 ? videos[0] : null;
-      if (p3 === scope) return null;
-    }
+    let scope = twitter ? composedClosest(el, "[data-testid=videoComponent], article") : null;
+    for (let p3 = el.parentNode; p3 && p3 !== document.body && p3 !== document; p3 = p3 instanceof ShadowRoot ? p3.host : p3.parentNode)
+      if (p3 instanceof Element || p3 instanceof ShadowRoot) {
+        let videos = queryComposedAll("video", p3);
+        if (videos.length) return videos.length === 1 ? videos[0] : null;
+        if (p3 === scope) return null;
+      }
   }
-  function currentCue(rule, linked = !1) {
+  function currentCue(rule, linked = !1, hiddenTracks, hiddenElements) {
     let skip2 = rule?.exclude, include = linked && rule?.include;
     if (include && !validSelector(include)) return;
     let selectorOverride = rule?.captionSelector;
     if (skip2 && !validSelector(skip2) || selectorOverride && !validSelector(selectorOverride)) return;
-    let videos = Array.from(document.querySelectorAll("video")).filter(
-      (video2) => (!linked || !video2.srcObject) && (!include || video2.closest(include)) && visibleRect(video2) && (!skip2 || !video2.closest(skip2))
+    let videos = queryComposedAll("video").filter(
+      (video2) => (!linked || !video2.srcObject) && (!include || composedClosest(video2, include)) && visibleRect(video2) && (!skip2 || !composedClosest(video2, skip2))
     ), playing = videos.filter((v3) => !v3.paused && !v3.ended), audible = playing.filter((v3) => !v3.muted && v3.volume > 0), selected = (audible.length ? audible : playing.length ? playing : videos).filter(
       (v3) => !v3.seeking
     );
@@ -13094,21 +13295,23 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     let gap;
     if (!selectorOverride)
       for (let video2 of selected) {
-        let cue = activeText(video2);
+        let cue = activeText(video2, hiddenTracks);
         if (cue?.text) return cue;
         gap ??= cue;
       }
-    let meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : void 0, selectors = selectorOverride ? [selectorOverride] : twitter ? [xCaptions, ...players] : meeting ? [meeting, ...players] : players;
+    let meeting = meetingSelector(location.hostname), selectors = selectorOverride ? [selectorOverride] : twitter ? [xCaptions, ...players] : meeting ? [meeting, ...players] : players;
     for (let selector of selectors) {
-      let parts = Array.from(document.querySelectorAll(selector)).filter(visibleRect);
+      let parts = queryComposedAll(selector).filter(
+        (el) => visibleRect(el, !!hiddenElements?.has(el))
+      );
       if (!parts.length) continue;
-      let video2, container, originalTop, lines = [];
+      let video2, container, originalTop, lines = [], elements = [];
       for (let el of meeting === selector ? parts.slice(-1) : parts) {
-        if (meeting !== selector && el.parentElement?.closest(selector) || include && !el.closest(include)) continue;
+        if (meeting !== selector && el.parentElement?.closest(selector) || include && !composedClosest(el, include)) continue;
         let owner = ownerOf(el);
         if (owner === null || owner && !selected.includes(owner) || !owner && (linked || twitter && !selectorOverride || videos.length > 1 && !selectorOverride && meeting !== selector) || lines.length && owner !== video2) continue;
-        let line = captionText(el, skip2);
-        line.trim() && (video2 = owner, owner && (originalTop = Math.min(originalTop ?? 1 / 0, el.getBoundingClientRect().top)), container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el, lines.push(line));
+        let line = captionText(el, skip2, !!hiddenElements?.has(el));
+        line.trim() && (video2 = owner, owner && (originalTop = Math.min(originalTop ?? 1 / 0, el.getBoundingClientRect().top)), container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el.parentNode instanceof ShadowRoot ? el.parentNode : el, lines.push(line), elements.push(el));
       }
       let text = compact(lines.join(" "));
       if (text)
@@ -13117,6 +13320,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           video: video2,
           container,
           originalTop,
+          elements,
+          isMeeting: meeting === selector,
           rect: video2?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight)
         };
     }
@@ -13127,9 +13332,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         text: "",
         video,
         rect: video.getBoundingClientRect(),
-        container: video.closest(
+        container: composedClosest(
+          video,
           "[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr"
-        ) ?? void 0
+        ) ?? (video.getRootNode() instanceof ShadowRoot ? video.getRootNode() : void 0)
       };
   }
   var Captions2 = class {
@@ -13138,7 +13344,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.error = error;
       this.control = control;
       this.missing = missing;
-      this.host.dataset.openTranslate = "captions", this.host.translate = !1, this.host.style.cssText = "all:initial!important;position:fixed!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;text-wrap:balance!important;transform:translate(-50%,-100%)!important", this.line.dir = "auto", this.line.style.cssText = captionRow + "background:#091b18e6;border-radius:5px;color:#fff;font:550 21px/1.6 system-ui,sans-serif;padding:.08em .36em;text-shadow:0 1px 1px #000", this.host.attachShadow({ mode: "open" }).append(this.line);
+      this.host.dataset.openTranslate = "captions", this.host.translate = !1, this.host.style.cssText = "all:initial!important;position:fixed!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;text-wrap:balance!important;transform:translate(-50%,-100%)!important", this.line.dir = "auto", this.line.style.cssText = captionRow + "border-radius:5px;font:550 21px/1.6 system-ui,sans-serif;padding:.08em .36em;text-shadow:0 1px 1px #000", this.applyStyle(), this.host.attachShadow({ mode: "open" }).append(this.line);
     }
     settings;
     error;
@@ -13150,6 +13356,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     observed;
     boundTrack;
     trackList;
+    hiddenTracks = /* @__PURE__ */ new Set();
+    hiddenElements = /* @__PURE__ */ new Map();
     buffer = new CaptionBuffer();
     host = document.createElement("div");
     line = document.createElement("div");
@@ -13176,6 +13384,17 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       "fullscreenchange"
     ];
     rule;
+    applyStyle() {
+      this.line.style.color = this.settings.captionColor, this.line.style.background = captionBackground(this.settings.captionBgOpacity);
+    }
+    restyle(settings) {
+      if (this.settings = settings, this.applyStyle(), !this.enabled) {
+        this.restoreOriginal();
+        return;
+      }
+      let live = this.current();
+      this.syncOriginalVisibility(live), live && this.position(live);
+    }
     get enabled() {
       return this.mode !== "off";
     }
@@ -13207,13 +13426,47 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     clear() {
       this.group && cancel(this.group), this.group = "", this.revision++, this.source = "", this.changed = performance.now(), this.line.textContent = "", this.host.remove();
     }
+    restoreTracks(keep) {
+      for (let track of Array.from(this.hiddenTracks))
+        track !== keep && (track.mode === "hidden" && (track.mode = "showing"), this.hiddenTracks.delete(track));
+    }
+    restoreElements(keep) {
+      for (let [el, prev] of Array.from(this.hiddenElements.entries()))
+        keep?.has(el) || (prev.opacity ? el.style.setProperty("opacity", prev.opacity, prev.priority) : el.style.removeProperty("opacity"), this.hiddenElements.delete(el));
+    }
+    restoreOriginal() {
+      this.restoreTracks(), this.restoreElements();
+    }
+    syncOriginalVisibility(cue) {
+      if (!this.enabled || !this.settings.captionHideOriginal || !cue) {
+        this.restoreOriginal();
+        return;
+      }
+      if (cue.track) {
+        this.restoreElements(), this.restoreTracks(cue.track), cue.track.mode === "showing" && (cue.track.mode = "hidden", this.hiddenTracks.add(cue.track));
+        return;
+      }
+      if (!cue.isMeeting && cue.elements?.length) {
+        this.restoreTracks();
+        let next = new Set(cue.elements);
+        this.restoreElements(next);
+        for (let el of next)
+          this.hiddenElements.has(el) || (this.hiddenElements.set(el, {
+            opacity: el.style.getPropertyValue("opacity"),
+            priority: el.style.getPropertyPriority("opacity")
+          }), el.style.setProperty("opacity", "0", "important"));
+        return;
+      }
+      this.restoreOriginal();
+    }
     reset() {
-      this.watch(), this.focus = void 0, this.missingSince = 0, this.buffer.clear(), this.clear();
+      this.restoreOriginal(), this.watch(), this.focus = void 0, this.missingSince = 0, this.buffer.clear(), this.clear();
     }
     current() {
-      return document.hidden ? void 0 : currentCue(this.rule, this.linked);
+      return document.hidden ? void 0 : currentCue(this.rule, this.linked, this.hiddenTracks, this.hiddenElements);
     }
     position(cue) {
+      let hideOriginal = this.settings.captionHideOriginal && !cue.isMeeting;
       placeCaption(
         this.host,
         this.line,
@@ -13221,14 +13474,15 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         this.settings.captionScale,
         this.control,
         "captions",
-        cue.originalTop
+        hideOriginal ? void 0 : cue.originalTop,
+        this.settings.captionOffset
       );
     }
     update() {
       if (!this.enabled) return;
-      this.schedule(document.hidden || this.linked && !document.querySelector("video") ? 900 : 180);
+      this.schedule(document.hidden || this.linked && !hasVideo() ? 900 : 180);
       let cue = this.current(), video = cue?.video, now = performance.now(), focus = this.focus;
-      if (focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== location.pathname || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue), this.source !== (cue?.text ?? "") && (this.clear(), this.source = cue?.text ?? ""), !cue) return;
+      if (focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== location.pathname || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue), this.syncOriginalVisibility(cue), this.source !== (cue?.text ?? "") && (this.clear(), this.source = cue?.text ?? ""), !cue) return;
       video && (this.focus ??= {
         video,
         track: cue.track,
@@ -13409,7 +13663,7 @@ registerProcessor(
       let host = this.host;
       host.dataset.openTranslate = "voice", host.translate = !1, host.style.cssText = "all:initial!important;position:fixed!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;transform:translate(-50%,-100%)!important";
       let root = host.attachShadow({ mode: "closed" });
-      this.line.dir = "auto", this.line.style.cssText = "color:#fff;line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none", this.status.type = "button", this.status.style.cssText = "display:block;margin:0 auto 4px;border:1px solid #fff3;color:white;background:#0a2724ed;pointer-events:auto;padding:3px 9px;cursor:pointer;border-radius:15px;font:12px/1.5 system-ui,sans-serif", this.status.setAttribute("aria-label", this.t("停止声音翻译", "Stop audio translation")), this.status.onclick = (e3) => {
+      this.line.dir = "auto", this.line.style.cssText = "line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none", this.line.style.color = this.s.captionColor, this.status.type = "button", this.status.style.cssText = "display:block;margin:0 auto 4px;border:1px solid #fff3;color:white;background:#0a2724ed;pointer-events:auto;padding:3px 9px;cursor:pointer;border-radius:15px;font:12px/1.5 system-ui,sans-serif", this.status.setAttribute("aria-label", this.t("停止声音翻译", "Stop audio translation")), this.status.onclick = (e3) => {
         e3.isTrusted && this.close();
       }, root.append(this.status, this.line);
     }
@@ -13449,10 +13703,17 @@ registerProcessor(
     label(text) {
       this.status.textContent = "■  " + text;
     }
+    restyle(settings) {
+      this.s = settings, this.line.style.color = settings.captionColor;
+      let bg = captionBackground(settings.captionBgOpacity, "7, 26, 25");
+      for (let child of Array.from(this.line.children))
+        child instanceof HTMLElement && (child.style.background = bg);
+      !this.stopped && this.host.isConnected && this.position();
+    }
     show(english, translation = "") {
-      let row = (text, lang) => {
+      let bg = captionBackground(this.s.captionBgOpacity, "7, 26, 25"), row = (text, lang) => {
         let block = document.createElement("span");
-        return block.dir = "auto", block.lang = lang, block.style.cssText = captionRow + "margin-top:.16em;padding:.04em .44em;border-radius:6px;background:#071a19eb", block.textContent = text, block;
+        return block.dir = "auto", block.lang = lang, block.style.cssText = captionRow + "margin-top:.16em;padding:.04em .44em;border-radius:6px;", block.style.background = bg, block.textContent = text, block;
       };
       this.line.replaceChildren(), english && this.line.append(row(english, "en")), translation && this.line.append(row(translation, this.s.target));
       let visible = !!(english || translation);
@@ -13474,7 +13735,9 @@ registerProcessor(
         rect,
         this.s.captionScale,
         this.control,
-        audio ? "audio" : "voice"
+        audio ? "audio" : "voice",
+        void 0,
+        this.s.captionOffset
       );
       let parent = document.fullscreenElement ?? document.documentElement;
       this.host.parentNode !== parent && parent.append(this.host);
@@ -13735,7 +13998,7 @@ registerProcessor(
     let config = await rpc("config");
     if (document.querySelector("[data-open-translate=controls]")) return;
     let active2 = effective(config), overlay = new Overlay(active2.settings), report = 0, reader = new Reader(active2.settings, active2.rule, (err2) => {
-      err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video")) ? overlay.info(
+      err2 === "noText" && !((pageRequested || captions.enabled || voice) && hasVideo()) ? overlay.info(
         t3(
           "未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。",
           "No matching text. Check the target language or try Alt+W for the whole page."
@@ -13759,7 +14022,7 @@ registerProcessor(
       captions.setMode(mode, restart);
     }
     function captionsOn() {
-      return captions.enabled && (!captions.linked || !!document.querySelector("video"));
+      return captions.enabled && (!captions.linked || hasVideo());
     }
     function state() {
       return {
@@ -13807,7 +14070,7 @@ registerProcessor(
       let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
       voice && (next.blocked || !next.approved || changed || rescan || before.settings.mode !== s3.mode || before.settings.subtitles !== s3.subtitles) && stopVoice();
       let resetCaptions = changed || rescan || before.settings.cache !== s3.cache || before.settings.captionPreload !== s3.captionPreload || JSON.stringify(before.settings.glossary) !== JSON.stringify(s3.glossary);
-      (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
+      (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.restyle(s3), captions.rule = next.rule, voice?.restyle(s3), reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
     }
     function authorized(run) {
       if (active2.blocked) {
@@ -17646,16 +17909,56 @@ select.control {
 .sample.blur:focus {
   filter: none;
 }
+.caption-preview {
+  position: relative;
+  height: 136px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #162432, #25384a);
+  border: 1px solid var(--line);
+}
+.caption-preview-stack {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  transition: bottom 0.12s ease-out;
+}
+.caption-preview-line {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 5px;
+  padding: 0.1em 0.42em;
+  font-weight: 550;
+  line-height: 1.5;
+  text-shadow: 0 1px 1px #000;
+}
+.caption-preview-original {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: #edf2f7;
+  background: rgba(0, 0, 0, 0.62);
+}
 .swatches,
 .slider {
   display: flex;
   align-items: center;
   gap: 13px;
+  flex-wrap: wrap;
 }
 .swatches button {
   border-radius: 50%;
   width: 20px;
   height: 20px;
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
 }
 .swatches button[aria-pressed='true'] {
   outline: 2px solid var(--ink);
@@ -17944,6 +18247,7 @@ select.control {
   .row:has(> .pair),
   .row:has(> .select-wrap),
   .row:has(> .button-group),
+  .row:has(> .swatches),
   .foot-row,
   .row.doc-run {
     flex-direction: column;

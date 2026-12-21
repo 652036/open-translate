@@ -56,6 +56,10 @@ export type Settings = {
   pageCaptions: boolean
   captionPreload: boolean
   captionScale: number
+  captionColor: string
+  captionBgOpacity: number
+  captionOffset: number
+  captionHideOriginal: boolean
   skipTarget: boolean
   enhance: boolean
   cache: boolean
@@ -88,6 +92,10 @@ export function defaults(locale = 'zh'): Settings {
     pageCaptions: true,
     captionPreload: true,
     captionScale: 100,
+    captionColor: '#ffffff',
+    captionBgOpacity: 90,
+    captionOffset: 0,
+    captionHideOriginal: false,
     skipTarget: true,
     enhance: true,
     cache: true,
@@ -158,6 +166,12 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
       : result.accent
   result.scale = clamp(value.scale, 70, 160)
   result.captionScale = clamp(value.captionScale, 70, 180)
+  result.captionColor =
+    typeof value.captionColor === 'string' && /^#[0-9a-f]{6}$/i.test(value.captionColor)
+      ? value.captionColor.toLowerCase()
+      : result.captionColor
+  result.captionBgOpacity = clamp(value.captionBgOpacity, 0, 100, result.captionBgOpacity)
+  result.captionOffset = clamp(value.captionOffset, -10, 40, result.captionOffset)
   if (record(value.minuteLimits)) {
     for (const id of ['google', 'bing'] as const) {
       const n = value.minuteLimits[id]
@@ -172,6 +186,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
     'subtitles',
     'pageCaptions',
     'captionPreload',
+    'captionHideOriginal',
     'skipTarget',
     'enhance',
     'cache',

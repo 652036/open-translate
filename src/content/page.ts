@@ -6,7 +6,7 @@ import { twitter } from './twitter'
 import { compact, hasWords } from '../shared/text'
 import { Reader } from './reader'
 import { Overlay } from './overlay'
-import { Captions, supportsPageCaptions } from './captions'
+import { Captions, hasVideo, supportsPageCaptions } from './captions'
 import { Voice, selectedMedia } from './voice'
 import { captureDraft } from './input'
 import { blockAt, own, segments, snapshot, validSelector } from './segments'
@@ -107,10 +107,7 @@ export async function mountPage(hooks: PageHooks = {}) {
   const overlay = new Overlay(active.settings)
   let report = 0
   const reader = new Reader(active.settings, active.rule, (err) => {
-    if (
-      err === 'noText' &&
-      !((pageRequested || captions.enabled || voice) && document.querySelector('video'))
-    )
+    if (err === 'noText' && !((pageRequested || captions.enabled || voice) && hasVideo()))
       overlay.info(
         t(
           '未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。',
@@ -159,7 +156,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     captions.setMode(mode, restart)
   }
   function captionsOn() {
-    return captions.enabled && (!captions.linked || !!document.querySelector('video'))
+    return captions.enabled && (!captions.linked || hasVideo())
   }
   function state(): PageState {
     return {
@@ -274,8 +271,9 @@ export async function mountPage(hooks: PageHooks = {}) {
       }
       overlay.dismiss()
     }
-    captions.settings = s
+    captions.restyle(s)
     captions.rule = next.rule
+    voice?.restyle(s)
     reader.rule = next.rule
     reader.s = { ...s, scope: reader.running ? reader.s.scope : s.scope }
     if (next.approved && !next.blocked) {

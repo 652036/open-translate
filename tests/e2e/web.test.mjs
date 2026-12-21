@@ -687,3 +687,135 @@ test('Microsoft web translation shares its cap between article and video and res
   assert.equal((await command('status')).captions, false)
   assert.deepEqual(calls, [])
 })
+
+test('meeting subdomains match shared registry, exclude meeting cues from page translation, and translate live captions', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save()
+  const cases = [
+    {
+      host: 'teams.cloud.microsoft',
+      html: '<main lang=en><p>First agenda item.</p><div data-tid="closed-caption-text">Teams cloud live cue</div></main>',
+      agenda: 'First agenda item.',
+      cue: 'Teams cloud live cue',
+    },
+    {
+      host: 'company.zoom.us',
+      html: '<main lang=en><p>Second agenda item.</p><div class="live-transcription-subtitle__item">Zoom enterprise cue</div></main>',
+      agenda: 'Second agenda item.',
+      cue: 'Zoom enterprise cue',
+    },
+    {
+      host: 'company.webex.com',
+      html: '<main lang=en><p>Third agenda item.</p><div data-test="closed-caption-text">Webex live cue</div></main>',
+      agenda: 'Third agenda item.',
+      cue: 'Webex live cue',
+    },
+  ]
+  for (const item of cases) {
+    calls.length = 0
+    const { page, command } = await site(item.html, item.host)
+    await command('start')
+    await page.locator('p ' + tr).waitFor()
+    await delay(200)
+    assert.deepEqual(
+      calls.map((c) => c.text),
+      [item.agenda],
+      `meeting cue must be excluded from page translation on ${item.host}`,
+    )
+    assert.equal((await command('status')).captions, false)
+    await command('captions')
+    const overlay = page.locator('[data-open-translate=captions] div')
+    await overlay.filter({ hasText: item.cue }).waitFor()
+    await command('captions')
+    await overlay.waitFor({ state: 'detached' })
+    await command('stop')
+  }
+})
+
+test('open Shadow DOM video players and built-in streaming selectors work with live style updates and original caption hiding', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save()
+  const { page, command } = await site(`<main>
+    <custom-player style="display:block;width:720px;height:400px"></custom-player>
+    <div data-open-translate="ignored-host"></div>
+  </main>
+  <script>
+    const host = document.querySelector('custom-player')
+    const root = host.attachShadow({ mode: 'open' })
+    root.innerHTML = '<div style="position:relative;width:720px;height:400px"><video muted style="display:block;width:720px;height:400px"></video><div class="vp-captions" style="position:absolute;left:20px;bottom:24px"><span>Shadow Vimeo cue</span></div></div>'
+    const ownHost = document.querySelector('[data-open-translate=ignored-host]')
+    ownHost.attachShadow({ mode: 'open' }).innerHTML = '<div class="vp-captions">Should be skipped</div>'
+  </script>`)
+  await command('captions')
+  const overlayHost = page.locator('[data-open-translate=captions]')
+  const overlayLine = page.locator('[data-open-translate=captions] div')
+  await overlayLine.filter({ hasText: 'Shadow Vimeo cue' }).waitFor()
+  assert.equal(calls.length, 1)
+  assert.equal(await overlayHost.evaluate((el) => getComputedStyle(el).pointerEvents), 'none')
+  const initialTop = await overlayHost.evaluate((el) => parseFloat(el.style.top))
+  await save({
+    captionColor: '#ffe066',
+    captionBgOpacity: 40,
+    captionOffset: 24,
+    captionHideOriginal: true,
+  })
+  await eventually(
+    async () =>
+      (await overlayLine.evaluate((el) => getComputedStyle(el).color)) === 'rgb(255, 224, 102)',
+  )
+  assert.equal(
+    await overlayLine.evaluate((el) => getComputedStyle(el).backgroundColor),
+    'rgba(9, 27, 24, 0.4)',
+  )
+  const raisedTop = await overlayHost.evaluate((el) => parseFloat(el.style.top))
+  assert.ok(raisedTop < initialTop, `expected raised top (${raisedTop}) < initial top (${initialTop})`)
+  assert.equal(
+    await page.locator('custom-player').evaluate((el) => {
+      const cue = el.shadowRoot.querySelector('.vp-captions')
+      return getComputedStyle(cue).opacity
+    }),
+    '0',
+  )
+  assert.equal(calls.length, 1, 'style updates must not restart caption translation')
+  await command('captions')
+  await overlayLine.waitFor({ state: 'detached' })
+  assert.equal(
+    await page.locator('custom-player').evaluate((el) => {
+      const cue = el.shadowRoot.querySelector('.vp-captions')
+      return getComputedStyle(cue).opacity
+    }),
+    '1',
+    'original DOM cue visibility must be restored when captions stop',
+  )
+})
+
+test('hiding original native text tracks keeps translating cues and restores showing mode when captions stop', async (t) => {
+  const { site, save, calls } = await setup(t)
+  await save({ captionHideOriginal: true })
+  const { page, command } = await site('<video id="video" muted width="720" height="400"></video>')
+  await page.evaluate(async () => {
+    const video = document.querySelector('video')
+    const canvas = document.createElement('canvas')
+    canvas.width = 720
+    canvas.height = 400
+    const ctx = canvas.getContext('2d')
+    video.srcObject = canvas.captureStream(3)
+    ctx.fillStyle = 'black'
+    ctx.fillRect(0, 0, 720, 400)
+    const track = video.addTextTrack('subtitles', 'English', 'en')
+    track.mode = 'showing'
+    track.addCue(new VTTCue(0, 60, 'Native track cue'))
+    await video.play()
+  })
+  await command('captions')
+  const overlay = page.locator('[data-open-translate=captions] div')
+  await overlay.filter({ hasText: 'Native track cue' }).waitFor()
+  assert.equal(await page.locator('video').evaluate((el) => el.textTracks[0].mode), 'hidden')
+  assert.deepEqual(
+    calls.map((c) => c.text),
+    ['Native track cue'],
+  )
+  await command('captions')
+  await overlay.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('video').evaluate((el) => el.textTracks[0].mode), 'showing')
+})

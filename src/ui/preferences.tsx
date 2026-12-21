@@ -238,26 +238,129 @@ export function SettingsPage() {
             />
           </div>
         </Option>
-        {(['scale', 'captionScale'] as const).map((key) => {
-          const label =
-            key === 'scale' ? t('网页译文大小', 'Page text size') : t('字幕大小', 'Caption size')
-          return (
-            <Option key={key} title={label}>
-              <div class="slider">
-                <input
-                  type="range"
-                  aria-label={label}
-                  min={70}
-                  max={key === 'scale' ? 160 : 180}
-                  step={5}
-                  value={s[key]}
-                  onChange={(e) => set({ [key]: Number(e.currentTarget.value) })}
-                />
-                <span>{s[key]}%</span>
-              </div>
-            </Option>
-          )
-        })}
+        <Option title={t('网页译文大小', 'Page text size')}>
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('网页译文大小', 'Page text size')}
+              min={70}
+              max={160}
+              step={5}
+              value={s.scale}
+              onChange={(e) => set({ scale: Number(e.currentTarget.value) })}
+            />
+            <span>{s.scale}%</span>
+          </div>
+        </Option>
+      </section>
+      <section class="card stack options">
+        <h2>{t('字幕外观', 'Caption appearance')}</h2>
+        <div class="caption-preview" aria-label={t('字幕效果预览', 'Caption style preview')}>
+          <div
+            class="caption-preview-stack"
+            style={{ bottom: Math.max(4, Math.min(54, 14 + s.captionOffset)) + '%' }}
+          >
+            <span
+              class="caption-preview-line"
+              style={{
+                color: s.captionColor,
+                background: `rgba(9, 27, 24, ${Number((s.captionBgOpacity / 100).toFixed(2))})`,
+                fontSize: Math.min(24, Math.max(12, Math.round((15 * s.captionScale) / 100))) + 'px',
+              }}
+            >
+              {t('每种语言都为我们打开一扇新窗。', 'Every language opens a new window.')}
+            </span>
+            {!s.captionHideOriginal && (
+              <span class="caption-preview-original">
+                Every language opens a different window on the world.
+              </span>
+            )}
+          </div>
+        </div>
+        <Option title={t('字幕大小', 'Caption size')}>
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('字幕大小', 'Caption size')}
+              min={70}
+              max={180}
+              step={5}
+              value={s.captionScale}
+              onChange={(e) => set({ captionScale: Number(e.currentTarget.value) })}
+            />
+            <span>{s.captionScale}%</span>
+          </div>
+        </Option>
+        <Option title={t('字幕文字颜色', 'Caption text color')}>
+          <div class="swatches">
+            {['#ffffff', '#ffe066', '#7ce8ff', '#a8f0b5', '#ffd6e0'].map((color) => (
+              <button
+                key={color}
+                aria-label={t('字幕颜色', 'Caption color') + ' ' + color}
+                aria-pressed={color === s.captionColor.toLowerCase()}
+                style={{ background: color }}
+                onClick={() => set({ captionColor: color })}
+              />
+            ))}
+            <input
+              type="color"
+              aria-label={t('自定义字幕颜色', 'Custom caption color')}
+              title={t('自定义颜色', 'Custom color')}
+              value={s.captionColor}
+              onChange={(e) => set({ captionColor: e.currentTarget.value })}
+            />
+          </div>
+        </Option>
+        <Option title={t('字幕背景不透明度', 'Background opacity')}>
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('字幕背景不透明度', 'Background opacity')}
+              min={0}
+              max={100}
+              step={5}
+              value={s.captionBgOpacity}
+              onChange={(e) => set({ captionBgOpacity: Number(e.currentTarget.value) })}
+            />
+            <span>{s.captionBgOpacity}%</span>
+          </div>
+        </Option>
+        <Option
+          title={t('字幕垂直偏移', 'Vertical offset')}
+          hint={t(
+            '向上调整可避开播放器进度条。',
+            'Raise subtitles to stay clear of player scrubbers and controls.',
+          )}
+        >
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('字幕垂直偏移', 'Vertical offset')}
+              min={-10}
+              max={40}
+              step={2}
+              value={s.captionOffset}
+              onChange={(e) => set({ captionOffset: Number(e.currentTarget.value) })}
+            />
+            <span>
+              {s.captionOffset > 0 ? '+' : ''}
+              {s.captionOffset}%
+            </span>
+          </div>
+        </Option>
+        <Option
+          title={t('隐藏原视频字幕', 'Hide original video captions')}
+          hint={t(
+            '开启字幕翻译时隐藏播放器原有字幕，关闭后立即恢复。',
+            'Hide matched player cues or native tracks while caption translation runs, and restore them when stopped.',
+          )}
+        >
+          <Toggle
+            label={t('隐藏原视频字幕', 'Hide original video captions')}
+            checked={s.captionHideOriginal}
+            onChange={(captionHideOriginal) => set({ captionHideOriginal })}
+          />
+        </Option>
       </section>
       <section class="card stack options">
         <h2>{t('快捷操作', 'Quick actions')}</h2>

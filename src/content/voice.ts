@@ -1,7 +1,7 @@
 import { choose, type Settings, type Rule } from '../shared/settings'
 import { cancel, newGroup, translate } from '../shared/messages'
 import { compact, hasWords } from '../shared/text'
-import { captionRow, placeCaption, visibleRect, type ControlRect } from './media'
+import { captionBackground, captionRow, placeCaption, visibleRect, type ControlRect } from './media'
 import { validSelector } from './segments'
 import { englishModel, recognitionWorker, prepareWorklet } from './speech-engine'
 import { SpeechPhrases } from './speech-phrases'
@@ -85,7 +85,8 @@ export class Voice {
     const root = host.attachShadow({ mode: 'closed' })
     this.line.dir = 'auto'
     this.line.style.cssText =
-      'color:#fff;line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none'
+      'line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none'
+    this.line.style.color = this.s.captionColor
     this.status.type = 'button'
     this.status.style.cssText =
       'display:block;margin:0 auto 4px;border:1px solid #fff3;color:white;background:#0a2724ed;pointer-events:auto;padding:3px 9px;cursor:pointer;border-radius:15px;font:12px/1.5 system-ui,sans-serif'
@@ -101,14 +102,24 @@ export class Voice {
   private label(text: string) {
     this.status.textContent = '■  ' + text
   }
+  restyle(settings: Settings) {
+    this.s = settings
+    this.line.style.color = settings.captionColor
+    const bg = captionBackground(settings.captionBgOpacity, '7, 26, 25')
+    for (const child of Array.from(this.line.children)) {
+      if (child instanceof HTMLElement) child.style.background = bg
+    }
+    if (!this.stopped && this.host.isConnected) this.position()
+  }
   private show(english: string, translation = '') {
     // Balance each language independently, including when the target reads RTL.
+    const bg = captionBackground(this.s.captionBgOpacity, '7, 26, 25')
     const row = (text: string, lang: string) => {
       const block = document.createElement('span')
       block.dir = 'auto'
       block.lang = lang
-      block.style.cssText =
-        captionRow + 'margin-top:.16em;padding:.04em .44em;border-radius:6px;background:#071a19eb'
+      block.style.cssText = captionRow + 'margin-top:.16em;padding:.04em .44em;border-radius:6px;'
+      block.style.background = bg
       block.textContent = text
       return block
     }
@@ -147,6 +158,8 @@ export class Voice {
       this.s.captionScale,
       this.control,
       audio ? 'audio' : 'voice',
+      undefined,
+      this.s.captionOffset,
     )
     const parent = document.fullscreenElement ?? document.documentElement
     if (this.host.parentNode !== parent) parent.append(this.host)

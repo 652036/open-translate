@@ -12,7 +12,7 @@ import {
   twitter,
 } from './twitter'
 import { profileBio } from './twitter-profile'
-import { players, meetings, xCaptions } from './caption-selectors'
+import { players, meetingSelector, xCaptions } from './caption-selectors'
 
 export const own = '[data-open-translate]'
 const forbidden = [
@@ -58,7 +58,7 @@ const forbidden = [
   '.vjs-text-track-display',
   '[data-ot-captions]',
   ...players,
-  twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname],
+  twitter ? xCaptions : meetingSelector(location.hostname),
 ]
   .filter(Boolean)
   .join(',')

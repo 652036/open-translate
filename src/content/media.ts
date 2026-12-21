@@ -1,4 +1,5 @@
 import { twitter } from './twitter'
+import { composedClosest, shadowHost } from './segments'
 
 export type ControlRect = () => DOMRect | undefined
 
@@ -7,12 +8,25 @@ export type ControlRect = () => DOMRect | undefined
 export const captionRow =
   'display:block;box-sizing:border-box;width:fit-content;max-width:100%;margin-inline:auto;text-align:center;white-space:pre-line;overflow-wrap:anywhere;text-wrap:balance;'
 
-export function visibleRect(node: Element) {
-  if (document.fullscreenElement && !document.fullscreenElement.contains(node)) return
+export function captionBackground(opacity: number, rgb = '9, 27, 24') {
+  const alpha = Math.max(0, Math.min(100, opacity)) / 100
+  return `rgba(${rgb}, ${Number(alpha.toFixed(2))})`
+}
+
+function composedContains(ancestor: Element, node: Element) {
+  for (let el: Element | null = node; el; el = shadowHost(el)) {
+    if (ancestor.contains(el)) return true
+  }
+  return false
+}
+
+export function visibleRect(node: Element, ignoreOpacity = false) {
+  if (document.fullscreenElement && !composedContains(document.fullscreenElement, node)) return
   if (
     twitter &&
     (/^\/(?:i\/)?(?:messages|chat|compose)(?:\/|$)/i.test(location.pathname) ||
-      node.closest(
+      composedClosest(
+        node,
         '[data-testid^="dm" i],[data-testid=conversation],[data-testid=tweetText],[data-testid=UserDescription]',
       ))
   )
@@ -25,8 +39,9 @@ export function visibleRect(node: Element) {
     r.bottom <= 0 ||
     r.left >= innerWidth ||
     r.right <= 0 ||
-    !node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
-    node.closest(
+    !node.checkVisibility({ checkOpacity: !ignoreOpacity, checkVisibilityCSS: true }) ||
+    composedClosest(
+      node,
       '[data-open-translate],[hidden],[inert],[aria-hidden=true],[translate=no],textarea,input,[contenteditable]:not([contenteditable=false])',
     ) ||
     getComputedStyle(node).visibility === 'hidden'
@@ -44,13 +59,12 @@ export function placeCaption(
   control: ControlRect,
   mode: 'captions' | 'audio' | 'voice',
   originalTop?: number,
+  offset = 0,
 ) {
   const audio = mode === 'audio'
-  const y = audio
-    ? rect.top >= 148
-      ? rect.top - 6
-      : rect.bottom + 136
-    : rect.top + rect.height * (mode === 'voice' ? 0.84 : 0.78)
+  const baseRatio = mode === 'voice' ? 0.84 : 0.78
+  const ratio = Math.max(0.2, Math.min(0.96, baseRatio - offset / 100))
+  const y = audio ? (rect.top >= 148 ? rect.top - 6 : rect.bottom + 136) : rect.top + rect.height * ratio
   let top = Math.min(innerHeight - 12, Math.max(82, y))
   // DOM captions can wrap above the usual bottom margin. Ignore full-height
   // player containers and captions positioned in the upper part of the frame.
