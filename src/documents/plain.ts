@@ -1,5 +1,31 @@
+import type { Lang } from '../shared/languages'
 import { compact, hasWords, marker } from '../shared/text'
-import { type DocumentModel, type Row, checkRows, outputRow } from './model'
+import {
+  type DocumentModel,
+  type Mode,
+  type Output,
+  type Row,
+  createRowLimiter,
+  outputRow,
+} from './model'
+
+function* eachLine(text: string): Generator<[number, string]> {
+  let pos = 0
+  let index = 0
+  let nextLf = text.indexOf('\n', 0)
+  let nextCr = text.indexOf('\r', 0)
+  while (true) {
+    if (nextLf >= 0 && nextLf < pos) nextLf = text.indexOf('\n', pos)
+    if (nextCr >= 0 && nextCr < pos) nextCr = text.indexOf('\r', pos)
+    const end = nextLf < 0 ? nextCr : nextCr < 0 ? nextLf : Math.min(nextLf, nextCr)
+    if (end < 0) {
+      yield [index, text.slice(pos)]
+      return
+    }
+    yield [index++, text.slice(pos, end)]
+    pos = text.charCodeAt(end) === 13 && text.charCodeAt(end + 1) === 10 ? end + 2 : end + 1
+  }
+}
 
 export function decode(bytes: Uint8Array) {
   if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder('utf-16le').decode(bytes)
@@ -27,9 +53,15 @@ const mime: Record<string, string> = {
   md: 'text/markdown',
   ass: 'text/x-ssa',
 }
-export function plainDocument(text: string, extension: string): DocumentModel {
+export function plainDocument(
+  text: string,
+  extension: string,
+): Omit<DocumentModel, 'serialize'> & {
+  serialize: (values: string[], mode: Mode, lang: Lang) => Output
+} {
   const newline = text.includes('\r\n') ? '\r\n' : '\n'
   const rows: Row[] = []
+  const limit = createRowLimiter()
   const formatters: Array<(values: string[], dual: boolean) => string> = []
   function literal(value: string) {
     formatters.push(() => value)
@@ -47,6 +79,7 @@ export function plainDocument(text: string, extension: string): DocumentModel {
       literal(original)
       return
     }
+    limit.add(masked.source)
     const i = rows.length
     rows.push({ source: masked.source, display: masked.restore, label })
     formatters.push((values, dual) => {
@@ -57,9 +90,8 @@ export function plainDocument(text: string, extension: string): DocumentModel {
       return outputRow(original, prefix + dst, dual ? 'dual' : 'only', sep)
     })
   }
-  const lines = text.replace(/\r\n?/g, '\n').split('\n')
   if (extension === 'srt' || extension === 'vtt') {
-    const blocks = lines.join('\n').split(/(\n(?:[ \t]*\n)+|\n$)/)
+    const blocks = text.replace(/\r\n?/g, '\n').split(/(\n(?:[ \t]*\n)+|\n$)/)
     for (const block of blocks) {
       const raw = block.replaceAll('\n', newline)
       if (!block.trim() || /^(?:NOTE|STYLE|REGION)(?:\s|$)/.test(block)) {
@@ -82,7 +114,7 @@ export function plainDocument(text: string, extension: string): DocumentModel {
   } else {
     let fence = '',
       frontMatter = false
-    for (const [index, line] of lines.entries()) {
+    for (const [index, line] of eachLine(text)) {
       if (index) literal(newline)
       if (!line.trim()) {
         literal(line)
@@ -133,6 +165,7 @@ export function plainDocument(text: string, extension: string): DocumentModel {
           literal(line)
           continue
         }
+        limit.add(mask.source)
         const i = rows.length
         rows.push({ source: mask.source, display: mask.restore })
         formatters.push((values, dual) => {
@@ -153,7 +186,7 @@ export function plainDocument(text: string, extension: string): DocumentModel {
       }
     }
   }
-  checkRows(rows)
+  limit.finish()
   return {
     rows,
     serialize(values, mode) {

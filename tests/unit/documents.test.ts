@@ -1,12 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { decode, plainDocument } from '../../src/documents/plain'
-import { htmlExport, MAX_ROWS } from '../../src/documents/model'
+import {
+  createRowLimiter,
+  htmlExport,
+  MAX_ROW_CHARS,
+  MAX_ROWS,
+  MAX_TOTAL_CHARS,
+  toBlob,
+} from '../../src/documents/model'
+import { bookDocument } from '../../src/documents/books'
+import { fileType, transferredFile } from '../../src/documents/index'
 import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
 import { addTextLayer } from '../../src/documents/pdf-layer'
 import { PDFDocument } from 'pdf-lib'
 import { labelPalette } from '../../src/documents/palette'
-import { labelWords } from '../../src/documents/vision'
+import { imageDocument, labelWords } from '../../src/documents/vision'
+import { strToU8, zipSync } from 'fflate'
 
 test('image and PDF overlays respect dark backgrounds and CJK punctuation', () => {
   const paper = [17, 49, 55, 255]
@@ -232,4 +242,377 @@ test('interleaved two-column PDF prose reads down each column and respects full-
     pdfParagraphs(table),
     table.map((row) => row.str),
   )
+})
+
+test('createRowLimiter enforces row count, per-row length, total length, and non-empty constraints', () => {
+  assert.throws(() => createRowLimiter().finish(), /noText/)
+  const single = createRowLimiter()
+  assert.throws(() => single.add('a'.repeat(MAX_ROW_CHARS + 1)), /large/)
+  const total = createRowLimiter()
+  const chunk = 'a'.repeat(20000)
+  for (let i = 0; i < 100; i++) total.add(chunk)
+  assert.throws(() => total.add('x'), /large/)
+  const count = createRowLimiter()
+  for (let i = 0; i < MAX_ROWS; i++) count.add('a')
+  assert.throws(() => count.add('a'), /large/)
+})
+
+test('plainDocument rejects 500k-line input, oversized single rows, and total char caps early', () => {
+  const huge = 'Hello world from a very large document line.\n'.repeat(500_000)
+  const startHeap = process.memoryUsage().heapUsed
+  const started = performance.now()
+  assert.throws(() => plainDocument(huge, 'txt'), /large/)
+  const elapsedMs = performance.now() - started
+  const heapDeltaMb = (process.memoryUsage().heapUsed - startHeap) / (1024 * 1024)
+  assert.ok(elapsedMs < 1000, `expected early rejection, took ${elapsedMs.toFixed(1)}ms`)
+  assert.ok(heapDeltaMb < 100, `expected bounded heap delta, grew by ${heapDeltaMb.toFixed(1)}MB`)
+
+  assert.throws(() => plainDocument('a'.repeat(MAX_ROW_CHARS + 1), 'txt'), /large/)
+  assert.throws(() => plainDocument('# ' + 'a'.repeat(MAX_ROW_CHARS + 1), 'md'), /large/)
+  const longLine = 'word '.repeat(5000).trim() // 25,000 chars
+  assert.throws(
+    () =>
+      plainDocument((longLine + '\n').repeat(Math.ceil(MAX_TOTAL_CHARS / longLine.length) + 1), 'txt'),
+    /large/,
+  )
+  assert.throws(
+    () =>
+      plainDocument((longLine + '\n').repeat(Math.ceil(MAX_TOTAL_CHARS / longLine.length) + 1), 'md'),
+    /large/,
+  )
+})
+
+function withFakeXmlGlobals<T>(fn: (parsedCount: () => number) => Promise<T>): Promise<T> {
+  const prevParser = globalThis.DOMParser
+  const prevSerializer = globalThis.XMLSerializer
+  let parsed = 0
+  class FakeNode {
+    ownerDocument: FakeDoc
+    namespaceURI = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    prefix = 'w'
+    textContent: string
+    children: FakeNode[] = []
+    constructor(
+      public tag: string,
+      doc: FakeDoc,
+      text = '',
+    ) {
+      this.ownerDocument = doc
+      this.textContent = text
+    }
+    getElementsByTagNameNS(_ns: string, name: string): FakeNode[] {
+      const out: FakeNode[] = []
+      for (const child of this.children) {
+        if (child.tag === name) out.push(child)
+        out.push(...child.getElementsByTagNameNS(_ns, name))
+      }
+      return out
+    }
+    append(...nodes: FakeNode[]) {
+      this.children.push(...nodes)
+    }
+  }
+  class FakeDoc {
+    paragraphs: FakeNode[] = []
+    constructor(raw: string) {
+      parsed++
+      for (const match of raw.matchAll(/<w:p>([\s\S]*?)<\/w:p>/g)) {
+        const p = new FakeNode('p', this)
+        for (const t of match[1].matchAll(/<w:t>([\s\S]*?)<\/w:t>/g)) {
+          p.children.push(new FakeNode('t', this, t[1]))
+        }
+        this.paragraphs.push(p)
+      }
+    }
+    getElementsByTagName(name: string) {
+      return name === 'parsererror' ? [] : []
+    }
+    getElementsByTagNameNS(_ns: string, name: string) {
+      if (name === 'p') return this.paragraphs
+      if (name === 't') return this.paragraphs.flatMap((p) => p.children)
+      return []
+    }
+    createElementNS(_ns: string, qualified: string) {
+      const tag = qualified.includes(':') ? qualified.split(':')[1] : qualified
+      return new FakeNode(tag, this)
+    }
+    serialize() {
+      const render = (node: FakeNode): string => {
+        if (node.tag === 'br') return '<w:br/>'
+        if (node.tag === 't') return `<w:t>${node.textContent}</w:t>`
+        return `<w:${node.tag}>${node.children.map(render).join('')}</w:${node.tag}>`
+      }
+      return `<w:document>${this.paragraphs.map(render).join('')}</w:document>`
+    }
+  }
+  ;(globalThis as Record<string, unknown>).DOMParser = class {
+    parseFromString(raw: string) {
+      return new FakeDoc(raw)
+    }
+  }
+  ;(globalThis as Record<string, unknown>).XMLSerializer = class {
+    serializeToString(doc: FakeDoc) {
+      return doc.serialize()
+    }
+  }
+  return fn(() => parsed).finally(() => {
+    globalThis.DOMParser = prevParser
+    globalThis.XMLSerializer = prevSerializer
+  })
+}
+
+test('bookDocument streams ZIP unpack/pack, yields to event loop, enforces incremental caps, and honors AbortSignal', async () => {
+  await withFakeXmlGlobals(async (parsedCount) => {
+    const padding = new Uint8Array(600 * 1024)
+    for (let i = 0; i < padding.length; i++) padding[i] = (i * 31) & 0xff
+    const archive = zipSync({
+      'word/document.xml': strToU8('<w:document><w:p><w:t>Hello book</w:t></w:p></w:document>'),
+      'word/media/pad.bin': [padding, { level: 0 }],
+    })
+
+    let timerFired = false
+    const timer = setTimeout(() => {
+      timerFired = true
+    }, 0)
+    const model = await bookDocument(archive, 'docx')
+    clearTimeout(timer)
+    assert.equal(timerFired, true, 'expected chunked unzip to yield to the event loop')
+    assert.deepEqual(
+      model.rows.map((r) => r.source),
+      ['Hello book'],
+    )
+
+    let exportTimerFired = false
+    const exportTimer = setTimeout(() => {
+      exportTimerFired = true
+    }, 0)
+    const exported = await model.serialize(['你好书本'], 'only', 'zh-CN')
+    clearTimeout(exportTimer)
+    assert.equal(exportTimerFired, true, 'expected chunked zip to yield to the event loop')
+    assert.ok(exported.content instanceof Uint8Array)
+
+    const reopened = await bookDocument(exported.content, 'docx')
+    assert.deepEqual(
+      reopened.rows.map((r) => r.source),
+      ['你好书本'],
+    )
+
+    const abortUnpack = new AbortController()
+    abortUnpack.abort()
+    await assert.rejects(() => bookDocument(archive, 'docx', abortUnpack.signal), /cancelled/)
+
+    const abortPack = new AbortController()
+    abortPack.abort()
+    await assert.rejects(
+      async () => model.serialize(['你好书本'], 'only', 'zh-CN', abortPack.signal),
+      /cancelled/,
+    )
+
+    const beforeOversized = parsedCount()
+    const oversizedRowArchive = zipSync({
+      'word/document.xml': strToU8(
+        `<w:document><w:p><w:t>${'a'.repeat(MAX_ROW_CHARS + 1)}</w:t></w:p></w:document>`,
+      ),
+      'word/footnotes.xml': strToU8('<w:document><w:p><w:t>Never reached</w:t></w:p></w:document>'),
+    })
+    await assert.rejects(() => bookDocument(oversizedRowArchive, 'docx'), /large/)
+    assert.equal(
+      parsedCount() - beforeOversized,
+      1,
+      'expected chapter loop to abort before parsing subsequent XML parts',
+    )
+
+    const beforeTotalCap = parsedCount()
+    const bigPara = `<w:p><w:t>${'w'.repeat(25000)}</w:t></w:p>`.repeat(81) // 2,025,000 chars
+    const totalCapArchive = zipSync({
+      'word/document.xml': strToU8(`<w:document>${bigPara}</w:document>`),
+      'word/endnotes.xml': strToU8('<w:document><w:p><w:t>Never reached</w:t></w:p></w:document>'),
+    })
+    await assert.rejects(() => bookDocument(totalCapArchive, 'docx'), /large/)
+    assert.equal(
+      parsedCount() - beforeTotalCap,
+      1,
+      'expected total character cap to reject before parsing subsequent XML parts',
+    )
+
+    const badPath = zipSync({ '../evil.xml': strToU8('<a/>') })
+    await assert.rejects(() => bookDocument(badPath, 'docx'), /invalid/)
+    const macroArchive = zipSync({
+      'word/document.xml': strToU8('<w:document><w:p><w:t>Hi</w:t></w:p></w:document>'),
+      'word/vbaProject.bin': strToU8('macro'),
+    })
+    await assert.rejects(() => bookDocument(macroArchive, 'docx'), /invalid/)
+    await assert.rejects(() => bookDocument(strToU8('not a zip'), 'docx'), /invalid/)
+  })
+})
+
+test('toBlob constructs binary Blob without copying via Uint8Array.from', async () => {
+  const originalFrom = Uint8Array.from
+  let fromCalls = 0
+  Uint8Array.from = ((...args: Parameters<typeof Uint8Array.from>) => {
+    fromCalls++
+    return originalFrom.apply(Uint8Array, args)
+  }) as typeof Uint8Array.from
+  try {
+    const raw = new Uint8Array([10, 20, 30, 40, 50])
+    const view = raw.subarray(1, 4)
+    const blob = toBlob({ content: view, extension: 'pdf', mime: 'application/pdf' })
+    assert.equal(fromCalls, 0)
+    assert.equal(blob.type, 'application/pdf')
+    assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), new Uint8Array([20, 30, 40]))
+  } finally {
+    Uint8Array.from = originalFrom
+  }
+})
+
+test('imageDocument clamps extreme aspect ratio canvas dimensions to at least 1 pixel', async () => {
+  const prevBitmap = globalThis.createImageBitmap
+  const prevDocument = globalThis.document
+  const assigned = { width: 0, height: 0, closed: false }
+  ;(globalThis as Record<string, unknown>).createImageBitmap = async () => ({
+    width: 1,
+    height: 40000,
+    close() {
+      assigned.closed = true
+    },
+  })
+  ;(globalThis as Record<string, unknown>).document = {
+    createElement(tag: string) {
+      assert.equal(tag, 'canvas')
+      let w = 0
+      let h = 0
+      return {
+        get width() {
+          return w
+        },
+        set width(v: number) {
+          w = v
+          if (v > 0) assigned.width = v
+        },
+        get height() {
+          return h
+        },
+        set height(v: number) {
+          h = v
+          if (v > 0) assigned.height = v
+        },
+        getContext() {
+          return {
+            fillStyle: '',
+            fillRect() {},
+            drawImage() {},
+          }
+        },
+      }
+    },
+  }
+  const controller = new AbortController()
+  controller.abort()
+  try {
+    await assert.rejects(
+      () => imageDocument(new Blob([new Uint8Array([1])]), 'eng', () => {}, controller.signal),
+      /cancelled/,
+    )
+    assert.ok(assigned.width >= 1, `expected canvas.width >= 1, got ${assigned.width}`)
+    assert.ok(assigned.height >= 1, `expected canvas.height >= 1, got ${assigned.height}`)
+    assert.equal(assigned.closed, true)
+  } finally {
+    globalThis.createImageBitmap = prevBitmap
+    globalThis.document = prevDocument
+  }
+})
+
+test('fileType handles dotless names and transferredFile enforces MIME types and AbortSignal cancellation', async () => {
+  assert.equal(fileType('txt'), '')
+  assert.equal(fileType('README'), '')
+  assert.equal(fileType('notes.MD'), 'md')
+  assert.equal(fileType('archive.tar.docx'), 'docx')
+
+  const prevChrome = globalThis.chrome
+  const prevFetch = globalThis.fetch
+  ;(globalThis as Record<string, unknown>).chrome = {
+    permissions: { request: async () => true },
+  }
+  try {
+    for (const mime of ['image/gif', 'image/avif']) {
+      let bodyCancelled = false
+      globalThis.fetch = (async () =>
+        new Response(
+          new ReadableStream({
+            cancel() {
+              bodyCancelled = true
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': mime } },
+        )) as typeof fetch
+      await assert.rejects(
+        () =>
+          transferredFile({
+            url: 'https://example.com/pic.gif',
+            name: 'pic.gif',
+            kind: 'image',
+          }),
+        /invalid/,
+      )
+      assert.equal(bodyCancelled, true)
+    }
+
+    globalThis.fetch = (async () =>
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'Content-Type': 'image/webp; charset=binary' },
+      })) as typeof fetch
+    const okFile = await transferredFile({
+      url: 'https://example.com/pic.webp',
+      name: 'pic.webp',
+      kind: 'image',
+    })
+    assert.equal(okFile.type, 'image/webp')
+    assert.equal(okFile.size, 3)
+
+    let fetchSignalAborted = false
+    globalThis.fetch = ((_input: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          fetchSignalAborted = true
+          reject(new DOMException('Aborted', 'AbortError'))
+        })
+      })) as typeof fetch
+    const fetchAbort = new AbortController()
+    const fetchPromise = transferredFile(
+      { url: 'https://example.com/slow.pdf', name: 'slow.pdf', kind: 'pdf' },
+      fetchAbort.signal,
+    )
+    setTimeout(() => fetchAbort.abort(), 5)
+    await assert.rejects(() => fetchPromise, /cancelled/)
+    assert.equal(fetchSignalAborted, true)
+
+    let readerCancelled = false
+    const streamAbort = new AbortController()
+    globalThis.fetch = (async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1, 2, 3]))
+          },
+          pull() {
+            return new Promise(() => {})
+          },
+          cancel() {
+            readerCancelled = true
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'text/plain' } },
+      )) as typeof fetch
+    const streamPromise = transferredFile(
+      { url: 'https://example.com/stream.pdf', name: 'stream.pdf', kind: 'pdf' },
+      streamAbort.signal,
+    )
+    setTimeout(() => streamAbort.abort(), 10)
+    await assert.rejects(() => streamPromise, /cancelled/)
+    assert.equal(readerCancelled, true)
+  } finally {
+    globalThis.chrome = prevChrome
+    globalThis.fetch = prevFetch
+  }
 })

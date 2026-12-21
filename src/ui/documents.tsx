@@ -258,7 +258,7 @@ export function Documents({
     const controller = new AbortController()
     parsing.current = controller
     try {
-      const file = source instanceof File ? source : await transferredFile(source)
+      const file = source instanceof File ? source : await transferredFile(source, controller.signal)
       if (controller.signal.aborted) return
       fileSet(file)
       receive(undefined)
@@ -369,20 +369,27 @@ export function Documents({
       }
       return
     }
+    if (exportAs === 'print') {
+      print(true)
+      return
+    }
+    const controller = new AbortController()
+    parsing.current = controller
+    const { signal } = controller
+    setStatus('export')
+    setProgress(0)
     try {
-      if (exportAs === 'print') {
-        print(true)
-        return
-      }
       const output =
         exportAs === 'html'
           ? htmlExport(file.name, rows, values, mode, s.target)
           : exportAs === 'txt'
             ? asText(rows, values, mode)
-            : model.serialize(values, mode, s.target)
-      download(toBlob(output), filename + '.' + output.extension)
+            : await model.serialize(values, mode, s.target, signal)
+      if (!signal.aborted) download(toBlob(output), filename + '.' + output.extension)
     } catch (e) {
-      error(e)
+      if (!signal.aborted) error(e)
+    } finally {
+      if (!signal.aborted) setStatus('idle')
     }
   }
   const ocrControls = (

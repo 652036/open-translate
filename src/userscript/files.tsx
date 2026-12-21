@@ -44,7 +44,7 @@ export function Files() {
       if (file.size > MAX_BYTES) throw new Error('large')
       const bytes = new Uint8Array(await file.arrayBuffer())
       const model = archives.includes(ext)
-        ? bookDocument(bytes, ext as ArchiveKind)
+        ? await bookDocument(bytes, ext as ArchiveKind)
         : plainDocument(decode(bytes), ext)
       setDoc(model)
       setName(file.name)
@@ -90,12 +90,12 @@ export function Files() {
       }
     }
   }
-  function exportFile() {
+  async function exportFile() {
     if (!doc) return
     try {
       if (doc.rows.some((r, i) => values[i] && markerList(r.source) !== markerList(values[i])))
         throw new Error('markers')
-      const result = doc.serialize(values, mode, s.target)
+      const result = await doc.serialize(values, mode, s.target)
       download(
         toBlob(result),
         name.replace(/\.[^.]+$/, '') +

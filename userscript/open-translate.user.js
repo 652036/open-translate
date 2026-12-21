@@ -9572,8 +9572,8 @@
       captionSelector: current3.subtitles ? void 0 : r3.captionSelector
     })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
   }
-  function choose(s3, zh2, en) {
-    return s3.locale === "zh" ? zh2 : en;
+  function choose(s3, zh, en) {
+    return s3.locale === "zh" ? zh : en;
   }
 
   // src/ui/preferences.tsx
@@ -12734,8 +12734,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     timer = 0;
     group = "";
     capture;
-    t(zh2, en) {
-      return choose(this.s, zh2, en);
+    t(zh, en) {
+      return choose(this.s, zh, en);
     }
     update(s3, running, toggle) {
       if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.float?.remove(), !s3.floating) return;
@@ -13443,8 +13443,8 @@ registerProcessor(
     ready = !1;
     finished = !1;
     previousAt = 0;
-    t(zh2, en) {
-      return choose(this.s, zh2, en);
+    t(zh, en) {
+      return choose(this.s, zh, en);
     }
     label(text) {
       this.status.textContent = "■  " + text;
@@ -13753,7 +13753,7 @@ registerProcessor(
           "No captions detected yet. Enable CC, or try English audio translation for burned-in text."
         )
       )
-    ), manualCaptions, pageRequested = !1, voice, t3 = (zh2, en) => choose(active2.settings, zh2, en);
+    ), manualCaptions, pageRequested = !1, voice, t3 = (zh, en) => choose(active2.settings, zh, en);
     function syncCaptions(restart = !1) {
       let { settings: s3, rule, blocked, approved: approved2 } = active2, linked = pageRequested && reader.running && s3.pageCaptions && supportsPageCaptions(rule), mode = !approved2 || blocked || voice || manualCaptions === !1 ? "off" : manualCaptions || s3.subtitles && linked ? "manual" : s3.subtitles ? "auto" : linked ? "page" : "off";
       captions.setMode(mode, restart);
@@ -15061,7 +15061,7 @@ registerProcessor(
     get visible() {
       return this.s.floating && !this.temporary && !this.options.hidden.includes(location.hostname) && !this.page.blocked;
     }
-    t = (zh2, en) => choose(this.s, zh2, en);
+    t = (zh, en) => choose(this.s, zh, en);
     toast = (text, error = !1) => {
       clearTimeout(this.messageTimer), this.notice = { text, error }, this.redraw(), this.messageTimer = window.setTimeout(
         () => {
@@ -16019,18 +16019,63 @@ registerProcessor(
     for (; v3; ++b)
       v3 -= d3[b] = v3 % 256, v3 /= 256;
   };
-  function deflateSync(data, opts) {
-    return dopt(data, opts || {}, 0, 0);
-  }
-  function inflateSync(data, opts) {
-    return inflt(data, { i: 2 }, opts && opts.out, opts && opts.dictionary);
-  }
-  var fltn = function(d3, p3, t3, o4) {
-    for (var k3 in d3) {
-      var val = d3[k3], n2 = p3 + k3, op = o4;
-      Array.isArray(val) && (op = mrg(o4, val[1]), val = val[0]), ArrayBuffer.isView(val) ? t3[n2] = [val, op] : (t3[n2 += "/"] = [new u8(0), op], fltn(val, n2, t3, o4));
+  var Deflate = /* @__PURE__ */ (function() {
+    function Deflate2(opts, cb) {
+      if (typeof opts == "function" && (cb = opts, opts = {}), this.ondata = cb, this.o = opts || {}, this.s = { l: 0, z: 0 }, this.b = new u8(98304), this.o.dictionary) {
+        var dict = this.o.dictionary.subarray(-32768);
+        this.b.set(dict), this.s.z = this.s.w = dict.length;
+      }
     }
-  }, te = typeof TextEncoder < "u" && /* @__PURE__ */ new TextEncoder(), td = typeof TextDecoder < "u" && /* @__PURE__ */ new TextDecoder(), tds = 0;
+    return Deflate2.prototype.p = function(c3, f4) {
+      this.ondata(dopt(c3, this.o, 0, 0, this.s), f4);
+    }, Deflate2.prototype.push = function(chunk, final) {
+      this.ondata || err(5), this.s.l && err(4);
+      var endLen = chunk.length + this.s.z;
+      if (endLen > this.b.length) {
+        if (endLen > 2 * this.b.length - 32768) {
+          var newBuf = new u8(endLen & -32768);
+          newBuf.set(this.b.subarray(0, this.s.z)), this.b = newBuf;
+        }
+        var split = this.b.length - this.s.z;
+        this.b.set(chunk.subarray(0, split), this.s.z), this.s.z = this.b.length, this.p(this.b, !1), this.b.set(this.b.subarray(-32768)), this.b.set(chunk.subarray(split), 32768), this.s.z = chunk.length - split + 32768, this.s.i = 32766, this.s.w = 32768;
+      } else
+        this.b.set(chunk, this.s.z), this.s.z += chunk.length;
+      this.s.l = final & 1, (this.s.z > this.s.w + 8191 || final) && (this.p(this.b, final || !1), this.s.w = this.s.i, this.s.i -= 2), final && (this.s = this.o = { l: 1 }, this.b = et);
+    }, Deflate2.prototype.flush = function(sync) {
+      if (this.ondata || err(5), this.s.l && err(4), this.p(this.b, !1), this.s.w = this.s.i, this.s.i -= 2, sync) {
+        var c3 = new u8(6);
+        c3[0] = this.s.r >> 3;
+        var ep = wfblk(c3, (this.s.r & 7) + 1, et);
+        this.s.r = 0, this.ondata(c3.subarray(0, ep >> 3), !1);
+      }
+    }, Deflate2;
+  })();
+  var Inflate = /* @__PURE__ */ (function() {
+    function Inflate2(opts, cb) {
+      typeof opts == "function" && (cb = opts, opts = {}), this.ondata = cb;
+      var dict = opts && opts.dictionary && opts.dictionary.subarray(-32768);
+      this.s = { i: 0, b: dict ? dict.length : 0 }, this.o = new u8(32768), this.p = new u8(0), dict && this.o.set(dict);
+    }
+    return Inflate2.prototype.e = function(c3) {
+      if (this.ondata || err(5), this.d && err(4), !this.p.length)
+        this.p = c3;
+      else if (c3.length) {
+        var n2 = new u8(this.p.length + c3.length);
+        n2.set(this.p), n2.set(c3, this.p.length), this.p = n2;
+      }
+    }, Inflate2.prototype.c = function(final) {
+      this.s.i = +(this.d = final || !1);
+      var bts = this.s.b, dt = inflt(this.p, this.s, this.o);
+      if (this.ondata(slc(dt, bts, this.s.b), this.d), this.o = new u8(dt.buffer, dt.byteOffset), this.s.b > 262144) {
+        var w2 = this.o.subarray(this.s.b - 32768, this.s.b);
+        this.o.length > 1048575 && (this.o = new u8(524288)), this.o.set(w2), this.s.b = 32768;
+      }
+      this.p = slc(this.p, this.s.p / 8 | 0), this.s.p &= 7;
+    }, Inflate2.prototype.push = function(chunk, final) {
+      this.e(chunk), this.c(final);
+    }, Inflate2;
+  })();
+  var te = typeof TextEncoder < "u" && /* @__PURE__ */ new TextEncoder(), td = typeof TextDecoder < "u" && /* @__PURE__ */ new TextDecoder(), tds = 0;
   try {
     td.decode(et, { stream: !0 }), tds = 1;
   } catch {
@@ -16075,16 +16120,15 @@ registerProcessor(
       return r3.length && err(8), s3;
     }
   }
-  var slzh = function(d3, b) {
-    return b + 30 + b2(d3, b + 26) + b2(d3, b + 28);
-  }, dzs = function(d3, u3, c3) {
+  var dbf = function(l3) {
+    return l3 == 1 ? 3 : l3 < 6 ? 2 : l3 == 9 ? 1 : 0;
+  };
+  var dzs = function(d3, u3, c3) {
     return u3 ? strFromU8(d3) : c3 ? c3(d3) : strFromU8(d3, !0);
   }, rzd = function(e3) {
     return new Date((e3 >> 25) + 1980, (e3 >> 21 & 15) - 1, e3 >> 16 & 31, e3 >> 11 & 31, e3 >> 5 & 63, (e3 & 31) << 1);
-  }, zh = function(d3, b, c3) {
-    var fnl = b2(d3, b + 28), efl = b2(d3, b + 30), fn = dzs(d3.subarray(b + 46, b + 46 + fnl), b2(d3, b + 8) & 2048, c3), es = b + 46 + fnl, _a2 = z64hs(d3, es, efl, b4(d3, b + 20), b4(d3, b + 24), b4(d3, b + 42)), sc = _a2[0], su = _a2[1], off = _a2[2];
-    return [b2(d3, b + 10), rzd(b4(d3, b + 12)), sc, su, fn, es + efl + b2(d3, b + 32), b4(d3, b + 38), off];
-  }, z64hs = function(d3, b, l3, sc, su, off) {
+  };
+  var z64hs = function(d3, b, l3, sc, su, off) {
     var nsc = sc == 4294967295, nsu = su == 4294967295, noff = off == 4294967295, e3 = b + l3, nf = nsc + nsu + noff;
     if (nf) {
       for (; b + 4 < e3; b += 4 + b2(d3, b + 2))
@@ -16129,96 +16173,346 @@ registerProcessor(
     return c3 > 65535 || e3 > 4294967295 ? 98 : 22;
   }, wzf = function(o4, b, p3, c3, d3, e3) {
     (c3 > 65535 || e3 > 4294967295) && (wbytes(o4, b, 101075792), o4[b + 4] = 44, o4[b + 12] = o4[b + 14] = 45, wbytes8(o4, b + 24, c3), wbytes8(o4, b + 32, c3), wbytes8(o4, b + 40, d3), wbytes8(o4, b + 48, e3), wbytes(o4, b + 56, 117853008), wbytes8(o4, b + 64, b + p3), o4[b + 72] = 1, c3 = 65535, d3 = e3 = 4294967295, b += 76), wbytes(o4, b, 101010256), wbytes(o4, b + 8, c3), wbytes(o4, b + 10, c3), wbytes(o4, b + 12, d3), wbytes(o4, b + 16, e3);
+  }, ZipPassThrough = /* @__PURE__ */ (function() {
+    function ZipPassThrough2(filename) {
+      this.filename = filename, this.c = crc(), this.size = 0, this.compression = 0;
+    }
+    return ZipPassThrough2.prototype.process = function(chunk, final) {
+      this.ondata(null, chunk, final);
+    }, ZipPassThrough2.prototype.push = function(chunk, final) {
+      this.ondata || err(5), this.c.p(chunk), this.size += chunk.length, final && (this.crc = this.c.d()), this.process(chunk, final || !1);
+    }, ZipPassThrough2;
+  })();
+  var ZipDeflate = /* @__PURE__ */ (function() {
+    function ZipDeflate2(filename, opts) {
+      var _this = this;
+      opts || (opts = {}), ZipPassThrough.call(this, filename), this.d = new Deflate(opts, function(dat, final) {
+        _this.ondata(null, dat, final);
+      }), this.compression = 8, this.flag = dbf(opts.level);
+    }
+    return ZipDeflate2.prototype.process = function(chunk, final) {
+      try {
+        this.d.push(chunk, final);
+      } catch (e3) {
+        this.ondata(e3, null, null);
+      }
+    }, ZipDeflate2.prototype.push = function(chunk, final) {
+      ZipPassThrough.prototype.push.call(this, chunk, final);
+    }, ZipDeflate2;
+  })();
+  var Zip = /* @__PURE__ */ (function() {
+    function Zip2(cb) {
+      this.ondata = cb, this.u = [], this.d = 1;
+    }
+    return Zip2.prototype.add = function(file) {
+      var _this = this;
+      this.ondata || err(5);
+      try {
+        this.d & 2 && err(4 + (this.d & 1) * 8);
+        var f4 = strToU8(file.filename), fl_1 = f4.length, com = file.comment, o4 = com && strToU8(com), ol = o4 ? o4.length : 0, u3 = fl_1 != file.filename.length || o4 && com.length != ol, hl_1 = fl_1 + exfl(file.extra) + 30;
+        fl_1 > 65535 && err(11), ol > 65535 && err(15);
+        var header = new u8(hl_1);
+        wzh(header, 0, file, f4, u3, -1, -1);
+        var chks_1 = [header], pAll_1 = function() {
+          for (var _i = 0, chks_2 = chks_1; _i < chks_2.length; _i++) {
+            var chk = chks_2[_i];
+            _this.ondata(null, chk, !1);
+          }
+          chks_1 = [];
+        }, tr_1 = this.d;
+        this.d = 0;
+        var ind_1 = this.u.length, uf_1 = mrg(file, {
+          f: f4,
+          u: u3,
+          o: o4,
+          t: function() {
+            file.terminate && file.terminate();
+          },
+          r: function() {
+            if (pAll_1(), tr_1) {
+              var nxt = _this.u[ind_1 + 1];
+              nxt ? mt(nxt.r) : _this.d = 1;
+            }
+            tr_1 = 1;
+          }
+        }), cl_1 = 0;
+        file.ondata = function(err2, dat, final) {
+          if (err2)
+            _this.ondata(err2, dat, final), _this.terminate();
+          else if (cl_1 += dat.length, chks_1.push(dat), final) {
+            var z64 = Math.max(cl_1, file.size) > 4294967295, dd = new u8(z64 ? 24 : 16);
+            wbytes(dd, 0, 134695760), wbytes(dd, 4, file.crc), wbytes8(dd, 8, cl_1), wbytes8(dd, z64 ? 16 : 12, file.size), chks_1.push(dd), uf_1.c = cl_1, uf_1.b = hl_1 + cl_1 + dd.length, uf_1.crc = file.crc, uf_1.size = file.size, tr_1 && uf_1.r(), tr_1 = 1;
+          } else tr_1 && pAll_1();
+        }, this.u.push(uf_1);
+      } catch (e3) {
+        this.ondata(e3, null, null);
+      }
+    }, Zip2.prototype.end = function() {
+      var _this = this;
+      if (this.d & 2) {
+        this.ondata(err(4 + (this.d & 1) * 8, 0, 1), null, null);
+        return;
+      }
+      this.d ? this.e() : this.u.push({
+        r: function() {
+          _this.d & 1 && (_this.u.splice(-1, 1), _this.e());
+        },
+        t: function() {
+        }
+      }), this.d = 3;
+    }, Zip2.prototype.e = function() {
+      for (var bt = 0, l3 = 0, tl = 0, p3 = 0, _i = 0, _a2 = this.u; _i < _a2.length; _i++) {
+        var f4 = _a2[_i];
+        tl += 46 + f4.f.length + exfl(f4.extra) + z64es(f4.size, f4.c, p3) + (f4.o ? f4.o.length : 0), p3 += f4.b;
+      }
+      for (var out = new u8(tl + zfl(this.u.length, p3)), _b2 = 0, _c = this.u; _b2 < _c.length; _b2++) {
+        var f4 = _c[_b2];
+        bt = wzh(out, bt, f4, f4.f, f4.u, f4.c, l3, f4.o), l3 += f4.b;
+      }
+      wzf(out, bt, p3, this.u.length, tl, l3), this.ondata(null, out, !0), this.d = 2;
+    }, Zip2.prototype.terminate = function() {
+      for (var _i = 0, _a2 = this.u; _i < _a2.length; _i++) {
+        var f4 = _a2[_i];
+        f4.t();
+      }
+      this.d = 2;
+    }, Zip2;
+  })();
+  var UnzipPassThrough = /* @__PURE__ */ (function() {
+    function UnzipPassThrough2() {
+    }
+    return UnzipPassThrough2.prototype.push = function(chunk, final) {
+      this.ondata(null, chunk, final);
+    }, UnzipPassThrough2.compression = 0, UnzipPassThrough2;
+  })();
+  var UnzipInflate = /* @__PURE__ */ (function() {
+    function UnzipInflate2() {
+      var _this = this;
+      this.i = new Inflate(function(dat, final) {
+        _this.ondata(null, dat, final);
+      });
+    }
+    return UnzipInflate2.prototype.push = function(chunk, final) {
+      try {
+        this.i.push(chunk, final);
+      } catch (e3) {
+        this.ondata(e3, null, null);
+      }
+    }, UnzipInflate2.compression = 8, UnzipInflate2;
+  })();
+  var Unzip = /* @__PURE__ */ (function() {
+    function Unzip2(cb) {
+      this.onfile = cb, this.k = [[]], this.o = {
+        0: UnzipPassThrough
+      }, this.c = 0, this.p = et;
+    }
+    return Unzip2.prototype.push = function(chunk, final) {
+      var _this = this;
+      for (this.onfile || err(5), this.p || err(4); ; )
+        if (this.c > 0) {
+          var len = Math.min(this.c, chunk.length), toAdd = chunk.subarray(0, len);
+          if (this.c -= len, this.d ? this.d.push(toAdd, !this.c) : this.k[0].push(toAdd), chunk = chunk.subarray(len), !chunk.length)
+            break;
+        } else {
+          var f4 = 0, i4 = 0, is = void 0, buf = void 0;
+          this.p.length ? chunk.length ? (buf = new u8(this.p.length + chunk.length), buf.set(this.p), buf.set(chunk, this.p.length)) : buf = this.p : buf = chunk;
+          for (var l3 = buf.length, oc = this.c, add = oc && this.d, _loop_2 = function() {
+            var sig = b4(buf, i4);
+            if (sig == 67324752) {
+              f4 = 1, is = i4, this_1.d = null, this_1.c = 0;
+              var bf = b2(buf, i4 + 6), cmp_1 = b2(buf, i4 + 8), u3 = bf & 2048, dd = bf & 8, fnl = b2(buf, i4 + 26), es = b2(buf, i4 + 28);
+              if (l3 > i4 + 30 + fnl + es) {
+                var chks_3 = [];
+                this_1.k[1] = this_1.k[0], this_1.k[0] = chks_3, f4 = 2;
+                var mtm = rzd(b4(buf, i4 + 10)), lsc = b4(buf, i4 + 18), lsu = b4(buf, i4 + 22), fn_1 = dzs(buf.subarray(i4 + 30, i4 += 30 + fnl), u3, this_1.filenameDecoder), _a2 = z64hs(buf, i4, es, lsc, lsu, 0), sc_1 = _a2[0], su_1 = _a2[1], z64 = _a2[3];
+                dd && (sc_1 = -1 - z64), i4 += es, this_1.c = sc_1;
+                var d_1, file_1 = {
+                  name: fn_1,
+                  compression: cmp_1,
+                  mtime: mtm,
+                  start: function() {
+                    if (file_1.ondata || err(5), !sc_1)
+                      file_1.ondata(null, et, !0);
+                    else {
+                      var ctr = _this.o[cmp_1];
+                      ctr || file_1.ondata(err(14, "unknown compression type " + cmp_1, 1), null, null), d_1 = sc_1 < 0 ? new ctr(fn_1) : new ctr(fn_1, sc_1, su_1), d_1.ondata = function(err2, dat3, final2) {
+                        file_1.ondata(err2, dat3, final2);
+                      };
+                      for (var _i = 0, chks_4 = chks_3; _i < chks_4.length; _i++) {
+                        var dat2 = chks_4[_i];
+                        d_1.push(dat2, !1);
+                      }
+                      _this.k[0] == chks_3 && _this.c ? _this.d = d_1 : d_1.push(et, !0);
+                    }
+                  },
+                  terminate: function() {
+                    d_1 && d_1.terminate && d_1.terminate();
+                  }
+                };
+                sc_1 >= 0 && (file_1.size = sc_1, file_1.originalSize = su_1), this_1.onfile(file_1);
+              }
+              return "break";
+            } else if (oc) {
+              if (sig == 134695760)
+                return is = i4 += 12 + (oc == -2 && 8), f4 = 3, this_1.c = 0, "break";
+              if (sig == 33639248)
+                return is = i4, f4 = 3, this_1.c = 0, "break";
+            }
+          }, this_1 = this; i4 < l3 - 4; ++i4) {
+            var state_1 = _loop_2();
+            if (state_1 === "break")
+              break;
+          }
+          if (this.p = et, oc < 0) {
+            var dat = f4 ? buf.subarray(0, is - 12 - (oc == -2 && 8) - (b4(buf, is - 16) == 134695760 && 4)) : buf.subarray(0, i4);
+            add ? add.push(dat, !!f4) : this.k[+(f4 == 2)].push(dat);
+          }
+          if (chunk = buf.subarray(i4), f4 < 2) {
+            this.p = chunk;
+            break;
+          }
+        }
+      final && (this.c && err(13), this.p = null);
+    }, Unzip2.prototype.register = function(decoder) {
+      this.o[decoder.compression] = decoder;
+    }, Unzip2;
+  })();
+  var mt = typeof queueMicrotask == "function" ? queueMicrotask : typeof setTimeout == "function" ? setTimeout : function(fn) {
+    fn();
   };
-  function zipSync(data, opts) {
-    opts || (opts = {});
-    var r3 = /* @__PURE__ */ Object.create(null), files = [];
-    fltn(data, "", r3, opts);
-    var o4 = 0, tot = 0;
-    for (var fn in r3) {
-      var _a2 = r3[fn], file = _a2[0], p3 = _a2[1], compression = p3.level == 0 ? 0 : 8, f4 = strToU8(fn), s3 = f4.length, com = p3.comment, m3 = com && strToU8(com), ms = m3 ? m3.length : 0, exl = exfl(p3.extra);
-      s3 > 65535 && err(11), ms > 65535 && err(15);
-      var d3 = compression ? deflateSync(file, p3) : file, l3 = d3.length, c3 = crc();
-      c3.p(file), files.push(mrg(p3, {
-        size: file.length,
-        crc: c3.d(),
-        c: d3,
-        f: f4,
-        m: m3,
-        u: s3 != fn.length || m3 && com.length != ms,
-        o: o4,
-        compression
-      }));
-      var linc = 30 + s3 + exl + z64es(file.length, l3, -1) + l3;
-      tot += linc + 46 + s3 + exl + z64es(file.length, l3, o4) + ms, o4 += linc;
-    }
-    for (var out = new u8(tot + zfl(files.length, o4)), oe = o4, cdl = tot - o4, i4 = 0; i4 < files.length; ++i4) {
-      var f4 = files[i4];
-      out.set(f4.c, wzh(out, f4.o, f4, f4.f, f4.u, f4.c.length, -1)), o4 = wzh(out, o4, f4, f4.f, f4.u, f4.c.length, f4.o, f4.m);
-    }
-    return wzf(out, o4, 0, files.length, cdl, oe), out;
-  }
-  function unzipSync(data, opts) {
-    for (var files = /* @__PURE__ */ Object.create(null), l3 = data.length, e3 = l3 - 22; b4(data, e3) != 101010256; --e3)
-      (e3 < 0 || l3 - e3 > 65558) && err(13);
-    var c3 = b2(data, e3 + 8), o4 = b4(data, e3 + 16);
-    if (b4(data, e3 - 20) == 117853008) {
-      var ze = b8(data, e3 - 12);
-      b4(data, ze) == 101075792 && (c3 = b4(data, ze + 32), o4 = b8(data, ze + 48));
-    }
-    if (!c3)
-      return files;
-    for (var fltr = opts && opts.filter, fnd = opts && opts.filenameDecoder, i4 = 0; i4 < c3; ++i4) {
-      var _a2 = zh(data, o4, fnd), c_1 = _a2[0], mtm = _a2[1], sc = _a2[2], su = _a2[3], fn = _a2[4], no = _a2[5], ea = _a2[6], off = _a2[7], b = slzh(data, off);
-      o4 = no, (o4 > l3 || b + sc > l3 || c_1 == 8 && su > sc * 1032) && err(13), (!fltr || fltr({
-        name: fn,
-        compression: c_1,
-        mtime: mtm,
-        attrs: ea,
-        size: sc,
-        originalSize: su
-      })) && (c_1 ? c_1 == 8 ? files[fn] = inflateSync(data.subarray(b, b + sc), { out: new u8(su) }) : err(14, "unknown compression type " + c_1) : files[fn] = slc(data, b, b + sc));
-    }
-    return files;
-  }
 
   // src/documents/model.ts
-  function checkRows(rows) {
-    if (!rows.length) throw new Error("noText");
-    if (rows.length > 16e3 || rows.some((r3) => r3.source.length > 3e4) || rows.reduce((n2, r3) => n2 + r3.source.length, 0) > 2e6)
-      throw new Error("large");
+  function createRowLimiter() {
+    let count = 0, total = 0;
+    return {
+      add(source) {
+        if (count++, total += source.length, count > 16e3 || source.length > 3e4 || total > 2e6)
+          throw new Error("large");
+      },
+      finish() {
+        if (!count) throw new Error("noText");
+      }
+    };
   }
   function outputRow(src, dst, mode, separator = `
 `) {
     return dst ? mode === "only" ? dst : src + separator + dst : src;
   }
   function toBlob(output) {
-    return new Blob(
-      [typeof output.content == "string" ? output.content : Uint8Array.from(output.content)],
-      { type: output.mime }
-    );
+    let part = typeof output.content == "string" || output.content.buffer instanceof ArrayBuffer ? output.content : Uint8Array.from(output.content);
+    return new Blob([part], { type: output.mime });
   }
 
   // src/documents/books.ts
-  var media = {
+  var CHUNK_BYTES = 256 * 1024, tick = () => new Promise((resolve) => setTimeout(resolve, 0)), media = {
     epub: "application/epub+zip",
     docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   };
-  function unpack2(bytes) {
-    let total = 0, count = 0, files = unzipSync(bytes, {
-      filter(file) {
-        let { name, originalSize } = file;
-        if (name.startsWith("/") || name.includes("\\") || name.split("/").some((p3) => ["..", "__proto__", "prototype", "constructor"].includes(p3)))
-          throw new Error("invalid");
-        if (total += originalSize, ++count > 8e3 || total > 140 * 1024 * 1024 || originalSize > 40 * 1024 * 1024)
-          throw new Error("large");
-        return !0;
+  async function unpack2(bytes, signal) {
+    if (!bytes.byteLength) throw new Error("invalid");
+    let files = /* @__PURE__ */ Object.create(null), total = 0, declaredTotal = 0, count = 0, pending = 0, failure, fail = (err2) => {
+      failure ??= err2;
+    }, unzip = new Unzip((file) => {
+      if (failure) return;
+      let { name, originalSize } = file;
+      if (name.startsWith("/") || name.includes("\\") || name.split("/").some((p3) => ["..", "__proto__", "prototype", "constructor"].includes(p3)) || /vbaProject\.bin$/i.test(name)) {
+        fail(new Error("invalid"));
+        return;
+      }
+      if (++count > 8e3) {
+        fail(new Error("large"));
+        return;
+      }
+      if (originalSize !== void 0 && (declaredTotal += originalSize, declaredTotal > 140 * 1024 * 1024 || originalSize > 40 * 1024 * 1024)) {
+        fail(new Error("large"));
+        return;
+      }
+      let parts = [], entrySize = 0;
+      pending++, file.ondata = (err2, chunk, final) => {
+        if (failure) {
+          parts.length = 0;
+          return;
+        }
+        if (err2) {
+          parts.length = 0, fail(new Error("invalid"));
+          return;
+        }
+        if (entrySize += chunk.byteLength, total += chunk.byteLength, entrySize > 40 * 1024 * 1024 || total > 140 * 1024 * 1024) {
+          parts.length = 0, fail(new Error("large"));
+          return;
+        }
+        if (chunk.byteLength && parts.push(chunk), final) {
+          if (pending--, parts.length === 0) files[name] = new Uint8Array(0);
+          else if (parts.length === 1) files[name] = parts[0];
+          else {
+            let out = new Uint8Array(entrySize), offset = 0;
+            for (let part of parts)
+              out.set(part, offset), offset += part.byteLength;
+            files[name] = out;
+          }
+          parts.length = 0;
+        }
+      };
+      try {
+        file.start();
+      } catch {
+        pending--, fail(new Error("invalid"));
       }
     });
-    if (Object.keys(files).some((name) => /vbaProject\.bin$/i.test(name))) throw new Error("invalid");
+    unzip.register(UnzipPassThrough), unzip.register(UnzipInflate);
+    for (let offset = 0; offset < bytes.byteLength; offset += CHUNK_BYTES) {
+      if (signal?.aborted) throw new Error("cancelled");
+      let end = Math.min(offset + CHUNK_BYTES, bytes.byteLength);
+      try {
+        unzip.push(bytes.subarray(offset, end), end >= bytes.byteLength);
+      } catch {
+        throw failure ?? new Error("invalid");
+      }
+      if (failure) throw failure;
+      end < bytes.byteLength && await tick();
+    }
+    if (signal?.aborted) throw new Error("cancelled");
+    if (failure) throw failure;
+    if (pending > 0 || !count) throw new Error("invalid");
     return files;
+  }
+  async function pack(entries, signal) {
+    let chunks2 = [], total = 0, failure, zip = new Zip((err2, chunk) => {
+      if (err2) {
+        failure ??= new Error("invalid");
+        return;
+      }
+      chunk.byteLength && (chunks2.push(chunk), total += chunk.byteLength);
+    }), sinceYield = 0;
+    for (let { name, data, store } of entries) {
+      if (signal?.aborted)
+        throw zip.terminate(), new Error("cancelled");
+      let stream = store ? new ZipPassThrough(name) : new ZipDeflate(name, { level: 4 });
+      if (zip.add(stream), !data.byteLength)
+        stream.push(data, !0);
+      else
+        for (let offset2 = 0; offset2 < data.byteLength; offset2 += CHUNK_BYTES) {
+          if (signal?.aborted)
+            throw zip.terminate(), new Error("cancelled");
+          let end = Math.min(offset2 + CHUNK_BYTES, data.byteLength);
+          if (stream.push(data.subarray(offset2, end), end >= data.byteLength), failure)
+            throw zip.terminate(), failure;
+          sinceYield += end - offset2, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
+        }
+      if (failure)
+        throw zip.terminate(), failure;
+      sinceYield += 1024, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
+    }
+    if (signal?.aborted)
+      throw zip.terminate(), new Error("cancelled");
+    if (zip.end(), failure) throw failure;
+    if (chunks2.length === 1) return chunks2[0];
+    let out = new Uint8Array(total), offset = 0;
+    for (let chunk of chunks2)
+      out.set(chunk, offset), offset += chunk.byteLength;
+    return out;
   }
   function xml(bytes) {
     if (!bytes) throw new Error("invalid");
@@ -16301,40 +16595,60 @@ registerProcessor(
       } else el.append(run);
     }
   }
-  function bookDocument(bytes, kind) {
-    let files = unpack2(bytes), paths = pathsFor(kind, files), rows = [], refs = /* @__PURE__ */ new Map();
+  async function bookDocument(bytes, kind, signal) {
+    let files = await unpack2(bytes, signal), paths = pathsFor(kind, files), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map();
     for (let [index2, path] of paths.entries()) {
+      if (signal?.aborted) throw new Error("cancelled");
       let doc = xml(files[path]), at = /* @__PURE__ */ new Map();
       for (let [n2, el] of locations(kind, doc).entries()) {
         let source = compact(
           textNodes(kind, el).map((t3) => t3.textContent).join("")
         );
-        if (hasWords(source) && (at.set(n2, rows.push({ source, section: index2 + 1 }) - 1), rows.length > 16e3))
-          throw new Error("large");
+        hasWords(source) && (limit.add(source), at.set(n2, rows.push({ source, section: index2 + 1 }) - 1));
       }
       at.size && refs.set(path, at);
     }
-    return checkRows(rows), {
+    return limit.finish(), {
       rows,
-      serialize(values, mode, lang) {
-        let output = /* @__PURE__ */ Object.create(null);
-        kind === "epub" && (output.mimetype = [strToU8(media.epub), { level: 0 }]), Object.keys(files).forEach((name) => {
-          name !== "mimetype" && (output[name] = files[name]);
-        });
+      async serialize(values, mode, lang, exportSignal) {
+        let updated = /* @__PURE__ */ new Map();
         for (let [path, indexes] of refs) {
+          if (exportSignal?.aborted) throw new Error("cancelled");
           let doc = xml(files[path]), items = locations(kind, doc);
           for (let [n2, index2] of indexes) {
             let text = values[index2];
             text && insert(kind, items[n2], text, mode === "dual", lang);
           }
-          output[path] = strToU8(new XMLSerializer().serializeToString(doc));
+          updated.set(path, strToU8(new XMLSerializer().serializeToString(doc)));
         }
-        return { mime: media[kind], extension: kind, content: zipSync(output, { level: 4 }) };
+        let entries = [];
+        kind === "epub" && entries.push({ name: "mimetype", data: strToU8(media.epub), store: !0 });
+        for (let name of Object.keys(files))
+          name !== "mimetype" && entries.push({ name, data: updated.get(name) ?? files[name] });
+        return {
+          mime: media[kind],
+          extension: kind,
+          content: await pack(entries, exportSignal)
+        };
       }
     };
   }
 
   // src/documents/plain.ts
+  function* eachLine(text) {
+    let pos = 0, index2 = 0, nextLf = text.indexOf(`
+`, 0), nextCr = text.indexOf("\r", 0);
+    for (; ; ) {
+      nextLf >= 0 && nextLf < pos && (nextLf = text.indexOf(`
+`, pos)), nextCr >= 0 && nextCr < pos && (nextCr = text.indexOf("\r", pos));
+      let end = nextLf < 0 ? nextCr : nextCr < 0 ? nextLf : Math.min(nextLf, nextCr);
+      if (end < 0) {
+        yield [index2, text.slice(pos)];
+        return;
+      }
+      yield [index2++, text.slice(pos, end)], pos = text.charCodeAt(end) === 13 && text.charCodeAt(end + 1) === 10 ? end + 2 : end + 1;
+    }
+  }
   function decode(bytes) {
     if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder("utf-16le").decode(bytes);
     if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder("utf-16be").decode(bytes);
@@ -16364,7 +16678,7 @@ registerProcessor(
     let newline = text.includes(`\r
 `) ? `\r
 ` : `
-`, rows = [], formatters = [];
+`, rows = [], limit = createRowLimiter(), formatters = [];
     function literal(value) {
       formatters.push(() => value);
     }
@@ -16374,6 +16688,7 @@ registerProcessor(
         literal(original);
         return;
       }
+      limit.add(masked.source);
       let i4 = rows.length;
       rows.push({ source: masked.source, display: masked.restore, label }), formatters.push((values, dual) => {
         if (!values[i4]) return original;
@@ -16381,11 +16696,8 @@ registerProcessor(
         return ["subtitle", "ass", "lrc"].includes(kind) && (dst = dst.replace(/\r?\n/g, " ")), kind === "subtitle" && (dst = dst.replace(/-->/g, "→")), outputRow(original, prefix + dst, dual ? "dual" : "only", sep);
       });
     }
-    let lines = text.replace(/\r\n?/g, `
-`).split(`
-`);
     if (extension === "srt" || extension === "vtt") {
-      let blocks = lines.join(`
+      let blocks = text.replace(/\r\n?/g, `
 `).split(/(\n(?:[ \t]*\n)+|\n$)/);
       for (let block of blocks) {
         let raw = block.replaceAll(`
@@ -16408,7 +16720,7 @@ registerProcessor(
       }
     } else {
       let fence = "", frontMatter = !1;
-      for (let [index2, line] of lines.entries()) {
+      for (let [index2, line] of eachLine(text)) {
         if (index2 && literal(newline), !line.trim()) {
           literal(line);
           continue;
@@ -16448,6 +16760,7 @@ registerProcessor(
             literal(line);
             continue;
           }
+          limit.add(mask.source);
           let i4 = rows.length;
           rows.push({ source: mask.source, display: mask.restore }), formatters.push((values, dual) => {
             let translated = values[i4] && mask.restore(values[i4]);
@@ -16459,7 +16772,7 @@ registerProcessor(
         }
       }
     }
-    return checkRows(rows), {
+    return limit.finish(), {
       rows,
       serialize(values, mode) {
         return {
@@ -16489,7 +16802,7 @@ registerProcessor(
           let ext = file.name.split(".").at(-1).toLowerCase();
           if (!types.includes(ext) || !file.size) throw new Error("invalid");
           if (file.size > 41943040) throw new Error("large");
-          let bytes = new Uint8Array(await file.arrayBuffer()), model2 = archives.includes(ext) ? bookDocument(bytes, ext) : plainDocument(decode(bytes), ext);
+          let bytes = new Uint8Array(await file.arrayBuffer()), model2 = archives.includes(ext) ? await bookDocument(bytes, ext) : plainDocument(decode(bytes), ext);
           setDoc(model2), setName(file.name), setValues([]), show(0);
         } catch (err2) {
           error(err2);
@@ -16514,12 +16827,12 @@ registerProcessor(
         token.current === id && (token.current = "", setValues(next), working(!1));
       }
     }
-    function exportFile() {
+    async function exportFile() {
       if (doc)
         try {
           if (doc.rows.some((r3, i4) => values[i4] && markerList(r3.source) !== markerList(values[i4])))
             throw new Error("markers");
-          let result = doc.serialize(values, mode, s3.target);
+          let result = await doc.serialize(values, mode, s3.target);
           download(
             toBlob(result),
             name.replace(/\.[^.]+$/, "") + "." + (mode === "dual" ? "bilingual" : s3.target) + "." + result.extension

@@ -2,8 +2,7 @@ import type { PDFPageProxy, PDFDocumentProxy } from 'pdfjs-dist'
 import { compact, hasWords } from '../shared/text'
 import {
   asText,
-  checkRows,
-  MAX_ROWS,
+  createRowLimiter,
   type DocumentModel,
   type Row,
   type Box,
@@ -234,25 +233,39 @@ export async function pdfDocument(
     const doc = await task.promise
     if (doc.numPages > 500) throw new Error('large')
     const rows: Row[] = []
+    const limit = createRowLimiter()
     for (let n = 1; n <= doc.numPages; n++) {
       signal.throwIfAborted()
       const page = await doc.getPage(n)
-      const text = forceOCR
-        ? []
-        : ((await page.getTextContent()).items.filter((item) => 'str' in item) as Word[])
-      const paragraphs = pdfRows(text, page.getViewport({ scale: 1 }), n)
-      if (paragraphs.length) rows.push(...paragraphs)
-      else {
-        const image = await renderPage(page, 1750)
-        const recognized = await reader.read(image, (p) => progress((n - 1 + p) / doc.numPages), signal)
-        rows.push(...recognized.map((r) => ({ ...r, section: n })))
-        image.width = 0
+      try {
+        const text = forceOCR
+          ? []
+          : ((await page.getTextContent()).items.filter((item) => 'str' in item) as Word[])
+        const paragraphs = pdfRows(text, page.getViewport({ scale: 1 }), n)
+        if (paragraphs.length) {
+          for (const row of paragraphs) {
+            limit.add(row.source)
+            rows.push(row)
+          }
+        } else {
+          const image = await renderPage(page, 1750)
+          const recognized = await reader.read(
+            image,
+            (p) => progress((n - 1 + p) / doc.numPages),
+            signal,
+          )
+          image.width = 0
+          for (const row of recognized) {
+            limit.add(row.source)
+            rows.push({ ...row, section: n })
+          }
+        }
+      } finally {
+        page.cleanup()
       }
-      page.cleanup()
       progress(n / doc.numPages)
-      if (rows.length > MAX_ROWS) throw new Error('large')
     }
-    checkRows(rows)
+    limit.finish()
     return {
       rows,
       pages: doc.numPages,

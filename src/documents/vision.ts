@@ -101,8 +101,8 @@ export async function imageDocument(
     Math.max(1, 1550 / bitmap.width),
     3100 / Math.max(bitmap.width, bitmap.height),
   )
-  canvas.width = bitmap.width * scale
-  canvas.height = bitmap.height * scale
+  canvas.width = Math.max(1, Math.floor(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.floor(bitmap.height * scale))
   const context = canvas.getContext('2d')!
   context.fillStyle = '#fff'
   context.fillRect(0, 0, canvas.width, canvas.height)

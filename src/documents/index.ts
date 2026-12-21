@@ -9,7 +9,8 @@ import type { Handoff } from '../shared/messages'
 export const accepted =
   '.txt,.md,.markdown,.srt,.vtt,.ass,.ssa,.lrc,.pdf,.docx,.pptx,.xlsx,.epub,.png,.jpeg,.jpg,.webp,.bmp'
 export function fileType(name: string) {
-  return name.split('.').at(-1)!.toLowerCase()
+  const dot = name.lastIndexOf('.')
+  return dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
 }
 
 export async function parseFile(
@@ -27,11 +28,12 @@ export async function parseFile(
   const bytes = new Uint8Array(await file.arrayBuffer())
   signal.throwIfAborted()
   if (ext === 'pdf') return pdfDocument(bytes, lang, progress, signal, forceOCR)
-  if (['epub', 'docx', 'pptx', 'xlsx'].includes(ext)) return bookDocument(bytes, ext as ArchiveKind)
+  if (['epub', 'docx', 'pptx', 'xlsx'].includes(ext))
+    return bookDocument(bytes, ext as ArchiveKind, signal)
   return plainDocument(decode(bytes), ext)
 }
 
-export async function transferredFile(item: Handoff) {
+export async function transferredFile(item: Handoff, signal?: AbortSignal) {
   if (item.data) {
     const data = Uint8Array.from(atob(item.data.split(',')[1]), (c) => c.charCodeAt(0))
     return new File([data], item.name, { type: 'image/png' })
@@ -42,29 +44,65 @@ export async function transferredFile(item: Handoff) {
   const origin = originPattern(item.url)
   const granted = await chrome.permissions.request({ origins: [origin] })
   if (!granted) throw new Error('permission')
-  const response = await fetch(url, {
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    redirect: 'error',
-    signal: AbortSignal.timeout(30000),
-  })
+  if (signal?.aborted) throw new Error('cancelled')
+  const timeout = AbortSignal.timeout(30000)
+  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout
+  let response: Response
+  try {
+    response = await fetch(url, {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      redirect: 'error',
+      signal: combined,
+    })
+  } catch (e) {
+    if (signal?.aborted) throw new Error('cancelled')
+    if (timeout.aborted) throw new Error('timeout')
+    throw e
+  }
   if (!response.ok || !response.body) throw new Error('network')
   if (Number(response.headers.get('Content-Length')) > MAX_BYTES) throw new Error('large')
+  const type = response.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() ?? ''
+  if (item.kind === 'image' && !/^image\/(png|jpeg|webp|bmp)$/.test(type)) {
+    await response.body.cancel().catch(() => {})
+    throw new Error('invalid')
+  }
   const reader = response.body.getReader()
+  const onAbort = () => {
+    void reader.cancel().catch(() => {})
+  }
+  combined.addEventListener('abort', onAbort, { once: true })
   const chunks: Uint8Array<ArrayBuffer>[] = []
   let size = 0
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.byteLength
-    if (size > MAX_BYTES) {
-      await reader.cancel()
-      throw new Error('large')
+  try {
+    if (combined.aborted) {
+      await reader.cancel().catch(() => {})
+      throw new Error(signal?.aborted ? 'cancelled' : 'timeout')
     }
-    chunks.push(Uint8Array.from(value))
+    while (true) {
+      const { done, value } = await reader.read()
+      if (combined.aborted) {
+        await reader.cancel().catch(() => {})
+        throw new Error(signal?.aborted ? 'cancelled' : 'timeout')
+      }
+      if (done) break
+      size += value.byteLength
+      if (size > MAX_BYTES) {
+        await reader.cancel()
+        throw new Error('large')
+      }
+      chunks.push(
+        value.buffer instanceof ArrayBuffer
+          ? (value as Uint8Array<ArrayBuffer>)
+          : Uint8Array.from(value),
+      )
+    }
+  } catch (e) {
+    if (signal?.aborted) throw new Error('cancelled')
+    if (timeout.aborted) throw new Error('timeout')
+    throw e
+  } finally {
+    combined.removeEventListener('abort', onAbort)
   }
-  const type = response.headers.get('Content-Type')?.split(';')[0] ?? ''
-  if (item.kind === 'image' && !/^image\/(png|jpeg|webp|bmp|gif|avif)$/.test(type))
-    throw new Error('invalid')
   return new File(chunks, item.name, { type })
 }

@@ -1,6 +1,19 @@
-import { unzipSync, zipSync, strFromU8, strToU8, type Unzipped, type Zippable } from 'fflate'
+import {
+  Unzip,
+  UnzipInflate,
+  UnzipPassThrough,
+  Zip,
+  ZipDeflate,
+  ZipPassThrough,
+  strFromU8,
+  strToU8,
+  type Unzipped,
+} from 'fflate'
 import { compact, hasWords } from '../shared/text'
-import { type DocumentModel, type Row, checkRows, MAX_ROWS } from './model'
+import { type DocumentModel, type Row, createRowLimiter } from './model'
+
+const CHUNK_BYTES = 256 * 1024
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 const media = {
   epub: 'application/epub+zip',
@@ -9,26 +22,172 @@ const media = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 }
 export type ArchiveKind = keyof typeof media
-function unpack(bytes: Uint8Array) {
+async function unpack(bytes: Uint8Array, signal?: AbortSignal): Promise<Unzipped> {
+  if (!bytes.byteLength) throw new Error('invalid')
+  const files: Unzipped = Object.create(null)
   let total = 0,
-    count = 0
-  const files = unzipSync(bytes, {
-    filter(file) {
-      const { name, originalSize } = file
-      if (
-        name.startsWith('/') ||
-        name.includes('\\') ||
-        name.split('/').some((p) => ['..', '__proto__', 'prototype', 'constructor'].includes(p))
-      )
-        throw new Error('invalid')
-      total += originalSize
-      if (++count > 8000 || total > 140 * 1024 * 1024 || originalSize > 40 * 1024 * 1024)
-        throw new Error('large')
-      return true
-    },
+    declaredTotal = 0,
+    count = 0,
+    pending = 0
+  let failure: Error | undefined
+  const fail = (err: Error) => {
+    failure ??= err
+  }
+  const unzip = new Unzip((file) => {
+    if (failure) return
+    const { name, originalSize } = file
+    if (
+      name.startsWith('/') ||
+      name.includes('\\') ||
+      name.split('/').some((p) => ['..', '__proto__', 'prototype', 'constructor'].includes(p)) ||
+      /vbaProject\.bin$/i.test(name)
+    ) {
+      fail(new Error('invalid'))
+      return
+    }
+    if (++count > 8000) {
+      fail(new Error('large'))
+      return
+    }
+    if (originalSize !== undefined) {
+      declaredTotal += originalSize
+      if (declaredTotal > 140 * 1024 * 1024 || originalSize > 40 * 1024 * 1024) {
+        fail(new Error('large'))
+        return
+      }
+    }
+    const parts: Uint8Array<ArrayBuffer>[] = []
+    let entrySize = 0
+    pending++
+    file.ondata = (err, chunk, final) => {
+      if (failure) {
+        parts.length = 0
+        return
+      }
+      if (err) {
+        parts.length = 0
+        fail(new Error('invalid'))
+        return
+      }
+      entrySize += chunk.byteLength
+      total += chunk.byteLength
+      if (entrySize > 40 * 1024 * 1024 || total > 140 * 1024 * 1024) {
+        parts.length = 0
+        fail(new Error('large'))
+        return
+      }
+      if (chunk.byteLength) parts.push(chunk)
+      if (final) {
+        pending--
+        if (parts.length === 0) files[name] = new Uint8Array(0)
+        else if (parts.length === 1) files[name] = parts[0]
+        else {
+          const out = new Uint8Array(entrySize)
+          let offset = 0
+          for (const part of parts) {
+            out.set(part, offset)
+            offset += part.byteLength
+          }
+          files[name] = out
+        }
+        parts.length = 0
+      }
+    }
+    try {
+      file.start()
+    } catch {
+      pending--
+      fail(new Error('invalid'))
+    }
   })
-  if (Object.keys(files).some((name) => /vbaProject\.bin$/i.test(name))) throw new Error('invalid')
+  unzip.register(UnzipPassThrough)
+  unzip.register(UnzipInflate)
+  for (let offset = 0; offset < bytes.byteLength; offset += CHUNK_BYTES) {
+    if (signal?.aborted) throw new Error('cancelled')
+    const end = Math.min(offset + CHUNK_BYTES, bytes.byteLength)
+    try {
+      unzip.push(bytes.subarray(offset, end), end >= bytes.byteLength)
+    } catch {
+      throw failure ?? new Error('invalid')
+    }
+    if (failure) throw failure
+    if (end < bytes.byteLength) await tick()
+  }
+  if (signal?.aborted) throw new Error('cancelled')
+  if (failure) throw failure
+  if (pending > 0 || !count) throw new Error('invalid')
   return files
+}
+async function pack(
+  entries: Array<{ name: string; data: Uint8Array; store?: boolean }>,
+  signal?: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let total = 0
+  let failure: Error | undefined
+  const zip = new Zip((err, chunk) => {
+    if (err) {
+      failure ??= new Error('invalid')
+      return
+    }
+    if (chunk.byteLength) {
+      chunks.push(chunk)
+      total += chunk.byteLength
+    }
+  })
+  let sinceYield = 0
+  for (const { name, data, store } of entries) {
+    if (signal?.aborted) {
+      zip.terminate()
+      throw new Error('cancelled')
+    }
+    const stream = store ? new ZipPassThrough(name) : new ZipDeflate(name, { level: 4 })
+    zip.add(stream)
+    if (!data.byteLength) {
+      stream.push(data, true)
+    } else {
+      for (let offset = 0; offset < data.byteLength; offset += CHUNK_BYTES) {
+        if (signal?.aborted) {
+          zip.terminate()
+          throw new Error('cancelled')
+        }
+        const end = Math.min(offset + CHUNK_BYTES, data.byteLength)
+        stream.push(data.subarray(offset, end), end >= data.byteLength)
+        if (failure) {
+          zip.terminate()
+          throw failure
+        }
+        sinceYield += end - offset
+        if (sinceYield >= CHUNK_BYTES) {
+          sinceYield = 0
+          await tick()
+        }
+      }
+    }
+    if (failure) {
+      zip.terminate()
+      throw failure
+    }
+    sinceYield += 1024
+    if (sinceYield >= CHUNK_BYTES) {
+      sinceYield = 0
+      await tick()
+    }
+  }
+  if (signal?.aborted) {
+    zip.terminate()
+    throw new Error('cancelled')
+  }
+  zip.end()
+  if (failure) throw failure
+  if (chunks.length === 1) return chunks[0]
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    out.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return out
 }
 function xml(bytes: Uint8Array) {
   if (!bytes) throw new Error('invalid')
@@ -134,12 +293,18 @@ function insert(kind: ArchiveKind, el: Element, dst: string, dual: boolean, lang
   }
 }
 
-export function bookDocument(bytes: Uint8Array, kind: ArchiveKind): DocumentModel {
-  const files = unpack(bytes)
+export async function bookDocument(
+  bytes: Uint8Array,
+  kind: ArchiveKind,
+  signal?: AbortSignal,
+): Promise<DocumentModel> {
+  const files = await unpack(bytes, signal)
   const paths = pathsFor(kind, files)
   const rows: Row[] = []
+  const limit = createRowLimiter()
   const refs = new Map<string, Map<number, number>>()
   for (const [index, path] of paths.entries()) {
+    if (signal?.aborted) throw new Error('cancelled')
     const doc = xml(files[path])
     const at = new Map<number, number>()
     for (const [n, el] of locations(kind, doc).entries()) {
@@ -149,30 +314,36 @@ export function bookDocument(bytes: Uint8Array, kind: ArchiveKind): DocumentMode
           .join(''),
       )
       if (!hasWords(source)) continue
+      limit.add(source)
       at.set(n, rows.push({ source, section: index + 1 }) - 1)
-      if (rows.length > MAX_ROWS) throw new Error('large')
     }
     if (at.size) refs.set(path, at)
   }
-  checkRows(rows)
+  limit.finish()
   return {
     rows,
-    serialize(values, mode, lang) {
-      const output: Zippable = Object.create(null)
-      if (kind === 'epub') output.mimetype = [strToU8(media.epub), { level: 0 }]
-      Object.keys(files).forEach((name) => {
-        if (name !== 'mimetype') output[name] = files[name]
-      })
+    async serialize(values, mode, lang, exportSignal) {
+      const updated = new Map<string, Uint8Array>()
       for (const [path, indexes] of refs) {
+        if (exportSignal?.aborted) throw new Error('cancelled')
         const doc = xml(files[path])
         const items = locations(kind, doc)
         for (const [n, index] of indexes) {
           const text = values[index]
           if (text) insert(kind, items[n], text, mode === 'dual', lang)
         }
-        output[path] = strToU8(new XMLSerializer().serializeToString(doc))
+        updated.set(path, strToU8(new XMLSerializer().serializeToString(doc)))
       }
-      return { mime: media[kind], extension: kind, content: zipSync(output, { level: 4 }) }
+      const entries: Array<{ name: string; data: Uint8Array; store?: boolean }> = []
+      if (kind === 'epub') entries.push({ name: 'mimetype', data: strToU8(media.epub), store: true })
+      for (const name of Object.keys(files)) {
+        if (name !== 'mimetype') entries.push({ name, data: updated.get(name) ?? files[name] })
+      }
+      return {
+        mime: media[kind],
+        extension: kind,
+        content: await pack(entries, exportSignal),
+      }
     },
   }
 }

@@ -29,16 +29,38 @@ export interface DocumentModel {
     signal: AbortSignal,
     searchable: boolean,
   ) => Promise<Output>
-  serialize: (translations: string[], mode: Mode, lang: Lang) => Output
+  serialize: (
+    translations: string[],
+    mode: Mode,
+    lang: Lang,
+    signal?: AbortSignal,
+  ) => Output | Promise<Output>
 }
 export const MAX_BYTES = 40 * 1024 * 1024
 export const MAX_ROWS = 16000
+export const MAX_ROW_CHARS = 30000
+export const MAX_TOTAL_CHARS = 2000000
+export function createRowLimiter() {
+  let count = 0
+  let total = 0
+  return {
+    add(source: string) {
+      count++
+      total += source.length
+      if (count > MAX_ROWS || source.length > MAX_ROW_CHARS || total > MAX_TOTAL_CHARS)
+        throw new Error('large')
+    },
+    finish() {
+      if (!count) throw new Error('noText')
+    },
+  }
+}
 export function checkRows(rows: Row[]) {
   if (!rows.length) throw new Error('noText')
   if (
     rows.length > MAX_ROWS ||
-    rows.some((r) => r.source.length > 30000) ||
-    rows.reduce((n, r) => n + r.source.length, 0) > 2000000
+    rows.some((r) => r.source.length > MAX_ROW_CHARS) ||
+    rows.reduce((n, r) => n + r.source.length, 0) > MAX_TOTAL_CHARS
   )
     throw new Error('large')
 }
@@ -61,10 +83,13 @@ export function asText(rows: Row[], translations: string[], mode: Mode): Output 
   }
 }
 export function toBlob(output: Output) {
-  return new Blob(
-    [typeof output.content === 'string' ? output.content : Uint8Array.from(output.content)],
-    { type: output.mime },
-  )
+  const part: BlobPart =
+    typeof output.content === 'string'
+      ? output.content
+      : output.content.buffer instanceof ArrayBuffer
+        ? (output.content as Uint8Array<ArrayBuffer>)
+        : Uint8Array.from(output.content)
+  return new Blob([part], { type: output.mime })
 }
 export function htmlExport(title: string, rows: Row[], translations: string[], mode: Mode, lang: Lang) {
   const escape = (s: string) =>
