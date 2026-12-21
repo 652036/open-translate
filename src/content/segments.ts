@@ -15,7 +15,8 @@ import { profileBio } from './twitter-profile'
 import { players, meetings, xCaptions } from './caption-selectors'
 
 export const own = '[data-open-translate]'
-const forbidden = [
+const modalHidden = '[hidden],[inert],[aria-hidden=true]'
+const persistentForbidden = [
   own,
   'head',
   'script',
@@ -47,9 +48,6 @@ const forbidden = [
   '[contenteditable]:not([contenteditable=false])',
   '.katex',
   '.MathJax',
-  '[hidden]',
-  '[inert]',
-  '[aria-hidden=true]',
   '.sr-only',
   '.visually-hidden',
   '.ytp-caption-window-container',
@@ -62,6 +60,7 @@ const forbidden = [
 ]
   .filter(Boolean)
   .join(',')
+const forbidden = persistentForbidden + ',' + modalHidden
 const postText = '[data-testid=tweetText],[data-testid=UserDescription]'
 const blocksInsidePost =
   'p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article],' +
@@ -100,13 +99,17 @@ export function composedClosest(start: Element, selector: string): Element | nul
   return null
 }
 
-function excluded(rule?: Rule, keepLinks = false, bio = false) {
+const excludedCache = new Map<string, string>()
+function buildExcluded(base: string, rule?: Rule, keepLinks = false, bio = false) {
+  const key = `${base === forbidden ? 1 : 0}|${keepLinks ? 1 : 0}|${bio ? 1 : 0}|${rule?.exclude ?? ''}\0${rule?.captionSelector ?? ''}`
+  const cached = excludedCache.get(key)
+  if (cached !== undefined) return cached
   // X often marks an individual link as non-translatable. Keep its label
   // locally in the translation, while still respecting all other exclusions.
   const literal = keepLinks ? ':is([translate=no],.notranslate):not(a)' : '[translate=no],.notranslate'
   const captions = rule?.captionSelector
-  return [
-    forbidden,
+  const value = [
+    base,
     literal,
     twitter ? (bio ? profileExcluded : tweetExcluded) : siteExclusions,
     rule?.exclude,
@@ -114,6 +117,15 @@ function excluded(rule?: Rule, keepLinks = false, bio = false) {
   ]
     .filter(Boolean)
     .join(',')
+  if (excludedCache.size >= 64) excludedCache.clear()
+  excludedCache.set(key, value)
+  return value
+}
+export function excluded(rule?: Rule, keepLinks = false, bio = false) {
+  return buildExcluded(forbidden, rule, keepLinks, bio)
+}
+export function attrExcluded(rule?: Rule, bio = false) {
+  return buildExcluded(persistentForbidden, rule, false, bio)
 }
 
 export type Mark =
@@ -318,34 +330,66 @@ function pairedBreak(node: Element) {
   }
   return false
 }
+type ScanContext = {
+  skip: string
+  blocks: string
+  hint: string
+  post?: HTMLElement
+}
+function hasDirectInlineContent(el: HTMLElement, blocks: string, skip: string) {
+  for (let child = el.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      if (child.textContent && /\S/.test(child.textContent)) return true
+    } else if (child instanceof Element) {
+      if (
+        child.tagName !== 'BR' &&
+        !child.matches(own) &&
+        !child.matches('img,picture,canvas,svg,math,iframe') &&
+        !child.matches(blocks) &&
+        (child.matches('code,kbd,samp,var') || !child.matches(skip))
+      )
+        return true
+    }
+  }
+  return false
+}
 export function segments(
   parent: HTMLElement,
   s: Settings,
   include: string,
   rule?: Rule,
-  { manual = false, bio = false }: { manual?: boolean; bio?: boolean } = {},
+  { manual = false, bio = false, ctx }: { manual?: boolean; bio?: boolean; ctx?: ScanContext } = {},
 ): Segment[] {
   if (twitter && !bio && !readableTweet(parent)) return []
-  if (
-    composedClosest(parent, excluded(rule, false, bio)) ||
-    !parent.isConnected ||
-    parent.isContentEditable
-  )
-    return []
-  const skip = excluded(rule, twitter)
-  if (!manual && include && !composedClosest(parent, include)) return []
-  const blocks = blockSelector(include)
-  const post = twitter ? parent : s.enhance ? postParagraph(parent) : undefined
-  if (post && post !== parent) return []
-  if (
-    !twitter &&
-    !manual &&
-    !rule?.include &&
-    s.scope === 'article' &&
-    composedClosest(parent, chromeParts)
-  )
-    return []
-  const hint = composedClosest(parent, '[lang]')?.getAttribute('lang') || ''
+  let skip: string
+  let blocks: string
+  let post: HTMLElement | undefined
+  let hint: string
+  if (ctx) {
+    if (parent.isContentEditable) return []
+    ;({ skip, blocks, hint, post } = ctx)
+  } else {
+    if (
+      composedClosest(parent, excluded(rule, false, bio)) ||
+      !parent.isConnected ||
+      parent.isContentEditable
+    )
+      return []
+    skip = excluded(rule, twitter)
+    if (!manual && include && !composedClosest(parent, include)) return []
+    blocks = blockSelector(include)
+    post = twitter ? parent : s.enhance ? postParagraph(parent) : undefined
+    if (post && post !== parent) return []
+    if (
+      !twitter &&
+      !manual &&
+      !rule?.include &&
+      s.scope === 'article' &&
+      composedClosest(parent, chromeParts)
+    )
+      return []
+    hint = composedClosest(parent, '[lang]')?.getAttribute('lang') || ''
+  }
   const result: Segment[] = []
   let run: Node[] = []
   const flush = () => {
@@ -372,7 +416,7 @@ export function segments(
       if (
         child.matches('img,picture,canvas,svg,math,iframe') ||
         child.matches(blocks) ||
-        child.querySelector(blocks) ||
+        (child.firstElementChild !== null && child.querySelector(blocks)) ||
         (!child.matches('code,kbd,samp,var') && child.matches(skip))
       ) {
         flush()
@@ -390,35 +434,56 @@ export function discover(
   include: string,
   rule: Rule | undefined,
   observeShadow: (root: ShadowRoot) => void,
+  tracked?: { has(el: HTMLElement): boolean },
 ) {
   const skip = excluded(rule)
   if (!root.isConnected || composedClosest(root, skip)) return []
   if (twitter) {
     const bodies = Array.from(root.querySelectorAll<HTMLElement>(tweetBodies))
     if (root.matches(tweetBodies)) bodies.unshift(root)
-    return bodies.flatMap((body) => segments(body, s, include, rule))
+    return bodies.flatMap((body) => (tracked?.has(body) ? [] : segments(body, s, include, rule)))
   }
+  const rejectChrome = !rule?.include && s.scope === 'article'
+  const reject = rejectChrome ? skip + ',' + chromeParts : skip
+  if (rejectChrome && composedClosest(root, chromeParts)) return []
   const blocks = blockSelector(include)
   const items: Segment[] = []
-  const roots: Array<HTMLElement | ShadowRoot> = [root]
-  function visit(e: Element) {
+  const roots: Array<{ root: ShadowRoot; inInclude: boolean; lang: string }> = []
+  const walk = (e: Element, inInclude: boolean, lang: string, inPost: boolean, checkReject = true) => {
+    if (checkReject && e.matches(reject)) return
+    const nextInclude = inInclude || (include ? e.matches(include) : true)
+    const nextLang = e.hasAttribute('lang') ? e.getAttribute('lang') || '' : lang
     if (e instanceof HTMLElement && e.shadowRoot) {
       observeShadow(e.shadowRoot)
-      roots.push(e.shadowRoot)
+      roots.push({ root: e.shadowRoot, inInclude: nextInclude, lang: nextLang })
     }
-    if (e instanceof HTMLElement && e.matches(blocks)) items.push(...segments(e, s, include, rule))
+    const isPost = s.enhance && !inPost && e.matches(postText) && !e.querySelector(blocksInsidePost)
+    if (
+      e instanceof HTMLElement &&
+      nextInclude &&
+      !inPost &&
+      !e.isContentEditable &&
+      !tracked?.has(e) &&
+      e.matches(blocks) &&
+      (e.tagName !== 'DIV' || isPost || hasDirectInlineContent(e, blocks, skip))
+    ) {
+      items.push(
+        ...segments(e, s, include, rule, {
+          ctx: { skip, blocks, hint: nextLang, post: isPost ? e : undefined },
+        }),
+      )
+    }
+    for (let child = e.firstElementChild; child; child = child.nextElementSibling)
+      walk(child, nextInclude, nextLang, inPost || isPost)
   }
-  // TreeWalker stays within one DOM tree. Only follow roots exposed by a host.
+  const rootInclude = !include || !!composedClosest(root, include)
+  const rootLang = composedClosest(root, '[lang]')?.getAttribute('lang') || ''
+  const rootPost = s.enhance ? postParagraph(root) : undefined
+  walk(root, rootInclude, rootLang, !!rootPost && rootPost !== root, false)
+  // Stay within each exposed DOM tree and follow shadow roots discovered from hosts.
   for (const tree of roots) {
-    const walker = document.createTreeWalker(tree, NodeFilter.SHOW_ELEMENT, {
-      acceptNode(node) {
-        const e = node as Element
-        if (e.matches(skip)) return NodeFilter.FILTER_REJECT
-        return NodeFilter.FILTER_ACCEPT
-      },
-    })
-    if (tree instanceof HTMLElement) visit(tree)
-    for (let e = walker.nextNode(); e; e = walker.nextNode()) visit(e as Element)
+    for (let child = tree.root.firstElementChild; child; child = child.nextElementSibling)
+      walk(child, tree.inInclude, tree.lang, false)
   }
   return items
 }

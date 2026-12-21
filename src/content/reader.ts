@@ -5,8 +5,10 @@ import { cancel, newGroup, translateWithSource, type Translation } from '../shar
 import { releaseTranslators } from '../shared/native'
 import { hasWords, maskTerms } from '../shared/text'
 import {
+  attrExcluded,
   blockAt,
   composedClosest,
+  excluded,
   shadowHost,
   discover,
   own,
@@ -34,6 +36,19 @@ type Task = {
   group?: string
 }
 
+const attrDiffNames = new Set(['hidden', 'inert', 'aria-hidden', 'lang', 'translate', 'contenteditable'])
+
+function hasAncestorIn(el: HTMLElement, set: Set<HTMLElement>, includeSelf = false) {
+  for (
+    let cur: HTMLElement | null = includeSelf ? el : (el.parentElement ?? shadowHost(el));
+    cur;
+    cur = cur.parentElement ?? shadowHost(cur)
+  ) {
+    if (set.has(cur)) return true
+  }
+  return false
+}
+
 export class Reader {
   running = false
   lastError?: string
@@ -49,6 +64,8 @@ export class Reader {
   private roots = new Set<ShadowRoot>()
   private changes = new Set<HTMLElement>()
   private added = new Set<HTMLElement>()
+  private attrs = new Set<HTMLElement>()
+  private observing = false
   private timer = 0
   private observer = new MutationObserver((records) => this.onMutation(records))
   private viewport = new IntersectionObserver(
@@ -112,6 +129,10 @@ export class Reader {
       this.track(bio, segments(bio, this.s, this.rule?.include ?? '', this.rule, { bio: true }))
   }
   private observe(root: HTMLElement | ShadowRoot = document.documentElement) {
+    if (root === document.documentElement) {
+      if (this.observing) return
+      this.observing = true
+    }
     this.observer.observe(root, {
       childList: true,
       subtree: true,
@@ -144,7 +165,7 @@ export class Reader {
   }
   private collect(root: HTMLElement) {
     const byParent = new Map<HTMLElement, Segment[]>()
-    for (const item of discover(root, this.s, this.include, this.rule, this.observeShadow)) {
+    for (const item of discover(root, this.s, this.include, this.rule, this.observeShadow, this.tasks)) {
       if (this.tasks.has(item.parent)) continue
       const list = byParent.get(item.parent) ?? []
       list.push(item)
@@ -296,11 +317,21 @@ export class Reader {
         this.feedback()
         return
       }
-      task.result = translated
+      let stale = false
       this.mutate(() => {
-        if (task.removed) return
+        if (
+          task.removed ||
+          this.changes.has(item.parent) ||
+          !item.parent.isConnected ||
+          item.nodes.some((n) => n.parentNode !== item.parent)
+        ) {
+          stale = true
+          return
+        }
+        task.result = translated
         task.rendered = renderSegment(item, translated, this.s)
       })
+      if (stale) return
       task.state = 'done'
       this.feedback()
     } catch (e) {
@@ -373,20 +404,22 @@ export class Reader {
     }
   }
   paragraph(el: Element) {
+    if (this.paused) {
+      this.feedback(this.lastError)
+      return
+    }
     const bio = twitter && profileBio()
     const parent = bio && bio.contains(el) ? bio : blockAt(el, '', this.s.enhance)
     if (!parent || composedClosest(parent, own) || this.tasks.has(parent)) return
     if (this.rule?.exclude && !validSelector(this.rule.exclude)) return
     if (twitter && this.rule?.include && !validSelector(this.rule.include)) return
+    const items = segments(parent, this.s, '', this.rule, { manual: true, bio: parent === bio })
+    if (!items.length) return
+    if (parent === bio) this.bio = bio
+    this.track(parent, items, true)
     this.observe()
     const tree = parent.getRootNode()
     if (tree instanceof ShadowRoot) this.observeShadow(tree)
-    if (parent === bio) this.bio = bio
-    this.track(
-      parent,
-      segments(parent, this.s, '', this.rule, { manual: true, bio: parent === bio }),
-      true,
-    )
   }
   private untrack(parent: HTMLElement) {
     this.viewport.unobserve(parent)
@@ -420,9 +453,17 @@ export class Reader {
             : record.target.parentElement
       if (!el || composedClosest(el, own)) continue
       const parent = this.bio?.contains(el) ? this.bio : blockAt(el, this.include, this.s.enhance)
+      const isAttrDiff =
+        record.type === 'attributes' &&
+        record.attributeName !== null &&
+        attrDiffNames.has(record.attributeName)
+      if (isAttrDiff && el instanceof HTMLElement && (!parent || parent === el)) {
+        this.attrs.add(el)
+        continue
+      }
       if (parent && (this.running || this.tasks.has(parent))) this.changes.add(parent)
+      if (record.removedNodes.length) removed = true
       if (twitter) {
-        if (record.removedNodes.length) removed = true
         if (el instanceof HTMLElement && this.tasks.has(el)) this.changes.add(el)
         if (parent) continue
         if (record.attributeName === 'href' || record.attributeName === 'alt') continue
@@ -455,37 +496,53 @@ export class Reader {
     }
     if (
       !this.timer &&
-      (this.changes.size || this.added.size || (this.running && this.profile?.relevant))
+      (this.changes.size ||
+        this.added.size ||
+        this.attrs.size ||
+        (removed && this.tasks.size) ||
+        (this.running && this.profile?.relevant))
     )
       this.timer = window.setTimeout(() => this.flush(), 120)
   }
   private flush() {
     this.timer = 0
     const changes = this.changes,
-      added = this.added
+      added = this.added,
+      attrs = this.attrs
     this.changes = new Set()
     this.added = new Set()
+    this.attrs = new Set()
     this.mutate(() => {
       // Avoid quadratic work when a feed appends a large batch of new nodes.
-      const insideAdded = (parent: HTMLElement) => {
-        for (
-          let ancestor: HTMLElement | null = parent;
-          ancestor;
-          ancestor = ancestor.parentElement ?? shadowHost(ancestor)
-        )
-          if (added.has(ancestor)) return true
-        return false
-      }
       for (const parent of this.tasks.keys()) {
-        if (!parent.isConnected || (added.size && insideAdded(parent))) this.untrack(parent)
+        if (!parent.isConnected || (added.size && hasAncestorIn(parent, added, true)))
+          this.untrack(parent)
+      }
+      if (attrs.size) {
+        for (const [parent, tasks] of this.tasks) {
+          if (!hasAncestorIn(parent, attrs, true)) continue
+          const bio = parent === this.bio
+          const lang = composedClosest(parent, '[lang]')?.getAttribute('lang') || ''
+          if (
+            parent.isContentEditable ||
+            composedClosest(parent, attrExcluded(this.rule, bio)) ||
+            lang !== tasks[0].item.hint
+          )
+            this.untrack(parent)
+        }
       }
       if ([...this.roots].some((root) => !root.isConnected)) {
         // A single MutationObserver cannot unobserve an individual detached shadow tree.
         this.observer.disconnect()
-        this.observe()
-        for (const root of this.roots) {
-          if (!root.isConnected) this.roots.delete(root)
-          else this.observe(root)
+        this.observing = false
+        if (this.running || this.tasks.size) {
+          this.observe()
+          for (const root of this.roots) {
+            if (!root.isConnected) this.roots.delete(root)
+            else this.observe(root)
+          }
+        } else {
+          this.roots.clear()
         }
       }
       if (this.running) this.syncProfile()
@@ -495,13 +552,41 @@ export class Reader {
         if (this.running && parent.isConnected)
           this.track(parent, segments(parent, this.s, this.include, this.rule))
       }
-      if (this.running) for (const el of added) if (el.isConnected) this.collect(el)
+      if (this.running) {
+        const connectedAdded = new Set<HTMLElement>()
+        for (const el of added) if (el.isConnected) connectedAdded.add(el)
+        for (const el of connectedAdded) {
+          if (!hasAncestorIn(el, connectedAdded)) this.collect(el)
+        }
+        if (attrs.size) {
+          const skip = excluded(this.rule)
+          const eligibleAttrs = new Set<HTMLElement>()
+          for (const el of attrs) {
+            if (
+              el.isConnected &&
+              !el.isContentEditable &&
+              !composedClosest(el, skip) &&
+              (!connectedAdded.size || !hasAncestorIn(el, connectedAdded, true))
+            )
+              eligibleAttrs.add(el)
+          }
+          for (const el of eligibleAttrs) {
+            if (!hasAncestorIn(el, eligibleAttrs)) this.collect(el)
+          }
+        }
+      }
+      if (!this.running && !this.tasks.size) {
+        this.observer.disconnect()
+        this.observing = false
+        this.roots.clear()
+      }
     })
   }
   stop() {
     this.running = false
     this.roots.clear()
     this.observer.disconnect()
+    this.observing = false
     this.viewport.disconnect()
     this.profile?.restore()
     this.bio = undefined
@@ -509,6 +594,7 @@ export class Reader {
     this.timer = 0
     this.changes.clear()
     this.added.clear()
+    this.attrs.clear()
     this.pending = []
     this.include = ''
     if (this.tasks.size && !twitter && !independentPosts) cancel(this.group)

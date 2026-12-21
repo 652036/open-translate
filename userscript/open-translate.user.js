@@ -11923,7 +11923,7 @@
   }, xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
 
   // src/content/segments.ts
-  var own = "[data-open-translate]", forbidden = [
+  var own = "[data-open-translate]", modalHidden = "[hidden],[inert],[aria-hidden=true]", persistentForbidden = [
     own,
     "head",
     "script",
@@ -11955,9 +11955,6 @@
     "[contenteditable]:not([contenteditable=false])",
     ".katex",
     ".MathJax",
-    "[hidden]",
-    "[inert]",
-    "[aria-hidden=true]",
     ".sr-only",
     ".visually-hidden",
     ".ytp-caption-window-container",
@@ -11967,7 +11964,7 @@
     "[data-ot-captions]",
     ...players,
     twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname]
-  ].filter(Boolean).join(","), postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
+  ].filter(Boolean).join(","), forbidden = persistentForbidden + "," + modalHidden, postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
   function validSelector(input) {
     try {
       return document.createDocumentFragment().querySelector(input), !0;
@@ -11995,15 +11992,24 @@
     }
     return null;
   }
-  function excluded(rule, keepLinks = !1, bio = !1) {
-    let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector;
-    return [
-      forbidden,
+  var excludedCache = /* @__PURE__ */ new Map();
+  function buildExcluded(base, rule, keepLinks = !1, bio = !1) {
+    let key = `${base === forbidden ? 1 : 0}|${keepLinks ? 1 : 0}|${bio ? 1 : 0}|${rule?.exclude ?? ""}\0${rule?.captionSelector ?? ""}`, cached = excludedCache.get(key);
+    if (cached !== void 0) return cached;
+    let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector, value = [
+      base,
       literal,
       twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions,
       rule?.exclude,
       captions && validSelector(captions) && captions
     ].filter(Boolean).join(",");
+    return excludedCache.size >= 64 && excludedCache.clear(), excludedCache.set(key, value), value;
+  }
+  function excluded(rule, keepLinks = !1, bio = !1) {
+    return buildExcluded(forbidden, rule, keepLinks, bio);
+  }
+  function attrExcluded(rule, bio = !1) {
+    return buildExcluded(persistentForbidden, rule, !1, bio);
   }
   function originalText(item) {
     return item.text.replace(/(⟦\d+⟧)\n/g, "$1").replace(marker, (_3, id) => {
@@ -12120,17 +12126,30 @@
     }
     return !1;
   }
-  function segments(parent, s3, include, rule, { manual = !1, bio = !1 } = {}) {
+  function hasDirectInlineContent(el, blocks, skip2) {
+    for (let child = el.firstChild; child; child = child.nextSibling)
+      if (child.nodeType === Node.TEXT_NODE) {
+        if (child.textContent && /\S/.test(child.textContent)) return !0;
+      } else if (child instanceof Element && child.tagName !== "BR" && !child.matches(own) && !child.matches("img,picture,canvas,svg,math,iframe") && !child.matches(blocks) && (child.matches("code,kbd,samp,var") || !child.matches(skip2)))
+        return !0;
+    return !1;
+  }
+  function segments(parent, s3, include, rule, { manual = !1, bio = !1, ctx } = {}) {
     if (twitter && !bio && !readableTweet(parent)) return [];
-    if (composedClosest(parent, excluded(rule, !1, bio)) || !parent.isConnected || parent.isContentEditable)
-      return [];
-    let skip2 = excluded(rule, twitter);
-    if (!manual && include && !composedClosest(parent, include)) return [];
-    let blocks = blockSelector(include), post = twitter ? parent : s3.enhance ? postParagraph(parent) : void 0;
-    if (post && post !== parent) return [];
-    if (!twitter && !manual && !rule?.include && s3.scope === "article" && composedClosest(parent, chromeParts))
-      return [];
-    let hint = composedClosest(parent, "[lang]")?.getAttribute("lang") || "", result = [], run = [], flush = () => {
+    let skip2, blocks, post, hint;
+    if (ctx) {
+      if (parent.isContentEditable) return [];
+      ({ skip: skip2, blocks, hint, post } = ctx);
+    } else {
+      if (composedClosest(parent, excluded(rule, !1, bio)) || !parent.isConnected || parent.isContentEditable)
+        return [];
+      if (skip2 = excluded(rule, twitter), !manual && include && !composedClosest(parent, include)) return [];
+      if (blocks = blockSelector(include), post = twitter ? parent : s3.enhance ? postParagraph(parent) : void 0, post && post !== parent) return [];
+      if (!twitter && !manual && !rule?.include && s3.scope === "article" && composedClosest(parent, chromeParts))
+        return [];
+      hint = composedClosest(parent, "[lang]")?.getAttribute("lang") || "";
+    }
+    let result = [], run = [], flush = () => {
       let nodes = run;
       if (run = [], !nodes.length) return;
       let { text, marks } = serialize(nodes, skip2, s3.enhance, !!post);
@@ -12147,7 +12166,7 @@
           (!child.matches(skip2) || child.matches("code,kbd,samp,var")) && run.push(child);
           continue;
         }
-        if (child.matches("img,picture,canvas,svg,math,iframe") || child.matches(blocks) || child.querySelector(blocks) || !child.matches("code,kbd,samp,var") && child.matches(skip2)) {
+        if (child.matches("img,picture,canvas,svg,math,iframe") || child.matches(blocks) || child.firstElementChild !== null && child.querySelector(blocks) || !child.matches("code,kbd,samp,var") && child.matches(skip2)) {
           flush();
           continue;
         }
@@ -12156,26 +12175,32 @@
     }
     return flush(), result;
   }
-  function discover(root, s3, include, rule, observeShadow) {
+  function discover(root, s3, include, rule, observeShadow, tracked) {
     let skip2 = excluded(rule);
     if (!root.isConnected || composedClosest(root, skip2)) return [];
     if (twitter) {
       let bodies = Array.from(root.querySelectorAll(tweetBodies));
-      return root.matches(tweetBodies) && bodies.unshift(root), bodies.flatMap((body) => segments(body, s3, include, rule));
+      return root.matches(tweetBodies) && bodies.unshift(root), bodies.flatMap((body) => tracked?.has(body) ? [] : segments(body, s3, include, rule));
     }
-    let blocks = blockSelector(include), items = [], roots = [root];
-    function visit(e3) {
-      e3 instanceof HTMLElement && e3.shadowRoot && (observeShadow(e3.shadowRoot), roots.push(e3.shadowRoot)), e3 instanceof HTMLElement && e3.matches(blocks) && items.push(...segments(e3, s3, include, rule));
-    }
-    for (let tree of roots) {
-      let walker = document.createTreeWalker(tree, NodeFilter.SHOW_ELEMENT, {
-        acceptNode(node) {
-          return node.matches(skip2) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
-        }
-      });
-      tree instanceof HTMLElement && visit(tree);
-      for (let e3 = walker.nextNode(); e3; e3 = walker.nextNode()) visit(e3);
-    }
+    let rejectChrome = !rule?.include && s3.scope === "article", reject = rejectChrome ? skip2 + "," + chromeParts : skip2;
+    if (rejectChrome && composedClosest(root, chromeParts)) return [];
+    let blocks = blockSelector(include), items = [], roots = [], walk = (e3, inInclude, lang, inPost, checkReject = !0) => {
+      if (checkReject && e3.matches(reject)) return;
+      let nextInclude = inInclude || (include ? e3.matches(include) : !0), nextLang = e3.hasAttribute("lang") ? e3.getAttribute("lang") || "" : lang;
+      e3 instanceof HTMLElement && e3.shadowRoot && (observeShadow(e3.shadowRoot), roots.push({ root: e3.shadowRoot, inInclude: nextInclude, lang: nextLang }));
+      let isPost = s3.enhance && !inPost && e3.matches(postText2) && !e3.querySelector(blocksInsidePost);
+      e3 instanceof HTMLElement && nextInclude && !inPost && !e3.isContentEditable && !tracked?.has(e3) && e3.matches(blocks) && (e3.tagName !== "DIV" || isPost || hasDirectInlineContent(e3, blocks, skip2)) && items.push(
+        ...segments(e3, s3, include, rule, {
+          ctx: { skip: skip2, blocks, hint: nextLang, post: isPost ? e3 : void 0 }
+        })
+      );
+      for (let child = e3.firstElementChild; child; child = child.nextElementSibling)
+        walk(child, nextInclude, nextLang, inPost || isPost);
+    }, rootInclude = !include || !!composedClosest(root, include), rootLang = composedClosest(root, "[lang]")?.getAttribute("lang") || "", rootPost = s3.enhance ? postParagraph(root) : void 0;
+    walk(root, rootInclude, rootLang, !!rootPost && rootPost !== root, !1);
+    for (let tree of roots)
+      for (let child = tree.root.firstElementChild; child; child = child.nextElementSibling)
+        walk(child, tree.inInclude, tree.lang, !1);
     return items;
   }
   function skipTarget(text, s3, hint) {
@@ -12341,6 +12366,12 @@
   }
 
   // src/content/reader.ts
+  var attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
+  function hasAncestorIn(el, set, includeSelf = !1) {
+    for (let cur = includeSelf ? el : el.parentElement ?? shadowHost(el); cur; cur = cur.parentElement ?? shadowHost(cur))
+      if (set.has(cur)) return !0;
+    return !1;
+  }
   var Reader = class {
     constructor(s3, rule, feedback) {
       this.s = s3;
@@ -12364,6 +12395,8 @@
     roots = /* @__PURE__ */ new Set();
     changes = /* @__PURE__ */ new Set();
     added = /* @__PURE__ */ new Set();
+    attrs = /* @__PURE__ */ new Set();
+    observing = !1;
     timer = 0;
     observer = new MutationObserver((records) => this.onMutation(records));
     viewport = new IntersectionObserver(
@@ -12400,6 +12433,10 @@
       this.bio && bio !== this.bio && this.untrack(this.bio), this.bio = bio, this.profile.sync(this.s, this.rule, bio), bio && !this.tasks.has(bio) && this.track(bio, segments(bio, this.s, this.rule?.include ?? "", this.rule, { bio: !0 }));
     }
     observe(root = document.documentElement) {
+      if (root === document.documentElement) {
+        if (this.observing) return;
+        this.observing = !0;
+      }
       this.observer.observe(root, {
         childList: !0,
         subtree: !0,
@@ -12429,7 +12466,7 @@
     };
     collect(root) {
       let byParent = /* @__PURE__ */ new Map();
-      for (let item of discover(root, this.s, this.include, this.rule, this.observeShadow)) {
+      for (let item of discover(root, this.s, this.include, this.rule, this.observeShadow, this.tasks)) {
         if (this.tasks.has(item.parent)) continue;
         let list = byParent.get(item.parent) ?? [];
         list.push(item), byParent.set(item.parent, list);
@@ -12515,9 +12552,15 @@
           task.state = "done", this.feedback();
           return;
         }
-        task.result = translated, this.mutate(() => {
-          task.removed || (task.rendered = renderSegment(item, translated, this.s));
-        }), task.state = "done", this.feedback();
+        let stale = !1;
+        if (this.mutate(() => {
+          if (task.removed || this.changes.has(item.parent) || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent)) {
+            stale = !0;
+            return;
+          }
+          task.result = translated, task.rendered = renderSegment(item, translated, this.s);
+        }), stale) return;
+        task.state = "done", this.feedback();
       } catch (e3) {
         if (task.removed) return;
         task.state = "failed";
@@ -12570,15 +12613,17 @@
       }
     }
     paragraph(el) {
+      if (this.paused) {
+        this.feedback(this.lastError);
+        return;
+      }
       let bio = twitter && profileBio(), parent = bio && bio.contains(el) ? bio : blockAt(el, "", this.s.enhance);
       if (!parent || composedClosest(parent, own) || this.tasks.has(parent) || this.rule?.exclude && !validSelector(this.rule.exclude) || twitter && this.rule?.include && !validSelector(this.rule.include)) return;
-      this.observe();
+      let items = segments(parent, this.s, "", this.rule, { manual: !0, bio: parent === bio });
+      if (!items.length) return;
+      parent === bio && (this.bio = bio), this.track(parent, items, !0), this.observe();
       let tree = parent.getRootNode();
-      tree instanceof ShadowRoot && this.observeShadow(tree), parent === bio && (this.bio = bio), this.track(
-        parent,
-        segments(parent, this.s, "", this.rule, { manual: !0, bio: parent === bio }),
-        !0
-      );
+      tree instanceof ShadowRoot && this.observeShadow(tree);
     }
     untrack(parent) {
       this.viewport.unobserve(parent);
@@ -12600,7 +12645,11 @@
         let el = record2.target instanceof ShadowRoot ? record2.target.host : record2.target instanceof Element ? record2.target : record2.target.parentElement;
         if (!el || composedClosest(el, own)) continue;
         let parent = this.bio?.contains(el) ? this.bio : blockAt(el, this.include, this.s.enhance);
-        if (parent && (this.running || this.tasks.has(parent)) && this.changes.add(parent), !(twitter && (record2.removedNodes.length && (removed = !0), el instanceof HTMLElement && this.tasks.has(el) && this.changes.add(el), parent || record2.attributeName === "href" || record2.attributeName === "alt")) && !(record2.type === "childList" && Array.from(record2.addedNodes).every((node) => node instanceof Element && node.matches(own)) && !record2.removedNodes.length)) {
+        if (record2.type === "attributes" && record2.attributeName !== null && attrDiffNames.has(record2.attributeName) && el instanceof HTMLElement && (!parent || parent === el)) {
+          this.attrs.add(el);
+          continue;
+        }
+        if (parent && (this.running || this.tasks.has(parent)) && this.changes.add(parent), record2.removedNodes.length && (removed = !0), !(twitter && (el instanceof HTMLElement && this.tasks.has(el) && this.changes.add(el), parent || record2.attributeName === "href" || record2.attributeName === "alt")) && !(record2.type === "childList" && Array.from(record2.addedNodes).every((node) => node instanceof Element && node.matches(own)) && !record2.removedNodes.length)) {
           record2.type === "attributes" && el instanceof HTMLElement && this.added.add(el);
           for (let child of record2.addedNodes)
             child instanceof HTMLElement && !child.matches(own) && (!twitter || child.matches(tweetBodies) || child.querySelector(tweetBodies)) && this.added.add(child);
@@ -12615,32 +12664,48 @@
         for (let parent of this.changes) this.untrack(parent);
         this.observer.takeRecords();
       }
-      !this.timer && (this.changes.size || this.added.size || this.running && this.profile?.relevant) && (this.timer = window.setTimeout(() => this.flush(), 120));
+      !this.timer && (this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && (this.timer = window.setTimeout(() => this.flush(), 120));
     }
     flush() {
       this.timer = 0;
-      let changes = this.changes, added = this.added;
-      this.changes = /* @__PURE__ */ new Set(), this.added = /* @__PURE__ */ new Set(), this.mutate(() => {
-        let insideAdded = (parent) => {
-          for (let ancestor = parent; ancestor; ancestor = ancestor.parentElement ?? shadowHost(ancestor))
-            if (added.has(ancestor)) return !0;
-          return !1;
-        };
+      let changes = this.changes, added = this.added, attrs = this.attrs;
+      this.changes = /* @__PURE__ */ new Set(), this.added = /* @__PURE__ */ new Set(), this.attrs = /* @__PURE__ */ new Set(), this.mutate(() => {
         for (let parent of this.tasks.keys())
-          (!parent.isConnected || added.size && insideAdded(parent)) && this.untrack(parent);
-        if ([...this.roots].some((root) => !root.isConnected)) {
-          this.observer.disconnect(), this.observe();
-          for (let root of this.roots)
-            root.isConnected ? this.observe(root) : this.roots.delete(root);
-        }
+          (!parent.isConnected || added.size && hasAncestorIn(parent, added, !0)) && this.untrack(parent);
+        if (attrs.size)
+          for (let [parent, tasks] of this.tasks) {
+            if (!hasAncestorIn(parent, attrs, !0)) continue;
+            let bio = parent === this.bio, lang = composedClosest(parent, "[lang]")?.getAttribute("lang") || "";
+            (parent.isContentEditable || composedClosest(parent, attrExcluded(this.rule, bio)) || lang !== tasks[0].item.hint) && this.untrack(parent);
+          }
+        if ([...this.roots].some((root) => !root.isConnected))
+          if (this.observer.disconnect(), this.observing = !1, this.running || this.tasks.size) {
+            this.observe();
+            for (let root of this.roots)
+              root.isConnected ? this.observe(root) : this.roots.delete(root);
+          } else
+            this.roots.clear();
         this.running && this.syncProfile();
         for (let parent of changes)
           parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule)));
-        if (this.running) for (let el of added) el.isConnected && this.collect(el);
+        if (this.running) {
+          let connectedAdded = /* @__PURE__ */ new Set();
+          for (let el of added) el.isConnected && connectedAdded.add(el);
+          for (let el of connectedAdded)
+            hasAncestorIn(el, connectedAdded) || this.collect(el);
+          if (attrs.size) {
+            let skip2 = excluded(this.rule), eligibleAttrs = /* @__PURE__ */ new Set();
+            for (let el of attrs)
+              el.isConnected && !el.isContentEditable && !composedClosest(el, skip2) && (!connectedAdded.size || !hasAncestorIn(el, connectedAdded, !0)) && eligibleAttrs.add(el);
+            for (let el of eligibleAttrs)
+              hasAncestorIn(el, eligibleAttrs) || this.collect(el);
+          }
+        }
+        !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
       });
     }
     stop() {
-      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts && cancel(this.group), this.group = newGroup();
+      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       this.lastError = void 0, this.paused = !1, releaseTranslators();
     }

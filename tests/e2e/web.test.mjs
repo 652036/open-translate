@@ -687,3 +687,82 @@ test('Microsoft web translation shares its cap between article and video and res
   assert.equal((await command('status')).captions, false)
   assert.deepEqual(calls, [])
 })
+
+test('modal aria-hidden and inert toggles keep translations intact while translate=no, contenteditable and in-flight mutations reconcile cleanly', async (t) => {
+  const { site, save, stub, calls } = await setup(t)
+  await save({ scope: 'full' })
+  stub(async (text) => {
+    if (text === 'Before in-flight edit') await delay(220)
+    return '译:' + text
+  })
+  const { page, command } = await site(
+    '<!doctype html><html lang="en"><body><div id="root"><main><p id="a">First visible paragraph</p><p id="b">Second visible paragraph</p></main></div><div id="modal" hidden><p id="m">Modal dialog message</p></div></body></html>',
+  )
+  await command('full')
+  await page.locator('#a ' + tr).waitFor()
+  await page.locator('#b ' + tr).waitFor()
+  assert.equal(calls.length, 2)
+
+  // Open modal: toggle aria-hidden and inert on #root and reveal #modal.
+  await page.evaluate(() => {
+    const root = document.querySelector('#root')
+    root.setAttribute('aria-hidden', 'true')
+    root.setAttribute('inert', '')
+    document.querySelector('#modal').removeAttribute('hidden')
+  })
+  await page.locator('#m ' + tr).waitFor()
+  await delay(220)
+  assert.equal(await page.locator('#a ' + tr).count(), 1)
+  assert.equal(await page.locator('#b ' + tr).count(), 1)
+  assert.equal(calls.length, 3, 'opening modal must only translate newly visible modal content')
+
+  // Close modal: remove aria-hidden and inert from #root.
+  await page.evaluate(() => {
+    const root = document.querySelector('#root')
+    root.removeAttribute('aria-hidden')
+    root.removeAttribute('inert')
+    document.querySelector('#modal').setAttribute('hidden', '')
+  })
+  await delay(250)
+  assert.equal(await page.locator('#a ' + tr).count(), 1)
+  assert.equal(await page.locator('#b ' + tr).count(), 1)
+  assert.equal(calls.length, 3, 'closing modal must trigger zero re-translation requests')
+
+  // Setting translate="no" on #root restores descendant translations.
+  await page.evaluate(() => document.querySelector('#root').setAttribute('translate', 'no'))
+  await page.locator('#a ' + tr).waitFor({ state: 'detached' })
+  assert.equal(await page.locator('#b ' + tr).count(), 0)
+
+  // Removing translate="no" re-translates, then contenteditable="true" restores again.
+  await page.evaluate(() => document.querySelector('#root').removeAttribute('translate'))
+  await page.locator('#a ' + tr).waitFor()
+  await page.evaluate(() => document.querySelector('#root').setAttribute('contenteditable', 'true'))
+  await page.locator('#a ' + tr).waitFor({ state: 'detached' })
+  assert.equal(await page.locator('#b ' + tr).count(), 0)
+  await page.evaluate(() => document.querySelector('#root').removeAttribute('contenteditable'))
+  await page.locator('#a ' + tr).waitFor()
+
+  // Mutating a paragraph while its translation is in flight must not paint stale output.
+  await page.evaluate(() => {
+    const p = document.createElement('p')
+    p.id = 'live'
+    p.textContent = 'Before in-flight edit'
+    document.querySelector('main').append(p)
+  })
+  await eventually(() => calls.some((c) => c.text === 'Before in-flight edit'))
+  await page.evaluate(() => {
+    document.querySelector('#live').firstChild.data = 'After in-flight edit'
+  })
+  await page
+    .locator('#live ' + tr + ' .text')
+    .filter({ hasText: '译:After in-flight edit' })
+    .waitFor()
+  assert.equal(
+    await page
+      .locator('#live ' + tr + ' .text')
+      .filter({ hasText: 'Before in-flight edit' })
+      .count(),
+    0,
+  )
+  await command('stop')
+})
