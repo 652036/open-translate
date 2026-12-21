@@ -44,7 +44,7 @@ const header = [
   '// @description  Click to translate the page and available video captions, click again to restore. Text goes to the selected service (Google by default).',
   '// @description:zh-CN  点击侧边悬浮球翻译网页与可读取的视频字幕，再点还原。文字发往所选服务，默认 Google，可选微软翻译。',
   '// @author       Open Translate contributors',
-  '// @license      MIT AND MPL-2.0 AND Apache-2.0',
+  '// @license      MIT AND ISC AND MPL-2.0 AND Apache-2.0 AND CC0-1.0',
   '// @homepageURL  ' + repo,
   '// @supportURL   ' + repo + '/issues',
   '// @icon         data:image/png;base64,' + icon,

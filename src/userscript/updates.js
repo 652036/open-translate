@@ -27,9 +27,10 @@ export function createScriptUpdater({ key, name, namespace, version, metaURL, do
     const text = response?.responseText
     if (response?.status !== 200 || typeof text !== 'string' || text.length > 16384) return
     if (response.finalUrl) {
-      // GitHub can redirect a private raw file to a short-lived signed URL.
-      // Never retain that URL, expose it to the page or use it for installation.
+      // Only GitHub and its raw redirect can serve the pinned metadata file.
+      // Never reuse a response URL for installation or retain its query string.
       const url = new URL(response.finalUrl)
+      if (url.username || url.password) return
       const target = url.origin + url.pathname
       const raw = metaURL
         .replace('https://github.com/', 'https://raw.githubusercontent.com/')
@@ -86,9 +87,8 @@ export function createScriptUpdater({ key, name, namespace, version, metaURL, do
           method: 'GET',
           url: metaURL,
           responseType: 'text',
-          // Use the manager's existing GitHub session, never a translation
-          // credential, report token, page URL or user-configurable mirror.
-          anonymous: false,
+          // Public metadata never needs a GitHub session.
+          anonymous: true,
           fetch: true,
           redirect: 'follow',
           timeout,
@@ -173,8 +173,8 @@ export function createScriptUpdater({ key, name, namespace, version, metaURL, do
     if (navigator.onLine === false) return
     retryAfter = 0
     const at = Date.now()
-    // Persist the attempt before I/O so closing the tab or a failed private
-    // request won't cause one request per navigation.
+    // Persist the attempt before I/O so a closed tab or failed check
+    // won't cause one request per navigation.
     save({ at, latest: current.latest, pending: true })
     const latest = await fetchVersion()
     if (read().at !== at) return

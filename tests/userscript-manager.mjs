@@ -94,12 +94,11 @@ try {
   for (let i = 0; i < 240 && !findConfirm(); i++) await delay(100)
   const confirm = findConfirm()
   assert.ok(confirm, 'Tampermonkey did not open the install confirmation.')
-  const closed = confirm.waitForEvent('close')
-  await confirm
-    .getByRole('button', { name: /^(安装|Install)$/ })
-    .first()
-    .click()
-  await closed
+  // The manager renders the whole script before enabling installation.
+  // Wait for that page separately so the close timer only covers the click.
+  const install = confirm.getByRole('button', { name: /^(安装|Install)$/ }).first()
+  await install.waitFor({ state: 'visible', timeout: 60000 })
+  await Promise.all([confirm.waitForEvent('close'), install.click()])
   if (offline) {
     await checkTimeline()
     await checkProfile()

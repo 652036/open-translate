@@ -1,0 +1,46 @@
+name: 功能故障
+description: 报告安装、更新、页面布局、字幕或文件处理问题
+title: '功能故障 | '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issue 会公开显示。请使用虚构示例并给截图打码，勿上传完整日志、请求头、密钥或私人文件。安全问题请先阅读[安全报告指南](https://github.com/652036/open-translate/blob/main/SECURITY.md)。
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 安装方式
+      options:
+        - 油猴脚本
+        - Chromium 浏览器扩展
+        - Firefox 浏览器扩展
+        - 源码构建或其他
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 开译版本、浏览器和系统
+      description: 油猴版请同时注明脚本管理器名称及版本。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从哪个入口开始？使用了什么服务和显示模式？如需网址，请仅提供公开页面的域名或去除参数后的链接。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际发生了什么
+      description: 可以附脱敏后的报错或局部截图。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
