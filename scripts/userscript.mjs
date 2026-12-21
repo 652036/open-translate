@@ -73,6 +73,19 @@ for (const file of [
   const license = await readFile(file, 'utf8')
   notices.push(file + '\n' + license.replaceAll('*/', '* /'))
 }
+const vosk = JSON.parse(await readFile('node_modules/vosk-browser/package.json', 'utf8'))
+notices.push(
+  [
+    `node_modules/vosk-browser/package.json (${vosk.name} ${vosk.version} · ${vosk.license})`,
+    `Copyright ${vosk.author ?? 'vosk-browser contributors'}`,
+    'Licensed under the Apache License, Version 2.0 (the "License");',
+    'you may not use this file except in compliance with the License.',
+    'You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0',
+    'Full Apache License 2.0 text is included below (third_party/vosk/LICENSE).',
+  ]
+    .join('\n')
+    .replaceAll('*/', '* /'),
+)
 notices.push(siteNotices)
 const result = await build({
   entryPoints: ['src/userscript/index.tsx'],

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { unzipSync } from 'fflate'
 
 // Export only tracked main history. Never package ignored files, other branches or Git credentials.
@@ -15,6 +15,26 @@ assert.equal(git('branch', '--show-current'), 'main', 'Check out main')
 assert.equal(git('status', '--porcelain'), '', 'Commit all intended source changes first')
 const sha = git('rev-parse', 'HEAD')
 const dir = 'artifacts/'
+const packaged = [
+  prefix + '-chromium.zip',
+  prefix + '-firefox.zip',
+  prefix + '.user.js',
+  prefix + '-userscript.zip',
+]
+let missing = false
+for (const file of packaged) {
+  try {
+    await access(dir + file)
+  } catch {
+    missing = true
+    break
+  }
+}
+if (missing) {
+  execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'package'], {
+    stdio: 'inherit',
+  })
+}
 await mkdir(dir, { recursive: true })
 const bundle = prefix + '.bundle',
   source = prefix + '-source.zip'

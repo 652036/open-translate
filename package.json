@@ -18,7 +18,7 @@
     "check:brands": "node scripts/brands.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --import tsx --test --test-isolation=none tests/unit/*.test.ts tests/unit/*.test.mjs",
+    "test": "node --import tsx --test tests/unit/*.test.ts tests/unit/*.test.mjs",
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
     "verify": "npm run check && npm test && npm run build && npm run test:e2e && npm run test:userscript",
     "package": "npm run build && node scripts/package.mjs",

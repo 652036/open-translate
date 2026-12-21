@@ -18942,6 +18942,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+node_modules/vosk-browser/package.json (vosk-browser 0.0.8 · Apache-2.0)
+Copyright Ciaran O'Reilly <ciaran@oreilly.cat>
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+Full Apache License 2.0 text is included below (third_party/vosk/LICENSE).
+
 Site profiles adapted by Open Translate from Immersive Translate 0.0.41 (MPL-2.0).
 
 https://github.com/immersive-translate/old-immersive-translate/blob/6df13da22664bea2f51efe5db64c63aca59c4e79/src/lib/specialRules.js

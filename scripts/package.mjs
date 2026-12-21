@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -7,6 +7,7 @@ import { siteFiles, siteNotices } from './site-notices.mjs'
 
 const { name, version } = JSON.parse(await readFile('package.json', 'utf8'))
 const out = 'artifacts'
+await rm(out, { recursive: true, force: true })
 await mkdir(out, { recursive: true })
 const checksums = []
 async function collect(dir, files, prefix = '') {
@@ -38,7 +39,9 @@ for (const browser of ['chromium', 'firefox']) {
   assert.deepEqual(Object.keys(contents), Object.keys(files))
   for (const path of Object.keys(files)) assert.deepEqual(contents[path], files[path], path)
   const manifest = JSON.parse(strFromU8(contents['manifest.json']))
-  assert.ok(strFromU8(contents['THIRD_PARTY_NOTICES.txt']).includes(siteNotices))
+  const notices = strFromU8(contents['THIRD_PARTY_NOTICES.txt'])
+  assert.ok(notices.includes(siteNotices))
+  assert.ok(notices.includes('vosk-browser'), 'Missing vosk-browser notice in THIRD_PARTY_NOTICES.txt')
   assert.ok(!Object.keys(contents).some((path) => path.endsWith('.zip')))
   assert.equal(manifest.version, version)
   assert.equal(manifest.manifest_version, 3)
@@ -70,9 +73,11 @@ for (const browser of ['chromium', 'firefox']) {
 }
 const scriptName = name + '-' + version + '.user.js'
 const script = await readFile('userscript/open-translate.user.js')
-assert.ok(script.toString().startsWith('// ==UserScript==\n'))
-assert.equal(script.toString().match(/@version\s+(\S+)/)?.[1], version)
-assert.ok(script.toString().includes(siteNotices))
+const scriptText = script.toString()
+assert.ok(scriptText.startsWith('// ==UserScript==\n'))
+assert.equal(scriptText.match(/@version\s+(\S+)/)?.[1], version)
+assert.ok(scriptText.includes(siteNotices))
+assert.ok(scriptText.includes('vosk-browser'), 'Missing vosk-browser notice in open-translate.user.js')
 await writeFile(join(out, scriptName), script)
 assert.deepEqual(await readFile(join(out, scriptName)), script)
 checksums.push(createHash('sha256').update(script).digest('hex') + '  ' + scriptName)

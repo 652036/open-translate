@@ -68,12 +68,24 @@ async function vendors(out) {
     'bmp-js',
     'is-url',
     'zlibjs',
+    'vosk-browser',
   ]) {
     const dir = 'node_modules/' + name
     const info = JSON.parse(await readFile(dir + '/package.json', 'utf8'))
     notices.push(`${name} ${info.version} · ${info.license}`)
     const license = (await readdir(dir)).find((f) => /^licen[sc]e(\.(md|txt))?$/i.test(f))
     if (license) notices.push(await readFile(dir + '/' + license, 'utf8'))
+    else if (name === 'vosk-browser') {
+      notices.push(
+        [
+          `Copyright ${info.author ?? 'vosk-browser contributors'}`,
+          'Licensed under the Apache License, Version 2.0 (the "License");',
+          'you may not use this file except in compliance with the License.',
+          'You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0',
+          'Full Apache License 2.0 text is included below (third_party/vosk/LICENSE).',
+        ].join('\n'),
+      )
+    }
   }
   notices.push(siteNotices)
   await writeFile(out + '/THIRD_PARTY_NOTICES.txt', notices.join('\n\n'))
