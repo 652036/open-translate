@@ -345,4 +345,21 @@ test('Microsoft round-trips structural boundaries and leaves literal marker-like
   })
   const answer = await queue.translate({ ...s, text: phrase }, 'en', s, new AbortController().signal)
   assert.equal(answer, '试试 ⟦7⟧这些工具⟦12⟧.')
+  const braced = 'Use {x} with ⟦0⟧tools⟦1⟧.'
+  assert.throws(() => decode('使用 {x} 和 {OTM0Q}工具{{OTM1Q}}。', braced), /markers/)
+  const calls: string[] = []
+  const bracedQueue = new TranslatorQueue(async (job) => {
+    const sent = encode(job.text)
+    calls.push(sent)
+    if (sent.includes('OTM')) return decode('使用 {x} 和 {OTM0Q}工具{{OTM1Q}}。', job.text)
+    return job.text === 'Use {x} with' ? '使用 {x} 和' : job.text === 'tools' ? '工具' : job.text
+  })
+  const recovered = await bracedQueue.translate(
+    { ...s, text: braced },
+    'en',
+    s,
+    new AbortController().signal,
+  )
+  assert.equal(recovered, '使用 {x} 和 ⟦0⟧工具⟦1⟧.')
+  assert.equal(calls.length, 3)
 })

@@ -8920,14 +8920,21 @@
   function markerList(text) {
     return [...text.matchAll(marker)].map((m3) => m3[1]).join(",");
   }
+  var isMarkerError = (error) => error instanceof Error && error.message === "markers";
   async function translatePiece(input, translate2, protection, allowSplit = !0) {
     if (!hasWords(input)) return input;
     let core = input.trim(), { aliases, fixed } = protection, sent = /* @__PURE__ */ new Map(), payload = core.replace(marker, (key) => {
       let word2 = aliases.get(key);
       return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
-    }), output = (await translate2(payload)).trim();
-    if (!output) throw new Error("empty");
-    sent.size && (output = output.replace(
+    }), output = "", markerError = !1;
+    try {
+      output = (await translate2(payload)).trim();
+    } catch (error) {
+      if (!isMarkerError(error)) throw error;
+      markerError = !0;
+    }
+    if (!markerError && !output) throw new Error("empty");
+    !markerError && sent.size && (output = output.replace(
       /(?:[@#＠＃][ \t]*)?OTX\s*(\d{1,8})\s*Q/gi,
       (m3, n2) => sent.get("OTX" + n2 + "Q") ?? m3
     ));
@@ -8947,11 +8954,11 @@
       };
       return positions(a4) === positions(b);
     };
-    if (fixed && expected && !matches(output)) {
+    if (!markerError && fixed && expected && !matches(output)) {
       let repaired = output.replace(/【\s*(\d{1,8})\s*】|［［\s*(\d{1,8})\s*］］/gu, "⟦$1$2⟧");
       matches(repaired) && !/[【［]\s*\d/.test(core) && (output = repaired);
     }
-    if (!matches(output) || sent.size && /OTX\s*\d+\s*Q/i.test(output)) {
+    if (markerError || !matches(output) || sent.size && /OTX\s*\d+\s*Q/i.test(output)) {
       if (!allowSplit || !core.includes("⟦")) throw new Error("markers");
       let runs2 = input.split(/(⟦\s*\d+\s*⟧)/gu);
       if (runs2.length > 121) throw new Error("markers");
@@ -8976,11 +8983,14 @@
     }
     if (webFrame && masked === text && !/[⟦⟧]/.test(text) && hasWords(text)) {
       let input = [webFrame.before, "⟦0⟧" + text + "⟦1⟧", webFrame.after].filter(Boolean).join(" ");
-      if (utf8.encode(input).length <= limit) {
-        let output2 = await translate2(input), selected = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output2)?.[1].trim();
-        if (selected && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
-          return restore(selected);
-      }
+      if (utf8.encode(input).length <= limit)
+        try {
+          let output2 = await translate2(input), selected = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output2)?.[1].trim();
+          if (selected && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
+            return restore(selected);
+        } catch (error) {
+          if (!isMarkerError(error)) throw error;
+        }
     }
     let translated = [];
     for (let chunk of chunks(parts.body, limit))

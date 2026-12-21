@@ -73,6 +73,127 @@ test('a lost formatting marker triggers a safe run-by-run retry', async () => {
   assert.equal(values.length, 3)
 })
 
+test('thrown marker errors recover via alias retry, split runs, and bare selection, while other errors rethrow', async () => {
+  const splitCalls: string[] = []
+  const split = await translateText(
+    ' Read ⟦0⟧the guide⟦1⟧! ',
+    async (x) => {
+      splitCalls.push(x)
+      if (x.includes('⟦')) throw new Error('markers')
+      return x === 'Read' ? '阅读' : '指南'
+    },
+    [],
+    'zh-CN',
+    320,
+  )
+  assert.equal(split, ' 阅读 ⟦0⟧指南⟦1⟧! ')
+  assert.equal(splitCalls.length, 3)
+
+  const aliasCalls: string[] = []
+  const aliased = await translateText(
+    'Read ⟦0⟧Open Translate⟦1⟧ guide',
+    async (x) => {
+      aliasCalls.push(x)
+      if (/OTX\d+Q|⟦/.test(x)) throw new Error('markers')
+      return x === 'Read' ? '阅读' : '指南'
+    },
+    [{ from: 'Open Translate', to: '开译' }],
+    'zh-CN',
+    320,
+    { source: 'en', webMT: true },
+  )
+  assert.equal(aliased, '阅读⟦0⟧开译⟦1⟧指南')
+  assert.deepEqual(aliasCalls, ['Read OTX0Q guide', 'Read ⟦3⟧ guide', 'Read', 'guide'])
+
+  const frameCalls: string[] = []
+  const framed = await translateText(
+    'bat',
+    async (x) => {
+      frameCalls.push(x)
+      if (x.includes('⟦')) throw new Error('markers')
+      return '球拍'
+    },
+    [],
+    'zh-CN',
+    320,
+    { source: 'en', webMT: true },
+    { before: 'They put the', after: 'on a table' },
+  )
+  assert.equal(framed, '球拍')
+  assert.deepEqual(frameCalls, ['They put the ⟦0⟧bat⟦1⟧ on a table', 'bat'])
+
+  let pieceErrors = 0
+  await assert.rejects(
+    () =>
+      translateText(
+        'Read ⟦0⟧the guide⟦1⟧!',
+        async () => {
+          pieceErrors++
+          throw new Error('network')
+        },
+        [],
+        'zh-CN',
+        320,
+      ),
+    { message: 'network' },
+  )
+  assert.equal(pieceErrors, 1)
+
+  let frameErrors = 0
+  await assert.rejects(
+    () =>
+      translateText(
+        'bat',
+        async () => {
+          frameErrors++
+          throw new Error('cancelled')
+        },
+        [],
+        'zh-CN',
+        320,
+        { source: 'en', webMT: true },
+        { before: 'They put the', after: 'on a table' },
+      ),
+    { message: 'cancelled' },
+  )
+  assert.equal(frameErrors, 1)
+
+  let plainCalls = 0
+  await assert.rejects(
+    () =>
+      translateText(
+        'Read the guide',
+        async () => {
+          plainCalls++
+          throw new Error('markers')
+        },
+        [],
+        'zh-CN',
+        320,
+      ),
+    { message: 'markers' },
+  )
+  assert.equal(plainCalls, 1)
+
+  const manyRuns = Array.from({ length: 61 }, (_, i) => `a⟦${i}⟧`).join('') + 'b'
+  let manyCalls = 0
+  await assert.rejects(
+    () =>
+      translateText(
+        manyRuns,
+        async () => {
+          manyCalls++
+          throw new Error('markers')
+        },
+        [],
+        'zh-CN',
+        4096,
+      ),
+    { message: 'markers' },
+  )
+  assert.equal(manyCalls, 1)
+})
+
 test('glossary-only text and protected tokens stay local', async () => {
   const value = await translateText(
     '⟦0⟧Open Translate!',

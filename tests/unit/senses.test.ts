@@ -214,6 +214,35 @@ for (const provider of ['google', 'bing'] as const)
         assert.equal(await get('Example ' + i), '单词结果')
         assert.equal(calls.at(-1), 'bat')
       }
+      if (provider === 'bing') {
+        const { buildRequest, extract } = await import('../../src/background/provider')
+        const wireCalls: string[] = []
+        const bingQueue = new TranslatorQueue(async (job) => {
+          const sent = JSON.parse(buildRequest(job).init.body as string)[0] as string
+          wireCalls.push(sent)
+          if (sent.includes('OTM')) {
+            return extract(
+              'bing',
+              [{ translations: [{ text: '他们把 {x} {OTM0Q}球拍{{OTM1Q}} 放在桌上。' }] }],
+              job.text,
+            )
+          }
+          return '单词结果'
+        })
+        const answer = await bingQueue.translate(
+          {
+            ...s,
+            text: 'bat',
+            profile: s.profiles.bing,
+            frame: { before: 'They put {x}', after: 'on a table' },
+          },
+          'en',
+          s,
+          new AbortController().signal,
+        )
+        assert.equal(answer, '单词结果')
+        assert.deepEqual(wireCalls, ['They put {x} {{OTM0Q}}bat{{OTM1Q}} on a table', 'bat'])
+      }
       s.profiles[provider] = {}
       assert.equal(await get('Revoked context'), '单词结果')
       assert.ok(!calls.some((text) => text.includes('Revoked')))
