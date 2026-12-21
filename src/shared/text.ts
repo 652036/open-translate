@@ -296,9 +296,16 @@ async function translatePiece(
     sent.set(word.replace(/^[@#]/, ''), key)
     return word
   })
-  let output = (await translate(payload)).trim()
-  if (!output) throw new Error('empty')
-  if (sent.size) {
+  let output = ''
+  let markerError = false
+  try {
+    output = (await translate(payload)).trim()
+  } catch (err) {
+    if (err instanceof Error && err.message === 'markers') markerError = true
+    else throw err
+  }
+  if (!markerError && !output) throw new Error('empty')
+  if (!markerError && sent.size) {
     output = output.replace(
       /(?:[@#＠＃][ \t]*)?OTX\s*(\d{1,8})\s*Q/gi,
       (m, n: string) => sent.get('OTX' + n + 'Q') ?? m,
@@ -328,12 +335,12 @@ async function translatePiece(
     }
     return positions(a) === positions(b)
   }
-  if (fixed && expected && !matches(output)) {
+  if (!markerError && fixed && expected && !matches(output)) {
     // Only accept normalized brackets when they restore the entire expected set.
     const repaired = output.replace(/【\s*(\d{1,8})\s*】|［［\s*(\d{1,8})\s*］］/gu, '⟦$1$2⟧')
     if (matches(repaired) && !/[【［]\s*\d/.test(core)) output = repaired
   }
-  if (!matches(output) || (sent.size && /OTX\s*\d+\s*Q/i.test(output))) {
+  if (markerError || !matches(output) || (sent.size && /OTX\s*\d+\s*Q/i.test(output))) {
     if (!allowSplit || !core.includes('⟦')) throw new Error('markers')
     const runs = input.split(/(⟦\s*\d+\s*⟧)/gu)
     if (runs.length > 121) throw new Error('markers')
@@ -382,11 +389,18 @@ export async function translateText(
   if (webFrame && masked === text && !/[⟦⟧]/.test(text) && hasWords(text)) {
     const input = [webFrame.before, '⟦0⟧' + text + '⟦1⟧', webFrame.after].filter(Boolean).join(' ')
     if (utf8.encode(input).length <= limit) {
-      const output = await translate(input)
-      const match = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output)
-      const selected = match?.[1].trim()
-      if (selected && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
-        return restore(selected)
+      let output: string | undefined
+      try {
+        output = await translate(input)
+      } catch (err) {
+        if (!(err instanceof Error && err.message === 'markers')) throw err
+      }
+      if (output !== undefined) {
+        const match = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output)
+        const selected = match?.[1].trim()
+        if (selected && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
+          return restore(selected)
+      }
     }
   }
   const translated: string[] = []

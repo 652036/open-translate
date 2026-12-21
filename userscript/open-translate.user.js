@@ -8925,9 +8925,15 @@
     let core = input.trim(), { aliases, fixed } = protection, sent = /* @__PURE__ */ new Map(), payload = core.replace(marker, (key) => {
       let word2 = aliases.get(key);
       return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
-    }), output = (await translate2(payload)).trim();
-    if (!output) throw new Error("empty");
-    sent.size && (output = output.replace(
+    }), output = "", markerError = !1;
+    try {
+      output = (await translate2(payload)).trim();
+    } catch (err2) {
+      if (err2 instanceof Error && err2.message === "markers") markerError = !0;
+      else throw err2;
+    }
+    if (!markerError && !output) throw new Error("empty");
+    !markerError && sent.size && (output = output.replace(
       /(?:[@#＠＃][ \t]*)?OTX\s*(\d{1,8})\s*Q/gi,
       (m3, n2) => sent.get("OTX" + n2 + "Q") ?? m3
     ));
@@ -8947,11 +8953,11 @@
       };
       return positions(a4) === positions(b);
     };
-    if (fixed && expected && !matches(output)) {
+    if (!markerError && fixed && expected && !matches(output)) {
       let repaired = output.replace(/【\s*(\d{1,8})\s*】|［［\s*(\d{1,8})\s*］］/gu, "⟦$1$2⟧");
       matches(repaired) && !/[【［]\s*\d/.test(core) && (output = repaired);
     }
-    if (!matches(output) || sent.size && /OTX\s*\d+\s*Q/i.test(output)) {
+    if (markerError || !matches(output) || sent.size && /OTX\s*\d+\s*Q/i.test(output)) {
       if (!allowSplit || !core.includes("⟦")) throw new Error("markers");
       let runs2 = input.split(/(⟦\s*\d+\s*⟧)/gu);
       if (runs2.length > 121) throw new Error("markers");
@@ -8977,9 +8983,17 @@
     if (webFrame && masked === text && !/[⟦⟧]/.test(text) && hasWords(text)) {
       let input = [webFrame.before, "⟦0⟧" + text + "⟦1⟧", webFrame.after].filter(Boolean).join(" ");
       if (utf8.encode(input).length <= limit) {
-        let output2 = await translate2(input), selected = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output2)?.[1].trim();
-        if (selected && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
-          return restore(selected);
+        let output2;
+        try {
+          output2 = await translate2(input);
+        } catch (err2) {
+          if (!(err2 instanceof Error && err2.message === "markers")) throw err2;
+        }
+        if (output2 !== void 0) {
+          let selected = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output2)?.[1].trim();
+          if (selected && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
+            return restore(selected);
+        }
       }
     }
     let translated = [];
@@ -14153,20 +14167,62 @@ registerProcessor(
     let detected = typeof code == "string" && code.length <= 24 ? normalizeLang(code) : void 0;
     return { text, detected };
   }
+  var MAX_RESPONSE_BYTES = 2e6;
+  async function readBoundedText(response, signal) {
+    let declared = Number(response.headers.get("Content-Length")?.trim());
+    if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES)
+      throw await response.body?.cancel().catch(() => {
+      }), new Error("response");
+    if (!response.body) {
+      let text2 = await response.text();
+      if (signal.aborted) throw new Error("aborted");
+      if (text2.length > MAX_RESPONSE_BYTES) throw new Error("response");
+      return text2;
+    }
+    let reader = response.body.getReader(), decoder = new TextDecoder(), onAbort = () => {
+      reader.cancel().catch(() => {
+      });
+    };
+    if (signal.aborted)
+      throw onAbort(), reader.releaseLock(), new Error("aborted");
+    signal.addEventListener("abort", onAbort, { once: !0 });
+    let total = 0, text = "";
+    try {
+      for (; ; ) {
+        let { done, value } = await reader.read();
+        if (done) break;
+        if (total += value.byteLength, total > MAX_RESPONSE_BYTES)
+          throw await reader.cancel().catch(() => {
+          }), new Error("response");
+        text += decoder.decode(value, { stream: !0 });
+      }
+      if (signal.aborted) throw new Error("aborted");
+      return text += decoder.decode(), text;
+    } finally {
+      signal.removeEventListener("abort", onAbort), reader.releaseLock();
+    }
+  }
   async function requestWithSource(job, signal) {
-    let { url, init } = buildRequest(job), timeout = AbortSignal.timeout(engine(job.provider).model ? 45e3 : 18e3), response;
+    let { url, init } = buildRequest(job), timeout = AbortSignal.timeout(engine(job.provider).model ? 45e3 : 18e3), requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout, response;
     try {
       response = await fetch(url, {
         ...init,
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+        signal: requestSignal
       });
     } catch {
       throw new Error(signal?.aborted ? "cancelled" : timeout.aborted ? "timeout" : "network");
     }
     if (!response.ok) throw new HttpError(response.status, retryAfter(response.headers.get("Retry-After")));
+    let text;
+    try {
+      text = await readBoundedText(response, requestSignal);
+    } catch (err2) {
+      throw err2 instanceof Error && err2.message === "response" ? err2 : new Error(signal?.aborted ? "cancelled" : timeout.aborted ? "timeout" : "network");
+    }
     let raw;
     try {
-      raw = await response.json();
+      if (!text.trim()) throw new Error("response");
+      raw = JSON.parse(text);
     } catch {
       throw new Error("response");
     }

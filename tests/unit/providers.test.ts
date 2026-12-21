@@ -5,6 +5,7 @@ import {
   extract,
   extractTranslation,
   HttpError,
+  requestWithSource,
   retryAfter,
   type Job,
 } from '../../src/background/provider'
@@ -345,4 +346,194 @@ test('Microsoft round-trips structural boundaries and leaves literal marker-like
   })
   const answer = await queue.translate({ ...s, text: phrase }, 'en', s, new AbortController().signal)
   assert.equal(answer, '试试 ⟦7⟧这些工具⟦12⟧.')
+
+  const droppedQueue = new TranslatorQueue(async (j) => {
+    const sent = encode(j.text)
+    if (sent.includes('OTM')) return decode('试试 OTM7Q 这些工具 OTM12Q。', j.text)
+    return j.text === 'Try' ? '试试' : j.text === 'these tools' ? '这些工具' : j.text
+  })
+  const recovered = await droppedQueue.translate(
+    { ...s, text: phrase },
+    'en',
+    s,
+    new AbortController().signal,
+  )
+  assert.equal(recovered, '试试 ⟦7⟧这些工具⟦12⟧.')
+
+  const frameSettings = {
+    ...s,
+    cache: false,
+    profiles: { ...s.profiles, bing: { ...s.profiles.bing, selectionContext: true } },
+  }
+  const seenFrameInputs: string[] = []
+  const frameQueue = new TranslatorQueue(async (j) => {
+    seenFrameInputs.push(j.text)
+    const sent = encode(j.text)
+    if (sent.includes('OTM')) return decode('阅读 OTM0Q 工具 OTM1Q。', j.text)
+    return j.text === 'tools' ? '工具' : j.text
+  })
+  const frameAnswer = await frameQueue.translate(
+    { ...s, text: 'tools', frame: { before: 'Read the', after: 'now.' } },
+    'en',
+    frameSettings,
+    new AbortController().signal,
+  )
+  assert.equal(frameAnswer, '工具')
+  assert.equal(seenFrameInputs.length, 2)
+  assert.match(seenFrameInputs[0], /⟦0⟧tools⟦1⟧/)
+  assert.equal(seenFrameInputs[1], 'tools')
+
+  const plainMarkerQueue = new TranslatorQueue(async () => {
+    throw new Error('markers')
+  })
+  await assert.rejects(
+    plainMarkerQueue.translate({ ...s, text: 'Plain text' }, 'en', s, new AbortController().signal),
+    /markers/,
+  )
+  const manyMarkers = Array.from({ length: 61 }, (_, i) => `⟦${i}⟧a`).join('')
+  await assert.rejects(
+    plainMarkerQueue.translate({ ...s, text: manyMarkers }, 'en', s, new AbortController().signal),
+    /markers/,
+  )
+
+  const frameNetworkQueue = new TranslatorQueue(async () => {
+    throw new Error('network')
+  })
+  await assert.rejects(
+    frameNetworkQueue.translate(
+      { ...s, text: 'tools', frame: { before: 'Read the', after: 'now.' } },
+      'en',
+      frameSettings,
+      new AbortController().signal,
+    ),
+    /network/,
+  )
+})
+
+test('requestWithSource bounds response bodies and classifies body read failures', async (t) => {
+  const originalFetch = globalThis.fetch
+  const originalTimeout = AbortSignal.timeout
+  t.after(() => {
+    globalThis.fetch = originalFetch
+    AbortSignal.timeout = originalTimeout
+  })
+
+  // Body abort -> 'cancelled'
+  const abortController = new AbortController()
+  globalThis.fetch = async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('[[['))
+          queueMicrotask(() => abortController.abort())
+        },
+      }),
+      { status: 200 },
+    )
+  await assert.rejects(requestWithSource(job, abortController.signal), /^Error: cancelled$/)
+
+  // Body timeout -> 'timeout'
+  AbortSignal.timeout = () => {
+    const controller = new AbortController()
+    setTimeout(() => controller.abort(new DOMException('timeout', 'TimeoutError')), 15)
+    return controller.signal
+  }
+  globalThis.fetch = async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('[[['))
+        },
+      }),
+      { status: 200 },
+    )
+  await assert.rejects(requestWithSource(job), /^Error: timeout$/)
+  AbortSignal.timeout = originalTimeout
+
+  // Mid-stream network drop -> 'network'
+  globalThis.fetch = async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('[[['))
+          controller.error(new TypeError('terminated'))
+        },
+      }),
+      { status: 200 },
+    )
+  await assert.rejects(requestWithSource(job), /^Error: network$/)
+
+  // Malformed JSON and empty body -> 'response'
+  globalThis.fetch = async () => new Response('{not valid json', { status: 200 })
+  await assert.rejects(requestWithSource(job), /^Error: response$/)
+
+  globalThis.fetch = async () => new Response('   ', { status: 200 })
+  await assert.rejects(requestWithSource(job), /^Error: response$/)
+
+  // Declared Content-Length > 2,000,000 rejects early and cancels body
+  let headerCanceled = false
+  let headerPulled = false
+  globalThis.fetch = async () =>
+    new Response(
+      new ReadableStream(
+        {
+          pull() {
+            headerPulled = true
+          },
+          cancel() {
+            headerCanceled = true
+          },
+        },
+        { highWaterMark: 0 },
+      ),
+      { status: 200, headers: { 'Content-Length': '2000001' } },
+    )
+  await assert.rejects(requestWithSource(job), /^Error: response$/)
+  assert.equal(headerCanceled, true)
+  assert.equal(headerPulled, false)
+
+  // Chunked stream without Content-Length aborts at > 2,000,000 bytes and cancels stream
+  let chunkCanceled = false
+  let chunksSent = 0
+  const halfMeg = new Uint8Array(500000).fill(97)
+  globalThis.fetch = async () =>
+    new Response(
+      new ReadableStream(
+        {
+          pull(controller) {
+            chunksSent++
+            controller.enqueue(halfMeg)
+          },
+          cancel() {
+            chunkCanceled = true
+          },
+        },
+        { highWaterMark: 0 },
+      ),
+      { status: 200 },
+    )
+  await assert.rejects(requestWithSource(job), /^Error: response$/)
+  assert.equal(chunkCanceled, true)
+  assert.equal(chunksSent, 5)
+
+  // Null response.body fallback checks 2,000,000-char limit and parses valid JSON
+  globalThis.fetch = async () =>
+    ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: null,
+      text: async () => 'a'.repeat(2000001),
+    }) as unknown as Response
+  await assert.rejects(requestWithSource(job), /^Error: response$/)
+
+  globalThis.fetch = async () =>
+    ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: null,
+      text: async () => JSON.stringify([[['你好']], null, 'en']),
+    }) as unknown as Response
+  assert.deepEqual(await requestWithSource(job), { text: '你好', detected: 'en' })
 })

@@ -333,22 +333,78 @@ export async function request(job: Job, signal?: AbortSignal) {
   return (await requestWithSource(job, signal)).text
 }
 
+const MAX_RESPONSE_BYTES = 2000000
+
+async function readBoundedText(response: Response, signal: AbortSignal): Promise<string> {
+  const declared = Number(response.headers.get('Content-Length')?.trim())
+  if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
+    await response.body?.cancel().catch(() => {})
+    throw new Error('response')
+  }
+  if (!response.body) {
+    const text = await response.text()
+    if (signal.aborted) throw new Error('aborted')
+    if (text.length > MAX_RESPONSE_BYTES) throw new Error('response')
+    return text
+  }
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  const onAbort = () => {
+    reader.cancel().catch(() => {})
+  }
+  if (signal.aborted) {
+    onAbort()
+    reader.releaseLock()
+    throw new Error('aborted')
+  }
+  signal.addEventListener('abort', onAbort, { once: true })
+  let total = 0
+  let text = ''
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => {})
+        throw new Error('response')
+      }
+      text += decoder.decode(value, { stream: true })
+    }
+    if (signal.aborted) throw new Error('aborted')
+    text += decoder.decode()
+    return text
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+    reader.releaseLock()
+  }
+}
+
 export async function requestWithSource(job: Job, signal?: AbortSignal): Promise<Translation> {
   const { url, init } = buildRequest(job)
   const timeout = AbortSignal.timeout(engine(job.provider).model ? 45000 : 18000)
+  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
   let response: Response
   try {
     response = await fetch(url, {
       ...init,
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      signal: requestSignal,
     })
   } catch {
     throw new Error(signal?.aborted ? 'cancelled' : timeout.aborted ? 'timeout' : 'network')
   }
   if (!response.ok) throw new HttpError(response.status, retryAfter(response.headers.get('Retry-After')))
+  let text: string
+  try {
+    text = await readBoundedText(response, requestSignal)
+  } catch (err) {
+    if (err instanceof Error && err.message === 'response') throw err
+    throw new Error(signal?.aborted ? 'cancelled' : timeout.aborted ? 'timeout' : 'network')
+  }
   let raw: unknown
   try {
-    raw = await response.json()
+    if (!text.trim()) throw new Error('response')
+    raw = JSON.parse(text)
   } catch {
     throw new Error('response')
   }
