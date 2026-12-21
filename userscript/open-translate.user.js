@@ -759,8 +759,27 @@
   __iconData7.node;
   var BookOpen = createLucideIcon(__iconData7);
 
-  // node_modules/lucide-preact/dist/esm/icons/captions.mjs
+  // node_modules/lucide-preact/dist/esm/icons/book-plus.mjs
   var __iconData8 = {
+    name: "book-plus",
+    size: 24,
+    node: [
+      ["path", { d: "M12 7v6", key: "lw1j43" }],
+      [
+        "path",
+        {
+          d: "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20",
+          key: "k3hazp"
+        }
+      ],
+      ["path", { d: "M9 10h6", key: "9gxzsh" }]
+    ]
+  };
+  __iconData8.node;
+  var BookPlus = createLucideIcon(__iconData8);
+
+  // node_modules/lucide-preact/dist/esm/icons/captions.mjs
+  var __iconData9 = {
     name: "captions",
     size: 24,
     node: [
@@ -769,47 +788,47 @@
     ],
     aliases: ["subtitles"]
   };
-  __iconData8.node;
-  var Captions = createLucideIcon(__iconData8);
+  __iconData9.node;
+  var Captions = createLucideIcon(__iconData9);
 
   // node_modules/lucide-preact/dist/esm/icons/check.mjs
-  var __iconData9 = {
+  var __iconData10 = {
     name: "check",
     size: 24,
     node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
   };
-  __iconData9.node;
-  var Check = createLucideIcon(__iconData9);
+  __iconData10.node;
+  var Check = createLucideIcon(__iconData10);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-down.mjs
-  var __iconData10 = {
+  var __iconData11 = {
     name: "chevron-down",
     size: 24,
     node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
   };
-  __iconData10.node;
-  var ChevronDown = createLucideIcon(__iconData10);
+  __iconData11.node;
+  var ChevronDown = createLucideIcon(__iconData11);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-left.mjs
-  var __iconData11 = {
+  var __iconData12 = {
     name: "chevron-left",
     size: 24,
     node: [["path", { d: "m15 18-6-6 6-6", key: "1wnfg3" }]]
   };
-  __iconData11.node;
-  var ChevronLeft = createLucideIcon(__iconData11);
+  __iconData12.node;
+  var ChevronLeft = createLucideIcon(__iconData12);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-right.mjs
-  var __iconData12 = {
+  var __iconData13 = {
     name: "chevron-right",
     size: 24,
     node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
   };
-  __iconData12.node;
-  var ChevronRight = createLucideIcon(__iconData12);
+  __iconData13.node;
+  var ChevronRight = createLucideIcon(__iconData13);
 
   // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
-  var __iconData13 = {
+  var __iconData14 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -817,11 +836,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData13.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData13);
+  __iconData14.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData14);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData14 = {
+  var __iconData15 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -830,11 +849,11 @@
     ],
     aliases: ["check-circle-2"]
   };
-  __iconData14.node;
-  var CircleCheck = createLucideIcon(__iconData14);
+  __iconData15.node;
+  var CircleCheck = createLucideIcon(__iconData15);
 
   // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
-  var __iconData15 = {
+  var __iconData16 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -848,11 +867,11 @@
       ]
     ]
   };
-  __iconData15.node;
-  var Clipboard = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var Clipboard = createLucideIcon(__iconData16);
 
   // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData16 = {
+  var __iconData17 = {
     name: "copy",
     size: 24,
     node: [
@@ -860,11 +879,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData16.node;
-  var Copy = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var Copy = createLucideIcon(__iconData17);
 
   // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData17 = {
+  var __iconData18 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -872,11 +891,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData17.node;
-  var CornerDownLeft = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var CornerDownLeft = createLucideIcon(__iconData18);
 
   // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData18 = {
+  var __iconData19 = {
     name: "download",
     size: 24,
     node: [
@@ -885,11 +904,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData18.node;
-  var Download = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var Download = createLucideIcon(__iconData19);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData19 = {
+  var __iconData20 = {
     name: "earth",
     size: 24,
     node: [
@@ -909,11 +928,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData19.node;
-  var Earth = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var Earth = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData20 = {
+  var __iconData21 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -935,11 +954,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData20.node;
-  var EyeOff = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var EyeOff = createLucideIcon(__iconData21);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData21 = {
+  var __iconData22 = {
     name: "file-text",
     size: 24,
     node: [
@@ -956,11 +975,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData21.node;
-  var FileText = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var FileText = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData22 = {
+  var __iconData23 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -975,11 +994,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData22.node;
-  var FlaskConical = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var FlaskConical = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "info",
     size: 24,
     node: [
@@ -988,11 +1007,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData23.node;
-  var Info = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var Info = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1006,11 +1025,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData24.node;
-  var KeyRound = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var KeyRound = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1025,11 +1044,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData25.node;
-  var Keyboard = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var Keyboard = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "languages",
     size: 24,
     node: [
@@ -1041,11 +1060,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData26.node;
-  var Languages = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Languages = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1054,21 +1073,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData27.node;
-  var ListFilter = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var ListFilter = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData28.node;
-  var LoaderCircle = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var LoaderCircle = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1077,11 +1096,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData29.node;
-  var Monitor = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var Monitor = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1094,11 +1113,11 @@
       ]
     ]
   };
-  __iconData30.node;
-  var MousePointer2 = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var MousePointer2 = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1112,11 +1131,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData31.node;
-  var Pencil = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var Pencil = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1132,11 +1151,11 @@
       ]
     ]
   };
-  __iconData32.node;
-  var PinOff = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var PinOff = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "pin",
     size: 24,
     node: [
@@ -1150,11 +1169,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var Pin = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var Pin = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "plus",
     size: 24,
     node: [
@@ -1162,11 +1181,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData34.node;
-  var Plus = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Plus = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1176,11 +1195,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData35.node;
-  var RefreshCw = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var RefreshCw = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1188,11 +1207,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData36.node;
-  var RotateCcw = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var RotateCcw = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData37 = {
+  var __iconData38 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1203,11 +1222,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData37.node;
-  var ScanLine = createLucideIcon(__iconData37);
+  __iconData38.node;
+  var ScanLine = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData38 = {
+  var __iconData39 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1220,11 +1239,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData38.node;
-  var ScanText = createLucideIcon(__iconData38);
+  __iconData39.node;
+  var ScanText = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData39 = {
+  var __iconData40 = {
     name: "search",
     size: 24,
     node: [
@@ -1232,11 +1251,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData39.node;
-  var Search = createLucideIcon(__iconData39);
+  __iconData40.node;
+  var Search = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData40 = {
+  var __iconData41 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1246,11 +1265,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData40.node;
-  var Settings2 = createLucideIcon(__iconData40);
+  __iconData41.node;
+  var Settings2 = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData41 = {
+  var __iconData42 = {
     name: "settings",
     size: 24,
     node: [
@@ -1264,11 +1283,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData41.node;
-  var Settings = createLucideIcon(__iconData41);
+  __iconData42.node;
+  var Settings = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData42 = {
+  var __iconData43 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1282,11 +1301,26 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData42.node;
-  var ShieldCheck = createLucideIcon(__iconData42);
+  __iconData43.node;
+  var ShieldCheck = createLucideIcon(__iconData43);
+
+  // node_modules/lucide-preact/dist/esm/icons/shuffle.mjs
+  var __iconData44 = {
+    name: "shuffle",
+    size: 24,
+    node: [
+      ["path", { d: "m18 14 4 4-4 4", key: "10pe0f" }],
+      ["path", { d: "m18 2 4 4-4 4", key: "pucp1d" }],
+      ["path", { d: "M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22", key: "1ailkh" }],
+      ["path", { d: "M2 6h1.972a4 4 0 0 1 3.6 2.2", key: "km57vx" }],
+      ["path", { d: "M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45", key: "os18l9" }]
+    ]
+  };
+  __iconData44.node;
+  var Shuffle = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData43 = {
+  var __iconData45 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1301,20 +1335,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData43.node;
-  var SlidersHorizontal = createLucideIcon(__iconData43);
+  __iconData45.node;
+  var SlidersHorizontal = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData44 = {
+  var __iconData46 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData44.node;
-  var Square = createLucideIcon(__iconData44);
+  __iconData46.node;
+  var Square = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData45 = {
+  var __iconData47 = {
     name: "star",
     size: 24,
     node: [
@@ -1327,11 +1361,11 @@
       ]
     ]
   };
-  __iconData45.node;
-  var Star = createLucideIcon(__iconData45);
+  __iconData47.node;
+  var Star = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData46 = {
+  var __iconData48 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1342,11 +1376,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData46.node;
-  var TextCursorInput = createLucideIcon(__iconData46);
+  __iconData48.node;
+  var TextCursorInput = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData47 = {
+  var __iconData49 = {
     name: "trash",
     size: 24,
     node: [
@@ -1358,11 +1392,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData47.node;
-  var Trash = createLucideIcon(__iconData47);
+  __iconData49.node;
+  var Trash = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData48 = {
+  var __iconData50 = {
     name: "upload",
     size: 24,
     node: [
@@ -1371,11 +1405,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData48.node;
-  var Upload = createLucideIcon(__iconData48);
+  __iconData50.node;
+  var Upload = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData49 = {
+  var __iconData51 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1390,11 +1424,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData49.node;
-  var Volume2 = createLucideIcon(__iconData49);
+  __iconData51.node;
+  var Volume2 = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData50 = {
+  var __iconData52 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1415,11 +1449,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData50.node;
-  var WandSparkles = createLucideIcon(__iconData50);
+  __iconData52.node;
+  var WandSparkles = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData51 = {
+  var __iconData53 = {
     name: "x",
     size: 24,
     node: [
@@ -1427,8 +1461,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData51.node;
-  var X = createLucideIcon(__iconData51);
+  __iconData53.node;
+  var X = createLucideIcon(__iconData53);
 
   // src/shared/catalog.ts
   var engines = {
@@ -8742,8 +8776,8 @@
   }
   function clarifyCredits(input, lookup) {
     if (input.length > 720 || !/\s[+·|]\s/u.test(input)) return input;
-    let fields2 = input.split(/(\s+[+·|]\s+)/u);
-    return fields2.length < 5 ? input : fields2.map((field, i4) => {
+    let fields = input.split(/(\s+[+·|]\s+)/u);
+    return fields.length < 5 ? input : fields.map((field, i4) => {
       if (i4 % 2) return field;
       let asset = field.match(
         /^(⟦\d+⟧)(?:'s|’s)? official ([\w-]+(?: [\w-]+){0,5}) \(from (?:their|its) (?:web)?site\)$/i
@@ -9424,6 +9458,36 @@
       /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
     ] });
   }
+  function Modal({
+    title,
+    onClose,
+    children,
+    footer
+  }) {
+    let { t: t3 } = useSession();
+    return y2(() => {
+      let onKey = (e3) => {
+        e3.key === "Escape" && (e3.stopPropagation(), onClose());
+      };
+      return window.addEventListener("keydown", onKey, !0), () => window.removeEventListener("keydown", onKey, !0);
+    }, [onClose]), /* @__PURE__ */ a3(
+      "div",
+      {
+        class: "modal-backdrop",
+        onClick: (e3) => {
+          e3.target === e3.currentTarget && onClose();
+        },
+        children: /* @__PURE__ */ a3("div", { class: "modal card", role: "dialog", "aria-modal": "true", "aria-label": title, children: [
+          /* @__PURE__ */ a3("div", { class: "modal-head", children: [
+            /* @__PURE__ */ a3("h2", { children: title }),
+            /* @__PURE__ */ a3("button", { type: "button", class: "icon-button", "aria-label": t3("关闭", "Close"), onClick: onClose, children: /* @__PURE__ */ a3(X, { size: 17 }) })
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "modal-body", children }),
+          footer && /* @__PURE__ */ a3("div", { class: "modal-foot", children: footer })
+        ] })
+      }
+    );
+  }
   function download(blob, name) {
     let url = URL.createObjectURL(blob), a4 = document.createElement("a");
     a4.href = url, a4.download = name.replace(/[\\/:*?"<>|]/g, "_"), !0, a4.click(), a4.remove(), setTimeout(() => URL.revokeObjectURL(url), 3e4);
@@ -9554,23 +9618,110 @@
       }
     return result;
   }
+  var AUTOMATION_FIELDS = [
+    "hover",
+    "hoverKey",
+    "tripleSpace",
+    "subtitles",
+    "pageCaptions",
+    "captionPreload",
+    "minuteLimits"
+  ];
+  function termKey(term) {
+    return term.from.toLowerCase() + "→" + (term.target ?? "*");
+  }
+  function mergeGlossary(existing, incoming) {
+    let merged = /* @__PURE__ */ new Map();
+    for (let term of [...existing, ...incoming]) merged.set(termKey(term), term);
+    if (merged.size > 2e3) throw new Error("large");
+    return [...merged.values()];
+  }
+  function mergeRules(existing, incoming) {
+    let merged = /* @__PURE__ */ new Map();
+    for (let rule of existing) merged.set(rule.domain, rule);
+    for (let rule of incoming) merged.set(rule.domain, rule);
+    if (merged.size > 500) throw new Error("large");
+    return [...merged.values()];
+  }
+  function normalizeBookmarkInput(raw) {
+    if (!record(raw)) throw new Error("invalid");
+    if (typeof raw.original != "string" || typeof raw.translation != "string") throw new Error("invalid");
+    let original = raw.original, translation = raw.translation;
+    if (!original.trim() || !translation.trim()) throw new Error("invalid");
+    if (original.length > 5e3 || translation.length > 1e4) throw new Error("length");
+    if (raw.source !== "auto" && !langCodes.includes(raw.source)) throw new Error("invalid");
+    if (!langCodes.includes(raw.target)) throw new Error("invalid");
+    let created = typeof raw.created == "number" && Number.isFinite(raw.created) && raw.created > 0 ? Math.round(raw.created) : void 0, id = typeof raw.id == "string" && raw.id.trim() ? raw.id.trim().slice(0, 128) : void 0;
+    return {
+      ...id ? { id } : {},
+      original,
+      translation,
+      source: raw.source,
+      target: raw.target,
+      ...created !== void 0 ? { created } : {}
+    };
+  }
+  function parseBookmarkList(input) {
+    let list = Array.isArray(input) ? input : record(input) && Array.isArray(input.bookmarks) ? input.bookmarks : null;
+    if (!list) throw new Error("invalid");
+    if (list.length > 2e3) throw new Error("large");
+    return list.map(normalizeBookmarkInput);
+  }
+  function sameLimits(a4, b) {
+    return (a4.google ?? null) === (b.google ?? null) && (a4.bing ?? null) === (b.bing ?? null);
+  }
   function portable(settings) {
     let { profiles, provider, connectionId, ...rest } = settings;
     return rest;
   }
-  function importPreferences(input, current3) {
-    if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
-    let s3 = normalizeSettings({
+  function createBackup(settings, bookmarks) {
+    let backup = { version: 2, preferences: portable(settings) };
+    return bookmarks !== void 0 && (backup.bookmarks = bookmarks), backup;
+  }
+  function inspectBackup(input, current3) {
+    if (!record(input) || input.version !== 1 && input.version !== 2 || !record(input.preferences))
+      throw new Error("invalid");
+    let version2 = input.version, incoming = normalizeSettings({
       ...input.preferences,
       profiles: current3.profiles,
       provider: current3.provider
-    });
-    return s3.rules = s3.rules.map((r3) => ({
-      ...r3,
-      action: r3.action === "auto" ? "manual" : r3.action,
-      // A remote settings file cannot convert page text into an automatic caption feed.
-      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
+    }), hasBookmarks = !1, bookmarks = [];
+    if (version2 === 2 && input.bookmarks !== void 0) {
+      if (!Array.isArray(input.bookmarks)) throw new Error("invalid");
+      hasBookmarks = !0, bookmarks = parseBookmarkList(input.bookmarks);
+    }
+    let automationDiffs = [];
+    for (let field of AUTOMATION_FIELDS)
+      (field === "minuteLimits" ? !sameLimits(current3.minuteLimits, incoming.minuteLimits) : current3[field] !== incoming[field]) && automationDiffs.push({
+        field,
+        current: current3[field],
+        incoming: incoming[field]
+      });
+    return {
+      version: version2,
+      incoming,
+      hasBookmarks,
+      bookmarks,
+      counts: {
+        rules: incoming.rules.length,
+        glossary: incoming.glossary.length,
+        bookmarks: bookmarks.length
+      },
+      autoRules: incoming.rules.filter((r3) => r3.action === "auto").length,
+      captionSelectorRules: incoming.rules.filter((r3) => !!r3.captionSelector).length,
+      automationDiffs
+    };
+  }
+  function importPreferences(input, current3, options) {
+    let { incoming } = inspectBackup(input, current3), mode = options?.mode ?? "replace", restoreAutomation = options?.restoreAutomation === !0, restoreAutoRules = options?.restoreAutoRules === !0, s3 = { ...incoming }, incomingRules = incoming.rules.map(
+      (r3) => restoreAutoRules ? r3 : {
+        ...r3,
+        action: r3.action === "auto" ? "manual" : r3.action,
+        // A remote settings file cannot convert page text into an automatic caption feed.
+        captionSelector: void 0
+      }
+    );
+    return s3.rules = mode === "merge" ? mergeRules(current3.rules, incomingRules) : incomingRules, s3.glossary = mode === "merge" ? mergeGlossary(current3.glossary, incoming.glossary) : incoming.glossary, restoreAutomation || (s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits), s3;
   }
   function choose(s3, zh2, en) {
     return s3.locale === "zh" ? zh2 : en;
@@ -10062,24 +10213,75 @@
       ] })
     ] });
   }
+  function formatAutomationValue(diff, t3, value) {
+    if (diff.field === "hoverKey") return value === "Control" ? "Ctrl" : String(value);
+    if (diff.field === "minuteLimits") {
+      let limits = value, parts = [];
+      return limits.google && parts.push(`Google: ${limits.google}/min`), limits.bing && parts.push(`Bing: ${limits.bing}/min`), parts.length ? parts.join(", ") : t3("无限制", "None");
+    }
+    return value ? t3("开启", "On") : t3("关闭", "Off");
+  }
+  function automationFieldLabel(field, t3) {
+    switch (field) {
+      case "hover":
+        return t3("悬停翻译", "Hover translation");
+      case "hoverKey":
+        return t3("悬停快捷键", "Hover key");
+      case "tripleSpace":
+        return t3("连按三次空格翻译", "Triple-space translation");
+      case "subtitles":
+        return t3("自动翻译字幕", "Automatic captions");
+      case "pageCaptions":
+        return t3("翻译网页时一起翻译视频字幕", "Include video captions with page translation");
+      case "captionPreload":
+        return t3("预翻译视频字幕", "Translate video captions ahead");
+      case "minuteLimits":
+        return t3("每分钟请求上限", "Per-minute request limits");
+    }
+  }
   function Privacy() {
-    let { s: s3, config, reload, t: t3, save, error, toast } = useSession(), file = _2(null);
+    let { s: s3, config, reload, t: t3, save, error, toast } = useSession(), file = _2(null), [includeBookmarks, setIncludeBookmarks] = s2(!1), [pending, setPending] = s2(), [mode, setMode] = s2("merge"), [restoreAutomation, setRestoreAutomation] = s2(!1), [restoreAutoRules, setRestoreAutoRules] = s2(!1), [importing, setImporting] = s2(!1);
+    async function exportFile() {
+      try {
+        let items = includeBookmarks ? await rpc("items") : void 0;
+        downloadJSON(
+          createBackup(s3, items),
+          includeBookmarks ? "open-translate-backup.json" : "open-translate-preferences.json"
+        );
+      } catch (e3) {
+        error(e3);
+      }
+    }
     async function importFile(input) {
       if (input)
         try {
-          if (input.size > 3e6) throw new Error("large");
-          let next = importPreferences(JSON.parse(await input.text()), s3);
-          if (!confirm(
-            t3(
-              "导入会替换偏好、术语和站点规则，自动翻译规则将改为手动。继续？",
-              "Replace preferences, glossary and site rules? Automatic site rules will become manual."
-            )
-          ))
-            return;
-          await save(next), toast(t3("配置已导入", "Preferences imported"));
-        } catch {
-          error("invalid");
+          if (input.size > 5e6) throw new Error("large");
+          let raw = JSON.parse(await input.text()), preview = inspectBackup(raw, s3);
+          setMode("merge"), setRestoreAutomation(!1), setRestoreAutoRules(!1), setPending({ raw, preview });
+        } catch (e3) {
+          error(
+            e3 instanceof Error && (e3.message === "large" || e3.message === "length") ? e3.message : "invalid"
+          );
         }
+    }
+    async function confirmImport() {
+      if (!(!pending || importing)) {
+        setImporting(!0);
+        try {
+          let next = importPreferences(pending.raw, s3, {
+            mode,
+            restoreAutomation,
+            restoreAutoRules
+          });
+          pending.preview.hasBookmarks && await rpc("importBookmarks", { items: pending.preview.bookmarks, mode }), await save(next), setPending(void 0), toast(
+            pending.preview.hasBookmarks ? t3("配置与收藏已导入", "Backup and saved items imported") : t3("配置已导入", "Preferences imported")
+          );
+        } catch (e3) {
+          error(e3);
+        } finally {
+          setImporting(!1);
+        }
+      }
     }
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
@@ -10183,10 +10385,28 @@
         /* @__PURE__ */ a3(
           Option,
           {
+            title: t3("导出时包含已收藏译文", "Include saved translations in backup"),
+            hint: t3(
+              "开启后会在版本 2 备份文件中打包最多 2,000 条收藏。",
+              "Bundles up to 2,000 saved translations into the version 2 backup file."
+            ),
+            children: /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3("导出时包含已收藏译文", "Include saved translations in backup"),
+                checked: includeBookmarks,
+                onChange: setIncludeBookmarks
+              }
+            )
+          }
+        ),
+        /* @__PURE__ */ a3(
+          Option,
+          {
             title: t3("导入与导出", "Import & export"),
             hint: t3(
-              "包含偏好、站点和术语。排除服务地址、密钥与收藏。",
-              "Includes preferences, rules and terms. Excludes providers, keys and saved items."
+              "支持版本 2 完整备份与版本 1 偏好文件。始终排除翻译服务、自定义地址与 API 密钥。",
+              "Supports version 2 bundles and version 1 preferences files. Always excludes providers, endpoints and API keys."
             ),
             children: [
               /* @__PURE__ */ a3(
@@ -10206,22 +10426,138 @@
                   /* @__PURE__ */ a3(Upload, { size: 15 }),
                   t3("导入", "Import")
                 ] }),
-                /* @__PURE__ */ a3(
-                  "button",
-                  {
-                    class: "secondary",
-                    onClick: () => downloadJSON({ version: 1, preferences: portable(s3) }, "open-translate-preferences.json"),
-                    children: [
-                      /* @__PURE__ */ a3(Download, { size: 15 }),
-                      t3("导出", "Export")
-                    ]
-                  }
-                )
+                /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => {
+                  exportFile();
+                }, children: [
+                  /* @__PURE__ */ a3(Download, { size: 15 }),
+                  t3("导出", "Export")
+                ] })
               ] })
             ]
           }
         )
-      ] })
+      ] }),
+      pending && /* @__PURE__ */ a3(
+        Modal,
+        {
+          title: t3("确认导入备份", "Review backup import"),
+          onClose: () => !importing && setPending(void 0),
+          footer: /* @__PURE__ */ a3($, { children: [
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "secondary",
+                disabled: importing,
+                onClick: () => setPending(void 0),
+                children: t3("取消", "Cancel")
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "primary",
+                disabled: importing,
+                onClick: () => {
+                  confirmImport();
+                },
+                children: t3("确认导入", "Import backup")
+              }
+            )
+          ] }),
+          children: [
+            /* @__PURE__ */ a3("small", { children: t3(
+              `备份格式：版本 ${pending.preview.version}。翻译服务、自定义地址和 API 密钥不会被导入。`,
+              `Backup format: version ${pending.preview.version}. Providers, custom endpoints and API keys are never imported.`
+            ) }),
+            /* @__PURE__ */ a3("div", { class: "stat-grid", children: [
+              /* @__PURE__ */ a3("div", { class: "stat-box", children: [
+                /* @__PURE__ */ a3("b", { children: pending.preview.counts.rules }),
+                /* @__PURE__ */ a3("small", { children: t3("站点规则", "Site rules") })
+              ] }),
+              /* @__PURE__ */ a3("div", { class: "stat-box", children: [
+                /* @__PURE__ */ a3("b", { children: pending.preview.counts.glossary }),
+                /* @__PURE__ */ a3("small", { children: t3("术语词条", "Glossary terms") })
+              ] }),
+              /* @__PURE__ */ a3("div", { class: "stat-box", children: [
+                /* @__PURE__ */ a3("b", { children: pending.preview.hasBookmarks ? pending.preview.counts.bookmarks : t3("未包含", "None") }),
+                /* @__PURE__ */ a3("small", { children: t3("已收藏译文", "Saved items") })
+              ] })
+            ] }),
+            /* @__PURE__ */ a3("div", { class: "modal-section", children: [
+              /* @__PURE__ */ a3("h3", { children: t3("导入方式", "Import mode") }),
+              /* @__PURE__ */ a3(
+                Tabs,
+                {
+                  label: t3("导入方式", "Import mode"),
+                  value: mode,
+                  items: [
+                    ["merge", t3("合并（保留现有项）", "Merge (keep existing)")],
+                    ["replace", t3("替换全部", "Replace all")]
+                  ],
+                  onSelect: setMode
+                }
+              ),
+              /* @__PURE__ */ a3("small", { children: mode === "merge" ? t3(
+                "保留不冲突的本机站点规则、术语和收藏，同名或同域名项将更新为导入内容。",
+                "Keeps non-conflicting local rules, glossary terms and saved items; matching entries are updated."
+              ) : t3(
+                "用备份中的内容替换现有站点规则、术语，以及（若备份包含）已收藏译文。",
+                "Replaces existing site rules, glossary terms, and saved items (if included in the backup)."
+              ) })
+            ] }),
+            /* @__PURE__ */ a3("div", { class: "modal-section", children: [
+              /* @__PURE__ */ a3("label", { class: "check-row", children: [
+                /* @__PURE__ */ a3(
+                  "input",
+                  {
+                    type: "checkbox",
+                    checked: restoreAutomation,
+                    onChange: (e3) => setRestoreAutomation(e3.currentTarget.checked)
+                  }
+                ),
+                /* @__PURE__ */ a3("div", { children: [
+                  /* @__PURE__ */ a3("b", { children: t3("恢复触发、字幕与频率限制设置", "Restore trigger, caption & rate-limit settings") }),
+                  /* @__PURE__ */ a3("small", { children: pending.preview.automationDiffs.length ? t3(
+                    `发现 ${pending.preview.automationDiffs.length} 项与当前设置不同；不勾选将保留本机值。`,
+                    `${pending.preview.automationDiffs.length} setting(s) differ from local values; leave unchecked to keep local settings.`
+                  ) : t3(
+                    "备份中的相关设置与当前本机一致。",
+                    "These settings match your current local values."
+                  ) })
+                ] })
+              ] }),
+              pending.preview.automationDiffs.length > 0 && /* @__PURE__ */ a3("ul", { class: "diff-list", children: pending.preview.automationDiffs.map((diff) => /* @__PURE__ */ a3("li", { children: [
+                /* @__PURE__ */ a3("span", { children: automationFieldLabel(diff.field, t3) }),
+                /* @__PURE__ */ a3("small", { children: [
+                  formatAutomationValue(diff, t3, diff.current),
+                  " →",
+                  " ",
+                  formatAutomationValue(diff, t3, diff.incoming)
+                ] })
+              ] }, diff.field)) })
+            ] }),
+            /* @__PURE__ */ a3("div", { class: "modal-section", children: /* @__PURE__ */ a3("label", { class: "check-row", children: [
+              /* @__PURE__ */ a3(
+                "input",
+                {
+                  type: "checkbox",
+                  checked: restoreAutoRules,
+                  onChange: (e3) => setRestoreAutoRules(e3.currentTarget.checked)
+                }
+              ),
+              /* @__PURE__ */ a3("div", { children: [
+                /* @__PURE__ */ a3("b", { children: t3("保留自动翻译规则与字幕选择器", "Restore automatic site rules & caption selectors") }),
+                /* @__PURE__ */ a3("small", { children: t3(
+                  `备份包含 ${pending.preview.autoRules} 条自动翻译规则和 ${pending.preview.captionSelectorRules} 条字幕选择器。不勾选将自动降级为手动并移除字幕选择器。`,
+                  `Backup contains ${pending.preview.autoRules} automatic rule(s) and ${pending.preview.captionSelectorRules} caption selector(s). Leaving unchecked downgrades auto rules to manual and clears caption selectors.`
+                ) })
+              ] })
+            ] }) })
+          ]
+        }
+      )
     ] });
   }
 
@@ -10241,26 +10577,28 @@
       )
     ] });
   }
-  function fields(term) {
-    return term.from.toLowerCase() + "→" + (term.target ?? "*");
+  function speakText(text, lang) {
+    if (!("speechSynthesis" in window) || !text.trim()) return;
+    let u3 = new SpeechSynthesisUtterance(text);
+    lang && lang !== "auto" && (u3.lang = lang), speechSynthesis.cancel(), speechSynthesis.speak(u3);
   }
-  function merge(terms, added) {
-    let merged = /* @__PURE__ */ new Map();
-    for (let term of [...terms, ...added]) merged.set(fields(term), term);
-    if (merged.size > 2e3) throw new Error("large");
-    return [...merged.values()];
+  function shuffleItems(list) {
+    let copy = list.slice();
+    for (let i4 = copy.length - 1; i4 > 0; i4--) {
+      let j2 = Math.floor(Math.random() * (i4 + 1));
+      [copy[i4], copy[j2]] = [copy[j2], copy[i4]];
+    }
+    return copy;
   }
   function Glossary() {
-    let { s: s3, t: t3, save, toast, error } = useSession(), empty = { from: "", to: "" }, [term, set] = s2(empty), [edit, editKey] = s2(""), [query, filter] = s2(""), [limit, more] = s2(40), input = _2(null), match = s3.glossary.filter(
-      (g3) => (g3.from + " " + g3.to).toLowerCase().includes(query.toLowerCase())
-    );
+    let { s: s3, t: t3, save, toast, error } = useSession(), empty = { from: "", to: "" }, [term, set] = s2(empty), [edit, editKey] = s2(""), [query, filter] = s2(""), [langFilter, setLangFilter] = s2("all"), [limit, more] = s2(40), [confirmDelete, setConfirmDelete] = s2(!1), input = _2(null), isFiltered = !!query.trim() || langFilter !== "all", match = s3.glossary.filter((g3) => langFilter === "any" && g3.target || langFilter !== "all" && langFilter !== "any" && g3.target !== langFilter ? !1 : (g3.from + " " + g3.to).toLowerCase().includes(query.toLowerCase()));
     async function submit() {
       try {
         let entry = { ...term, from: term.from.trim(), to: term.to.trim() };
         if (!entry.from || !entry.to) return;
         await save({
-          glossary: merge(
-            s3.glossary.filter((g3) => fields(g3) !== edit),
+          glossary: mergeGlossary(
+            s3.glossary.filter((g3) => termKey(g3) !== edit),
             [entry]
           )
         }), editKey(""), set(empty), toast(t3("术语已保存，重新翻译后生效。", "Term saved. Translate again to apply it."));
@@ -10281,10 +10619,25 @@
           ))
             throw new Error("invalid");
           let clean3 = data.map(({ from, to, target }) => ({ from: from.trim(), to: to.trim(), target }));
-          await save({ glossary: merge(s3.glossary, clean3) }), toast(t3("术语已合并", "Glossary merged"));
+          await save({ glossary: mergeGlossary(s3.glossary, clean3) }), toast(t3("术语已合并", "Glossary merged"));
         } catch (e3) {
           error(e3 instanceof Error && e3.message === "large" ? "large" : "invalid");
         }
+    }
+    function exportTSV() {
+      let cleanCell = (v3) => v3.replace(/[\t\r\n]+/g, " ").trim(), tsv = match.map(
+        (g3) => g3.target ? `${cleanCell(g3.from)}	${cleanCell(g3.to)}	${g3.target}` : `${cleanCell(g3.from)}	${cleanCell(g3.to)}`
+      ).join(`
+`);
+      download(new Blob([tsv], { type: "text/tab-separated-values;charset=utf-8" }), "glossary.tsv");
+    }
+    async function deleteMatching() {
+      try {
+        let removeKeys = new Set(match.map(termKey)), remaining = s3.glossary.filter((g3) => !removeKeys.has(termKey(g3)));
+        await save({ glossary: remaining }), setConfirmDelete(!1), toast(t3(`已删除 ${match.length} 条术语`, `Deleted ${match.length} term(s)`));
+      } catch (e3) {
+        error(e3);
+      }
     }
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
@@ -10368,17 +10721,34 @@
         )
       ] }),
       /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("div", { class: "row", children: [
+        /* @__PURE__ */ a3("div", { class: "row glossary-head", children: [
           /* @__PURE__ */ a3("h2", { children: [
             t3("全部术语", "All terms"),
-            " · ",
-            s3.glossary.length
+            " ·",
+            " ",
+            isFiltered ? `${match.length} / ${s3.glossary.length}` : s3.glossary.length
           ] }),
-          /* @__PURE__ */ a3(Query, { value: query, change: filter })
+          /* @__PURE__ */ a3("div", { class: "glossary-tools", children: [
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                "aria-label": t3("按目标语言筛选", "Filter by target language"),
+                value: langFilter,
+                onChange: (e3) => setLangFilter(e3.currentTarget.value),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "all", children: t3("全部语言", "All targets") }),
+                  /* @__PURE__ */ a3("option", { value: "any", children: t3("通用（所有语言）", "General (any language)") }),
+                  langCodes.map((lang) => /* @__PURE__ */ a3("option", { value: lang, children: languageName(lang, s3.locale) }, lang))
+                ]
+              }
+            ),
+            /* @__PURE__ */ a3(Query, { value: query, change: filter })
+          ] })
         ] }),
         !match.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
           /* @__PURE__ */ a3(BookOpen, { size: 32 }),
-          /* @__PURE__ */ a3("b", { children: query ? t3("未找到匹配术语", "No matching terms") : t3("从第一个常用词开始", "Start with a frequently used term") }),
+          /* @__PURE__ */ a3("b", { children: isFiltered ? t3("未找到匹配术语", "No matching terms") : t3("从第一个常用词开始", "Start with a frequently used term") }),
           /* @__PURE__ */ a3("p", { children: t3(
             "将原词和译法填成相同内容，即可保留原文。",
             "Use the same text on both sides to keep it unchanged."
@@ -10396,7 +10766,7 @@
                 class: "icon-button",
                 title: t3("编辑", "Edit"),
                 onClick: () => {
-                  set(g3), editKey(fields(g3)), scrollPanelToTop();
+                  set(g3), editKey(termKey(g3)), scrollPanelToTop();
                 },
                 children: /* @__PURE__ */ a3(Pencil, { size: 16 })
               }
@@ -10411,7 +10781,7 @@
               }
             )
           ] })
-        ] }, fields(g3))),
+        ] }, termKey(g3))),
         match.length > limit && /* @__PURE__ */ a3("button", { class: "link", onClick: () => more(limit + 40), children: t3("显示更多", "Show more") }),
         /* @__PURE__ */ a3(
           "input",
@@ -10431,29 +10801,68 @@
             "Import JSON or headerless TSV (term, translation, optional language code). Matching entries are updated."
           ) }),
           /* @__PURE__ */ a3("div", { class: "button-group", children: [
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "danger-button",
+                disabled: !match.length,
+                onClick: () => setConfirmDelete(!0),
+                children: [
+                  /* @__PURE__ */ a3(Trash, { size: 15 }),
+                  isFiltered ? t3("删除匹配项", "Delete matching") : t3("批量删除", "Delete all")
+                ]
+              }
+            ),
             /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => input.current?.click(), children: [
               /* @__PURE__ */ a3(Upload, { size: 15 }),
               t3("导入", "Import")
+            ] }),
+            /* @__PURE__ */ a3("button", { class: "secondary", disabled: !match.length, onClick: exportTSV, children: [
+              /* @__PURE__ */ a3(Download, { size: 15 }),
+              "TSV"
             ] }),
             /* @__PURE__ */ a3(
               "button",
               {
                 class: "secondary",
-                disabled: !s3.glossary.length,
-                onClick: () => downloadJSON(s3.glossary, "glossary.json"),
+                disabled: !match.length,
+                onClick: () => downloadJSON(match, "glossary.json"),
                 children: [
                   /* @__PURE__ */ a3(Download, { size: 15 }),
-                  t3("导出", "Export")
+                  "JSON"
                 ]
               }
             )
           ] })
         ] })
-      ] })
+      ] }),
+      confirmDelete && /* @__PURE__ */ a3(
+        Modal,
+        {
+          title: isFiltered ? t3("删除匹配的术语", "Delete matching terms") : t3("清空术语库", "Delete all terms"),
+          onClose: () => setConfirmDelete(!1),
+          footer: /* @__PURE__ */ a3($, { children: [
+            /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: () => setConfirmDelete(!1), children: t3("取消", "Cancel") }),
+            /* @__PURE__ */ a3("button", { type: "button", class: "danger-button", onClick: () => {
+              deleteMatching();
+            }, children: [
+              /* @__PURE__ */ a3(Trash, { size: 15 }),
+              t3("确认删除", "Confirm delete")
+            ] })
+          ] }),
+          children: /* @__PURE__ */ a3("p", { children: isFiltered ? t3(
+            `将删除当前筛选匹配的 ${match.length} 条术语，其余 ${s3.glossary.length - match.length} 条会保留。此操作不可撤销。`,
+            `This will delete ${match.length} matching term(s) and keep the other ${s3.glossary.length - match.length}. This cannot be undone.`
+          ) : t3(
+            `将删除全部 ${s3.glossary.length} 条术语。此操作不可撤销。`,
+            `This will delete all ${s3.glossary.length} term(s). This cannot be undone.`
+          ) })
+        }
+      )
     ] });
   }
   function Library() {
-    let { s: s3, t: t3, error } = useSession(), [items, setItems] = s2([]), [search, query] = s2(""), [review, study] = s2(-1), [show, reveal] = s2(!1), [limit, more] = s2(30);
+    let { s: s3, t: t3, save, toast, error } = useSession(), [items, setItems] = s2([]), [search, query] = s2(""), [review, study] = s2(-1), [deck, setDeck] = s2([]), [shuffled, setShuffled] = s2(!1), [show, reveal] = s2(!1), [limit, more] = s2(30), [editingId, setEditingId] = s2(""), [editDraft, setEditDraft] = s2({ original: "", translation: "", source: "auto", target: s3.target }), [pendingImport, setPendingImport] = s2(), [importMode, setImportMode] = s2("merge"), [importing, setImporting] = s2(!1), fileInput = _2(null);
     y2(() => {
       let refresh = () => rpc("items").then(setItems).catch(error);
       return refresh(), window.addEventListener("focus", refresh), () => window.removeEventListener("focus", refresh);
@@ -10474,7 +10883,84 @@
         "open-translate-saved.csv"
       );
     }
-    let card = filtered[review];
+    async function loadBookmarksFile(file) {
+      if (file)
+        try {
+          if (file.size > 5e6) throw new Error("large");
+          let parsed = JSON.parse(await file.text()), list = parseBookmarkList(parsed);
+          setImportMode("merge"), setPendingImport(list);
+        } catch (e3) {
+          error(
+            e3 instanceof Error && (e3.message === "large" || e3.message === "length") ? e3.message : "invalid"
+          );
+        }
+    }
+    async function confirmBookmarkImport() {
+      if (!(!pendingImport || importing)) {
+        setImporting(!0);
+        try {
+          let next = await rpc("importBookmarks", { items: pendingImport, mode: importMode });
+          setItems(next), setPendingImport(void 0), toast(t3("收藏已导入", "Saved translations imported"));
+        } catch (e3) {
+          error(e3);
+        } finally {
+          setImporting(!1);
+        }
+      }
+    }
+    function startEdit(item) {
+      setEditingId(item.id), setEditDraft({
+        original: item.original,
+        translation: item.translation,
+        source: item.source,
+        target: item.target
+      });
+    }
+    async function saveEdit() {
+      if (editingId)
+        try {
+          let next = await rpc("editBookmark", {
+            id: editingId,
+            original: editDraft.original,
+            translation: editDraft.translation,
+            source: editDraft.source,
+            target: editDraft.target
+          });
+          setItems(next), setEditingId(""), toast(t3("收藏已更新", "Saved translation updated"));
+        } catch (e3) {
+          error(e3);
+        }
+    }
+    async function promoteToGlossary(item) {
+      let from = item.original.trim(), to = item.translation.trim();
+      if (!(!from || !to)) {
+        if (from.length > 100 || to.length > 200) {
+          toast(
+            t3(
+              "内容过长，术语原词最多 100 字、译法最多 200 字。",
+              "Too long for glossary (max 100 source / 200 translation chars)."
+            ),
+            !0
+          );
+          return;
+        }
+        try {
+          await save({
+            glossary: mergeGlossary(s3.glossary, [{ from, to, target: item.target }])
+          }), toast(t3("已添加到术语库", "Added to glossary"));
+        } catch (e3) {
+          error(e3);
+        }
+      }
+    }
+    function toggleReview() {
+      review >= 0 ? (study(-1), reveal(!1), setDeck([])) : filtered.length && (setDeck(shuffled ? shuffleItems(filtered) : filtered.slice()), study(0), reveal(!1));
+    }
+    function toggleShuffle() {
+      let nextShuffled = !shuffled;
+      setShuffled(nextShuffled), review >= 0 && filtered.length && (setDeck(nextShuffled ? shuffleItems(filtered) : filtered.slice()), study(0), reveal(!1));
+    }
+    let card = review >= 0 ? deck[review] : void 0;
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("div", { class: "page-heading", children: [
         /* @__PURE__ */ a3("div", { children: [
@@ -10485,47 +10971,122 @@
           ) })
         ] }),
         /* @__PURE__ */ a3("div", { class: "button-group", children: [
-          /* @__PURE__ */ a3("button", { class: "secondary", disabled: !filtered.length, onClick: exportCSV, children: [
-            /* @__PURE__ */ a3(Download, { size: 16 }),
-            "CSV"
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              hidden: !0,
+              ref: fileInput,
+              type: "file",
+              accept: ".json",
+              onChange: (e3) => {
+                loadBookmarksFile(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
+              }
+            }
+          ),
+          /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => fileInput.current?.click(), children: [
+            /* @__PURE__ */ a3(Upload, { size: 16 }),
+            t3("导入", "Import")
           ] }),
           /* @__PURE__ */ a3(
             "button",
             {
-              class: "primary",
+              class: "secondary",
               disabled: !filtered.length,
+              onClick: () => downloadJSON(filtered, "open-translate-saved.json"),
+              children: [
+                /* @__PURE__ */ a3(Download, { size: 16 }),
+                "JSON"
+              ]
+            }
+          ),
+          /* @__PURE__ */ a3("button", { class: "secondary", disabled: !filtered.length, onClick: exportCSV, children: [
+            /* @__PURE__ */ a3(Download, { size: 16 }),
+            "CSV"
+          ] }),
+          /* @__PURE__ */ a3("button", { class: "primary", disabled: !filtered.length, onClick: toggleReview, children: [
+            /* @__PURE__ */ a3(BookOpen, { size: 16 }),
+            card ? t3("结束复习", "Finish") : t3("卡片复习", "Review")
+          ] })
+        ] })
+      ] }),
+      card ? /* @__PURE__ */ a3("section", { class: "card study", children: [
+        /* @__PURE__ */ a3("div", { class: "study-bar", children: [
+          /* @__PURE__ */ a3("small", { children: [
+            review + 1,
+            " / ",
+            deck.length
+          ] }),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "secondary study-shuffle",
+              "aria-pressed": shuffled,
+              onClick: toggleShuffle,
+              children: [
+                /* @__PURE__ */ a3(Shuffle, { size: 15 }),
+                t3("随机顺序", "Shuffle")
+              ]
+            }
+          )
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "study-line", children: [
+          /* @__PURE__ */ a3("h2", { dir: "auto", children: card.original }),
+          "speechSynthesis" in window && /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "icon-button",
+              title: t3("朗读原文", "Read original aloud"),
+              onClick: () => speakText(card.original, card.source),
+              children: /* @__PURE__ */ a3(Volume2, { size: 17 })
+            }
+          )
+        ] }),
+        show ? /* @__PURE__ */ a3("div", { class: "study-line", children: [
+          /* @__PURE__ */ a3("p", { dir: "auto", children: card.translation }),
+          "speechSynthesis" in window && /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "icon-button",
+              title: t3("朗读译文", "Read translation aloud"),
+              onClick: () => speakText(card.translation, card.target),
+              children: /* @__PURE__ */ a3(Volume2, { size: 17 })
+            }
+          )
+        ] }) : /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => reveal(!0), children: t3("显示译文", "Reveal translation") }),
+        /* @__PURE__ */ a3("div", { class: "study-nav", children: [
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "secondary",
+              disabled: review <= 0,
               onClick: () => {
-                study(card ? -1 : 0), reveal(!1);
+                study(Math.max(0, review - 1)), reveal(!1);
               },
               children: [
-                /* @__PURE__ */ a3(BookOpen, { size: 16 }),
-                card ? t3("结束复习", "Finish") : t3("卡片复习", "Review")
+                /* @__PURE__ */ a3(ChevronLeft, { size: 16 }),
+                t3("上一张", "Previous")
+              ]
+            }
+          ),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "link",
+              onClick: () => {
+                review + 1 < deck.length ? (study(review + 1), reveal(!1)) : (study(-1), reveal(!1), setDeck([]));
+              },
+              children: [
+                review + 1 < deck.length ? t3("下一张", "Next") : t3("完成", "Done"),
+                /* @__PURE__ */ a3(ChevronRight, { size: 16 })
               ]
             }
           )
         ] })
-      ] }),
-      card ? /* @__PURE__ */ a3("section", { class: "card study", children: [
-        /* @__PURE__ */ a3("small", { children: [
-          review + 1,
-          " / ",
-          filtered.length
-        ] }),
-        /* @__PURE__ */ a3("h2", { dir: "auto", children: card.original }),
-        show ? /* @__PURE__ */ a3("p", { dir: "auto", children: card.translation }) : /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => reveal(!0), children: t3("显示译文", "Reveal translation") }),
-        /* @__PURE__ */ a3(
-          "button",
-          {
-            class: "link",
-            onClick: () => {
-              study(review + 1 < filtered.length ? review + 1 : -1), reveal(!1);
-            },
-            children: [
-              review + 1 < filtered.length ? t3("下一张", "Next") : t3("完成", "Done"),
-              /* @__PURE__ */ a3(ChevronRight, { size: 16 })
-            ]
-          }
-        )
       ] }) : /* @__PURE__ */ a3($, { children: [
         /* @__PURE__ */ a3("div", { class: "row library-search", children: [
           /* @__PURE__ */ a3("b", { children: [
@@ -10553,30 +11114,172 @@
               " ",
               new Date(item.created).toLocaleDateString()
             ] }),
+            /* @__PURE__ */ a3("div", { class: "actions", children: [
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  class: "icon-button",
+                  title: t3("加入术语库", "Promote to glossary"),
+                  onClick: () => {
+                    promoteToGlossary(item);
+                  },
+                  children: /* @__PURE__ */ a3(BookPlus, { size: 16 })
+                }
+              ),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  class: "icon-button",
+                  title: t3("编辑收藏", "Edit"),
+                  onClick: () => editingId === item.id ? setEditingId("") : startEdit(item),
+                  children: /* @__PURE__ */ a3(Pencil, { size: 16 })
+                }
+              ),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  class: "icon-button",
+                  title: t3("移除收藏", "Remove"),
+                  onClick: () => rpc("forget", item.id).then(setItems).catch(error),
+                  children: /* @__PURE__ */ a3(Trash, { size: 16 })
+                }
+              )
+            ] })
+          ] }),
+          editingId === item.id ? /* @__PURE__ */ a3("div", { class: "saved-edit", children: [
+            /* @__PURE__ */ a3("div", { class: "saved-langs", children: [
+              /* @__PURE__ */ a3(
+                Language,
+                {
+                  value: editDraft.source,
+                  auto: !0,
+                  label: t3("原文语言", "Source language"),
+                  change: (source) => setEditDraft({ ...editDraft, source })
+                }
+              ),
+              /* @__PURE__ */ a3(ArrowRight, { size: 15 }),
+              /* @__PURE__ */ a3(
+                Language,
+                {
+                  value: editDraft.target,
+                  label: t3("目标语言", "Target language"),
+                  change: (target) => setEditDraft({ ...editDraft, target })
+                }
+              )
+            ] }),
+            /* @__PURE__ */ a3("label", { class: "field", children: [
+              t3("原文", "Original"),
+              /* @__PURE__ */ a3(
+                "textarea",
+                {
+                  class: "control",
+                  rows: 2,
+                  value: editDraft.original,
+                  onInput: (e3) => setEditDraft({ ...editDraft, original: e3.currentTarget.value })
+                }
+              )
+            ] }),
+            /* @__PURE__ */ a3("label", { class: "field", children: [
+              t3("译文", "Translation"),
+              /* @__PURE__ */ a3(
+                "textarea",
+                {
+                  class: "control",
+                  rows: 2,
+                  value: editDraft.translation,
+                  onInput: (e3) => setEditDraft({ ...editDraft, translation: e3.currentTarget.value })
+                }
+              )
+            ] }),
+            /* @__PURE__ */ a3("div", { class: "button-group", children: [
+              /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: () => setEditingId(""), children: [
+                /* @__PURE__ */ a3(X, { size: 15 }),
+                t3("取消", "Cancel")
+              ] }),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "primary",
+                  disabled: !editDraft.original.trim() || !editDraft.translation.trim(),
+                  onClick: () => {
+                    saveEdit();
+                  },
+                  children: [
+                    /* @__PURE__ */ a3(Check, { size: 15 }),
+                    t3("保存", "Save")
+                  ]
+                }
+              )
+            ] })
+          ] }) : /* @__PURE__ */ a3($, { children: [
+            /* @__PURE__ */ a3("p", { dir: "auto", children: item.original }),
+            /* @__PURE__ */ a3("p", { dir: "auto", children: item.translation }),
+            /* @__PURE__ */ a3(
+              TextActions,
+              {
+                original: item.original,
+                result: item.translation,
+                source: item.source,
+                target: item.target
+              }
+            )
+          ] })
+        ] }, item.id)),
+        filtered.length > limit && /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => more(limit + 30), children: t3("显示更多", "Show more") })
+      ] }),
+      pendingImport && /* @__PURE__ */ a3(
+        Modal,
+        {
+          title: t3("导入已收藏译文", "Import saved translations"),
+          onClose: () => !importing && setPendingImport(void 0),
+          footer: /* @__PURE__ */ a3($, { children: [
             /* @__PURE__ */ a3(
               "button",
               {
-                class: "icon-button",
-                title: t3("移除收藏", "Remove"),
-                onClick: () => rpc("forget", item.id).then(setItems).catch(error),
-                children: /* @__PURE__ */ a3(Trash, { size: 16 })
+                type: "button",
+                class: "secondary",
+                disabled: importing,
+                onClick: () => setPendingImport(void 0),
+                children: t3("取消", "Cancel")
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "primary",
+                disabled: importing,
+                onClick: () => {
+                  confirmBookmarkImport();
+                },
+                children: t3("确认导入", "Import")
               }
             )
           ] }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: item.original }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: item.translation }),
-          /* @__PURE__ */ a3(
-            TextActions,
-            {
-              original: item.original,
-              result: item.translation,
-              source: item.source,
-              target: item.target
-            }
-          )
-        ] }, item.id)),
-        filtered.length > limit && /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => more(limit + 30), children: t3("显示更多", "Show more") })
-      ] })
+          children: [
+            /* @__PURE__ */ a3("p", { children: t3(
+              `检测到 ${pendingImport.length} 条收藏记录（上限 2,000 条 / 2 MB）。`,
+              `Found ${pendingImport.length} saved translation(s) (limit 2,000 items / 2 MB).`
+            ) }),
+            /* @__PURE__ */ a3("div", { class: "modal-section", children: [
+              /* @__PURE__ */ a3("h3", { children: t3("导入方式", "Import mode") }),
+              /* @__PURE__ */ a3(
+                Tabs,
+                {
+                  label: t3("导入方式", "Import mode"),
+                  value: importMode,
+                  items: [
+                    ["merge", t3("合并（保留现有收藏）", "Merge (keep existing)")],
+                    ["replace", t3("替换全部收藏", "Replace all")]
+                  ],
+                  onSelect: setImportMode
+                }
+              )
+            ] })
+          ]
+        }
+      )
     ] });
   }
 
@@ -14344,6 +15047,13 @@ registerProcessor(
     if (approve && !engine(id).free && !secret(next, id)) throw new Error("key");
     return next;
   }
+  function bookmarkKey(item) {
+    return item.original + "\0" + item.target;
+  }
+  function checkBookmarkLimits(items) {
+    if (items.length > 2e3 || JSON.stringify(items).length > 2e6) throw new Error("large");
+    return items;
+  }
   function withBookmark(bookmarks, data) {
     let { original, translation, source, target } = data;
     if (!original?.trim() || !translation?.trim()) throw new Error("empty");
@@ -14352,8 +15062,46 @@ registerProcessor(
       { original, translation, source, target, id: uniqueId(), created: Date.now() },
       ...prior
     ];
-    if (items.length > 2e3 || JSON.stringify(items).length > 2e6) throw new Error("large");
-    return items;
+    return checkBookmarkLimits(items);
+  }
+  function withImportedBookmarks(existing, incoming, mode) {
+    if (!Array.isArray(incoming) || mode !== "merge" && mode !== "replace") throw new Error("invalid");
+    let merged = /* @__PURE__ */ new Map(), usedIds = /* @__PURE__ */ new Set();
+    if (mode === "merge")
+      for (let item of existing)
+        merged.set(bookmarkKey(item), item), usedIds.add(item.id);
+    let now = Date.now();
+    for (let raw of incoming) {
+      let item = normalizeBookmarkInput(raw), key = bookmarkKey(item), prev = merged.get(key), id = prev?.id;
+      id || (id = item.id && !usedIds.has(item.id) ? item.id : uniqueId(), usedIds.add(id)), merged.set(key, {
+        id,
+        original: item.original,
+        translation: item.translation,
+        source: item.source,
+        target: item.target,
+        created: item.created ?? prev?.created ?? now
+      });
+    }
+    let items = [...merged.values()];
+    return mode === "merge" && items.sort((a4, b) => b.created - a4.created), checkBookmarkLimits(items);
+  }
+  function withEditedBookmark(bookmarks, data) {
+    let { id, original, translation, source, target } = data, index2 = bookmarks.findIndex((b) => b.id === id);
+    if (index2 === -1) throw new Error("invalid");
+    if (typeof original != "string" || typeof translation != "string" || !original.trim() || !translation.trim())
+      throw new Error("empty");
+    if (original.length > 5e3 || translation.length > 1e4) throw new Error("length");
+    let current3 = bookmarks[index2], nextSource = source ?? current3.source, nextTarget = target ?? current3.target;
+    if (nextSource !== "auto" && !langCodes.includes(nextSource)) throw new Error("invalid");
+    if (!langCodes.includes(nextTarget)) throw new Error("invalid");
+    let updated = {
+      ...current3,
+      original,
+      translation,
+      source: nextSource,
+      target: nextTarget
+    }, items = bookmarks.map((b) => b.id === id ? updated : b).filter((b) => b.id === id || b.original !== original || b.target !== nextTarget);
+    return checkBookmarkLimits(items);
   }
 
   // src/userscript/transport.ts
@@ -14623,6 +15371,14 @@ registerProcessor(
           let items = library().filter((item) => item.id !== data);
           return write(libraryKey, items), items;
         }
+        case "importBookmarks": {
+          let req = data, items = withImportedBookmarks(library(), req.items, req.mode);
+          return write(libraryKey, items), items;
+        }
+        case "editBookmark": {
+          let items = withEditedBookmark(library(), data);
+          return write(libraryKey, items), items;
+        }
         case "clear":
           return this.queue.clear(), !0;
         default:
@@ -14818,18 +15574,18 @@ registerProcessor(
       }
       let lines = text.trim().split(/\r?\n/);
       if (lines.shift() !== "// ==UserScript==" || lines.pop() !== "// ==/UserScript==") return;
-      let fields2 = /* @__PURE__ */ new Map();
+      let fields = /* @__PURE__ */ new Map();
       for (let line of lines) {
         let match = /^\/\/\s+@(\S+)(?:\s+(.+))?$/.exec(line);
         if (!match) return;
         let [, field, value] = match;
         if (["namespace", "name", "version", "updateURL", "downloadURL"].includes(field)) {
-          if (fields2.has(field)) return;
-          fields2.set(field, value);
+          if (fields.has(field)) return;
+          fields.set(field, value);
         }
       }
-      let latest = fields2.get("version");
-      if (fields2.get("name") === name && fields2.get("namespace") === namespace && fields2.get("updateURL") === metaURL && fields2.get("downloadURL") === downloadURL && valid(latest))
+      let latest = fields.get("version");
+      if (fields.get("name") === name && fields.get("namespace") === namespace && fields.get("updateURL") === metaURL && fields.get("downloadURL") === downloadURL && valid(latest))
         return latest;
     }
     function fetchVersion() {
@@ -17734,6 +18490,184 @@ select.control {
   color: var(--accent);
   font-size: 19px;
 }
+.study-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.study-shuffle[aria-pressed='true'] {
+  background: var(--mint);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+.study-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.study-nav {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+}
+.glossary-head {
+  flex-wrap: wrap;
+}
+.glossary-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.glossary-tools .search {
+  width: auto;
+  flex: 1 1 180px;
+  max-width: 260px;
+}
+.glossary-tools select.control {
+  min-width: 140px;
+  max-width: 210px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.saved-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.saved-edit textarea.control {
+  resize: vertical;
+  min-height: 60px;
+}
+.saved-langs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.saved-langs .select-wrap {
+  flex: 1 1 130px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.saved-edit > .button-group {
+  justify-content: flex-end;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(12, 24, 21, 0.52);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  pointer-events: auto;
+}
+.modal {
+  width: min(520px, 100%);
+  max-height: min(86vh, 720px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 56px rgba(9, 28, 24, 0.28);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.modal-body {
+  padding: 18px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--line);
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.stat-box {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+}
+.stat-box b {
+  display: block;
+  font-size: 18px;
+  color: var(--ink);
+}
+.modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+.check-row input[type='checkbox'] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  cursor: pointer;
+}
+.check-row > div {
+  min-width: 0;
+}
+.diff-list {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.diff-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.diff-list li span {
+  font-weight: 550;
+  color: var(--ink);
+}
 `;
 
   // public/responsive.css
@@ -18011,6 +18945,28 @@ select.control {
   }
   .stack h2 {
     font-size: 16px;
+  }
+  .glossary-tools {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .glossary-tools select.control,
+  .glossary-tools .search {
+    width: 100%;
+    max-width: 100%;
+    flex: 1 1 100%;
+  }
+  .stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .modal-backdrop {
+    padding: 12px;
+  }
+  .modal-head,
+  .modal-body,
+  .modal-foot {
+    padding-inline: 16px;
   }
 }
 `;
@@ -18583,6 +19539,22 @@ select.control {
   gap: 6px;
   margin-top: 5px;
 }
+.ot-app .glossary-tools {
+  width: 100%;
+  justify-content: flex-start;
+}
+.ot-app .glossary-tools select.control,
+.ot-app .glossary-tools .search {
+  max-width: 100%;
+  flex: 1 1 140px;
+}
+.ot-app .modal-backdrop {
+  z-index: 6;
+  padding: 12px;
+}
+.ot-app .modal {
+  max-height: calc(100dvh - 24px);
+}
 `;
 
   // public/content.css
@@ -18772,6 +19744,7 @@ lucide-preact/dist/esm/icons/arrow-right.mjs:
 lucide-preact/dist/esm/icons/arrow-up-right.mjs:
 lucide-preact/dist/esm/icons/audio-lines.mjs:
 lucide-preact/dist/esm/icons/book-open.mjs:
+lucide-preact/dist/esm/icons/book-plus.mjs:
 lucide-preact/dist/esm/icons/captions.mjs:
 lucide-preact/dist/esm/icons/check.mjs:
 lucide-preact/dist/esm/icons/chevron-down.mjs:
@@ -18807,6 +19780,7 @@ lucide-preact/dist/esm/icons/search.mjs:
 lucide-preact/dist/esm/icons/settings-2.mjs:
 lucide-preact/dist/esm/icons/settings.mjs:
 lucide-preact/dist/esm/icons/shield-check.mjs:
+lucide-preact/dist/esm/icons/shuffle.mjs:
 lucide-preact/dist/esm/icons/sliders-horizontal.mjs:
 lucide-preact/dist/esm/icons/square.mjs:
 lucide-preact/dist/esm/icons/star.mjs:

@@ -565,3 +565,19 @@
   gap: 6px;
   margin-top: 5px;
 }
+.ot-app .glossary-tools {
+  width: 100%;
+  justify-content: flex-start;
+}
+.ot-app .glossary-tools select.control,
+.ot-app .glossary-tools .search {
+  max-width: 100%;
+  flex: 1 1 140px;
+}
+.ot-app .modal-backdrop {
+  z-index: 6;
+  padding: 12px;
+}
+.ot-app .modal {
+  max-height: calc(100dvh - 24px);
+}

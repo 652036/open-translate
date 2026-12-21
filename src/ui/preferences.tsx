@@ -14,16 +14,20 @@ import {
   Info,
 } from 'lucide-preact'
 import {
+  createBackup,
   importPreferences,
+  inspectBackup,
   normalizeDomain,
-  portable,
+  type AutomationDiff,
+  type BackupPreview,
+  type ImportMode,
   type Rule,
   type Settings,
 } from '../shared/settings'
 import { confirmProvider, rpc } from '../shared/messages'
 import { engine } from '../shared/catalog'
 import { languages as languageList, type Lang } from '../shared/languages'
-import { Language, Pair, Tabs, Toggle, downloadJSON, useSession, languageName } from './common'
+import { Language, Modal, Pair, Tabs, Toggle, downloadJSON, useSession, languageName } from './common'
 
 export function Option({
   title,
@@ -549,29 +553,106 @@ export function Sites() {
   )
 }
 
+function formatAutomationValue(
+  diff: AutomationDiff,
+  t: (zh: string, en: string) => string,
+  value: AutomationDiff['current'],
+) {
+  if (diff.field === 'hoverKey') return value === 'Control' ? 'Ctrl' : String(value)
+  if (diff.field === 'minuteLimits') {
+    const limits = value as Settings['minuteLimits']
+    const parts: string[] = []
+    if (limits.google) parts.push(`Google: ${limits.google}/min`)
+    if (limits.bing) parts.push(`Bing: ${limits.bing}/min`)
+    return parts.length ? parts.join(', ') : t('无限制', 'None')
+  }
+  return value ? t('开启', 'On') : t('关闭', 'Off')
+}
+
+function automationFieldLabel(field: AutomationDiff['field'], t: (zh: string, en: string) => string) {
+  switch (field) {
+    case 'hover':
+      return t('悬停翻译', 'Hover translation')
+    case 'hoverKey':
+      return t('悬停快捷键', 'Hover key')
+    case 'tripleSpace':
+      return t('连按三次空格翻译', 'Triple-space translation')
+    case 'subtitles':
+      return t('自动翻译字幕', 'Automatic captions')
+    case 'pageCaptions':
+      return t('翻译网页时一起翻译视频字幕', 'Include video captions with page translation')
+    case 'captionPreload':
+      return t('预翻译视频字幕', 'Translate video captions ahead')
+    case 'minuteLimits':
+      return t('每分钟请求上限', 'Per-minute request limits')
+  }
+}
+
 export function Privacy() {
   const { s, config, reload, t, save, error, toast } = useSession()
   const file = useRef<HTMLInputElement>(null)
+  const [includeBookmarks, setIncludeBookmarks] = useState(false)
+  const [pending, setPending] = useState<{ raw: unknown; preview: BackupPreview }>()
+  const [mode, setMode] = useState<ImportMode>('merge')
+  const [restoreAutomation, setRestoreAutomation] = useState(false)
+  const [restoreAutoRules, setRestoreAutoRules] = useState(false)
+  const [importing, setImporting] = useState(false)
+
+  async function exportFile() {
+    try {
+      const items = includeBookmarks ? await rpc('items') : undefined
+      downloadJSON(
+        createBackup(s, items),
+        includeBookmarks ? 'open-translate-backup.json' : 'open-translate-preferences.json',
+      )
+    } catch (e) {
+      error(e)
+    }
+  }
+
   async function importFile(input: File | undefined) {
     if (!input) return
     try {
-      if (input.size > 3e6) throw new Error('large')
-      const next = importPreferences(JSON.parse(await input.text()), s)
-      if (
-        !confirm(
-          t(
-            '导入会替换偏好、术语和站点规则，自动翻译规则将改为手动。继续？',
-            'Replace preferences, glossary and site rules? Automatic site rules will become manual.',
-          ),
-        )
+      if (input.size > 5e6) throw new Error('large')
+      const raw = JSON.parse(await input.text())
+      const preview = inspectBackup(raw, s)
+      setMode('merge')
+      setRestoreAutomation(false)
+      setRestoreAutoRules(false)
+      setPending({ raw, preview })
+    } catch (e) {
+      error(
+        e instanceof Error && (e.message === 'large' || e.message === 'length') ? e.message : 'invalid',
       )
-        return
-      await save(next)
-      toast(t('配置已导入', 'Preferences imported'))
-    } catch {
-      error('invalid')
     }
   }
+
+  async function confirmImport() {
+    if (!pending || importing) return
+    setImporting(true)
+    try {
+      const next = importPreferences(pending.raw, s, {
+        mode,
+        restoreAutomation,
+        restoreAutoRules,
+      })
+      if (pending.preview.hasBookmarks) {
+        await rpc('importBookmarks', { items: pending.preview.bookmarks, mode })
+      }
+      await save(next)
+      setPending(undefined)
+      toast(
+        pending.preview.hasBookmarks
+          ? t('配置与收藏已导入', 'Backup and saved items imported')
+          : t('配置已导入', 'Preferences imported'),
+      )
+    } catch (e) {
+      error(e)
+    } finally {
+      setImporting(false)
+    }
+  }
+
   return (
     <>
       <div class="page-heading">
@@ -704,10 +785,23 @@ export function Privacy() {
           </button>
         </Option>
         <Option
+          title={t('导出时包含已收藏译文', 'Include saved translations in backup')}
+          hint={t(
+            '开启后会在版本 2 备份文件中打包最多 2,000 条收藏。',
+            'Bundles up to 2,000 saved translations into the version 2 backup file.',
+          )}
+        >
+          <Toggle
+            label={t('导出时包含已收藏译文', 'Include saved translations in backup')}
+            checked={includeBookmarks}
+            onChange={setIncludeBookmarks}
+          />
+        </Option>
+        <Option
           title={t('导入与导出', 'Import & export')}
           hint={t(
-            '包含偏好、站点和术语。排除服务地址、密钥与收藏。',
-            'Includes preferences, rules and terms. Excludes providers, keys and saved items.',
+            '支持版本 2 完整备份与版本 1 偏好文件。始终排除翻译服务、自定义地址与 API 密钥。',
+            'Supports version 2 bundles and version 1 preferences files. Always excludes providers, endpoints and API keys.',
           )}
         >
           <input
@@ -725,18 +819,143 @@ export function Privacy() {
               <Upload size={15} />
               {t('导入', 'Import')}
             </button>
-            <button
-              class="secondary"
-              onClick={() =>
-                downloadJSON({ version: 1, preferences: portable(s) }, 'open-translate-preferences.json')
-              }
-            >
+            <button class="secondary" onClick={() => void exportFile()}>
               <Download size={15} />
               {t('导出', 'Export')}
             </button>
           </div>
         </Option>
       </section>
+      {pending && (
+        <Modal
+          title={t('确认导入备份', 'Review backup import')}
+          onClose={() => !importing && setPending(undefined)}
+          footer={
+            <>
+              <button
+                type="button"
+                class="secondary"
+                disabled={importing}
+                onClick={() => setPending(undefined)}
+              >
+                {t('取消', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                class="primary"
+                disabled={importing}
+                onClick={() => void confirmImport()}
+              >
+                {t('确认导入', 'Import backup')}
+              </button>
+            </>
+          }
+        >
+          <small>
+            {t(
+              `备份格式：版本 ${pending.preview.version}。翻译服务、自定义地址和 API 密钥不会被导入。`,
+              `Backup format: version ${pending.preview.version}. Providers, custom endpoints and API keys are never imported.`,
+            )}
+          </small>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <b>{pending.preview.counts.rules}</b>
+              <small>{t('站点规则', 'Site rules')}</small>
+            </div>
+            <div class="stat-box">
+              <b>{pending.preview.counts.glossary}</b>
+              <small>{t('术语词条', 'Glossary terms')}</small>
+            </div>
+            <div class="stat-box">
+              <b>
+                {pending.preview.hasBookmarks ? pending.preview.counts.bookmarks : t('未包含', 'None')}
+              </b>
+              <small>{t('已收藏译文', 'Saved items')}</small>
+            </div>
+          </div>
+          <div class="modal-section">
+            <h3>{t('导入方式', 'Import mode')}</h3>
+            <Tabs
+              label={t('导入方式', 'Import mode')}
+              value={mode}
+              items={[
+                ['merge', t('合并（保留现有项）', 'Merge (keep existing)')],
+                ['replace', t('替换全部', 'Replace all')],
+              ]}
+              onSelect={setMode}
+            />
+            <small>
+              {mode === 'merge'
+                ? t(
+                    '保留不冲突的本机站点规则、术语和收藏，同名或同域名项将更新为导入内容。',
+                    'Keeps non-conflicting local rules, glossary terms and saved items; matching entries are updated.',
+                  )
+                : t(
+                    '用备份中的内容替换现有站点规则、术语，以及（若备份包含）已收藏译文。',
+                    'Replaces existing site rules, glossary terms, and saved items (if included in the backup).',
+                  )}
+            </small>
+          </div>
+          <div class="modal-section">
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={restoreAutomation}
+                onChange={(e) => setRestoreAutomation(e.currentTarget.checked)}
+              />
+              <div>
+                <b>
+                  {t('恢复触发、字幕与频率限制设置', 'Restore trigger, caption & rate-limit settings')}
+                </b>
+                <small>
+                  {pending.preview.automationDiffs.length
+                    ? t(
+                        `发现 ${pending.preview.automationDiffs.length} 项与当前设置不同；不勾选将保留本机值。`,
+                        `${pending.preview.automationDiffs.length} setting(s) differ from local values; leave unchecked to keep local settings.`,
+                      )
+                    : t(
+                        '备份中的相关设置与当前本机一致。',
+                        'These settings match your current local values.',
+                      )}
+                </small>
+              </div>
+            </label>
+            {pending.preview.automationDiffs.length > 0 && (
+              <ul class="diff-list">
+                {pending.preview.automationDiffs.map((diff) => (
+                  <li key={diff.field}>
+                    <span>{automationFieldLabel(diff.field, t)}</span>
+                    <small>
+                      {formatAutomationValue(diff, t, diff.current)} →{' '}
+                      {formatAutomationValue(diff, t, diff.incoming)}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div class="modal-section">
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={restoreAutoRules}
+                onChange={(e) => setRestoreAutoRules(e.currentTarget.checked)}
+              />
+              <div>
+                <b>
+                  {t('保留自动翻译规则与字幕选择器', 'Restore automatic site rules & caption selectors')}
+                </b>
+                <small>
+                  {t(
+                    `备份包含 ${pending.preview.autoRules} 条自动翻译规则和 ${pending.preview.captionSelectorRules} 条字幕选择器。不勾选将自动降级为手动并移除字幕选择器。`,
+                    `Backup contains ${pending.preview.autoRules} automatic rule(s) and ${pending.preview.captionSelectorRules} caption selector(s). Leaving unchecked downgrades auto rules to manual and clears caption selectors.`,
+                  )}
+                </small>
+              </div>
+            </label>
+          </div>
+        </Modal>
+      )}
     </>
   )
 }

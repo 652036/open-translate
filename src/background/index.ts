@@ -1,6 +1,8 @@
 import {
   approved,
   bookmarks,
+  editBookmark,
+  importBookmarks,
   locked,
   publicConfig,
   readState,
@@ -243,6 +245,10 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         await chrome.storage.local.set({ bookmarks: items })
         return items
       })
+    case 'importBookmarks':
+      return locked(() => importBookmarks(data as Protocol['importBookmarks'][0]))
+    case 'editBookmark':
+      return locked(() => editBookmark(data as Protocol['editBookmark'][0]))
     case 'clear':
       queue.clear()
       return true

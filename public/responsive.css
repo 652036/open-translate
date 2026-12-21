@@ -273,4 +273,26 @@
   .stack h2 {
     font-size: 16px;
   }
+  .glossary-tools {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .glossary-tools select.control,
+  .glossary-tools .search {
+    width: 100%;
+    max-width: 100%;
+    flex: 1 1 100%;
+  }
+  .stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .modal-backdrop {
+    padding: 12px;
+  }
+  .modal-head,
+  .modal-body,
+  .modal-foot {
+    padding-inline: 16px;
+  }
 }

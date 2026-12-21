@@ -214,3 +214,208 @@ test('Web context only includes an eligible adjacent source, is scoped separatel
   await eventually(async () => (await page.locator('[data-open-translate=translation]').count()) === 6)
   assert.ok(sent.length >= 6 && sent.every((s) => !s.previous))
 })
+
+test('v2 backup export with bookmarks, import review modal (merge/replace & opt-ins), and v1 compatibility', async (t) => {
+  const { app, goto, rpc, save } = await setup(t)
+  await save({
+    hover: true,
+    hoverKey: 'Shift',
+    tripleSpace: true,
+    subtitles: true,
+    pageCaptions: false,
+    captionPreload: false,
+    minuteLimits: { google: 33, bing: 12 },
+    rules: [{ domain: 'auto.example', action: 'auto', captionSelector: '.active-cue' }],
+    glossary: [{ from: 'Open Translate', to: '开译', target: 'zh-CN' }],
+  })
+  await rpc('add', {
+    original: 'Good morning',
+    translation: '早上好',
+    source: 'en',
+    target: 'zh-CN',
+  })
+
+  await goto('privacy')
+  await app.getByRole('switch', { name: '导出时包含已收藏译文' }).click()
+  const [download] = await Promise.all([
+    app.waitForEvent('download'),
+    app.getByRole('button', { name: '导出' }).click(),
+  ])
+  const exportedText = await readFile(await download.path(), 'utf8')
+  const exported = JSON.parse(exportedText)
+  assert.equal(exported.version, 2)
+  assert.equal(exported.bookmarks.length, 1)
+  assert.equal(exported.preferences.hover, true)
+  assert.equal(exported.preferences.minuteLimits.google, 33)
+
+  // Reset local state to different values and add a local rule, glossary term, and bookmark
+  await save({
+    hover: false,
+    hoverKey: 'Alt',
+    tripleSpace: false,
+    subtitles: false,
+    pageCaptions: true,
+    captionPreload: true,
+    minuteLimits: { google: 5 },
+    rules: [{ domain: 'local.example', action: 'never' }],
+    glossary: [{ from: 'LocalOnly', to: '本地', target: 'zh-CN' }],
+  })
+  await rpc('importBookmarks', {
+    items: [{ original: 'Local phrase', translation: '本地短语', source: 'en', target: 'zh-CN' }],
+    mode: 'replace',
+  })
+
+  // Import in default Merge mode with opt-ins unchecked
+  await app.locator('input[accept=".json"]').setInputFiles({
+    name: 'open-translate-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(exportedText),
+  })
+  const dialog = app.getByRole('dialog', { name: '确认导入备份' })
+  await dialog.waitFor()
+  await dialog.getByRole('button', { name: '确认导入' }).click()
+  await dialog.waitFor({ state: 'detached' })
+
+  const mergedConfig = await rpc('config')
+  assert.equal(mergedConfig.settings.hover, false)
+  assert.equal(mergedConfig.settings.minuteLimits.google, 5)
+  assert.equal(mergedConfig.settings.rules.length, 2)
+  assert.equal(mergedConfig.settings.rules.find((r) => r.domain === 'auto.example')?.action, 'manual')
+  assert.equal(
+    mergedConfig.settings.rules.find((r) => r.domain === 'auto.example')?.captionSelector,
+    undefined,
+  )
+  assert.equal(mergedConfig.settings.glossary.length, 2)
+  assert.equal((await rpc('items')).length, 2)
+
+  // Now import again with Replace mode and BOTH opt-in checkboxes checked
+  await app.locator('input[accept=".json"]').setInputFiles({
+    name: 'open-translate-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(exportedText),
+  })
+  await dialog.waitFor()
+  await dialog.getByRole('button', { name: '替换全部' }).click()
+  await dialog.getByLabel('恢复触发、字幕与频率限制设置', { exact: false }).check()
+  await dialog.getByLabel('保留自动翻译规则与字幕选择器', { exact: false }).check()
+  await dialog.getByRole('button', { name: '确认导入' }).click()
+  await dialog.waitFor({ state: 'detached' })
+
+  const restoredConfig = await rpc('config')
+  assert.equal(restoredConfig.settings.hover, true)
+  assert.equal(restoredConfig.settings.hoverKey, 'Shift')
+  assert.equal(restoredConfig.settings.tripleSpace, true)
+  assert.equal(restoredConfig.settings.subtitles, true)
+  assert.equal(restoredConfig.settings.pageCaptions, false)
+  assert.equal(restoredConfig.settings.captionPreload, false)
+  assert.deepEqual(restoredConfig.settings.minuteLimits, { google: 33, bing: 12 })
+  assert.equal(restoredConfig.settings.rules.length, 1)
+  assert.equal(restoredConfig.settings.rules[0].action, 'auto')
+  assert.equal(restoredConfig.settings.rules[0].captionSelector, '.active-cue')
+  assert.equal((await rpc('items')).length, 1)
+
+  // Verify v1 backup file still imports cleanly
+  const v1 = JSON.stringify({
+    version: 1,
+    preferences: { glossary: [{ from: 'Legacy', to: '旧版' }] },
+  })
+  await app.locator('input[accept=".json"]').setInputFiles({
+    name: 'v1.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(v1),
+  })
+  await dialog.waitFor()
+  await dialog.getByRole('button', { name: '确认导入' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal((await rpc('config')).settings.glossary.length, 2)
+})
+
+test('glossary language filter, TSV round-trip, bulk delete, and library JSON import/edit/promote/flashcards', async (t) => {
+  const { app, goto, rpc, save } = await setup(t)
+  await save({
+    glossary: [
+      { from: 'Cat', to: '猫', target: 'zh-CN' },
+      { from: 'Dog', to: '犬', target: 'ja' },
+      { from: 'Brand', to: 'Brand' },
+    ],
+  })
+  await goto('glossary')
+  await app.getByLabel('按目标语言筛选').selectOption('ja')
+  assert.equal(await app.locator('.term-item').count(), 1)
+
+  const [tsvDownload] = await Promise.all([
+    app.waitForEvent('download'),
+    app.getByRole('button', { name: 'TSV' }).click(),
+  ])
+  const tsvText = await readFile(await tsvDownload.path(), 'utf8')
+  assert.equal(tsvText.trim(), 'Dog\t犬\tja')
+
+  // Bulk delete filtered (ja) term with confirmation
+  await app.getByRole('button', { name: '删除匹配项' }).click()
+  const delDialog = app.getByRole('dialog', { name: '删除匹配的术语' })
+  await delDialog.waitFor()
+  await delDialog.getByRole('button', { name: '确认删除' }).click()
+  await delDialog.waitFor({ state: 'detached' })
+  assert.equal((await rpc('config')).settings.glossary.length, 2)
+
+  // Re-import the exported TSV cleanly
+  await app.locator('input[accept=".json,.tsv,.txt"]').setInputFiles({
+    name: 'glossary.tsv',
+    mimeType: 'text/tab-separated-values',
+    buffer: Buffer.from(tsvText),
+  })
+  await eventually(async () => (await rpc('config')).settings.glossary.length === 3)
+
+  // Saved translations: JSON import, JSON export, inline edit, glossary promotion, flashcards
+  await goto('library')
+  const sampleBookmarks = [
+    { original: 'Alpha', translation: '阿尔法', source: 'en', target: 'zh-CN', created: 1000 },
+    { original: 'Beta', translation: '贝塔', source: 'en', target: 'zh-CN', created: 2000 },
+  ]
+  await app.locator('input[accept=".json"]').setInputFiles({
+    name: 'saved.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(sampleBookmarks)),
+  })
+  const importDialog = app.getByRole('dialog', { name: '导入已收藏译文' })
+  await importDialog.waitFor()
+  await importDialog.getByRole('button', { name: '确认导入' }).click()
+  await importDialog.waitFor({ state: 'detached' })
+  await eventually(async () => (await app.locator('.saved').count()) === 2)
+
+  // Export JSON
+  const [jsonDownload] = await Promise.all([
+    app.waitForEvent('download'),
+    app.getByRole('button', { name: 'JSON' }).click(),
+  ])
+  const exportedSaved = JSON.parse(await readFile(await jsonDownload.path(), 'utf8'))
+  assert.equal(exportedSaved.length, 2)
+
+  // Inline edit first saved card
+  await app.locator('.saved').first().getByTitle('编辑收藏').click()
+  await app.locator('.saved-edit textarea').nth(1).fill('贝塔（已编辑）')
+  await app.locator('.saved-edit').getByRole('button', { name: '保存' }).click()
+  await app.locator('.saved').first().getByText('贝塔（已编辑）').waitFor()
+
+  // Promote first saved card to glossary
+  await app.locator('.saved').first().getByTitle('加入术语库').click()
+  await eventually(async () =>
+    (await rpc('config')).settings.glossary.some((g) => g.from === 'Beta' && g.to === '贝塔（已编辑）'),
+  )
+
+  // Flashcards: shuffle, next, previous, speech buttons
+  await app.getByRole('button', { name: '卡片复习' }).click()
+  await app.locator('.study').waitFor()
+  const shuffleBtn = app.getByRole('button', { name: '随机顺序' })
+  assert.equal(await shuffleBtn.getAttribute('aria-pressed'), 'false')
+  await shuffleBtn.click()
+  assert.equal(await shuffleBtn.getAttribute('aria-pressed'), 'true')
+  assert.equal(await app.getByRole('button', { name: '上一张' }).isDisabled(), true)
+  await app.getByTitle('朗读原文').waitFor()
+  await app.getByRole('button', { name: '显示译文' }).click()
+  await app.getByTitle('朗读译文').waitFor()
+  await app.getByRole('button', { name: '下一张' }).click()
+  await app.locator('.study-bar small').filter({ hasText: '2 / 2' }).waitFor()
+  await app.getByRole('button', { name: '上一张' }).click()
+  await app.locator('.study-bar small').filter({ hasText: '1 / 2' }).waitFor()
+})

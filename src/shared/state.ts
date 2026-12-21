@@ -1,5 +1,12 @@
 import { endpoint, engineIds, engine, type EngineId } from './catalog'
-import { type Bookmark, type Settings, normalizeSettings } from './settings'
+import {
+  type Bookmark,
+  type ImportMode,
+  type Settings,
+  normalizeBookmarkInput,
+  normalizeSettings,
+} from './settings'
+import { langCodes, type Lang, type Source } from './languages'
 import type { Config, Protocol } from './messages'
 
 type KeyEntry = { url: string; key: string }
@@ -70,6 +77,13 @@ export function withSettings(
   return next
 }
 
+function bookmarkKey(item: Pick<Bookmark, 'original' | 'target'>) {
+  return item.original + '\0' + item.target
+}
+function checkBookmarkLimits(items: Bookmark[]) {
+  if (items.length > 2000 || JSON.stringify(items).length > 2000000) throw new Error('large')
+  return items
+}
 export function withBookmark(bookmarks: Bookmark[], data: Protocol['add'][0]) {
   const { original, translation, source, target } = data
   if (!original?.trim() || !translation?.trim()) throw new Error('empty')
@@ -79,6 +93,74 @@ export function withBookmark(bookmarks: Bookmark[], data: Protocol['add'][0]) {
     { original, translation, source, target, id: uniqueId(), created: Date.now() },
     ...prior,
   ]
-  if (items.length > 2000 || JSON.stringify(items).length > 2000000) throw new Error('large')
-  return items
+  return checkBookmarkLimits(items)
+}
+export function withImportedBookmarks(
+  existing: Bookmark[],
+  incoming: unknown[],
+  mode: ImportMode,
+): Bookmark[] {
+  if (!Array.isArray(incoming) || (mode !== 'merge' && mode !== 'replace')) throw new Error('invalid')
+  const merged = new Map<string, Bookmark>()
+  const usedIds = new Set<string>()
+  if (mode === 'merge') {
+    for (const item of existing) {
+      merged.set(bookmarkKey(item), item)
+      usedIds.add(item.id)
+    }
+  }
+  const now = Date.now()
+  for (const raw of incoming) {
+    const item = normalizeBookmarkInput(raw)
+    const key = bookmarkKey(item)
+    const prev = merged.get(key)
+    let id = prev?.id
+    if (!id) {
+      id = item.id && !usedIds.has(item.id) ? item.id : uniqueId()
+      usedIds.add(id)
+    }
+    merged.set(key, {
+      id,
+      original: item.original,
+      translation: item.translation,
+      source: item.source,
+      target: item.target,
+      created: item.created ?? prev?.created ?? now,
+    })
+  }
+  const items = [...merged.values()]
+  if (mode === 'merge') items.sort((a, b) => b.created - a.created)
+  return checkBookmarkLimits(items)
+}
+export function withEditedBookmark(
+  bookmarks: Bookmark[],
+  data: Protocol['editBookmark'][0],
+): Bookmark[] {
+  const { id, original, translation, source, target } = data
+  const index = bookmarks.findIndex((b) => b.id === id)
+  if (index === -1) throw new Error('invalid')
+  if (
+    typeof original !== 'string' ||
+    typeof translation !== 'string' ||
+    !original.trim() ||
+    !translation.trim()
+  )
+    throw new Error('empty')
+  if (original.length > 5000 || translation.length > 10000) throw new Error('length')
+  const current = bookmarks[index]
+  const nextSource: Source = source ?? current.source
+  const nextTarget: Lang = target ?? current.target
+  if (nextSource !== 'auto' && !langCodes.includes(nextSource)) throw new Error('invalid')
+  if (!langCodes.includes(nextTarget)) throw new Error('invalid')
+  const updated: Bookmark = {
+    ...current,
+    original,
+    translation,
+    source: nextSource,
+    target: nextTarget,
+  }
+  const items = bookmarks
+    .map((b) => (b.id === id ? updated : b))
+    .filter((b) => b.id === id || b.original !== original || b.target !== nextTarget)
+  return checkBookmarkLimits(items)
 }

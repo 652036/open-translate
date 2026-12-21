@@ -10,6 +10,7 @@ import {
   Copy,
   Star,
   Settings2,
+  X,
 } from 'lucide-preact'
 import { type Config, type Page, rpc, type Protocol } from '../shared/messages'
 import type { Settings } from '../shared/settings'
@@ -370,6 +371,48 @@ export function TextActions({
       <button class="icon-button" title={t('复制译文', 'Copy translation')} onClick={copy}>
         <Copy size={17} />
       </button>
+    </div>
+  )
+}
+export function Modal({
+  title,
+  onClose,
+  children,
+  footer,
+}: {
+  title: string
+  onClose: () => void
+  children: ComponentChildren
+  footer?: ComponentChildren
+}) {
+  const { t } = useSession()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
+  return (
+    <div
+      class="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div class="modal card" role="dialog" aria-modal="true" aria-label={title}>
+        <div class="modal-head">
+          <h2>{title}</h2>
+          <button type="button" class="icon-button" aria-label={t('关闭', 'Close')} onClick={onClose}>
+            <X size={17} />
+          </button>
+        </div>
+        <div class="modal-body">{children}</div>
+        {footer && <div class="modal-foot">{footer}</div>}
+      </div>
     </div>
   )
 }

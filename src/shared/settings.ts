@@ -226,31 +226,189 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   return result
 }
 
+export type ImportMode = 'merge' | 'replace'
+export type ImportOptions = {
+  mode?: ImportMode
+  restoreAutomation?: boolean
+  restoreAutoRules?: boolean
+}
+export type BookmarkImportItem = {
+  id?: string
+  original: string
+  translation: string
+  source: Source
+  target: Lang
+  created?: number
+}
+export const AUTOMATION_FIELDS = [
+  'hover',
+  'hoverKey',
+  'tripleSpace',
+  'subtitles',
+  'pageCaptions',
+  'captionPreload',
+  'minuteLimits',
+] as const
+export type AutomationField = (typeof AUTOMATION_FIELDS)[number]
+export type AutomationDiff = {
+  field: AutomationField
+  current: Settings[AutomationField]
+  incoming: Settings[AutomationField]
+}
+export type BackupV2 = {
+  version: 2
+  preferences: ReturnType<typeof portable>
+  bookmarks?: Bookmark[]
+}
+export type BackupPreview = {
+  version: 1 | 2
+  incoming: Settings
+  hasBookmarks: boolean
+  bookmarks: BookmarkImportItem[]
+  counts: { rules: number; glossary: number; bookmarks: number }
+  autoRules: number
+  captionSelectorRules: number
+  automationDiffs: AutomationDiff[]
+}
+
+export function termKey(term: Pick<Term, 'from' | 'target'>) {
+  return term.from.toLowerCase() + '→' + (term.target ?? '*')
+}
+export function mergeGlossary(existing: Term[], incoming: Term[]): Term[] {
+  const merged = new Map<string, Term>()
+  for (const term of [...existing, ...incoming]) merged.set(termKey(term), term)
+  if (merged.size > 2000) throw new Error('large')
+  return [...merged.values()]
+}
+export function mergeRules(existing: Rule[], incoming: Rule[]): Rule[] {
+  const merged = new Map<string, Rule>()
+  for (const rule of existing) merged.set(rule.domain, rule)
+  for (const rule of incoming) merged.set(rule.domain, rule)
+  if (merged.size > 500) throw new Error('large')
+  return [...merged.values()]
+}
+
+export function normalizeBookmarkInput(raw: unknown): BookmarkImportItem {
+  if (!record(raw)) throw new Error('invalid')
+  if (typeof raw.original !== 'string' || typeof raw.translation !== 'string') throw new Error('invalid')
+  const original = raw.original
+  const translation = raw.translation
+  if (!original.trim() || !translation.trim()) throw new Error('invalid')
+  if (original.length > 5000 || translation.length > 10000) throw new Error('length')
+  if (raw.source !== 'auto' && !langCodes.includes(raw.source as Lang)) throw new Error('invalid')
+  if (!langCodes.includes(raw.target as Lang)) throw new Error('invalid')
+  const created =
+    typeof raw.created === 'number' && Number.isFinite(raw.created) && raw.created > 0
+      ? Math.round(raw.created)
+      : undefined
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 128) : undefined
+  return {
+    ...(id ? { id } : {}),
+    original,
+    translation,
+    source: raw.source as Source,
+    target: raw.target as Lang,
+    ...(created !== undefined ? { created } : {}),
+  }
+}
+
+export function parseBookmarkList(input: unknown): BookmarkImportItem[] {
+  const list = Array.isArray(input)
+    ? input
+    : record(input) && Array.isArray(input.bookmarks)
+      ? input.bookmarks
+      : null
+  if (!list) throw new Error('invalid')
+  if (list.length > 2000) throw new Error('large')
+  return list.map(normalizeBookmarkInput)
+}
+
+function sameLimits(a: Settings['minuteLimits'], b: Settings['minuteLimits']) {
+  return (a.google ?? null) === (b.google ?? null) && (a.bing ?? null) === (b.bing ?? null)
+}
+
 // Import preferences without accepting a new server, provider or automatic data sharing policy.
 export function portable(settings: Settings) {
   const { profiles, provider, connectionId, ...rest } = settings
   return rest
 }
-export function importPreferences(input: unknown, current: Settings): Settings {
-  if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error('invalid')
-  const s = normalizeSettings({
+export function createBackup(settings: Settings, bookmarks?: Bookmark[]): BackupV2 {
+  const backup: BackupV2 = { version: 2, preferences: portable(settings) }
+  if (bookmarks !== undefined) backup.bookmarks = bookmarks
+  return backup
+}
+export function inspectBackup(input: unknown, current: Settings): BackupPreview {
+  if (!record(input) || (input.version !== 1 && input.version !== 2) || !record(input.preferences))
+    throw new Error('invalid')
+  const version = input.version
+  const incoming = normalizeSettings({
     ...input.preferences,
     profiles: current.profiles,
     provider: current.provider,
   })
-  s.rules = s.rules.map((r) => ({
-    ...r,
-    action: r.action === 'auto' ? 'manual' : r.action,
-    // A remote settings file cannot convert page text into an automatic caption feed.
-    captionSelector: current.subtitles ? undefined : r.captionSelector,
-  }))
-  s.hover = current.hover
-  s.hoverKey = current.hoverKey
-  s.tripleSpace = current.tripleSpace
-  s.subtitles = current.subtitles
-  s.pageCaptions = current.pageCaptions
-  s.captionPreload = current.captionPreload
-  s.minuteLimits = current.minuteLimits
+  let hasBookmarks = false
+  let bookmarks: BookmarkImportItem[] = []
+  if (version === 2 && input.bookmarks !== undefined) {
+    if (!Array.isArray(input.bookmarks)) throw new Error('invalid')
+    hasBookmarks = true
+    bookmarks = parseBookmarkList(input.bookmarks)
+  }
+  const automationDiffs: AutomationDiff[] = []
+  for (const field of AUTOMATION_FIELDS) {
+    const differed =
+      field === 'minuteLimits'
+        ? !sameLimits(current.minuteLimits, incoming.minuteLimits)
+        : current[field] !== incoming[field]
+    if (differed) {
+      automationDiffs.push({
+        field,
+        current: current[field],
+        incoming: incoming[field],
+      })
+    }
+  }
+  return {
+    version,
+    incoming,
+    hasBookmarks,
+    bookmarks,
+    counts: {
+      rules: incoming.rules.length,
+      glossary: incoming.glossary.length,
+      bookmarks: bookmarks.length,
+    },
+    autoRules: incoming.rules.filter((r) => r.action === 'auto').length,
+    captionSelectorRules: incoming.rules.filter((r) => !!r.captionSelector).length,
+    automationDiffs,
+  }
+}
+export function importPreferences(input: unknown, current: Settings, options?: ImportOptions): Settings {
+  const { incoming } = inspectBackup(input, current)
+  const mode = options?.mode ?? 'replace'
+  const restoreAutomation = options?.restoreAutomation === true
+  const restoreAutoRules = options?.restoreAutoRules === true
+  const s = { ...incoming }
+  const incomingRules = incoming.rules.map((r) =>
+    restoreAutoRules
+      ? r
+      : {
+          ...r,
+          action: r.action === 'auto' ? ('manual' as const) : r.action,
+          // A remote settings file cannot convert page text into an automatic caption feed.
+          captionSelector: undefined,
+        },
+  )
+  s.rules = mode === 'merge' ? mergeRules(current.rules, incomingRules) : incomingRules
+  s.glossary = mode === 'merge' ? mergeGlossary(current.glossary, incoming.glossary) : incoming.glossary
+  if (!restoreAutomation) {
+    s.hover = current.hover
+    s.hoverKey = current.hoverKey
+    s.tripleSpace = current.tripleSpace
+    s.subtitles = current.subtitles
+    s.pageCaptions = current.pageCaptions
+    s.captionPreload = current.captionPreload
+    s.minuteLimits = current.minuteLimits
+  }
   return s
 }
 export function choose<T>(s: Pick<Settings, 'locale'>, zh: T, en: T): T {

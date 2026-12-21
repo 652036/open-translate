@@ -1,4 +1,4 @@
-import type { Bookmark, Settings, Rule } from './settings'
+import type { Bookmark, BookmarkImportItem, ImportMode, Settings, Rule } from './settings'
 import { webProvider, type EngineId } from './catalog'
 import type { Lang, Source } from './languages'
 import { localTranslate } from './native'
@@ -65,6 +65,11 @@ export interface Protocol {
   add: [Omit<Bookmark, 'id' | 'created'>, boolean]
   items: [undefined, Bookmark[]]
   forget: [string, Bookmark[]]
+  importBookmarks: [{ items: BookmarkImportItem[]; mode: ImportMode }, Bookmark[]]
+  editBookmark: [
+    { id: string; original: string; translation: string; source?: Source; target?: Lang },
+    Bookmark[],
+  ]
   clear: [undefined, boolean]
   rule: [Rule, Config]
   consume: [string, Handoff | undefined]

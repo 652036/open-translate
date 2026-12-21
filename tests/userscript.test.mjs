@@ -2579,3 +2579,86 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
   assert.equal((await requests()).length, 2)
   await checkFit(f)
 })
+
+test('Userscript supports v2 backup merge/opt-in modal, bookmark bulk import, inline edit and glossary promotion', async (t) => {
+  const f = await fixture(t)
+  const { page, ball, popup, button, screen, host } = f
+  await ball.click({ button: 'right' })
+  await screen('quick')
+  await button('收藏').click()
+  await screen('library')
+
+  // Import bookmarks JSON via userscript Library
+  const bookmarks = [
+    { original: 'Sunlight', translation: '阳光', source: 'en', target: 'zh-CN', created: 1000 },
+    { original: 'Moonlight', translation: '月光', source: 'en', target: 'zh-CN', created: 2000 },
+  ]
+  await popup.locator('input[accept=".json"]').setInputFiles({
+    name: 'saved.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(bookmarks)),
+  })
+  const bmDialog = host.getByRole('dialog', { name: '导入已收藏译文' })
+  await bmDialog.waitFor()
+  await bmDialog.getByRole('button', { name: '确认导入' }).click()
+  await bmDialog.waitFor({ state: 'detached' })
+  await popup.locator('.saved').nth(1).waitFor()
+
+  // Inline edit first card
+  await popup.locator('.saved').first().getByTitle('编辑收藏').click()
+  await popup.locator('.saved-edit textarea').nth(1).fill('明月光')
+  await popup.locator('.saved-edit').getByRole('button', { name: '保存' }).click()
+  await popup.locator('.saved').first().getByText('明月光').waitFor()
+
+  // Promote to glossary
+  await popup.locator('.saved').first().getByTitle('加入术语库').click()
+  const storedPrefs = () => page.evaluate(() => JSON.parse(window.fixture.values['ot.preferences.v1']))
+  const storedBookmarks = () => page.evaluate(() => JSON.parse(window.fixture.values['ot.bookmarks.v1']))
+  await page.waitForFunction(() =>
+    JSON.parse(window.fixture.values['ot.preferences.v1'] || '{}').settings?.glossary?.some(
+      (g) => g.from === 'Moonlight' && g.to === '明月光',
+    ),
+  )
+  assert.equal((await storedBookmarks()).length, 2)
+
+  // Navigate to Privacy & data and import a v2 backup with opt-in checked
+  await button('返回').click()
+  await button('更多').click()
+  await screen('more')
+  await popup.getByRole('button', { name: '隐私与数据' }).click()
+  await screen('privacy')
+  const v2Bundle = {
+    version: 2,
+    preferences: {
+      hover: true,
+      hoverKey: 'Control',
+      minuteLimits: { google: 25 },
+      rules: [{ domain: 'script.example', action: 'auto', captionSelector: '.sub' }],
+      glossary: [{ from: 'Starlight', to: '星光', target: 'zh-CN' }],
+    },
+    bookmarks: [
+      { original: 'Starlight', translation: '星光', source: 'en', target: 'zh-CN', created: 3000 },
+    ],
+  }
+  await popup.locator('input[accept=".json"]').setInputFiles({
+    name: 'v2-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(v2Bundle)),
+  })
+  const backupDialog = host.getByRole('dialog', { name: '确认导入备份' })
+  await backupDialog.waitFor()
+  await backupDialog.getByLabel('恢复触发、字幕与频率限制设置', { exact: false }).check()
+  await backupDialog.getByLabel('保留自动翻译规则与字幕选择器', { exact: false }).check()
+  await backupDialog.getByRole('button', { name: '确认导入' }).click()
+  await backupDialog.waitFor({ state: 'detached' })
+
+  const finalPrefs = await storedPrefs()
+  assert.equal(finalPrefs.settings.hover, true)
+  assert.equal(finalPrefs.settings.hoverKey, 'Control')
+  assert.equal(finalPrefs.settings.minuteLimits.google, 25)
+  assert.equal(finalPrefs.settings.rules[0].action, 'auto')
+  assert.equal(finalPrefs.settings.rules[0].captionSelector, '.sub')
+  // Default merge mode kept Moonlight and added Starlight
+  assert.equal(finalPrefs.settings.glossary.length, 2)
+  assert.equal((await storedBookmarks()).length, 3)
+})

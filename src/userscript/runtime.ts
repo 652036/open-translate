@@ -1,5 +1,14 @@
 import { TranslatorQueue } from '../background/queue'
-import { approved, publicConfig, withSettings, withBookmark, secret, type State } from '../shared/state'
+import {
+  approved,
+  publicConfig,
+  withSettings,
+  withBookmark,
+  withImportedBookmarks,
+  withEditedBookmark,
+  secret,
+  type State,
+} from '../shared/state'
 import { matchingRule, normalizeSettings, type Bookmark } from '../shared/settings'
 import type { Batch, Config, Message, Page, Protocol } from '../shared/messages'
 import { contextExcerpt } from '../shared/text'
@@ -156,6 +165,17 @@ export class ManagerRuntime {
         return true
       case 'forget': {
         const items = library().filter((item) => item.id !== data)
+        write(libraryKey, items)
+        return items
+      }
+      case 'importBookmarks': {
+        const req = data as Protocol['importBookmarks'][0]
+        const items = withImportedBookmarks(library(), req.items, req.mode)
+        write(libraryKey, items)
+        return items
+      }
+      case 'editBookmark': {
+        const items = withEditedBookmark(library(), data as Protocol['editBookmark'][0])
         write(libraryKey, items)
         return items
       }
