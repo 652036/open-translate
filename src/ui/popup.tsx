@@ -28,6 +28,8 @@ import {
   type Action,
 } from '../shared/messages'
 import { matchingRule } from '../shared/settings'
+import { languageName } from '../shared/languages'
+import { resolveSpeechLang } from '../shared/speech'
 import { engine } from '../shared/catalog'
 import { explain } from '../shared/errors'
 
@@ -278,7 +280,15 @@ function Popup() {
         {state?.voice !== undefined && (
           <div class="pref">
             <AudioLines size={17} />
-            <span>{t('声音翻译 · 英语', 'Audio translation · EN')}</span>
+            <span>
+              {(() => {
+                const active = resolveSpeechLang(s.source, s.speechLang)
+                const label = active ? languageName(active, s.locale) : ''
+                return label
+                  ? t(`声音翻译 · ${label}`, `Audio translation · ${label}`)
+                  : t('声音翻译', 'Audio translation')
+              })()}
+            </span>
             <Toggle
               label={t('声音翻译', 'Audio translation')}
               checked={state.voice}

@@ -1,4 +1,5 @@
 import { type Lang, type Source, langCodes } from './languages'
+import { speechLangCodes, type SpeechLang } from './speech'
 import {
   type EngineId,
   type WebProvider,
@@ -37,6 +38,7 @@ export type Settings = {
   profiles: Partial<Record<EngineId, Profile>>
   minuteLimits: Partial<Record<WebProvider, number>>
   source: Source
+  speechLang: SpeechLang
   target: Lang
   writing: Lang
   mode: 'dual' | 'only'
@@ -69,6 +71,7 @@ export function defaults(locale = 'zh'): Settings {
     profiles: {},
     minuteLimits: {},
     source: 'auto',
+    speechLang: 'en',
     target: chinese ? 'zh-CN' : 'en',
     writing: chinese ? 'en' : 'zh-CN',
     mode: 'dual',
@@ -143,6 +146,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   if (!record(value)) return result
   result.provider = pick(engineIds, value.provider, result.provider)
   result.source = pick(['auto', ...langCodes], value.source, result.source)
+  result.speechLang = pick(speechLangCodes, value.speechLang, result.speechLang)
   result.target = pick(langCodes, value.target, result.target)
   result.writing = pick(langCodes, value.writing, result.writing)
   result.mode = pick(['dual', 'only'], value.mode, result.mode)

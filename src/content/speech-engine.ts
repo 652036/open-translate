@@ -1,6 +1,27 @@
 // Only public, hash-pinned acoustic model data is fetched. The worker and WASM
 // are compiled into the release. No external code or transcripts are loaded.
 import { rpc } from '../shared/messages'
+import { isUserscript } from '../shared/platform'
+import {
+  base64ToBytes,
+  speechModelFor,
+  speechModelHost,
+  verifyModelBytes,
+  verifyModelResponse,
+  type SpeechLang,
+  type SpeechModel,
+} from '../shared/speech'
+
+export {
+  speechModels,
+  speechModelFor,
+  speechLangCodes,
+  resolveSpeechLang,
+  modelSizeMB,
+  type SpeechLang,
+  type SpeechModel,
+} from '../shared/speech'
+
 declare const __OT_SPEECH__: string
 declare const __OT_AUDIO_WORKLET__: string
 
@@ -18,62 +39,135 @@ export async function prepareWorklet(context: AudioContext) {
     URL.revokeObjectURL(url)
   }
 }
-const address = 'https://ccoreilly.github.io/vosk-browser/models/vosk-model-small-en-us-0.15.tar.gz'
-const size = 41184862
-const sha256 = 'f0b24bb92a48ca575b6a96500d6b543f0f079c573dfe85bbe16001fc0404e1d8'
-async function verified(response: Response, signal: AbortSignal, progress?: (value: number) => void) {
-  const length = response.headers.get('content-length')
-  if (!response.ok || !response.body || (length && Number(length) !== size))
-    throw new Error('speechModel')
-  const bytes = new Uint8Array(size)
-  const reader = response.body.getReader()
-  let offset = 0
-  try {
-    for (;;) {
-      signal.throwIfAborted()
-      const { done, value } = await reader.read()
-      if (done) break
-      if (offset + value.byteLength > size) throw new Error('speechModel')
-      bytes.set(value, offset)
-      offset += value.byteLength
-      progress?.(Math.floor((offset * 100) / size))
+
+type PortMessage =
+  | { type: 'progress'; percent: number }
+  | { type: 'chunk'; offset: number; data: string }
+  | { type: 'done' }
+  | { type: 'error'; code?: string }
+
+async function streamFromExtension(
+  model: SpeechModel,
+  signal: AbortSignal,
+  progress: (n: number) => void,
+): Promise<ArrayBuffer> {
+  signal.throwIfAborted()
+  const port = chrome.runtime.connect({ name: 'speech-model' })
+  const bytes = new Uint8Array(model.size)
+  let received = 0
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    let settled = false
+    let verifying = false
+    const finish = (fn: () => void) => {
+      if (settled) return
+      settled = true
+      signal.removeEventListener('abort', onAbort)
+      try {
+        port.disconnect()
+      } catch {
+        /* Already disconnected. */
+      }
+      fn()
     }
-  } finally {
-    void reader.cancel().catch(() => {})
-  }
-  if (offset !== size) throw new Error('speechModel')
-  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('')
-  if (hash !== sha256) throw new Error('speechModel')
-  return bytes.buffer
+    const onAbort = () => finish(() => reject(signal.reason ?? new Error('cancelled')))
+    signal.addEventListener('abort', onAbort, { once: true })
+    port.onDisconnect.addListener(() => {
+      if (!verifying) finish(() => reject(new Error('speechModel')))
+    })
+    port.onMessage.addListener((msg: PortMessage) => {
+      if (settled) return
+      if (msg.type === 'progress') {
+        progress(msg.percent)
+      } else if (msg.type === 'chunk') {
+        try {
+          const chunk = base64ToBytes(msg.data)
+          if (msg.offset < 0 || msg.offset + chunk.byteLength > model.size) {
+            finish(() => reject(new Error('speechModel')))
+            return
+          }
+          bytes.set(chunk, msg.offset)
+          received += chunk.byteLength
+        } catch {
+          finish(() => reject(new Error('speechModel')))
+        }
+      } else if (msg.type === 'done') {
+        if (received !== model.size) {
+          finish(() => reject(new Error('speechModel')))
+          return
+        }
+        verifying = true
+        verifyModelBytes(bytes, model).then(
+          (buffer) => finish(() => resolve(buffer)),
+          (err) => finish(() => reject(err)),
+        )
+      } else if (msg.type === 'error') {
+        finish(() => reject(new Error(msg.code || 'speechModel')))
+      }
+    })
+    port.postMessage({ lang: model.lang })
+  })
 }
 
-export async function englishModel(signal: AbortSignal, progress: (n: number) => void) {
-  // Cache storage belongs to the site. Always check it like untrusted input,
-  // and never put audio, the current URL or recognised speech in it.
+async function fetchModelDirect(
+  model: SpeechModel,
+  signal: AbortSignal,
+  progress: (n: number) => void,
+): Promise<ArrayBuffer> {
+  // Userscript fallback: cache storage belongs to the site. Always verify like
+  // untrusted input, and never store audio, the current URL or transcripts.
   let cache: Cache | undefined
   try {
     cache = await caches.open('open-translate-speech-v1')
-    const stored = await cache.match(address)
-    if (stored) return await verified(stored, signal)
+    const stored = await cache.match(model.url)
+    if (stored) return await verifyModelResponse(stored, model, signal)
   } catch {
     /* A disabled cache or stale entry is a cache miss. */
   }
   signal.throwIfAborted()
   progress(0)
   const timeout = AbortSignal.timeout(180000)
-  const response = await fetch(address, {
-    signal: AbortSignal.any([signal, timeout]),
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    redirect: 'error',
-    cache: 'no-store',
-  })
-  const data = await verified(response, signal, progress)
+  const origin = new URL(speechModelHost).origin
+  let cspBlocked = false
+  const onViolation = (event: SecurityPolicyViolationEvent) => {
+    if (
+      event.violatedDirective.startsWith('connect-src') &&
+      (!event.blockedURI || event.blockedURI.startsWith(origin) || event.blockedURI === 'inline')
+    )
+      cspBlocked = true
+  }
+  document.addEventListener('securitypolicyviolation', onViolation)
+  let response: Response
+  try {
+    response = await fetch(model.url, {
+      signal: AbortSignal.any([signal, timeout]),
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      redirect: 'error',
+      cache: 'no-store',
+    })
+  } catch (err) {
+    if (cspBlocked) throw new Error('speechCsp')
+    throw err
+  } finally {
+    document.removeEventListener('securitypolicyviolation', onViolation)
+  }
+  const data = await verifyModelResponse(response, model, signal, progress)
   signal.throwIfAborted()
-  if (cache) await cache.put(address, new Response(data)).catch(() => {})
+  if (cache) await cache.put(model.url, new Response(data.slice(0))).catch(() => {})
   return data
+}
+
+export async function speechModel(lang: SpeechLang, signal: AbortSignal, progress: (n: number) => void) {
+  const model = speechModelFor(lang)
+  if (!model) throw new Error('speechLanguage')
+  if (!isUserscript && typeof chrome !== 'undefined' && typeof chrome.runtime?.connect === 'function') {
+    return streamFromExtension(model, signal, progress)
+  }
+  return fetchModelDirect(model, signal, progress)
+}
+
+export function englishModel(signal: AbortSignal, progress: (n: number) => void) {
+  return speechModel('en', signal, progress)
 }
 
 async function unpack(encoded: string) {

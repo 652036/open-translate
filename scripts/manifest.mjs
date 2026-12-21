@@ -45,6 +45,7 @@ export function manifest(version, firefox) {
       'https://api.mistral.ai/*',
       'https://api.groq.com/*',
       'https://openrouter.ai/*',
+      'https://ccoreilly.github.io/*',
     ],
     optional_host_permissions: ['https://*/*', 'http://*/*'],
     content_scripts: [

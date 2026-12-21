@@ -26,6 +26,8 @@ import {
 } from 'lucide-preact'
 import { engine } from '../shared/catalog'
 import { matchingRule, type Rule } from '../shared/settings'
+import { languageName } from '../shared/languages'
+import { resolveSpeechLang } from '../shared/speech'
 import type { Page, PageState, Action } from '../shared/messages'
 import { Pair, Tabs, ProviderSelect, Toggle, useSession } from '../ui/common'
 import { explain } from '../shared/errors'
@@ -214,7 +216,15 @@ export function Quick({
         {page.voice !== undefined && (
           <div class="pref">
             <AudioLines size={16} />
-            <span>{t('声音翻译 · 英语', 'Audio translation · EN')}</span>
+            <span>
+              {(() => {
+                const active = resolveSpeechLang(s.source, s.speechLang)
+                const label = active ? languageName(active, s.locale) : ''
+                return label
+                  ? t(`声音翻译 · ${label}`, `Audio translation · ${label}`)
+                  : t('声音翻译', 'Audio translation')
+              })()}
+            </span>
             <Toggle
               label={t('声音翻译', 'Audio translation')}
               disabled={disabled}

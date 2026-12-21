@@ -2,6 +2,9 @@ import type { SelectionFrame, LocalWindow } from '../shared/senses'
 import { addSheet } from './style'
 import { engine } from '../shared/catalog'
 import { choose, type Settings } from '../shared/settings'
+import { languageName } from '../shared/languages'
+import { isUserscript } from '../shared/platform'
+import { modelSizeMB, speechModels, type SpeechLang } from '../shared/speech'
 import { explain } from '../shared/errors'
 import { rpc, translate, newGroup, cancel } from '../shared/messages'
 import type { Draft } from './input'
@@ -178,21 +181,34 @@ export class Overlay {
     this.panel = panel
     return panel
   }
-  voicePrompt(accept: () => void) {
-    const panel = this.card(this.t('英语声音翻译', 'Translate English audio'))
+  voicePrompt(lang: SpeechLang, accept: () => void) {
+    const name = languageName(lang, this.s.locale)
+    const size = modelSizeMB(speechModels[lang])
+    const panel = this.card(this.t(`${name}声音翻译`, `Translate ${name} audio`))
     const provider = engine(this.s.provider).name
     const destination =
-      this.s.target === 'en' || this.s.provider === 'native'
+      this.s.target === lang || this.s.provider === 'native'
         ? this.t('文字仅在本机处理。', 'Text stays on this device.')
         : this.t('识别出的文字会发送给 ' + provider + '。', 'Recognised text goes to ' + provider + '.')
+    const cacheHint = isUserscript
+      ? this.t(
+          `首次在本站使用需下载约 ${size} MB 的 Vosk ${name}包。`,
+          `First use on this site downloads a ${size} MB Vosk ${name} model. `,
+        )
+      : this.t(
+          `首次使用需下载约 ${size} MB 的 Vosk ${name}包并缓存在扩展中供各网站复用。`,
+          `First use downloads a ${size} MB Vosk ${name} model and caches it in extension storage for all sites. `,
+        )
     panel.append(
       element(
         'p',
         'source',
         this.t(
-          '只读取当前播放器的英语音轨，在本机转写，不使用麦克风。首次在本站使用需下载约 41 MB 的 Vosk 英语包。',
-          'Transcribe this player’s English audio locally, without a microphone. First use on this site downloads a 41 MB Vosk model. ',
-        ) + destination,
+          `只读取当前播放器的${name}音轨，在本机转写，不使用麦克风。`,
+          `Transcribe this player’s ${name} audio locally, without a microphone. `,
+        ) +
+          cacheHint +
+          destination,
       ),
     )
     const controls = element('div', 'buttons')

@@ -14,14 +14,14 @@ function reset() {
 }
 async function init(bytes) {
   api.SetLogLevel(-1)
-  api.FS.mkdir('/en')
-  api.FS.writeFile('/en.tar.gz', new Uint8Array(bytes), { canOwn: true })
+  api.FS.mkdir('/model')
+  api.FS.writeFile('/model.tar.gz', new Uint8Array(bytes), { canOwn: true })
   await new Promise((resolve, reject) => {
     const helper = api.ArchiveHelper.implement({ onsuccess: resolve, onerror: reject })
-    helper.Extract('/en.tar.gz', '/en', true)
+    helper.Extract('/model.tar.gz', '/model', true)
   })
-  api.FS.unlink('/en.tar.gz')
-  model = new api.Model('/en')
+  api.FS.unlink('/model.tar.gz')
+  model = new api.Model('/model')
   address = api._malloc(4096 * 4)
   if (!address) throw new Error('No memory')
   reset()

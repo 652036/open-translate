@@ -23,6 +23,7 @@ import {
 import { confirmProvider, rpc } from '../shared/messages'
 import { engine } from '../shared/catalog'
 import { languages as languageList, type Lang } from '../shared/languages'
+import { speechLangCodes, type SpeechLang } from '../shared/speech'
 import { Language, Pair, Tabs, Toggle, downloadJSON, useSession, languageName } from './common'
 
 export function Option({
@@ -180,6 +181,26 @@ export function SettingsPage() {
             change={(value) => set({ writing: value as Lang })}
             label={t('输入框译为', 'Writing language')}
           />
+        </Option>
+        <Option
+          title={t('默认声音识别语言', 'Default speech language')}
+          hint={t(
+            '原文设为「自动检测」时，听译默认使用此语言包。',
+            'Used by audio translation when source language is set to Detect language.',
+          )}
+        >
+          <select
+            class="control"
+            aria-label={t('默认声音识别语言', 'Default speech language')}
+            value={s.speechLang}
+            onChange={(e) => set({ speechLang: e.currentTarget.value as SpeechLang })}
+          >
+            {speechLangCodes.map((code) => (
+              <option key={code} value={code}>
+                {languageName(code, s.locale)}
+              </option>
+            ))}
+          </select>
         </Option>
         <Option title={t('翻译范围', 'Page scope')}>
           <Tabs
@@ -613,10 +634,15 @@ export function Privacy() {
               )}
         </p>
         <p>
-          {t(
-            '声音翻译每次都需确认。英语识别在本机完成，不调用麦克风。首次在本站使用会从 ccoreilly.github.io 下载约 41 MB 的模型。识别出的文字由所选服务翻译。',
-            'Audio translation needs confirmation each time. English recognition runs on device without a microphone. First use on a site downloads a 41 MB model from ccoreilly.github.io. Your selected service translates the recognised text.',
-          )}
+          {isUserscript
+            ? t(
+                '声音翻译每次都需确认。语音识别在本机完成，不调用麦克风。首次在本站使用会从 ccoreilly.github.io 下载对应语言的哈希校验模型。识别出的文字由所选服务翻译。',
+                'Audio translation needs confirmation each time. Speech recognition runs on device without a microphone. First use on a site downloads a hash-verified language model from ccoreilly.github.io. Your selected service translates the recognised text.',
+              )
+            : t(
+                '声音翻译每次都需确认。语音识别在本机完成，不调用麦克风。每种语言首次使用会由扩展后台从 ccoreilly.github.io 下载并校验模型，缓存后跨网站复用。识别出的文字由所选服务翻译。',
+                'Audio translation needs confirmation each time. Speech recognition runs on device without a microphone. First use of each language downloads a hash-verified model in the extension background and caches it across sites. Your selected service translates the recognised text.',
+              )}
         </p>
         {s.provider !== 'native' && (
           <Option

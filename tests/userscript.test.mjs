@@ -2094,7 +2094,7 @@ test('Audio translation is opt-in, checks its model, and declines ambiguous or c
   assert.equal(await page.locator('[data-open-translate=voice]').count(), 0)
   await open()
   await accept.click()
-  await controls.getByText(/英语识别包下载或校验失败/).waitFor()
+  await controls.getByText(/语音识别包下载或校验失败/).waitFor()
   assert.equal(loads, 1)
   assert.equal(await page.evaluate(() => window.captured), 0)
   assert.deepEqual(await requests(), [])

@@ -23,6 +23,7 @@ import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
 import { TranslatorQueue } from './queue'
 import { startsKey, type StartLog } from './rate'
+import { streamSpeechModel } from './speech-cache'
 
 // One log per browser session, shared by all tabs and restored after MV3 worker suspension.
 function sessionLog(key: string): StartLog {
@@ -290,6 +291,14 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
     (e) => sendResponse({ ok: false, error: codeOf(e) }),
   )
   return true
+})
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'speech-model') return
+  const sender = port.sender
+  streamSpeechModel(port, async () => {
+    if (sender?.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0) return false
+    return publicConfig(await readState()).approved
+  })
 })
 function cancelTab(id: number) {
   for (const [name, group] of groups) if (name.startsWith(id + '::')) group.controller.abort()

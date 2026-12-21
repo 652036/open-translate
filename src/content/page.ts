@@ -2,6 +2,7 @@ import { matchingRule, choose, type Settings } from '../shared/settings'
 import { webProvider } from '../shared/catalog'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
 import { normalizeLang } from '../shared/languages'
+import { resolveSpeechLang } from '../shared/speech'
 import { twitter } from './twitter'
 import { compact, hasWords } from '../shared/text'
 import { Reader } from './reader'
@@ -192,7 +193,8 @@ export async function mountPage(hooks: PageHooks = {}) {
   }
   function listen() {
     const { settings: s, rule } = active
-    if (s.source !== 'auto' && s.source !== 'en') return overlay.error('speechLanguage')
+    const speechLang = resolveSpeechLang(s.source, s.speechLang)
+    if (!speechLang) return overlay.error('speechLanguage')
     const media = selectedMedia(rule)
     if (!media) return overlay.error('speechMedia')
     if (
@@ -204,7 +206,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     )
       return overlay.error('speechUnavailable')
     const src = media.currentSrc
-    overlay.voicePrompt(() => {
+    overlay.voicePrompt(speechLang, () => {
       if (
         active.blocked ||
         !active.approved ||
@@ -212,6 +214,7 @@ export async function mountPage(hooks: PageHooks = {}) {
         active.settings.provider !== s.provider ||
         active.settings.target !== s.target ||
         active.settings.source !== s.source ||
+        active.settings.speechLang !== s.speechLang ||
         selectedMedia(active.rule) !== media ||
         media.currentSrc !== src
       )
@@ -219,7 +222,7 @@ export async function mountPage(hooks: PageHooks = {}) {
       manualCaptions = false
       captions.setMode('off')
       voice?.stop()
-      voice = new Voice(media, active.settings, active.rule, stopVoice, floatingRect)
+      voice = new Voice(media, active.settings, active.rule, stopVoice, floatingRect, speechLang)
       void voice.start()
       update()
     })
@@ -251,6 +254,7 @@ export async function mountPage(hooks: PageHooks = {}) {
         !next.approved ||
         changed ||
         rescan ||
+        before.settings.speechLang !== s.speechLang ||
         before.settings.mode !== s.mode ||
         before.settings.subtitles !== s.subtitles)
     )

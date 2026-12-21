@@ -12,16 +12,20 @@ const labels: Record<string, [string, string]> = {
     'On-device audio translation is unavailable here. Try bilingual captions.',
   ],
   speechModel: [
-    '英语识别包下载或校验失败，请检查网络并重试。',
-    'Could not download or verify the English model. Check the connection and retry.',
+    '语音识别包下载或校验失败，请检查网络并重试。',
+    'Could not download or verify the speech model. Check the connection and retry.',
+  ],
+  speechCsp: [
+    '当前网站的安全策略（CSP）阻止了语音识别包下载，请使用浏览器扩展版或改用播放器字幕。',
+    'This site’s security policy (CSP) blocked the speech model download. Use the browser extension or try player captions.',
   ],
   speechSlow: [
     '设备暂时跟不上音频，已停止听译。请降低播放速度再试。',
     'Recognition fell behind and stopped. Try a slower playback speed.',
   ],
   speechLanguage: [
-    '本机听译目前仅识别英语，请选择英语或自动检测。',
-    'Audio input currently supports English. Select English or Detect language.',
+    '当前原文语言暂无本机语音识别包，请改选支持的语言或设为自动检测。',
+    'No local speech model is available for this source language. Choose a supported language or Detect language.',
   ],
   key: ['请先到「翻译服务」填写 API 密钥。', 'Add an API key in Translation services.'],
   endpoint: [
