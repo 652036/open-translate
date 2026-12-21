@@ -11,10 +11,13 @@ import {
 import {
   type Action,
   type Message,
+  type PageMessage,
+  type PageState,
   type Protocol,
   type Handoff,
   type Page,
-  pageMessage,
+  type TabSession,
+  aggregatePageState,
 } from '../shared/messages'
 import { codeOf } from '../shared/errors'
 import { engine, endpoint, originPattern } from '../shared/catalog'
@@ -43,9 +46,260 @@ const queue = new TranslatorQueue(
 )
 let generation = 0
 const groups = new Map<string, { controller: AbortController; users: number }>()
+const tabFrames = new Map<number, Set<number>>()
+const tabSessions = new Map<number, TabSession>()
+const tabHosts = new Map<number, string>()
+const voiceFrames = new Set<string>()
 const extension = chrome.runtime.getURL('')
 const access = chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })
 access?.catch(() => {})
+
+function hostOf(url?: string) {
+  if (!url) return ''
+  try {
+    const parsed = new URL(url)
+    return /^https?:$/.test(parsed.protocol) ? parsed.hostname : ''
+  } catch {
+    return ''
+  }
+}
+async function registerFrame(tabId: number, frameId: number, topHost?: string) {
+  let set = tabFrames.get(tabId)
+  if (!set) {
+    const stored = await chrome.storage.session.get('frames:' + tabId).catch(() => undefined)
+    const list = stored?.['frames:' + tabId]
+    set = new Set<number>(Array.isArray(list) ? list : [0])
+    tabFrames.set(tabId, set)
+  }
+  const size = set.size
+  set.add(0)
+  set.add(frameId)
+  if (set.size !== size) {
+    void chrome.storage.session.set({ ['frames:' + tabId]: [...set] }).catch(() => {})
+  }
+  if (topHost) {
+    tabHosts.set(tabId, topHost)
+    void chrome.storage.session.set({ ['host:' + tabId]: topHost }).catch(() => {})
+  }
+}
+async function getFrames(tabId: number): Promise<number[]> {
+  let set = tabFrames.get(tabId)
+  if (!set) {
+    const stored = await chrome.storage.session.get('frames:' + tabId).catch(() => undefined)
+    const list = stored?.['frames:' + tabId]
+    set = new Set<number>(Array.isArray(list) ? list : [0])
+    set.add(0)
+    tabFrames.set(tabId, set)
+  }
+  return [...set]
+}
+function pruneFrames(tabId: number, dead: number[]) {
+  if (!dead.length) return
+  const set = tabFrames.get(tabId)
+  if (!set) return
+  let changed = false
+  for (const id of dead) {
+    if (id !== 0 && set.delete(id)) {
+      voiceFrames.delete(`${tabId}:${id}`)
+      changed = true
+    }
+  }
+  if (changed) void chrome.storage.session.set({ ['frames:' + tabId]: [...set] }).catch(() => {})
+}
+async function getTabHost(tabId: number, fallbackUrl?: string): Promise<string> {
+  const fromUrl = hostOf(fallbackUrl)
+  if (fromUrl) {
+    tabHosts.set(tabId, fromUrl)
+    return fromUrl
+  }
+  const cached = tabHosts.get(tabId)
+  if (cached) return cached
+  const stored = await chrome.storage.session.get('host:' + tabId).catch(() => undefined)
+  const raw = stored?.['host:' + tabId]
+  const host = typeof raw === 'string' ? raw : ''
+  if (host) tabHosts.set(tabId, host)
+  return host
+}
+async function getTabSession(tabId: number): Promise<TabSession | undefined> {
+  if (tabSessions.has(tabId)) return tabSessions.get(tabId)
+  const stored = await chrome.storage.session.get('session:' + tabId).catch(() => undefined)
+  const value = stored?.['session:' + tabId] as TabSession | undefined
+  if (value) tabSessions.set(tabId, value)
+  return value
+}
+function setTabSession(tabId: number, session?: TabSession) {
+  if (session) {
+    tabSessions.set(tabId, session)
+    void chrome.storage.session.set({ ['session:' + tabId]: session }).catch(() => {})
+  } else {
+    tabSessions.delete(tabId)
+    void chrome.storage.session.remove('session:' + tabId).catch(() => {})
+  }
+}
+function clearTabMeta(tabId: number) {
+  tabFrames.delete(tabId)
+  tabSessions.delete(tabId)
+  tabHosts.delete(tabId)
+  for (const key of voiceFrames) if (key.startsWith(tabId + ':')) voiceFrames.delete(key)
+  void chrome.storage.session
+    .remove(['frames:' + tabId, 'session:' + tabId, 'host:' + tabId])
+    .catch(() => {})
+}
+async function sendToFrame(
+  tabId: number,
+  frameId: number,
+  msg: PageMessage,
+): Promise<PageState | undefined> {
+  try {
+    return (await chrome.tabs.sendMessage(tabId, msg, { frameId })) as PageState | undefined
+  } catch {
+    return undefined
+  }
+}
+async function queryAllFrames(tabId: number, msg: PageMessage) {
+  const frameIds = await getFrames(tabId)
+  const responses = await Promise.all(
+    frameIds.map(async (frameId) => ({ frameId, state: await sendToFrame(tabId, frameId, msg) })),
+  )
+  let top: PageState | undefined
+  const subframes: Array<{ frameId: number; state: PageState }> = []
+  const dead: number[] = []
+  for (const item of responses) {
+    if (item.frameId === 0) top = item.state
+    else if (item.state) subframes.push({ frameId: item.frameId, state: item.state })
+    else dead.push(item.frameId)
+  }
+  pruneFrames(tabId, dead)
+  return { top, subframes }
+}
+async function broadcastSubframes(tabId: number, msg: PageMessage) {
+  const frameIds = (await getFrames(tabId)).filter((id) => id !== 0)
+  if (!frameIds.length) return
+  const dead: number[] = []
+  await Promise.all(
+    frameIds.map(async (frameId) => {
+      const reply = await sendToFrame(tabId, frameId, msg)
+      if (!reply) dead.push(frameId)
+    }),
+  )
+  pruneFrames(tabId, dead)
+}
+async function dispatchTabAction(
+  tabId: number,
+  action: Action,
+  approvedFlag = false,
+  targetFrameId?: number,
+): Promise<PageState> {
+  if (action === 'screenshot') {
+    const top = await sendToFrame(tabId, 0, { action: 'screenshot', approved: approvedFlag })
+    if (!top) throw new Error('unavailable')
+    return top
+  }
+  if (action === 'selection' || action === 'input') {
+    let target = targetFrameId
+    if (target === undefined) {
+      const { subframes } = await queryAllFrames(tabId, { action: 'status' })
+      target = subframes.find((f) => f.state.focused)?.frameId ?? 0
+    }
+    if (target !== 0 && !approvedFlag && !approved(await readState())) {
+      const top = await sendToFrame(tabId, 0, { action: 'start', consentOnly: true })
+      if (!top) throw new Error('unavailable')
+      return top
+    }
+    const result = await sendToFrame(tabId, target, { action, approved: approvedFlag })
+    if (result) return result
+    if (target !== 0) {
+      const fallback = await sendToFrame(tabId, 0, { action, approved: approvedFlag })
+      if (fallback) return fallback
+    }
+    throw new Error('unavailable')
+  }
+  if (action === 'voice') {
+    const { top, subframes } = await queryAllFrames(tabId, { action: 'status' })
+    if (!top) throw new Error('unavailable')
+    const activeSub = subframes.find((f) => f.state.voice === true)
+    if (top.voice === true) {
+      await sendToFrame(tabId, 0, { action: 'voice', approved: approvedFlag })
+    } else if (activeSub) {
+      voiceFrames.delete(`${tabId}:${activeSub.frameId}`)
+      await sendToFrame(tabId, activeSub.frameId, { action: 'voice', approved: approvedFlag })
+    } else if (top.voice === false) {
+      await sendToFrame(tabId, 0, { action: 'voice', approved: approvedFlag })
+    } else {
+      const mediaSub = subframes.find((f) => f.state.voice === false)
+      if (mediaSub) {
+        voiceFrames.add(`${tabId}:${mediaSub.frameId}`)
+        await sendToFrame(tabId, mediaSub.frameId, { action: 'voice', approved: approvedFlag })
+      } else {
+        await sendToFrame(tabId, 0, { action: 'voice', approved: approvedFlag })
+      }
+    }
+    const after = await queryAllFrames(tabId, { action: 'status' })
+    if (!after.top) throw new Error('unavailable')
+    return aggregatePageState(
+      after.top,
+      after.subframes.map((f) => f.state),
+    )
+  }
+  if (action === 'status' || action === 'settings') {
+    const { top, subframes } = await queryAllFrames(tabId, { action, approved: approvedFlag })
+    if (!top) throw new Error('unavailable')
+    if (action === 'settings' && top.blocked) setTabSession(tabId, undefined)
+    return aggregatePageState(
+      top,
+      subframes.map((f) => f.state),
+    )
+  }
+  let resolved: Action = action
+  let enable: boolean | undefined
+  if (action === 'toggle' || action === 'captions') {
+    const current = await queryAllFrames(tabId, { action: 'status' })
+    if (!current.top) throw new Error('unavailable')
+    const combined = aggregatePageState(
+      current.top,
+      current.subframes.map((f) => f.state),
+    )
+    if (action === 'toggle') resolved = combined.running ? 'stop' : 'start'
+    else enable = !combined.captions
+  }
+  const st = await readState()
+  const needsConsent =
+    !approvedFlag &&
+    !approved(st) &&
+    (resolved === 'start' || resolved === 'full' || (resolved === 'captions' && enable !== false))
+  if (needsConsent) {
+    const top = await sendToFrame(tabId, 0, { action: resolved, approved: false, enable })
+    if (!top) throw new Error('unavailable')
+    return top
+  }
+  const prev = await getTabSession(tabId)
+  if (resolved === 'start')
+    setTabSession(tabId, { running: true, scope: st.settings.scope, captions: prev?.captions })
+  else if (resolved === 'full')
+    setTabSession(tabId, { running: true, scope: 'full', captions: prev?.captions })
+  else if (resolved === 'stop')
+    setTabSession(
+      tabId,
+      prev?.captions ? { running: false, scope: st.settings.scope, captions: true } : undefined,
+    )
+  else if (resolved === 'captions')
+    setTabSession(tabId, {
+      running: prev?.running ?? false,
+      scope: prev?.scope ?? st.settings.scope,
+      captions: enable,
+    })
+  const { top, subframes } = await queryAllFrames(tabId, {
+    action: resolved,
+    approved: approvedFlag,
+    enable,
+    broadcast: true,
+  })
+  if (!top) throw new Error('unavailable')
+  return aggregatePageState(
+    top,
+    subframes.map((f) => f.state),
+  )
+}
 
 function pageURL(page: Page, token?: string) {
   return (
@@ -74,7 +328,7 @@ async function handoff(item: Handoff) {
 }
 async function notifyTabs() {
   const tabs = await chrome.tabs.query({})
-  for (const tab of tabs) if (tab.id !== undefined) pageMessage(tab.id, 'settings').catch(() => {})
+  for (const tab of tabs) if (tab.id !== undefined) dispatchTabAction(tab.id, 'settings').catch(() => {})
 }
 async function remote(data: Protocol['translate'][0], sender: chrome.runtime.MessageSender) {
   const { text, provider, source, target, hint, group } = data
@@ -87,8 +341,16 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
   if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
   if (!approved(state)) throw new Error('consent')
   if (sender.url && !sender.url.startsWith(extension)) {
-    const rule = matchingRule(s.rules, new URL(sender.url).hostname)
-    if (rule?.action === 'never') throw new Error('blocked')
+    const topHost =
+      sender.tab?.id !== undefined
+        ? await getTabHost(sender.tab.id, sender.tab.url)
+        : hostOf(sender.tab?.url)
+    const frameHost = hostOf(sender.url)
+    if (
+      (topHost && matchingRule(s.rules, topHost)?.action === 'never') ||
+      (frameHost && matchingRule(s.rules, frameHost)?.action === 'never')
+    )
+      throw new Error('blocked')
   }
   const profile = s.profiles[provider]
   if (
@@ -151,14 +413,62 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       'capture',
       'sendImage',
       'speechWorker',
+      'syncTab',
+      'requestConsent',
     ].includes(type)
   )
     throw new Error('invalid')
   switch (type) {
+    case 'page': {
+      const req = data as Protocol['page'][0]
+      return dispatchTabAction(req.tabId, req.action, req.approved, req.frameId)
+    }
+    case 'syncTab': {
+      if (sender.tab?.id === undefined || sender.frameId !== 0) throw new Error('invalid')
+      const req = data as Protocol['syncTab'][0]
+      const tabId = sender.tab.id
+      const prev = await getTabSession(tabId)
+      const st = await readState()
+      if (req.action === 'start' || req.action === 'full') {
+        setTabSession(tabId, {
+          running: true,
+          scope: req.action === 'full' ? 'full' : (req.scope ?? st.settings.scope),
+          captions: prev?.captions,
+        })
+      } else if (req.action === 'stop') {
+        setTabSession(
+          tabId,
+          prev?.captions ? { running: false, scope: st.settings.scope, captions: true } : undefined,
+        )
+      } else if (req.action === 'captions') {
+        setTabSession(tabId, {
+          running: prev?.running ?? false,
+          scope: prev?.scope ?? st.settings.scope,
+          captions: req.enable,
+        })
+      }
+      await broadcastSubframes(tabId, {
+        action: req.action,
+        approved: true,
+        enable: req.enable,
+        broadcast: true,
+      })
+      return true
+    }
+    case 'requestConsent': {
+      if (sender.tab?.id === undefined) throw new Error('invalid')
+      await sendToFrame(sender.tab.id, 0, { action: 'start', consentOnly: true })
+      return true
+    }
     case 'speechWorker': {
-      // Return one packaged resource to our top-frame script. No caller URL
-      // or external script source is accepted and no public resource is exposed.
-      if (!sender.tab || sender.frameId !== 0 || !publicConfig(await readState()).approved)
+      // Return one packaged resource to our top-frame script or an explicitly
+      // authorised subframe with a user-activated media session.
+      const allowedFrame =
+        sender.frameId === 0 ||
+        (sender.tab?.id !== undefined &&
+          sender.frameId !== undefined &&
+          voiceFrames.has(`${sender.tab.id}:${sender.frameId}`))
+      if (!sender.tab || !allowedFrame || !publicConfig(await readState()).approved)
         throw new Error('invalid')
       const response = await fetch(chrome.runtime.getURL('speech-worker.js'))
       if (!response.ok) throw new Error('unavailable')
@@ -168,8 +478,23 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       const config = publicConfig(await readState())
       if (!trusted) {
         const s = config.settings
-        const r = sender.url ? matchingRule(s.rules, new URL(sender.url).hostname) : undefined
-        s.rules = r ? [r] : []
+        const tabId = sender.tab?.id
+        const frameId = sender.frameId ?? 0
+        const topHost =
+          tabId !== undefined
+            ? await getTabHost(tabId, sender.tab?.url ?? (frameId === 0 ? sender.url : undefined))
+            : hostOf(sender.tab?.url ?? sender.url)
+        if (tabId !== undefined) await registerFrame(tabId, frameId, topHost)
+        const frameHost = hostOf(sender.url) || topHost
+        const topRule = topHost ? matchingRule(s.rules, topHost) : undefined
+        const frameRule = frameHost ? matchingRule(s.rules, frameHost) : undefined
+        const rules = []
+        if (frameRule) rules.push(frameRule)
+        if (topRule && topRule.domain !== frameRule?.domain) rules.push(topRule)
+        s.rules = rules
+        config.topHost = topHost || undefined
+        config.topBlocked = topRule?.action === 'never' || undefined
+        if (tabId !== undefined && frameId !== 0) config.session = await getTabSession(tabId)
         if (s.provider !== 'native') s.glossary = []
         const profile = s.profiles[s.provider]
         s.profiles =
@@ -228,6 +553,8 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         return publicConfig(next)
       })
       if (type !== 'approve') notifyTabs().catch(() => {})
+      else if (sender.tab?.id !== undefined)
+        broadcastSubframes(sender.tab.id, { action: 'settings' }).catch(() => {})
       return type === 'approve' ? true : config
     }
     case 'open':
@@ -293,6 +620,7 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
 })
 function cancelTab(id: number) {
   for (const [name, group] of groups) if (name.startsWith(id + '::')) group.controller.abort()
+  clearTabMeta(id)
 }
 chrome.tabs.onRemoved.addListener(cancelTab)
 chrome.tabs.onUpdated.addListener((id, info) => {
@@ -320,12 +648,17 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'image' && info.srcUrl) {
     if (/^https?:\/\//i.test(info.srcUrl))
       handoff({ kind: 'image', url: info.srcUrl, name: 'image.png' }).catch(() => {})
-    else if (tab?.id) pageMessage(tab.id, 'screenshot').catch(() => {})
+    else if (tab?.id !== undefined) dispatchTabAction(tab.id, 'screenshot', false, 0).catch(() => {})
     return
   }
-  if (tab?.id) pageMessage(tab.id, info.menuItemId as Action).catch(() => {})
+  if (tab?.id === undefined) return
+  const action = info.menuItemId as Action
+  if (action === 'selection' || action === 'input')
+    dispatchTabAction(tab.id, action, false, info.frameId ?? 0).catch(() => {})
+  else if (action === 'screenshot') dispatchTabAction(tab.id, 'screenshot', false, 0).catch(() => {})
+  else dispatchTabAction(tab.id, action).catch(() => {})
 })
 chrome.commands.onCommand.addListener(async (name, tab) => {
   const active = tab?.id ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
-  if (active !== undefined) pageMessage(active, name as Action).catch(() => {})
+  if (active !== undefined) dispatchTabAction(active, name as Action).catch(() => {})
 })

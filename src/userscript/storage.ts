@@ -25,7 +25,8 @@ type PageStarts = { key: string; starts: number[]; pending?: number }
 export function requestLog(id: WebProvider): StartLog | undefined {
   const prefix = startsKey(id) + '.'
   if (typeof GM_listValues !== 'function' || typeof GM_deleteValue !== 'function') return
-  const live = typeof GM_getTabs === 'function' && typeof GM_saveTab === 'function'
+  const live =
+    window === window.top && typeof GM_getTabs === 'function' && typeof GM_saveTab === 'function'
   let key = ''
   let starts: number[] = []
   let pending: number | undefined

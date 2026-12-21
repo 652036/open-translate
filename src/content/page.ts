@@ -1,6 +1,7 @@
 import { matchingRule, choose, type Settings } from '../shared/settings'
 import { webProvider } from '../shared/catalog'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
+import { isUserscript } from '../shared/platform'
 import { normalizeLang } from '../shared/languages'
 import { twitter } from './twitter'
 import { compact, hasWords } from '../shared/text'
@@ -12,14 +13,24 @@ import { captureDraft } from './input'
 import { blockAt, own, segments, snapshot, validSelector } from './segments'
 import { needsSense, selectionWindow, sourceSentence } from '../shared/senses'
 
+export function isDormantFrame() {
+  if (window === window.top) return false
+  if (innerWidth < 32 || innerHeight < 32 || !document.body) return true
+  const style = getComputedStyle(document.body)
+  return style.display === 'none' || style.visibility === 'hidden'
+}
+
 function effective(config: Config) {
-  const rule = matchingRule(config.settings.rules, location.hostname)
+  const host = location.hostname || config.topHost || ''
+  const rule = host ? matchingRule(config.settings.rules, host) : undefined
+  const topRule = config.topHost ? matchingRule(config.settings.rules, config.topHost) : undefined
   const settings = {
     ...config.settings,
-    target: rule?.target ?? config.settings.target,
-    style: rule?.style ?? config.settings.style,
+    target: rule?.target ?? topRule?.target ?? config.settings.target,
+    style: rule?.style ?? topRule?.style ?? config.settings.style,
   }
-  return { settings, rule, approved: config.approved, blocked: rule?.action === 'never' }
+  const blocked = config.topBlocked === true || topRule?.action === 'never' || rule?.action === 'never'
+  return { settings, rule, approved: config.approved, blocked }
 }
 function selection({ settings: s, rule }: ReturnType<typeof effective>) {
   const selected = getSelection()
@@ -90,34 +101,44 @@ function selection({ settings: s, rule }: ReturnType<typeof effective>) {
   return { text, rect }
 }
 
-export type PageAction = (name: Action, refresh?: boolean) => Promise<PageState>
+export type PageActionOptions = {
+  refresh?: boolean
+  enable?: boolean
+  broadcast?: boolean
+  consentOnly?: boolean
+}
+export type PageAction = (name: Action, options?: boolean | PageActionOptions) => Promise<PageState>
 export interface PageHooks {
   externalControl?: boolean
   floatingRect?: () => DOMRect | undefined
   confirm?: (accept: () => void) => void
+  requestConsent?: () => void
   changed?: (state: PageState) => void
 }
 
 export async function mountPage(hooks: PageHooks = {}) {
   if (!document.body || document.querySelector('[data-open-translate=controls]')) return
+  const subframe = window !== window.top
   const config = await rpc('config')
   // The extension and the userscript may both have been injected while we waited.
   if (document.querySelector('[data-open-translate=controls]')) return
   let active = effective(config)
-  const overlay = new Overlay(active.settings)
+  const overlay = new Overlay(active.settings, { headless: subframe })
   let report = 0
   const reader = new Reader(active.settings, active.rule, (err) => {
-    if (
-      err === 'noText' &&
-      !((pageRequested || captions.enabled || voice) && document.querySelector('video'))
-    )
-      overlay.info(
-        t(
-          '未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。',
-          'No matching text. Check the target language or try Alt+W for the whole page.',
-        ),
+    if (!subframe) {
+      if (
+        err === 'noText' &&
+        !((pageRequested || captions.enabled || voice) && document.querySelector('video'))
       )
-    else if (err && err !== 'noText') overlay.error(err)
+        overlay.info(
+          t(
+            '未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。',
+            'No matching text. Check the target language or try Alt+W for the whole page.',
+          ),
+        )
+      else if (err && err !== 'noText') overlay.error(err)
+    }
     if (hooks.changed && !report)
       report = window.setTimeout(() => {
         report = 0
@@ -127,15 +148,19 @@ export async function mountPage(hooks: PageHooks = {}) {
   const floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect())
   const captions = new Captions(
     active.settings,
-    (err) => overlay.error(err),
+    (err) => {
+      if (!subframe) overlay.error(err)
+    },
     floatingRect,
-    () =>
-      overlay.info(
-        t(
-          '暂未读到字幕，请打开播放器 CC。若英文已嵌入画面，可试「声音翻译 · 英语」。',
-          'No captions detected yet. Enable CC, or try English audio translation for burned-in text.',
-        ),
-      ),
+    () => {
+      if (!subframe)
+        overlay.info(
+          t(
+            '暂未读到字幕，请打开播放器 CC。若英文已嵌入画面，可试「声音翻译 · 英语」。',
+            'No captions detected yet. Enable CC, or try English audio translation for burned-in text.',
+          ),
+        )
+    },
   )
   // Manual captions outlive a page restore. A manual off switch also takes
   // precedence over subsequent taps for the remainder of the document.
@@ -161,6 +186,13 @@ export async function mountPage(hooks: PageHooks = {}) {
   function captionsOn() {
     return captions.enabled && (!captions.linked || !!document.querySelector('video'))
   }
+  function syncTab(payload: {
+    action: 'start' | 'stop' | 'full' | 'captions' | 'retry'
+    scope?: Settings['scope']
+    enable?: boolean
+  }) {
+    if (!subframe && !isUserscript) void rpc('syncTab', payload).catch(() => {})
+  }
   function state(): PageState {
     return {
       ...reader.stats,
@@ -169,13 +201,14 @@ export async function mountPage(hooks: PageHooks = {}) {
       voice: voice ? true : document.querySelector('video,audio') ? false : undefined,
       blocked: active.blocked,
       detected: normalizeLang(document.documentElement.lang),
+      focused: document.hasFocus() && document.activeElement?.tagName !== 'IFRAME',
     }
   }
   function update() {
     overlay.update(
       {
         ...active.settings,
-        floating: !hooks.externalControl && active.settings.floating && !active.blocked,
+        floating: !subframe && !hooks.externalControl && active.settings.floating && !active.blocked,
       },
       reader.running,
       () => {
@@ -279,21 +312,27 @@ export async function mountPage(hooks: PageHooks = {}) {
     reader.rule = next.rule
     reader.s = { ...s, scope: reader.running ? reader.s.scope : s.scope }
     if (next.approved && !next.blocked) {
-      if (resume || (next.rule?.action === 'auto' && (initial || before.rule?.action !== 'auto')))
+      if (resume || (next.rule?.action === 'auto' && (initial || before.rule?.action !== 'auto'))) {
         reader.start()
-      else if (style) reader.restyle(reader.s)
+        if (initial && next.rule?.action === 'auto') syncTab({ action: 'start', scope: reader.s.scope })
+      } else if (style) reader.restyle(reader.s)
     }
     if (before.settings.subtitles !== s.subtitles) manualCaptions = s.subtitles ? undefined : false
     syncCaptions(resetCaptions)
     update()
   }
-  function authorized(run: () => void) {
+  function authorized(run: (consented: boolean) => void) {
     if (active.blocked) {
-      overlay.error('blocked')
+      if (!subframe) overlay.error('blocked')
       return
     }
     if (active.approved) {
-      run()
+      run(false)
+      return
+    }
+    if (subframe) {
+      if (hooks.requestConsent) hooks.requestConsent()
+      else if (!isUserscript) void rpc('requestConsent').catch(() => {})
       return
     }
     const confirm = hooks.confirm ?? ((accept: () => void) => overlay.consent(accept))
@@ -308,7 +347,7 @@ export async function mountPage(hooks: PageHooks = {}) {
         )
           throw new Error('changed')
         active.approved = true
-        run()
+        run(true)
       } catch (err) {
         overlay.error(err)
       }
@@ -317,7 +356,7 @@ export async function mountPage(hooks: PageHooks = {}) {
   function write(automatic = false) {
     const draft = captureDraft(automatic)
     if (!draft) {
-      if (!automatic)
+      if (!automatic && !subframe)
         overlay.info(
           t('请在普通文本框中输入文字后重试。', 'Focus a non-sensitive text field containing text.'),
         )
@@ -325,15 +364,21 @@ export async function mountPage(hooks: PageHooks = {}) {
     }
     authorized(() => void overlay.preview(draft.text, draft.rect, draft))
   }
-  async function action(name: Action, refresh = false) {
-    if (refresh || name === 'settings') apply(effective(await rpc('config')))
+  async function action(name: Action, rawOptions: boolean | PageActionOptions = false) {
+    const opts: PageActionOptions =
+      typeof rawOptions === 'boolean' ? { refresh: rawOptions } : rawOptions
+    if (opts.refresh || name === 'settings') apply(effective(await rpc('config')))
     if (name === 'settings' || name === 'status') return state()
+    if (opts.consentOnly) {
+      if (!subframe) authorized(() => {})
+      return state()
+    }
     if (name === 'voice' && voice) {
       stopVoice()
       return state()
     }
     if (name === 'screenshot') {
-      overlay.screenshot()
+      if (!subframe) overlay.screenshot()
       return state()
     }
     if (name === 'input') {
@@ -343,7 +388,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     if (name === 'selection') {
       const sel = selection(active)
       if (sel) authorized(() => void overlay.preview(sel.text, sel.rect, undefined, sel))
-      else overlay.info(t('请先选择一段文字。', 'Select some text first.'))
+      else if (!subframe) overlay.info(t('请先选择一段文字。', 'Select some text first.'))
       return state()
     }
     if (name === 'stop' || (name === 'toggle' && reader.running)) {
@@ -353,27 +398,36 @@ export async function mountPage(hooks: PageHooks = {}) {
       syncCaptions()
       overlay.dismiss()
       update()
+      if (!opts.broadcast) syncTab({ action: 'stop' })
       return state()
     }
-    authorized(() => {
+    if (subframe && isDormantFrame() && (name === 'start' || name === 'toggle' || name === 'full'))
+      return state()
+    authorized((consented) => {
       if (name === 'voice') listen()
       else if (name === 'captions') {
         if (voice) stopVoice()
-        manualCaptions = !captionsOn()
+        manualCaptions = opts.enable !== undefined ? opts.enable : !captionsOn()
         syncCaptions()
-        overlay.info(
-          captions.enabled
-            ? t(
-                '双语字幕已开启，请打开播放器字幕。',
-                'Bilingual mode on. Enable captions in your player.',
-              )
-            : t('双语字幕已关闭', 'Bilingual captions off'),
-        )
-      } else if (name === 'retry') reader.retry()
-      else if (name === 'start' || name === 'toggle' || name === 'full') {
+        if (!subframe)
+          overlay.info(
+            captions.enabled
+              ? t(
+                  '双语字幕已开启，请打开播放器字幕。',
+                  'Bilingual mode on. Enable captions in your player.',
+                )
+              : t('双语字幕已关闭', 'Bilingual captions off'),
+          )
+        if (!opts.broadcast || consented) syncTab({ action: 'captions', enable: manualCaptions })
+      } else if (name === 'retry') {
+        reader.retry()
+        if (!opts.broadcast || consented) syncTab({ action: 'retry' })
+      } else if (name === 'start' || name === 'toggle' || name === 'full') {
         pageRequested = true
-        reader.start(name === 'full' ? 'full' : active.settings.scope)
+        const scope = name === 'full' ? 'full' : active.settings.scope
+        reader.start(scope)
         syncCaptions()
+        if (!opts.broadcast || consented) syncTab({ action: name === 'full' ? 'full' : 'start', scope })
       }
       update()
     })
@@ -482,5 +536,18 @@ export async function mountPage(hooks: PageHooks = {}) {
     }
   })
   apply(active, true)
+  if (subframe && config.session && active.approved && !active.blocked && !isDormantFrame()) {
+    if (config.session.running && !reader.running) {
+      pageRequested = true
+      reader.start(config.session.scope)
+      syncCaptions()
+      update()
+    }
+    if (config.session.captions && !captionsOn()) {
+      manualCaptions = true
+      syncCaptions()
+      update()
+    }
+  }
   return action
 }

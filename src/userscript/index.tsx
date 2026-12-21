@@ -17,6 +17,10 @@ import mobile from '../../public/responsive.css'
 import panel from './panel.css'
 import hidden from '../../public/content.css'
 import { addSheet } from '../content/style'
+import { isDormantFrame, mountPage } from '../content/page'
+import { useScriptBridge } from '../shared/platform'
+import { ManagerRuntime } from './runtime'
+import { SubframeClient } from './frames'
 
 function Popup({ c, screen }: { c: Controller; screen: Screen }) {
   const { t, options } = c
@@ -186,8 +190,100 @@ function App({ c }: { c: Controller }) {
   )
 }
 
+async function mountSubframe() {
+  if (
+    !document.body ||
+    document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]')
+  )
+    return
+  const runtime = new ManagerRuntime()
+  useScriptBridge({
+    send: (message) => runtime.send(message),
+    navigate: () => {},
+    scroll: () => {},
+  })
+  let client: SubframeClient | undefined
+  const action = await mountPage({
+    externalControl: true,
+    requestConsent: () => client?.requestConsent(),
+    changed: (state) => client?.reportStatus(state),
+  })
+  if (!action) return
+  addSheet(document, hidden)
+  runtime.onChange = () => {
+    void action('settings')
+      .then((s) => client?.reportStatus(s))
+      .catch(() => {})
+  }
+  client = new SubframeClient({
+    onWelcome: (msg) => {
+      runtime.setTopContext(msg.topHost, msg.topBlocked)
+      void action('settings')
+        .then(async (s) => {
+          if (msg.running && !s.blocked && runtime.config.approved) {
+            const next = await action(msg.scope === 'full' ? 'full' : 'start', {
+              refresh: true,
+              broadcast: true,
+            })
+            client?.reportStatus(next)
+          } else if (msg.captions && !s.blocked && runtime.config.approved) {
+            const next = await action('captions', {
+              refresh: true,
+              enable: true,
+              broadcast: true,
+            })
+            client?.reportStatus(next)
+          } else {
+            client?.reportStatus(s)
+          }
+        })
+        .catch(() => {})
+    },
+    onAction: (msg) => {
+      runtime.setTopContext(msg.topHost, msg.topBlocked)
+      void action(msg.action, {
+        refresh: true,
+        enable: msg.enable,
+        broadcast: true,
+      })
+        .then((s) => client?.reportStatus(s))
+        .catch(() => {})
+    },
+  })
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!e.isTrusted || e.defaultPrevented || e.isComposing || e.repeat) return
+      if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.getModifierState('AltGraph')) return
+      if (e.code === 'KeyA' || e.code === 'KeyW') {
+        e.preventDefault()
+        e.stopPropagation()
+        client?.requestAction(e.code === 'KeyW' ? 'full' : 'toggle')
+      } else if (e.code === 'KeyQ' || e.code === 'KeyI') {
+        e.preventDefault()
+        e.stopPropagation()
+        void action(e.code === 'KeyQ' ? 'selection' : 'input', true).catch(() => {})
+      }
+    },
+    true,
+  )
+}
+
 async function main() {
-  if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol)) return
+  if (!document.body || !/^https?:$/.test(location.protocol)) return
+  if (window !== window.top) {
+    if (isDormantFrame()) {
+      const wake = () => {
+        if (isDormantFrame()) return
+        window.removeEventListener('resize', wake)
+        void mountSubframe().catch(() => {})
+      }
+      window.addEventListener('resize', wake, { passive: true })
+      return
+    }
+    await mountSubframe()
+    return
+  }
   if (document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
     return
   const host = document.createElement('div')

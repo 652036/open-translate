@@ -32,6 +32,8 @@ export class ManagerRuntime {
   private queue = new TranslatorQueue(requestViaManager, requestLog('google'), requestLog('bing'))
   private groups = new Map<string, Group>()
   private state = storedState()
+  private topHost = ''
+  private topBlocked = false
   private snapshot = publicConfig(this.state)
   onChange?: (config: Config, remote: boolean) => void
   open?: (page: Page) => void
@@ -47,6 +49,31 @@ export class ManagerRuntime {
   get config() {
     return this.snapshot
   }
+  private buildSnapshot(state: State): Config {
+    const base = publicConfig(state)
+    const topBlocked =
+      this.topBlocked ||
+      (!!this.topHost && matchingRule(state.settings.rules, this.topHost)?.action === 'never')
+    return {
+      ...base,
+      topHost: this.topHost || undefined,
+      topBlocked: topBlocked || undefined,
+    }
+  }
+  setTopContext(topHost: string, topBlocked: boolean) {
+    if (this.topHost === topHost && this.topBlocked === topBlocked) return
+    this.topHost = topHost
+    this.topBlocked = topBlocked
+    if (this.isBlocked(this.state.settings)) this.stop()
+    this.snapshot = this.buildSnapshot(this.state)
+  }
+  private isBlocked(s: State['settings']) {
+    return (
+      this.topBlocked ||
+      (!!this.topHost && matchingRule(s.rules, this.topHost)?.action === 'never') ||
+      matchingRule(s.rules, location.hostname)?.action === 'never'
+    )
+  }
   private stop() {
     for (const group of this.groups.values()) group.controller.abort()
     this.groups.clear()
@@ -61,7 +88,7 @@ export class ManagerRuntime {
     const before = old.settings
     const after = next.settings
     this.queue.setLimits(after.minuteLimits)
-    const blocked = matchingRule(after.rules, location.hostname)?.action === 'never'
+    const blocked = this.isBlocked(after)
     if (blocked || !approved(next) || next.connectionId !== old.connectionId) this.stop()
     else if (
       before.cache !== after.cache ||
@@ -71,7 +98,7 @@ export class ManagerRuntime {
     )
       this.queue.clear()
     this.state = next
-    this.snapshot = publicConfig(next)
+    this.snapshot = this.buildSnapshot(next)
     this.onChange?.(this.snapshot, remote)
     return this.snapshot
   }
@@ -86,7 +113,7 @@ export class ManagerRuntime {
     const s = state.settings
     if (state.connectionId !== connectionId || s.provider !== provider) throw new Error('changed')
     if (!approved(state)) throw new Error('consent')
-    if (matchingRule(s.rules, location.hostname)?.action === 'never') throw new Error('blocked')
+    if (this.isBlocked(s)) throw new Error('blocked')
     if (!text.trim() || text.length > 30000) throw new Error('length')
     const profile = s.profiles[provider]
     const prior = contextExcerpt(

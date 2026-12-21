@@ -3,9 +3,16 @@ import { webProvider } from '../shared/catalog'
 import { mountPage } from '../content/page'
 import { useScriptBridge } from '../shared/platform'
 import { choose, matchingRule, type Settings } from '../shared/settings'
-import { confirmProvider, type Action, type PageState, type Protocol } from '../shared/messages'
+import {
+  aggregatePageState,
+  confirmProvider,
+  type Action,
+  type PageState,
+  type Protocol,
+} from '../shared/messages'
 import { explain } from '../shared/errors'
 import { ManagerRuntime, dockKey, write } from './runtime'
+import { TopFrameHub } from './frames'
 import { getDock, type DockOptions } from './dock'
 import type { Screen } from './quick'
 import { updates } from './update'
@@ -37,8 +44,23 @@ export class Controller {
   prompt?: () => void
   private lastInput?: HTMLElement
   private lastSelection?: Range
+  private topState?: PageState
+  private hub?: TopFrameHub
   private observeState = (page: PageState) => {
-    this.page = page
+    const wasRunning = !!this.topState?.running
+    const wasCaptions = !!this.topState?.captions
+    this.topState = page
+    this.page = aggregatePageState(page, this.hub?.states() ?? [])
+    this.redraw()
+    if (!wasRunning && page.running && this.config.approved && !page.blocked) {
+      this.hub?.broadcast(page.scope === 'full' ? 'full' : 'start')
+    } else if (!wasCaptions && page.captions && this.config.approved && !page.blocked) {
+      this.hub?.broadcast('captions', true)
+    }
+  }
+  private refreshAggregated = () => {
+    if (!this.topState) return
+    this.page = aggregatePageState(this.topState, this.hub?.states() ?? [])
     this.redraw()
   }
   constructor(
@@ -138,6 +160,7 @@ export class Controller {
           (patch.enhance !== undefined && webProvider(config.settings.provider)))
       ) {
         await this.action(previous.scope === 'full' ? 'full' : 'start')
+        this.hub?.broadcast(previous.scope === 'full' ? 'full' : 'start')
       }
     }
     return config
@@ -177,12 +200,23 @@ export class Controller {
   private async execute(action: Action, direct: boolean) {
     if (!this.action) return
     const current = this.config
-    const stop = action === 'stop' || (action === 'toggle' && this.page.running)
+    let resolved: Action = action
+    let enable: boolean | undefined
+    if (action === 'toggle') resolved = this.page.running ? 'stop' : 'start'
+    else if (action === 'captions') enable = !this.page.captions
+    const stop = resolved === 'stop'
     if (direct && !stop && !this.page.blocked && !current.approved) {
       // Only a trusted, explicitly labelled translation control can opt in.
       await confirmProvider(current.settings)
     }
-    this.observeState(await this.action(action, true))
+    const next = await this.action(resolved, { refresh: true, enable })
+    this.observeState(next)
+    if (resolved === 'stop') this.hub?.broadcast('stop')
+    else if (this.config.approved && !next.blocked) {
+      if (resolved === 'start' || resolved === 'full' || resolved === 'retry')
+        this.hub?.broadcast(resolved)
+      else if (resolved === 'captions') this.hub?.broadcast('captions', enable)
+    }
   }
   private shortcuts = (e: KeyboardEvent) => {
     if (!e.isTrusted || e.defaultPrevented || e.isComposing || e.repeat) return
@@ -253,11 +287,38 @@ export class Controller {
     })
     if (!action) return false
     this.action = action
+    this.hub = new TopFrameHub({
+      snapshot: () => ({
+        topHost: location.hostname,
+        topBlocked: !!this.topState?.blocked,
+        running: !!this.page?.running,
+        scope: this.topState?.scope ?? this.s.scope,
+        captions: !!this.page?.captions,
+      }),
+      onStatus: this.refreshAggregated,
+      onAction: (name) => this.run(name),
+      onConsent: () => {
+        if (this.config.approved || this.topState?.blocked) return
+        const requested = this.s
+        this.prompt = () => {
+          void confirmProvider(requested)
+            .then(() => {
+              this.hub?.broadcast('settings')
+            })
+            .catch(this.error)
+        }
+        this.open('allow')
+      },
+    })
     this.runtime.onChange = (_, remote) => {
       if (remote) this.close()
       this.redraw()
       this.applied = action('settings')
-      this.applied.catch(this.error)
+      this.applied
+        .then(() => {
+          this.hub?.broadcast('settings')
+        })
+        .catch(this.error)
     }
     this.menus()
     updates.start(

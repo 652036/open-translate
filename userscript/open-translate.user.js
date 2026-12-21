@@ -14,7 +14,6 @@
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-idle
-// @noframes
 // @sandbox      DOM
 // @inject-into  content
 // @updateURL    https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js
@@ -9098,6 +9097,23 @@
   function newGroup() {
     return Math.random().toString(36).slice(2) + Date.now().toString(36);
   }
+  function aggregatePageState(top, subframes) {
+    if (!subframes.length) return top;
+    let total = top.total, done = top.done, failed = top.failed, running = top.running, busy = !!top.busy, captions = top.captions, voice = top.voice, lastError = top.lastError;
+    for (let sub of subframes)
+      total += sub.total, done += sub.done, failed += sub.failed, running = running || sub.running, busy = busy || !!sub.busy, captions = captions || sub.captions, sub.voice === !0 ? voice = !0 : sub.voice === !1 && voice === void 0 && (voice = !1), !lastError && sub.lastError && (lastError = sub.lastError);
+    return {
+      ...top,
+      total,
+      done,
+      failed,
+      running,
+      busy,
+      captions,
+      voice,
+      lastError
+    };
+  }
 
   // src/shared/errors.ts
   var labels2 = {
@@ -12696,9 +12712,9 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
 .capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
 `, Overlay = class {
-    constructor(s3) {
+    constructor(s3, options = {}) {
       this.s = s3;
-      this.host.dataset.openTranslate = "controls", this.host.translate = !1;
+      this.headless = !!options.headless, this.host.dataset.openTranslate = "controls", this.host.translate = !1;
       let root = this.host.attachShadow({ mode: "closed" });
       addSheet(root, sheet), root.append(this.wrap), document.documentElement.append(this.host), document.addEventListener(
         "pointerdown",
@@ -12734,11 +12750,12 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     timer = 0;
     group = "";
     capture;
+    headless;
     t(zh2, en) {
       return choose(this.s, zh2, en);
     }
     update(s3, running, toggle) {
-      if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.float?.remove(), !s3.floating) return;
+      if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.float?.remove(), this.headless || !s3.floating) return;
       let title = running ? this.t("显示原文", "Show original") : this.t("翻译网页", "Translate page");
       this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = title + " · Alt+A", this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
     }
@@ -12794,6 +12811,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       ), panel.append(controls), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0));
     }
     consent(accept) {
+      if (this.headless) return;
       let panel = this.card("Open Translate"), provider = engine(this.s.provider).name;
       panel.append(
         element(
@@ -12873,6 +12891,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       position(panel, rect);
     }
     screenshot() {
+      if (this.headless) return;
       this.dismiss(), this.toast?.remove();
       let overlay = element("div", "capture");
       this.capture = overlay;
@@ -13684,13 +13703,19 @@ registerProcessor(
   }
 
   // src/content/page.ts
+  function isDormantFrame() {
+    if (window === window.top) return !1;
+    if (innerWidth < 32 || innerHeight < 32 || !document.body) return !0;
+    let style = getComputedStyle(document.body);
+    return style.display === "none" || style.visibility === "hidden";
+  }
   function effective(config) {
-    let rule = matchingRule(config.settings.rules, location.hostname);
-    return { settings: {
+    let host = location.hostname || config.topHost || "", rule = host ? matchingRule(config.settings.rules, host) : void 0, topRule = config.topHost ? matchingRule(config.settings.rules, config.topHost) : void 0, settings = {
       ...config.settings,
-      target: rule?.target ?? config.settings.target,
-      style: rule?.style ?? config.settings.style
-    }, rule, approved: config.approved, blocked: rule?.action === "never" };
+      target: rule?.target ?? topRule?.target ?? config.settings.target,
+      style: rule?.style ?? topRule?.style ?? config.settings.style
+    }, blocked = config.topBlocked === !0 || topRule?.action === "never" || rule?.action === "never";
+    return { settings, rule, approved: config.approved, blocked };
   }
   function selection({ settings: s3, rule }) {
     let selected = getSelection();
@@ -13732,27 +13757,31 @@ registerProcessor(
   }
   async function mountPage(hooks = {}) {
     if (!document.body || document.querySelector("[data-open-translate=controls]")) return;
-    let config = await rpc("config");
+    let subframe = window !== window.top, config = await rpc("config");
     if (document.querySelector("[data-open-translate=controls]")) return;
-    let active2 = effective(config), overlay = new Overlay(active2.settings), report = 0, reader = new Reader(active2.settings, active2.rule, (err2) => {
-      err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video")) ? overlay.info(
+    let active2 = effective(config), overlay = new Overlay(active2.settings, { headless: subframe }), report = 0, reader = new Reader(active2.settings, active2.rule, (err2) => {
+      subframe || (err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video")) ? overlay.info(
         t3(
           "未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。",
           "No matching text. Check the target language or try Alt+W for the whole page."
         )
-      ) : err2 && err2 !== "noText" && overlay.error(err2), hooks.changed && !report && (report = window.setTimeout(() => {
+      ) : err2 && err2 !== "noText" && overlay.error(err2)), hooks.changed && !report && (report = window.setTimeout(() => {
         report = 0, hooks.changed?.(state());
       }, 150));
     }), floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect()), captions = new Captions2(
       active2.settings,
-      (err2) => overlay.error(err2),
+      (err2) => {
+        subframe || overlay.error(err2);
+      },
       floatingRect,
-      () => overlay.info(
-        t3(
-          "暂未读到字幕，请打开播放器 CC。若英文已嵌入画面，可试「声音翻译 · 英语」。",
-          "No captions detected yet. Enable CC, or try English audio translation for burned-in text."
-        )
-      )
+      () => {
+        subframe || overlay.info(
+          t3(
+            "暂未读到字幕，请打开播放器 CC。若英文已嵌入画面，可试「声音翻译 · 英语」。",
+            "No captions detected yet. Enable CC, or try English audio translation for burned-in text."
+          )
+        );
+      }
     ), manualCaptions, pageRequested = !1, voice, t3 = (zh2, en) => choose(active2.settings, zh2, en);
     function syncCaptions(restart = !1) {
       let { settings: s3, rule, blocked, approved: approved2 } = active2, linked = pageRequested && reader.running && s3.pageCaptions && supportsPageCaptions(rule), mode = !approved2 || blocked || voice || manualCaptions === !1 ? "off" : manualCaptions || s3.subtitles && linked ? "manual" : s3.subtitles ? "auto" : linked ? "page" : "off";
@@ -13761,6 +13790,10 @@ registerProcessor(
     function captionsOn() {
       return captions.enabled && (!captions.linked || !!document.querySelector("video"));
     }
+    function syncTab(payload) {
+      !subframe && !!0 && rpc("syncTab", payload).catch(() => {
+      });
+    }
     function state() {
       return {
         ...reader.stats,
@@ -13768,14 +13801,15 @@ registerProcessor(
         captions: captionsOn(),
         voice: voice ? !0 : document.querySelector("video,audio") ? !1 : void 0,
         blocked: active2.blocked,
-        detected: normalizeLang(document.documentElement.lang)
+        detected: normalizeLang(document.documentElement.lang),
+        focused: document.hasFocus() && document.activeElement?.tagName !== "IFRAME"
       };
     }
     function update() {
       overlay.update(
         {
           ...active2.settings,
-          floating: !hooks.externalControl && active2.settings.floating && !active2.blocked
+          floating: !subframe && !hooks.externalControl && active2.settings.floating && !active2.blocked
         },
         reader.running,
         () => {
@@ -13807,15 +13841,19 @@ registerProcessor(
       let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
       voice && (next.blocked || !next.approved || changed || rescan || before.settings.mode !== s3.mode || before.settings.subtitles !== s3.subtitles) && stopVoice();
       let resetCaptions = changed || rescan || before.settings.cache !== s3.cache || before.settings.captionPreload !== s3.captionPreload || JSON.stringify(before.settings.glossary) !== JSON.stringify(s3.glossary);
-      (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
+      (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? (reader.start(), initial && next.rule?.action === "auto" && syncTab({ action: "start", scope: reader.s.scope })) : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
     }
     function authorized(run) {
       if (active2.blocked) {
-        overlay.error("blocked");
+        subframe || overlay.error("blocked");
         return;
       }
       if (active2.approved) {
-        run();
+        run(!1);
+        return;
+      }
+      if (subframe) {
+        hooks.requestConsent ? hooks.requestConsent() : !0;
         return;
       }
       let confirm2 = hooks.confirm ?? ((accept) => overlay.consent(accept)), requested = active2.settings;
@@ -13823,7 +13861,7 @@ registerProcessor(
         try {
           if (await confirmProvider(requested), active2.blocked || requested.provider !== active2.settings.provider || requested.connectionId !== active2.settings.connectionId)
             throw new Error("changed");
-          active2.approved = !0, run();
+          active2.approved = !0, run(!0);
         } catch (err2) {
           overlay.error(err2);
         }
@@ -13832,7 +13870,7 @@ registerProcessor(
     function write2(automatic = !1) {
       let draft = captureDraft(automatic);
       if (!draft) {
-        automatic || overlay.info(
+        !automatic && !subframe && overlay.info(
           t3("请在普通文本框中输入文字后重试。", "Focus a non-sensitive text field containing text.")
         );
         return;
@@ -13841,27 +13879,41 @@ registerProcessor(
         overlay.preview(draft.text, draft.rect, draft);
       });
     }
-    async function action(name, refresh = !1) {
-      if ((refresh || name === "settings") && apply(effective(await rpc("config"))), name === "settings" || name === "status") return state();
+    async function action(name, rawOptions = !1) {
+      let opts = typeof rawOptions == "boolean" ? { refresh: rawOptions } : rawOptions;
+      if ((opts.refresh || name === "settings") && apply(effective(await rpc("config"))), name === "settings" || name === "status") return state();
+      if (opts.consentOnly)
+        return subframe || authorized(() => {
+        }), state();
       if (name === "voice" && voice)
         return stopVoice(), state();
       if (name === "screenshot")
-        return overlay.screenshot(), state();
+        return subframe || overlay.screenshot(), state();
       if (name === "input")
         return write2(), state();
       if (name === "selection") {
         let sel = selection(active2);
         return sel ? authorized(() => {
           overlay.preview(sel.text, sel.rect, void 0, sel);
-        }) : overlay.info(t3("请先选择一段文字。", "Select some text first.")), state();
+        }) : subframe || overlay.info(t3("请先选择一段文字。", "Select some text first.")), state();
       }
-      return name === "stop" || name === "toggle" && reader.running ? (endHover(), reader.stop(), pageRequested = !1, syncCaptions(), overlay.dismiss(), update(), state()) : (authorized(() => {
-        name === "voice" ? listen() : name === "captions" ? (voice && stopVoice(), manualCaptions = !captionsOn(), syncCaptions(), overlay.info(
-          captions.enabled ? t3(
-            "双语字幕已开启，请打开播放器字幕。",
-            "Bilingual mode on. Enable captions in your player."
-          ) : t3("双语字幕已关闭", "Bilingual captions off")
-        )) : name === "retry" ? reader.retry() : (name === "start" || name === "toggle" || name === "full") && (pageRequested = !0, reader.start(name === "full" ? "full" : active2.settings.scope), syncCaptions()), update();
+      return name === "stop" || name === "toggle" && reader.running ? (endHover(), reader.stop(), pageRequested = !1, syncCaptions(), overlay.dismiss(), update(), opts.broadcast || syncTab({ action: "stop" }), state()) : (subframe && isDormantFrame() && (name === "start" || name === "toggle" || name === "full") || authorized((consented) => {
+        if (name === "voice") listen();
+        else if (name === "captions")
+          voice && stopVoice(), manualCaptions = opts.enable !== void 0 ? opts.enable : !captionsOn(), syncCaptions(), subframe || overlay.info(
+            captions.enabled ? t3(
+              "双语字幕已开启，请打开播放器字幕。",
+              "Bilingual mode on. Enable captions in your player."
+            ) : t3("双语字幕已关闭", "Bilingual captions off")
+          ), (!opts.broadcast || consented) && syncTab({ action: "captions", enable: manualCaptions });
+        else if (name === "retry")
+          reader.retry(), (!opts.broadcast || consented) && syncTab({ action: "retry" });
+        else if (name === "start" || name === "toggle" || name === "full") {
+          pageRequested = !0;
+          let scope = name === "full" ? "full" : active2.settings.scope;
+          reader.start(scope), syncCaptions(), (!opts.broadcast || consented) && syncTab({ action: name === "full" ? "full" : "start", scope });
+        }
+        update();
       }), state());
     }
     document.addEventListener("mouseup", (e3) => {
@@ -13916,7 +13968,7 @@ registerProcessor(
         }
         e3.timeStamp - lastTime > 480 && (spaces = 0), lastTime = e3.timeStamp, ++spaces === 3 && (spaces = 0, write2(!0));
       }
-    }), apply(active2, !0), action;
+    }), apply(active2, !0), subframe && config.session && active2.approved && !active2.blocked && !isDormantFrame() && (config.session.running && !reader.running && (pageRequested = !0, reader.start(config.session.scope), syncCaptions(), update()), config.session.captions && !captionsOn() && (manualCaptions = !0, syncCaptions(), update())), action;
   }
 
   // src/background/provider.ts
@@ -14426,7 +14478,7 @@ registerProcessor(
   function requestLog(id) {
     let prefix = startsKey(id) + ".";
     if (typeof GM_listValues != "function" || typeof GM_deleteValue != "function") return;
-    let live = typeof GM_getTabs == "function" && typeof GM_saveTab == "function", key = "", starts = [], pending, active2 = [];
+    let live = window === window.top && typeof GM_getTabs == "function" && typeof GM_saveTab == "function", key = "", starts = [], pending, active2 = [];
     function publish() {
       let entry = { key, starts, pending };
       if (live)
@@ -14531,6 +14583,8 @@ registerProcessor(
     queue = new TranslatorQueue(requestViaManager, requestLog("google"), requestLog("bing"));
     groups = /* @__PURE__ */ new Map();
     state = storedState();
+    topHost = "";
+    topBlocked = !1;
     snapshot = publicConfig(this.state);
     onChange;
     open;
@@ -14542,6 +14596,20 @@ registerProcessor(
     get config() {
       return this.snapshot;
     }
+    buildSnapshot(state) {
+      let base = publicConfig(state), topBlocked = this.topBlocked || !!this.topHost && matchingRule(state.settings.rules, this.topHost)?.action === "never";
+      return {
+        ...base,
+        topHost: this.topHost || void 0,
+        topBlocked: topBlocked || void 0
+      };
+    }
+    setTopContext(topHost, topBlocked) {
+      this.topHost === topHost && this.topBlocked === topBlocked || (this.topHost = topHost, this.topBlocked = topBlocked, this.isBlocked(this.state.settings) && this.stop(), this.snapshot = this.buildSnapshot(this.state));
+    }
+    isBlocked(s3) {
+      return this.topBlocked || !!this.topHost && matchingRule(s3.rules, this.topHost)?.action === "never" || matchingRule(s3.rules, location.hostname)?.action === "never";
+    }
     stop() {
       for (let group of this.groups.values()) group.controller.abort();
       this.groups.clear(), this.queue.clear();
@@ -14552,7 +14620,7 @@ registerProcessor(
     }
     apply(next, remote) {
       let old = this.state, before = old.settings, after = next.settings;
-      return this.queue.setLimits(after.minuteLimits), matchingRule(after.rules, location.hostname)?.action === "never" || !approved(next) || next.connectionId !== old.connectionId ? this.stop() : (before.cache !== after.cache || before.enhance !== after.enhance || before.tone !== after.tone || JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)) && this.queue.clear(), this.state = next, this.snapshot = publicConfig(next), this.onChange?.(this.snapshot, remote), this.snapshot;
+      return this.queue.setLimits(after.minuteLimits), this.isBlocked(after) || !approved(next) || next.connectionId !== old.connectionId ? this.stop() : (before.cache !== after.cache || before.enhance !== after.enhance || before.tone !== after.tone || JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)) && this.queue.clear(), this.state = next, this.snapshot = this.buildSnapshot(next), this.onChange?.(this.snapshot, remote), this.snapshot;
     }
     save(change, revoke = !1) {
       let next = withSettings(this.state, change, revoke);
@@ -14562,7 +14630,7 @@ registerProcessor(
       let { provider, connectionId, text, source, target, hint, group } = data, state = this.state, s3 = state.settings;
       if (state.connectionId !== connectionId || s3.provider !== provider) throw new Error("changed");
       if (!approved(state)) throw new Error("consent");
-      if (matchingRule(s3.rules, location.hostname)?.action === "never") throw new Error("blocked");
+      if (this.isBlocked(s3)) throw new Error("blocked");
       if (!text.trim() || text.length > 3e4) throw new Error("length");
       let profile = s3.profiles[provider], prior = contextExcerpt(
         profile?.pageContext && data.webPrevious || profile?.context && data.previous,
@@ -14628,6 +14696,252 @@ registerProcessor(
         default:
           throw new Error("unavailable");
       }
+    }
+  };
+
+  // src/userscript/frames.ts
+  var ipcSecretKey = "ot.ipc.secret.v1", K = new Uint32Array([
+    1116352408,
+    1899447441,
+    3049323471,
+    3921009573,
+    961987163,
+    1508970993,
+    2453635748,
+    2870763221,
+    3624381080,
+    310598401,
+    607225278,
+    1426881987,
+    1925078388,
+    2162078206,
+    2614888103,
+    3248222580,
+    3835390401,
+    4022224774,
+    264347078,
+    604807628,
+    770255983,
+    1249150122,
+    1555081692,
+    1996064986,
+    2554220882,
+    2821834349,
+    2952996808,
+    3210313671,
+    3336571891,
+    3584528711,
+    113926993,
+    338241895,
+    666307205,
+    773529912,
+    1294757372,
+    1396182291,
+    1695183700,
+    1986661051,
+    2177026350,
+    2456956037,
+    2730485921,
+    2820302411,
+    3259730800,
+    3345764771,
+    3516065817,
+    3600352804,
+    4094571909,
+    275423344,
+    430227734,
+    506948616,
+    659060556,
+    883997877,
+    958139571,
+    1322822218,
+    1537002063,
+    1747873779,
+    1955562222,
+    2024104815,
+    2227730452,
+    2361852424,
+    2428436474,
+    2756734187,
+    3204031479,
+    3329325298
+  ]);
+  function sha256Hex(input) {
+    let bytes = new TextEncoder().encode(input), bitLen = bytes.length * 8, paddedLen = bytes.length + 9 + 63 >> 6 << 6, buf = new Uint8Array(paddedLen);
+    buf.set(bytes), buf[bytes.length] = 128;
+    let view = new DataView(buf.buffer);
+    view.setUint32(paddedLen - 8, Math.floor(bitLen / 4294967296), !1), view.setUint32(paddedLen - 4, bitLen >>> 0, !1);
+    let h0 = 1779033703, h1 = 3144134277, h22 = 1013904242, h3 = 2773480762, h4 = 1359893119, h5 = 2600822924, h6 = 528734635, h7 = 1541459225, w2 = new Uint32Array(64);
+    for (let off = 0; off < paddedLen; off += 64) {
+      for (let i4 = 0; i4 < 16; i4++) w2[i4] = view.getUint32(off + i4 * 4, !1);
+      for (let i4 = 16; i4 < 64; i4++) {
+        let s0 = (w2[i4 - 15] >>> 7 | w2[i4 - 15] << 25) ^ (w2[i4 - 15] >>> 18 | w2[i4 - 15] << 14) ^ w2[i4 - 15] >>> 3, s1 = (w2[i4 - 2] >>> 17 | w2[i4 - 2] << 15) ^ (w2[i4 - 2] >>> 19 | w2[i4 - 2] << 13) ^ w2[i4 - 2] >>> 10;
+        w2[i4] = w2[i4 - 16] + s0 + w2[i4 - 7] + s1 >>> 0;
+      }
+      let a4 = h0, b = h1, c3 = h22, d3 = h3, e3 = h4, f4 = h5, g3 = h6, h8 = h7;
+      for (let i4 = 0; i4 < 64; i4++) {
+        let S1 = (e3 >>> 6 | e3 << 26) ^ (e3 >>> 11 | e3 << 21) ^ (e3 >>> 25 | e3 << 7), ch = e3 & f4 ^ ~e3 & g3, t1 = h8 + S1 + ch + K[i4] + w2[i4] >>> 0, S0 = (a4 >>> 2 | a4 << 30) ^ (a4 >>> 13 | a4 << 19) ^ (a4 >>> 22 | a4 << 10), maj = a4 & b ^ a4 & c3 ^ b & c3, t22 = S0 + maj >>> 0;
+        h8 = g3, g3 = f4, f4 = e3, e3 = d3 + t1 >>> 0, d3 = c3, c3 = b, b = a4, a4 = t1 + t22 >>> 0;
+      }
+      h0 = h0 + a4 >>> 0, h1 = h1 + b >>> 0, h22 = h22 + c3 >>> 0, h3 = h3 + d3 >>> 0, h4 = h4 + e3 >>> 0, h5 = h5 + f4 >>> 0, h6 = h6 + g3 >>> 0, h7 = h7 + h8 >>> 0;
+    }
+    return [h0, h1, h22, h3, h4, h5, h6, h7].map((n2) => n2.toString(16).padStart(8, "0")).join("");
+  }
+  function randomHex(bytes = 16) {
+    return Array.from(
+      crypto.getRandomValues(new Uint8Array(bytes)),
+      (b) => b.toString(16).padStart(2, "0")
+    ).join("");
+  }
+  function equalConstTime(a4, b) {
+    if (a4.length !== b.length) return !1;
+    let diff = 0;
+    for (let i4 = 0; i4 < a4.length; i4++) diff |= a4.charCodeAt(i4) ^ b.charCodeAt(i4);
+    return diff === 0;
+  }
+  function signEnvelope(secret2, tabId, frameId, seq, payload) {
+    let mac = sha256Hex(`${secret2}|${tabId}|${frameId}|${seq}|${JSON.stringify(payload)}`);
+    return { __otFrame: 1, tabId, frameId, seq, payload, mac };
+  }
+  function verifyEnvelope(raw, secret2, expectedTabId, seenSeq) {
+    if (!raw || typeof raw != "object") return;
+    let env = raw;
+    if (env.__otFrame !== 1 || typeof env.tabId != "string" || typeof env.frameId != "string" || !env.frameId || typeof env.seq != "number" || !Number.isInteger(env.seq) || env.seq <= 0 || typeof env.mac != "string" || !env.payload || typeof env.payload != "object" || expectedTabId !== void 0 && env.tabId !== expectedTabId) return;
+    let last = seenSeq.get(env.frameId) ?? 0;
+    if (env.seq <= last) return;
+    let expected = sha256Hex(
+      `${secret2}|${env.tabId}|${env.frameId}|${env.seq}|${JSON.stringify(env.payload)}`
+    );
+    if (equalConstTime(env.mac, expected))
+      return seenSeq.set(env.frameId, env.seq), env;
+  }
+  function loadIpcSecret(create) {
+    try {
+      let existing = GM_getValue(ipcSecretKey);
+      if (typeof existing == "string" && /^[0-9a-f]{64}$/.test(existing)) return existing;
+      if (!create) return "";
+      let fresh = randomHex(32);
+      return GM_setValue(ipcSecretKey, fresh), fresh;
+    } catch {
+      return "";
+    }
+  }
+  var TopFrameHub = class {
+    tabId = randomHex(16);
+    frameId = "top";
+    secret = loadIpcSecret(!0);
+    seq = 0;
+    seenSeq = /* @__PURE__ */ new Map();
+    children = /* @__PURE__ */ new Map();
+    snapshot;
+    onStatus;
+    onAction;
+    onConsent;
+    constructor(options) {
+      this.snapshot = options.snapshot, this.onStatus = options.onStatus, this.onAction = options.onAction, this.onConsent = options.onConsent, window.addEventListener("message", this.handleMessage), typeof GM_addValueChangeListener == "function" && GM_addValueChangeListener(ipcSecretKey, (_3, __, next) => {
+        typeof next == "string" && /^[0-9a-f]{64}$/.test(next) && (this.secret = next);
+      });
+    }
+    handleMessage = (e3) => {
+      if (!this.secret || !e3.source || e3.source === window) return;
+      let raw = e3.data;
+      if (!raw || raw.__otFrame !== 1) return;
+      let expectedTabId = raw.payload?.kind === "hello" ? "" : this.tabId, env = verifyEnvelope(raw, this.secret, expectedTabId, this.seenSeq);
+      if (!env) return;
+      let win = e3.source, origin = e3.origin && e3.origin !== "null" ? e3.origin : "*";
+      if (env.payload.kind === "hello") {
+        this.children.set(env.frameId, { win, origin, state: this.children.get(env.frameId)?.state });
+        let snap = this.snapshot();
+        this.postTo(win, origin, {
+          kind: "welcome",
+          topHost: snap.topHost,
+          topBlocked: snap.topBlocked,
+          running: snap.running,
+          scope: snap.scope,
+          captions: snap.captions
+        });
+        return;
+      }
+      let child = this.children.get(env.frameId);
+      !child || child.win !== win || (env.payload.kind === "status" ? (child.state = env.payload.state, this.onStatus()) : env.payload.kind === "requestAction" ? this.onAction(env.payload.action) : env.payload.kind === "requestConsent" && this.onConsent());
+    };
+    postTo(win, origin, payload) {
+      if (this.secret)
+        try {
+          let env = signEnvelope(this.secret, this.tabId, this.frameId, ++this.seq, payload);
+          win.postMessage(env, origin);
+        } catch {
+        }
+    }
+    broadcast(action, enable) {
+      let snap = this.snapshot();
+      for (let [id, child] of this.children) {
+        if (child.win.closed) {
+          this.children.delete(id), this.seenSeq.delete(id);
+          continue;
+        }
+        this.postTo(child.win, child.origin, {
+          kind: "action",
+          action,
+          enable,
+          topHost: snap.topHost,
+          topBlocked: snap.topBlocked
+        });
+      }
+    }
+    states() {
+      let list = [];
+      for (let [id, child] of this.children) {
+        if (child.win.closed) {
+          this.children.delete(id), this.seenSeq.delete(id);
+          continue;
+        }
+        child.state && list.push(child.state);
+      }
+      return list;
+    }
+  }, SubframeClient = class {
+    frameId = randomHex(12);
+    secret = loadIpcSecret(!1);
+    tabId = "";
+    seq = 0;
+    seenSeq = /* @__PURE__ */ new Map();
+    retries = 0;
+    retryTimer = 0;
+    onWelcome;
+    onAction;
+    constructor(options) {
+      this.onWelcome = options.onWelcome, this.onAction = options.onAction, window.addEventListener("message", this.handleMessage), typeof GM_addValueChangeListener == "function" && GM_addValueChangeListener(ipcSecretKey, (_3, __, next) => {
+        typeof next == "string" && /^[0-9a-f]{64}$/.test(next) && (this.secret = next, this.tabId || this.sendHello());
+      }), this.sendHello();
+    }
+    handleMessage = (e3) => {
+      if (!this.secret || e3.source !== window.top) return;
+      let env = verifyEnvelope(e3.data, this.secret, this.tabId || void 0, this.seenSeq);
+      !env || env.frameId !== "top" || (env.payload.kind === "welcome" ? (this.tabId = env.tabId, clearTimeout(this.retryTimer), this.onWelcome(env.payload)) : env.payload.kind === "action" && this.tabId && env.tabId === this.tabId && this.onAction(env.payload));
+    };
+    postToTop(payload, tabId = this.tabId) {
+      if (this.secret || (this.secret = loadIpcSecret(!1)), !!this.secret)
+        try {
+          let env = signEnvelope(this.secret, tabId, this.frameId, ++this.seq, payload);
+          window.top?.postMessage(env, "*");
+        } catch {
+        }
+    }
+    sendHello() {
+      if (!this.tabId && (this.postToTop({ kind: "hello" }, ""), this.retries < 5)) {
+        let wait = [120, 300, 600, 1200, 2e3][this.retries++];
+        clearTimeout(this.retryTimer), this.retryTimer = window.setTimeout(() => this.sendHello(), wait);
+      }
+    }
+    reportStatus(state) {
+      this.tabId && this.postToTop({ kind: "status", state });
+    }
+    requestAction(action) {
+      this.tabId && this.postToTop({ kind: "requestAction", action });
+    }
+    requestConsent() {
+      this.tabId && this.postToTop({ kind: "requestConsent" });
     }
   };
 
@@ -15049,8 +15363,14 @@ registerProcessor(
     prompt;
     lastInput;
     lastSelection;
+    topState;
+    hub;
     observeState = (page) => {
-      this.page = page, this.redraw();
+      let wasRunning = !!this.topState?.running, wasCaptions = !!this.topState?.captions;
+      this.topState = page, this.page = aggregatePageState(page, this.hub?.states() ?? []), this.redraw(), !wasRunning && page.running && this.config.approved && !page.blocked ? this.hub?.broadcast(page.scope === "full" ? "full" : "start") : !wasCaptions && page.captions && this.config.approved && !page.blocked && this.hub?.broadcast("captions", !0);
+    };
+    refreshAggregated = () => {
+      this.topState && (this.page = aggregatePageState(this.topState, this.hub?.states() ?? []), this.redraw());
     };
     get config() {
       return this.runtime.config;
@@ -15096,7 +15416,7 @@ registerProcessor(
       let previous = this.page, config = this.runtime.save({ patch, ...options });
       if (this.action && this.applied) {
         let next = await this.applied;
-        previous.running && !next.running && config.approved && !next.blocked && (patch.source || patch.target || patch.tone || patch.rules || patch.enhance !== void 0 && webProvider(config.settings.provider)) && await this.action(previous.scope === "full" ? "full" : "start");
+        previous.running && !next.running && config.approved && !next.blocked && (patch.source || patch.target || patch.tone || patch.rules || patch.enhance !== void 0 && webProvider(config.settings.provider)) && (await this.action(previous.scope === "full" ? "full" : "start"), this.hub?.broadcast(previous.scope === "full" ? "full" : "start"));
       }
       return config;
     };
@@ -15119,8 +15439,10 @@ registerProcessor(
     };
     async execute(action, direct) {
       if (!this.action) return;
-      let current3 = this.config, stop = action === "stop" || action === "toggle" && this.page.running;
-      direct && !stop && !this.page.blocked && !current3.approved && await confirmProvider(current3.settings), this.observeState(await this.action(action, !0));
+      let current3 = this.config, resolved = action, enable;
+      action === "toggle" ? resolved = this.page.running ? "stop" : "start" : action === "captions" && (enable = !this.page.captions), direct && !(resolved === "stop") && !this.page.blocked && !current3.approved && await confirmProvider(current3.settings);
+      let next = await this.action(resolved, { refresh: !0, enable });
+      this.observeState(next), resolved === "stop" ? this.hub?.broadcast("stop") : this.config.approved && !next.blocked && (resolved === "start" || resolved === "full" || resolved === "retry" ? this.hub?.broadcast(resolved) : resolved === "captions" && this.hub?.broadcast("captions", enable));
     }
     shortcuts = (e3) => {
       if (!e3.isTrusted || e3.defaultPrevented || e3.isComposing || e3.repeat) return;
@@ -15162,8 +15484,29 @@ registerProcessor(
         },
         changed: this.observeState
       });
-      return action ? (this.action = action, this.runtime.onChange = (_3, remote) => {
-        remote && this.close(), this.redraw(), this.applied = action("settings"), this.applied.catch(this.error);
+      return action ? (this.action = action, this.hub = new TopFrameHub({
+        snapshot: () => ({
+          topHost: location.hostname,
+          topBlocked: !!this.topState?.blocked,
+          running: !!this.page?.running,
+          scope: this.topState?.scope ?? this.s.scope,
+          captions: !!this.page?.captions
+        }),
+        onStatus: this.refreshAggregated,
+        onAction: (name) => this.run(name),
+        onConsent: () => {
+          if (this.config.approved || this.topState?.blocked) return;
+          let requested = this.s;
+          this.prompt = () => {
+            confirmProvider(requested).then(() => {
+              this.hub?.broadcast("settings");
+            }).catch(this.error);
+          }, this.open("allow");
+        }
+      }), this.runtime.onChange = (_3, remote) => {
+        remote && this.close(), this.redraw(), this.applied = action("settings"), this.applied.then(() => {
+          this.hub?.broadcast("settings");
+        }).catch(this.error);
       }, this.menus(), updates.start(
         () => {
           (this.screen === "more" || this.screen === "quick") && this.redraw();
@@ -18732,8 +19075,78 @@ select.control {
       c3.notice && /* @__PURE__ */ a3("div", { class: "ot-notice" + (c3.notice.error ? " danger" : ""), role: "status", children: c3.notice.text })
     ] }) });
   }
+  async function mountSubframe() {
+    if (!document.body || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
+      return;
+    let runtime = new ManagerRuntime();
+    useScriptBridge({
+      send: (message) => runtime.send(message),
+      navigate: () => {
+      },
+      scroll: () => {
+      }
+    });
+    let client, action = await mountPage({
+      externalControl: !0,
+      requestConsent: () => client?.requestConsent(),
+      changed: (state) => client?.reportStatus(state)
+    });
+    action && (addSheet(document, content_default), runtime.onChange = () => {
+      action("settings").then((s3) => client?.reportStatus(s3)).catch(() => {
+      });
+    }, client = new SubframeClient({
+      onWelcome: (msg) => {
+        runtime.setTopContext(msg.topHost, msg.topBlocked), action("settings").then(async (s3) => {
+          if (msg.running && !s3.blocked && runtime.config.approved) {
+            let next = await action(msg.scope === "full" ? "full" : "start", {
+              refresh: !0,
+              broadcast: !0
+            });
+            client?.reportStatus(next);
+          } else if (msg.captions && !s3.blocked && runtime.config.approved) {
+            let next = await action("captions", {
+              refresh: !0,
+              enable: !0,
+              broadcast: !0
+            });
+            client?.reportStatus(next);
+          } else
+            client?.reportStatus(s3);
+        }).catch(() => {
+        });
+      },
+      onAction: (msg) => {
+        runtime.setTopContext(msg.topHost, msg.topBlocked), action(msg.action, {
+          refresh: !0,
+          enable: msg.enable,
+          broadcast: !0
+        }).then((s3) => client?.reportStatus(s3)).catch(() => {
+        });
+      }
+    }), document.addEventListener(
+      "keydown",
+      (e3) => {
+        !e3.isTrusted || e3.defaultPrevented || e3.isComposing || e3.repeat || !e3.altKey || e3.metaKey || e3.ctrlKey || e3.shiftKey || e3.getModifierState("AltGraph") || (e3.code === "KeyA" || e3.code === "KeyW" ? (e3.preventDefault(), e3.stopPropagation(), client?.requestAction(e3.code === "KeyW" ? "full" : "toggle")) : (e3.code === "KeyQ" || e3.code === "KeyI") && (e3.preventDefault(), e3.stopPropagation(), action(e3.code === "KeyQ" ? "selection" : "input", !0).catch(() => {
+        })));
+      },
+      !0
+    ));
+  }
   async function main() {
-    if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
+    if (!document.body || !/^https?:$/.test(location.protocol)) return;
+    if (window !== window.top) {
+      if (isDormantFrame()) {
+        let wake = () => {
+          isDormantFrame() || (window.removeEventListener("resize", wake), mountSubframe().catch(() => {
+          }));
+        };
+        window.addEventListener("resize", wake, { passive: !0 });
+        return;
+      }
+      await mountSubframe();
+      return;
+    }
+    if (document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
     host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.6.5";

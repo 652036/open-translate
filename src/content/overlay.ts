@@ -81,7 +81,12 @@ export class Overlay {
   private timer = 0
   private group = ''
   private capture?: HTMLElement
-  constructor(public s: Settings) {
+  private headless: boolean
+  constructor(
+    public s: Settings,
+    options: { headless?: boolean } = {},
+  ) {
+    this.headless = !!options.headless
     this.host.dataset.openTranslate = 'controls'
     this.host.translate = false
     const root = this.host.attachShadow({ mode: 'closed' })
@@ -117,7 +122,7 @@ export class Overlay {
     this.s = s
     this.wrap.className = 'wrap ' + s.theme
     this.float?.remove()
-    if (!s.floating) return
+    if (this.headless || !s.floating) return
     const title = running ? this.t('显示原文', 'Show original') : this.t('翻译网页', 'Translate page')
     this.float = button(this.t('译', 'A文'), toggle, 'float' + (running ? ' on' : ''))
     this.float.title = title + ' · Alt+A'
@@ -211,6 +216,7 @@ export class Overlay {
     position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0))
   }
   consent(accept: () => void) {
+    if (this.headless) return
     const panel = this.card('Open Translate')
     const provider = engine(this.s.provider).name
     panel.append(
@@ -314,6 +320,7 @@ export class Overlay {
     position(panel, rect)
   }
   screenshot() {
+    if (this.headless) return
     this.dismiss()
     this.toast?.remove()
     const overlay = element('div', 'capture')

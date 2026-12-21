@@ -20,6 +20,7 @@ export type PageState = {
   scope: Settings['scope']
   detected?: Lang
   host: string
+  focused?: boolean
 }
 export type Action =
   | 'toggle'
@@ -34,8 +35,26 @@ export type Action =
   | 'settings'
   | 'retry'
   | 'screenshot'
-export type PageMessage = { action: Action; approved?: boolean }
-export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
+export type PageMessage = {
+  action: Action
+  approved?: boolean
+  enable?: boolean
+  broadcast?: boolean
+  consentOnly?: boolean
+}
+export type TabSession = {
+  running: boolean
+  scope: Settings['scope']
+  captions?: boolean
+}
+export type Config = {
+  settings: Settings
+  approved: boolean
+  configured: EngineId[]
+  topHost?: string
+  topBlocked?: boolean
+  session?: TabSession
+}
 export type Translation = { text: string; detected?: Lang }
 type Connection = Pick<Settings, 'provider' | 'connectionId'>
 export type Batch = Connection & {
@@ -71,6 +90,16 @@ export interface Protocol {
   capture: [undefined, string]
   sendImage: [string, boolean]
   pdf: [number, boolean]
+  page: [{ tabId: number; action: Action; approved?: boolean; frameId?: number }, PageState]
+  syncTab: [
+    {
+      action: 'start' | 'stop' | 'full' | 'captions' | 'retry'
+      scope?: Settings['scope']
+      enable?: boolean
+    },
+    boolean,
+  ]
+  requestConsent: [undefined, boolean]
 }
 export type Message<K extends keyof Protocol = keyof Protocol> = { type: K; data: Protocol[K][0] }
 export type ResponseEnvelope<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -143,14 +172,44 @@ export function cancel(group: string) {
 export function newGroup() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
 }
-export async function pageMessage(tabId: number, action: Action, approved = false): Promise<PageState> {
-  try {
-    const state = await chrome.tabs.sendMessage(tabId, { action, approved } satisfies PageMessage, {
-      frameId: 0,
-    })
-    if (state) return state
-  } catch {
-    /* Restricted tabs have no content script. */
+export function aggregatePageState(top: PageState, subframes: PageState[]): PageState {
+  if (!subframes.length) return top
+  let total = top.total
+  let done = top.done
+  let failed = top.failed
+  let running = top.running
+  let busy = !!top.busy
+  let captions = top.captions
+  let voice = top.voice
+  let lastError = top.lastError
+  for (const sub of subframes) {
+    total += sub.total
+    done += sub.done
+    failed += sub.failed
+    running = running || sub.running
+    busy = busy || !!sub.busy
+    captions = captions || sub.captions
+    if (sub.voice === true) voice = true
+    else if (sub.voice === false && voice === undefined) voice = false
+    if (!lastError && sub.lastError) lastError = sub.lastError
   }
-  throw new Error('unavailable')
+  return {
+    ...top,
+    total,
+    done,
+    failed,
+    running,
+    busy,
+    captions,
+    voice,
+    lastError,
+  }
+}
+export async function pageMessage(
+  tabId: number,
+  action: Action,
+  approved = false,
+  frameId?: number,
+): Promise<PageState> {
+  return rpc('page', { tabId, action, approved, frameId })
 }

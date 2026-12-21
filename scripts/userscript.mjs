@@ -44,7 +44,6 @@ const header = [
   '// @match        http://*/*',
   '// @match        https://*/*',
   '// @run-at       document-idle',
-  '// @noframes',
   '// @sandbox      DOM',
   '// @inject-into  content',
   '// @updateURL    ' + scriptInfo.metaURL,

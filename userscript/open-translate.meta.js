@@ -14,7 +14,6 @@
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-idle
-// @noframes
 // @sandbox      DOM
 // @inject-into  content
 // @updateURL    https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js

@@ -46,7 +46,7 @@ test('Metadata is self contained, reproducible and limited to manager APIs', asy
   assert.ok(script.startsWith('// ==UserScript==\n'))
   const header = script.split('// ==/UserScript==')[0]
   assert.equal(header.match(/@version\s+(\S+)/)[1], version)
-  assert.match(header, /@noframes/)
+  assert.doesNotMatch(header, /@noframes/)
   assert.match(header, /@connect\s+translate\.googleapis\.com/)
   assert.doesNotMatch(header, /@(?:connect\s+\*|grant\s+unsafeWindow|require|resource)/)
   assert.doesNotMatch(script, /\bchrome\.(storage|runtime|tabs|permissions)|\beval\(|\bnew Function\(/)
@@ -2578,4 +2578,198 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
   assert.equal(await install.count(), 0)
   assert.equal((await requests()).length, 2)
   await checkFit(f)
+})
+
+test('Userscript translates and restores same-origin, cross-origin, and late-loading iframes without duplicate docks and rejects forged postMessage', async (t) => {
+  const ctx = await browser.newContext({
+    locale: 'zh-CN',
+    viewport: { width: 1280, height: 850 },
+    reducedMotion: 'reduce',
+  })
+  const errors = []
+  t.after(async () => {
+    await ctx.close()
+    assert.deepEqual(errors, [])
+  })
+  const page = await ctx.newPage()
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.setDefaultTimeout(8000)
+
+  const store = {
+    'ot.ipc.secret.v1': 'a'.repeat(64),
+  }
+  const topHtml = `<!doctype html><html lang="en"><body><main>
+    <p id="top-p">Top userscript paragraph.</p>
+    <iframe id="same" style="width:500px;height:160px" src="https://fieldnotes.example/sub.html"></iframe>
+    <iframe id="cross" style="width:500px;height:160px" src="https://comments.other/embed.html"></iframe>
+    <iframe id="blocked" style="width:500px;height:160px" src="https://blocked.other/embed.html"></iframe>
+    <div id="slot"></div>
+  </main></body></html>`
+  const subHtml = (id, text) =>
+    `<!doctype html><html lang="en"><body><main><p id="${id}">${text}</p></main></body></html>`
+
+  const routes = {
+    'https://fieldnotes.example/sub.html': subHtml('same-p', 'Same origin userscript iframe.'),
+    'https://fieldnotes.example/': topHtml,
+    'https://comments.other/embed.html': subHtml('cross-p', 'Cross origin userscript iframe.'),
+    'https://blocked.other/embed.html': subHtml('blocked-p', 'Blocked subframe text.'),
+    'https://late.other/embed.html': subHtml('late-p', 'Late userscript iframe.'),
+  }
+  await page.route('**/*', (route) => {
+    const url = route.request().url()
+    for (const [prefix, body] of Object.entries(routes)) {
+      if (url.startsWith(prefix)) {
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body })
+      }
+    }
+    return route.abort()
+  })
+
+  const frames = new Set()
+  await page.exposeFunction('__otGet', (key) => store[key])
+  await page.exposeFunction('__otSet', (key, val) => {
+    const old = store[key]
+    store[key] = val
+    for (const f of frames) {
+      f.evaluate(([k, o, n]) => window.__otNotify?.(k, o, n), [key, old, val]).catch(() => {})
+    }
+  })
+
+  async function injectUserscript(frame) {
+    frames.add(frame)
+    await frame.evaluate((initialStore) => {
+      const attach = Element.prototype.attachShadow
+      Element.prototype.attachShadow = function (options) {
+        return attach.call(
+          this,
+          this.hasAttribute('data-open-translate') ? { ...options, mode: 'open' } : options,
+        )
+      }
+      const cache = { ...initialStore }
+      const listeners = new Map()
+      window.__otNotify = (key, oldVal, newVal) => {
+        cache[key] = newVal
+        listeners.get(key)?.forEach((fn) => fn(key, oldVal, newVal, true))
+      }
+      window.GM_getValue = (key, fallback) => cache[key] ?? fallback
+      window.GM_listValues = () => Object.keys(cache)
+      window.GM_deleteValue = (key) => {
+        delete cache[key]
+      }
+      window.GM_setValue = (key, value) => {
+        cache[key] = value
+        void window.__otSet(key, value)
+      }
+      window.GM_addValueChangeListener = (key, fn) => {
+        if (!listeners.has(key)) listeners.set(key, [])
+        listeners.get(key).push(fn)
+        return listeners.get(key).length
+      }
+      window.GM_registerMenuCommand = () => ''
+      window.GM_xmlhttpRequest = (options) => {
+        const url = new URL(options.url)
+        const text = url.searchParams.get('q') || ''
+        const timer = setTimeout(() => {
+          options.onload({
+            responseText: JSON.stringify([[['译文 ' + text, text]]]),
+            status: 200,
+            finalUrl: url.href,
+          })
+        }, 10)
+        return {
+          abort() {
+            clearTimeout(timer)
+            options.onabort()
+          },
+        }
+      }
+    }, store)
+    await frame.evaluate(script)
+  }
+
+  // Configure blocked subframe rule before loading
+  store['ot.preferences.v1'] = JSON.stringify({
+    settings: { rules: [{ domain: 'blocked.other', action: 'never' }] },
+  })
+
+  await page.goto('https://fieldnotes.example/')
+  await injectUserscript(page.mainFrame())
+  for (const frame of page.frames()) {
+    if (frame !== page.mainFrame()) await injectUserscript(frame)
+  }
+
+  const host = page.locator('[data-open-translate=userscript]')
+  const ball = host.locator('.ot-ball')
+  await host.locator('.ot-app').waitFor({ state: 'attached' })
+
+  // Subframes must never mount a userscript dock
+  assert.equal(await page.frameLocator('#same').locator('[data-open-translate=userscript]').count(), 0)
+  assert.equal(await page.frameLocator('#cross').locator('[data-open-translate=userscript]').count(), 0)
+
+  // Untrusted forged postMessage from page JS must be rejected and not translate the subframe
+  await page.evaluate(() => {
+    const iframe = document.querySelector('#cross')
+    iframe.contentWindow.postMessage(
+      {
+        __otFrame: 1,
+        tabId: 'fake',
+        frameId: 'top',
+        seq: 1,
+        payload: { kind: 'action', action: 'start', topHost: 'fieldnotes.example', topBlocked: false },
+        mac: '0'.repeat(64),
+      },
+      '*',
+    )
+  })
+  await new Promise((r) => setTimeout(r, 200))
+  assert.equal(await page.frameLocator('#cross').locator('[data-open-translate=translation]').count(), 0)
+
+  // Clicking top-frame floating button translates top + same-origin + cross-origin, skips blocked subframe
+  await ball.click()
+  await page.locator('#top-p [data-open-translate=translation]').waitFor()
+  await page.frameLocator('#same').locator('#same-p [data-open-translate=translation]').waitFor()
+  await page.frameLocator('#cross').locator('#cross-p [data-open-translate=translation]').waitFor()
+  await new Promise((r) => setTimeout(r, 200))
+  assert.equal(
+    await page.frameLocator('#blocked').locator('[data-open-translate=translation]').count(),
+    0,
+  )
+
+  // Insert a late-loading iframe while translation is active
+  await page.evaluate(() => {
+    const iframe = document.createElement('iframe')
+    iframe.id = 'late'
+    iframe.style.width = '500px'
+    iframe.style.height = '160px'
+    iframe.src = 'https://late.other/embed.html'
+    document.querySelector('#slot').append(iframe)
+  })
+  await page.waitForFunction(() => !!document.querySelector('#late'))
+  const lateFrame = await new Promise((resolve) => {
+    const check = () => {
+      const f = page.frame({ url: 'https://late.other/embed.html' })
+      if (f) resolve(f)
+      else setTimeout(check, 50)
+    }
+    check()
+  })
+  await lateFrame.waitForLoadState('domcontentloaded')
+  await injectUserscript(lateFrame)
+  await page.frameLocator('#late').locator('#late-p [data-open-translate=translation]').waitFor()
+
+  // Clicking top-frame floating button again restores all frames
+  await ball.click()
+  await page.locator('#top-p [data-open-translate=translation]').waitFor({ state: 'detached' })
+  await page
+    .frameLocator('#same')
+    .locator('#same-p [data-open-translate=translation]')
+    .waitFor({ state: 'detached' })
+  await page
+    .frameLocator('#cross')
+    .locator('#cross-p [data-open-translate=translation]')
+    .waitFor({ state: 'detached' })
+  await page
+    .frameLocator('#late')
+    .locator('#late-p [data-open-translate=translation]')
+    .waitFor({ state: 'detached' })
 })

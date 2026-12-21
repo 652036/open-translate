@@ -53,6 +53,8 @@ export function manifest(version, firefox) {
         js: ['content.js'],
         css: ['content.css'],
         run_at: 'document_idle',
+        all_frames: true,
+        match_about_blank: true,
       },
     ],
     content_security_policy: {
