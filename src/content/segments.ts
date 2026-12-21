@@ -1,5 +1,5 @@
 import type { Rule, Settings } from '../shared/settings'
-import { articleRegion, siteRegion, siteExclusions, site } from './sites'
+import { articleRegion, currentSite, siteRegion, type ResolvedSite } from './sites'
 import { compact, hasWords, marker, maskTerms, stripMarkers } from '../shared/text'
 import { isIdentity, protectIdentities } from '../shared/quality'
 import { isTargetText } from '../shared/languages'
@@ -28,7 +28,6 @@ const forbidden = [
   'canvas',
   'svg',
   'math',
-  'pre',
   'code',
   'kbd',
   'samp',
@@ -58,7 +57,11 @@ const forbidden = [
   '.vjs-text-track-display',
   '[data-ot-captions]',
   ...players,
-  twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname],
+  twitter
+    ? xCaptions
+    : typeof location !== 'undefined' &&
+      Object.hasOwn(meetings, location.hostname) &&
+      meetings[location.hostname],
 ]
   .filter(Boolean)
   .join(',')
@@ -77,11 +80,11 @@ export function validSelector(input: string) {
     return false
   }
 }
-export function region(settings: Settings, rule?: Rule): string {
+export function region(settings: Settings, rule?: Rule, resolved = currentSite()): string {
   if (rule?.include) return rule.include
   if (twitter) return tweetBodies
   if (settings.scope === 'full') return ''
-  const profile = siteRegion()
+  const profile = siteRegion(resolved)
   if (profile) return profile
   const main = 'main,[role=main]'
   if (document.querySelector(main)) return main
@@ -100,15 +103,16 @@ export function composedClosest(start: Element, selector: string): Element | nul
   return null
 }
 
-function excluded(rule?: Rule, keepLinks = false, bio = false) {
+export function excluded(rule?: Rule, keepLinks = false, bio = false, resolved = currentSite()) {
   // X often marks an individual link as non-translatable. Keep its label
   // locally in the translation, while still respecting all other exclusions.
   const literal = keepLinks ? ':is([translate=no],.notranslate):not(a)' : '[translate=no],.notranslate'
   const captions = rule?.captionSelector
   return [
     forbidden,
+    !resolved.allowPre && 'pre',
     literal,
-    twitter ? (bio ? profileExcluded : tweetExcluded) : siteExclusions,
+    twitter ? (bio ? profileExcluded : tweetExcluded) : resolved.siteExclusions,
     rule?.exclude,
     captions && validSelector(captions) && captions,
   ]
@@ -323,16 +327,20 @@ export function segments(
   s: Settings,
   include: string,
   rule?: Rule,
-  { manual = false, bio = false }: { manual?: boolean; bio?: boolean } = {},
+  {
+    manual = false,
+    bio = false,
+    site = currentSite(),
+  }: { manual?: boolean; bio?: boolean; site?: ResolvedSite } = {},
 ): Segment[] {
   if (twitter && !bio && !readableTweet(parent)) return []
   if (
-    composedClosest(parent, excluded(rule, false, bio)) ||
+    composedClosest(parent, excluded(rule, false, bio, site)) ||
     !parent.isConnected ||
     parent.isContentEditable
   )
     return []
-  const skip = excluded(rule, twitter)
+  const skip = excluded(rule, twitter, false, site)
   if (!manual && include && !composedClosest(parent, include)) return []
   const blocks = blockSelector(include)
   const post = twitter ? parent : s.enhance ? postParagraph(parent) : undefined
@@ -361,7 +369,7 @@ export function segments(
   for (const child of parent.childNodes) {
     if (child instanceof Element) {
       if (child.matches(own)) continue
-      if (site?.splitBreaks && child instanceof HTMLBRElement && pairedBreak(child)) {
+      if (site.splitBreaks && child instanceof HTMLBRElement && pairedBreak(child)) {
         flush()
         continue
       }
@@ -390,13 +398,14 @@ export function discover(
   include: string,
   rule: Rule | undefined,
   observeShadow: (root: ShadowRoot) => void,
+  site = currentSite(),
 ) {
-  const skip = excluded(rule)
+  const skip = excluded(rule, false, false, site)
   if (!root.isConnected || composedClosest(root, skip)) return []
   if (twitter) {
     const bodies = Array.from(root.querySelectorAll<HTMLElement>(tweetBodies))
     if (root.matches(tweetBodies)) bodies.unshift(root)
-    return bodies.flatMap((body) => segments(body, s, include, rule))
+    return bodies.flatMap((body) => segments(body, s, include, rule, { site }))
   }
   const blocks = blockSelector(include)
   const items: Segment[] = []
@@ -406,7 +415,8 @@ export function discover(
       observeShadow(e.shadowRoot)
       roots.push(e.shadowRoot)
     }
-    if (e instanceof HTMLElement && e.matches(blocks)) items.push(...segments(e, s, include, rule))
+    if (e instanceof HTMLElement && e.matches(blocks))
+      items.push(...segments(e, s, include, rule, { site }))
   }
   // TreeWalker stays within one DOM tree. Only follow roots exposed by a host.
   for (const tree of roots) {
@@ -432,14 +442,19 @@ function skipTarget(text: string, s: Settings, hint: string) {
 }
 
 /** Recheck just before a request. Pending work may have moved into a hidden or editable area. */
-export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | undefined {
+export function snapshot(
+  segment: Segment,
+  s: Settings,
+  rule?: Rule,
+  site = currentSite(),
+): Segment | undefined {
   const { parent, nodes, hint } = segment
   if (
     !parent.isConnected ||
     (twitter &&
       ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) ||
         (rule?.include && !composedClosest(parent, rule.include)))) ||
-    composedClosest(parent, excluded(rule, false, segment.bio)) ||
+    composedClosest(parent, excluded(rule, false, segment.bio, site)) ||
     parent.isContentEditable ||
     hidden(parent) ||
     nodes.some((n) => n.parentNode !== parent)
@@ -447,7 +462,7 @@ export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | 
     return
   const { text, marks, textNodes } = serialize(
     nodes,
-    excluded(rule, twitter),
+    excluded(rule, twitter, false, site),
     s.enhance,
     twitter || (s.enhance && postParagraph(parent) === parent),
     true,

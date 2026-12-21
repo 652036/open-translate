@@ -22,8 +22,21 @@ import { renderSegment, type Rendered } from './render'
 import { twitter, tweetBodies, replySubject } from './twitter'
 import { description, profileBio, ProfileLabels } from './twitter-profile'
 import { modelAliases } from '../shared/quality'
-import { independentPosts } from './sites'
+import { currentSite, type ResolvedSite } from './sites'
 import { needsSense } from '../shared/senses'
+
+function sameSite(a: ResolvedSite, b: ResolvedSite) {
+  return (
+    a.include === b.include &&
+    a.siteExclusions === b.siteExclusions &&
+    a.independentPosts === b.independentPosts &&
+    a.knownSite === b.knownSite &&
+    a.splitBreaks === b.splitBreaks &&
+    a.allowPre === b.allowPre
+  )
+}
+
+type NavigationWindow = Window & { navigation?: EventTarget }
 
 type Task = {
   item: Segment
@@ -44,6 +57,7 @@ export class Reader {
   private paused = false
   private include = ''
   private path = ''
+  private site: ResolvedSite = currentSite()
   private profile = twitter ? new ProfileLabels() : undefined
   private bio?: HTMLElement
   private roots = new Set<ShadowRoot>()
@@ -86,7 +100,8 @@ export class Reader {
   start(scope = this.s.scope) {
     this.stop()
     this.s = { ...this.s, scope }
-    this.include = region(this.s, this.rule)
+    this.site = currentSite()
+    this.include = region(this.s, this.rule, this.site)
     this.path = location.pathname
     if (
       (this.include && !validSelector(this.include)) ||
@@ -97,10 +112,13 @@ export class Reader {
       return
     }
     this.running = true
+    window.addEventListener('popstate', this.onRoute)
+    window.addEventListener('hashchange', this.onRoute)
+    ;(window as NavigationWindow).navigation?.addEventListener('currententrychange', this.onRoute)
     this.syncProfile()
     this.observe()
     this.collect(document.body)
-    if (!this.tasks.size && !twitter && !independentPosts) this.feedback('noText')
+    if (!this.tasks.size && !twitter && !this.site.independentPosts) this.feedback('noText')
   }
   private syncProfile() {
     if (!this.profile) return
@@ -144,7 +162,7 @@ export class Reader {
   }
   private collect(root: HTMLElement) {
     const byParent = new Map<HTMLElement, Segment[]>()
-    for (const item of discover(root, this.s, this.include, this.rule, this.observeShadow)) {
+    for (const item of discover(root, this.s, this.include, this.rule, this.observeShadow, this.site)) {
       if (this.tasks.has(item.parent)) continue
       const list = byParent.get(item.parent) ?? []
       list.push(item)
@@ -214,7 +232,7 @@ export class Reader {
         return { senses: ['ai'] }
       return
     }
-    if (independentPosts || (!local && !this.s.profiles[this.s.provider]?.pageContext)) return
+    if (this.site.independentPosts || (!local && !this.s.profiles[this.s.provider]?.pageContext)) return
     const { parent } = item
     if (
       !parent.matches('p') ||
@@ -253,7 +271,7 @@ export class Reader {
         return task.item.text
       // Re-validate the actual source, never read adjacent textContent. A page
       // can change a previously eligible element to hidden or editable at any time.
-      const check = snapshot(task.item, this.s, this.rule)
+      const check = snapshot(task.item, this.s, this.rule, this.site)
       if (check && check.text === task.item.text) return check.text
     }
     const before = sibling(parent.previousElementSibling)
@@ -264,7 +282,7 @@ export class Reader {
     return { localContext: [before?.slice(-240), after?.slice(0, 240)].filter(Boolean).join(' ') }
   }
   private async execute(task: Task) {
-    const item = snapshot(task.item, this.s, this.rule)
+    const item = snapshot(task.item, this.s, this.rule, this.site)
     if (!item || this.changes.has(item.parent)) {
       task.state = 'waiting'
       return
@@ -272,7 +290,7 @@ export class Reader {
     task.item = item
     task.state = 'working'
     try {
-      if (twitter || independentPosts) task.group = newGroup()
+      if (twitter || this.site.independentPosts) task.group = newGroup()
       const translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
         hint: item.hint,
         ...this.paragraphContext(item),
@@ -299,7 +317,7 @@ export class Reader {
       task.result = translated
       this.mutate(() => {
         if (task.removed) return
-        task.rendered = renderSegment(item, translated, this.s)
+        task.rendered = renderSegment(item, translated, this.s, this.site.knownSite)
       })
       task.state = 'done'
       this.feedback()
@@ -346,7 +364,7 @@ export class Reader {
           if (task.state !== 'done' || !task.result || !task.item.parent.isConnected) continue
           task.rendered?.restore()
           if (task.item.nodes.every((n) => n.parentNode === task.item.parent))
-            task.rendered = renderSegment(task.item, task.result, s)
+            task.rendered = renderSegment(task.item, task.result, s, this.site.knownSite)
         }
     })
   }
@@ -384,7 +402,11 @@ export class Reader {
     if (parent === bio) this.bio = bio
     this.track(
       parent,
-      segments(parent, this.s, '', this.rule, { manual: true, bio: parent === bio }),
+      segments(parent, this.s, '', this.rule, {
+        manual: true,
+        bio: parent === bio,
+        site: currentSite(),
+      }),
       true,
     )
   }
@@ -397,19 +419,36 @@ export class Reader {
     }
     this.tasks.delete(parent)
   }
+  private onRoute = () => {
+    if (this.syncRoute()) this.scheduleFlush()
+  }
+  private syncRoute() {
+    if (!this.running || !document.body) return false
+    const nextPath = location.pathname
+    const nextSite = currentSite()
+    if (this.path === nextPath && sameSite(this.site, nextSite)) return false
+    this.path = nextPath
+    const nextInclude = twitter ? this.include : region(this.s, this.rule, nextSite)
+    if (nextInclude && !validSelector(nextInclude)) return false
+    const changed = twitter || nextInclude !== this.include || !sameSite(this.site, nextSite)
+    this.site = nextSite
+    if (changed) {
+      this.include = nextInclude
+      for (const parent of this.tasks.keys()) this.changes.add(parent)
+      this.added.add(document.body)
+    }
+    return changed
+  }
+  private scheduleFlush() {
+    if (
+      !this.timer &&
+      (this.changes.size || this.added.size || (this.running && this.profile?.relevant))
+    )
+      this.timer = window.setTimeout(() => this.flush(), 120)
+  }
   private onMutation(records: MutationRecord[]) {
     if (!records.length) return
-    if (this.running && this.path !== location.pathname && document.body) {
-      this.path = location.pathname
-      const include = twitter ? this.include : region(this.s, this.rule)
-      if (twitter) {
-        for (const parent of this.tasks.keys()) this.changes.add(parent)
-      }
-      if (twitter || include !== this.include) {
-        this.include = include
-        this.added.add(document.body)
-      }
-    }
+    this.syncRoute()
     let removed = false
     for (const record of records) {
       const el =
@@ -453,11 +492,7 @@ export class Reader {
       for (const parent of this.changes) this.untrack(parent)
       this.observer.takeRecords()
     }
-    if (
-      !this.timer &&
-      (this.changes.size || this.added.size || (this.running && this.profile?.relevant))
-    )
-      this.timer = window.setTimeout(() => this.flush(), 120)
+    this.scheduleFlush()
   }
   private flush() {
     this.timer = 0
@@ -493,13 +528,16 @@ export class Reader {
         if (parent === this.bio) continue
         this.untrack(parent)
         if (this.running && parent.isConnected)
-          this.track(parent, segments(parent, this.s, this.include, this.rule))
+          this.track(parent, segments(parent, this.s, this.include, this.rule, { site: this.site }))
       }
       if (this.running) for (const el of added) if (el.isConnected) this.collect(el)
     })
   }
   stop() {
     this.running = false
+    window.removeEventListener('popstate', this.onRoute)
+    window.removeEventListener('hashchange', this.onRoute)
+    ;(window as NavigationWindow).navigation?.removeEventListener('currententrychange', this.onRoute)
     this.roots.clear()
     this.observer.disconnect()
     this.viewport.disconnect()
@@ -511,7 +549,7 @@ export class Reader {
     this.added.clear()
     this.pending = []
     this.include = ''
-    if (this.tasks.size && !twitter && !independentPosts) cancel(this.group)
+    if (this.tasks.size && !twitter && !this.site.independentPosts) cancel(this.group)
     this.group = newGroup()
     for (const parent of this.tasks.keys()) this.untrack(parent)
     this.lastError = undefined

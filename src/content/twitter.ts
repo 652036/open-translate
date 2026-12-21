@@ -4,7 +4,9 @@ import { description } from './twitter-profile'
 
 // A timeline is frequently empty at start and on client-side navigation. Never
 // fall back to scanning an unpopulated column, even in full-page mode.
-export const twitter = /^(?:(?:www|mobile|pro|tweetdeck)\.)?(?:x|twitter)\.com$/.test(location.hostname)
+export const twitter =
+  typeof location !== 'undefined' &&
+  /^(?:(?:www|mobile|pro|tweetdeck)\.)?(?:x|twitter)\.com$/.test(location.hostname)
 export const postText = [
   '[data-testid=tweetText]',
   'article :is(.tweet-text,.js-quoted-tweet-text)',

@@ -1,88 +1,153 @@
 import profiles from '../../third_party/immersive-translate/sites.json'
+import { firstPartyRules, type SiteRule } from './site-registry'
 
-type Profile = {
+export type Profile = {
   hosts: string[]
   path?: string
   include: string[]
   exclude?: string[]
   multilingual?: boolean
   splitBreaks?: boolean
+  allowPre?: boolean
+}
+
+export type ResolvedSite = {
+  profile: Profile | undefined
+  include: string
+  independentPosts: boolean
+  siteExclusions: string
+  knownSite: boolean
+  splitBreaks: boolean
+  allowPre: boolean
 }
 
 const sites: Profile[] = profiles
-export function profileFor(host: string, path: string) {
-  return sites.find(
-    (rule) =>
-      rule.hosts.some((domain) =>
-        domain.startsWith('*.')
-          ? host.endsWith(domain.slice(1)) && host.length > domain.length - 1
-          : host === domain,
-      ) &&
-      (!rule.path || new RegExp(rule.path).test(path)),
+
+function hostMatches(host: string, pattern: string) {
+  return pattern.startsWith('*.')
+    ? host.endsWith(pattern.slice(1)) && host.length > pattern.length - 1
+    : host === pattern
+}
+
+function ruleMatches(rule: { hosts: string[]; path?: string }, host: string, path: string) {
+  return (
+    rule.hosts.some((domain) => hostMatches(host, domain)) &&
+    (!rule.path || new RegExp(rule.path).test(path))
   )
 }
 
-// The archived selectors are a baseline. Give newer layouts their current
-// elements and keep metadata out of feeds. Do not run scripts from the archive.
-const current: Record<string, string> = {
-  'github.com': '.comment-body,[data-testid=issue-title],.repository-content h1,.markdown-body',
-  'mail.google.com': 'div[data-message-id] :is(.a3s,[data-message-body],.ii.gt)',
-  'www.youtube.com':
-    '#title h1,#description-inline-expander,#content-text,#video-title,#description-text',
-  'm.youtube.com':
-    'ytm-slim-video-metadata-section-renderer h1,ytm-comment-renderer .comment-text,ytm-video-with-context-renderer h3',
-  'www.reddit.com': 'shreddit-post,shreddit-comment,[data-testid=post-container]',
-  'www.google.com': '#search,#rso,#rhs',
-  'news.ycombinator.com': '.titleline,.commtext,.toptext',
-  'www.bing.com': '#b_results,#b_context',
-  'www.facebook.com':
-    '[data-ad-preview=message],[data-ad-comet-preview=message],[data-testid=post_message]',
-  'web.telegram.org':
-    '.message-content .text-content,.message .translatable-message,.message .message-text',
-  'www.linkedin.com':
-    '.feed-shared-update-v2__description,.update-components-text,.comments-comment-item__main-content',
-  'arxiv.org': 'h1.title,blockquote.abstract',
-  'stackoverflow.com': '.s-prose,.js-post-body,.question-hyperlink',
-  'www.producthunt.com': '[data-test=post-name],[data-test=post-tagline]',
-  'bsky.app': '[data-testid=postText],[data-testid=postThreadItem-by-author] [data-testid=postText]',
+export function profileFor(host: string, path: string): Profile | undefined {
+  return sites.find((rule) => ruleMatches(rule, host, path))
 }
-const metadata: Record<string, string> = {
-  'www.reddit.com':
-    '[slot=authorName],[slot=author-name],a[href^="/user/"],[data-testid=post_author_link]',
-  'www.facebook.com': '[data-hovercard],h2,h3',
-  'mail.google.com': '.gH,.gK,.gD,[email],[role=toolbar],[role=menu],[role=dialog],[data-draft-id],.M9',
-  'github.com': 'a.author,.author-link,[data-testid=issue-body-header-author],.timeline-comment-header',
-  'old.reddit.com': 'a.author,.tagline,.midcol,.flat-list',
-  'm.youtube.com': '.comment-header,.comment-title,.comment-author',
-  'discord.com': '[class^=username],[class^=timestamp]',
-  'web.telegram.org': '.peer-title,.message-time,.sender-title,.time',
-  'www.linkedin.com': '.update-components-actor,.comments-post-meta',
-  'www.youtube.com': '#author-text,#published-time-text',
-  'news.ycombinator.com': '.sitestr,.yclinks,.comhead,.reply,.hnuser',
-  'bsky.app': '[data-testid=profileHeaderDisplayName],[data-testid=profileHeaderHandle]',
-}
-const hostname = typeof location === 'undefined' ? '' : location.hostname
-export const site = hostname ? profileFor(hostname, location.pathname) : undefined
-const omit = Object.hasOwn(metadata, hostname) ? metadata[hostname] : undefined
-export const independentPosts = !!site?.multilingual || !!omit
-export const siteExclusions = [
-  site?.exclude?.join(','),
-  omit,
-  independentPosts && 'time,[role=toolbar],[role=menuitem],[role=button]',
-]
-  .filter(Boolean)
-  .join(',')
-export const knownSite = !!site || Object.hasOwn(current, hostname)
 
-export function siteRegion() {
-  const host = location.hostname
-  const rule = profileFor(host, location.pathname)
-  const selectors = [Object.hasOwn(current, host) ? current[host] : '', ...(rule?.include ?? [])]
-    .filter(Boolean)
-    .join(',')
+export function firstPartyRuleFor(host: string, path: string): SiteRule | undefined {
+  return firstPartyRules.find((rule) => ruleMatches(rule, host, path))
+}
+
+function validCssSelector(input: string) {
+  if (!input.trim()) return false
+  if (typeof document === 'undefined') return true
+  try {
+    document.createDocumentFragment().querySelector(input)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function cleanSelectors(list: string[]) {
+  return [...new Set(list.map((s) => s.trim()).filter((s) => validCssSelector(s)))]
+}
+
+export function resolveSite(host: string, path = '/'): ResolvedSite {
+  if (!host) {
+    return {
+      profile: undefined,
+      include: '',
+      independentPosts: false,
+      siteExclusions: '',
+      knownSite: false,
+      splitBreaks: false,
+      allowPre: false,
+    }
+  }
+  const archive = profileFor(host, path)
+  const override = firstPartyRuleFor(host, path)
+
+  if (override?.mode === 'suppress') {
+    return {
+      profile: undefined,
+      include: '',
+      independentPosts: false,
+      siteExclusions: '',
+      knownSite: false,
+      splitBreaks: false,
+      allowPre: false,
+    }
+  }
+
+  let profile: Profile | undefined
+  if (override?.mode === 'replace') {
+    profile = {
+      hosts: override.hosts,
+      path: override.path,
+      include: cleanSelectors(override.include ?? []),
+      exclude: override.exclude ? cleanSelectors(override.exclude) : undefined,
+      multilingual: override.multilingual,
+      splitBreaks: override.splitBreaks,
+      allowPre: override.allowPre,
+    }
+  } else if (override?.mode === 'merge') {
+    const include = cleanSelectors([...(override.include ?? []), ...(archive?.include ?? [])])
+    const exclude = cleanSelectors([...(archive?.exclude ?? []), ...(override.exclude ?? [])])
+    profile = {
+      hosts: override.hosts,
+      path: override.path ?? archive?.path,
+      include,
+      exclude: exclude.length ? exclude : undefined,
+      multilingual: override.multilingual ?? archive?.multilingual,
+      splitBreaks: override.splitBreaks ?? archive?.splitBreaks,
+      allowPre: override.allowPre ?? archive?.allowPre,
+    }
+  } else if (archive) {
+    profile = {
+      ...archive,
+      include: cleanSelectors(archive.include),
+      exclude: archive.exclude ? cleanSelectors(archive.exclude) : undefined,
+    }
+  }
+
+  const independentPosts = !!profile?.multilingual
+  const exclusions = cleanSelectors([
+    ...(profile?.exclude ?? []),
+    ...(independentPosts ? ['time', '[role=toolbar]', '[role=menuitem]', '[role=button]'] : []),
+  ])
+  const include = profile?.include.join(',') ?? ''
+
+  return {
+    profile,
+    include,
+    independentPosts,
+    siteExclusions: exclusions.join(','),
+    knownSite: !!profile,
+    splitBreaks: !!profile?.splitBreaks,
+    allowPre: !!profile?.allowPre,
+  }
+}
+
+export function currentSite(): ResolvedSite {
+  return typeof location === 'undefined'
+    ? resolveSite('', '/')
+    : resolveSite(location.hostname, location.pathname)
+}
+
+export function siteRegion(resolved = currentSite()) {
+  const selectors = resolved.include
   // A missing feed is normal while the app hydrates. Do not translate the
   // sidebar or the account menu during that interval.
-  if (selectors && (independentPosts || document.querySelector(selectors))) return selectors
+  if (selectors && validCssSelector(selectors)) {
+    if (resolved.independentPosts || document.querySelector(selectors)) return selectors
+  }
   if (document.querySelector('#mastodon')) return '.status__content__text,.status__content--text'
   if (document.querySelector('meta[property="og:site_name"][content="Nitter"]'))
     return '.tweet-content,.quote-text'

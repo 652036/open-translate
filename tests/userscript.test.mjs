@@ -1625,6 +1625,46 @@ test('Sites switch profile on client-side navigation and give custom inclusion a
     ['Personal selector'],
   )
 })
+test('Sites refresh exclusions on SPA route transitions, support modern AI platforms and allow opt-in pre archives', async (t) => {
+  // SPA transition on web.telegram.org: /other -> /k/ adds .peer-title exclusion and removes its translation.
+  const tg = await fixture(t, {
+    url: 'https://web.telegram.org/other',
+    html: '<html lang=en><main><div class="peer-title" id="peer">Sender Name</div><div class="text-content" id="msg">Hello from chat</div></main></html>',
+  })
+  await tg.ball.click()
+  await tg.page.locator('#peer .text').waitFor()
+  await tg.page.locator('#msg .text').waitFor()
+  await tg.page.evaluate(() => {
+    history.pushState(null, '', '/k/')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await tg.page.locator('#peer .text').waitFor({ state: 'detached' })
+  await tg.page.locator('#msg .text').waitFor()
+
+  // Modern AI platform (chatgpt.com): translates message body, skips model switcher and toolbar.
+  const ai = await fixture(t, {
+    url: 'https://chatgpt.com/c/demo',
+    html: '<html lang=en><body><header><button data-testid="model-switcher-dropdown-button">Model Picker</button></header><article><div data-message-author-role="assistant"><div class="markdown"><p id="reply">Here is the explanation.</p><pre>const x = 1</pre></div><div role="toolbar"><p>Copy button</p></div></div></article></body></html>',
+  })
+  await ai.ball.click()
+  await ai.page.locator('#reply .text').waitFor()
+  assert.deepEqual(
+    (await ai.requests()).map((r) => r.text),
+    ['Here is the explanation.'],
+  )
+
+  // Plain-text <pre> archive (mail.jabber.org): translates <pre> content.
+  const preSite = await fixture(t, {
+    url: 'https://mail.jabber.org/pipermail/jdev/2026/0001.html',
+    html: '<html lang=en><body><pre id="archive">Plain text mailing list message.</pre></body></html>',
+  })
+  await preSite.ball.click()
+  await preSite.page.locator('#archive .text').waitFor()
+  assert.deepEqual(
+    (await preSite.requests()).map((r) => r.text),
+    ['Plain text mailing list message.'],
+  )
+})
 test('Hover modifier previews the correct original text locally without moving the post or retriggering translation', async (t) => {
   const { page, controls, ball, requests } = await fixture(t, {
     html: `<html lang=en><main><article><div data-testid="User-Name">Never Name</div><div id="post" data-testid="tweetText" style="white-space:pre-wrap">Thanks <a href="/friend">@friend</a> for reading!

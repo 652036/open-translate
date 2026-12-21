@@ -1,0 +1,542 @@
+// First-party Open Translate site rule registry (MIT License).
+// Static, offline-only CSS selectors and metadata exclusions that extend,
+// replace, or suppress archived baseline rules without modifying the MPL-2.0
+// archive in third_party/immersive-translate/sites.json.
+
+export type ArchiveMode = 'merge' | 'replace' | 'suppress'
+
+export type SiteRule = {
+  hosts: string[]
+  path?: string
+  include?: string[]
+  exclude?: string[]
+  multilingual?: boolean
+  splitBreaks?: boolean
+  allowPre?: boolean
+  mode: ArchiveMode
+}
+
+export const GOOGLE_REGIONAL_HOSTS = [
+  'www.google.com',
+  'www.google.co.uk',
+  'www.google.com.hk',
+  'www.google.com.tw',
+  'www.google.co.jp',
+  'www.google.de',
+  'www.google.fr',
+  'www.google.ca',
+  'www.google.com.au',
+  'www.google.co.in',
+  'www.google.es',
+  'www.google.it',
+]
+
+export const STACK_EXCHANGE_HOSTS = [
+  'stackoverflow.com',
+  'superuser.com',
+  'askubuntu.com',
+  'serverfault.com',
+  'stackexchange.com',
+  '*.stackexchange.com',
+]
+
+export const firstPartyRules: SiteRule[] = [
+  // Suppress defunct or overly broad archived hosts.
+  {
+    hosts: [
+      'www.getrevue.co',
+      'zlibrary24tuxziyiyfr7zd46ytefdqbqd2axkmxm4o5374ptpc52fad.onion',
+      'libreddit.de',
+      'reader.960960.xyz',
+    ],
+    mode: 'suppress',
+  },
+
+  // Opt-in plain-text <pre> archives (resolves contradiction with global pre block).
+  {
+    hosts: ['mail.jabber.org', 'antirez.com'],
+    include: ['pre'],
+    allowPre: true,
+    mode: 'replace',
+  },
+
+  // Unified host families replacing stale 2023 archive selectors.
+  {
+    hosts: GOOGLE_REGIONAL_HOSTS,
+    include: ['#search', '#rso', '#rhs'],
+    exclude: ['cite', '.cite', '[role=navigation]', '.TbwUpd', '.ylgVCe', '.qLRx3b'],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: STACK_EXCHANGE_HOSTS,
+    include: [
+      '.s-prose',
+      '.js-post-body',
+      '.question-hyperlink',
+      '.comment-copy',
+      '.s-post-summary--content-title',
+    ],
+    exclude: [
+      '.user-info',
+      '.post-signature',
+      '.js-post-menu',
+      '.post-taglist',
+      '.js-voting-container',
+      '.comment-date',
+      '.comment-user',
+    ],
+    mode: 'replace',
+  },
+
+  // Workspace exclusions for Notion and Slack.
+  {
+    hosts: ['www.notion.so', '*.notion.site', 'notion.site'],
+    exclude: [
+      '.notion-sidebar-container',
+      '.notion-topbar',
+      '.notion-page-controls',
+      '.notion-presence-container',
+      '.notion-overlay-container',
+      '[role=navigation]',
+      '[role=toolbar]',
+      '[role=menu]',
+      '[role=menubar]',
+    ],
+    mode: 'merge',
+  },
+  {
+    hosts: ['*.slack.com', 'app.slack.com'],
+    include: ['.p-rich_text_section', '.c-message_kit__text'],
+    exclude: [
+      '.p-workspace__sidebar',
+      '.p-ia__sidebar_header',
+      '.p-top_nav',
+      '.c-message__sender',
+      '.c-message_kit__sender',
+      '.c-timestamp',
+      '.c-message_actions',
+      '.c-reaction_bar',
+      '[data-qa=message_sender_name]',
+      '[data-qa=message_time]',
+      '[role=navigation]',
+      '[role=toolbar]',
+      '[role=menu]',
+    ],
+    multilingual: true,
+    mode: 'merge',
+  },
+
+  // Replacements for stale 2023 hashed CSS-module selectors.
+  {
+    hosts: ['read.readwise.io'],
+    include: ['#document-text-content', 'main article', '[data-testid=document-title]'],
+    exclude: ['nav', 'aside', '[role=navigation]', '[role=toolbar]', '[role=menu]'],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['www.producthunt.com'],
+    include: ['[data-test=post-name]', '[data-test=post-tagline]', '[data-test=comment-body]', 'main p'],
+    exclude: ['nav', 'aside', 'header', '[role=toolbar]', '[role=menu]'],
+    mode: 'replace',
+  },
+  {
+    hosts: ['app.daily.dev'],
+    include: ['h1', '.typo-body', 'article h3', 'article p', '[data-testid=post-content]'],
+    exclude: ['nav', 'aside', 'header', '[role=toolbar]', '[role=menu]'],
+    mode: 'replace',
+  },
+  {
+    hosts: ['kyivindependent.com'],
+    include: ['article', 'main h1', 'main h2', 'main h3'],
+    exclude: ['nav', 'aside', 'header', 'footer', '[role=navigation]'],
+    mode: 'replace',
+  },
+  {
+    hosts: ['www.bloomberg.com'],
+    path: '^/[A-Za-z0-9]*$',
+    include: ['article h3', '[data-component=headline]', 'main h2', 'main h3'],
+    exclude: ['nav', 'aside', '[data-component=eyebrow]', 'time'],
+    mode: 'replace',
+  },
+
+  // Modernized selectors and metadata exclusions for existing platforms.
+  {
+    hosts: ['github.com'],
+    include: ['.comment-body', '[data-testid=issue-title]', '.repository-content h1', '.markdown-body'],
+    exclude: [
+      'a.author',
+      '.author-link',
+      '[data-testid=issue-body-header-author]',
+      '.timeline-comment-header',
+    ],
+    multilingual: true,
+    mode: 'merge',
+  },
+  {
+    hosts: ['mail.google.com'],
+    include: ['div[data-message-id] :is(.a3s,[data-message-body],.ii.gt)'],
+    exclude: [
+      '.gH',
+      '.gK',
+      '.gD',
+      '[email]',
+      '[role=toolbar]',
+      '[role=menu]',
+      '[role=dialog]',
+      '[data-draft-id]',
+      '.M9',
+    ],
+    multilingual: true,
+    mode: 'merge',
+  },
+  {
+    hosts: ['www.youtube.com'],
+    include: [
+      '#title h1',
+      '#description-inline-expander',
+      '#content-text',
+      '#video-title',
+      '#description-text',
+    ],
+    exclude: ['#author-text', '#published-time-text'],
+    multilingual: true,
+    mode: 'merge',
+  },
+  {
+    hosts: ['m.youtube.com'],
+    include: [
+      'ytm-slim-video-metadata-section-renderer h1',
+      'ytm-comment-renderer .comment-text',
+      'ytm-video-with-context-renderer h3',
+    ],
+    exclude: ['.comment-header', '.comment-title', '.comment-author'],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['www.reddit.com'],
+    include: ['shreddit-post', 'shreddit-comment', '[data-testid=post-container]'],
+    exclude: [
+      '[slot=authorName]',
+      '[slot=author-name]',
+      'a[href^="/user/"]',
+      '[data-testid=post_author_link]',
+    ],
+    multilingual: true,
+    mode: 'merge',
+  },
+  {
+    hosts: ['old.reddit.com'],
+    exclude: ['a.author', '.tagline', '.midcol', '.flat-list'],
+    multilingual: true,
+    mode: 'merge',
+  },
+  {
+    hosts: ['news.ycombinator.com'],
+    include: ['.titleline', '.commtext', '.toptext'],
+    exclude: ['.sitestr', '.yclinks', '.comhead', '.reply', '.hnuser'],
+    multilingual: true,
+    mode: 'merge',
+  },
+  {
+    hosts: ['www.bing.com'],
+    include: ['#b_results', '#b_context'],
+    exclude: ['cite', '.b_attribution', '[role=navigation]'],
+    mode: 'replace',
+  },
+  {
+    hosts: ['www.facebook.com'],
+    include: [
+      '[data-ad-preview=message]',
+      '[data-ad-comet-preview=message]',
+      '[data-testid=post_message]',
+    ],
+    exclude: ['[data-hovercard]', 'h2', 'h3'],
+    multilingual: true,
+    mode: 'merge',
+  },
+  {
+    hosts: ['web.telegram.org'],
+    path: '^/(?:[akz]/|$)',
+    include: [
+      '.message-content .text-content',
+      '.message .translatable-message',
+      '.message .message-text',
+      '.text-content',
+    ],
+    exclude: ['.peer-title', '.message-time', '.sender-title', '.time'],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['www.linkedin.com'],
+    include: [
+      '.feed-shared-update-v2__description',
+      '.update-components-text',
+      '.comments-comment-item__main-content',
+    ],
+    exclude: ['.update-components-actor', '.comments-post-meta'],
+    multilingual: true,
+    mode: 'merge',
+  },
+  {
+    hosts: ['arxiv.org'],
+    include: ['h1.title', 'blockquote.abstract'],
+    mode: 'merge',
+  },
+  {
+    hosts: ['bsky.app'],
+    include: ['[data-testid=postText]', '[data-testid=postThreadItem-by-author] [data-testid=postText]'],
+    exclude: ['[data-testid=profileHeaderDisplayName]', '[data-testid=profileHeaderHandle]'],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['discord.com'],
+    exclude: ['[class^=username]', '[class^=timestamp]'],
+    multilingual: true,
+    mode: 'merge',
+  },
+
+  // 13 newly covered modern AI, developer, reference, mail, and social platforms.
+  {
+    hosts: ['chatgpt.com', 'chat.openai.com'],
+    include: [
+      '[data-message-author-role] .markdown',
+      '[data-message-author-role] .whitespace-pre-wrap',
+      'article [data-message-author-role]',
+    ],
+    exclude: [
+      'nav',
+      'aside',
+      'header',
+      'form',
+      '[data-testid=model-switcher-dropdown-button]',
+      '[data-testid=composer-footer-actions]',
+      '[data-testid=conversation-turn-actions]',
+      '[role=toolbar]',
+      '[role=menu]',
+    ],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['claude.ai'],
+    include: [
+      '.font-claude-message',
+      '.font-claude-response',
+      '[data-testid=user-message]',
+      '[data-testid=chat-message-content]',
+    ],
+    exclude: [
+      'nav',
+      'aside',
+      'header',
+      'form',
+      '[data-testid=model-selector-dropdown]',
+      '[data-testid=chat-input]',
+      '[data-testid=message-actions]',
+      '[role=toolbar]',
+      '[role=menu]',
+    ],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['gemini.google.com'],
+    include: ['.model-response-text', '.query-text', 'message-content', '.response-content .markdown'],
+    exclude: [
+      'nav',
+      'aside',
+      'header',
+      'form',
+      '.model-selector',
+      '.bard-mode-switcher',
+      '.action-buttons',
+      '.message-actions',
+      '[role=toolbar]',
+      '[role=menu]',
+    ],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['huggingface.co'],
+    include: ['article', '.prose', '.model-card-content', '[data-target=Markdown]', '.markdown-body'],
+    exclude: [
+      'nav',
+      'aside',
+      'header',
+      'footer',
+      '.author-badge',
+      '[data-target=Header]',
+      '[role=toolbar]',
+      '[role=menu]',
+    ],
+    mode: 'replace',
+  },
+  {
+    hosts: ['medium.com', '*.medium.com'],
+    include: ['article', 'main article section'],
+    exclude: [
+      'nav',
+      'aside',
+      'header',
+      'footer',
+      '[data-testid=authorName]',
+      '[data-testid=storyPublishDate]',
+      '[data-testid=headerNav]',
+      '[data-testid=audioPlayButton]',
+      '[role=toolbar]',
+    ],
+    mode: 'replace',
+  },
+  {
+    hosts: ['dev.to'],
+    include: [
+      '#article-body',
+      '.crayons-article__header__meta h1',
+      '.crayons-article__main',
+      '.comment__body',
+      '.crayons-story__title',
+    ],
+    exclude: [
+      'nav',
+      'aside',
+      'header',
+      'footer',
+      '.crayons-article__subheader',
+      '.crayons-story__meta',
+      '.comment__header',
+      '.crayons-reaction',
+      '.article-actions',
+    ],
+    mode: 'replace',
+  },
+  {
+    hosts: ['developer.mozilla.org'],
+    include: ['main article.main-page-content', '#content article', 'article.main-page-content'],
+    exclude: [
+      'nav',
+      'aside',
+      'header',
+      'footer',
+      '.sidebar',
+      '.toc',
+      '.metadata',
+      '.breadcrumbs-container',
+      '.page-footer',
+      '.code-example .example-header',
+    ],
+    mode: 'replace',
+  },
+  {
+    hosts: ['threads.net', 'www.threads.net', 'threads.com', 'www.threads.com'],
+    include: ['[data-pressable-container=true] [dir=auto]', 'article [dir=auto]'],
+    exclude: ['nav', 'header', '[role=toolbar]', '[role=menu]', 'time', 'a[href^="/@"]'],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['outlook.live.com', 'outlook.office.com', 'outlook.office365.com'],
+    include: [
+      '[role=document]',
+      '[aria-label="Message body"]',
+      '.ReadingPaneContents [role=document]',
+      '[data-testid=message-body]',
+    ],
+    exclude: [
+      'nav',
+      'aside',
+      '[role=navigation]',
+      '[role=toolbar]',
+      '[role=menu]',
+      '[role=menubar]',
+      '[role=tablist]',
+      '[role=dialog]',
+      '.O365_NavHeader',
+    ],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['wikipedia.org', '*.wikipedia.org'],
+    include: ['#mw-content-text .mw-parser-output', '#firstHeading'],
+    exclude: [
+      '.mw-editsection',
+      '.navbox',
+      '.vertical-navbox',
+      '.infobox',
+      '.metadata',
+      '.catlinks',
+      '.reflist',
+      '.references',
+      'sup.reference',
+      '.mw-jump-link',
+      '.vector-toc',
+      '#toc',
+      '.sistersitebox',
+    ],
+    mode: 'replace',
+  },
+  {
+    hosts: ['quora.com', 'www.quora.com', '*.quora.com'],
+    include: [
+      '.q-box.qu-userSelect--text',
+      '[class*="puppeteer_test_question_title"]',
+      '[class*="puppeteer_test_answer_content"]',
+      '.q-text',
+    ],
+    exclude: [
+      'nav',
+      'aside',
+      'header',
+      '[role=toolbar]',
+      '[role=menu]',
+      '.q-click-wrapper button',
+      '[class*="puppeteer_test_user_profile_link"]',
+    ],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['v2ex.com', 'www.v2ex.com'],
+    include: ['.topic_content', '.reply_content', '.header h1', '.item_title'],
+    exclude: [
+      '.topic_buttons',
+      '.votes',
+      '.ago',
+      '.fade',
+      '.no',
+      '.member',
+      '#Rightbar',
+      '#Top',
+      '#Bottom',
+    ],
+    multilingual: true,
+    mode: 'replace',
+  },
+  {
+    hosts: ['zhihu.com', 'www.zhihu.com', 'zhuanlan.zhihu.com'],
+    include: [
+      '.RichText',
+      '.QuestionHeader-title',
+      '.Post-Title',
+      '.ContentItem-title',
+      '.CommentContent',
+    ],
+    exclude: [
+      '.AuthorInfo',
+      '.ContentItem-meta',
+      '.ContentItem-actions',
+      '.ContentItem-time',
+      '.QuestionHeader-side',
+      '.AppHeader',
+      '.CornerButtons',
+    ],
+    multilingual: true,
+    mode: 'replace',
+  },
+]

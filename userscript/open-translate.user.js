@@ -1646,8 +1646,8 @@
     }
   }
   function originPattern(url) {
-    let { protocol, hostname: hostname2 } = new URL(url);
-    return `${protocol}//${hostname2}/*`;
+    let { protocol, hostname } = new URL(url);
+    return `${protocol}//${hostname}/*`;
   }
 
   // src/shared/languages.ts
@@ -9558,19 +9558,19 @@
     let { profiles, provider, connectionId, ...rest } = settings;
     return rest;
   }
-  function importPreferences(input, current3) {
+  function importPreferences(input, current2) {
     if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
     let s3 = normalizeSettings({
       ...input.preferences,
-      profiles: current3.profiles,
-      provider: current3.provider
+      profiles: current2.profiles,
+      provider: current2.provider
     });
     return s3.rules = s3.rules.map((r3) => ({
       ...r3,
       action: r3.action === "auto" ? "manual" : r3.action,
       // A remote settings file cannot convert page text into an automatic caption feed.
-      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
+      captionSelector: current2.subtitles ? void 0 : r3.captionSelector
+    })), s3.hover = current2.hover, s3.hoverKey = current2.hoverKey, s3.tripleSpace = current2.tripleSpace, s3.subtitles = current2.subtitles, s3.pageCaptions = current2.pageCaptions, s3.captionPreload = current2.captionPreload, s3.minuteLimits = current2.minuteLimits, s3;
   }
   function choose(s3, zh2, en) {
     return s3.locale === "zh" ? zh2 : en;
@@ -11475,7 +11475,7 @@
   };
 
   // src/content/twitter.ts
-  var twitter = /^(?:(?:www|mobile|pro|tweetdeck)\.)?(?:x|twitter)\.com$/.test(location.hostname), postText = [
+  var twitter = typeof location < "u" && /^(?:(?:www|mobile|pro|tweetdeck)\.)?(?:x|twitter)\.com$/.test(location.hostname), postText = [
     "[data-testid=tweetText]",
     "article :is(.tweet-text,.js-quoted-tweet-text)",
     // X also serves a layout without tweetText on detail and embedded posts.
@@ -11832,52 +11832,617 @@
     }
   ];
 
+  // src/content/site-registry.ts
+  var GOOGLE_REGIONAL_HOSTS = [
+    "www.google.com",
+    "www.google.co.uk",
+    "www.google.com.hk",
+    "www.google.com.tw",
+    "www.google.co.jp",
+    "www.google.de",
+    "www.google.fr",
+    "www.google.ca",
+    "www.google.com.au",
+    "www.google.co.in",
+    "www.google.es",
+    "www.google.it"
+  ], STACK_EXCHANGE_HOSTS = [
+    "stackoverflow.com",
+    "superuser.com",
+    "askubuntu.com",
+    "serverfault.com",
+    "stackexchange.com",
+    "*.stackexchange.com"
+  ], firstPartyRules = [
+    // Suppress defunct or overly broad archived hosts.
+    {
+      hosts: [
+        "www.getrevue.co",
+        "zlibrary24tuxziyiyfr7zd46ytefdqbqd2axkmxm4o5374ptpc52fad.onion",
+        "libreddit.de",
+        "reader.960960.xyz"
+      ],
+      mode: "suppress"
+    },
+    // Opt-in plain-text <pre> archives (resolves contradiction with global pre block).
+    {
+      hosts: ["mail.jabber.org", "antirez.com"],
+      include: ["pre"],
+      allowPre: !0,
+      mode: "replace"
+    },
+    // Unified host families replacing stale 2023 archive selectors.
+    {
+      hosts: GOOGLE_REGIONAL_HOSTS,
+      include: ["#search", "#rso", "#rhs"],
+      exclude: ["cite", ".cite", "[role=navigation]", ".TbwUpd", ".ylgVCe", ".qLRx3b"],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: STACK_EXCHANGE_HOSTS,
+      include: [
+        ".s-prose",
+        ".js-post-body",
+        ".question-hyperlink",
+        ".comment-copy",
+        ".s-post-summary--content-title"
+      ],
+      exclude: [
+        ".user-info",
+        ".post-signature",
+        ".js-post-menu",
+        ".post-taglist",
+        ".js-voting-container",
+        ".comment-date",
+        ".comment-user"
+      ],
+      mode: "replace"
+    },
+    // Workspace exclusions for Notion and Slack.
+    {
+      hosts: ["www.notion.so", "*.notion.site", "notion.site"],
+      exclude: [
+        ".notion-sidebar-container",
+        ".notion-topbar",
+        ".notion-page-controls",
+        ".notion-presence-container",
+        ".notion-overlay-container",
+        "[role=navigation]",
+        "[role=toolbar]",
+        "[role=menu]",
+        "[role=menubar]"
+      ],
+      mode: "merge"
+    },
+    {
+      hosts: ["*.slack.com", "app.slack.com"],
+      include: [".p-rich_text_section", ".c-message_kit__text"],
+      exclude: [
+        ".p-workspace__sidebar",
+        ".p-ia__sidebar_header",
+        ".p-top_nav",
+        ".c-message__sender",
+        ".c-message_kit__sender",
+        ".c-timestamp",
+        ".c-message_actions",
+        ".c-reaction_bar",
+        "[data-qa=message_sender_name]",
+        "[data-qa=message_time]",
+        "[role=navigation]",
+        "[role=toolbar]",
+        "[role=menu]"
+      ],
+      multilingual: !0,
+      mode: "merge"
+    },
+    // Replacements for stale 2023 hashed CSS-module selectors.
+    {
+      hosts: ["read.readwise.io"],
+      include: ["#document-text-content", "main article", "[data-testid=document-title]"],
+      exclude: ["nav", "aside", "[role=navigation]", "[role=toolbar]", "[role=menu]"],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["www.producthunt.com"],
+      include: ["[data-test=post-name]", "[data-test=post-tagline]", "[data-test=comment-body]", "main p"],
+      exclude: ["nav", "aside", "header", "[role=toolbar]", "[role=menu]"],
+      mode: "replace"
+    },
+    {
+      hosts: ["app.daily.dev"],
+      include: ["h1", ".typo-body", "article h3", "article p", "[data-testid=post-content]"],
+      exclude: ["nav", "aside", "header", "[role=toolbar]", "[role=menu]"],
+      mode: "replace"
+    },
+    {
+      hosts: ["kyivindependent.com"],
+      include: ["article", "main h1", "main h2", "main h3"],
+      exclude: ["nav", "aside", "header", "footer", "[role=navigation]"],
+      mode: "replace"
+    },
+    {
+      hosts: ["www.bloomberg.com"],
+      path: "^/[A-Za-z0-9]*$",
+      include: ["article h3", "[data-component=headline]", "main h2", "main h3"],
+      exclude: ["nav", "aside", "[data-component=eyebrow]", "time"],
+      mode: "replace"
+    },
+    // Modernized selectors and metadata exclusions for existing platforms.
+    {
+      hosts: ["github.com"],
+      include: [".comment-body", "[data-testid=issue-title]", ".repository-content h1", ".markdown-body"],
+      exclude: [
+        "a.author",
+        ".author-link",
+        "[data-testid=issue-body-header-author]",
+        ".timeline-comment-header"
+      ],
+      multilingual: !0,
+      mode: "merge"
+    },
+    {
+      hosts: ["mail.google.com"],
+      include: ["div[data-message-id] :is(.a3s,[data-message-body],.ii.gt)"],
+      exclude: [
+        ".gH",
+        ".gK",
+        ".gD",
+        "[email]",
+        "[role=toolbar]",
+        "[role=menu]",
+        "[role=dialog]",
+        "[data-draft-id]",
+        ".M9"
+      ],
+      multilingual: !0,
+      mode: "merge"
+    },
+    {
+      hosts: ["www.youtube.com"],
+      include: [
+        "#title h1",
+        "#description-inline-expander",
+        "#content-text",
+        "#video-title",
+        "#description-text"
+      ],
+      exclude: ["#author-text", "#published-time-text"],
+      multilingual: !0,
+      mode: "merge"
+    },
+    {
+      hosts: ["m.youtube.com"],
+      include: [
+        "ytm-slim-video-metadata-section-renderer h1",
+        "ytm-comment-renderer .comment-text",
+        "ytm-video-with-context-renderer h3"
+      ],
+      exclude: [".comment-header", ".comment-title", ".comment-author"],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["www.reddit.com"],
+      include: ["shreddit-post", "shreddit-comment", "[data-testid=post-container]"],
+      exclude: [
+        "[slot=authorName]",
+        "[slot=author-name]",
+        'a[href^="/user/"]',
+        "[data-testid=post_author_link]"
+      ],
+      multilingual: !0,
+      mode: "merge"
+    },
+    {
+      hosts: ["old.reddit.com"],
+      exclude: ["a.author", ".tagline", ".midcol", ".flat-list"],
+      multilingual: !0,
+      mode: "merge"
+    },
+    {
+      hosts: ["news.ycombinator.com"],
+      include: [".titleline", ".commtext", ".toptext"],
+      exclude: [".sitestr", ".yclinks", ".comhead", ".reply", ".hnuser"],
+      multilingual: !0,
+      mode: "merge"
+    },
+    {
+      hosts: ["www.bing.com"],
+      include: ["#b_results", "#b_context"],
+      exclude: ["cite", ".b_attribution", "[role=navigation]"],
+      mode: "replace"
+    },
+    {
+      hosts: ["www.facebook.com"],
+      include: [
+        "[data-ad-preview=message]",
+        "[data-ad-comet-preview=message]",
+        "[data-testid=post_message]"
+      ],
+      exclude: ["[data-hovercard]", "h2", "h3"],
+      multilingual: !0,
+      mode: "merge"
+    },
+    {
+      hosts: ["web.telegram.org"],
+      path: "^/(?:[akz]/|$)",
+      include: [
+        ".message-content .text-content",
+        ".message .translatable-message",
+        ".message .message-text",
+        ".text-content"
+      ],
+      exclude: [".peer-title", ".message-time", ".sender-title", ".time"],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["www.linkedin.com"],
+      include: [
+        ".feed-shared-update-v2__description",
+        ".update-components-text",
+        ".comments-comment-item__main-content"
+      ],
+      exclude: [".update-components-actor", ".comments-post-meta"],
+      multilingual: !0,
+      mode: "merge"
+    },
+    {
+      hosts: ["arxiv.org"],
+      include: ["h1.title", "blockquote.abstract"],
+      mode: "merge"
+    },
+    {
+      hosts: ["bsky.app"],
+      include: ["[data-testid=postText]", "[data-testid=postThreadItem-by-author] [data-testid=postText]"],
+      exclude: ["[data-testid=profileHeaderDisplayName]", "[data-testid=profileHeaderHandle]"],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["discord.com"],
+      exclude: ["[class^=username]", "[class^=timestamp]"],
+      multilingual: !0,
+      mode: "merge"
+    },
+    // 13 newly covered modern AI, developer, reference, mail, and social platforms.
+    {
+      hosts: ["chatgpt.com", "chat.openai.com"],
+      include: [
+        "[data-message-author-role] .markdown",
+        "[data-message-author-role] .whitespace-pre-wrap",
+        "article [data-message-author-role]"
+      ],
+      exclude: [
+        "nav",
+        "aside",
+        "header",
+        "form",
+        "[data-testid=model-switcher-dropdown-button]",
+        "[data-testid=composer-footer-actions]",
+        "[data-testid=conversation-turn-actions]",
+        "[role=toolbar]",
+        "[role=menu]"
+      ],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["claude.ai"],
+      include: [
+        ".font-claude-message",
+        ".font-claude-response",
+        "[data-testid=user-message]",
+        "[data-testid=chat-message-content]"
+      ],
+      exclude: [
+        "nav",
+        "aside",
+        "header",
+        "form",
+        "[data-testid=model-selector-dropdown]",
+        "[data-testid=chat-input]",
+        "[data-testid=message-actions]",
+        "[role=toolbar]",
+        "[role=menu]"
+      ],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["gemini.google.com"],
+      include: [".model-response-text", ".query-text", "message-content", ".response-content .markdown"],
+      exclude: [
+        "nav",
+        "aside",
+        "header",
+        "form",
+        ".model-selector",
+        ".bard-mode-switcher",
+        ".action-buttons",
+        ".message-actions",
+        "[role=toolbar]",
+        "[role=menu]"
+      ],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["huggingface.co"],
+      include: ["article", ".prose", ".model-card-content", "[data-target=Markdown]", ".markdown-body"],
+      exclude: [
+        "nav",
+        "aside",
+        "header",
+        "footer",
+        ".author-badge",
+        "[data-target=Header]",
+        "[role=toolbar]",
+        "[role=menu]"
+      ],
+      mode: "replace"
+    },
+    {
+      hosts: ["medium.com", "*.medium.com"],
+      include: ["article", "main article section"],
+      exclude: [
+        "nav",
+        "aside",
+        "header",
+        "footer",
+        "[data-testid=authorName]",
+        "[data-testid=storyPublishDate]",
+        "[data-testid=headerNav]",
+        "[data-testid=audioPlayButton]",
+        "[role=toolbar]"
+      ],
+      mode: "replace"
+    },
+    {
+      hosts: ["dev.to"],
+      include: [
+        "#article-body",
+        ".crayons-article__header__meta h1",
+        ".crayons-article__main",
+        ".comment__body",
+        ".crayons-story__title"
+      ],
+      exclude: [
+        "nav",
+        "aside",
+        "header",
+        "footer",
+        ".crayons-article__subheader",
+        ".crayons-story__meta",
+        ".comment__header",
+        ".crayons-reaction",
+        ".article-actions"
+      ],
+      mode: "replace"
+    },
+    {
+      hosts: ["developer.mozilla.org"],
+      include: ["main article.main-page-content", "#content article", "article.main-page-content"],
+      exclude: [
+        "nav",
+        "aside",
+        "header",
+        "footer",
+        ".sidebar",
+        ".toc",
+        ".metadata",
+        ".breadcrumbs-container",
+        ".page-footer",
+        ".code-example .example-header"
+      ],
+      mode: "replace"
+    },
+    {
+      hosts: ["threads.net", "www.threads.net", "threads.com", "www.threads.com"],
+      include: ["[data-pressable-container=true] [dir=auto]", "article [dir=auto]"],
+      exclude: ["nav", "header", "[role=toolbar]", "[role=menu]", "time", 'a[href^="/@"]'],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["outlook.live.com", "outlook.office.com", "outlook.office365.com"],
+      include: [
+        "[role=document]",
+        '[aria-label="Message body"]',
+        ".ReadingPaneContents [role=document]",
+        "[data-testid=message-body]"
+      ],
+      exclude: [
+        "nav",
+        "aside",
+        "[role=navigation]",
+        "[role=toolbar]",
+        "[role=menu]",
+        "[role=menubar]",
+        "[role=tablist]",
+        "[role=dialog]",
+        ".O365_NavHeader"
+      ],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["wikipedia.org", "*.wikipedia.org"],
+      include: ["#mw-content-text .mw-parser-output", "#firstHeading"],
+      exclude: [
+        ".mw-editsection",
+        ".navbox",
+        ".vertical-navbox",
+        ".infobox",
+        ".metadata",
+        ".catlinks",
+        ".reflist",
+        ".references",
+        "sup.reference",
+        ".mw-jump-link",
+        ".vector-toc",
+        "#toc",
+        ".sistersitebox"
+      ],
+      mode: "replace"
+    },
+    {
+      hosts: ["quora.com", "www.quora.com", "*.quora.com"],
+      include: [
+        ".q-box.qu-userSelect--text",
+        '[class*="puppeteer_test_question_title"]',
+        '[class*="puppeteer_test_answer_content"]',
+        ".q-text"
+      ],
+      exclude: [
+        "nav",
+        "aside",
+        "header",
+        "[role=toolbar]",
+        "[role=menu]",
+        ".q-click-wrapper button",
+        '[class*="puppeteer_test_user_profile_link"]'
+      ],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["v2ex.com", "www.v2ex.com"],
+      include: [".topic_content", ".reply_content", ".header h1", ".item_title"],
+      exclude: [
+        ".topic_buttons",
+        ".votes",
+        ".ago",
+        ".fade",
+        ".no",
+        ".member",
+        "#Rightbar",
+        "#Top",
+        "#Bottom"
+      ],
+      multilingual: !0,
+      mode: "replace"
+    },
+    {
+      hosts: ["zhihu.com", "www.zhihu.com", "zhuanlan.zhihu.com"],
+      include: [
+        ".RichText",
+        ".QuestionHeader-title",
+        ".Post-Title",
+        ".ContentItem-title",
+        ".CommentContent"
+      ],
+      exclude: [
+        ".AuthorInfo",
+        ".ContentItem-meta",
+        ".ContentItem-actions",
+        ".ContentItem-time",
+        ".QuestionHeader-side",
+        ".AppHeader",
+        ".CornerButtons"
+      ],
+      multilingual: !0,
+      mode: "replace"
+    }
+  ];
+
   // src/content/sites.ts
   var sites = sites_default;
-  function profileFor(host, path) {
-    return sites.find(
-      (rule) => rule.hosts.some(
-        (domain) => domain.startsWith("*.") ? host.endsWith(domain.slice(1)) && host.length > domain.length - 1 : host === domain
-      ) && (!rule.path || new RegExp(rule.path).test(path))
-    );
+  function hostMatches(host, pattern) {
+    return pattern.startsWith("*.") ? host.endsWith(pattern.slice(1)) && host.length > pattern.length - 1 : host === pattern;
   }
-  var current2 = {
-    "github.com": ".comment-body,[data-testid=issue-title],.repository-content h1,.markdown-body",
-    "mail.google.com": "div[data-message-id] :is(.a3s,[data-message-body],.ii.gt)",
-    "www.youtube.com": "#title h1,#description-inline-expander,#content-text,#video-title,#description-text",
-    "m.youtube.com": "ytm-slim-video-metadata-section-renderer h1,ytm-comment-renderer .comment-text,ytm-video-with-context-renderer h3",
-    "www.reddit.com": "shreddit-post,shreddit-comment,[data-testid=post-container]",
-    "www.google.com": "#search,#rso,#rhs",
-    "news.ycombinator.com": ".titleline,.commtext,.toptext",
-    "www.bing.com": "#b_results,#b_context",
-    "www.facebook.com": "[data-ad-preview=message],[data-ad-comet-preview=message],[data-testid=post_message]",
-    "web.telegram.org": ".message-content .text-content,.message .translatable-message,.message .message-text",
-    "www.linkedin.com": ".feed-shared-update-v2__description,.update-components-text,.comments-comment-item__main-content",
-    "arxiv.org": "h1.title,blockquote.abstract",
-    "stackoverflow.com": ".s-prose,.js-post-body,.question-hyperlink",
-    "www.producthunt.com": "[data-test=post-name],[data-test=post-tagline]",
-    "bsky.app": "[data-testid=postText],[data-testid=postThreadItem-by-author] [data-testid=postText]"
-  }, metadata = {
-    "www.reddit.com": '[slot=authorName],[slot=author-name],a[href^="/user/"],[data-testid=post_author_link]',
-    "www.facebook.com": "[data-hovercard],h2,h3",
-    "mail.google.com": ".gH,.gK,.gD,[email],[role=toolbar],[role=menu],[role=dialog],[data-draft-id],.M9",
-    "github.com": "a.author,.author-link,[data-testid=issue-body-header-author],.timeline-comment-header",
-    "old.reddit.com": "a.author,.tagline,.midcol,.flat-list",
-    "m.youtube.com": ".comment-header,.comment-title,.comment-author",
-    "discord.com": "[class^=username],[class^=timestamp]",
-    "web.telegram.org": ".peer-title,.message-time,.sender-title,.time",
-    "www.linkedin.com": ".update-components-actor,.comments-post-meta",
-    "www.youtube.com": "#author-text,#published-time-text",
-    "news.ycombinator.com": ".sitestr,.yclinks,.comhead,.reply,.hnuser",
-    "bsky.app": "[data-testid=profileHeaderDisplayName],[data-testid=profileHeaderHandle]"
-  }, hostname = typeof location > "u" ? "" : location.hostname, site = hostname ? profileFor(hostname, location.pathname) : void 0, omit = Object.hasOwn(metadata, hostname) ? metadata[hostname] : void 0, independentPosts = !!site?.multilingual || !!omit, siteExclusions = [
-    site?.exclude?.join(","),
-    omit,
-    independentPosts && "time,[role=toolbar],[role=menuitem],[role=button]"
-  ].filter(Boolean).join(","), knownSite = !!site || Object.hasOwn(current2, hostname);
-  function siteRegion() {
-    let host = location.hostname, rule = profileFor(host, location.pathname), selectors = [Object.hasOwn(current2, host) ? current2[host] : "", ...rule?.include ?? []].filter(Boolean).join(",");
-    return selectors && (independentPosts || document.querySelector(selectors)) ? selectors : document.querySelector("#mastodon") ? ".status__content__text,.status__content--text" : document.querySelector('meta[property="og:site_name"][content="Nitter"]') ? ".tweet-content,.quote-text" : "";
+  function ruleMatches(rule, host, path) {
+    return rule.hosts.some((domain) => hostMatches(host, domain)) && (!rule.path || new RegExp(rule.path).test(path));
+  }
+  function profileFor(host, path) {
+    return sites.find((rule) => ruleMatches(rule, host, path));
+  }
+  function firstPartyRuleFor(host, path) {
+    return firstPartyRules.find((rule) => ruleMatches(rule, host, path));
+  }
+  function validCssSelector(input) {
+    if (!input.trim()) return !1;
+    if (typeof document > "u") return !0;
+    try {
+      return document.createDocumentFragment().querySelector(input), !0;
+    } catch {
+      return !1;
+    }
+  }
+  function cleanSelectors(list) {
+    return [...new Set(list.map((s3) => s3.trim()).filter((s3) => validCssSelector(s3)))];
+  }
+  function resolveSite(host, path = "/") {
+    if (!host)
+      return {
+        profile: void 0,
+        include: "",
+        independentPosts: !1,
+        siteExclusions: "",
+        knownSite: !1,
+        splitBreaks: !1,
+        allowPre: !1
+      };
+    let archive = profileFor(host, path), override = firstPartyRuleFor(host, path);
+    if (override?.mode === "suppress")
+      return {
+        profile: void 0,
+        include: "",
+        independentPosts: !1,
+        siteExclusions: "",
+        knownSite: !1,
+        splitBreaks: !1,
+        allowPre: !1
+      };
+    let profile;
+    if (override?.mode === "replace")
+      profile = {
+        hosts: override.hosts,
+        path: override.path,
+        include: cleanSelectors(override.include ?? []),
+        exclude: override.exclude ? cleanSelectors(override.exclude) : void 0,
+        multilingual: override.multilingual,
+        splitBreaks: override.splitBreaks,
+        allowPre: override.allowPre
+      };
+    else if (override?.mode === "merge") {
+      let include2 = cleanSelectors([...override.include ?? [], ...archive?.include ?? []]), exclude = cleanSelectors([...archive?.exclude ?? [], ...override.exclude ?? []]);
+      profile = {
+        hosts: override.hosts,
+        path: override.path ?? archive?.path,
+        include: include2,
+        exclude: exclude.length ? exclude : void 0,
+        multilingual: override.multilingual ?? archive?.multilingual,
+        splitBreaks: override.splitBreaks ?? archive?.splitBreaks,
+        allowPre: override.allowPre ?? archive?.allowPre
+      };
+    } else archive && (profile = {
+      ...archive,
+      include: cleanSelectors(archive.include),
+      exclude: archive.exclude ? cleanSelectors(archive.exclude) : void 0
+    });
+    let independentPosts = !!profile?.multilingual, exclusions = cleanSelectors([
+      ...profile?.exclude ?? [],
+      ...independentPosts ? ["time", "[role=toolbar]", "[role=menuitem]", "[role=button]"] : []
+    ]), include = profile?.include.join(",") ?? "";
+    return {
+      profile,
+      include,
+      independentPosts,
+      siteExclusions: exclusions.join(","),
+      knownSite: !!profile,
+      splitBreaks: !!profile?.splitBreaks,
+      allowPre: !!profile?.allowPre
+    };
+  }
+  function currentSite() {
+    return typeof location > "u" ? resolveSite("", "/") : resolveSite(location.hostname, location.pathname);
+  }
+  function siteRegion(resolved = currentSite()) {
+    let selectors = resolved.include;
+    return selectors && validCssSelector(selectors) && (resolved.independentPosts || document.querySelector(selectors)) ? selectors : document.querySelector("#mastodon") ? ".status__content__text,.status__content--text" : document.querySelector('meta[property="og:site_name"][content="Nitter"]') ? ".tweet-content,.quote-text" : "";
   }
   function articleRegion() {
     let paragraphs2 = document.querySelectorAll("p");
@@ -11936,7 +12501,6 @@
     "canvas",
     "svg",
     "math",
-    "pre",
     "code",
     "kbd",
     "samp",
@@ -11966,7 +12530,7 @@
     ".vjs-text-track-display",
     "[data-ot-captions]",
     ...players,
-    twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname]
+    twitter ? xCaptions : typeof location < "u" && Object.hasOwn(meetings, location.hostname) && meetings[location.hostname]
   ].filter(Boolean).join(","), postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
   function validSelector(input) {
     try {
@@ -11975,11 +12539,11 @@
       return !1;
     }
   }
-  function region(settings, rule) {
+  function region(settings, rule, resolved = currentSite()) {
     if (rule?.include) return rule.include;
     if (twitter) return tweetBodies;
     if (settings.scope === "full") return "";
-    let profile = siteRegion();
+    let profile = siteRegion(resolved);
     if (profile) return profile;
     let main2 = "main,[role=main]";
     return document.querySelector(main2) ? main2 : document.querySelector("article") ? "article" : articleRegion();
@@ -11995,12 +12559,13 @@
     }
     return null;
   }
-  function excluded(rule, keepLinks = !1, bio = !1) {
+  function excluded(rule, keepLinks = !1, bio = !1, resolved = currentSite()) {
     let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector;
     return [
       forbidden,
+      !resolved.allowPre && "pre",
       literal,
-      twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions,
+      twitter ? bio ? profileExcluded : tweetExcluded : resolved.siteExclusions,
       rule?.exclude,
       captions && validSelector(captions) && captions
     ].filter(Boolean).join(",");
@@ -12120,11 +12685,15 @@
     }
     return !1;
   }
-  function segments(parent, s3, include, rule, { manual = !1, bio = !1 } = {}) {
+  function segments(parent, s3, include, rule, {
+    manual = !1,
+    bio = !1,
+    site = currentSite()
+  } = {}) {
     if (twitter && !bio && !readableTweet(parent)) return [];
-    if (composedClosest(parent, excluded(rule, !1, bio)) || !parent.isConnected || parent.isContentEditable)
+    if (composedClosest(parent, excluded(rule, !1, bio, site)) || !parent.isConnected || parent.isContentEditable)
       return [];
-    let skip2 = excluded(rule, twitter);
+    let skip2 = excluded(rule, twitter, !1, site);
     if (!manual && include && !composedClosest(parent, include)) return [];
     let blocks = blockSelector(include), post = twitter ? parent : s3.enhance ? postParagraph(parent) : void 0;
     if (post && post !== parent) return [];
@@ -12139,7 +12708,7 @@
     for (let child of parent.childNodes) {
       if (child instanceof Element) {
         if (child.matches(own)) continue;
-        if (site?.splitBreaks && child instanceof HTMLBRElement && pairedBreak(child)) {
+        if (site.splitBreaks && child instanceof HTMLBRElement && pairedBreak(child)) {
           flush();
           continue;
         }
@@ -12156,16 +12725,16 @@
     }
     return flush(), result;
   }
-  function discover(root, s3, include, rule, observeShadow) {
-    let skip2 = excluded(rule);
+  function discover(root, s3, include, rule, observeShadow, site = currentSite()) {
+    let skip2 = excluded(rule, !1, !1, site);
     if (!root.isConnected || composedClosest(root, skip2)) return [];
     if (twitter) {
       let bodies = Array.from(root.querySelectorAll(tweetBodies));
-      return root.matches(tweetBodies) && bodies.unshift(root), bodies.flatMap((body) => segments(body, s3, include, rule));
+      return root.matches(tweetBodies) && bodies.unshift(root), bodies.flatMap((body) => segments(body, s3, include, rule, { site }));
     }
     let blocks = blockSelector(include), items = [], roots = [root];
     function visit(e3) {
-      e3 instanceof HTMLElement && e3.shadowRoot && (observeShadow(e3.shadowRoot), roots.push(e3.shadowRoot)), e3 instanceof HTMLElement && e3.matches(blocks) && items.push(...segments(e3, s3, include, rule));
+      e3 instanceof HTMLElement && e3.shadowRoot && (observeShadow(e3.shadowRoot), roots.push(e3.shadowRoot)), e3 instanceof HTMLElement && e3.matches(blocks) && items.push(...segments(e3, s3, include, rule, { site }));
     }
     for (let tree of roots) {
       let walker = document.createTreeWalker(tree, NodeFilter.SHOW_ELEMENT, {
@@ -12185,13 +12754,13 @@
     let prose = stripMarkers(maskTerms(text, [], s3.target, { source: s3.source }).masked);
     return isTargetText(prose, s3.target, hint);
   }
-  function snapshot(segment, s3, rule) {
+  function snapshot(segment, s3, rule, site = currentSite()) {
     let { parent, nodes, hint } = segment;
-    if (!parent.isConnected || twitter && ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule, !1, segment.bio)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
+    if (!parent.isConnected || twitter && ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule, !1, segment.bio, site)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
       return;
     let { text, marks, textNodes: textNodes2 } = serialize(
       nodes,
-      excluded(rule, twitter),
+      excluded(rule, twitter, !1, site),
       s3.enhance,
       twitter || s3.enhance && postParagraph(parent) === parent,
       !0
@@ -12247,7 +12816,7 @@
         parent.dataset.otSource === label && delete parent.dataset.otSource;
       };
   }
-  function renderSegment(item, translation, s3) {
+  function renderSegment(item, translation, s3, knownSite = currentSite().knownSite) {
     let result = translation.text, label = sourceLabel(item, translation, s3);
     item.bio && (result = alignBioBreaks(item, result));
     let parent = item.parent, only = s3.mode === "only";
@@ -12341,6 +12910,9 @@
   }
 
   // src/content/reader.ts
+  function sameSite(a4, b) {
+    return a4.include === b.include && a4.siteExclusions === b.siteExclusions && a4.independentPosts === b.independentPosts && a4.knownSite === b.knownSite && a4.splitBreaks === b.splitBreaks && a4.allowPre === b.allowPre;
+  }
   var Reader = class {
     constructor(s3, rule, feedback) {
       this.s = s3;
@@ -12359,6 +12931,7 @@
     paused = !1;
     include = "";
     path = "";
+    site = currentSite();
     profile = twitter ? new ProfileLabels() : void 0;
     bio;
     roots = /* @__PURE__ */ new Set();
@@ -12388,11 +12961,11 @@
       };
     }
     start(scope = this.s.scope) {
-      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
+      if (this.stop(), this.s = { ...this.s, scope }, this.site = currentSite(), this.include = region(this.s, this.rule, this.site), this.path = location.pathname, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts && this.feedback("noText");
+      this.running = !0, window.addEventListener("popstate", this.onRoute), window.addEventListener("hashchange", this.onRoute), window.navigation?.addEventListener("currententrychange", this.onRoute), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !this.site.independentPosts && this.feedback("noText");
     }
     syncProfile() {
       if (!this.profile) return;
@@ -12429,7 +13002,7 @@
     };
     collect(root) {
       let byParent = /* @__PURE__ */ new Map();
-      for (let item of discover(root, this.s, this.include, this.rule, this.observeShadow)) {
+      for (let item of discover(root, this.s, this.include, this.rule, this.observeShadow, this.site)) {
         if (this.tasks.has(item.parent)) continue;
         let list = byParent.get(item.parent) ?? [];
         list.push(item), byParent.set(item.parent, list);
@@ -12472,7 +13045,7 @@
           (name) => /^(Helium|Neon)$/.test(name) && new RegExp("\\b" + name + "\\b", "i").test(item.text)
         ) ? { senses: ["ai"] } : void 0;
       }
-      if (independentPosts || !local && !this.s.profiles[this.s.provider]?.pageContext) return;
+      if (this.site.independentPosts || !local && !this.s.profiles[this.s.provider]?.pageContext) return;
       let { parent } = item;
       if (!parent.matches("p") || !parent.closest("article,main,section,[role=article]") || parent.closest(
         "form,nav,aside,[role=feed],[data-testid=tweetText],.comment,.comments,.reply,.status__content__text,.tweet-content,.quote-text"
@@ -12488,7 +13061,7 @@
           return;
         if (local && this.s.mode === "only" && task.rendered && !previous.isContentEditable && previous.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) && task.item.nodes.every((n2) => previous.contains(n2)))
           return task.item.text;
-        let check2 = snapshot(task.item, this.s, this.rule);
+        let check2 = snapshot(task.item, this.s, this.rule, this.site);
         if (check2 && check2.text === task.item.text) return check2.text;
       }, before = sibling(parent.previousElementSibling);
       if (!local) return { webPrevious: before };
@@ -12496,14 +13069,14 @@
       return { localContext: [before?.slice(-240), after?.slice(0, 240)].filter(Boolean).join(" ") };
     }
     async execute(task) {
-      let item = snapshot(task.item, this.s, this.rule);
+      let item = snapshot(task.item, this.s, this.rule, this.site);
       if (!item || this.changes.has(item.parent)) {
         task.state = "waiting";
         return;
       }
       task.item = item, task.state = "working";
       try {
-        (twitter || independentPosts) && (task.group = newGroup());
+        (twitter || this.site.independentPosts) && (task.group = newGroup());
         let translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
           hint: item.hint,
           ...this.paragraphContext(item),
@@ -12516,7 +13089,7 @@
           return;
         }
         task.result = translated, this.mutate(() => {
-          task.removed || (task.rendered = renderSegment(item, translated, this.s));
+          task.removed || (task.rendered = renderSegment(item, translated, this.s, this.site.knownSite));
         }), task.state = "done", this.feedback();
       } catch (e3) {
         if (task.removed) return;
@@ -12552,7 +13125,7 @@
       this.s = s3, this.mutate(() => {
         for (let tasks of this.tasks.values())
           for (let task of tasks)
-            task.state !== "done" || !task.result || !task.item.parent.isConnected || (task.rendered?.restore(), task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && (task.rendered = renderSegment(task.item, task.result, s3)));
+            task.state !== "done" || !task.result || !task.item.parent.isConnected || (task.rendered?.restore(), task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && (task.rendered = renderSegment(task.item, task.result, s3, this.site.knownSite)));
       });
     }
     original(el) {
@@ -12576,7 +13149,11 @@
       let tree = parent.getRootNode();
       tree instanceof ShadowRoot && this.observeShadow(tree), parent === bio && (this.bio = bio), this.track(
         parent,
-        segments(parent, this.s, "", this.rule, { manual: !0, bio: parent === bio }),
+        segments(parent, this.s, "", this.rule, {
+          manual: !0,
+          bio: parent === bio,
+          site: currentSite()
+        }),
         !0
       );
     }
@@ -12586,15 +13163,30 @@
         task.removed = !0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
     }
+    onRoute = () => {
+      this.syncRoute() && this.scheduleFlush();
+    };
+    syncRoute() {
+      if (!this.running || !document.body) return !1;
+      let nextPath = location.pathname, nextSite = currentSite();
+      if (this.path === nextPath && sameSite(this.site, nextSite)) return !1;
+      this.path = nextPath;
+      let nextInclude = twitter ? this.include : region(this.s, this.rule, nextSite);
+      if (nextInclude && !validSelector(nextInclude)) return !1;
+      let changed = twitter || nextInclude !== this.include || !sameSite(this.site, nextSite);
+      if (this.site = nextSite, changed) {
+        this.include = nextInclude;
+        for (let parent of this.tasks.keys()) this.changes.add(parent);
+        this.added.add(document.body);
+      }
+      return changed;
+    }
+    scheduleFlush() {
+      !this.timer && (this.changes.size || this.added.size || this.running && this.profile?.relevant) && (this.timer = window.setTimeout(() => this.flush(), 120));
+    }
     onMutation(records) {
       if (!records.length) return;
-      if (this.running && this.path !== location.pathname && document.body) {
-        this.path = location.pathname;
-        let include = twitter ? this.include : region(this.s, this.rule);
-        if (twitter)
-          for (let parent of this.tasks.keys()) this.changes.add(parent);
-        (twitter || include !== this.include) && (this.include = include, this.added.add(document.body));
-      }
+      this.syncRoute();
       let removed = !1;
       for (let record2 of records) {
         let el = record2.target instanceof ShadowRoot ? record2.target.host : record2.target instanceof Element ? record2.target : record2.target.parentElement;
@@ -12615,7 +13207,7 @@
         for (let parent of this.changes) this.untrack(parent);
         this.observer.takeRecords();
       }
-      !this.timer && (this.changes.size || this.added.size || this.running && this.profile?.relevant) && (this.timer = window.setTimeout(() => this.flush(), 120));
+      this.scheduleFlush();
     }
     flush() {
       this.timer = 0;
@@ -12635,12 +13227,12 @@
         }
         this.running && this.syncProfile();
         for (let parent of changes)
-          parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule)));
+          parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule, { site: this.site })));
         if (this.running) for (let el of added) el.isConnected && this.collect(el);
       });
     }
     stop() {
-      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts && cancel(this.group), this.group = newGroup();
+      this.running = !1, window.removeEventListener("popstate", this.onRoute), window.removeEventListener("hashchange", this.onRoute), window.navigation?.removeEventListener("currententrychange", this.onRoute), this.roots.clear(), this.observer.disconnect(), this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !this.site.independentPosts && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -13051,7 +13643,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       } catch {
         continue;
       }
-      let text = compact(cues.map(cueText).join(" ")), current3 = {
+      let text = compact(cues.map(cueText).join(" ")), current2 = {
         text,
         hint: track.language,
         track,
@@ -13059,8 +13651,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         rect: video.getBoundingClientRect(),
         unit: cues.length === 1 ? cues[0] : void 0
       };
-      if (text) return current3;
-      gap ??= current3;
+      if (text) return current2;
+      gap ??= current2;
     }
     return gap;
   }
@@ -14292,13 +14884,13 @@ registerProcessor(
         };
         promise.then(remove, remove);
       }
-      let current3 = entry, id = /* @__PURE__ */ Symbol();
-      return current3.users.add(id), new Promise((resolve, reject) => {
+      let current2 = entry, id = /* @__PURE__ */ Symbol();
+      return current2.users.add(id), new Promise((resolve, reject) => {
         let cancel2 = () => {
-          current3.users.delete(id), current3.users.size || current3.controller.abort(), reject(new Error("cancelled"));
+          current2.users.delete(id), current2.users.size || current2.controller.abort(), reject(new Error("cancelled"));
         };
-        signal.addEventListener("abort", cancel2, { once: !0 }), current3.promise.then(resolve, reject).then(() => {
-          signal.removeEventListener("abort", cancel2), current3.users.delete(id);
+        signal.addEventListener("abort", cancel2, { once: !0 }), current2.promise.then(resolve, reject).then(() => {
+          signal.removeEventListener("abort", cancel2), current2.users.delete(id);
         });
       });
     }
@@ -14914,19 +15506,19 @@ registerProcessor(
       }
       let claim = Date.now() + "-" + Math.random();
       GM_setValue(claimKey, claim), await new Promise((resolve) => setTimeout(resolve, 300));
-      let current3 = read2();
-      if (GM_getValue(claimKey) !== claim || current3.at !== previous.at) {
+      let current2 = read2();
+      if (GM_getValue(claimKey) !== claim || current2.at !== previous.at) {
         retryAfter2 = Date.now() + 1800 + Math.floor(Math.random() * 3e3);
         return;
       }
       if (navigator.onLine === !1) return;
       retryAfter2 = 0;
       let at = Date.now();
-      save({ at, latest: current3.latest, pending: !0 });
+      save({ at, latest: current2.latest, pending: !0 });
       let latest = await fetchVersion();
       if (read2().at === at) {
-        if (!latest) return save({ at, latest: current3.latest, failed: !0 });
-        save({ at, latest }), !manual && newer(latest) && latest !== current3.latest && found?.(latest);
+        if (!latest) return save({ at, latest: current2.latest, failed: !0 });
+        save({ at, latest }), !manual && newer(latest) && latest !== current2.latest && found?.(latest);
       }
     }
     function check2(manual = !0) {
@@ -15072,9 +15664,9 @@ registerProcessor(
     };
     error = (err2) => this.toast(explain(err2, this.s.locale), !0);
     rememberTarget() {
-      let current3 = document.activeElement;
-      if (current3 === this.host) return;
-      this.lastInput = current3 instanceof HTMLElement && current3.matches("input,textarea,[contenteditable]:not([contenteditable=false])") ? current3 : void 0;
+      let current2 = document.activeElement;
+      if (current2 === this.host) return;
+      this.lastInput = current2 instanceof HTMLElement && current2.matches("input,textarea,[contenteditable]:not([contenteditable=false])") ? current2 : void 0;
       let selection2 = getSelection();
       this.lastSelection = selection2?.rangeCount && !selection2.isCollapsed ? selection2.getRangeAt(0).cloneRange() : void 0;
     }
@@ -15119,8 +15711,8 @@ registerProcessor(
     };
     async execute(action, direct) {
       if (!this.action) return;
-      let current3 = this.config, stop = action === "stop" || action === "toggle" && this.page.running;
-      direct && !stop && !this.page.blocked && !current3.approved && await confirmProvider(current3.settings), this.observeState(await this.action(action, !0));
+      let current2 = this.config, stop = action === "stop" || action === "toggle" && this.page.running;
+      direct && !stop && !this.page.blocked && !current2.approved && await confirmProvider(current2.settings), this.observeState(await this.action(action, !0));
     }
     shortcuts = (e3) => {
       if (!e3.isTrusted || e3.defaultPrevented || e3.isComposing || e3.repeat) return;
@@ -15414,7 +16006,7 @@ registerProcessor(
     hideHere,
     close
   }) {
-    let { save, t: t3, error } = useSession(), site2 = location.hostname;
+    let { save, t: t3, error } = useSession(), site = location.hostname;
     return /* @__PURE__ */ a3("div", { class: "ot-list", children: [
       /* @__PURE__ */ a3("button", { onClick: hideHere, children: [
         /* @__PURE__ */ a3(X, { size: 16 }),
@@ -15424,7 +16016,7 @@ registerProcessor(
         "button",
         {
           onClick: () => {
-            update({ hidden: [.../* @__PURE__ */ new Set([...options.hidden, site2])].slice(-500) }), close();
+            update({ hidden: [.../* @__PURE__ */ new Set([...options.hidden, site])].slice(-500) }), close();
           },
           children: [
             /* @__PURE__ */ a3(Earth, { size: 16 }),
