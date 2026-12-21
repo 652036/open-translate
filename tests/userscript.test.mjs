@@ -822,7 +822,7 @@ test('Google asks the manager for live counts when per-page GM values have not s
     tabs.push(fixtureTab)
   }
   const count = () =>
-    Array.from(tabStore.values()).reduce((n, page) => n + (page.starts?.length ?? 0), 0)
+    Array.from(tabStore.values()).reduce((n, page) => n + (page.google?.starts?.length ?? 0), 0)
   await Promise.all(tabs.map((tab) => tab.ball.click()))
   const end = Date.now() + 6000
   while (count() < 3 && Date.now() < end) await tabs[0].page.waitForTimeout(60)
@@ -891,7 +891,7 @@ test('A slow or missing manager acknowledgement never enables the cached fallbac
       return read(callback)
     }
     window.GM_saveTab = (record) => {
-      if (m.probes === 2 && record.pending !== undefined && !m.denied) {
+      if (m.probes === 2 && record.google?.pending !== undefined && !m.denied) {
         m.denied = true
         throw Error('paused')
       }
@@ -905,6 +905,77 @@ test('A slow or missing manager acknowledgement never enables the cached fallbac
   await page.evaluate(() => (window.fixture.allow = true))
   await output.waitFor()
   assert.equal((await requests()).length, 1)
+})
+
+test('A 429 cooldown recorded in one userscript tab blocks a second tab until expiry', async (t) => {
+  const html = '<article lang="en"><p>Rate limit check across tabs.</p></article>'
+  const first = await fixture(t, { html })
+  const second = await fixture(t, { html })
+  const now = Date.now()
+  for (const tab of [first, second]) await tab.page.clock.setFixedTime(new Date(now))
+  await first.page.exposeFunction('replicateCooldown', async (key, value) => {
+    await second.page.evaluate(
+      ([key, value]) => window.fixture.remote(key, JSON.parse(value)),
+      [key, value],
+    )
+  })
+  await first.page.evaluate(() => {
+    window.fixture.fail = 429
+    window.fixture.responseHeaders = 'Retry-After: 20'
+    const set = window.GM_setValue
+    window.GM_setValue = (key, value) => {
+      set(key, value)
+      if (key === 'ot.cooldowns.v1') window.replicateCooldown(key, value)
+    }
+  })
+
+  await first.ball.click()
+  await first.host.locator('.ot-flag').waitFor()
+  assert.equal((await first.requests()).length, 1)
+
+  await second.page.waitForFunction(() => Boolean(window.fixture.values['ot.cooldowns.v1']))
+  await second.ball.click()
+  await second.host.locator('.ot-flag').waitFor()
+  // Second tab must reject immediately from the shared cooldown without sending a request.
+  assert.equal((await second.requests()).length, 0)
+
+  await second.page.clock.setFixedTime(new Date(now + 20_000))
+  await second.ball.click({ button: 'right' })
+  await second.button('重试').click()
+  await second.output.waitFor()
+  assert.equal((await second.requests()).length, 1)
+})
+
+test('Switching between Google and Bing in one userscript tab preserves both providers in tabStore', async (t) => {
+  const tabStore = new Map()
+  const { page, ball, output, requests } = await fixture(t, {
+    tabStore,
+    html: '<article lang="en"><p id="line">Switch providers cleanly.</p></article>',
+  })
+
+  await ball.click()
+  await output.waitFor()
+  assert.equal((await requests()).length, 1)
+
+  // Switch provider to Bing and translate fresh text in the same tab.
+  await ball.click()
+  await output.waitFor({ state: 'detached' })
+  await page.evaluate(() => {
+    const m = window.fixture
+    const prefs = JSON.parse(m.values['ot.preferences.v1'] || '{}')
+    prefs.settings = { ...(prefs.settings || {}), provider: 'bing' }
+    m.remote('ot.preferences.v1', prefs)
+    document.querySelector('#line').textContent = 'Translate with Bing too.'
+  })
+  await ball.click()
+  await output.waitFor()
+  assert.equal((await requests()).length, 2)
+
+  const state = tabStore.get(page)
+  assert.ok(state?.google?.key?.startsWith('ot.google.starts.v1.'))
+  assert.equal(state?.google?.starts?.length, 1)
+  assert.ok(state?.bing?.key?.startsWith('ot.bing.starts.v1.'))
+  assert.equal(state?.bing?.starts?.length, 1)
 })
 const twitterUrl = 'https://x.com/north/status/1'
 const xSettings = (settings) => ({ 'ot.preferences.v1': JSON.stringify({ settings }) })

@@ -22,7 +22,7 @@ import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
 import { TranslatorQueue } from './queue'
-import { startsKey, type StartLog } from './rate'
+import { cooldownKey, startsKey, type CooldownStore, type StartLog } from './rate'
 
 // One log per browser session, shared by all tabs and restored after MV3 worker suspension.
 function sessionLog(key: string): StartLog {
@@ -36,10 +36,30 @@ function sessionLog(key: string): StartLog {
     },
   }
 }
+function sessionCooldowns(key: string): CooldownStore {
+  return {
+    async read() {
+      try {
+        const data = await chrome.storage.session?.get(key)
+        return data?.[key]
+      } catch {
+        return undefined
+      }
+    },
+    write(cooldowns) {
+      try {
+        void chrome.storage.session?.set({ [key]: cooldowns })?.catch(() => {})
+      } catch {
+        // Fall back to the in-memory cooldown map if session storage is unavailable.
+      }
+    },
+  }
+}
 const queue = new TranslatorQueue(
   undefined,
   sessionLog(startsKey('google')),
   sessionLog(startsKey('bing')),
+  sessionCooldowns(cooldownKey),
 )
 let generation = 0
 const groups = new Map<string, { controller: AbortController; users: number }>()

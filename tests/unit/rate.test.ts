@@ -304,3 +304,113 @@ test('Realtime captions can pass waiting paragraphs without increasing concurren
   await Promise.all(results)
   assert.deepEqual(sent, ['a', 'b', 'c', 'caption', 'four', 'five'])
 })
+
+test('Persisted cooldowns survive a simulated MV3 worker restart and clear(), and respect the 900s cap', async (t) => {
+  const tick = clock(t)
+  let stored: unknown
+  const sessionStore = {
+    async read() {
+      return stored ? structuredClone(stored) : undefined
+    },
+    write(next: unknown) {
+      stored = structuredClone(next)
+    },
+  }
+  const startStore = history(0)
+  let hits = 0
+  const fetcher = async () => {
+    if (++hits === 1) throw new HttpError(429, 30)
+    return '译文'
+  }
+  const firstWorker = new TranslatorQueue(fetcher, startStore, undefined, sessionStore)
+  await assert.rejects(firstWorker.translate(job, 'en', settings, signal()), /429/)
+  assert.equal(hits, 1)
+  assert.equal(startStore.read().length, 1)
+
+  // Simulate MV3 service worker restart with a brand-new queue sharing the same session store.
+  const restartedWorker = new TranslatorQueue(fetcher, startStore, undefined, sessionStore)
+  await assert.rejects(restartedWorker.translate(job, 'en', settings, signal()), /429/)
+  restartedWorker.clear()
+  await tick(29_999)
+  await assert.rejects(restartedWorker.translate(job, 'en', settings, signal()), /429/)
+  // Rejecting during a restored cooldown must not call the fetcher or spend a rate-limit slot.
+  assert.equal(hits, 1)
+  assert.equal(startStore.read().length, 1)
+  // Another provider is unaffected.
+  assert.equal(
+    await restartedWorker.translate({ ...job, provider: 'bing' }, 'en', settings, signal()),
+    '译文',
+  )
+  assert.equal(hits, 2)
+  await tick(1)
+  assert.equal(await restartedWorker.translate(job, 'en', settings, signal()), '译文')
+  assert.equal(hits, 3)
+})
+
+test('Corrupted or clock-skewed persisted cooldowns are ignored and storage failures fall back to memory', async (t) => {
+  const tick = clock(t)
+  const now = Date.now()
+  let stored: unknown = {
+    google: now + 900_001,
+    bing: Number.MAX_SAFE_INTEGER,
+    openai: now - 1,
+    deepl: 'bad',
+    unknownEngine: now + 60_000,
+    claude: now + 10_000,
+  }
+  const sessionStore = {
+    async read() {
+      return stored
+    },
+    write(next: unknown) {
+      stored = next
+    },
+  }
+  let hits = 0
+  const queue = new TranslatorQueue(
+    async () => {
+      hits++
+      return '译文'
+    },
+    undefined,
+    undefined,
+    sessionStore,
+  )
+  // Out-of-bounds (> now + 900_000) and malformed entries must not lock out providers.
+  assert.equal(await queue.translate(job, 'en', settings, signal()), '译文')
+  assert.equal(await queue.translate({ ...job, provider: 'bing' }, 'en', settings, signal()), '译文')
+  assert.equal(await queue.translate({ ...job, provider: 'openai' }, 'en', settings, signal()), '译文')
+  assert.equal(await queue.translate({ ...job, provider: 'deepl' }, 'en', settings, signal()), '译文')
+  // Valid in-bounds deadline is enforced.
+  await assert.rejects(queue.translate({ ...job, provider: 'claude' }, 'en', settings, signal()), /429/)
+  assert.equal(hits, 4)
+
+  // Storage failures are non-fatal and fall back to the in-memory cooldown map.
+  let failingHits = 0
+  const brokenStore = {
+    async read() {
+      throw new Error('session unavailable')
+    },
+    write() {
+      throw new Error('quota exceeded')
+    },
+    subscribe() {
+      throw new Error('unsupported')
+    },
+  }
+  const fallbackQueue = new TranslatorQueue(
+    async () => {
+      if (++failingHits === 1) throw new HttpError(429, 10)
+      return '译文'
+    },
+    undefined,
+    undefined,
+    brokenStore,
+  )
+  await assert.rejects(fallbackQueue.translate(job, 'en', settings, signal()), /429/)
+  await assert.rejects(fallbackQueue.translate(job, 'en', settings, signal()), /429/)
+  assert.equal(failingHits, 1)
+  await tick(10_000)
+  assert.equal(await fallbackQueue.translate(job, 'en', settings, signal()), '译文')
+  assert.equal(failingHits, 2)
+})

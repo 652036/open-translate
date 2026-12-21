@@ -90,14 +90,18 @@ export class HttpError extends Error {
     super('http:' + status)
   }
 }
+export const maxCooldownSeconds = 900
+export const maxCooldownMs = maxCooldownSeconds * 1000
 // RFC 9110 allows a delay in seconds or an HTTP date.
 export function retryAfter(value?: string | null) {
   const field = value?.trim()
   if (!field) return 0
-  if (/^\d+$/.test(field)) return Number.isSafeInteger(Number(field)) ? Number(field) : 0
+  if (/^\d+$/.test(field)) return Math.min(maxCooldownSeconds, Number(field))
   if (!/^[A-Za-z]{3}/.test(field)) return 0
   const deadline = Date.parse(field)
-  return Number.isFinite(deadline) ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0
+  return Number.isFinite(deadline)
+    ? Math.min(maxCooldownSeconds, Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
+    : 0
 }
 // Microsoft sometimes reads bare numeric brackets around link labels as
 // quotation marks. Give the structural IDs a distinct spelling on the wire.

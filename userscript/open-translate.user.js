@@ -10581,7 +10581,10 @@
   }
 
   // src/background/rate.ts
-  var burstMs = { google: 1050, bing: 1250 }, burstLimit = 20, startsKey = (id) => "ot." + id + ".starts.v1";
+  var burstMs = { google: 1050, bing: 1250 }, burstLimit = 20, startsKey = (id) => "ot." + id + ".starts.v1", cooldownKey = "ot.cooldowns.v1", maxCooldownMs = 9e5;
+  function validCooldown(deadline, now) {
+    return typeof deadline == "number" && Number.isSafeInteger(deadline) && deadline > now && deadline <= now + maxCooldownMs;
+  }
   function recentStart(time, now) {
     return Number.isSafeInteger(time) && time > now - 6e4 && time <= now;
   }
@@ -13972,14 +13975,14 @@ registerProcessor(
     }
     status;
     retryAfter;
-  };
+  }, maxCooldownSeconds = 900, maxCooldownMs2 = maxCooldownSeconds * 1e3;
   function retryAfter(value) {
     let field = value?.trim();
     if (!field) return 0;
-    if (/^\d+$/.test(field)) return Number.isSafeInteger(Number(field)) ? Number(field) : 0;
+    if (/^\d+$/.test(field)) return Math.min(maxCooldownSeconds, Number(field));
     if (!/^[A-Za-z]{3}/.test(field)) return 0;
     let deadline = Date.parse(field);
-    return Number.isFinite(deadline) ? Math.max(0, Math.ceil((deadline - Date.now()) / 1e3)) : 0;
+    return Number.isFinite(deadline) ? Math.min(maxCooldownSeconds, Math.max(0, Math.ceil((deadline - Date.now()) / 1e3))) : 0;
   }
   function useMicrosoftMarkers(input) {
     return /⟦\s*\d{1,12}\s*⟧/u.test(input) && !/OTM\s*\d+\s*Q/i.test(input);
@@ -14194,11 +14197,17 @@ registerProcessor(
       this.entries.clear();
     }
   }, TranslatorQueue = class {
-    constructor(fetcher = requestWithSource, starts, bingStarts) {
+    constructor(fetcher = requestWithSource, starts, bingStarts, cooldowns) {
       this.fetcher = fetcher;
+      this.cooldowns = cooldowns;
       this.windows = { google: new WebWindow("google", starts), bing: new WebWindow("bing", bingStarts) };
+      try {
+        this.cooldowns?.subscribe?.((raw) => this.mergeCooldowns(raw));
+      } catch {
+      }
     }
     fetcher;
+    cooldowns;
     pool = new Pool(3);
     webPool = new Pool(3);
     windows;
@@ -14206,6 +14215,31 @@ registerProcessor(
     cache = new Lru(400);
     cooldown = /* @__PURE__ */ new Map();
     revision = 0;
+    mergeCooldowns(raw, now = Date.now()) {
+      if (!(!raw || typeof raw != "object" || Array.isArray(raw)))
+        for (let [id, until] of Object.entries(raw)) {
+          if (!Object.hasOwn(engines, id) || !validCooldown(until, now)) continue;
+          let provider = id;
+          this.cooldown.set(provider, Math.max(until, this.cooldown.get(provider) ?? 0));
+        }
+    }
+    async syncCooldowns() {
+      if (this.cooldowns)
+        try {
+          this.mergeCooldowns(await this.cooldowns.read());
+        } catch {
+        }
+    }
+    persistCooldowns(now) {
+      if (!this.cooldowns) return;
+      let active2 = {};
+      for (let [provider, until] of this.cooldown)
+        validCooldown(until, now) ? active2[provider] = until : this.cooldown.delete(provider);
+      try {
+        this.cooldowns.write(active2);
+      } catch {
+      }
+    }
     setLimits(limits) {
       this.windows.google.setLimit(limits.google), this.windows.bing.setLimit(limits.bing);
     }
@@ -14218,13 +14252,14 @@ registerProcessor(
         if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429);
       }, send = () => (checkReady(), this.fetcher(job, signal).catch((err2) => {
         if (err2 instanceof HttpError && err2.status === 429) {
-          let until = Date.now() + 1e3 * Math.max(5, err2.retryAfter || 0);
-          this.cooldown.set(job.provider, Math.max(until, this.cooldown.get(job.provider) ?? 0));
+          let now = Date.now(), waitMs = Math.min(maxCooldownMs2, 1e3 * Math.max(5, err2.retryAfter || 0)), until = Math.max(now + waitMs, this.cooldown.get(job.provider) ?? 0);
+          this.cooldown.set(job.provider, until), this.persistCooldowns(now);
         }
         throw err2;
       }));
       for (let attempt = 0; ; attempt++) {
-        checkReady();
+        if (signal.aborted) throw new Error("cancelled");
+        this.cooldowns && await this.syncCooldowns(), checkReady();
         try {
           return await (gate ? this.webPool.run(() => gate.run(signal, send), signal, job.realtime) : this.pool.run(send, signal, job.realtime));
         } catch (err2) {
@@ -14422,8 +14457,64 @@ registerProcessor(
   function write(key, value) {
     GM_setValue(key, JSON.stringify(value));
   }
+  function cooldownStore() {
+    if (!(typeof GM_getValue != "function" || typeof GM_setValue != "function"))
+      return {
+        read: () => read(cooldownKey),
+        write(cooldowns) {
+          try {
+            let now = Date.now(), merged = {}, prior = read(cooldownKey);
+            if (prior && typeof prior == "object" && !Array.isArray(prior))
+              for (let [id, until] of Object.entries(prior))
+                Object.hasOwn(engines, id) && validCooldown(until, now) && (merged[id] = until);
+            for (let [id, until] of Object.entries(cooldowns))
+              if (Object.hasOwn(engines, id) && validCooldown(until, now)) {
+                let provider = id;
+                merged[provider] = Math.max(until, merged[provider] ?? 0);
+              }
+            write(cooldownKey, merged);
+          } catch {
+          }
+        },
+        subscribe(onUpdate) {
+          if (typeof GM_addValueChangeListener == "function")
+            try {
+              GM_addValueChangeListener(cooldownKey, (_3, __, next, remote) => {
+                if (remote)
+                  if (typeof next == "string")
+                    try {
+                      onUpdate(JSON.parse(next));
+                    } catch {
+                    }
+                  else
+                    onUpdate(read(cooldownKey));
+              });
+            } catch {
+            }
+        }
+      };
+  }
   var acknowledgementTimeout = 3e3, pendingLifetime = acknowledgementTimeout + 6e4;
-  function requestLog(id) {
+  function createTabState() {
+    let state = {};
+    return {
+      save(id, entry) {
+        let snapshot2 = {
+          key: entry.key,
+          starts: [...entry.starts],
+          pending: entry.pending
+        }, next = { ...state, [id]: snapshot2 };
+        GM_saveTab(next), state[id] = snapshot2;
+      }
+    };
+  }
+  var sharedTabState = createTabState();
+  function isPageStarts(value, prefix) {
+    if (!value || typeof value != "object" || Array.isArray(value)) return !1;
+    let entry = value;
+    return typeof entry.key == "string" && entry.key.startsWith(prefix) && Array.isArray(entry.starts) && (entry.pending === void 0 || Number.isSafeInteger(entry.pending));
+  }
+  function requestLog(id, tab = sharedTabState) {
     let prefix = startsKey(id) + ".";
     if (typeof GM_listValues != "function" || typeof GM_deleteValue != "function") return;
     let live = typeof GM_getTabs == "function" && typeof GM_saveTab == "function", key = "", starts = [], pending, active2 = [];
@@ -14431,7 +14522,7 @@ registerProcessor(
       let entry = { key, starts, pending };
       if (live)
         try {
-          GM_saveTab(entry);
+          tab.save(id, entry);
         } catch {
           if (pending !== void 0) return !1;
         }
@@ -14445,7 +14536,15 @@ registerProcessor(
     function snapshot2(signal) {
       return new Promise((resolve) => {
         function finish(tabs = {}) {
-          clearTimeout(timer), signal.removeEventListener("abort", stop), resolve(Object.values(tabs));
+          clearTimeout(timer), signal.removeEventListener("abort", stop);
+          let pages = [];
+          if (tabs && typeof tabs == "object")
+            for (let item of Object.values(tabs)) {
+              if (!item || typeof item != "object" || Array.isArray(item)) continue;
+              let entry = item[id];
+              isPageStarts(entry, prefix) && pages.push(entry);
+            }
+          resolve(pages);
         }
         let stop = () => finish(), timer = setTimeout(stop, acknowledgementTimeout);
         if (signal.aborted) return stop();
@@ -14467,8 +14566,8 @@ registerProcessor(
         }
       } catch {
       }
-      for (let tab of active2)
-        tab?.key?.startsWith(prefix) && Array.isArray(tab.starts) && logs.set(tab.key, tab);
+      for (let tab2 of active2)
+        tab2?.key?.startsWith(prefix) && Array.isArray(tab2.starts) && logs.set(tab2.key, tab2);
       key && logs.set(key, { key, starts, pending });
       let times = [], reserved2 = 0;
       for (let [name, value] of logs) {
@@ -14528,7 +14627,13 @@ registerProcessor(
     return Array.isArray(items) ? items : [];
   }
   var ManagerRuntime = class {
-    queue = new TranslatorQueue(requestViaManager, requestLog("google"), requestLog("bing"));
+    tab = createTabState();
+    queue = new TranslatorQueue(
+      requestViaManager,
+      requestLog("google", this.tab),
+      requestLog("bing", this.tab),
+      cooldownStore()
+    );
     groups = /* @__PURE__ */ new Map();
     state = storedState();
     snapshot = publicConfig(this.state);

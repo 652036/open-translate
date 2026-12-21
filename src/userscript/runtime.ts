@@ -4,7 +4,7 @@ import { matchingRule, normalizeSettings, type Bookmark } from '../shared/settin
 import type { Batch, Config, Message, Page, Protocol } from '../shared/messages'
 import { contextExcerpt } from '../shared/text'
 import { requestViaManager } from './transport'
-import { read, write, requestLog } from './storage'
+import { read, write, requestLog, cooldownStore, createTabState } from './storage'
 
 export { read, write } from './storage'
 
@@ -29,7 +29,13 @@ type Group = { controller: AbortController; users: number }
 /** One instance per top-level document. All privileged operations stay in
  * the script sandbox. Nothing is exposed on window or a DOM message channel. */
 export class ManagerRuntime {
-  private queue = new TranslatorQueue(requestViaManager, requestLog('google'), requestLog('bing'))
+  private tab = createTabState()
+  private queue = new TranslatorQueue(
+    requestViaManager,
+    requestLog('google', this.tab),
+    requestLog('bing', this.tab),
+    cooldownStore(),
+  )
   private groups = new Map<string, Group>()
   private state = storedState()
   private snapshot = publicConfig(this.state)

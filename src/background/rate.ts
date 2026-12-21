@@ -1,4 +1,4 @@
-import type { WebProvider } from '../shared/catalog'
+import type { EngineId, WebProvider } from '../shared/catalog'
 
 // The short burst window and an optional user-selected rolling minute
 // are independent. Keep one minute of timestamps even if no minute cap is set
@@ -7,6 +7,17 @@ export const minute = 60_000
 export const burstMs = { google: 1050, bing: 1250 } as const
 export const burstLimit = 20
 export const startsKey = (id: WebProvider) => 'ot.' + id + '.starts.v1'
+export const cooldownKey = 'ot.cooldowns.v1'
+export const maxCooldownMs = 900_000
+
+export function validCooldown(deadline: unknown, now: number): deadline is number {
+  return (
+    typeof deadline === 'number' &&
+    Number.isSafeInteger(deadline) &&
+    deadline > now &&
+    deadline <= now + maxCooldownMs
+  )
+}
 
 export function recentStart(time: number, now: number) {
   return Number.isSafeInteger(time) && time > now - minute && time <= now
@@ -79,6 +90,12 @@ export class Pool {
       } else this.running--
     }
   }
+}
+
+export interface CooldownStore {
+  read(): unknown | Promise<unknown>
+  write(cooldowns: Partial<Record<EngineId, number>>): void
+  subscribe?(onUpdate: (cooldowns: unknown) => void): void
 }
 
 export interface StartLog {

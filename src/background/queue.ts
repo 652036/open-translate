@@ -1,12 +1,12 @@
-import { engine, webProvider, type EngineId, type WebProvider } from '../shared/catalog'
+import { engine, engines, webProvider, type EngineId, type WebProvider } from '../shared/catalog'
 import { identify, type Lang } from '../shared/languages'
 import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import { translateText, selectionFrame } from '../shared/text'
-import { HttpError, requestWithSource, type Job } from './provider'
-import { WebWindow, Pool, delay, type StartLog } from './rate'
+import { HttpError, maxCooldownMs, requestWithSource, type Job } from './provider'
+import { WebWindow, Pool, delay, validCooldown, type CooldownStore, type StartLog } from './rate'
 
-export { Pool } from './rate'
+export { Pool, type CooldownStore } from './rate'
 
 export class Lru<T> {
   private entries = new Map<string, T>()
@@ -47,8 +47,43 @@ export class TranslatorQueue {
     ) => Promise<string | Translation> = requestWithSource,
     starts?: StartLog,
     bingStarts?: StartLog,
+    private readonly cooldowns?: CooldownStore,
   ) {
     this.windows = { google: new WebWindow('google', starts), bing: new WebWindow('bing', bingStarts) }
+    try {
+      this.cooldowns?.subscribe?.((raw) => this.mergeCooldowns(raw))
+    } catch {
+      // Fall back to the in-memory cooldown map if subscription fails.
+    }
+  }
+  private mergeCooldowns(raw: unknown, now = Date.now()) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
+    for (const [id, until] of Object.entries(raw)) {
+      if (!Object.hasOwn(engines, id) || !validCooldown(until, now)) continue
+      const provider = id as EngineId
+      this.cooldown.set(provider, Math.max(until, this.cooldown.get(provider) ?? 0))
+    }
+  }
+  private async syncCooldowns() {
+    if (!this.cooldowns) return
+    try {
+      this.mergeCooldowns(await this.cooldowns.read())
+    } catch {
+      // Fall back to the in-memory cooldown map if storage is unavailable.
+    }
+  }
+  private persistCooldowns(now: number) {
+    if (!this.cooldowns) return
+    const active: Partial<Record<EngineId, number>> = {}
+    for (const [provider, until] of this.cooldown) {
+      if (validCooldown(until, now)) active[provider] = until
+      else this.cooldown.delete(provider)
+    }
+    try {
+      this.cooldowns.write(active)
+    } catch {
+      // Fall back to the in-memory cooldown map if storage is unavailable.
+    }
   }
   setLimits(limits: Settings['minuteLimits']) {
     this.windows.google.setLimit(limits.google)
@@ -69,14 +104,19 @@ export class TranslatorQueue {
       checkReady()
       return this.fetcher(job, signal).catch((err) => {
         if (err instanceof HttpError && err.status === 429) {
-          const until = Date.now() + 1000 * Math.max(5, err.retryAfter || 0)
-          this.cooldown.set(job.provider, Math.max(until, this.cooldown.get(job.provider) ?? 0))
+          const now = Date.now()
+          const waitMs = Math.min(maxCooldownMs, 1000 * Math.max(5, err.retryAfter || 0))
+          const until = Math.max(now + waitMs, this.cooldown.get(job.provider) ?? 0)
+          this.cooldown.set(job.provider, until)
+          this.persistCooldowns(now)
         }
         throw err
       })
     }
     // Each actual HTTP attempt consumes one slot, including chunk and marker retries.
     for (let attempt = 0; ; attempt++) {
+      if (signal.aborted) throw new Error('cancelled')
+      if (this.cooldowns) await this.syncCooldowns()
       checkReady()
       try {
         return await (gate

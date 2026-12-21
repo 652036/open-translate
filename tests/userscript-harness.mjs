@@ -97,6 +97,7 @@ function installManager({ values, translations, simulateTabs }) {
             : [[[answer, text]]]
       options.onload({
         responseText: m.response ?? JSON.stringify(body),
+        responseHeaders: m.responseHeaders,
         status,
         finalUrl: m.redirect ?? url.href,
       })
