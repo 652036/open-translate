@@ -8166,10 +8166,10 @@
         let id = base.toLowerCase(), role = /^agents?\b/i.test(suffix);
         if (role && (ordinaryAgent.test(base + " ") || nonProduct.test(neighborhood(text, offset, offset + whole.length))))
           return whole;
-        let titled = /^[A-Z]/.test(base), identifier2 = /[a-z][A-Z]|[a-zA-Z]\d/.test(base), known = products.has(id) || candidates(base)?.some((entry) => entry.id === id && !entry.fragment), shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base), strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix), repeated = titled && strongTail && !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
+        let titled = /^[A-Z]/.test(base), identifier2 = /[a-z][A-Z]|[a-zA-Z]\d/.test(base), entries = candidates(base), distinctive = aiProviders.test(id) || familiarCompany.test(id) || !!entries?.some((entry) => entry.id === id && !entry.ambiguous && !entry.fragment), ambiguous = !distinctive && (products.has(id) || !!entries?.some((entry) => entry.id === id && !entry.fragment)), shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base), strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix), strongSuffix = strongTail || /^developer (?:tools|API|SDK|CLI)\b/i.test(suffix), repeated = !ambiguous && titled && strongTail && !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
           base
         ) && (text.lastIndexOf(base) !== offset || text.indexOf(base) !== offset);
-        return identifier2 || known && (titled || aiProviders.test(id)) || shorthand && (role || strongTail || /^(?:mode|skills|toolkit)$/i.test(suffix)) || repeated ? ((known || repeated) && !shorthand && names.add(id), gap.includes("⟦") ? token(base) + gap + token(suffix) : token(whole)) : whole;
+        return identifier2 || distinctive && (titled || aiProviders.test(id)) || ambiguous && titled && strongSuffix || shorthand && (role || strongTail || /^(?:mode|skills|toolkit)$/i.test(suffix)) || repeated ? ((distinctive || repeated) && !shorthand && names.add(id), gap.includes("⟦") ? token(base) + gap + token(suffix) : token(whole)) : whole;
       }
     ), technicalTopic = priorAI || names.size > 0;
     return technicalText.replace(/(?<![\w@#])[a-z]\w{1,56}\b/gi, (word2, offset) => {

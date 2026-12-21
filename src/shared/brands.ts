@@ -95,11 +95,19 @@ export function protectTechnical(text: string, token: Tokenizer, priorAI = false
         return whole
       const titled = /^[A-Z]/.test(base)
       const identifier = /[a-z][A-Z]|[a-zA-Z]\d/.test(base)
-      const known =
-        products.has(id) || candidates(base)?.some((entry) => entry.id === id && !entry.fragment)
+      const entries = candidates(base)
+      const distinctive =
+        aiProviders.test(id) ||
+        familiarCompany.test(id) ||
+        Boolean(entries?.some((entry) => entry.id === id && !entry.ambiguous && !entry.fragment))
+      const ambiguous =
+        !distinctive &&
+        (products.has(id) || Boolean(entries?.some((entry) => entry.id === id && !entry.fragment)))
       const shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base)
       const strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix)
+      const strongSuffix = strongTail || /^developer (?:tools|API|SDK|CLI)\b/i.test(suffix)
       const repeated =
+        !ambiguous &&
         titled &&
         strongTail &&
         !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
@@ -108,12 +116,13 @@ export function protectTechnical(text: string, token: Tokenizer, priorAI = false
         (text.lastIndexOf(base) !== offset || text.indexOf(base) !== offset)
       if (!(
         identifier ||
-        (known && (titled || aiProviders.test(id))) ||
+        (distinctive && (titled || aiProviders.test(id))) ||
+        (ambiguous && titled && strongSuffix) ||
         (shorthand && (role || strongTail || /^(?:mode|skills|toolkit)$/i.test(suffix))) ||
         repeated
       ))
         return whole
-      if ((known || repeated) && !shorthand) names.add(id)
+      if ((distinctive || repeated) && !shorthand) names.add(id)
       if (gap.includes('⟦')) return token(base) + gap + token(suffix)
       return token(whole)
     },

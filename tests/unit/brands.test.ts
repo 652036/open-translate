@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { maskTerms, translateText } from '../../src/shared/text'
-import { protectBrands } from '../../src/shared/brands'
+import { protectBrands, protectTechnical } from '../../src/shared/brands'
 import { normalizeSettings } from '../../src/shared/settings'
 import { TranslatorQueue } from '../../src/background/queue'
 
@@ -227,6 +227,73 @@ test('Ordinary professions, astronomy, adjectives and verbs keep their normal se
   assert.doesNotMatch(name.masked, /agent/)
   const human = maskTerms('A booking agent is ready.', [], 'zh-CN', { ...google, senses: ['ai'] })
   assert.match(human.masked, /booking agent/)
+})
+
+test('Ambiguous catalog words require strong technical suffixes and do not leak across sentences', () => {
+  const technical = (text: string) => {
+    const saved: string[] = []
+    const masked = protectTechnical(text, (value) => {
+      saved.push(value)
+      return `⟦${saved.length - 1}⟧`
+    })
+    return masked.replace(/⟦(\d+)⟧/g, (_, i) => '[' + saved[Number(i)] + ']')
+  }
+  for (const text of [
+    'Automatic mode',
+    'Express mode',
+    'Linear mode',
+    'Sync extension',
+    'Liquid cloud',
+    'Linear workspace',
+    'Express studio',
+    'Automatic plugin',
+    'Linear pro',
+    'Sync enterprise',
+    'Automatic mode is enabled. Automatic updates run daily.',
+    'Automatic mode is enabled. The prompt appeared quickly.',
+  ]) {
+    assert.equal(technical(text), text, text)
+  }
+  for (const text of [
+    'Automatic mode',
+    'Express mode',
+    'Linear mode',
+    'Automatic mode is enabled. Automatic recovery is ready.',
+  ]) {
+    const masked = maskTerms(text, [], 'zh-CN', { source: 'en', webMT: true })
+    assert.equal(masked.masked, text, text)
+  }
+  for (const [text, expected] of [
+    [
+      'Linear API is fast. Linear regression is useful.',
+      '[Linear API] is fast. Linear regression is useful.',
+    ],
+    [
+      'Sync SDK is ready. Sync happens automatically.',
+      '[Sync SDK] is ready. Sync happens automatically.',
+    ],
+    ['Use Linear Developer API for issues.', 'Use [Linear Developer API] for issues.'],
+    [
+      'Gemini Agent just sent a reminder. Gemini is ready.',
+      '[Gemini Agent] just sent a reminder. [Gemini] is ready.',
+    ],
+    ['Try Perplexity Pro.', 'Try [Perplexity Pro].'],
+    ['Agent Mode', '[Agent Mode]'],
+  ]) {
+    assert.equal(technical(text), expected, text)
+  }
+  const linear = maskTerms('Linear API is fast. Linear regression is useful.', [], 'zh-CN', {
+    source: 'en',
+    webMT: true,
+  })
+  assert.equal(linear.masked, '⟦0⟧ is fast. Linear regression is useful.')
+  assert.equal(linear.restore(linear.masked), 'Linear API is fast. Linear regression is useful.')
+  const sync = maskTerms('Sync SDK is ready. Sync happens automatically.', [], 'zh-CN', {
+    source: 'en',
+    webMT: true,
+  })
+  assert.equal(sync.masked, '⟦0⟧ is ready. Sync happens automatically.')
+  assert.equal(sync.restore(sync.masked), 'Sync SDK is ready. Sync happens automatically.')
 })
 
 test('Delivery of information uses topical evidence for both web engines', async () => {
