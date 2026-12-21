@@ -61,28 +61,61 @@ const metadata: Record<string, string> = {
   'news.ycombinator.com': '.sitestr,.yclinks,.comhead,.reply,.hnuser',
   'bsky.app': '[data-testid=profileHeaderDisplayName],[data-testid=profileHeaderHandle]',
 }
-const hostname = typeof location === 'undefined' ? '' : location.hostname
-export const site = hostname ? profileFor(hostname, location.pathname) : undefined
-const omit = Object.hasOwn(metadata, hostname) ? metadata[hostname] : undefined
-export const independentPosts = !!site?.multilingual || !!omit
-export const siteExclusions = [
-  site?.exclude?.join(','),
-  omit,
-  independentPosts && 'time,[role=toolbar],[role=menuitem],[role=button]',
-]
-  .filter(Boolean)
-  .join(',')
-export const knownSite = !!site || Object.hasOwn(current, hostname)
-
-export function siteRegion() {
-  const host = location.hostname
-  const rule = profileFor(host, location.pathname)
-  const selectors = [Object.hasOwn(current, host) ? current[host] : '', ...(rule?.include ?? [])]
-    .filter(Boolean)
+function currentHost() {
+  return typeof location === 'undefined' ? '' : location.hostname
+}
+function currentPath() {
+  return typeof location === 'undefined' ? '' : location.pathname
+}
+function metadataFor(host: string) {
+  return Object.hasOwn(metadata, host) ? metadata[host] : undefined
+}
+export function validSelector(input: string) {
+  try {
+    document.createDocumentFragment().querySelector(input)
+    return true
+  } catch {
+    return false
+  }
+}
+export function site(host = currentHost(), path = currentPath()) {
+  return host ? profileFor(host, path) : undefined
+}
+export function independentPosts(host = currentHost(), path = currentPath()) {
+  return !!site(host, path)?.multilingual || !!metadataFor(host)
+}
+export function siteExclusions(host = currentHost(), path = currentPath()) {
+  const profile = site(host, path)
+  const omit = metadataFor(host)
+  const independent = !!profile?.multilingual || !!omit
+  return [
+    ...(profile?.exclude ?? []),
+    omit,
+    independent && 'time,[role=toolbar],[role=menuitem],[role=button]',
+  ]
+    .filter(
+      (selector): selector is string =>
+        !!selector && (typeof document === 'undefined' || validSelector(selector)),
+    )
     .join(',')
+}
+export function knownSite(host = currentHost(), path = currentPath()) {
+  return !!site(host, path) || Object.hasOwn(current, host)
+}
+
+export function siteRegion(
+  host = currentHost(),
+  path = currentPath(),
+  rule = host ? profileFor(host, path) : undefined,
+) {
+  const selectors = [Object.hasOwn(current, host) ? current[host] : '', ...(rule?.include ?? [])]
+    .filter((selector): selector is string => !!selector && validSelector(selector))
+    .join(',')
+  const independent = !!rule?.multilingual || !!metadataFor(host)
   // A missing feed is normal while the app hydrates. Do not translate the
   // sidebar or the account menu during that interval.
-  if (selectors && (independentPosts || document.querySelector(selectors))) return selectors
+  if (selectors && validSelector(selectors) && (independent || document.querySelector(selectors)))
+    return selectors
   if (document.querySelector('#mastodon')) return '.status__content__text,.status__content--text'
   if (document.querySelector('meta[property="og:site_name"][content="Nitter"]'))
     return '.tweet-content,.quote-text'

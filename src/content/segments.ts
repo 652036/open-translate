@@ -1,5 +1,5 @@
 import type { Rule, Settings } from '../shared/settings'
-import { articleRegion, siteRegion, siteExclusions, site } from './sites'
+import { articleRegion, siteRegion, siteExclusions, site, validSelector } from './sites'
 import { compact, hasWords, marker, maskTerms, stripMarkers } from '../shared/text'
 import { isIdentity, protectIdentities } from '../shared/quality'
 import { isTargetText } from '../shared/languages'
@@ -15,7 +15,7 @@ import { profileBio } from './twitter-profile'
 import { players, meetings, xCaptions } from './caption-selectors'
 
 export const own = '[data-open-translate]'
-const forbidden = [
+const forbiddenItems = [
   own,
   'head',
   'script',
@@ -58,10 +58,9 @@ const forbidden = [
   '.vjs-text-track-display',
   '[data-ot-captions]',
   ...players,
-  twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname],
 ]
-  .filter(Boolean)
-  .join(',')
+const forbidden = forbiddenItems.join(',')
+const forbiddenWithoutPre = forbiddenItems.filter((item) => item !== 'pre').join(',')
 const postText = '[data-testid=tweetText],[data-testid=UserDescription]'
 const blocksInsidePost =
   'p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article],' +
@@ -69,14 +68,7 @@ const blocksInsidePost =
 const structural = 'div,' + blocksInsidePost
 const chromeParts =
   'nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label'
-export function validSelector(input: string) {
-  try {
-    document.createDocumentFragment().querySelector(input)
-    return true
-  } catch {
-    return false
-  }
-}
+export { validSelector }
 export function region(settings: Settings, rule?: Rule): string {
   if (rule?.include) return rule.include
   if (twitter) return tweetBodies
@@ -100,15 +92,21 @@ export function composedClosest(start: Element, selector: string): Element | nul
   return null
 }
 
-function excluded(rule?: Rule, keepLinks = false, bio = false) {
+export function excluded(rule?: Rule, keepLinks = false, bio = false) {
   // X often marks an individual link as non-translatable. Keep its label
   // locally in the translation, while still respecting all other exclusions.
   const literal = keepLinks ? ':is([translate=no],.notranslate):not(a)' : '[translate=no],.notranslate'
   const captions = rule?.captionSelector
+  const allowPre = !!site()?.include.includes('pre')
+  const meeting =
+    typeof location !== 'undefined' && Object.hasOwn(meetings, location.hostname)
+      ? meetings[location.hostname]
+      : ''
   return [
-    forbidden,
+    allowPre ? forbiddenWithoutPre : forbidden,
+    twitter ? xCaptions : meeting,
     literal,
-    twitter ? (bio ? profileExcluded : tweetExcluded) : siteExclusions,
+    twitter ? (bio ? profileExcluded : tweetExcluded) : siteExclusions(),
     rule?.exclude,
     captions && validSelector(captions) && captions,
   ]
@@ -361,7 +359,7 @@ export function segments(
   for (const child of parent.childNodes) {
     if (child instanceof Element) {
       if (child.matches(own)) continue
-      if (site?.splitBreaks && child instanceof HTMLBRElement && pairedBreak(child)) {
+      if (site()?.splitBreaks && child instanceof HTMLBRElement && pairedBreak(child)) {
         flush()
         continue
       }

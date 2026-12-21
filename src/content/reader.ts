@@ -87,7 +87,7 @@ export class Reader {
     this.stop()
     this.s = { ...this.s, scope }
     this.include = region(this.s, this.rule)
-    this.path = location.pathname
+    this.path = location.pathname + location.search
     if (
       (this.include && !validSelector(this.include)) ||
       (this.rule?.exclude && !validSelector(this.rule.exclude))
@@ -100,7 +100,7 @@ export class Reader {
     this.syncProfile()
     this.observe()
     this.collect(document.body)
-    if (!this.tasks.size && !twitter && !independentPosts) this.feedback('noText')
+    if (!this.tasks.size && !twitter && !independentPosts()) this.feedback('noText')
   }
   private syncProfile() {
     if (!this.profile) return
@@ -214,7 +214,7 @@ export class Reader {
         return { senses: ['ai'] }
       return
     }
-    if (independentPosts || (!local && !this.s.profiles[this.s.provider]?.pageContext)) return
+    if (independentPosts() || (!local && !this.s.profiles[this.s.provider]?.pageContext)) return
     const { parent } = item
     if (
       !parent.matches('p') ||
@@ -272,7 +272,7 @@ export class Reader {
     task.item = item
     task.state = 'working'
     try {
-      if (twitter || independentPosts) task.group = newGroup()
+      if (twitter || independentPosts()) task.group = newGroup()
       const translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
         hint: item.hint,
         ...this.paragraphContext(item),
@@ -399,8 +399,9 @@ export class Reader {
   }
   private onMutation(records: MutationRecord[]) {
     if (!records.length) return
-    if (this.running && this.path !== location.pathname && document.body) {
-      this.path = location.pathname
+    const route = location.pathname + location.search
+    if (this.running && this.path !== route && document.body) {
+      this.path = route
       const include = twitter ? this.include : region(this.s, this.rule)
       if (twitter) {
         for (const parent of this.tasks.keys()) this.changes.add(parent)
@@ -511,7 +512,7 @@ export class Reader {
     this.added.clear()
     this.pending = []
     this.include = ''
-    if (this.tasks.size && !twitter && !independentPosts) cancel(this.group)
+    if (this.tasks.size && !twitter && !independentPosts()) cancel(this.group)
     this.group = newGroup()
     for (const parent of this.tasks.keys()) this.untrack(parent)
     this.lastError = undefined

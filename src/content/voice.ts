@@ -44,7 +44,7 @@ export class Voice {
   private ctrl = new AbortController()
   private player: Player
   private src: string
-  private path = location.pathname
+  private path = location.pathname + location.search
   private stream?: MediaStream
   private processor?: ScriptProcessorNode
   private buffered = false
@@ -131,7 +131,7 @@ export class Voice {
       !media.srcObject &&
       !media.mediaKeys &&
       media.currentSrc === this.src &&
-      this.path === location.pathname &&
+      this.path === location.pathname + location.search &&
       (!this.rule?.exclude || !media.closest(this.rule.exclude)) &&
       !!visibleRect(media)
     )

@@ -73,7 +73,7 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
   if (item.bio) result = alignBioBreaks(item, result)
   const parent = item.parent
   const only = s.mode === 'only'
-  if (!twitter && knownSite && only && s.scale === 100) {
+  if (!twitter && knownSite() && only && s.scale === 100) {
     const rendered = replaceSimpleText(item, result)
     if (rendered) return rendered
   }

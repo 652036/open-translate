@@ -1646,8 +1646,8 @@
     }
   }
   function originPattern(url) {
-    let { protocol, hostname: hostname2 } = new URL(url);
-    return `${protocol}//${hostname2}/*`;
+    let { protocol, hostname } = new URL(url);
+    return `${protocol}//${hostname}/*`;
   }
 
   // src/shared/languages.ts
@@ -11870,14 +11870,45 @@
     "www.youtube.com": "#author-text,#published-time-text",
     "news.ycombinator.com": ".sitestr,.yclinks,.comhead,.reply,.hnuser",
     "bsky.app": "[data-testid=profileHeaderDisplayName],[data-testid=profileHeaderHandle]"
-  }, hostname = typeof location > "u" ? "" : location.hostname, site = hostname ? profileFor(hostname, location.pathname) : void 0, omit = Object.hasOwn(metadata, hostname) ? metadata[hostname] : void 0, independentPosts = !!site?.multilingual || !!omit, siteExclusions = [
-    site?.exclude?.join(","),
-    omit,
-    independentPosts && "time,[role=toolbar],[role=menuitem],[role=button]"
-  ].filter(Boolean).join(","), knownSite = !!site || Object.hasOwn(current2, hostname);
-  function siteRegion() {
-    let host = location.hostname, rule = profileFor(host, location.pathname), selectors = [Object.hasOwn(current2, host) ? current2[host] : "", ...rule?.include ?? []].filter(Boolean).join(",");
-    return selectors && (independentPosts || document.querySelector(selectors)) ? selectors : document.querySelector("#mastodon") ? ".status__content__text,.status__content--text" : document.querySelector('meta[property="og:site_name"][content="Nitter"]') ? ".tweet-content,.quote-text" : "";
+  };
+  function currentHost() {
+    return typeof location > "u" ? "" : location.hostname;
+  }
+  function currentPath() {
+    return typeof location > "u" ? "" : location.pathname;
+  }
+  function metadataFor(host) {
+    return Object.hasOwn(metadata, host) ? metadata[host] : void 0;
+  }
+  function validSelector(input) {
+    try {
+      return document.createDocumentFragment().querySelector(input), !0;
+    } catch {
+      return !1;
+    }
+  }
+  function site(host = currentHost(), path = currentPath()) {
+    return host ? profileFor(host, path) : void 0;
+  }
+  function independentPosts(host = currentHost(), path = currentPath()) {
+    return !!site(host, path)?.multilingual || !!metadataFor(host);
+  }
+  function siteExclusions(host = currentHost(), path = currentPath()) {
+    let profile = site(host, path), omit = metadataFor(host), independent = !!profile?.multilingual || !!omit;
+    return [
+      ...profile?.exclude ?? [],
+      omit,
+      independent && "time,[role=toolbar],[role=menuitem],[role=button]"
+    ].filter(
+      (selector) => !!selector && (typeof document > "u" || validSelector(selector))
+    ).join(",");
+  }
+  function knownSite(host = currentHost(), path = currentPath()) {
+    return !!site(host, path) || Object.hasOwn(current2, host);
+  }
+  function siteRegion(host = currentHost(), path = currentPath(), rule = host ? profileFor(host, path) : void 0) {
+    let selectors = [Object.hasOwn(current2, host) ? current2[host] : "", ...rule?.include ?? []].filter((selector) => !!selector && validSelector(selector)).join(","), independent = !!rule?.multilingual || !!metadataFor(host);
+    return selectors && validSelector(selectors) && (independent || document.querySelector(selectors)) ? selectors : document.querySelector("#mastodon") ? ".status__content__text,.status__content--text" : document.querySelector('meta[property="og:site_name"][content="Nitter"]') ? ".tweet-content,.quote-text" : "";
   }
   function articleRegion() {
     let paragraphs2 = document.querySelectorAll("p");
@@ -11923,7 +11954,7 @@
   }, xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
 
   // src/content/segments.ts
-  var own = "[data-open-translate]", forbidden = [
+  var own = "[data-open-translate]", forbiddenItems = [
     own,
     "head",
     "script",
@@ -11965,16 +11996,8 @@
     ".player-timedtext",
     ".vjs-text-track-display",
     "[data-ot-captions]",
-    ...players,
-    twitter ? xCaptions : Object.hasOwn(meetings, location.hostname) && meetings[location.hostname]
-  ].filter(Boolean).join(","), postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
-  function validSelector(input) {
-    try {
-      return document.createDocumentFragment().querySelector(input), !0;
-    } catch {
-      return !1;
-    }
-  }
+    ...players
+  ], forbidden = forbiddenItems.join(","), forbiddenWithoutPre = forbiddenItems.filter((item) => item !== "pre").join(","), postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
   function region(settings, rule) {
     if (rule?.include) return rule.include;
     if (twitter) return tweetBodies;
@@ -11996,11 +12019,12 @@
     return null;
   }
   function excluded(rule, keepLinks = !1, bio = !1) {
-    let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector;
+    let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector, allowPre = !!site()?.include.includes("pre"), meeting = typeof location < "u" && Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : "";
     return [
-      forbidden,
+      allowPre ? forbiddenWithoutPre : forbidden,
+      twitter ? xCaptions : meeting,
       literal,
-      twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions,
+      twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions(),
       rule?.exclude,
       captions && validSelector(captions) && captions
     ].filter(Boolean).join(",");
@@ -12139,7 +12163,7 @@
     for (let child of parent.childNodes) {
       if (child instanceof Element) {
         if (child.matches(own)) continue;
-        if (site?.splitBreaks && child instanceof HTMLBRElement && pairedBreak(child)) {
+        if (site()?.splitBreaks && child instanceof HTMLBRElement && pairedBreak(child)) {
           flush();
           continue;
         }
@@ -12251,7 +12275,7 @@
     let result = translation.text, label = sourceLabel(item, translation, s3);
     item.bio && (result = alignBioBreaks(item, result));
     let parent = item.parent, only = s3.mode === "only";
-    if (!twitter && knownSite && only && s3.scale === 100) {
+    if (!twitter && knownSite() && only && s3.scale === 100) {
       let rendered = replaceSimpleText(item, result);
       if (rendered) return rendered;
     }
@@ -12388,11 +12412,11 @@
       };
     }
     start(scope = this.s.scope) {
-      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
+      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname + location.search, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts && this.feedback("noText");
+      this.running = !0, this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
     }
     syncProfile() {
       if (!this.profile) return;
@@ -12472,7 +12496,7 @@
           (name) => /^(Helium|Neon)$/.test(name) && new RegExp("\\b" + name + "\\b", "i").test(item.text)
         ) ? { senses: ["ai"] } : void 0;
       }
-      if (independentPosts || !local && !this.s.profiles[this.s.provider]?.pageContext) return;
+      if (independentPosts() || !local && !this.s.profiles[this.s.provider]?.pageContext) return;
       let { parent } = item;
       if (!parent.matches("p") || !parent.closest("article,main,section,[role=article]") || parent.closest(
         "form,nav,aside,[role=feed],[data-testid=tweetText],.comment,.comments,.reply,.status__content__text,.tweet-content,.quote-text"
@@ -12503,7 +12527,7 @@
       }
       task.item = item, task.state = "working";
       try {
-        (twitter || independentPosts) && (task.group = newGroup());
+        (twitter || independentPosts()) && (task.group = newGroup());
         let translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
           hint: item.hint,
           ...this.paragraphContext(item),
@@ -12588,8 +12612,9 @@
     }
     onMutation(records) {
       if (!records.length) return;
-      if (this.running && this.path !== location.pathname && document.body) {
-        this.path = location.pathname;
+      let route = location.pathname + location.search;
+      if (this.running && this.path !== route && document.body) {
+        this.path = route;
         let include = twitter ? this.include : region(this.s, this.rule);
         if (twitter)
           for (let parent of this.tasks.keys()) this.changes.add(parent);
@@ -12640,7 +12665,7 @@
       });
     }
     stop() {
-      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts && cancel(this.group), this.group = newGroup();
+      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -13080,13 +13105,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       if (p3 === scope) return null;
     }
   }
+  var captionSubtrees = ".ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]";
+  function currentRoute() {
+    return location.pathname + location.search;
+  }
   function currentCue(rule, linked = !1) {
     let skip2 = rule?.exclude, include = linked && rule?.include;
     if (include && !validSelector(include)) return;
     let selectorOverride = rule?.captionSelector;
     if (skip2 && !validSelector(skip2) || selectorOverride && !validSelector(selectorOverride)) return;
-    let videos = Array.from(document.querySelectorAll("video")).filter(
-      (video2) => (!linked || !video2.srcObject) && (!include || video2.closest(include)) && visibleRect(video2) && (!skip2 || !video2.closest(skip2))
+    let rawVideos = Array.from(document.querySelectorAll("video"));
+    if (linked && !rawVideos.length) return;
+    let videos = rawVideos.filter(
+      (video2) => (!linked || !video2.srcObject) && (!include || video2.closest(include)) && (!skip2 || !video2.closest(skip2)) && visibleRect(video2)
     ), playing = videos.filter((v3) => !v3.paused && !v3.ended), audible = playing.filter((v3) => !v3.muted && v3.volume > 0), selected = (audible.length ? audible : playing.length ? playing : videos).filter(
       (v3) => !v3.seeking
     );
@@ -13122,15 +13153,17 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     }
     if (gap) return gap;
     let video = selected[0];
-    if (video)
+    if (video) {
+      let player = video.closest(
+        "[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr"
+      );
       return {
         text: "",
         video,
         rect: video.getBoundingClientRect(),
-        container: video.closest(
-          "[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr"
-        ) ?? void 0
+        container: player?.querySelector(captionSubtrees) ?? void 0
       };
+    }
   }
   var Captions2 = class {
     constructor(settings, error, control, missing) {
@@ -13146,7 +13179,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     missing;
     mode = "off";
     timer = 0;
-    observer = new MutationObserver(() => this.schedule(0));
+    timerDue = 0;
+    observer = new MutationObserver(() => this.scheduleCoalesced(60));
     observed;
     boundTrack;
     trackList;
@@ -13162,7 +13196,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     hinted = !1;
     focus;
     wake = (event) => {
-      this.enabled && ((document.hidden || event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type)) && this.reset(), this.schedule(0));
+      if (this.enabled) {
+        if (document.hidden) {
+          this.cancelTimer(), this.reset();
+          return;
+        }
+        event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type) && this.reset(), this.schedule(0);
+      }
     };
     events = [
       "seeking",
@@ -13185,16 +13225,30 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     setMode(mode, restart = !1) {
       if (mode === this.mode && !restart) return;
       let before = this.enabled;
-      if (this.mode = mode, this.reset(), clearTimeout(this.timer), before !== this.enabled) {
+      if (this.mode = mode, this.reset(), this.cancelTimer(), before !== this.enabled) {
         this.enabled ? window.addEventListener("resize", this.wake) : window.removeEventListener("resize", this.wake);
         for (let event of this.events)
           this.enabled ? document.addEventListener(event, this.wake, !0) : document.removeEventListener(event, this.wake, !0);
         this.hinted = !1;
       }
-      this.enabled && this.update();
+      this.enabled && !document.hidden && this.update();
+    }
+    cancelTimer() {
+      clearTimeout(this.timer), this.timer = 0, this.timerDue = 0;
     }
     schedule(delay2) {
-      this.enabled && (clearTimeout(this.timer), this.timer = window.setTimeout(() => this.update(), delay2));
+      if (!this.enabled || document.hidden) {
+        this.cancelTimer();
+        return;
+      }
+      this.cancelTimer(), this.timerDue = performance.now() + delay2, this.timer = window.setTimeout(() => {
+        this.timer = 0, this.timerDue = 0, this.update();
+      }, delay2);
+    }
+    scheduleCoalesced(delay2) {
+      if (!this.enabled || document.hidden) return;
+      let now = performance.now();
+      this.timer && this.timerDue <= now + delay2 || this.schedule(delay2);
     }
     watch(cue) {
       let tracks = cue?.video?.textTracks;
@@ -13226,14 +13280,18 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     }
     update() {
       if (!this.enabled) return;
-      this.schedule(document.hidden || this.linked && !document.querySelector("video") ? 900 : 180);
-      let cue = this.current(), video = cue?.video, now = performance.now(), focus = this.focus;
-      if (focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== location.pathname || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue), this.source !== (cue?.text ?? "") && (this.clear(), this.source = cue?.text ?? ""), !cue) return;
+      if (document.hidden) {
+        this.cancelTimer(), this.reset();
+        return;
+      }
+      this.schedule(this.linked && !document.querySelector("video") ? 900 : 180);
+      let cue = this.current(), video = cue?.video, now = performance.now(), route = currentRoute(), focus = this.focus;
+      if (focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== route || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue), this.source !== (cue?.text ?? "") && (this.clear(), this.source = cue?.text ?? ""), !cue) return;
       video && (this.focus ??= {
         video,
         track: cue.track,
         src: video.currentSrc,
-        page: location.pathname,
+        page: route,
         time: video.currentTime,
         last: now,
         text: ""
@@ -13258,7 +13316,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         let result = await response;
         if (rev2 !== this.revision || !this.enabled) return;
         let live = this.current();
-        if (!live || live.video !== cue.video || live.track !== cue.track || live.text !== cue.text || live.video && (this.focus?.src !== live.video.currentSrc || this.focus.page !== location.pathname))
+        if (!live || live.video !== cue.video || live.track !== cue.track || live.text !== cue.text || live.video && (this.focus?.src !== live.video.currentSrc || this.focus.page !== currentRoute()))
           return;
         this.line.textContent = result, this.line.lang = this.settings.target, this.position(live), (document.fullscreenElement ?? document.documentElement).append(this.host);
       } catch (err2) {
@@ -13420,7 +13478,7 @@ registerProcessor(
     ctrl = new AbortController();
     player;
     src;
-    path = location.pathname;
+    path = location.pathname + location.search;
     stream;
     processor;
     buffered = !1;
@@ -13463,7 +13521,7 @@ registerProcessor(
     }
     valid() {
       let media2 = this.player;
-      return !this.stopped && !document.hidden && media2.isConnected && !media2.srcObject && !media2.mediaKeys && media2.currentSrc === this.src && this.path === location.pathname && (!this.rule?.exclude || !media2.closest(this.rule.exclude)) && !!visibleRect(media2);
+      return !this.stopped && !document.hidden && media2.isConnected && !media2.srcObject && !media2.mediaKeys && media2.currentSrc === this.src && this.path === location.pathname + location.search && (!this.rule?.exclude || !media2.closest(this.rule.exclude)) && !!visibleRect(media2);
     }
     position() {
       if (!this.valid()) return this.close();

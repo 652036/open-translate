@@ -68,18 +68,27 @@ function ownerOf(el: Element) {
     if (p === scope) return null
   }
 }
+const captionSubtrees =
+  '.ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]'
+
+function currentRoute() {
+  return location.pathname + location.search
+}
+
 function currentCue(rule?: Rule, linked = false): Cue | undefined {
   const skip = rule?.exclude
   const include = linked && rule?.include
   if (include && !validSelector(include)) return
   const selectorOverride = rule?.captionSelector
   if ((skip && !validSelector(skip)) || (selectorOverride && !validSelector(selectorOverride))) return
-  const videos = Array.from(document.querySelectorAll('video')).filter(
+  const rawVideos = Array.from(document.querySelectorAll('video'))
+  if (linked && !rawVideos.length) return
+  const videos = rawVideos.filter(
     (video) =>
       (!linked || !video.srcObject) &&
       (!include || video.closest(include)) &&
-      visibleRect(video) &&
-      (!skip || !video.closest(skip)),
+      (!skip || !video.closest(skip)) &&
+      visibleRect(video),
   )
   const playing = videos.filter((v) => !v.paused && !v.ended)
   const audible = playing.filter((v) => !v.muted && v.volume > 0)
@@ -142,16 +151,17 @@ function currentCue(rule?: Rule, linked = false): Cue | undefined {
   }
   if (gap) return gap
   const video = selected[0]
-  if (video)
+  if (video) {
+    const player = video.closest(
+      '[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr',
+    )
     return {
       text: '',
       video,
       rect: video.getBoundingClientRect(),
-      container:
-        video.closest(
-          '[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr',
-        ) ?? undefined,
+      container: player?.querySelector(captionSubtrees) ?? undefined,
     }
+  }
 }
 
 export type CaptionMode = 'off' | 'page' | 'manual' | 'auto'
@@ -159,7 +169,8 @@ export type CaptionMode = 'off' | 'page' | 'manual' | 'auto'
 export class Captions {
   private mode: CaptionMode = 'off'
   private timer = 0
-  private observer = new MutationObserver(() => this.schedule(0))
+  private timerDue = 0
+  private observer = new MutationObserver(() => this.scheduleCoalesced(60))
   private observed?: Element
   private boundTrack?: TextTrack
   private trackList?: TextTrackList
@@ -184,10 +195,12 @@ export class Captions {
   }
   private wake = (event: Event) => {
     if (!this.enabled) return
-    if (
-      document.hidden ||
-      (event.target === this.focus?.video && ['seeking', 'emptied', 'loadstart'].includes(event.type))
-    )
+    if (document.hidden) {
+      this.cancelTimer()
+      this.reset()
+      return
+    }
+    if (event.target === this.focus?.video && ['seeking', 'emptied', 'loadstart'].includes(event.type))
       this.reset()
     this.schedule(0)
   }
@@ -230,7 +243,7 @@ export class Captions {
     const before = this.enabled
     this.mode = mode
     this.reset()
-    clearTimeout(this.timer)
+    this.cancelTimer()
     if (before !== this.enabled) {
       if (this.enabled) window.addEventListener('resize', this.wake)
       else window.removeEventListener('resize', this.wake)
@@ -240,12 +253,31 @@ export class Captions {
       }
       this.hinted = false
     }
-    if (this.enabled) this.update()
+    if (this.enabled && !document.hidden) this.update()
+  }
+  private cancelTimer() {
+    clearTimeout(this.timer)
+    this.timer = 0
+    this.timerDue = 0
   }
   private schedule(delay: number) {
-    if (!this.enabled) return
-    clearTimeout(this.timer)
-    this.timer = window.setTimeout(() => this.update(), delay)
+    if (!this.enabled || document.hidden) {
+      this.cancelTimer()
+      return
+    }
+    this.cancelTimer()
+    this.timerDue = performance.now() + delay
+    this.timer = window.setTimeout(() => {
+      this.timer = 0
+      this.timerDue = 0
+      this.update()
+    }, delay)
+  }
+  private scheduleCoalesced(delay: number) {
+    if (!this.enabled || document.hidden) return
+    const now = performance.now()
+    if (this.timer && this.timerDue <= now + delay) return
+    this.schedule(delay)
   }
   private watch(cue?: Cue) {
     const tracks = cue?.video?.textTracks
@@ -302,19 +334,25 @@ export class Captions {
   }
   private update() {
     if (!this.enabled) return
+    if (document.hidden) {
+      this.cancelTimer()
+      this.reset()
+      return
+    }
     // Events handle timed cues and DOM edits. The timer is a fallback for
     // newly mounted players, scroll, layout and sites replacing their controls.
-    this.schedule(document.hidden || (this.linked && !document.querySelector('video')) ? 900 : 180)
+    this.schedule(this.linked && !document.querySelector('video') ? 900 : 180)
     const cue = this.current()
     const video = cue?.video
     const now = performance.now()
+    const route = currentRoute()
     const focus = this.focus
     if (
       focus &&
       (!video ||
         focus.video !== video ||
         focus.track !== cue?.track ||
-        focus.page !== location.pathname ||
+        focus.page !== route ||
         focus.src !== video.currentSrc ||
         Math.abs(focus.time - video.currentTime) >= 8)
     )
@@ -330,7 +368,7 @@ export class Captions {
         video,
         track: cue.track,
         src: video.currentSrc,
-        page: location.pathname,
+        page: route,
         time: video.currentTime,
         last: now,
         text: '',
@@ -386,7 +424,7 @@ export class Captions {
       if (!live || live.video !== cue.video || live.track !== cue.track || live.text !== cue.text) return
       if (
         live.video &&
-        (this.focus?.src !== live.video.currentSrc || this.focus.page !== location.pathname)
+        (this.focus?.src !== live.video.currentSrc || this.focus.page !== currentRoute())
       )
         return
       this.line.textContent = result
