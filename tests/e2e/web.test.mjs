@@ -217,8 +217,9 @@ test('a failed request preserves the original and retry recovers without duplica
   assert.equal(await page.locator('p').innerText(), 'Original sentence')
   fail = false
   await command('retry')
-  await page.locator(tr + ' .text').waitFor()
-  assert.equal(await page.locator(tr).count(), 1)
+  await eventually(async () => (await page.locator('p').innerText()) === '成功')
+  assert.equal(await page.locator(tr).count(), 0)
+  assert.equal(await page.locator('p').evaluate((el) => el.childNodes.length), 1)
   assert.equal(calls.length, 2)
   assert.equal((await command('status')).failed, 0)
 })
@@ -686,4 +687,216 @@ test('Microsoft web translation shares its cap between article and video and res
   await overlay.waitFor({ state: 'detached' })
   assert.equal((await command('status')).captions, false)
   assert.deepEqual(calls, [])
+})
+
+test('translation-only mode mutates text in place without reparenting so SPA unmounts and edits survive', async (t) => {
+  const { site, save } = await setup(t)
+  await save({ mode: 'only' })
+  const { page, command } = await site(`<main lang="en">
+    <p id="simple">  Hello dashboard  </p>
+    <p id="edited">Initial status</p>
+    <p id="mixed">Status: <strong id="badge">Active</strong> — click <a href="/details">here</a> to view.</p>
+    <p id="unmount">Remove <em>this</em> text node safely.</p>
+  </main>`)
+  await page.evaluate(() => {
+    window.__refs = {
+      simpleParent: document.querySelector('#simple'),
+      simpleText: document.querySelector('#simple').firstChild,
+      editedParent: document.querySelector('#edited'),
+      editedText: document.querySelector('#edited').firstChild,
+      mixedParent: document.querySelector('#mixed'),
+      mixedLead: document.querySelector('#mixed').firstChild,
+      mixedTail: document.querySelector('#mixed').lastChild,
+      unmountParent: document.querySelector('#unmount'),
+      unmountLead: document.querySelector('#unmount').firstChild,
+      unmountTail: document.querySelector('#unmount').lastChild,
+    }
+  })
+  await command('start')
+  await eventually(async () => (await command('status')).done === 4)
+  const translated = await page.evaluate(() => {
+    const r = window.__refs
+    return {
+      wrappers: document.querySelectorAll('[data-ot-wrapper]').length,
+      simpleHostCount: r.simpleParent.querySelectorAll('[data-open-translate]').length,
+      simpleTextData: r.simpleText.data,
+      simpleSameParent: r.simpleText.parentNode === r.simpleParent,
+      mixedLeadData: r.mixedLead.data,
+      mixedTailData: r.mixedTail.data,
+      mixedLeadSameParent: r.mixedLead.parentNode === r.mixedParent,
+      mixedTailSameParent: r.mixedTail.parentNode === r.mixedParent,
+      badgeConcealed: document.querySelector('#badge').getAttribute('data-ot-concealed'),
+    }
+  })
+  assert.equal(translated.wrappers, 0)
+  assert.equal(translated.simpleHostCount, 0)
+  assert.equal(translated.simpleSameParent, true)
+  assert.equal(translated.simpleTextData, '  译文 Hello dashboard  ')
+  assert.equal(translated.mixedLeadSameParent, true)
+  assert.equal(translated.mixedTailSameParent, true)
+  assert.equal(translated.mixedLeadData, '')
+  assert.equal(translated.mixedTailData, '')
+  assert.equal(translated.badgeConcealed, 'true')
+
+  // Simulate React/Vue unmounting bare text nodes directly from their original parent.
+  const unmountError = await page.evaluate(() => {
+    const r = window.__refs
+    try {
+      r.unmountParent.removeChild(r.unmountLead)
+      r.unmountParent.removeChild(r.unmountTail)
+      return null
+    } catch (err) {
+      return err.name + ': ' + err.message
+    }
+  })
+  assert.equal(unmountError, null)
+
+  // Simulate framework updating a translated text node before restore.
+  await page.evaluate(() => {
+    window.__refs.editedText.data = 'Framework updated'
+  })
+  await command('stop')
+  const restored = await page.evaluate(() => {
+    const r = window.__refs
+    return {
+      simpleTextData: r.simpleText.data,
+      editedTextData: r.editedText.data,
+      mixedLeadData: r.mixedLead.data,
+      mixedTailData: r.mixedTail.data,
+      concealedCount: document.querySelectorAll('[data-ot-concealed]').length,
+    }
+  })
+  assert.equal(restored.simpleTextData, '  Hello dashboard  ')
+  assert.equal(restored.editedTextData, 'Framework updated')
+  assert.equal(restored.mixedLeadData, 'Status: ')
+  assert.equal(restored.mixedTailData, ' to view.')
+  assert.equal(restored.concealedCount, 0)
+
+  // At non-100% scale, bare text nodes must still be cleared in place without wrappers.
+  await save({ mode: 'only', scale: 130 })
+  await command('start')
+  await eventually(async () => (await command('status')).done === 4)
+  const scaled = await page.evaluate(() => {
+    const r = window.__refs
+    return {
+      wrappers: document.querySelectorAll('[data-ot-wrapper]').length,
+      simpleSameParent: r.simpleText.parentNode === r.simpleParent,
+      simpleData: r.simpleText.data,
+    }
+  })
+  assert.equal(scaled.wrappers, 0)
+  assert.equal(scaled.simpleSameParent, true)
+  assert.equal(scaled.simpleData, '')
+  await command('stop')
+  assert.equal(await page.evaluate(() => window.__refs.simpleText.data), '  Hello dashboard  ')
+})
+
+test('dual mode preserves flex nowrap rows and grid tracks without shifting sibling items', async (t) => {
+  const { site, save } = await setup(t)
+  await save({ mode: 'dual' })
+  const { page, command } = await site(`<style>
+    body { margin: 0; font: 16px/1.4 sans-serif; }
+    main { width: 520px; }
+    #flex-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; width: 420px; }
+    #flex-btn { width: 100px; flex: 0 1 100px; }
+    #standalone-grid { display: grid; grid-template-columns: 120px 1fr; gap: 8px; width: 420px; }
+    #card-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; width: 520px; }
+    #nested-grid { display: grid; grid-template-columns: 60px 1fr; gap: 8px; }
+    #nested-flex { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+    #nested-btn { width: 72px; flex: 0 1 72px; }
+  </style>
+  <main lang="en">
+    <div id="flex-row">Toolbar status label<button id="flex-btn">Save</button></div>
+    <div id="standalone-grid"><span>Field</span>Grid row content here</div>
+    <div id="card-grid">
+      <div id="nested-grid"><span>ID</span>Nested grid card text</div>
+      <div id="nested-flex">Nested flex card text<button id="nested-btn">Open</button></div>
+    </div>
+  </main>`)
+  const beforeHtml = await page.locator('main').innerHTML()
+  const before = await page.evaluate(() => {
+    const rect = (sel) => {
+      const r = document.querySelector(sel).getBoundingClientRect()
+      return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width) }
+    }
+    return {
+      flexChildren: document.querySelector('#flex-row').children.length,
+      flexBtn: rect('#flex-btn'),
+      standaloneGridChildren: document.querySelector('#standalone-grid').children.length,
+      cardGridChildren: document.querySelector('#card-grid').children.length,
+      card1: rect('#nested-grid'),
+      card2: rect('#nested-flex'),
+      nestedBtn: rect('#nested-btn'),
+    }
+  })
+
+  await command('start')
+  await eventually(async () => (await page.locator(tr).count()) === 4)
+
+  const after = await page.evaluate(() => {
+    const rect = (sel) => {
+      const r = document.querySelector(sel).getBoundingClientRect()
+      return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width) }
+    }
+    const flexNext = document.querySelector('#flex-row').nextElementSibling
+    const gridNext = document.querySelector('#standalone-grid').nextElementSibling
+    const nestedGridHost = document.querySelector('#nested-grid [data-open-translate=translation]')
+    const nestedFlexHost = document.querySelector('#nested-flex [data-open-translate=translation]')
+    return {
+      flexChildren: document.querySelector('#flex-row').children.length,
+      flexHostAfter: flexNext?.getAttribute('data-open-translate') === 'translation',
+      flexBtn: rect('#flex-btn'),
+      standaloneGridChildren: document.querySelector('#standalone-grid').children.length,
+      standaloneGridHostAfter: gridNext?.getAttribute('data-open-translate') === 'translation',
+      cardGridChildren: document.querySelector('#card-grid').children.length,
+      card1: rect('#nested-grid'),
+      card2: rect('#nested-flex'),
+      nestedGridCol: nestedGridHost ? getComputedStyle(nestedGridHost).gridColumn : null,
+      nestedFlexHostTop: nestedFlexHost ? Math.round(nestedFlexHost.getBoundingClientRect().top) : 0,
+      nestedBtn: rect('#nested-btn'),
+    }
+  })
+
+  assert.equal(after.flexChildren, before.flexChildren)
+  assert.equal(after.flexHostAfter, true)
+  assert.equal(after.flexBtn.width, before.flexBtn.width)
+  assert.equal(after.standaloneGridChildren, before.standaloneGridChildren)
+  assert.equal(after.standaloneGridHostAfter, true)
+  assert.equal(after.cardGridChildren, before.cardGridChildren)
+  assert.equal(after.card1.left, before.card1.left)
+  assert.equal(after.card2.left, before.card2.left)
+  assert.equal(after.card1.width, before.card1.width)
+  assert.equal(after.card2.width, before.card2.width)
+  assert.equal(after.card1.top, after.card2.top)
+  assert.equal(after.nestedGridCol, '1 / -1')
+  assert.equal(after.nestedBtn.width, before.nestedBtn.width)
+  assert.ok(after.nestedFlexHostTop > after.nestedBtn.top)
+
+  await command('stop')
+  assert.equal(await page.locator('main').innerHTML(), beforeHtml)
+})
+
+test('richText prevents nested anchor tags when a provider drops a closing marker', async (t) => {
+  const { site, save, stub } = await setup(t)
+  await save({ mode: 'dual' })
+  stub((text) =>
+    text.includes('⟦0⟧') ? '访问 ⟦0⟧第一指南 和 ⟦2⟧第二指南⟦3⟧ 获取详情。' : '译文 ' + text,
+  )
+  const { page, command } = await site(
+    '<main lang="en"><p id="links">Visit <a href="/first">first guide</a> and <a href="/second">second guide</a> for details.</p></main>',
+  )
+  await command('start')
+  await page.locator('#links ' + tr).waitFor()
+  const result = await page.locator('#links ' + tr).evaluate((host) => {
+    const content = host.shadowRoot.querySelector('.text')
+    const anchors = Array.from(content.querySelectorAll('a'))
+    return {
+      nestedAnchors: content.querySelectorAll('a a').length,
+      hrefs: anchors.map((a) => new URL(a.href).pathname),
+      lastChildIsText: content.lastChild?.nodeType === Node.TEXT_NODE,
+    }
+  })
+  assert.equal(result.nestedAnchors, 0)
+  assert.deepEqual(result.hrefs, ['/first', '/second'])
+  assert.equal(result.lastChildIsText, true)
 })

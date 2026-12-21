@@ -271,31 +271,39 @@ function serialize(nodes: Node[], skip: string, enhance: boolean, post: boolean,
   return { text, marks, textNodes }
 }
 export function richText(host: HTMLElement, translated: string, marks: Mark[]) {
-  let container = host
+  const stack: Array<{ tag: 'a' | 'em' | 'strong'; el: HTMLElement }> = []
+  const current = () => stack.at(-1)?.el ?? host
   let cursor = 0
   for (const match of translated.matchAll(marker)) {
-    container.append(translated.slice(cursor, match.index))
+    if (match.index! > cursor) current().append(translated.slice(cursor, match.index))
     const mark = marks[Number(match[1])]
     if (mark?.type === 'open') {
+      if (mark.tag === 'a') {
+        const openAnchor = stack.findIndex((entry) => entry.tag === 'a')
+        if (openAnchor !== -1) stack.length = openAnchor
+      }
       const tag = document.createElement(mark.tag)
       if (tag instanceof HTMLAnchorElement && mark.href && /^https?:\/\//i.test(mark.href)) {
         tag.href = mark.href
         tag.rel = 'noopener noreferrer'
       }
-      container.append(tag)
-      container = tag
+      current().append(tag)
+      stack.push({ tag: mark.tag, el: tag })
     } else if (mark?.type === 'close') {
-      if (container !== host && container.parentElement) container = container.parentElement
+      if (stack.length) stack.pop()
     } else if (mark?.type === 'code') {
       const code = document.createElement('code')
       code.textContent = mark.value
-      container.append(code)
-    } else if (mark?.type === 'br' || mark?.type === 'newline')
-      container.append(document.createElement('br'))
-    else if (mark?.type === 'text' || mark?.type === 'emoji') container.append(mark.value)
+      current().append(code)
+    } else if (mark?.type === 'br' || mark?.type === 'newline') {
+      current().append(document.createElement('br'))
+    } else if (mark?.type === 'text' || mark?.type === 'emoji') {
+      current().append(mark.value)
+    }
     cursor = match.index! + match[0].length
   }
-  container.append(translated.slice(cursor))
+  if (cursor < translated.length) current().append(translated.slice(cursor))
+  stack.length = 0
 }
 export function blockAt(element: Element | null, include = '', enhance = true): HTMLElement | null {
   if (twitter) return tweetBodyAt(element)

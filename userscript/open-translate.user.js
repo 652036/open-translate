@@ -12086,22 +12086,26 @@
 ` : key), marks, textNodes: textNodes2 } : { text: compact(joined), marks, textNodes: void 0 };
   }
   function richText(host, translated, marks) {
-    let container = host, cursor = 0;
+    let stack = [], current3 = () => stack.at(-1)?.el ?? host, cursor = 0;
     for (let match of translated.matchAll(marker)) {
-      container.append(translated.slice(cursor, match.index));
+      match.index > cursor && current3().append(translated.slice(cursor, match.index));
       let mark = marks[Number(match[1])];
       if (mark?.type === "open") {
+        if (mark.tag === "a") {
+          let openAnchor = stack.findIndex((entry) => entry.tag === "a");
+          openAnchor !== -1 && (stack.length = openAnchor);
+        }
         let tag = document.createElement(mark.tag);
-        tag instanceof HTMLAnchorElement && mark.href && /^https?:\/\//i.test(mark.href) && (tag.href = mark.href, tag.rel = "noopener noreferrer"), container.append(tag), container = tag;
+        tag instanceof HTMLAnchorElement && mark.href && /^https?:\/\//i.test(mark.href) && (tag.href = mark.href, tag.rel = "noopener noreferrer"), current3().append(tag), stack.push({ tag: mark.tag, el: tag });
       } else if (mark?.type === "close")
-        container !== host && container.parentElement && (container = container.parentElement);
+        stack.length && stack.pop();
       else if (mark?.type === "code") {
         let code = document.createElement("code");
-        code.textContent = mark.value, container.append(code);
-      } else mark?.type === "br" || mark?.type === "newline" ? container.append(document.createElement("br")) : (mark?.type === "text" || mark?.type === "emoji") && container.append(mark.value);
+        code.textContent = mark.value, current3().append(code);
+      } else mark?.type === "br" || mark?.type === "newline" ? current3().append(document.createElement("br")) : (mark?.type === "text" || mark?.type === "emoji") && current3().append(mark.value);
       cursor = match.index + match[0].length;
     }
-    container.append(translated.slice(cursor));
+    cursor < translated.length && current3().append(translated.slice(cursor)), stack.length = 0;
   }
   function blockAt(element2, include = "", enhance = !0) {
     if (twitter) return tweetBodyAt(element2);
@@ -12212,16 +12216,44 @@
   }
 
   // src/content/render.ts
+  var originalTexts = /* @__PURE__ */ new WeakMap(), unsafeOuterTags = /* @__PURE__ */ new Set([
+    "HTML",
+    "TABLE",
+    "THEAD",
+    "TBODY",
+    "TFOOT",
+    "TR",
+    "COLGROUP",
+    "UL",
+    "OL",
+    "DL",
+    "SELECT"
+  ]);
+  function canInsertAfter(parent, parentStyle) {
+    let outer = parent.parentElement;
+    if (!outer || parent === document.body || unsafeOuterTags.has(outer.tagName) || parentStyle.position === "absolute" || parentStyle.position === "fixed") return !1;
+    let outerStyle = getComputedStyle(outer), outerDisplay = outerStyle.display;
+    return outerDisplay === "block" || outerDisplay === "flow-root" || outerDisplay === "list-item" || (outerDisplay === "flex" || outerDisplay === "inline-flex") && (outerStyle.flexDirection === "column" || outerStyle.flexDirection === "column-reverse");
+  }
+  function insertAfterParent(parent, host) {
+    let outer = parent.parentElement, after = parent.nextSibling;
+    for (; after instanceof HTMLElement && after.dataset.openTranslate === "translation"; )
+      after = after.nextSibling;
+    outer.insertBefore(host, after);
+  }
   function replaceSimpleText(item, result) {
     if (item.nodes.length !== 1 || item.marks.length || !result.trim()) return;
     let node = item.nodes[0];
     for (; node instanceof HTMLElement && node.childNodes.length === 1; ) node = node.firstChild;
     if (!(node instanceof Text) || compact(node.data) !== item.text || /[\r\n]/.test(node.data.trim()))
       return;
-    let text = node, before = text.data, after = before.slice(0, before.length - before.trimStart().length) + result.trim() + before.slice(before.trimEnd().length);
+    let text = node, before = originalTexts.get(text) ?? text.data;
+    originalTexts.set(text, before);
+    let after = before.slice(0, before.length - before.trimStart().length) + result.trim() + before.slice(before.trimEnd().length);
     return text.data = after, {
       restore() {
-        text.data === after && (text.data = before);
+        let stored = originalTexts.get(text);
+        originalTexts.delete(text), stored !== void 0 && text.data === after && (text.data = stored);
       }
     };
   }
@@ -12251,7 +12283,7 @@
     let result = translation.text, label = sourceLabel(item, translation, s3);
     item.bio && (result = alignBioBreaks(item, result));
     let parent = item.parent, only = s3.mode === "only";
-    if (!twitter && knownSite && only && s3.scale === 100) {
+    if (!twitter && only && s3.scale === 100) {
       let rendered = replaceSimpleText(item, result);
       if (rendered) return rendered;
     }
@@ -12268,8 +12300,19 @@
     }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block";
-    if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;flex-basis:100%;`), twitter) {
+    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], parentDisplay = font.display, isGrid = !twitter && !only && (parentDisplay === "grid" || parentDisplay === "inline-grid"), isFlex = !twitter && !only && (parentDisplay === "flex" || parentDisplay === "inline-flex"), isFlexRow = isFlex && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", isFlexNowrap = isFlexRow && font.flexWrap === "nowrap", placeAfter = (isGrid || isFlexNowrap) && canInsertAfter(parent, font), layoutStyle = "flex-basis:100%;";
+    if (placeAfter || isFlex && !isFlexRow)
+      layoutStyle = "";
+    else if (isGrid)
+      layoutStyle = "grid-column:1 / -1!important;";
+    else if (isFlexNowrap) {
+      layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
+      let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
+      parent.style.setProperty("flex-wrap", "wrap", "important"), undo.push(() => {
+        parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
+      });
+    }
+    if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter) {
       host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.scale !== 100 && host.style.setProperty(
         "line-height",
         String(Number.parseFloat(font.lineHeight) / Number.parseFloat(font.fontSize) || 1.35),
@@ -12299,9 +12342,7 @@
     let content = document.createElement("span");
     twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content);
     let controls = twitter && parent.querySelector(tweetControls);
-    parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
-    let undo = [];
-    if (only) {
+    if (placeAfter ? insertAfterParent(parent, host) : isGrid || isFlexNowrap ? parent.append(host) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling), only) {
       let shadow = parent.getRootNode() instanceof ShadowRoot, conceal = (node) => {
         if (node instanceof HTMLElement) {
           if (controls) {
@@ -12322,9 +12363,10 @@
             previous === null ? delete node.dataset.otConcealed : node.setAttribute("data-ot-concealed", previous);
           });
         } else if (node.nodeType === Node.TEXT_NODE) {
-          let wrapper = document.createElement("span");
-          wrapper.dataset.otConcealed = "true", wrapper.dataset.otWrapper = "true", shadow && wrapper.style.setProperty("display", "none", "important"), node.parentNode.insertBefore(wrapper, node), wrapper.append(node), undo.push(() => {
-            wrapper.parentNode && wrapper.replaceWith(...Array.from(wrapper.childNodes));
+          let text = node, before = originalTexts.get(text) ?? text.data;
+          originalTexts.set(text, before), text.data = "", undo.push(() => {
+            let stored = originalTexts.get(text);
+            originalTexts.delete(text), stored !== void 0 && text.data === "" && (text.data = stored);
           });
         }
       };

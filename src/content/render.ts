@@ -4,12 +4,54 @@ import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import { type Segment, richText } from './segments'
 import { alignBioBreaks, fitTweet, postText, replaceTweetText, tweetControls, twitter } from './twitter'
-import { knownSite } from './sites'
 import { compact } from '../shared/text'
 
 export interface Rendered {
   host?: HTMLElement
   restore: () => void
+}
+
+const originalTexts = new WeakMap<Text, string>()
+
+const unsafeOuterTags = new Set([
+  'HTML',
+  'TABLE',
+  'THEAD',
+  'TBODY',
+  'TFOOT',
+  'TR',
+  'COLGROUP',
+  'UL',
+  'OL',
+  'DL',
+  'SELECT',
+])
+
+function canInsertAfter(parent: HTMLElement, parentStyle: CSSStyleDeclaration) {
+  const outer = parent.parentElement
+  if (!outer || parent === document.body || unsafeOuterTags.has(outer.tagName)) return false
+  if (parentStyle.position === 'absolute' || parentStyle.position === 'fixed') return false
+  const outerStyle = getComputedStyle(outer)
+  const outerDisplay = outerStyle.display
+  if (outerDisplay === 'block' || outerDisplay === 'flow-root' || outerDisplay === 'list-item') {
+    return true
+  }
+  if (
+    (outerDisplay === 'flex' || outerDisplay === 'inline-flex') &&
+    (outerStyle.flexDirection === 'column' || outerStyle.flexDirection === 'column-reverse')
+  ) {
+    return true
+  }
+  return false
+}
+
+function insertAfterParent(parent: HTMLElement, host: HTMLElement) {
+  const outer = parent.parentElement!
+  let after: Node | null = parent.nextSibling
+  while (after instanceof HTMLElement && after.dataset.openTranslate === 'translation') {
+    after = after.nextSibling
+  }
+  outer.insertBefore(host, after)
 }
 
 // A title or comment with one text slot does not need a wrapper. Keep the
@@ -21,7 +63,8 @@ function replaceSimpleText(item: Segment, result: string) {
   if (!(node instanceof Text) || compact(node.data) !== item.text || /[\r\n]/.test(node.data.trim()))
     return
   const text = node
-  const before = text.data
+  const before = originalTexts.get(text) ?? text.data
+  originalTexts.set(text, before)
   const after =
     before.slice(0, before.length - before.trimStart().length) +
     result.trim() +
@@ -29,7 +72,9 @@ function replaceSimpleText(item: Segment, result: string) {
   text.data = after
   return {
     restore() {
-      if (text.data === after) text.data = before
+      const stored = originalTexts.get(text)
+      originalTexts.delete(text)
+      if (stored !== undefined && text.data === after) text.data = stored
     },
   }
 }
@@ -73,7 +118,7 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
   if (item.bio) result = alignBioBreaks(item, result)
   const parent = item.parent
   const only = s.mode === 'only'
-  if (!twitter && knownSite && only && s.scale === 100) {
+  if (!twitter && only && s.scale === 100) {
     const rendered = replaceSimpleText(item, result)
     if (rendered) return rendered
   }
@@ -99,8 +144,34 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
   const font = getComputedStyle(parent)
   const size = ((Number.parseFloat(font.fontSize) || 16) * s.scale) / 100
   const display = only ? 'inline' : 'block'
+  const undo: Array<() => void> = []
+  const parentDisplay = font.display
+  const isGrid = !twitter && !only && (parentDisplay === 'grid' || parentDisplay === 'inline-grid')
+  const isFlex = !twitter && !only && (parentDisplay === 'flex' || parentDisplay === 'inline-flex')
+  const isFlexRow = isFlex && font.flexDirection !== 'column' && font.flexDirection !== 'column-reverse'
+  const isFlexNowrap = isFlexRow && font.flexWrap === 'nowrap'
+  const placeAfter = (isGrid || isFlexNowrap) && canInsertAfter(parent, font)
+  let layoutStyle = 'flex-basis:100%;'
+  if (placeAfter || (isFlex && !isFlexRow)) {
+    layoutStyle = ''
+  } else if (isGrid) {
+    layoutStyle = 'grid-column:1 / -1!important;'
+  } else if (isFlexNowrap) {
+    layoutStyle = 'flex-basis:100%!important;flex-shrink:0!important;'
+    const hadStyle = parent.hasAttribute('style')
+    const prevWrap = parent.style.getPropertyValue('flex-wrap')
+    const prevPriority = parent.style.getPropertyPriority('flex-wrap')
+    parent.style.setProperty('flex-wrap', 'wrap', 'important')
+    undo.push(() => {
+      if (parent.style.getPropertyValue('flex-wrap') === 'wrap') {
+        if (prevWrap) parent.style.setProperty('flex-wrap', prevWrap, prevPriority)
+        else parent.style.removeProperty('flex-wrap')
+        if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+      }
+    })
+  }
   if (!twitter)
-    host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:${only ? 'inherit' : '1.65'}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;flex-basis:100%;`
+    host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:${only ? 'inherit' : '1.65'}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`
   if (twitter) {
     // Mixed markup or reordered runs may require a separate layer. Keep it
     // inside the source box, inheriting the native font, spacing and line height.
@@ -141,10 +212,11 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
   richText(content, result, item.marks)
   root.append(content)
   const controls = twitter && parent.querySelector(tweetControls)
-  parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1)!.nextSibling)
+  if (placeAfter) insertAfterParent(parent, host)
+  else if (isGrid || isFlexNowrap) parent.append(host)
+  else parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1)!.nextSibling)
 
-  // Keep original nodes and their handlers alive. Wrapping applies only to bare text runs.
-  const undo: Array<() => void> = []
+  // Keep original nodes, parentage and event handlers alive without reparenting text nodes.
   if (only) {
     const shadow = parent.getRootNode() instanceof ShadowRoot
     const conceal = (node: Node) => {
@@ -177,14 +249,14 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
           else node.setAttribute('data-ot-concealed', previous)
         })
       } else if (node.nodeType === Node.TEXT_NODE) {
-        const wrapper = document.createElement('span')
-        wrapper.dataset.otConcealed = 'true'
-        wrapper.dataset.otWrapper = 'true'
-        if (shadow) wrapper.style.setProperty('display', 'none', 'important')
-        node.parentNode!.insertBefore(wrapper, node)
-        wrapper.append(node)
+        const text = node as Text
+        const before = originalTexts.get(text) ?? text.data
+        originalTexts.set(text, before)
+        text.data = ''
         undo.push(() => {
-          if (wrapper.parentNode) wrapper.replaceWith(...Array.from(wrapper.childNodes))
+          const stored = originalTexts.get(text)
+          originalTexts.delete(text)
+          if (stored !== undefined && text.data === '') text.data = stored
         })
       }
     }
