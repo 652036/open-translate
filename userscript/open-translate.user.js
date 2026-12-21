@@ -10065,9 +10065,9 @@
   function Privacy() {
     let { s: s3, config, reload, t: t3, save, error, toast } = useSession(), file = _2(null);
     async function importFile(input) {
-      if (input)
+      if (input) {
+        if (input.size > 3e6) return error("large");
         try {
-          if (input.size > 3e6) throw new Error("large");
           let next = importPreferences(JSON.parse(await input.text()), s3);
           if (!confirm(
             t3(
@@ -10077,9 +10077,10 @@
           ))
             return;
           await save(next), toast(t3("配置已导入", "Preferences imported"));
-        } catch {
-          error("invalid");
+        } catch (e3) {
+          error(codeOf(e3) === "large" ? "large" : "invalid");
         }
+      }
     }
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [

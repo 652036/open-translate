@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
   FileUp,
   Check,
@@ -36,22 +36,57 @@ function display(row: Row, value: string) {
 const sample =
   '1\n00:00:01,000 --> 00:00:03,500\nHave you ever watched a city wake up?\n\n2\n00:00:04,000 --> 00:00:07,200\nThe first tram glides through quiet streets.\n\n3\n00:00:08,000 --> 00:00:10,000\nThen the baker opens the door.\n'
 
-function Preview({
+const emptyRows: Row[] = []
+
+export function transferHost(url: string) {
+  try {
+    return new URL(url).hostname || url
+  } catch {
+    return url
+  }
+}
+
+export function pageOverlayEntries(rows: Row[], page: number) {
+  const pageRows: Row[] = []
+  const indices: number[] = []
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]
+    if ((r.section ?? 1) === page && r.box) {
+      pageRows.push(r)
+      indices.push(i)
+    }
+  }
+  return { rows: pageRows, indices }
+}
+
+export function pageOverlaySignature(indices: number[], values: string[]) {
+  return JSON.stringify(indices.map((i) => values[i] ?? ''))
+}
+
+export function Preview({
   model,
   page,
   values,
   name,
+  renderOverlay = overlayImage,
 }: {
   model: DocumentModel
   page: number
   values: string[]
   name: string
+  renderOverlay?: typeof overlayImage
 }) {
   const { t, error } = useSession()
   const [image, setImage] = useState('')
   const [view, setView] = useState<'source' | 'translated'>('source')
   const [overlay, setOverlay] = useState('')
-  const hasBoxes = model.rows.some((r, i) => r.box && (r.section ?? 1) === page && values[i])
+  const pageEntries = useMemo(() => pageOverlayEntries(model.rows, page), [model.rows, page])
+  const pageKey = pageOverlaySignature(pageEntries.indices, values)
+  const pageValues = useMemo(
+    () => pageEntries.indices.map((i) => values[i] ?? ''),
+    [pageEntries.indices, pageKey],
+  )
+  const hasBoxes = useMemo(() => pageValues.some(Boolean), [pageValues])
   useEffect(() => {
     let active = true
     setImage('')
@@ -72,8 +107,7 @@ function Preview({
   useEffect(() => {
     let active = true
     if (image && view === 'translated' && hasBoxes) {
-      const translated = values.map((text, i) => ((model.rows[i].section ?? 1) === page ? text : ''))
-      overlayImage(image, model.rows, translated, !!model.layoutPdf)
+      renderOverlay(image, pageEntries.rows, pageValues, !!model.layoutPdf)
         .then((data) => {
           if (active) setOverlay(data)
         })
@@ -82,7 +116,7 @@ function Preview({
     return () => {
       active = false
     }
-  }, [view, image, values, hasBoxes])
+  }, [view, image, pageEntries.rows, pageValues, hasBoxes, model.layoutPdf, renderOverlay])
   return (
     <div class="preview">
       {hasBoxes && (
@@ -119,10 +153,12 @@ export function Documents({
   token,
   images,
   active,
+  onSessionChange,
 }: {
   token?: string
   images: boolean
   active: boolean
+  onSessionChange?: (active: boolean) => void
 }) {
   const { s, t, error, save, reload, config, toast } = useSession()
   const [file, fileSet] = useState<File>()
@@ -145,14 +181,31 @@ export function Documents({
   const picker = useRef<HTMLInputElement>(null)
   const group = useRef('')
   const parsing = useRef<AbortController>(null)
+  const langPair = useRef<[typeof s.source, typeof s.target]>([s.source, s.target])
   const busy = status !== 'idle' || editing !== undefined
-  const rows = model?.rows ?? []
-  const indexed = rows.map((r, i) => ({ r, i }))
+  const rows = model?.rows ?? emptyRows
+  const indexed = useMemo(() => rows.map((r, i) => ({ r, i })), [rows])
   const pages = model?.pages ?? Math.ceil(rows.length / 24)
-  const visible = model?.pages
-    ? indexed.filter(({ r }) => (r.section ?? 1) === page)
-    : indexed.slice((page - 1) * 24, page * 24)
-  const done = values.filter(Boolean).length
+  const byPage = useMemo(() => {
+    if (!model?.pages) return undefined
+    const map = new Map<number, typeof indexed>()
+    for (const entry of indexed) {
+      const section = entry.r.section ?? 1
+      let list = map.get(section)
+      if (!list) {
+        list = []
+        map.set(section, list)
+      }
+      list.push(entry)
+    }
+    return map
+  }, [indexed, model?.pages])
+  const visible = useMemo(
+    () => (byPage ? (byPage.get(page) ?? []) : indexed.slice((page - 1) * 24, page * 24)),
+    [byPage, indexed, page],
+  )
+  const done = useMemo(() => values.filter(Boolean).length, [values])
+  const keepAlive = status !== 'idle' || editing !== undefined || done > 0
   const ext = file ? fileType(file.name) : ''
   const base = file?.name.replace(/\.[^.]+$/, '') ?? 'document'
   const formatted = [
@@ -205,7 +258,27 @@ export function Documents({
     receive(undefined)
   }
   useEffect(() => {
-    if (model) reset()
+    onSessionChange?.(keepAlive)
+  }, [keepAlive, onSessionChange])
+  useEffect(() => () => onSessionChange?.(false), [onSessionChange])
+  useEffect(() => {
+    const [prevSource, prevTarget] = langPair.current
+    langPair.current = [s.source, s.target]
+    if (!model || (prevSource === s.source && prevTarget === s.target)) return
+    const hasWork = done > 0 || editing !== undefined || Boolean(draft.trim())
+    if (!hasWork) {
+      reset()
+      return
+    }
+    if (
+      confirm(
+        t(
+          '翻译语言已更改，是否清空当前译文和校对内容？',
+          'Translation languages changed. Clear current translations and edits?',
+        ),
+      )
+    )
+      reset()
   }, [s.source, s.target])
   useEffect(() => {
     if (group.current) stop()
@@ -243,11 +316,20 @@ export function Documents({
   }, [active, busy, model])
   useEffect(() => {
     if (!printing) return
-    const before = window.setTimeout(() => {
-      window.print()
-      print(false)
-    }, 100)
-    return () => clearTimeout(before)
+    let frame1 = 0
+    let frame2 = 0
+    const cleanup = () => print(false)
+    window.addEventListener('afterprint', cleanup, { once: true })
+    frame1 = window.requestAnimationFrame(() => {
+      frame2 = window.requestAnimationFrame(() => {
+        window.print()
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(frame1)
+      window.cancelAnimationFrame(frame2)
+      window.removeEventListener('afterprint', cleanup)
+    }
   }, [printing])
   async function load(source: File | Handoff) {
     reset()
@@ -476,7 +558,11 @@ export function Documents({
               <ShieldCheck size={21} />
               <div>
                 <b>
-                  {t('在线文件', 'Remote file')} · {new URL(transfer.url).hostname}
+                  {t('在线文件', 'Remote file')}
+                  {(() => {
+                    const host = transferHost(transfer.url)
+                    return host ? ' · ' + host : ''
+                  })()}
                 </b>
                 <p>
                   {t(

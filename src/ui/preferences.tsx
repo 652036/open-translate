@@ -21,6 +21,7 @@ import {
   type Settings,
 } from '../shared/settings'
 import { confirmProvider, rpc } from '../shared/messages'
+import { codeOf } from '../shared/errors'
 import { engine } from '../shared/catalog'
 import { languages as languageList, type Lang } from '../shared/languages'
 import { Language, Pair, Tabs, Toggle, downloadJSON, useSession, languageName } from './common'
@@ -554,8 +555,8 @@ export function Privacy() {
   const file = useRef<HTMLInputElement>(null)
   async function importFile(input: File | undefined) {
     if (!input) return
+    if (input.size > 3e6) return error('large')
     try {
-      if (input.size > 3e6) throw new Error('large')
       const next = importPreferences(JSON.parse(await input.text()), s)
       if (
         !confirm(
@@ -568,8 +569,8 @@ export function Privacy() {
         return
       await save(next)
       toast(t('配置已导入', 'Preferences imported'))
-    } catch {
-      error('invalid')
+    } catch (e) {
+      error(codeOf(e) === 'large' ? 'large' : 'invalid')
     }
   }
   return (

@@ -13,7 +13,7 @@ import {
   Menu,
   X,
 } from 'lucide-preact'
-import { Provider, Brand, useSession } from './common'
+import { Provider, Brand, ErrorBoundary, useSession } from './common'
 import { TextPage } from './text'
 import { Services } from './services'
 import { SettingsPage, Sites, Privacy } from './preferences'
@@ -26,6 +26,7 @@ function App() {
   const { s, t } = useSession()
   const [hash, update] = useState(location.hash)
   const [open, toggle] = useState(false)
+  const [keepDocuments, setKeepDocuments] = useState(false)
   const [name, query] = hash.slice(1).split('?')
   const params = new URLSearchParams(query)
   const navigation = [
@@ -100,13 +101,18 @@ function App() {
           <div hidden={page !== 'text'}>
             <TextPage />
           </div>
-          <div hidden={page !== 'documents'}>
-            <Documents
-              token={params.get('import') ?? undefined}
-              images={params.has('image')}
-              active={page === 'documents'}
-            />
-          </div>
+          {(page === 'documents' || keepDocuments) && (
+            <div hidden={page !== 'documents'}>
+              <ErrorBoundary>
+                <Documents
+                  token={params.get('import') ?? undefined}
+                  images={params.has('image')}
+                  active={page === 'documents'}
+                  onSessionChange={setKeepDocuments}
+                />
+              </ErrorBoundary>
+            </div>
+          )}
           {page === 'services' && <Services key={hash} requested={params.get('engine') ?? undefined} />}
           {page === 'settings' && <SettingsPage />}
           {page === 'sites' && <Sites />}
@@ -119,8 +125,12 @@ function App() {
   )
 }
 render(
-  <Provider>
-    <App />
-  </Provider>,
+  <ErrorBoundary>
+    <Provider>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </Provider>
+  </ErrorBoundary>,
   document.getElementById('root')!,
 )

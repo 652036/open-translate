@@ -16,28 +16,59 @@ export const ocrLanguages = {
 export type OCRLanguage = keyof typeof ocrLanguages
 export type Progress = (fraction: number) => void
 
+function defaultWorker(lang: OCRLanguage, onProgress: Progress) {
+  return createWorker(lang, OEM.LSTM_ONLY, {
+    workerPath: chrome.runtime.getURL('ocr/worker.min.js'),
+    corePath: chrome.runtime.getURL('ocr/tesseract-core-simd-lstm.wasm.js'),
+    langPath: chrome.runtime.getURL('ocr'),
+    workerBlobURL: false,
+    cacheMethod: 'none',
+    gzip: true,
+    logger: (msg) => {
+      if (msg.status === 'recognizing text') onProgress(msg.progress)
+    },
+    errorHandler: () => {},
+  })
+}
+
 export class Recognizer {
   private worker?: Worker
+  private pending?: Promise<Worker>
   private report: Progress = () => {}
-  constructor(private lang: OCRLanguage) {}
+  constructor(
+    private lang: OCRLanguage,
+    private makeWorker: (lang: OCRLanguage, onProgress: Progress) => Promise<Worker> = defaultWorker,
+  ) {}
   async read(canvas: HTMLCanvasElement, progress: Progress, signal: AbortSignal) {
+    this.report = progress
+    let rejectAbort: ((reason?: unknown) => void) | undefined
+    const aborted = new Promise<never>((_, reject) => {
+      rejectAbort = reject
+    })
+    aborted.catch(() => {})
+    const onAbort = () => {
+      void this.close()
+      rejectAbort?.(new Error('cancelled'))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
     try {
-      this.report = progress
       signal.throwIfAborted()
-      this.worker ??= await createWorker(this.lang, OEM.LSTM_ONLY, {
-        workerPath: chrome.runtime.getURL('ocr/worker.min.js'),
-        corePath: chrome.runtime.getURL('ocr/tesseract-core-simd-lstm.wasm.js'),
-        langPath: chrome.runtime.getURL('ocr'),
-        workerBlobURL: false,
-        cacheMethod: 'none',
-        gzip: true,
-        logger: (msg) => {
-          if (msg.status === 'recognizing text') this.report(msg.progress)
-        },
-        errorHandler: () => {},
-      })
+      if (!this.worker) {
+        const creating = this.makeWorker(this.lang, (p) => this.report(p))
+        creating.catch(() => {})
+        this.pending = creating
+        const created = await Promise.race([creating, aborted])
+        if (this.pending === creating) this.pending = undefined
+        if (signal.aborted) {
+          await created.terminate().catch(() => {})
+          throw new Error('cancelled')
+        }
+        this.worker = created
+      }
       signal.throwIfAborted()
-      const { data } = await this.worker.recognize(canvas, {}, { text: true, blocks: true })
+      const recognizing = this.worker.recognize(canvas, {}, { text: true, blocks: true })
+      recognizing.catch(() => {})
+      const { data } = await Promise.race([recognizing, aborted])
       signal.throwIfAborted()
       const rows: Row[] = []
       for (const block of data.blocks ?? [])
@@ -76,11 +107,25 @@ export class Recognizer {
       return rows
     } catch {
       throw new Error(signal.aborted ? 'cancelled' : 'ocr')
+    } finally {
+      signal.removeEventListener('abort', onAbort)
     }
   }
   async close() {
-    await this.worker?.terminate()
+    const worker = this.worker
     this.worker = undefined
+    const pending = this.pending
+    this.pending = undefined
+    const tasks: Promise<unknown>[] = []
+    if (worker) tasks.push(worker.terminate().catch(() => {}))
+    if (pending) {
+      tasks.push(
+        pending
+          .then((created) => (created === worker ? undefined : created.terminate()))
+          .catch(() => {}),
+      )
+    }
+    await Promise.all(tasks)
   }
 }
 
@@ -91,23 +136,28 @@ export async function imageDocument(
   signal: AbortSignal,
 ): Promise<DocumentModel> {
   const bitmap = await createImageBitmap(blob)
-  if (bitmap.width * bitmap.height > 48000000) {
+  let canvas: HTMLCanvasElement | undefined
+  try {
+    if (bitmap.width * bitmap.height > 48000000) throw new Error('large')
+    canvas = document.createElement('canvas')
+    const scale = Math.min(
+      2,
+      Math.max(1, 1550 / bitmap.width),
+      3100 / Math.max(bitmap.width, bitmap.height),
+    )
+    canvas.width = bitmap.width * scale
+    canvas.height = bitmap.height * scale
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('invalid')
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  } catch (e) {
+    if (canvas) canvas.width = 0
+    throw e
+  } finally {
     bitmap.close()
-    throw new Error('large')
   }
-  const canvas = document.createElement('canvas')
-  const scale = Math.min(
-    2,
-    Math.max(1, 1550 / bitmap.width),
-    3100 / Math.max(bitmap.width, bitmap.height),
-  )
-  canvas.width = bitmap.width * scale
-  canvas.height = bitmap.height * scale
-  const context = canvas.getContext('2d')!
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
   const ocr = new Recognizer(lang)
   try {
     const rows = await ocr.read(canvas, progress, signal)
@@ -282,12 +332,15 @@ export async function overlayImage(src: string, rows: Row[], values: string[], p
   image.src = src
   await image.decode()
   const canvas = document.createElement('canvas')
-  canvas.width = image.width
-  canvas.height = image.height
-  const context = canvas.getContext('2d')!
-  context.drawImage(image, 0, 0)
-  drawLabels(canvas, rows, values, pdf)
-  const result = canvas.toDataURL('image/png')
-  canvas.width = 0
-  return result
+  try {
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('invalid')
+    context.drawImage(image, 0, 0)
+    drawLabels(canvas, rows, values, pdf)
+    return canvas.toDataURL('image/png')
+  } finally {
+    canvas.width = 0
+  }
 }

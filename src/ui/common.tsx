@@ -1,4 +1,4 @@
-import { createContext, type ComponentChildren } from 'preact'
+import { Component, createContext, type ComponentChildren } from 'preact'
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks'
 import {
   ArrowLeftRight,
@@ -56,11 +56,14 @@ export function Provider({ children }: { children: ComponentChildren }) {
       )
         reload().catch(() => {})
     }
+    const onFocus = () => {
+      void reload().catch(() => {})
+    }
     chrome.storage.onChanged.addListener(sync)
-    window.addEventListener('focus', reload)
+    window.addEventListener('focus', onFocus)
     return () => {
       chrome.storage.onChanged.removeListener(sync)
-      window.removeEventListener('focus', reload)
+      window.removeEventListener('focus', onFocus)
       clearTimeout(timer.current)
     }
   }, [])
@@ -105,6 +108,52 @@ export function Provider({ children }: { children: ComponentChildren }) {
     </Session.Provider>
   )
 }
+function fallbackLocale(): 'zh' | 'en' {
+  const lang =
+    (typeof document !== 'undefined' && document.documentElement?.lang) ||
+    (typeof chrome !== 'undefined' && chrome.i18n?.getUILanguage?.()) ||
+    ''
+  return lang.toLowerCase().startsWith('zh') ? 'zh' : 'en'
+}
+
+export class ErrorBoundary extends Component<
+  { children?: ComponentChildren; onReset?: () => void },
+  { failed: boolean }
+> {
+  static contextType = Session
+  declare context: SessionValue | null
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {}
+  private recover = () => {
+    this.setState({ failed: false })
+    if (this.props.onReset) this.props.onReset()
+    else if (typeof location !== 'undefined') location.reload()
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    const locale = this.context?.s.locale ?? fallbackLocale()
+    const t = (zh: string, en: string) => (locale === 'zh' ? zh : en)
+    return (
+      <div class="card empty" role="alert">
+        <CircleAlert size={28} />
+        <b>{t('页面加载出现异常', 'Something went wrong')}</b>
+        <p>
+          {t(
+            '当前视图遇到意外错误，你可以重新加载以恢复。',
+            'This view encountered an unexpected error. Reload to recover.',
+          )}
+        </p>
+        <button type="button" class="primary" onClick={this.recover}>
+          {t('重新加载', 'Reload')}
+        </button>
+      </div>
+    )
+  }
+}
+
 export function Brand() {
   return (
     <div class="brand">

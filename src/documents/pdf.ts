@@ -205,8 +205,39 @@ async function renderPage(page: PDFPageProxy, desiredWidth: number) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.floor(viewport.width))
   canvas.height = Math.max(1, Math.floor(viewport.height))
-  await page.render({ canvas, viewport, annotationMode: 0 }).promise
-  return canvas
+  try {
+    await page.render({ canvas, viewport, annotationMode: 0 }).promise
+    return canvas
+  } catch (e) {
+    canvas.width = 0
+    throw e
+  }
+}
+
+export function createPdfLifecycle(destroy: () => Promise<unknown>) {
+  let active = 0
+  let disposed = false
+  let destroyed = false
+  const finish = () => {
+    if (disposed && active === 0 && !destroyed) {
+      destroyed = true
+      void destroy().catch(() => {})
+    }
+  }
+  return {
+    run<T>(fn: () => Promise<T>): Promise<T> {
+      if (disposed) return Promise.reject(new Error('cancelled'))
+      active++
+      return fn().finally(() => {
+        active--
+        finish()
+      })
+    },
+    dispose() {
+      disposed = true
+      finish()
+    },
+  }
 }
 
 export async function pdfDocument(
@@ -237,38 +268,51 @@ export async function pdfDocument(
     for (let n = 1; n <= doc.numPages; n++) {
       signal.throwIfAborted()
       const page = await doc.getPage(n)
-      const text = forceOCR
-        ? []
-        : ((await page.getTextContent()).items.filter((item) => 'str' in item) as Word[])
-      const paragraphs = pdfRows(text, page.getViewport({ scale: 1 }), n)
-      if (paragraphs.length) rows.push(...paragraphs)
-      else {
-        const image = await renderPage(page, 1750)
-        const recognized = await reader.read(image, (p) => progress((n - 1 + p) / doc.numPages), signal)
-        rows.push(...recognized.map((r) => ({ ...r, section: n })))
-        image.width = 0
+      try {
+        const text = forceOCR
+          ? []
+          : ((await page.getTextContent()).items.filter((item) => 'str' in item) as Word[])
+        const paragraphs = pdfRows(text, page.getViewport({ scale: 1 }), n)
+        if (paragraphs.length) rows.push(...paragraphs)
+        else {
+          const image = await renderPage(page, 1750)
+          try {
+            const recognized = await reader.read(
+              image,
+              (p) => progress((n - 1 + p) / doc.numPages),
+              signal,
+            )
+            rows.push(...recognized.map((r) => ({ ...r, section: n })))
+          } finally {
+            image.width = 0
+          }
+        }
+      } finally {
+        page.cleanup()
       }
-      page.cleanup()
       progress(n / doc.numPages)
       if (rows.length > MAX_ROWS) throw new Error('large')
     }
     checkRows(rows)
+    const lifecycle = createPdfLifecycle(() => task.destroy())
     return {
       rows,
       pages: doc.numPages,
-      dispose: () => {
-        void task.destroy()
-      },
-      async image(n) {
-        const page = await doc.getPage(n)
-        const canvas = await renderPage(page, 1300)
-        const data = canvas.toDataURL('image/jpeg', 0.92)
-        canvas.width = 0
-        page.cleanup()
-        return data
-      },
+      dispose: () => lifecycle.dispose(),
+      image: (n) =>
+        lifecycle.run(async () => {
+          const page = await doc.getPage(n)
+          let canvas: HTMLCanvasElement | undefined
+          try {
+            canvas = await renderPage(page, 1300)
+            return canvas.toDataURL('image/jpeg', 0.92)
+          } finally {
+            if (canvas) canvas.width = 0
+            page.cleanup()
+          }
+        }),
       layoutPdf: (values, mode, onProgress, abort, searchable) =>
-        layoutPdf(doc, rows, values, mode, onProgress, abort, searchable),
+        lifecycle.run(() => layoutPdf(doc, rows, values, mode, onProgress, abort, searchable)),
       serialize: (values, mode) => asText(rows, values, mode),
     }
   } catch (e) {
@@ -314,12 +358,13 @@ async function layoutPdf(
   for (let n = 1; n <= doc.numPages; n++) {
     signal.throwIfAborted()
     const page = await doc.getPage(n)
-    const { width, height } = page.getViewport({ scale: 1 })
-    const factor = Math.min(1, 14000 / Math.max(width * (dual ? 2 : 1), height))
-    const w = width * factor,
-      h = height * factor
-    const canvas = await renderPage(page, 1800)
+    let canvas: HTMLCanvasElement | undefined
     try {
+      const { width, height } = page.getViewport({ scale: 1 })
+      const factor = Math.min(1, 14000 / Math.max(width * (dual ? 2 : 1), height))
+      const w = width * factor,
+        h = height * factor
+      canvas = await renderPage(page, 1800)
       const dest = output.addPage([dual ? w * 2 : w, h])
       if (dual) dest.drawImage(await embed(canvas), { x: 0, y: 0, width: w, height: h })
       const indices = byPage.get(n) ?? []
@@ -344,7 +389,7 @@ async function layoutPdf(
       }
       progress(n / doc.numPages)
     } finally {
-      canvas.width = 0
+      if (canvas) canvas.width = 0
       page.cleanup()
     }
   }
