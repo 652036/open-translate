@@ -297,3 +297,78 @@ test('popup capture uses the selected rectangle and one-time local OCR handoff',
   assert.match(await result.locator('.extracted').innerText(), /Hello World/i)
   assert.equal(calls.length, 0)
 })
+
+test('workbench guards destructive resets with confirm and undo, supports per-segment actions and marker legends', async (t) => {
+  const { app, choose, start, stub, save } = await fileUI(t)
+  await save({ cache: false })
+  let version = '甲'
+  stub((text) => `译文${version} ${text}`)
+  await choose(
+    'notes.md',
+    Buffer.from('See `run()` and [docs](https://example.test).\nSecond paragraph.\n'),
+  )
+  await start()
+  assert.equal(await app.locator('.doc-row .translated').count(), 2)
+
+  // Dismissing Clear translations preserves existing work.
+  app.once('dialog', (d) => d.dismiss())
+  await app.getByRole('button', { name: '清空译文' }).click()
+  assert.equal(await app.locator('.doc-row .translated').count(), 2)
+
+  // Confirming Clear translations clears work and offers one-click Undo.
+  app.once('dialog', (d) => d.accept())
+  await app.getByRole('button', { name: '清空译文' }).click()
+  assert.equal(await app.locator('.doc-row .translated').count(), 0)
+  await app.locator('.undo-banner').waitFor()
+  await app.locator('.undo-banner').getByRole('button', { name: '撤销' }).click()
+  assert.equal(await app.locator('.doc-row .translated').count(), 2)
+
+  // Dismissing language switch preserves language and translations.
+  app.once('dialog', (d) => d.dismiss())
+  await app.locator('.doc-run .pair select').last().selectOption('ja')
+  assert.equal(await app.locator('.doc-row .translated').count(), 2)
+  assert.equal(await app.locator('.doc-run .pair select').last().inputValue(), 'zh-CN')
+
+  // Confirming language switch clears and can be undone back to the prior language.
+  app.once('dialog', (d) => d.accept())
+  await app.locator('.doc-run .pair select').last().selectOption('ja')
+  assert.equal(await app.locator('.doc-row .translated').count(), 0)
+  await app.locator('.undo-banner').getByRole('button', { name: '撤销' }).click()
+  assert.equal(await app.locator('.doc-row .translated').count(), 2)
+  assert.equal(await app.locator('.doc-run .pair select').last().inputValue(), 'zh-CN')
+
+  // Dismissing Close file keeps the document open.
+  app.once('dialog', (d) => d.dismiss())
+  await app.getByTitle('关闭文件').click()
+  assert.equal(await app.locator('.doc-work').count(), 1)
+
+  // Per-segment re-translate overwrites only the targeted row.
+  version = '乙'
+  await app.locator('.doc-row').nth(0).getByTitle('重译此段').click()
+  await app.locator('.doc-row').nth(0).locator('.translated').filter({ hasText: '译文乙' }).waitFor()
+  assert.match(await app.locator('.doc-row').nth(1).locator('.translated').innerText(), /译文甲/)
+
+  // Per-segment clear clears only that row.
+  await app.locator('.doc-row').nth(1).getByTitle('清空此段译文').click()
+  assert.equal(await app.locator('.doc-row').nth(1).locator('.translated').count(), 0)
+  assert.equal(await app.locator('.doc-row').nth(0).locator('.translated').count(), 1)
+
+  // Editing a segment with markers shows the token legend and live mismatch feedback.
+  await app.locator('.doc-row').nth(0).getByTitle('校对译文').click()
+  const legend = app.locator('.marker-legend')
+  await legend.waitFor()
+  assert.match(await legend.innerText(), /⟦0⟧/)
+  assert.match(await legend.innerText(), /`run\(\)`/)
+  assert.match(await legend.innerText(), /⟦1⟧/)
+  assert.match(await legend.innerText(), /\]\(https:\/\/example\.test\)/)
+  const edit = app.getByRole('textbox', { name: '校对译文' })
+  await edit.fill('缺少标记')
+  await app.locator('.marker-status.mismatch').waitFor()
+  await edit.fill('查看 ⟦0⟧ 和 [文档⟦1⟧。')
+  await app.locator('.marker-status.ok').waitFor()
+  await app.getByRole('button', { name: '保存校对' }).click()
+  assert.equal(
+    await app.locator('.doc-row').nth(0).locator('.translated').innerText(),
+    '查看 `run()` 和 [文档](https://example.test)。',
+  )
+})

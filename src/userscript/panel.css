@@ -464,6 +464,192 @@
 .ot-app .ot-files .row {
   justify-content: space-between;
 }
+.ot-app .ot-file-head strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ot-app .ot-progress {
+  display: grid;
+  gap: 6px;
+}
+.ot-app .ot-progress progress {
+  height: 6px;
+  width: 100%;
+  border: none;
+  border-radius: 8px;
+  appearance: none;
+  background: var(--soft);
+  accent-color: var(--brand);
+  overflow: hidden;
+}
+.ot-app .ot-progress progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+.ot-app .ot-progress progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 8px;
+}
+.ot-app .undo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--shade);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  font-size: 12px;
+  color: var(--body);
+}
+.ot-app .ot-pager {
+  gap: 8px;
+}
+.ot-app .ot-page-label {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ot-app .ot-jump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ot-app .ot-jump input {
+  width: 72px;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.ot-app .ot-jump button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.ot-app .ot-segments {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.ot-app .ot-segment {
+  padding: 10px 12px;
+  display: grid;
+  gap: 5px;
+}
+.ot-app .ot-segment + .ot-segment {
+  border-top: 1px solid var(--line);
+}
+.ot-app .ot-segment.highlighted {
+  background: var(--shade);
+}
+.ot-app .ot-segment-head {
+  gap: 8px;
+}
+.ot-app .ot-segment-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.ot-app .ot-timecode {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ot-app .ot-error-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--alert);
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ot-app .ot-segment .icon-button {
+  min-width: 26px;
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+}
+.ot-app .ot-segment p {
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ot-app .ot-segment p.translated {
+  color: var(--accent);
+}
+.ot-app .ot-edit {
+  display: grid;
+  gap: 6px;
+}
+.ot-app .ot-edit .button-group {
+  justify-content: flex-end;
+}
+.ot-app .marker-help {
+  display: grid;
+  gap: 6px;
+}
+.ot-app .marker-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ot-app .marker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--body);
+}
+.ot-app .marker-chip code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  color: var(--accent);
+  flex: none;
+}
+.ot-app .marker-literal {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 170px;
+}
+.ot-app .marker-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ot-app .marker-status.ok {
+  color: var(--accent);
+}
+.ot-app .marker-status.mismatch {
+  color: var(--danger);
+}
+.ot-app .ot-export {
+  gap: 8px;
+}
+.ot-app .ot-export select.control {
+  flex: 1;
+  min-width: 96px;
+}
+.ot-app .ot-export .primary {
+  flex: 1;
+}
 .ot-app .key-input {
   padding: 9px 12px;
   min-height: 42px;

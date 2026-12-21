@@ -253,8 +253,8 @@ export class Controller {
     })
     if (!action) return false
     this.action = action
-    this.runtime.onChange = (_, remote) => {
-      if (remote) this.close()
+    this.runtime.onChange = (config, remote) => {
+      if (remote && (this.screen !== 'documents' || !config.approved)) this.close()
       this.redraw()
       this.applied = action('settings')
       this.applied.catch(this.error)

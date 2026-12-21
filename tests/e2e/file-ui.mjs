@@ -35,6 +35,14 @@ export async function fileUI(t) {
     await app.locator('.doc-row .translated').first().waitFor()
     await app.waitForFunction(() => !document.querySelector('.doc-export .primary')?.disabled)
   }
-  const close = () => app.getByTitle('关闭文件').click()
+  const close = async () => {
+    const accept = (dialog) => dialog.accept()
+    app.on('dialog', accept)
+    try {
+      await app.getByTitle('关闭文件').click()
+    } finally {
+      app.off('dialog', accept)
+    }
+  }
   return { ...harness, choose, start, download, close }
 }

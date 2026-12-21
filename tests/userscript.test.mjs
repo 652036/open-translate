@@ -2579,3 +2579,119 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
   assert.equal((await requests()).length, 2)
   await checkFit(f)
 })
+
+test('Userscript file workbench isolates row errors, paginates with jump, preserves values on tone/enhance changes, guards resets with undo, and exports multiple formats', async (t) => {
+  const f = await fixture(t)
+  const { page, ball, popup, button, screen } = f
+  await ball.click({ button: 'right' })
+  await button('文件').click()
+  await screen('documents')
+
+  const cues = Array.from({ length: 10 }, (_, idx) => {
+    const n = idx + 1
+    const body = n === 1 ? '<i>Hello</i> world' : n === 2 ? 'Broken cue' : `Segment number ${n}`
+    return `${n}\n00:00:${String(n).padStart(2, '0')},000 --> 00:00:${String(n).padStart(2, '0')},900\n${body}\n`
+  }).join('\n')
+
+  await popup.locator('input[type=file]').setInputFiles({
+    name: 'long.srt',
+    mimeType: 'application/x-subrip',
+    buffer: Buffer.from(cues),
+  })
+  await popup.getByText('long.srt').waitFor()
+  await checkFit(f)
+
+  // Source text restores markers via row.display and pagination shows 8 rows on page 1 of 2.
+  assert.equal(await popup.locator('.ot-segment').count(), 8)
+  assert.equal(await popup.locator('.ot-page-label').innerText(), '1 / 2')
+  assert.equal(
+    await popup.locator('.ot-segment').nth(0).locator('p').first().innerText(),
+    '<i>Hello</i> world',
+  )
+
+  // Fail row 2 with a recoverable markers error; remaining 9 rows should still complete.
+  await page.evaluate(() => {
+    window.fixture.answer = (text) => (text.includes('Broken') ? '⟦0⟧ corrupted' : '译文 ' + text)
+  })
+  await button('翻译').click()
+  await popup.locator('.ot-progress').getByText('9 / 10 段').waitFor()
+  await popup.locator('.ot-segment').nth(1).locator('.ot-error-badge').waitFor()
+  await popup.locator('.ot-segment').nth(1).locator('.warning').waitFor()
+
+  // Fix stub and retry the failed row individually.
+  await page.evaluate(() => {
+    window.fixture.answer = (text) => '译文 ' + text
+  })
+  await popup.locator('.ot-segment').nth(1).getByTitle('重试此段').click()
+  await popup.locator('.ot-progress').getByText('10 / 10 段').waitFor()
+
+  // Segment jump navigates to page 2 and highlights segment #10.
+  await popup.getByLabel('跳转到段落').fill('10')
+  await button('跳转').click()
+  assert.equal(await popup.locator('.ot-page-label').innerText(), '2 / 2')
+  assert.equal(await popup.locator('.ot-segment').count(), 2)
+  assert.ok(await popup.locator('.ot-segment[data-row-index="9"].highlighted').isVisible())
+
+  // Jump back to segment 1 and verify <Pair> is unlocked even when done > 0.
+  await popup.getByLabel('跳转到段落').fill('1')
+  await button('跳转').click()
+  assert.equal(await popup.locator('.pair select').last().isDisabled(), false)
+
+  // Changing tone/enhance via storage refresh must not wipe existing translations.
+  await page.evaluate(() => {
+    const m = window.fixture
+    const value = JSON.parse(m.values['ot.preferences.v1'])
+    value.settings.enhance = !value.settings.enhance
+    value.settings.tone = 'formal'
+    m.values['ot.preferences.v1'] = JSON.stringify(value)
+    window.dispatchEvent(new Event('focus'))
+  })
+  await page.waitForTimeout(120)
+  assert.match(await popup.locator('.ot-progress').innerText(), /10 \/ 10/)
+
+  // Guarded Clear translations with confirmation and one-click Undo.
+  page.once('dialog', (d) => d.dismiss())
+  await button('清空译文').click()
+  assert.match(await popup.locator('.ot-progress').innerText(), /10 \/ 10/)
+
+  page.once('dialog', (d) => d.accept())
+  await button('清空译文').click()
+  await popup.locator('.ot-progress').getByText('0 / 10 段').waitFor()
+  await popup.locator('.undo-banner').getByRole('button', { name: '撤销' }).click()
+  await popup.locator('.ot-progress').getByText('10 / 10 段').waitFor()
+
+  // Guarded Close file preserves loaded document when dismissed.
+  page.once('dialog', (d) => d.dismiss())
+  await popup.getByTitle('关闭文件').click()
+  await popup.getByText('long.srt').waitFor()
+
+  // Per-segment edit displays token legend and live validation feedback.
+  await popup.locator('.ot-segment').nth(0).getByTitle('校对译文').click()
+  await popup.locator('.marker-legend').waitFor()
+  assert.match(await popup.locator('.marker-legend').innerText(), /⟦0⟧/)
+  assert.match(await popup.locator('.marker-legend').innerText(), /<i>/)
+  const edit = popup.getByRole('textbox', { name: '校对译文' })
+  await edit.fill('丢失标记')
+  await popup.locator('.marker-status.mismatch').waitFor()
+  await edit.fill('⟦0⟧你好⟦1⟧ 世界')
+  await popup.locator('.marker-status.ok').waitFor()
+  await button('保存校对').click()
+  assert.equal(
+    await popup.locator('.ot-segment').nth(0).locator('.translated').innerText(),
+    '<i>你好</i> 世界',
+  )
+
+  // Multi-format export: original SRT, TXT, and HTML.
+  for (const [format, expectedExt, pattern] of [
+    ['original', 'long.bilingual.srt', /<i>你好<\/i> 世界/],
+    ['txt', 'long.bilingual.txt', /<i>Hello<\/i> world\n<i>你好<\/i> 世界/],
+    ['html', 'long.bilingual.html', /Content-Security-Policy/],
+  ]) {
+    await popup.getByLabel('导出格式').selectOption(format)
+    const [dl] = await Promise.all([page.waitForEvent('download'), button('导出').click()])
+    assert.equal(dl.suggestedFilename(), expectedExt)
+    const content = await readFile(await dl.path(), 'utf8')
+    assert.match(content, pattern)
+  }
+  await checkFit(f)
+})

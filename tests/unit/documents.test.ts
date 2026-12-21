@@ -47,6 +47,8 @@ for (const ext of ['srt', 'vtt']) {
       doc.rows.map((r) => r.source),
       ['⟦0⟧Hello⟦1⟧ world!', 'Second line'],
     )
+    assert.deepEqual(doc.rows[0].markers, ['<i>', '</i>'])
+    assert.deepEqual(doc.rows[1].markers, [])
     const out = doc.serialize(['⟦0⟧你好⟦1⟧ 世界！', '第二句'], 'dual', 'zh-CN')
     assert.equal(
       out.content,
@@ -90,6 +92,8 @@ test('Markdown protects link targets, inline code, front matter and fenced code'
     doc.rows.map((r) => r.source),
     ['Notes', 'See [this⟦0⟧ or ⟦1⟧.'],
   )
+  assert.deepEqual(doc.rows[0].markers, [])
+  assert.deepEqual(doc.rows[1].markers, ['](https://a.test)', code + 'run()' + code])
   const out = doc.serialize(['笔记', '参见[这里⟦0⟧或⟦1⟧。'], 'only', 'zh-CN')
   assert.equal(
     out.content,

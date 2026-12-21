@@ -689,20 +689,8 @@
   __iconData2.node;
   var ArrowLeftRight = createLucideIcon(__iconData2);
 
-  // node_modules/lucide-preact/dist/esm/icons/arrow-left.mjs
-  var __iconData3 = {
-    name: "arrow-left",
-    size: 24,
-    node: [
-      ["path", { d: "m12 19-7-7 7-7", key: "1l729n" }],
-      ["path", { d: "M19 12H5", key: "x3x0zl" }]
-    ]
-  };
-  __iconData3.node;
-  var ArrowLeft = createLucideIcon(__iconData3);
-
   // node_modules/lucide-preact/dist/esm/icons/arrow-right.mjs
-  var __iconData4 = {
+  var __iconData3 = {
     name: "arrow-right",
     size: 24,
     node: [
@@ -710,11 +698,11 @@
       ["path", { d: "m12 5 7 7-7 7", key: "xquz4c" }]
     ]
   };
-  __iconData4.node;
-  var ArrowRight = createLucideIcon(__iconData4);
+  __iconData3.node;
+  var ArrowRight = createLucideIcon(__iconData3);
 
   // node_modules/lucide-preact/dist/esm/icons/arrow-up-right.mjs
-  var __iconData5 = {
+  var __iconData4 = {
     name: "arrow-up-right",
     size: 24,
     node: [
@@ -722,11 +710,11 @@
       ["path", { d: "M7 17 17 7", key: "1vkiza" }]
     ]
   };
-  __iconData5.node;
-  var ArrowUpRight = createLucideIcon(__iconData5);
+  __iconData4.node;
+  var ArrowUpRight = createLucideIcon(__iconData4);
 
   // node_modules/lucide-preact/dist/esm/icons/audio-lines.mjs
-  var __iconData6 = {
+  var __iconData5 = {
     name: "audio-lines",
     size: 24,
     node: [
@@ -738,11 +726,11 @@
       ["path", { d: "M22 10v3", key: "154ddg" }]
     ]
   };
-  __iconData6.node;
-  var AudioLines = createLucideIcon(__iconData6);
+  __iconData5.node;
+  var AudioLines = createLucideIcon(__iconData5);
 
   // node_modules/lucide-preact/dist/esm/icons/book-open.mjs
-  var __iconData7 = {
+  var __iconData6 = {
     name: "book-open",
     size: 24,
     node: [
@@ -756,11 +744,11 @@
       ]
     ]
   };
-  __iconData7.node;
-  var BookOpen = createLucideIcon(__iconData7);
+  __iconData6.node;
+  var BookOpen = createLucideIcon(__iconData6);
 
   // node_modules/lucide-preact/dist/esm/icons/captions.mjs
-  var __iconData8 = {
+  var __iconData7 = {
     name: "captions",
     size: 24,
     node: [
@@ -769,47 +757,47 @@
     ],
     aliases: ["subtitles"]
   };
-  __iconData8.node;
-  var Captions = createLucideIcon(__iconData8);
+  __iconData7.node;
+  var Captions = createLucideIcon(__iconData7);
 
   // node_modules/lucide-preact/dist/esm/icons/check.mjs
-  var __iconData9 = {
+  var __iconData8 = {
     name: "check",
     size: 24,
     node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
   };
-  __iconData9.node;
-  var Check = createLucideIcon(__iconData9);
+  __iconData8.node;
+  var Check = createLucideIcon(__iconData8);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-down.mjs
-  var __iconData10 = {
+  var __iconData9 = {
     name: "chevron-down",
     size: 24,
     node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
   };
-  __iconData10.node;
-  var ChevronDown = createLucideIcon(__iconData10);
+  __iconData9.node;
+  var ChevronDown = createLucideIcon(__iconData9);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-left.mjs
-  var __iconData11 = {
+  var __iconData10 = {
     name: "chevron-left",
     size: 24,
     node: [["path", { d: "m15 18-6-6 6-6", key: "1wnfg3" }]]
   };
-  __iconData11.node;
-  var ChevronLeft = createLucideIcon(__iconData11);
+  __iconData10.node;
+  var ChevronLeft = createLucideIcon(__iconData10);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-right.mjs
-  var __iconData12 = {
+  var __iconData11 = {
     name: "chevron-right",
     size: 24,
     node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
   };
-  __iconData12.node;
-  var ChevronRight = createLucideIcon(__iconData12);
+  __iconData11.node;
+  var ChevronRight = createLucideIcon(__iconData11);
 
   // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
-  var __iconData13 = {
+  var __iconData12 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -817,11 +805,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData13.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData13);
+  __iconData12.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData12);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData14 = {
+  var __iconData13 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -830,8 +818,22 @@
     ],
     aliases: ["check-circle-2"]
   };
+  __iconData13.node;
+  var CircleCheck = createLucideIcon(__iconData13);
+
+  // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
+  var __iconData14 = {
+    name: "circle-exclamation-point",
+    size: 24,
+    node: [
+      ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+      ["line", { x1: "12", x2: "12", y1: "8", y2: "12", key: "1pkeuh" }],
+      ["line", { x1: "12", x2: "12.01", y1: "16", y2: "16", key: "4dfq90" }]
+    ],
+    aliases: ["alert-circle", "circle-alert"]
+  };
   __iconData14.node;
-  var CircleCheck = createLucideIcon(__iconData14);
+  var CircleExclamationPoint = createLucideIcon(__iconData14);
 
   // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
   var __iconData15 = {
@@ -1361,8 +1363,20 @@
   __iconData47.node;
   var Trash = createLucideIcon(__iconData47);
 
-  // node_modules/lucide-preact/dist/esm/icons/upload.mjs
+  // node_modules/lucide-preact/dist/esm/icons/undo-2.mjs
   var __iconData48 = {
+    name: "undo-2",
+    size: 24,
+    node: [
+      ["path", { d: "M9 14 4 9l5-5", key: "102s5s" }],
+      ["path", { d: "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11", key: "1hiwst" }]
+    ]
+  };
+  __iconData48.node;
+  var Undo2 = createLucideIcon(__iconData48);
+
+  // node_modules/lucide-preact/dist/esm/icons/upload.mjs
+  var __iconData49 = {
     name: "upload",
     size: 24,
     node: [
@@ -1371,11 +1385,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData48.node;
-  var Upload = createLucideIcon(__iconData48);
+  __iconData49.node;
+  var Upload = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData49 = {
+  var __iconData50 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1390,11 +1404,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData49.node;
-  var Volume2 = createLucideIcon(__iconData49);
+  __iconData50.node;
+  var Volume2 = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData50 = {
+  var __iconData51 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1415,11 +1429,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData50.node;
-  var WandSparkles = createLucideIcon(__iconData50);
+  __iconData51.node;
+  var WandSparkles = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData51 = {
+  var __iconData52 = {
     name: "x",
     size: 24,
     node: [
@@ -1427,8 +1441,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData51.node;
-  var X = createLucideIcon(__iconData51);
+  __iconData52.node;
+  var X = createLucideIcon(__iconData52);
 
   // src/shared/catalog.ts
   var engines = {
@@ -9263,7 +9277,10 @@
           "aria-label": label,
           value,
           disabled,
-          onChange: (event) => change(event.currentTarget.value),
+          onChange: (event) => {
+            let next = event.currentTarget.value;
+            event.currentTarget.value = value, change(next);
+          },
           children: [
             auto && /* @__PURE__ */ a3("option", { value: "auto", children: languageName("auto", s3.locale) }),
             langCodes.map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
@@ -15162,8 +15179,8 @@ registerProcessor(
         },
         changed: this.observeState
       });
-      return action ? (this.action = action, this.runtime.onChange = (_3, remote) => {
-        remote && this.close(), this.redraw(), this.applied = action("settings"), this.applied.catch(this.error);
+      return action ? (this.action = action, this.runtime.onChange = (config, remote) => {
+        remote && (this.screen !== "documents" || !config.approved) && this.close(), this.redraw(), this.applied = action("settings"), this.applied.catch(this.error);
       }, this.menus(), updates.start(
         () => {
           (this.screen === "more" || this.screen === "quick") && this.redraw();
@@ -16183,20 +16200,58 @@ registerProcessor(
   }
 
   // src/documents/model.ts
+  function displayRow(row, text) {
+    return row.display?.(text) ?? text;
+  }
+  var MAX_BYTES = 40 * 1024 * 1024, MAX_ROWS = 16e3;
   function checkRows(rows) {
     if (!rows.length) throw new Error("noText");
-    if (rows.length > 16e3 || rows.some((r3) => r3.source.length > 3e4) || rows.reduce((n2, r3) => n2 + r3.source.length, 0) > 2e6)
+    if (rows.length > MAX_ROWS || rows.some((r3) => r3.source.length > 3e4) || rows.reduce((n2, r3) => n2 + r3.source.length, 0) > 2e6)
       throw new Error("large");
   }
   function outputRow(src, dst, mode, separator = `
 `) {
     return dst ? mode === "only" ? dst : src + separator + dst : src;
   }
+  function asText(rows, translations, mode) {
+    return {
+      extension: "txt",
+      mime: "text/plain;charset=utf-8",
+      content: rows.map(
+        (r3, i4) => outputRow(
+          r3.display?.(r3.source) ?? r3.source,
+          r3.display?.(translations[i4] || "") ?? translations[i4],
+          mode
+        )
+      ).join(`
+
+`)
+    };
+  }
   function toBlob(output) {
     return new Blob(
       [typeof output.content == "string" ? output.content : Uint8Array.from(output.content)],
       { type: output.mime }
     );
+  }
+  function htmlExport(title, rows, translations, mode, lang) {
+    let escape = (s3) => s3.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"), body = rows.map(({ source, section }, i4) => {
+      let header = section !== void 0 && section !== rows[i4 - 1]?.section ? `<h2>${section}</h2>` : "", label = rows[i4].label ? `<small dir="ltr">${escape(rows[i4].label)}</small>` : "", original = mode === "dual" || !translations[i4] ? `<p dir="auto">${escape(rows[i4].display?.(source) ?? source)}</p>` : "", target = translations[i4] ? `<p dir="auto" lang="${lang}">${escape(rows[i4].display?.(translations[i4]) ?? translations[i4])}</p>` : "";
+      return header + `<section>${label}${original}${target}</section>`;
+    }).join(`
+`);
+    return {
+      extension: "html",
+      mime: "text/html;charset=utf-8",
+      content: `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>${escape(title)}</title><style>
+body{font:17px/1.75 system-ui,sans-serif;margin:5vw auto;max-width:46em;padding:0 5%;overflow-wrap:anywhere;color:#193631}
+h1{font-size:1.7em}h2{border-bottom:1px solid #abd3c9;color:#17816f}section{margin:1.4em 0;break-inside:avoid}
+p{white-space:pre-wrap;margin:.35em 0}p+p{border-inline-start:2px solid #17816f;padding-inline-start:1em}
+</style></head><body><h1>${escape(title)}</h1>${body}</body></html>`
+    };
   }
 
   // src/documents/books.ts
@@ -16309,7 +16364,7 @@ registerProcessor(
         let source = compact(
           textNodes(kind, el).map((t3) => t3.textContent).join("")
         );
-        if (hasWords(source) && (at.set(n2, rows.push({ source, section: index2 + 1 }) - 1), rows.length > 16e3))
+        if (hasWords(source) && (at.set(n2, rows.push({ source, section: index2 + 1 }) - 1), rows.length > MAX_ROWS))
           throw new Error("large");
       }
       at.size && refs.set(path, at);
@@ -16351,6 +16406,7 @@ registerProcessor(
         /⟦\d+⟧|`[^`]*`|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)|<[^>]+>|\{\\[^}]*\}/g,
         (value) => `⟦${literals.push(value) - 1}⟧`
       ),
+      markers: literals,
       restore: (result) => result.replace(marker, (_3, id) => literals[Number(id)] ?? "")
     };
   }
@@ -16375,7 +16431,7 @@ registerProcessor(
         return;
       }
       let i4 = rows.length;
-      rows.push({ source: masked.source, display: masked.restore, label }), formatters.push((values, dual) => {
+      rows.push({ source: masked.source, display: masked.restore, label, markers: masked.markers }), formatters.push((values, dual) => {
         if (!values[i4]) return original;
         let dst = masked.restore(values[i4]).trim();
         return ["subtitle", "ass", "lrc"].includes(kind) && (dst = dst.replace(/\r?\n/g, " ")), kind === "subtitle" && (dst = dst.replace(/-->/g, "→")), outputRow(original, prefix + dst, dual ? "dual" : "only", sep);
@@ -16449,7 +16505,7 @@ registerProcessor(
             continue;
           }
           let i4 = rows.length;
-          rows.push({ source: mask.source, display: mask.restore }), formatters.push((values, dual) => {
+          rows.push({ source: mask.source, display: mask.restore, markers: mask.markers }), formatters.push((values, dual) => {
             let translated = values[i4] && mask.restore(values[i4]);
             return translated ? dual ? line + "  " + newline + prefix.replace(/(?:#{1,6} |[-+*] |\d+[.)] )$/, (match) => " ".repeat(match.length)) + translated : prefix + translated : line;
           });
@@ -16471,55 +16527,365 @@ registerProcessor(
     };
   }
 
-  // src/userscript/files.tsx
-  var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"];
-  function Files() {
-    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), token = _2(""), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
-    y2(
+  // src/documents/workbench.ts
+  var RECOVERABLE_ROW_ERRORS = /* @__PURE__ */ new Set(["markers", "length", "empty"]);
+  function validateMarkers(source, candidate) {
+    let expected = [...source.matchAll(marker)].map((m3) => m3[1]), found = [...candidate.matchAll(marker)].map((m3) => m3[1]);
+    if (expected.join(",") === found.join(",")) return { expected, found, valid: !0, missing: [], extra: [], outOfOrder: !1 };
+    let foundCounts = /* @__PURE__ */ new Map();
+    for (let id of found) foundCounts.set(id, (foundCounts.get(id) ?? 0) + 1);
+    let missing = [];
+    for (let id of expected) {
+      let count = foundCounts.get(id) ?? 0;
+      count > 0 ? foundCounts.set(id, count - 1) : missing.push(id);
+    }
+    let expectedCounts = /* @__PURE__ */ new Map();
+    for (let id of expected) expectedCounts.set(id, (expectedCounts.get(id) ?? 0) + 1);
+    let extra = [];
+    for (let id of found) {
+      let count = expectedCounts.get(id) ?? 0;
+      count > 0 ? expectedCounts.set(id, count - 1) : extra.push(id);
+    }
+    let outOfOrder = missing.length === 0 && extra.length === 0;
+    return { expected, found, valid: !1, missing, extra, outOfOrder };
+  }
+  function hasInvalidMarkers(rows, values) {
+    return rows.some((r3, i4) => !!values[i4] && markerList(r3.source) !== markerList(values[i4]));
+  }
+  function pageForSegment(rows, index2, pageSize, hasPages) {
+    if (!rows.length) return 1;
+    let clamped = Math.max(0, Math.min(rows.length - 1, index2));
+    return hasPages ? rows[clamped].section ?? 1 : Math.floor(clamped / pageSize) + 1;
+  }
+  async function runTranslationQueue({
+    rows,
+    indices,
+    values,
+    errors,
+    concurrency,
+    locale,
+    translateRow,
+    isCancelled,
+    onProgress,
+    onFatal,
+    throttleMs = 130
+  }) {
+    let results = values.slice(), failed = { ...errors }, next = 0, halt = !1, lastRender = 0, workers = Math.max(1, Math.min(concurrency, indices.length));
+    async function worker() {
+      for (; next < indices.length && !isCancelled() && !halt; ) {
+        let i4 = indices[next++], row = rows[i4];
+        if (!row) continue;
+        let prev = i4 > 0 ? rows[i4 - 1] : void 0, previous = prev && prev.section === row.section ? prev.source : void 0;
+        try {
+          results[i4] = await translateRow(row.source, previous), delete failed[i4];
+        } catch (e3) {
+          let message = explain(e3, locale);
+          failed[i4] = message, RECOVERABLE_ROW_ERRORS.has(codeOf(e3)) || (halt = !0, isCancelled() || onFatal?.(message));
+        }
+        !isCancelled() && Date.now() - lastRender > throttleMs && (onProgress?.(results.slice(), { ...failed }), lastRender = Date.now());
+      }
+    }
+    return await Promise.all(Array.from({ length: workers }, worker)), isCancelled() || onProgress?.(results.slice(), { ...failed }), { values: results, errors: failed, halted: halt };
+  }
+  function defaultConfirmMessage(reason, locale) {
+    let zh2 = locale === "zh";
+    return reason === "language" ? zh2 ? "切换语言会清空当前译文和校对内容，继续吗？" : "Changing languages clears current translations and edits. Continue?" : reason === "close" ? zh2 ? "关闭文件会丢弃当前译文和校对内容，继续吗？" : "Closing this file discards current translations and edits. Continue?" : zh2 ? "清空当前所有译文和校对内容，继续吗？" : "Clear all current translations and edits? You can undo this immediately.";
+  }
+  function useDocumentWorkbench({
+    model: model2,
+    s: s3,
+    approved: approved2,
+    pageSize,
+    externalBusy = !1,
+    reload,
+    onSavePair,
+    onComplete,
+    onError,
+    confirmAction
+  }) {
+    let [translating, setTranslating] = s2(!1), [values, setValues] = s2([]), [errors, setErrors] = s2({}), [failure, setFailure] = s2(""), [page, go] = s2(1), [editing, setEditing] = s2(), [draft, setDraft] = s2(""), [undoSnapshot, setUndoSnapshot] = s2(null), group = _2(""), modelRef = _2(model2), valuesRef = _2(values), errorsRef = _2(errors), lastPair = _2({ source: s3.source, target: s3.target }), initializedModel = _2(model2);
+    modelRef.current = model2, valuesRef.current = values, errorsRef.current = errors;
+    let rows = model2?.rows ?? [], indexed = rows.map((r3, i4) => ({ r: r3, i: i4 })), pages = Math.max(1, model2?.pages ?? Math.ceil(rows.length / pageSize)), currentPage = Math.max(1, Math.min(page, pages)), visible = model2?.pages ? indexed.filter(({ r: r3 }) => (r3.section ?? 1) === currentPage) : indexed.slice((currentPage - 1) * pageSize, currentPage * pageSize), done = values.filter(Boolean).length, failedIndices = Object.keys(errors).map(Number).filter((i4) => Number.isInteger(i4) && i4 >= 0 && i4 < rows.length).sort((a4, b) => a4 - b), failedCount = failedIndices.length, busy = translating || externalBusy || editing !== void 0;
+    function ask(reason, count) {
+      return confirmAction ? confirmAction(reason, count) : confirm(defaultConfirmMessage(reason, s3.locale));
+    }
+    function stop() {
+      group.current && cancel(group.current), group.current = "", setTranslating(!1);
+    }
+    function wipeState(nextLength, clearUndo) {
+      stop(), setEditing(void 0), setDraft(""), setFailure(""), setValues(nextLength ? Array(nextLength).fill("") : []), setErrors({}), go(1), clearUndo && setUndoSnapshot(null);
+    }
+    y2(() => {
+      initializedModel.current !== model2 && (initializedModel.current = model2, wipeState(model2?.rows.length ?? 0, !0));
+    }, [model2]), y2(
       () => () => {
-        token.current && cancel(token.current), token.current = "";
+        group.current && cancel(group.current), group.current = "";
       },
       []
     ), y2(() => {
-      token.current && cancel(token.current), token.current = "", working(!1), setValues([]);
-    }, [s3.source, s3.target, s3.connectionId, s3.enhance, s3.tone]);
+      group.current && stop();
+    }, [s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => {
+      let prev = lastPair.current;
+      if (prev.source === s3.source && prev.target === s3.target) return;
+      lastPair.current = { source: s3.source, target: s3.target };
+      let currentModel = modelRef.current;
+      if (!currentModel) return;
+      let currentValues = valuesRef.current, currentDone = currentValues.filter(Boolean).length;
+      currentDone > 0 ? ask("language", currentDone) ? (setUndoSnapshot({
+        values: currentValues.slice(),
+        errors: { ...errorsRef.current },
+        count: currentDone,
+        reason: "language",
+        pair: prev
+      }), wipeState(currentModel.rows.length, !1)) : stop() : (stop(), setEditing(void 0), setDraft(""), setFailure(""), setErrors({}));
+    }, [s3.source, s3.target]);
+    function changePair(source, target) {
+      if (!(source === s3.source && target === s3.target)) {
+        if (model2 && done > 0) {
+          if (!ask("language", done)) return;
+          setUndoSnapshot({
+            values: values.slice(),
+            errors: { ...errors },
+            count: done,
+            reason: "language",
+            pair: { source: s3.source, target: s3.target }
+          }), wipeState(model2.rows.length, !1);
+        } else model2 && (stop(), setEditing(void 0), setDraft(""), setFailure(""), setErrors({}));
+        lastPair.current = { source, target }, onSavePair?.(source, target);
+      }
+    }
+    function clearAll() {
+      if (!model2) return !1;
+      if (done > 0) {
+        if (!ask("clear", done)) return !1;
+        setUndoSnapshot({
+          values: values.slice(),
+          errors: { ...errors },
+          count: done,
+          reason: "clear"
+        });
+      }
+      return wipeState(model2.rows.length, !1), !0;
+    }
+    function confirmClose() {
+      return done > 0 && !ask("close", done) ? !1 : (wipeState(0, !0), !0);
+    }
+    function undo() {
+      !undoSnapshot || !model2 || (stop(), setEditing(void 0), setDraft(""), setFailure(""), setValues(undoSnapshot.values.slice()), setErrors({ ...undoSnapshot.errors }), undoSnapshot.pair && onSavePair && (lastPair.current = undoSnapshot.pair, onSavePair(undoSnapshot.pair.source, undoSnapshot.pair.target)), setUndoSnapshot(null));
+    }
+    function dismissUndo() {
+      setUndoSnapshot(null);
+    }
+    async function runIndices(indices, notifyComplete) {
+      if (!model2 || busy || !indices.length) return;
+      let id = group.current = newGroup();
+      setTranslating(!0), setFailure(""), setUndoSnapshot(null);
+      try {
+        approved2 || (await confirmProvider(s3), await reload?.());
+        let { values: results, errors: failed } = await runTranslationQueue({
+          rows,
+          indices,
+          values: values.length === rows.length ? values : Array(rows.length).fill(""),
+          errors,
+          concurrency: s3.provider === "native" ? 1 : 3,
+          locale: s3.locale,
+          translateRow: (source, previous) => translate(s3, source, id, { previous }),
+          isCancelled: () => group.current !== id,
+          onProgress: (nextValues, nextErrors) => {
+            setValues(nextValues), setErrors(nextErrors);
+          },
+          onFatal: (message) => setFailure(message)
+        });
+        if (group.current !== id) return;
+        notifyComplete && !Object.keys(failed).length && results.every(Boolean) && onComplete?.();
+      } catch (e3) {
+        group.current === id && setFailure(explain(e3, s3.locale));
+      } finally {
+        group.current === id && (group.current = "", setTranslating(!1));
+      }
+    }
+    function start(onlyPage = !1) {
+      let indices = (onlyPage ? visible : indexed).filter(({ i: i4 }) => !values[i4]).map(({ i: i4 }) => i4);
+      return runIndices(indices, !0);
+    }
+    function retryFailed(onlyPage = !1) {
+      let scope = onlyPage ? new Set(visible.map(({ i: i4 }) => i4)) : null, indices = failedIndices.filter((i4) => !scope || scope.has(i4));
+      return runIndices(indices, !0);
+    }
+    function retranslateRow(index2) {
+      return index2 < 0 || index2 >= rows.length ? Promise.resolve() : runIndices([index2], !1);
+    }
+    function clearRow(index2) {
+      if (!model2 || index2 < 0 || index2 >= rows.length) return;
+      let next = values.length === rows.length ? values.slice() : Array(rows.length).fill("");
+      if (next[index2] = "", setValues(next), errors[index2]) {
+        let remaining = { ...errors };
+        delete remaining[index2], setErrors(remaining);
+      }
+      editing === index2 && (setEditing(void 0), setDraft(""));
+    }
+    function beginEdit(index2) {
+      busy || !rows[index2] || (setEditing(index2), setDraft(values[index2] || (markerList(rows[index2].source) ? rows[index2].source : "")));
+    }
+    function cancelEdit() {
+      setEditing(void 0), setDraft("");
+    }
+    function saveEdit(index2) {
+      let row = rows[index2];
+      if (!row) return !1;
+      let text = draft.trim();
+      if (!text)
+        return onError?.("empty"), !1;
+      if (!validateMarkers(row.source, text).valid)
+        return onError?.("markers"), !1;
+      let next = values.length === rows.length ? values.slice() : Array(rows.length).fill("");
+      if (next[index2] = text, setValues(next), errors[index2]) {
+        let remaining = { ...errors };
+        delete remaining[index2], setErrors(remaining);
+      }
+      return setEditing(void 0), setDraft(""), setUndoSnapshot(null), !0;
+    }
+    function jumpToSegment(segmentNumber) {
+      if (!rows.length || !Number.isFinite(segmentNumber)) return;
+      let index2 = Math.max(0, Math.min(rows.length - 1, Math.trunc(segmentNumber) - 1));
+      return go(pageForSegment(rows, index2, pageSize, !!model2?.pages)), index2;
+    }
+    function validateExport() {
+      return hasInvalidMarkers(rows, values) ? (onError?.("markers"), !1) : !0;
+    }
+    return {
+      rows,
+      indexed,
+      visible,
+      pages,
+      page: currentPage,
+      go,
+      jumpToSegment,
+      values,
+      errors,
+      failure,
+      setFailure,
+      done,
+      failedCount,
+      translating,
+      busy,
+      editing,
+      draft,
+      setDraft,
+      undoSnapshot,
+      stop,
+      start,
+      retryFailed,
+      retranslateRow,
+      clearRow,
+      clearAll,
+      confirmClose,
+      changePair,
+      undo,
+      dismissUndo,
+      beginEdit,
+      cancelEdit,
+      saveEdit,
+      validateExport
+    };
+  }
+
+  // src/ui/workbench-ui.tsx
+  function UndoBanner({
+    snapshot: snapshot2,
+    onUndo,
+    onDismiss
+  }) {
+    let { t: t3 } = useSession();
+    return snapshot2 ? /* @__PURE__ */ a3("div", { class: "undo-banner", role: "status", children: [
+      /* @__PURE__ */ a3("span", { children: t3(`已清空 ${snapshot2.count} 段译文。`, `Cleared ${snapshot2.count} translations.`) }),
+      /* @__PURE__ */ a3("div", { class: "actions", children: [
+        /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: onUndo, children: [
+          /* @__PURE__ */ a3(Undo2, { size: 14 }),
+          t3("撤销", "Undo")
+        ] }),
+        /* @__PURE__ */ a3(
+          "button",
+          {
+            type: "button",
+            class: "icon-button",
+            title: t3("关闭提示", "Dismiss"),
+            "aria-label": t3("关闭提示", "Dismiss"),
+            onClick: onDismiss,
+            children: /* @__PURE__ */ a3(X, { size: 14 })
+          }
+        )
+      ] })
+    ] }) : null;
+  }
+  function MarkerEditorHints({ row, draft }) {
+    let { t: t3 } = useSession(), check2 = validateMarkers(row.source, draft), markers = row.markers ?? [];
+    if (!check2.expected.length && !markers.length) return null;
+    let formatTokens = (ids) => ids.map((id) => `⟦${id}⟧`).join(" ");
+    return /* @__PURE__ */ a3("div", { class: "marker-help", children: [
+      markers.length > 0 && /* @__PURE__ */ a3("div", { class: "marker-legend", "aria-label": t3("格式标记说明", "Formatting marker legend"), children: markers.map((literal, idx) => /* @__PURE__ */ a3("span", { class: "marker-chip", children: [
+        /* @__PURE__ */ a3("code", { children: `⟦${idx}⟧` }),
+        /* @__PURE__ */ a3("span", { class: "marker-literal", title: literal, children: literal })
+      ] }, idx)) }),
+      draft.trim() ? check2.valid ? /* @__PURE__ */ a3("small", { class: "marker-status ok", children: [
+        /* @__PURE__ */ a3(Check, { size: 13 }),
+        t3("格式标记完整。", "All formatting markers match.")
+      ] }) : /* @__PURE__ */ a3("small", { class: "marker-status mismatch", role: "status", children: [
+        /* @__PURE__ */ a3(CircleExclamationPoint, { size: 13 }),
+        check2.missing.length > 0 ? t3("缺少格式标记：", "Missing markers: ") + formatTokens(check2.missing) : check2.extra.length > 0 ? t3("多出或无效的格式标记：", "Unexpected markers: ") + formatTokens(check2.extra) : t3("格式标记顺序与原文不一致。", "Marker order does not match the source.")
+      ] }) : /* @__PURE__ */ a3("small", { children: t3(
+        "按原顺序保留所有 ⟦数字⟧ 格式标记。",
+        "Keep every ⟦number⟧ formatting marker in its original order."
+      ) })
+    ] });
+  }
+
+  // src/userscript/files.tsx
+  var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"];
+  function Files() {
+    let { config, s: s3, save, reload, toast, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [exportAs, selectExport] = s2("original"), [jump, setJump] = s2(""), [highlighted, setHighlighted] = s2(), picker = _2(null), listRef = _2(null), wb = useDocumentWorkbench({
+      model: doc,
+      s: s3,
+      approved: config.approved,
+      pageSize: 8,
+      reload,
+      onSavePair: (source, target) => {
+        save({ source, target }).catch(error);
+      },
+      onComplete: () => toast(t3("翻译完成，可以导出了。", "Translation complete. Ready to export.")),
+      onError: error
+    }), { rows, visible, pages, page, go, values, errors, done, busy } = wb, ext = name.includes(".") ? name.split(".").at(-1).toLowerCase() : "txt";
+    y2(() => {
+      if (highlighted === void 0) return;
+      let target = listRef.current?.querySelector(`[data-row-index="${highlighted}"]`);
+      target && "scrollIntoView" in target && target.scrollIntoView({ block: "nearest" });
+    }, [highlighted, page]);
     async function load(file) {
-      if (file)
+      if (file && !(doc && done > 0 && !wb.confirmClose()))
         try {
-          let ext = file.name.split(".").at(-1).toLowerCase();
-          if (!types.includes(ext) || !file.size) throw new Error("invalid");
-          if (file.size > 41943040) throw new Error("large");
-          let bytes = new Uint8Array(await file.arrayBuffer()), model2 = archives.includes(ext) ? bookDocument(bytes, ext) : plainDocument(decode(bytes), ext);
-          setDoc(model2), setName(file.name), setValues([]), show(0);
+          let nextExt = file.name.split(".").at(-1).toLowerCase();
+          if (!types.includes(nextExt) || !file.size) throw new Error("invalid");
+          if (file.size > MAX_BYTES) throw new Error("large");
+          let bytes = new Uint8Array(await file.arrayBuffer()), model2 = archives.includes(nextExt) ? bookDocument(bytes, nextExt) : plainDocument(decode(bytes), nextExt);
+          setDoc(model2), setName(file.name), selectExport("original"), setJump(""), setHighlighted(void 0);
         } catch (err2) {
           error(err2);
         }
     }
-    async function start() {
-      if (!doc || busy) return;
-      let id = token.current = newGroup(), next = values.slice(), last = 0, prior = -2;
-      working(!0);
-      try {
-        config.approved || await confirmProvider(s3);
-        for (let i4 = 0; i4 < doc.rows.length; i4++) {
-          if (token.current !== id) return;
-          if (next[i4]) continue;
-          let entry = doc.rows[i4], previous = prior === i4 - 1 && entry.section === doc.rows[prior].section ? doc.rows[prior].source : void 0, result = await translate(s3, entry.source, id, { previous });
-          if (prior = i4, token.current !== id) return;
-          next[i4] = result, performance.now() - last > 150 && (setValues(next.slice()), last = performance.now());
-        }
-      } catch (err2) {
-        token.current === id && error(err2);
-      } finally {
-        token.current === id && (token.current = "", setValues(next), working(!1));
-      }
+    function close() {
+      wb.confirmClose() && (setDoc(void 0), setName(""), setJump(""), setHighlighted(void 0));
+    }
+    function handleJump(e3) {
+      e3.preventDefault();
+      let num = Number(jump);
+      if (!Number.isFinite(num) || num < 1) return;
+      let index2 = wb.jumpToSegment(num);
+      index2 !== void 0 && setHighlighted(index2);
     }
     function exportFile() {
-      if (doc)
+      if (!(!doc || busy) && wb.validateExport())
         try {
-          if (doc.rows.some((r3, i4) => values[i4] && markerList(r3.source) !== markerList(values[i4])))
-            throw new Error("markers");
-          let result = doc.serialize(values, mode, s3.target);
+          let result = exportAs === "html" ? htmlExport(name, rows, values, mode, s3.target) : exportAs === "txt" ? asText(rows, values, mode) : doc.serialize(values, mode, s3.target);
           download(
             toBlob(result),
             name.replace(/\.[^.]+$/, "") + "." + (mode === "dual" ? "bilingual" : s3.target) + "." + result.extension
@@ -16557,75 +16923,81 @@ registerProcessor(
         /* @__PURE__ */ a3(
           Pair,
           {
-            disabled: busy || count > 0,
+            disabled: busy,
             source: s3.source,
             target: s3.target,
-            onChange: (source, target) => save({ source, target }).catch(error)
+            onChange: (source, target) => wb.changePair(source, target)
           }
         ),
-        doc && row && /* @__PURE__ */ a3($, { children: [
-          /* @__PURE__ */ a3("strong", { children: name }),
-          /* @__PURE__ */ a3("div", { class: "row", children: [
-            busy ? /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "secondary",
-                onClick: () => {
-                  cancel(token.current), token.current = "", working(!1);
-                },
-                children: t3("停止", "Stop")
-              }
-            ) : /* @__PURE__ */ a3("button", { class: "primary", disabled: count === doc.rows.length, onClick: start, children: [
-              /* @__PURE__ */ a3(Languages, { size: 16 }),
-              count ? t3("继续翻译", "Continue") : t3("翻译", "Translate")
-            ] }),
-            /* @__PURE__ */ a3("small", { children: [
-              engine(s3.provider).name,
-              " · ",
-              count,
-              "/",
-              doc.rows.length
-            ] })
-          ] }),
-          /* @__PURE__ */ a3("div", { class: "row", children: [
+        doc && /* @__PURE__ */ a3($, { children: [
+          /* @__PURE__ */ a3("div", { class: "row ot-file-head", children: [
+            /* @__PURE__ */ a3("strong", { title: name, children: name }),
             /* @__PURE__ */ a3(
               "button",
               {
+                type: "button",
                 class: "icon-button",
-                title: t3("上一段", "Previous"),
-                disabled: !cursor,
-                onClick: () => show(cursor - 1),
-                children: /* @__PURE__ */ a3(ArrowLeft, { size: 16 })
-              }
-            ),
-            /* @__PURE__ */ a3("small", { children: row.label || cursor + 1 + " / " + doc.rows.length }),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("下一段", "Next"),
-                disabled: cursor === doc.rows.length - 1,
-                onClick: () => show(cursor + 1),
-                children: /* @__PURE__ */ a3(ArrowRight, { size: 16 })
+                title: t3("关闭文件", "Close file"),
+                "aria-label": t3("关闭文件", "Close file"),
+                disabled: busy,
+                onClick: close,
+                children: /* @__PURE__ */ a3(X, { size: 16 })
               }
             )
           ] }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: row.source }),
-          /* @__PURE__ */ a3(
-            "textarea",
-            {
-              dir: "auto",
-              class: "control",
-              rows: 4,
-              disabled: busy,
-              "aria-label": t3("校对译文", "Edit translation"),
-              value: values[cursor] || "",
-              onInput: (e3) => {
-                let copy = [...values];
-                copy[cursor] = e3.currentTarget.value, setValues(copy);
+          /* @__PURE__ */ a3("div", { class: "button-group", children: wb.translating ? /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: wb.stop, children: [
+            /* @__PURE__ */ a3(Square, { size: 14 }),
+            t3("停止", "Stop")
+          ] }) : /* @__PURE__ */ a3($, { children: [
+            done < rows.length && /* @__PURE__ */ a3("button", { type: "button", class: "primary", disabled: busy, onClick: () => wb.start(), children: [
+              /* @__PURE__ */ a3(Languages, { size: 16 }),
+              done ? t3("继续翻译", "Resume") : t3("翻译", "Translate")
+            ] }),
+            wb.failedCount > 0 && /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "secondary",
+                disabled: busy,
+                onClick: () => wb.retryFailed(),
+                children: [
+                  /* @__PURE__ */ a3(RefreshCw, { size: 14 }),
+                  t3("重试失败项", "Retry failed"),
+                  " (",
+                  wb.failedCount,
+                  ")"
+                ]
               }
-            }
-          ),
+            ),
+            done > 0 && /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "secondary",
+                disabled: busy,
+                onClick: () => wb.clearAll(),
+                children: [
+                  /* @__PURE__ */ a3(RotateCcw, { size: 14 }),
+                  t3("清空译文", "Clear translations")
+                ]
+              }
+            )
+          ] }) }),
+          /* @__PURE__ */ a3(UndoBanner, { snapshot: wb.undoSnapshot, onUndo: wb.undo, onDismiss: wb.dismissUndo }),
+          /* @__PURE__ */ a3("div", { class: "ot-progress", children: [
+            /* @__PURE__ */ a3("div", { class: "row", children: [
+              /* @__PURE__ */ a3("small", { children: engine(s3.provider).name }),
+              /* @__PURE__ */ a3("small", { children: [
+                done,
+                " / ",
+                rows.length,
+                " ",
+                t3("段", "segments")
+              ] })
+            ] }),
+            /* @__PURE__ */ a3("progress", { max: rows.length, value: done })
+          ] }),
+          wb.failure && /* @__PURE__ */ a3("div", { role: "alert", class: "warning", children: wb.failure }),
           /* @__PURE__ */ a3(
             Tabs,
             {
@@ -16638,9 +17010,180 @@ registerProcessor(
               onSelect: display
             }
           ),
-          /* @__PURE__ */ a3("button", { class: "primary", disabled: !count || busy, onClick: exportFile, children: [
-            /* @__PURE__ */ a3(Download, { size: 16 }),
-            t3("导出", "Export")
+          /* @__PURE__ */ a3("div", { class: "row ot-pager", children: [
+            /* @__PURE__ */ a3("div", { class: "actions", children: [
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("上一页", "Previous"),
+                  "aria-label": t3("上一页", "Previous"),
+                  disabled: page === 1 || wb.editing !== void 0,
+                  onClick: () => go(page - 1),
+                  children: /* @__PURE__ */ a3(ChevronLeft, { size: 16 })
+                }
+              ),
+              /* @__PURE__ */ a3("span", { class: "ot-page-label", children: [
+                page,
+                " / ",
+                pages
+              ] }),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("下一页", "Next"),
+                  "aria-label": t3("下一页", "Next"),
+                  disabled: page === pages || wb.editing !== void 0,
+                  onClick: () => go(page + 1),
+                  children: /* @__PURE__ */ a3(ChevronRight, { size: 16 })
+                }
+              )
+            ] }),
+            /* @__PURE__ */ a3("form", { class: "ot-jump", onSubmit: handleJump, children: [
+              /* @__PURE__ */ a3(
+                "input",
+                {
+                  type: "number",
+                  min: 1,
+                  max: rows.length,
+                  inputMode: "numeric",
+                  class: "control",
+                  "aria-label": t3("跳转到段落", "Jump to segment"),
+                  placeholder: `1-${rows.length}`,
+                  value: jump,
+                  disabled: wb.editing !== void 0,
+                  onInput: (e3) => setJump(e3.currentTarget.value)
+                }
+              ),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "submit",
+                  class: "secondary",
+                  disabled: wb.editing !== void 0 || !jump.trim(),
+                  children: t3("跳转", "Go")
+                }
+              )
+            ] })
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "ot-segments", ref: listRef, children: visible.map(({ r: r3, i: i4 }) => /* @__PURE__ */ a3(
+            "div",
+            {
+              "data-row-index": i4,
+              class: "ot-segment" + (highlighted === i4 ? " highlighted" : ""),
+              children: [
+                /* @__PURE__ */ a3("div", { class: "row ot-segment-head", children: [
+                  /* @__PURE__ */ a3("small", { class: "ot-segment-meta", children: [
+                    "#",
+                    i4 + 1,
+                    r3.label && /* @__PURE__ */ a3("span", { class: "ot-timecode", dir: "ltr", children: r3.label }),
+                    errors[i4] && /* @__PURE__ */ a3("span", { class: "ot-error-badge", children: t3("失败", "Error") })
+                  ] }),
+                  /* @__PURE__ */ a3("div", { class: "actions", children: wb.editing !== i4 && /* @__PURE__ */ a3($, { children: [
+                    /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "icon-button",
+                        title: errors[i4] && !values[i4] ? t3("重试此段", "Retry segment") : t3("重译此段", "Re-translate segment"),
+                        "aria-label": errors[i4] && !values[i4] ? t3("重试此段", "Retry segment") : t3("重译此段", "Re-translate segment"),
+                        disabled: busy,
+                        onClick: () => wb.retranslateRow(i4),
+                        children: /* @__PURE__ */ a3(RefreshCw, { size: 14 })
+                      }
+                    ),
+                    /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "icon-button",
+                        title: t3("清空此段译文", "Clear segment"),
+                        "aria-label": t3("清空此段译文", "Clear segment"),
+                        disabled: busy || !values[i4] && !errors[i4],
+                        onClick: () => wb.clearRow(i4),
+                        children: /* @__PURE__ */ a3(RotateCcw, { size: 14 })
+                      }
+                    ),
+                    /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "icon-button",
+                        title: t3("校对译文", "Edit translation"),
+                        "aria-label": t3("校对译文", "Edit translation"),
+                        disabled: busy,
+                        onClick: () => wb.beginEdit(i4),
+                        children: /* @__PURE__ */ a3(Pencil, { size: 14 })
+                      }
+                    )
+                  ] }) })
+                ] }),
+                (mode === "dual" || !values[i4] || wb.editing === i4) && /* @__PURE__ */ a3("p", { dir: "auto", children: displayRow(r3, r3.source) }),
+                wb.editing === i4 ? /* @__PURE__ */ a3("div", { class: "ot-edit", children: [
+                  /* @__PURE__ */ a3(
+                    "textarea",
+                    {
+                      autoFocus: !0,
+                      dir: "auto",
+                      class: "control",
+                      rows: Math.min(6, Math.max(2, Math.ceil(wb.draft.length / 36))),
+                      maxLength: 5e4,
+                      "aria-label": t3("校对译文", "Edit translation"),
+                      value: wb.draft,
+                      onInput: (e3) => wb.setDraft(e3.currentTarget.value),
+                      onKeyDown: (e3) => {
+                        e3.key === "Escape" && wb.cancelEdit(), e3.key === "Enter" && (e3.metaKey || e3.ctrlKey) && (e3.preventDefault(), wb.saveEdit(i4));
+                      }
+                    }
+                  ),
+                  /* @__PURE__ */ a3(MarkerEditorHints, { row: r3, draft: wb.draft }),
+                  /* @__PURE__ */ a3("div", { class: "button-group", children: [
+                    /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: wb.cancelEdit, children: t3("取消", "Cancel") }),
+                    /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "primary",
+                        disabled: !wb.draft.trim(),
+                        onClick: () => wb.saveEdit(i4),
+                        children: [
+                          /* @__PURE__ */ a3(Check, { size: 14 }),
+                          t3("保存校对", "Apply edit")
+                        ]
+                      }
+                    )
+                  ] })
+                ] }) : /* @__PURE__ */ a3($, { children: [
+                  values[i4] && /* @__PURE__ */ a3("p", { dir: "auto", lang: s3.target, class: "translated", children: displayRow(r3, values[i4]) }),
+                  errors[i4] && /* @__PURE__ */ a3("small", { class: "warning", children: errors[i4] })
+                ] })
+              ]
+            },
+            i4
+          )) }),
+          /* @__PURE__ */ a3("div", { class: "row ot-export", children: [
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                "aria-label": t3("导出格式", "Export format"),
+                value: exportAs,
+                disabled: busy,
+                onChange: (e3) => selectExport(e3.currentTarget.value),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "original", children: ext.toUpperCase() }),
+                  ext !== "txt" && /* @__PURE__ */ a3("option", { value: "txt", children: "TXT" }),
+                  /* @__PURE__ */ a3("option", { value: "html", children: "HTML" })
+                ]
+              }
+            ),
+            /* @__PURE__ */ a3("button", { type: "button", class: "primary", disabled: !done || busy, onClick: exportFile, children: [
+              /* @__PURE__ */ a3(Download, { size: 16 }),
+              t3("导出", "Export")
+            ] })
           ] })
         ] }),
         !doc && /* @__PURE__ */ a3("p", { class: "ot-note", children: t3(
@@ -18482,6 +19025,192 @@ select.control {
 .ot-app .ot-files .row {
   justify-content: space-between;
 }
+.ot-app .ot-file-head strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ot-app .ot-progress {
+  display: grid;
+  gap: 6px;
+}
+.ot-app .ot-progress progress {
+  height: 6px;
+  width: 100%;
+  border: none;
+  border-radius: 8px;
+  appearance: none;
+  background: var(--soft);
+  accent-color: var(--brand);
+  overflow: hidden;
+}
+.ot-app .ot-progress progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+.ot-app .ot-progress progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 8px;
+}
+.ot-app .undo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--shade);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  font-size: 12px;
+  color: var(--body);
+}
+.ot-app .ot-pager {
+  gap: 8px;
+}
+.ot-app .ot-page-label {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ot-app .ot-jump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ot-app .ot-jump input {
+  width: 72px;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.ot-app .ot-jump button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.ot-app .ot-segments {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.ot-app .ot-segment {
+  padding: 10px 12px;
+  display: grid;
+  gap: 5px;
+}
+.ot-app .ot-segment + .ot-segment {
+  border-top: 1px solid var(--line);
+}
+.ot-app .ot-segment.highlighted {
+  background: var(--shade);
+}
+.ot-app .ot-segment-head {
+  gap: 8px;
+}
+.ot-app .ot-segment-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.ot-app .ot-timecode {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ot-app .ot-error-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--alert);
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ot-app .ot-segment .icon-button {
+  min-width: 26px;
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+}
+.ot-app .ot-segment p {
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ot-app .ot-segment p.translated {
+  color: var(--accent);
+}
+.ot-app .ot-edit {
+  display: grid;
+  gap: 6px;
+}
+.ot-app .ot-edit .button-group {
+  justify-content: flex-end;
+}
+.ot-app .marker-help {
+  display: grid;
+  gap: 6px;
+}
+.ot-app .marker-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ot-app .marker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--body);
+}
+.ot-app .marker-chip code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  color: var(--accent);
+  flex: none;
+}
+.ot-app .marker-literal {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 170px;
+}
+.ot-app .marker-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ot-app .marker-status.ok {
+  color: var(--accent);
+}
+.ot-app .marker-status.mismatch {
+  color: var(--danger);
+}
+.ot-app .ot-export {
+  gap: 8px;
+}
+.ot-app .ot-export select.control {
+  flex: 1;
+  min-width: 96px;
+}
+.ot-app .ot-export .primary {
+  flex: 1;
+}
 .ot-app .key-input {
   padding: 9px 12px;
   min-height: 42px;
@@ -18767,7 +19496,6 @@ lucide-preact/dist/esm/Icon.mjs:
 lucide-preact/dist/esm/createLucideIcon.mjs:
 lucide-preact/dist/esm/icons/arrow-down-to-line.mjs:
 lucide-preact/dist/esm/icons/arrow-left-right.mjs:
-lucide-preact/dist/esm/icons/arrow-left.mjs:
 lucide-preact/dist/esm/icons/arrow-right.mjs:
 lucide-preact/dist/esm/icons/arrow-up-right.mjs:
 lucide-preact/dist/esm/icons/audio-lines.mjs:
@@ -18779,6 +19507,7 @@ lucide-preact/dist/esm/icons/chevron-left.mjs:
 lucide-preact/dist/esm/icons/chevron-right.mjs:
 lucide-preact/dist/esm/icons/chevrons-left-right.mjs:
 lucide-preact/dist/esm/icons/circle-check.mjs:
+lucide-preact/dist/esm/icons/circle-exclamation-point.mjs:
 lucide-preact/dist/esm/icons/clipboard.mjs:
 lucide-preact/dist/esm/icons/copy.mjs:
 lucide-preact/dist/esm/icons/corner-down-left.mjs:
@@ -18812,6 +19541,7 @@ lucide-preact/dist/esm/icons/square.mjs:
 lucide-preact/dist/esm/icons/star.mjs:
 lucide-preact/dist/esm/icons/text-cursor-input.mjs:
 lucide-preact/dist/esm/icons/trash.mjs:
+lucide-preact/dist/esm/icons/undo-2.mjs:
 lucide-preact/dist/esm/icons/upload.mjs:
 lucide-preact/dist/esm/icons/volume-2.mjs:
 lucide-preact/dist/esm/icons/wand-sparkles.mjs:

@@ -14,6 +14,10 @@ export type Row = {
   lines?: SearchLine[]
   label?: string
   display?: (text: string) => string
+  markers?: string[]
+}
+export function displayRow(row: Row, text: string) {
+  return row.display?.(text) ?? text
 }
 export type Mode = 'dual' | 'only'
 export type Output = { content: string | Uint8Array; extension: string; mime: string }

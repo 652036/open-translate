@@ -22,17 +22,21 @@ import {
   ArrowRight,
   RefreshCw,
 } from 'lucide-preact'
-import { confirmProvider, newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
-import { markerList } from '../shared/text'
+import { rpc, type Handoff } from '../shared/messages'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
-import { type DocumentModel, type Mode, type Row, asText, htmlExport, toBlob } from '../documents/model'
+import {
+  type DocumentModel,
+  type Mode,
+  asText,
+  displayRow,
+  htmlExport,
+  toBlob,
+} from '../documents/model'
+import { useDocumentWorkbench } from '../documents/workbench'
 import { ocrLanguages, type OCRLanguage, overlayImage } from '../documents/vision'
 import { download, Pair, Processing, ServicePicker, Tabs, useSession } from './common'
-
-function display(row: Row, value: string) {
-  return row.display?.(value) ?? value
-}
+import { MarkerEditorHints, UndoBanner } from './workbench-ui'
 const sample =
   '1\n00:00:01,000 --> 00:00:03,500\nHave you ever watched a city wake up?\n\n2\n00:00:04,000 --> 00:00:07,200\nThe first tram glides through quiet streets.\n\n3\n00:00:08,000 --> 00:00:10,000\nThen the baker opens the door.\n'
 
@@ -130,29 +134,26 @@ export function Documents({
   const [transfer, receive] = useState<Handoff>()
   const [ocr, changeOCR] = useState<OCRLanguage>('eng')
   const [force, forceOCR] = useState(false)
-  const [status, setStatus] = useState<'idle' | 'parse' | 'translate' | 'export'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'parse' | 'export'>('idle')
   const [progress, setProgress] = useState(0)
-  const [failure, setFailure] = useState('')
-  const [errors, setErrors] = useState<Record<number, string>>({})
-  const [values, setValues] = useState<string[]>([])
-  const [page, go] = useState(1)
   const [mode, setMode] = useState<Mode>('dual')
   const [exportAs, selectExport] = useState('original')
-  const [editing, setEditing] = useState<number>()
-  const [draft, setDraft] = useState('')
   const [dragging, drag] = useState(false)
   const [printing, print] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
-  const group = useRef('')
   const parsing = useRef<AbortController>(null)
-  const busy = status !== 'idle' || editing !== undefined
-  const rows = model?.rows ?? []
-  const indexed = rows.map((r, i) => ({ r, i }))
-  const pages = model?.pages ?? Math.ceil(rows.length / 24)
-  const visible = model?.pages
-    ? indexed.filter(({ r }) => (r.section ?? 1) === page)
-    : indexed.slice((page - 1) * 24, page * 24)
-  const done = values.filter(Boolean).length
+  const wb = useDocumentWorkbench({
+    model,
+    s,
+    approved: config.approved,
+    pageSize: 24,
+    externalBusy: phase !== 'idle',
+    reload,
+    onSavePair: (source, target) => void save({ source, target }).catch(error),
+    onComplete: () => toast(t('翻译完成，可以导出了。', 'Translation complete. Ready to export.')),
+    onError: error,
+  })
+  const { rows, visible, pages, page, go, values, errors, done, busy } = wb
   const ext = file ? fileType(file.name) : ''
   const base = file?.name.replace(/\.[^.]+$/, '') ?? 'document'
   const formatted = [
@@ -172,49 +173,21 @@ export function Documents({
 
   function stop() {
     parsing.current?.abort()
-    if (group.current) cancel(group.current)
-    group.current = ''
-    setStatus('idle')
-  }
-  function saveEdit(i: number) {
-    const text = draft.trim()
-    if (!text) return error('empty')
-    if (markerList(rows[i].source) !== markerList(text)) return error('markers')
-    const next = values.slice()
-    next[i] = text
-    setValues(next)
-    const remaining = { ...errors }
-    delete remaining[i]
-    setErrors(remaining)
-    setEditing(undefined)
-    setDraft('')
-  }
-  function reset() {
-    stop()
-    setEditing(undefined)
-    setDraft('')
-    setFailure('')
-    setValues([])
-    setErrors({})
-    go(1)
+    wb.stop()
+    setPhase('idle')
   }
   function close() {
-    reset()
+    if (!wb.confirmClose()) return
+    parsing.current?.abort()
+    setPhase('idle')
     fileSet(undefined)
     setModel(undefined)
     receive(undefined)
   }
-  useEffect(() => {
-    if (model) reset()
-  }, [s.source, s.target])
-  useEffect(() => {
-    if (group.current) stop()
-  }, [s.provider, s.connectionId])
   useEffect(() => () => model?.dispose?.(), [model])
   useEffect(
     () => () => {
       parsing.current?.abort()
-      if (group.current) cancel(group.current)
     },
     [],
   )
@@ -250,10 +223,12 @@ export function Documents({
     return () => clearTimeout(before)
   }, [printing])
   async function load(source: File | Handoff) {
-    reset()
+    parsing.current?.abort()
+    wb.stop()
+    wb.setFailure('')
     setModel(undefined)
     fileSet(undefined)
-    setStatus('parse')
+    setPhase('parse')
     setProgress(0)
     const controller = new AbortController()
     parsing.current = controller
@@ -277,79 +252,23 @@ export function Documents({
       }
       setModel(parsed)
       selectExport(parsed.layoutPdf ? 'layout' : 'original')
-      setValues(Array(parsed.rows.length).fill(''))
     } catch (e) {
       if (!controller.signal.aborted)
-        setFailure(explain(codeOf(e) === 'failed' ? 'invalid' : e, s.locale))
+        wb.setFailure(explain(codeOf(e) === 'failed' ? 'invalid' : e, s.locale))
     } finally {
-      if (!controller.signal.aborted) setStatus('idle')
+      if (!controller.signal.aborted) setPhase('idle')
     }
   }
 
-  async function start(onlyPage = false) {
-    if (!model || busy) return
-    const id = (group.current = newGroup())
-    const work = (onlyPage ? visible : indexed).filter(({ i }) => !values[i])
-    const results = values.slice()
-    const failed = { ...errors }
-    let next = 0,
-      halt = false,
-      lastRender = 0
-    const refresh = () => {
-      setValues(results.slice())
-      setErrors({ ...failed })
-    }
-    setStatus('translate')
-    setFailure('')
-    try {
-      if (!config.approved) {
-        await confirmProvider(s)
-        await reload()
-      }
-      async function worker() {
-        while (next < work.length && group.current === id && !halt) {
-          const { r, i } = work[next++]
-          const prior = work[next - 2]
-          const previous =
-            prior && prior.i + 1 === i && r.section === prior.r.section ? prior.r.source : undefined
-          try {
-            results[i] = await translate(s, r.source, id, { previous })
-            delete failed[i]
-          } catch (e) {
-            failed[i] = explain(e, s.locale)
-            if (!['markers', 'length', 'empty'].includes(codeOf(e))) {
-              halt = true
-              if (group.current === id) setFailure(failed[i])
-            }
-          }
-          if (group.current === id && Date.now() - lastRender > 130) {
-            refresh()
-            lastRender = Date.now()
-          }
-        }
-      }
-      await Promise.all(Array.from({ length: s.provider === 'native' ? 1 : 3 }, worker))
-      if (group.current !== id) return
-      refresh()
-      if (!Object.keys(failed).length && results.every(Boolean))
-        toast(t('翻译完成，可以导出了。', 'Translation complete. Ready to export.'))
-    } catch (e) {
-      if (group.current === id) setFailure(explain(e, s.locale))
-    } finally {
-      if (group.current === id) {
-        group.current = ''
-        setStatus('idle')
-      }
-    }
-  }
   async function exportFile() {
     if (!file || !model || busy) return
+    if (!wb.validateExport()) return
     const filename = base + '.' + (mode === 'dual' ? 'bilingual' : s.target)
     if ((exportAs === 'layout' || exportAs === 'raster') && model.layoutPdf) {
       const controller = new AbortController()
       parsing.current = controller
       const { signal } = controller
-      setStatus('export')
+      setPhase('export')
       setProgress(0)
       try {
         const output = await model.layoutPdf(
@@ -365,7 +284,7 @@ export function Documents({
       } catch (e) {
         if (!signal.aborted) error(e)
       } finally {
-        if (!signal.aborted) setStatus('idle')
+        if (!signal.aborted) setPhase('idle')
       }
       return
     }
@@ -469,7 +388,7 @@ export function Documents({
           e.currentTarget.value = ''
         }}
       />
-      {!model && status !== 'parse' && (
+      {!model && phase !== 'parse' && (
         <section class="card stack">
           {transfer?.url ? (
             <section class="callout">
@@ -554,7 +473,7 @@ export function Documents({
           </div>
         </section>
       )}
-      {status === 'parse' && (
+      {phase === 'parse' && (
         <div class="card empty">
           <LoaderCircle size={28} class="spin" />
           <b>{t('正在本机解析…', 'Processing on device…')}</b>
@@ -565,9 +484,9 @@ export function Documents({
           </button>
         </div>
       )}
-      {failure && (
+      {wb.failure && (
         <div role="alert" class="warning">
-          {failure}
+          {wb.failure}
           {!model && file && ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(ext) && (
             <div class="button-group">
               {retryButton}
@@ -603,11 +522,11 @@ export function Documents({
               <Pair
                 source={s.source}
                 target={s.target}
-                onChange={(source, target) => save({ source, target }).catch(error)}
+                onChange={(source, target) => wb.changePair(source, target)}
                 disabled={busy}
               />
               <div class="button-group">
-                {status === 'translate' || status === 'export' ? (
+                {wb.translating || phase === 'export' ? (
                   <button class="secondary" onClick={stop}>
                     <Square size={15} />
                     {t('停止', 'Stop')}
@@ -618,18 +537,25 @@ export function Documents({
                       <button
                         class="secondary"
                         disabled={busy || visible.every(({ i }) => values[i])}
-                        onClick={() => start(true)}
+                        onClick={() => wb.start(true)}
                       >
                         {t('翻译本页', 'This page')}
                       </button>
                     )}
-                    {done === rows.length ? (
-                      <button class="secondary" disabled={busy} onClick={reset}>
+                    {wb.failedCount > 0 && (
+                      <button class="secondary" disabled={busy} onClick={() => wb.retryFailed()}>
+                        <RefreshCw size={15} />
+                        {t('重试失败项', 'Retry failed')} ({wb.failedCount})
+                      </button>
+                    )}
+                    {done > 0 && (
+                      <button class="secondary" disabled={busy} onClick={() => wb.clearAll()}>
                         <RotateCcw size={16} />
                         {t('清空译文', 'Clear translations')}
                       </button>
-                    ) : (
-                      <button class="primary" disabled={busy} onClick={() => start()}>
+                    )}
+                    {done < rows.length && (
+                      <button class="primary" disabled={busy} onClick={() => wb.start()}>
                         <Languages size={17} />
                         {done ? t('继续翻译', 'Resume') : t('翻译全文', 'Translate all')}
                       </button>
@@ -638,6 +564,7 @@ export function Documents({
                 )}
               </div>
             </div>
+            <UndoBanner snapshot={wb.undoSnapshot} onUndo={wb.undo} onDismiss={wb.dismissUndo} />
             <div class="row">
               <small>
                 <Processing provider={s.provider} />
@@ -653,7 +580,7 @@ export function Documents({
               label={t('导出模式', 'Export mode')}
               value={mode}
               onSelect={(mode) => {
-                if (status !== 'export' && editing === undefined) setMode(mode)
+                if (phase !== 'export' && wb.editing === undefined) setMode(mode)
               }}
               items={[
                 ['dual', t('双语对照', 'Bilingual')],
@@ -663,7 +590,7 @@ export function Documents({
             <div class="actions">
               <button
                 class="icon-button"
-                disabled={page === 1 || editing !== undefined}
+                disabled={page === 1 || wb.editing !== undefined}
                 title={t('上一页', 'Previous')}
                 onClick={() => go(page - 1)}
               >
@@ -675,7 +602,7 @@ export function Documents({
               <button
                 class="icon-button"
                 title={t('下一页', 'Next')}
-                disabled={page === pages || editing !== undefined}
+                disabled={page === pages || wb.editing !== undefined}
                 onClick={() => go(page + 1)}
               >
                 <ChevronRight size={17} />
@@ -701,81 +628,101 @@ export function Documents({
                       )}
                     </small>
                     <div class="actions">
-                      {errors[i] && (
-                        <button class="link" disabled={busy} onClick={() => start(true)}>
-                          <RefreshCw size={14} />
-                          {t('重试本页', 'Retry page')}
-                        </button>
-                      )}
-                      {editing !== i && (
-                        <button
-                          class="icon-button"
-                          title={t('校对译文', 'Edit translation')}
-                          disabled={busy}
-                          onClick={() => {
-                            setEditing(i)
-                            setDraft(values[i] || (markerList(r.source) ? r.source : ''))
-                          }}
-                        >
-                          <Pencil size={15} />
-                        </button>
+                      {wb.editing !== i && (
+                        <>
+                          <button
+                            class="icon-button"
+                            title={
+                              errors[i] && !values[i]
+                                ? t('重试此段', 'Retry segment')
+                                : t('重译此段', 'Re-translate segment')
+                            }
+                            aria-label={
+                              errors[i] && !values[i]
+                                ? t('重试此段', 'Retry segment')
+                                : t('重译此段', 'Re-translate segment')
+                            }
+                            disabled={busy}
+                            onClick={() => wb.retranslateRow(i)}
+                          >
+                            <RefreshCw size={14} />
+                          </button>
+                          <button
+                            class="icon-button"
+                            title={t('清空此段译文', 'Clear segment')}
+                            aria-label={t('清空此段译文', 'Clear segment')}
+                            disabled={busy || (!values[i] && !errors[i])}
+                            onClick={() => wb.clearRow(i)}
+                          >
+                            <RotateCcw size={14} />
+                          </button>
+                          <button
+                            class="icon-button"
+                            title={t('校对译文', 'Edit translation')}
+                            aria-label={t('校对译文', 'Edit translation')}
+                            disabled={busy}
+                            onClick={() => wb.beginEdit(i)}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
-                  {(mode === 'dual' || !values[i] || editing === i) && (
-                    <p dir="auto">{display(r, r.source)}</p>
+                  {(mode === 'dual' || !values[i] || wb.editing === i) && (
+                    <p dir="auto">{displayRow(r, r.source)}</p>
                   )}
-                  {editing === i ? (
+                  {wb.editing === i ? (
                     <div class="doc-edit">
                       <textarea
                         autoFocus
                         aria-label={t('校对译文', 'Edit translation')}
                         class="control"
                         dir="auto"
-                        value={draft}
-                        rows={Math.min(8, Math.max(2, Math.ceil(draft.length / 45)))}
+                        value={wb.draft}
+                        rows={Math.min(8, Math.max(2, Math.ceil(wb.draft.length / 45)))}
                         maxLength={50000}
-                        onInput={(e) => setDraft(e.currentTarget.value)}
+                        onInput={(e) => wb.setDraft(e.currentTarget.value)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Escape') setEditing(undefined)
+                          if (e.key === 'Escape') wb.cancelEdit()
                           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                             e.preventDefault()
-                            saveEdit(i)
+                            wb.saveEdit(i)
                           }
                         }}
                       />
-                      {markerList(r.source) && (
-                        <small>
-                          {t(
-                            '按原顺序保留所有 ⟦数字⟧ 格式标记。',
-                            'Keep every ⟦number⟧ formatting marker in its original order.',
-                          )}
-                        </small>
-                      )}
+                      <MarkerEditorHints row={r} draft={wb.draft} />
                       <div class="button-group">
-                        <button class="secondary" onClick={() => setEditing(undefined)}>
+                        <button class="secondary" onClick={wb.cancelEdit}>
                           {t('取消', 'Cancel')}
                         </button>
-                        <button class="primary" disabled={!draft.trim()} onClick={() => saveEdit(i)}>
+                        <button
+                          class="primary"
+                          disabled={!wb.draft.trim()}
+                          onClick={() => wb.saveEdit(i)}
+                        >
                           <Check size={15} />
                           {t('保存校对', 'Apply edit')}
                         </button>
                       </div>
                     </div>
-                  ) : values[i] ? (
-                    <p dir="auto" lang={s.target} class="translated">
-                      {display(r, values[i])}
-                    </p>
-                  ) : errors[i] ? (
-                    <small class="warning">{errors[i]}</small>
-                  ) : null}
+                  ) : (
+                    <>
+                      {values[i] && (
+                        <p dir="auto" lang={s.target} class="translated">
+                          {displayRow(r, values[i])}
+                        </p>
+                      )}
+                      {errors[i] && <small class="warning">{errors[i]}</small>}
+                    </>
+                  )}
                 </div>
               ))}
             </div>
           </div>
           <section class="card foot-row doc-export">
             <small>
-              {status === 'export'
+              {phase === 'export'
                 ? t('正在本机生成 PDF', 'Creating PDF locally') +
                   ' · ' +
                   Math.round(progress * 100) +
@@ -815,7 +762,7 @@ export function Documents({
                 <option value="html">HTML</option>
                 <option value="print">{t('打印 / PDF', 'Print / PDF')}</option>
               </select>
-              {status === 'export' ? (
+              {phase === 'export' ? (
                 <button class="secondary" onClick={stop}>
                   <Square size={15} />
                   {t('取消', 'Cancel')}
@@ -836,8 +783,8 @@ export function Documents({
           {rows.map((r, i) => (
             <section key={i}>
               {r.label && <small dir="ltr">{r.label}</small>}
-              {(mode === 'dual' || !values[i]) && <p dir="auto">{display(r, r.source)}</p>}
-              {values[i] && <p dir="auto">{display(r, values[i])}</p>}
+              {(mode === 'dual' || !values[i]) && <p dir="auto">{displayRow(r, r.source)}</p>}
+              {values[i] && <p dir="auto">{displayRow(r, values[i])}</p>}
             </section>
           ))}
         </section>

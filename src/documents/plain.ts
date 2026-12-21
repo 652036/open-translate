@@ -18,6 +18,7 @@ function protect(line: string) {
   )
   return {
     source,
+    markers: literals,
     restore: (result: string) => result.replace(marker, (_, id) => literals[Number(id)] ?? ''),
   }
 }
@@ -48,7 +49,7 @@ export function plainDocument(text: string, extension: string): DocumentModel {
       return
     }
     const i = rows.length
-    rows.push({ source: masked.source, display: masked.restore, label })
+    rows.push({ source: masked.source, display: masked.restore, label, markers: masked.markers })
     formatters.push((values, dual) => {
       if (!values[i]) return original
       let dst = masked.restore(values[i]).trim()
@@ -134,7 +135,7 @@ export function plainDocument(text: string, extension: string): DocumentModel {
           continue
         }
         const i = rows.length
-        rows.push({ source: mask.source, display: mask.restore })
+        rows.push({ source: mask.source, display: mask.restore, markers: mask.markers })
         formatters.push((values, dual) => {
           const translated = values[i] && mask.restore(values[i])
           return translated

@@ -179,7 +179,11 @@ export function Language({
         aria-label={label}
         value={value}
         disabled={disabled}
-        onChange={(event) => change(event.currentTarget.value as Source)}
+        onChange={(event) => {
+          const next = event.currentTarget.value as Source
+          event.currentTarget.value = value
+          change(next)
+        }}
       >
         {auto && <option value="auto">{languageName('auto', s.locale)}</option>}
         {langCodes.map((code) => (
