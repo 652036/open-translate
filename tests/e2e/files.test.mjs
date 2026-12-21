@@ -131,7 +131,8 @@ test('EPUB, DOCX, PPTX and XLSX re-open after bilingual and translation-only exp
     assert.equal(out.name, 'book.bilingual.' + ext)
     const files = unzipSync(out.buffer)
     const xml = strFromU8(files[path])
-    assert.ok(xml.includes('译文 ' + source), xml)
+    const expectedXml = ext === 'epub' ? '译文 Chapter <em>one</em>.' : '译文 ' + source
+    assert.ok(xml.includes(expectedXml), xml)
     if (ext === 'epub') {
       assert.equal(Object.keys(files)[0], 'mimetype')
       assert.match(xml, /hidden code/)
@@ -140,7 +141,7 @@ test('EPUB, DOCX, PPTX and XLSX re-open after bilingual and translation-only exp
     await app.locator('.doc-nav .tabs button').nth(1).click()
     const only = await download()
     const single = strFromU8(unzipSync(only.buffer)[path])
-    assert.ok(single.includes('译文 ' + source))
+    assert.ok(single.includes(expectedXml), single)
     assert.ok(!single.includes('<w:br') && !single.includes('<a:br'))
     await app.locator('.doc-nav .tabs button').first().click()
     await close()

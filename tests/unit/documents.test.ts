@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { decode, plainDocument } from '../../src/documents/plain'
-import { htmlExport, MAX_ROWS } from '../../src/documents/model'
+import { asText, htmlExport, MAX_ROWS } from '../../src/documents/model'
+import { bookDocument } from '../../src/documents/books'
 import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
 import { addTextLayer } from '../../src/documents/pdf-layer'
 import { PDFDocument } from 'pdf-lib'
@@ -232,4 +234,527 @@ test('interleaved two-column PDF prose reads down each column and respects full-
     pdfParagraphs(table),
     table.map((row) => row.str),
   )
+})
+
+// Lightweight XML DOM shim for running bookDocument() unit tests in Node.js without external deps.
+function installXmlShim() {
+  if (typeof globalThis.DOMParser !== 'undefined') return
+  const decodeEntities = (s: string) =>
+    s
+      .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&amp;/g, '&')
+  const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const escapeAttr = (s: string) => escapeXml(s).replace(/"/g, '&quot;')
+
+  class XmlNode {
+    nodeType: number
+    ownerDocument: XmlDoc
+    parentNode: XmlNode | null = null
+    childNodes: XmlNode[] = []
+    constructor(nodeType: number, ownerDocument: XmlDoc) {
+      this.nodeType = nodeType
+      this.ownerDocument = ownerDocument
+    }
+    get firstChild(): XmlNode | null {
+      return this.childNodes[0] ?? null
+    }
+    get nextSibling(): XmlNode | null {
+      if (!this.parentNode) return null
+      const idx = this.parentNode.childNodes.indexOf(this)
+      return idx >= 0 ? (this.parentNode.childNodes[idx + 1] ?? null) : null
+    }
+    appendChild(child: XmlNode) {
+      if (child.parentNode) child.parentNode.removeChild(child)
+      child.parentNode = this
+      this.childNodes.push(child)
+      return child
+    }
+    insertBefore(child: XmlNode, ref: XmlNode | null) {
+      if (!ref) return this.appendChild(child)
+      if (child.parentNode) child.parentNode.removeChild(child)
+      const idx = this.childNodes.indexOf(ref)
+      if (idx < 0) return this.appendChild(child)
+      child.parentNode = this
+      this.childNodes.splice(idx, 0, child)
+      return child
+    }
+    removeChild(child: XmlNode) {
+      const idx = this.childNodes.indexOf(child)
+      if (idx >= 0) {
+        this.childNodes.splice(idx, 1)
+        child.parentNode = null
+      }
+      return child
+    }
+    get textContent(): string {
+      return this.childNodes.map((c) => c.textContent).join('')
+    }
+    set textContent(value: string) {
+      for (const c of this.childNodes) c.parentNode = null
+      this.childNodes = []
+      if (value) this.appendChild(new XmlText(value, this.ownerDocument))
+    }
+    cloneNode(deep = false): XmlNode {
+      throw new Error(`cloneNode(${deep}) not implemented`)
+    }
+  }
+
+  class XmlText extends XmlNode {
+    data: string
+    constructor(data: string, ownerDocument: XmlDoc) {
+      super(3, ownerDocument)
+      this.data = data
+    }
+    override get textContent() {
+      return this.data
+    }
+    override set textContent(value: string) {
+      this.data = value
+    }
+    override cloneNode() {
+      return new XmlText(this.data, this.ownerDocument)
+    }
+  }
+
+  class XmlElement extends XmlNode {
+    nodeName: string
+    localName: string
+    prefix: string | null
+    namespaceURI: string | null
+    attrs: Array<{ name: string; value: string; ns: string | null }> = []
+    constructor(ns: string | null, qname: string, ownerDocument: XmlDoc) {
+      super(1, ownerDocument)
+      this.namespaceURI = ns
+      this.nodeName = qname
+      const colon = qname.indexOf(':')
+      this.prefix = colon >= 0 ? qname.slice(0, colon) : null
+      this.localName = colon >= 0 ? qname.slice(colon + 1) : qname
+    }
+    get attributes() {
+      return this.attrs
+    }
+    getAttribute(name: string) {
+      return this.attrs.find((a) => a.name === name)?.value ?? null
+    }
+    hasAttribute(name: string) {
+      return this.attrs.some((a) => a.name === name)
+    }
+    setAttribute(name: string, value: string) {
+      const existing = this.attrs.find((a) => a.name === name)
+      if (existing) existing.value = value
+      else this.attrs.push({ name, value, ns: null })
+    }
+    setAttributeNS(ns: string | null, name: string, value: string) {
+      const existing = this.attrs.find((a) => a.name === name)
+      if (existing) {
+        existing.value = value
+        existing.ns = ns
+      } else {
+        this.attrs.push({ name, value, ns })
+      }
+    }
+    matchesSelector(selector: string) {
+      return selector
+        .split(',')
+        .map((s) => s.trim())
+        .some((part) => {
+          if (part.startsWith('.')) {
+            const cls = this.getAttribute('class') ?? ''
+            return cls.split(/\s+/).includes(part.slice(1))
+          }
+          if (part.startsWith('[') && part.endsWith(']')) {
+            const inner = part.slice(1, -1)
+            const [k, v] = inner.split('=')
+            return v !== undefined ? this.getAttribute(k) === v : this.hasAttribute(k)
+          }
+          return this.localName.toLowerCase() === part.toLowerCase()
+        })
+    }
+    closest(selector: string): XmlElement | null {
+      let cur: XmlNode | null = this
+      while (cur instanceof XmlElement) {
+        if (cur.matchesSelector(selector)) return cur
+        cur = cur.parentNode
+      }
+      return null
+    }
+    querySelectorAll(selector: string): XmlElement[] {
+      const out: XmlElement[] = []
+      const walk = (node: XmlNode) => {
+        for (const c of node.childNodes) {
+          if (c instanceof XmlElement) {
+            if (c.matchesSelector(selector)) out.push(c)
+            walk(c)
+          }
+        }
+      }
+      walk(this)
+      return out
+    }
+    querySelector(selector: string): XmlElement | null {
+      return this.querySelectorAll(selector)[0] ?? null
+    }
+    getElementsByTagNameNS(_ns: string, name: string): XmlElement[] {
+      const out: XmlElement[] = []
+      const walk = (node: XmlNode) => {
+        for (const c of node.childNodes) {
+          if (c instanceof XmlElement) {
+            if (c.localName === name) out.push(c)
+            walk(c)
+          }
+        }
+      }
+      walk(this)
+      return out
+    }
+    override cloneNode(deep = false): XmlElement {
+      const copy = new XmlElement(this.namespaceURI, this.nodeName, this.ownerDocument)
+      copy.attrs = this.attrs.map((a) => ({ ...a }))
+      if (deep) {
+        for (const c of this.childNodes) copy.appendChild(c.cloneNode(true))
+      }
+      return copy
+    }
+  }
+
+  class XmlDoc extends XmlNode {
+    documentElement: XmlElement | null = null
+    constructor() {
+      super(9, null as unknown as XmlDoc)
+      this.ownerDocument = this
+    }
+    createElementNS(ns: string | null, qname: string) {
+      return new XmlElement(ns, qname, this)
+    }
+    createTextNode(data: string) {
+      return new XmlText(data, this)
+    }
+    getElementsByTagName(name: string) {
+      return this.documentElement ? this.documentElement.getElementsByTagNameNS('*', name) : []
+    }
+    getElementsByTagNameNS(ns: string, name: string) {
+      if (!this.documentElement) return []
+      const out: XmlElement[] = []
+      if (this.documentElement.localName === name) out.push(this.documentElement)
+      return [...out, ...this.documentElement.getElementsByTagNameNS(ns, name)]
+    }
+    querySelectorAll(selector: string) {
+      return this.documentElement ? this.documentElement.querySelectorAll(selector) : []
+    }
+  }
+
+  function parseXml(input: string): XmlDoc {
+    const doc = new XmlDoc()
+    const nsStack: Array<Record<string, string>> = [{ xml: 'http://www.w3.org/XML/1998/namespace' }]
+    const elStack: XmlElement[] = []
+    const tagRe = /<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<\/([^\s>]+)\s*>|<([^\s/>]+)([^>]*?)(\/?)>|([^<]+)/g
+    for (const m of input.matchAll(tagRe)) {
+      if (m[0].startsWith('<?') || m[0].startsWith('<!--')) continue
+      if (m[1]) {
+        elStack.pop()
+        nsStack.pop()
+      } else if (m[2]) {
+        const qname = m[2]
+        const rawAttrs = m[3] ?? ''
+        const selfClosing = m[4] === '/'
+        const nsMap = { ...nsStack.at(-1)! }
+        const attrs: Array<{ name: string; value: string; ns: string | null }> = []
+        for (const am of rawAttrs.matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+          const name = am[1]
+          const value = decodeEntities(am[2] ?? am[3] ?? '')
+          if (name === 'xmlns') nsMap[''] = value
+          else if (name.startsWith('xmlns:')) nsMap[name.slice(6)] = value
+          attrs.push({ name, value, ns: null })
+        }
+        const colon = qname.indexOf(':')
+        const prefix = colon >= 0 ? qname.slice(0, colon) : ''
+        const ns = nsMap[prefix] ?? null
+        const el = new XmlElement(ns, qname, doc)
+        el.attrs = attrs
+        const parent = elStack.at(-1)
+        if (parent) parent.appendChild(el)
+        else {
+          doc.documentElement = el
+          doc.appendChild(el)
+        }
+        if (!selfClosing) {
+          elStack.push(el)
+          nsStack.push(nsMap)
+        }
+      } else if (m[5] !== undefined) {
+        const parent = elStack.at(-1)
+        if (parent) parent.appendChild(new XmlText(decodeEntities(m[5]), doc))
+      }
+    }
+    return doc
+  }
+
+  function serializeNode(node: XmlNode): string {
+    if (node instanceof XmlText) return escapeXml(node.data)
+    if (node instanceof XmlDoc) return node.documentElement ? serializeNode(node.documentElement) : ''
+    if (node instanceof XmlElement) {
+      const attrs = node.attrs.map((a) => ` ${a.name}="${escapeAttr(a.value)}"`).join('')
+      if (!node.childNodes.length) return `<${node.nodeName}${attrs}/>`
+      return `<${node.nodeName}${attrs}>${node.childNodes.map(serializeNode).join('')}</${node.nodeName}>`
+    }
+    return ''
+  }
+
+  ;(globalThis as unknown as Record<string, unknown>).DOMParser = class {
+    parseFromString(str: string) {
+      return parseXml(str)
+    }
+  }
+  ;(globalThis as unknown as Record<string, unknown>).XMLSerializer = class {
+    serializeToString(node: XmlNode) {
+      return serializeNode(node)
+    }
+  }
+}
+
+function makeArchive(entries: Record<string, string>) {
+  return zipSync(Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, strToU8(v)])))
+}
+
+function makeEpub(bodyHtml: string) {
+  return makeArchive({
+    mimetype: 'application/epub+zip',
+    'META-INF/container.xml':
+      '<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
+    'OEBPS/content.opf':
+      '<package><manifest><item id="c1" href="chapter.xhtml"/></manifest><spine><itemref idref="c1"/></spine></package>',
+    'OEBPS/chapter.xhtml': `<html xmlns="http://www.w3.org/1999/xhtml"><body>${bodyHtml}</body></html>`,
+  })
+}
+
+test('EPUB preserves inline code, math, links, emphasis, breaks, and hides raw markers via Row.display', () => {
+  installXmlShim()
+  const epub = makeEpub(
+    '<p>Run <code>npm test</code> and press <kbd>Enter</kbd> or see <a href="ch2.xhtml"><strong>Chapter 2</strong></a>.</p>' +
+      '<p>First line<br/>Second line with <span class="hl">highlight</span> and <span translate="no">KEEP</span>.</p>',
+  )
+  const doc = bookDocument(epub, 'epub')
+  assert.equal(doc.rows.length, 2)
+  // Code and kbd are opaque tokens, not raw text in source
+  assert.ok(!doc.rows[0].source.includes('npm test'))
+  assert.ok(!doc.rows[0].source.includes('Enter'))
+  assert.match(doc.rows[0].source, /⟦\d+⟧/)
+  // Break inserts spaces so words never fuse
+  assert.ok(!doc.rows[1].source.includes('First lineSecond line'))
+  assert.ok(!doc.rows[1].source.includes('KEEP'))
+
+  // Row.display, asText(), and htmlExport() hide raw markers
+  assert.equal(
+    doc.rows[0].display?.(doc.rows[0].source),
+    'Run npm test and press Enter or see Chapter 2.',
+  )
+  assert.equal(
+    doc.rows[1].display?.(doc.rows[1].source),
+    'First line\nSecond line with highlight and KEEP.',
+  )
+  const translated = [
+    doc.rows[0].source
+      .replace('Run', '运行')
+      .replace('and press', '并按')
+      .replace('or see', '或查看')
+      .replace('Chapter 2', '第 2 章'),
+    doc.rows[1].source
+      .replace('First line', '第一行')
+      .replace('Second line with', '第二行含')
+      .replace('highlight', '高亮')
+      .replace('and', '与'),
+  ]
+  const txt = asText(doc.rows, translated, 'dual').content as string
+  assert.ok(!txt.includes('⟦'), txt)
+  assert.ok(txt.includes('运行 npm test 并按 Enter 或查看 第 2 章。'.replace('。', '.')), txt)
+  assert.ok(txt.includes('第一行\n第二行含 高亮 与 KEEP.'), txt)
+  const html = htmlExport('Book', doc.rows, translated, 'dual', 'zh-CN').content
+  assert.ok(!html.includes('⟦'), html)
+
+  // Both only and dual exports preserve code, kbd, non-empty <a href>, <strong>, <br/>, styled <span>, translate="no"
+  for (const mode of ['only', 'dual'] as const) {
+    const out = doc.serialize(translated, mode, 'zh-CN')
+    const xhtml = strFromU8(unzipSync(out.content as Uint8Array)['OEBPS/chapter.xhtml'])
+    assert.ok(!xhtml.includes('⟦'), xhtml)
+    assert.ok(xhtml.includes('<code>npm test</code>'), xhtml)
+    assert.ok(xhtml.includes('<kbd>Enter</kbd>'), xhtml)
+    assert.ok(xhtml.includes('<a href="ch2.xhtml"><strong>第 2 章</strong></a>'), xhtml)
+    assert.ok(
+      xhtml.includes(
+        '第一行<br/>第二行含 <span class="hl">高亮</span> 与 <span translate="no">KEEP</span>.',
+      ),
+      xhtml,
+    )
+    if (mode === 'dual') {
+      assert.ok(xhtml.includes('<span lang="zh-CN" dir="auto">运行 <code>npm test</code>'), xhtml)
+      assert.ok(xhtml.includes('<a href="ch2.xhtml"><strong>Chapter 2</strong></a>'), xhtml)
+    }
+  }
+})
+
+test('DOCX merges adjacent identical runs, prevents bold bleed, and preserves hyperlinks, breaks, and xml:space', () => {
+  installXmlShim()
+  const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+  const r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+  const xml =
+    `<w:document xmlns:w="${w}" xmlns:r="${r}"><w:body>` +
+    // Fragmented identical runs should merge to 0 markers
+    `<w:p><w:r><w:rPr><w:i/></w:rPr><w:t>Hel</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>lo world</w:t></w:r></w:p>` +
+    // Bold lead-in + plain body + line break + tab + hyperlink
+    `<w:p><w:pPr><w:jc w:val="left"/></w:pPr>` +
+    `<w:r><w:rPr><w:b/></w:rPr><w:t>Note:</w:t></w:r>` +
+    `<w:r><w:t xml:space="preserve"> First line</w:t><w:br/><w:t>Second</w:t><w:tab/><w:t>item </w:t></w:r>` +
+    `<w:hyperlink r:id="rId1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>Click here</w:t></w:r></w:hyperlink>` +
+    `</w:p></w:body></w:document>`
+
+  const doc = bookDocument(makeArchive({ 'word/document.xml': xml }), 'docx')
+  assert.equal(doc.rows.length, 2)
+  // Row 0 merged identical italic runs -> no markers needed
+  assert.equal(doc.rows[0].source, 'Hello world')
+  // Row 1 has no fused words across <w:br/> or <w:tab/>
+  assert.ok(!doc.rows[1].source.includes('First lineSecond'))
+  assert.ok(!doc.rows[1].source.includes('Seconditem'))
+  assert.equal(doc.rows[1].display?.(doc.rows[1].source), 'Note: First line\nSecond\titem Click here')
+
+  const translated = [
+    '你好世界',
+    doc.rows[1].source
+      .replace('Note:', '注意：')
+      .replace('First line', '第一行')
+      .replace('Second', '第二')
+      .replace('item', '项')
+      .replace('Click here', '点击这里'),
+  ]
+
+  for (const mode of ['only', 'dual'] as const) {
+    const out = doc.serialize(translated, mode, 'zh-CN')
+    const outXml = strFromU8(unzipSync(out.content as Uint8Array)['word/document.xml'])
+    assert.ok(!outXml.includes('⟦'), outXml)
+    // Italic rPr cloned onto translated run
+    assert.ok(outXml.includes('<w:r><w:rPr><w:i/></w:rPr><w:t>你好世界</w:t></w:r>'), outXml)
+    // Paragraph properties preserved
+    assert.ok(outXml.includes('<w:pPr><w:jc w:val="left"/></w:pPr>'), outXml)
+    // Bold lead-in confined to 注意：, not bleeding onto 第一行
+    assert.ok(outXml.includes('<w:r><w:rPr><w:b/></w:rPr><w:t>注意：</w:t></w:r>'), outXml)
+    assert.ok(outXml.includes('<w:r><w:t xml:space="preserve"> 第一行</w:t></w:r>'), outXml)
+    // Line break and tab preserved
+    assert.ok(outXml.includes('<w:br/>'), outXml)
+    assert.ok(outXml.includes('<w:tab/>'), outXml)
+    // Hyperlink target and label preserved
+    assert.ok(
+      outXml.includes(
+        '<w:hyperlink r:id="rId1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>点击这里</w:t></w:r></w:hyperlink>',
+      ),
+      outXml,
+    )
+  }
+})
+
+test('PPTX clones <a:rPr>, preserves <a:br/> and <a:hlinkClick>, and inserts before <a:endParaRPr>', () => {
+  installXmlShim()
+  const p = 'http://schemas.openxmlformats.org/presentationml/2006/main'
+  const a = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+  const r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+  const slide =
+    `<p:sld xmlns:p="${p}" xmlns:a="${a}" xmlns:r="${r}"><p:txBody>` +
+    `<a:p><a:r><a:rPr lang="en-US" sz="2800" b="1"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:rPr><a:t>Dark </a:t></a:r>` +
+    `<a:r><a:rPr lang="en-US" sz="2800" b="1"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:rPr><a:t>Title</a:t></a:r><a:endParaRPr lang="en-US"/></a:p>` +
+    `<a:p><a:r><a:rPr sz="1600"/><a:t>Line 1</a:t></a:r><a:br/><a:r><a:rPr sz="1600"/><a:t>See </a:t></a:r>` +
+    `<a:r><a:rPr sz="1600"><a:hlinkClick r:id="rId2"/></a:rPr><a:t>docs</a:t></a:r><a:endParaRPr lang="en-US"/></a:p>` +
+    `</p:txBody></p:sld>`
+
+  const doc = bookDocument(makeArchive({ 'ppt/slides/slide1.xml': slide }), 'pptx')
+  assert.equal(doc.rows.length, 2)
+  // Merged identical white 28pt runs -> 0 markers
+  assert.equal(doc.rows[0].source, 'Dark Title')
+  assert.equal(doc.rows[1].display?.(doc.rows[1].source), 'Line 1\nSee docs')
+
+  const translated = [
+    '深色标题',
+    doc.rows[1].source.replace('Line 1', '第一行').replace('See', '查看').replace('docs', '文档'),
+  ]
+
+  for (const mode of ['only', 'dual'] as const) {
+    const out = doc.serialize(translated, mode, 'zh-CN')
+    const outXml = strFromU8(unzipSync(out.content as Uint8Array)['ppt/slides/slide1.xml'])
+    assert.ok(!outXml.includes('⟦'), outXml)
+    assert.ok(
+      outXml.includes(
+        '<a:r><a:rPr lang="en-US" sz="2800" b="1"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:rPr><a:t>深色标题</a:t></a:r><a:endParaRPr lang="en-US"/>',
+      ),
+      outXml,
+    )
+    assert.ok(
+      outXml.includes(
+        '<a:r><a:rPr sz="1600"><a:hlinkClick r:id="rId2"/></a:rPr><a:t>文档</a:t></a:r><a:endParaRPr lang="en-US"/>',
+      ),
+      outXml,
+    )
+    // Ensure non-link translated run did not inherit hlinkClick
+    assert.ok(
+      outXml.includes(
+        '<a:r><a:rPr sz="1600"/><a:t>第一行</a:t></a:r><a:br/><a:r><a:rPr sz="1600"/><a:t>查看 </a:t></a:r>',
+      ),
+      outXml,
+    )
+  }
+})
+
+test('Marker cap and dropped/corrupted markers fall back cleanly to dominant run style', () => {
+  installXmlShim()
+  const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+  // 25 differently sized runs (> 40 markers) plus a long dominant bold run
+  const manyRuns =
+    '<w:r><w:rPr><w:b/></w:rPr><w:t>Dominant bold text spanning many characters </w:t></w:r>' +
+    Array.from(
+      { length: 25 },
+      (_, i) => `<w:r><w:rPr><w:sz w:val="${20 + i}"/></w:rPr><w:t>w${i} </w:t></w:r>`,
+    ).join('')
+  const simpleStyled =
+    '<w:r><w:rPr><w:i/></w:rPr><w:t>Mostly italic sentence </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>bold</w:t></w:r>'
+  const xml = `<w:document xmlns:w="${w}"><w:body><w:p>${manyRuns}</w:p><w:p>${simpleStyled}</w:p></w:body></w:document>`
+
+  const doc = bookDocument(makeArchive({ 'word/document.xml': xml }), 'docx')
+  // Paragraph 0 exceeded 40-marker cap -> plain extraction with 0 markers
+  assert.ok(!doc.rows[0].source.includes('⟦'), doc.rows[0].source)
+  // Paragraph 1 has markers, but provider drops them -> clean fallback to dominant italic style
+  assert.ok(doc.rows[1].source.includes('⟦0⟧'), doc.rows[1].source)
+
+  const out = doc.serialize(['全部译文内容', '丢失标记的译文 ⟦0⟧ 粗体'], 'only', 'zh-CN')
+  const outXml = strFromU8(unzipSync(out.content as Uint8Array)['word/document.xml'])
+  assert.ok(!outXml.includes('⟦'), outXml)
+  assert.ok(outXml.includes('<w:r><w:rPr><w:b/></w:rPr><w:t>全部译文内容</w:t></w:r>'), outXml)
+  assert.ok(
+    outXml.includes(
+      '<w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">丢失标记的译文  粗体</w:t></w:r>',
+    ),
+    outXml,
+  )
+})
+
+test('XLSX extraction and dual-mode newline insertion remain unchanged', () => {
+  installXmlShim()
+  const xml =
+    '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Product name</t></si></sst>'
+  const doc = bookDocument(makeArchive({ 'xl/sharedStrings.xml': xml }), 'xlsx')
+  assert.equal(doc.rows.length, 1)
+  assert.equal(doc.rows[0].source, 'Product name')
+  assert.equal(doc.rows[0].display, undefined)
+  const dual = strFromU8(
+    unzipSync(doc.serialize(['产品名称'], 'dual', 'zh-CN').content as Uint8Array)[
+      'xl/sharedStrings.xml'
+    ],
+  )
+  assert.ok(dual.includes('<t>Product name\n产品名称</t>'), dual)
+  const only = strFromU8(
+    unzipSync(doc.serialize(['产品名称'], 'only', 'zh-CN').content as Uint8Array)[
+      'xl/sharedStrings.xml'
+    ],
+  )
+  assert.ok(only.includes('<t>产品名称</t>'), only)
 })

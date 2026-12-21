@@ -12032,7 +12032,7 @@
     return post && !post.querySelector(blocksInsidePost) ? post : void 0;
   }
   function serialize(nodes, skip2, enhance, post, checkStyle = !1) {
-    let marks = [], textNodes2 = [];
+    let marks = [], textNodes = [];
     function token(mark) {
       return `⟦${marks.push(mark) - 1}⟧`;
     }
@@ -12040,7 +12040,7 @@
     function read2(node) {
       if (node.nodeType === Node.TEXT_NODE) {
         let value = (node.textContent ?? "").replace(marker, keep);
-        return twitter ? (checkStyle && value.trim() && textNodes2.push(node), value) : post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
+        return twitter ? (checkStyle && value.trim() && textNodes.push(node), value) : post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
       }
       if (!(node instanceof HTMLElement) || node.matches(own) || checkStyle && hidden(node)) return "";
       if (node.matches("code,kbd,samp,var")) return token({ type: "code", value: node.textContent ?? "" });
@@ -12049,9 +12049,9 @@
       if (post && node instanceof HTMLImageElement && node.alt.length <= 24 && /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(node.alt) && !new RegExp("\\p{L}", "u").test(node.alt))
         return token({ type: "emoji", value: node.alt });
       if (node instanceof HTMLAnchorElement && (twitter || /^https?:$/.test(node.protocol))) {
-        let safe = /^https?:$/.test(node.protocol), open = safe ? token({ type: "open", tag: "a", href: node.href }) : "", start = marks.length, editable = textNodes2.length, label2 = inner(node);
+        let safe = /^https?:$/.test(node.protocol), open = safe ? token({ type: "open", tag: "a", href: node.href }) : "", start = marks.length, editable = textNodes.length, label2 = inner(node);
         if (twitter) {
-          textNodes2.length = editable;
+          textNodes.length = editable;
           let visible = compact(
             label2.replace(marker, (_3, id) => {
               let mark = marks[Number(id)];
@@ -12083,7 +12083,7 @@
       (breaks) => " " + Array.from(breaks, () => token({ type: "newline" })).join("") + `
 `
     ).replace(marker, (key, id) => marks[Number(id)]?.type === "br" ? " " + key + `
-` : key), marks, textNodes: textNodes2 } : { text: compact(joined), marks, textNodes: void 0 };
+` : key), marks, textNodes } : { text: compact(joined), marks, textNodes: void 0 };
   }
   function richText(host, translated, marks) {
     let container = host, cursor = 0;
@@ -12189,7 +12189,7 @@
     let { parent, nodes, hint } = segment;
     if (!parent.isConnected || twitter && ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule, !1, segment.bio)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
       return;
-    let { text, marks, textNodes: textNodes2 } = serialize(
+    let { text, marks, textNodes } = serialize(
       nodes,
       excluded(rule, twitter),
       s3.enhance,
@@ -12197,7 +12197,7 @@
       !0
     );
     if (!(!hasWords(text) || text.length > 3e4 || marks.length > 500) && !skipTarget(text, s3, hint))
-      return { ...segment, text, marks, textNodes: textNodes2 };
+      return { ...segment, text, marks, textNodes };
   }
 
   // src/content/style.ts
@@ -16271,46 +16271,475 @@ registerProcessor(
     let ns = kind === "docx" ? "wordprocessingml" : "drawingml";
     return tags(doc, "p").filter((el) => el.namespaceURI?.includes(ns) && !tags(el, "p").length);
   }
-  function textNodes(kind, el) {
-    if (kind !== "epub") return tags(el, "t").filter((n2) => n2.namespaceURI === el.namespaceURI);
-    let walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode())
-      node.parentElement?.closest("script,style,code,math,[translate=no],.notranslate,[hidden]") || nodes.push(node);
-    return nodes;
+  var XML_NS = "http://www.w3.org/XML/1998/namespace", MAX_INLINE_MARKERS = 40, epubSkipped = /* @__PURE__ */ new Set(["script", "style"]), epubOpaque = /* @__PURE__ */ new Set(["code", "math", "kbd", "samp"]), epubPaired = /* @__PURE__ */ new Set(["a", "em", "i", "strong", "b", "sup", "sub"]);
+  function localName(el) {
+    return (el.localName || el.nodeName.replace(/^[^:]+:/, "")).toLowerCase();
+  }
+  function isElement(node) {
+    return node.nodeType === 1;
+  }
+  function directChildren(el) {
+    let out = [];
+    for (let child = el.firstChild; child; child = child.nextSibling)
+      isElement(child) && out.push(child);
+    return out;
+  }
+  function firstChildTag(el, name, ns) {
+    for (let child = el.firstChild; child; child = child.nextSibling)
+      if (isElement(child) && localName(child) === name && (!ns || child.namespaceURI === ns))
+        return child;
+    return null;
+  }
+  function hasClass(el, name) {
+    let value = el.getAttribute("class");
+    return !!value && value.trim().split(/\s+/).includes(name);
+  }
+  function isEpubSkipped(el) {
+    return epubSkipped.has(localName(el)) || el.hasAttribute("hidden");
+  }
+  function isEpubOpaque(el) {
+    return epubOpaque.has(localName(el)) || el.getAttribute("translate") === "no" || hasClass(el, "notranslate");
+  }
+  function isEpubPaired(el) {
+    let name = localName(el);
+    return epubPaired.has(name) || name === "span" && el.attributes.length > 0;
+  }
+  function xmlKey(el) {
+    return el ? new XMLSerializer().serializeToString(el) : "";
+  }
+  function setXmlSpace(el, text) {
+    /^\s|\s$|\s{2,}/.test(text) && el.setAttributeNS(XML_NS, "xml:space", "preserve");
+  }
+  function makeElement(el, name) {
+    return el.ownerDocument.createElementNS(el.namespaceURI, el.prefix ? el.prefix + ":" + name : name);
+  }
+  function createDisplay(tokens) {
+    if (!tokens.length) return;
+    let specs = tokens.map((token) => token.kind === "open" || token.kind === "close" ? { kind: token.kind, text: "" } : token.kind === "opaque" ? { kind: "opaque", text: token.display } : token.kind === "break" ? { kind: "break", text: token.display } : { kind: "literal", text: token.value });
+    return (text) => text ? text.replace(marker, (_3, id) => specs[Number(id)]?.text ?? "").replace(/ ?\n ?/g, `
+`).replace(/ ?\t ?/g, "	") : "";
+  }
+  function plainFallbackText(kind, el) {
+    if (kind === "epub") {
+      let walk2 = (node) => {
+        if (node.nodeType === 3) return node.textContent ?? "";
+        if (!isElement(node) || isEpubSkipped(node)) return "";
+        if (localName(node) === "br") return " ";
+        if (isEpubOpaque(node)) return node.textContent ?? "";
+        let out = "";
+        for (let child = node.firstChild; child; child = child.nextSibling) out += walk2(child);
+        return out;
+      };
+      return compact(walk2(el));
+    }
+    let ns = el.namespaceURI, walk = (node) => {
+      if (!isElement(node)) return "";
+      let name = localName(node);
+      if (node.namespaceURI === ns) {
+        if (name === "ppr" || name === "rpr" || name === "endpararpr") return "";
+        if (name === "t") return node.textContent ?? "";
+        if (name === "br" || name === "cr" || name === "tab") return " ";
+      }
+      let out = "";
+      for (let child = node.firstChild; child; child = child.nextSibling) out += walk(child);
+      return out;
+    };
+    return compact(walk(el));
+  }
+  function mergeRuns(runs2) {
+    let merged = [];
+    for (let run of runs2) {
+      let prev = merged.at(-1);
+      prev && prev.rPrKey === run.rPrKey ? prev.pieces.push(...run.pieces) : merged.push({ ...run, pieces: run.pieces.slice() });
+    }
+    return merged;
+  }
+  function runWeight(run) {
+    let weight = 0;
+    for (let piece of run.pieces)
+      piece.kind === "text" && (weight += piece.value.replace(/\s+/gu, "").length);
+    return weight;
+  }
+  function chooseDominant(runs2, avoidLinks = !1) {
+    let candidates2 = avoidLinks && runs2.some((r3) => !r3.hasLink && runWeight(r3) > 0) ? runs2.filter((r3) => !r3.hasLink) : runs2, weights = /* @__PURE__ */ new Map();
+    for (let run of candidates2) {
+      let w2 = runWeight(run);
+      if (!w2) continue;
+      let entry = weights.get(run.rPrKey);
+      entry ? entry.weight += w2 : weights.set(run.rPrKey, { weight: w2, rPr: run.rPr });
+    }
+    let bestKey = "", bestWeight = -1, bestRPr = null;
+    for (let [key, entry] of weights)
+      (entry.weight > bestWeight || entry.weight === bestWeight && key === "") && (bestKey = key, bestWeight = entry.weight, bestRPr = entry.rPr);
+    return { key: bestKey, rPr: bestRPr };
+  }
+  function collectDocxRun(el, ns) {
+    let rPr = firstChildTag(el, "rpr", ns), pieces = [];
+    for (let child of directChildren(el)) {
+      if (child.namespaceURI !== ns) continue;
+      let name = localName(child);
+      if (name === "t") {
+        let value = child.textContent ?? "";
+        value && pieces.push({ kind: "text", value });
+      } else name === "br" || name === "cr" ? pieces.push({ kind: "break", el: child, display: `
+` }) : name === "tab" && pieces.push({ kind: "break", el: child, display: "	" });
+    }
+    return pieces.length ? { rPr, rPrKey: xmlKey(rPr), hasLink: !1, pieces } : null;
+  }
+  function collectPptxRun(el, ns) {
+    let rPr = firstChildTag(el, "rpr", ns), pieces = [];
+    for (let child of directChildren(el)) {
+      if (child.namespaceURI !== ns) continue;
+      let name = localName(child);
+      if (name === "t") {
+        let value = child.textContent ?? "";
+        value && pieces.push({ kind: "text", value });
+      } else name === "br" ? pieces.push({ kind: "break", el: child, display: `
+` }) : name === "tab" && pieces.push({ kind: "break", el: child, display: "	" });
+    }
+    if (!pieces.length) return null;
+    let hasLink = !!rPr && tags(rPr, "hlinkClick").length > 0;
+    return { rPr, rPrKey: xmlKey(rPr), hasLink, pieces };
+  }
+  function wrapTrimmed(inner, emitOpen, emitClose, hasStructuredContent) {
+    if (!inner.trim() && !hasStructuredContent) return inner;
+    let lead = inner.match(/^\s*/)?.[0] ?? "", trail = inner.match(/\s*$/)?.[0] ?? "", core = inner.slice(lead.length, inner.length - trail.length);
+    return core ? lead + emitOpen() + core + emitClose() + trail : inner;
+  }
+  function tokenizeEpub(el) {
+    let tokens = [], push = (token) => `⟦${tokens.push(token) - 1}⟧`, escapeLiterals = (value) => value.replace(marker, (m3) => push({ kind: "literal", value: m3 })), walk = (node) => {
+      if (node.nodeType === 3) return escapeLiterals(node.textContent ?? "");
+      if (!isElement(node) || isEpubSkipped(node)) return "";
+      if (localName(node) === "br") return " " + push({ kind: "break", el: node, display: `
+` }) + " ";
+      if (isEpubOpaque(node))
+        return push({ kind: "opaque", el: node, display: node.textContent ?? "" });
+      if (isEpubPaired(node)) {
+        let startLen = tokens.length, openId = -1, inner = "", children = Array.from(node.childNodes);
+        openId = tokens.push({ kind: "open", closeId: -1, el: node }) - 1;
+        for (let child of children) inner += walk(child);
+        let hasNestedTokens = tokens.length > startLen + 1, lead = inner.match(/^\s*/)?.[0] ?? "", trail = inner.match(/\s*$/)?.[0] ?? "", core = inner.slice(lead.length, inner.length - trail.length);
+        if (!core && !hasNestedTokens)
+          return tokens.length = startLen, inner;
+        let closeId = tokens.push({ kind: "close", openId }) - 1;
+        return tokens[openId].closeId = closeId, `${lead}⟦${openId}⟧${core}⟦${closeId}⟧${trail}`;
+      }
+      let out = "";
+      for (let child = node.firstChild; child; child = child.nextSibling) out += walk(child);
+      return out;
+    }, raw = "";
+    for (let child = el.firstChild; child; child = child.nextSibling) raw += walk(child);
+    return tokens.length > MAX_INLINE_MARKERS ? { source: plainFallbackText("epub", el), tokens: [], dominantRPr: null } : {
+      source: compact(raw),
+      tokens,
+      dominantRPr: null,
+      display: createDisplay(tokens)
+    };
+  }
+  function emitPieces(pieces, tokens) {
+    let push = (token) => `⟦${tokens.push(token) - 1}⟧`, out = "", hasBreak = !1;
+    for (let piece of pieces)
+      piece.kind === "text" ? out += piece.value.replace(marker, (m3) => push({ kind: "literal", value: m3 })) : (hasBreak = !0, out += " " + push({ kind: "break", el: piece.el, display: piece.display }) + " ");
+    return { text: out, hasBreak };
+  }
+  function emitRunWithStyle(run, baseKey, tokens, hasText) {
+    if (run.rPrKey === baseKey || !hasText)
+      return emitPieces(run.pieces, tokens).text;
+    let startLen = tokens.length, openId = tokens.push({ kind: "open", closeId: -1, rPr: run.rPr }) - 1, { text, hasBreak } = emitPieces(run.pieces, tokens), wrapped = wrapTrimmed(
+      text,
+      () => `⟦${openId}⟧`,
+      () => {
+        let closeId = tokens.push({ kind: "close", openId }) - 1;
+        return tokens[openId].closeId = closeId, `⟦${closeId}⟧`;
+      },
+      hasBreak
+    );
+    return tokens.length === startLen + 1 && (tokens.length = startLen), wrapped;
+  }
+  function tokenizeDocx(el) {
+    let ns = el.namespaceURI, items = [], directRuns = [], allRuns = [];
+    for (let child of directChildren(el)) {
+      if (child.namespaceURI !== ns) continue;
+      let name = localName(child);
+      if (name === "r") {
+        let run = collectDocxRun(child, ns);
+        if (!run) continue;
+        directRuns.push(run), allRuns.push(run);
+        let prev = items.at(-1);
+        prev && prev.kind === "run" && prev.run.rPrKey === run.rPrKey ? prev.run.pieces.push(...run.pieces) : items.push({ kind: "run", run: { ...run, pieces: run.pieces.slice() } });
+      } else if (name === "hyperlink") {
+        let rawRuns = [];
+        for (let hChild of directChildren(child))
+          if (hChild.namespaceURI === ns && localName(hChild) === "r") {
+            let run = collectDocxRun(hChild, ns);
+            run && rawRuns.push(run);
+          }
+        let merged = mergeRuns(rawRuns);
+        if (!merged.length) continue;
+        allRuns.push(...merged), items.push({ kind: "hyperlink", el: child, runs: merged });
+      }
+    }
+    let dominant = chooseDominant(directRuns.length ? directRuns : allRuns), tokens = [], raw = "";
+    for (let item of items)
+      if (item.kind === "run")
+        raw += emitRunWithStyle(item.run, dominant.key, tokens, runWeight(item.run) > 0);
+      else {
+        let linkDom = chooseDominant(item.runs), startLen = tokens.length, openId = tokens.push({
+          kind: "open",
+          closeId: -1,
+          hyperlink: item.el,
+          rPr: linkDom.rPr
+        }) - 1, inner = "", hasBreak = !1;
+        for (let run of item.runs)
+          run.pieces.some((p3) => p3.kind === "break") && (hasBreak = !0), inner += emitRunWithStyle(run, linkDom.key, tokens, runWeight(run) > 0);
+        let wrapped = wrapTrimmed(
+          inner,
+          () => `⟦${openId}⟧`,
+          () => {
+            let closeId = tokens.push({ kind: "close", openId }) - 1;
+            return tokens[openId].closeId = closeId, `⟦${closeId}⟧`;
+          },
+          hasBreak
+        );
+        tokens.length === startLen + 1 && (tokens.length = startLen), raw += wrapped;
+      }
+    return tokens.length > MAX_INLINE_MARKERS ? {
+      source: plainFallbackText("docx", el),
+      tokens: [],
+      dominantRPr: dominant.rPr
+    } : {
+      source: compact(raw),
+      tokens,
+      dominantRPr: dominant.rPr,
+      display: createDisplay(tokens)
+    };
+  }
+  function tokenizePptx(el) {
+    let ns = el.namespaceURI, items = [], allRuns = [];
+    for (let child of directChildren(el)) {
+      if (child.namespaceURI !== ns) continue;
+      let name = localName(child);
+      if (name === "r") {
+        let run = collectPptxRun(child, ns);
+        if (!run) continue;
+        allRuns.push(run);
+        let prev = items.at(-1);
+        prev && prev.kind === "run" && prev.run.rPrKey === run.rPrKey ? prev.run.pieces.push(...run.pieces) : items.push({ kind: "run", run: { ...run, pieces: run.pieces.slice() } });
+      } else name === "br" ? items.push({ kind: "break", el: child, display: `
+` }) : name === "tab" ? items.push({ kind: "break", el: child, display: "	" }) : name === "fld" && items.push({ kind: "opaque", el: child });
+    }
+    let dominant = chooseDominant(allRuns, !0), tokens = [], push = (token) => `⟦${tokens.push(token) - 1}⟧`, raw = "";
+    for (let item of items)
+      item.kind === "run" ? raw += emitRunWithStyle(item.run, dominant.key, tokens, runWeight(item.run) > 0) : item.kind === "break" ? raw += " " + push({ kind: "break", el: item.el, display: item.display }) + " " : raw += push({ kind: "opaque", el: item.el, display: item.el.textContent ?? "" });
+    return tokens.length > MAX_INLINE_MARKERS ? {
+      source: plainFallbackText("pptx", el),
+      tokens: [],
+      dominantRPr: dominant.rPr
+    } : {
+      source: compact(raw),
+      tokens,
+      dominantRPr: dominant.rPr,
+      display: createDisplay(tokens)
+    };
+  }
+  function tokenizeParagraph(kind, el) {
+    return kind === "epub" ? tokenizeEpub(el) : kind === "docx" ? tokenizeDocx(el) : tokenizePptx(el);
+  }
+  function validMarkers(dst, tokens) {
+    if (!tokens.length) return !marker.test(dst);
+    marker.lastIndex = 0;
+    let seen = /* @__PURE__ */ new Set(), stack = [];
+    for (let match of dst.matchAll(marker)) {
+      let id = Number(match[1]);
+      if (id < 0 || id >= tokens.length || seen.has(id)) return !1;
+      seen.add(id);
+      let token = tokens[id];
+      if (token.kind === "open")
+        stack.push(token.closeId);
+      else if (token.kind === "close" && stack.pop() !== id)
+        return !1;
+    }
+    return seen.size === tokens.length && stack.length === 0;
+  }
+  function parseDstParts(dst, tokens) {
+    let parts = [], cursor = 0;
+    for (let match of dst.matchAll(marker)) {
+      let index2 = match.index;
+      index2 > cursor && parts.push({ kind: "text", value: dst.slice(cursor, index2) }), parts.push({ kind: "token", token: tokens[Number(match[1])] }), cursor = index2 + match[0].length;
+    }
+    cursor < dst.length && parts.push({ kind: "text", value: dst.slice(cursor) });
+    for (let i4 = 0; i4 < parts.length; i4++) {
+      let part = parts[i4];
+      if (part.kind !== "text") continue;
+      let value = part.value, prev = parts[i4 - 1], next = parts[i4 + 1];
+      prev?.kind === "token" && prev.token.kind === "break" && value.startsWith(" ") && (value = value.slice(1)), next?.kind === "token" && next.token.kind === "break" && value.endsWith(" ") && (value = value.slice(0, -1)), part.value = value;
+    }
+    return parts;
+  }
+  function rebuildEpubNodes(el, dst, parsed) {
+    let doc = el.ownerDocument;
+    if (!validMarkers(dst, parsed.tokens)) {
+      let lines = (parsed.display ? parsed.display(dst) : dst).replace(marker, "").split(`
+`), out = [];
+      return lines.forEach((line, i4) => {
+        i4 && out.push(makeElement(el, "br")), line && out.push(doc.createTextNode(line));
+      }), out;
+    }
+    let root = [], stack = [], append = (node) => {
+      let parent = stack.at(-1);
+      parent ? parent.appendChild(node) : root.push(node);
+    };
+    for (let part of parseDstParts(dst, parsed.tokens)) {
+      if (part.kind === "text") {
+        part.value && append(doc.createTextNode(part.value));
+        continue;
+      }
+      let { token } = part;
+      if (token.kind === "open" && token.el) {
+        let clone = token.el.cloneNode(!1);
+        append(clone), stack.push(clone);
+      } else token.kind === "close" ? stack.pop() : token.kind === "opaque" || token.kind === "break" ? append(token.el.cloneNode(!0)) : token.kind === "literal" && append(doc.createTextNode(token.value));
+    }
+    return root;
+  }
+  function makeDocxRun(el, rPr, child) {
+    let run = makeElement(el, "r");
+    return rPr && run.appendChild(rPr.cloneNode(!0)), run.appendChild(child), run;
+  }
+  function makeDocxTextNode(el, value) {
+    let t3 = makeElement(el, "t");
+    return setXmlSpace(t3, value), t3.textContent = value, t3;
+  }
+  function rebuildDocxNodes(el, dst, parsed) {
+    if (!validMarkers(dst, parsed.tokens)) {
+      let clean3 = (parsed.display ? parsed.display(dst) : dst).replace(marker, ""), out2 = [];
+      return clean3.split(`
+`).forEach((line, i4) => {
+        i4 && out2.push(makeDocxRun(el, parsed.dominantRPr, makeElement(el, "br"))), line && out2.push(makeDocxRun(el, parsed.dominantRPr, makeDocxTextNode(el, line)));
+      }), out2;
+    }
+    let out = [], currentHyperlink = null, rPrStack = [parsed.dominantRPr], hyperlinkStack = [], appendNode = (node) => {
+      currentHyperlink ? currentHyperlink.appendChild(node) : out.push(node);
+    };
+    for (let part of parseDstParts(dst, parsed.tokens)) {
+      let activeRPr = rPrStack.at(-1) ?? null;
+      if (part.kind === "text") {
+        part.value && appendNode(makeDocxRun(el, activeRPr, makeDocxTextNode(el, part.value)));
+        continue;
+      }
+      let { token } = part;
+      if (token.kind === "open")
+        if (token.hyperlink) {
+          let link = token.hyperlink.cloneNode(!1);
+          out.push(link), currentHyperlink = link, rPrStack.push(token.rPr ?? null), hyperlinkStack.push(!0);
+        } else
+          rPrStack.push(token.rPr ?? null), hyperlinkStack.push(!1);
+      else token.kind === "close" ? (rPrStack.length > 1 && rPrStack.pop(), hyperlinkStack.pop() && (currentHyperlink = null)) : token.kind === "break" ? appendNode(makeDocxRun(el, activeRPr, token.el.cloneNode(!0))) : token.kind === "literal" && appendNode(makeDocxRun(el, activeRPr, makeDocxTextNode(el, token.value)));
+    }
+    return out;
+  }
+  function makePptxRun(el, rPr, value) {
+    let run = makeElement(el, "r");
+    rPr && run.appendChild(rPr.cloneNode(!0));
+    let t3 = makeElement(el, "t");
+    return t3.textContent = value, run.appendChild(t3), run;
+  }
+  function rebuildPptxNodes(el, dst, parsed) {
+    if (!validMarkers(dst, parsed.tokens)) {
+      let clean3 = (parsed.display ? parsed.display(dst) : dst).replace(marker, ""), out2 = [];
+      return clean3.split(`
+`).forEach((line, i4) => {
+        i4 && out2.push(makeElement(el, "br")), line && out2.push(makePptxRun(el, parsed.dominantRPr, line));
+      }), out2;
+    }
+    let out = [], rPrStack = [parsed.dominantRPr];
+    for (let part of parseDstParts(dst, parsed.tokens)) {
+      let activeRPr = rPrStack.at(-1) ?? null;
+      if (part.kind === "text") {
+        part.value && out.push(makePptxRun(el, activeRPr, part.value));
+        continue;
+      }
+      let { token } = part;
+      token.kind === "open" ? rPrStack.push(token.rPr ?? null) : token.kind === "close" ? rPrStack.length > 1 && rPrStack.pop() : token.kind === "break" || token.kind === "opaque" ? out.push(token.el.cloneNode(!0)) : token.kind === "literal" && out.push(makePptxRun(el, activeRPr, token.value));
+    }
+    return out;
+  }
+  function xlsxTextNodes(el) {
+    return tags(el, "t").filter((n2) => n2.namespaceURI === el.namespaceURI);
   }
   function insert(kind, el, dst, dual, lang) {
-    let doc = el.ownerDocument, make = (name) => doc.createElementNS(el.namespaceURI, el.prefix ? el.prefix + ":" + name : name), original = textNodes(kind, el);
-    if (!dual) {
-      original.forEach((node, index2) => {
-        node.textContent = index2 === 0 ? dst : "";
-      });
-      return;
-    }
-    if (kind === "epub") {
-      let span = make("span");
-      span.setAttribute("lang", lang), span.setAttribute("dir", "auto"), span.textContent = dst, el.append(make("br"), span);
-    } else if (kind === "xlsx") {
+    if (kind === "xlsx") {
+      let original = xlsxTextNodes(el);
+      if (!dual) {
+        original.forEach((node, index2) => {
+          node.textContent = index2 === 0 ? dst : "";
+        });
+        return;
+      }
       let last = original.at(-1);
       last && (last.textContent += `
 ` + dst);
-    } else {
-      let run = make("r"), text = make("t");
-      if (kind === "docx" && run.append(make("br")), text.textContent = dst, run.append(text), kind === "pptx") {
-        let end = tags(el, "endParaRPr")[0] ?? null;
-        el.insertBefore(make("br"), end), el.insertBefore(run, end);
-      } else el.append(run);
+      return;
     }
+    let parsed = tokenizeParagraph(kind, el);
+    if (kind === "epub") {
+      let nodes2 = rebuildEpubNodes(el, dst, parsed);
+      if (!dual) {
+        for (; el.firstChild; ) el.removeChild(el.firstChild);
+        for (let node of nodes2) el.appendChild(node);
+        return;
+      }
+      let span = makeElement(el, "span");
+      span.setAttribute("lang", lang), span.setAttribute("dir", "auto");
+      for (let node of nodes2) span.appendChild(node);
+      el.appendChild(makeElement(el, "br")), el.appendChild(span);
+      return;
+    }
+    if (kind === "docx") {
+      let nodes2 = rebuildDocxNodes(el, dst, parsed), ns2 = el.namespaceURI;
+      if (!dual) {
+        for (let child of directChildren(el)) {
+          if (child.namespaceURI !== ns2) continue;
+          let name = localName(child);
+          (name === "hyperlink" || name === "prooferr" || name === "r" && collectDocxRun(child, ns2) !== null) && el.removeChild(child);
+        }
+        for (let node of nodes2) el.appendChild(node);
+        return;
+      }
+      el.appendChild(makeDocxRun(el, parsed.dominantRPr, makeElement(el, "br")));
+      for (let node of nodes2) el.appendChild(node);
+      return;
+    }
+    let nodes = rebuildPptxNodes(el, dst, parsed), ns = el.namespaceURI, end = firstChildTag(el, "endpararpr", ns);
+    if (!dual) {
+      for (let child of directChildren(el)) {
+        if (child.namespaceURI !== ns) continue;
+        let name = localName(child);
+        (name === "r" || name === "br" || name === "tab" || name === "fld") && el.removeChild(child);
+      }
+      for (let node of nodes) el.insertBefore(node, end);
+      return;
+    }
+    el.insertBefore(makeElement(el, "br"), end);
+    for (let node of nodes) el.insertBefore(node, end);
   }
   function bookDocument(bytes, kind) {
     let files = unpack2(bytes), paths = pathsFor(kind, files), rows = [], refs = /* @__PURE__ */ new Map();
     for (let [index2, path] of paths.entries()) {
       let doc = xml(files[path]), at = /* @__PURE__ */ new Map();
       for (let [n2, el] of locations(kind, doc).entries()) {
-        let source = compact(
-          textNodes(kind, el).map((t3) => t3.textContent).join("")
-        );
-        if (hasWords(source) && (at.set(n2, rows.push({ source, section: index2 + 1 }) - 1), rows.length > 16e3))
-          throw new Error("large");
+        let source, display;
+        if (kind === "xlsx")
+          source = compact(
+            xlsxTextNodes(el).map((t3) => t3.textContent).join("")
+          );
+        else {
+          let parsed = tokenizeParagraph(kind, el);
+          source = parsed.source, display = parsed.display;
+        }
+        if (!hasWords(source)) continue;
+        let row = display ? { source, section: index2 + 1, display } : { source, section: index2 + 1 };
+        if (at.set(n2, rows.push(row) - 1), rows.length > 16e3) throw new Error("large");
       }
       at.size && refs.set(path, at);
     }
