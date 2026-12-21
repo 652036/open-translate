@@ -101,11 +101,90 @@ progress::-webkit-progress-value {
   text-overflow: ellipsis;
 }
 .doc-nav {
-  margin: 18px 0;
+  margin: 18px 0 12px;
 }
 .doc-nav .actions {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+.jump-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.jump-input {
+  width: 56px;
+  padding: 4px 8px;
+  min-height: 32px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.page-total {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.doc-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.section-select {
+  max-width: 280px;
+  min-width: 160px;
+  flex: 0 1 240px;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 240px;
+  min-width: 0;
+  position: relative;
+}
+.search-box > svg {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.doc-search {
+  width: 100%;
+  padding-left: 34px;
+}
+.search-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.search-nav small {
+  white-space: nowrap;
+  margin-inline: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.doc-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.doc-scope input.control {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+.export-range {
+  width: 130px;
+}
+.field-error {
+  color: var(--danger);
+}
+.doc-row.match {
+  background: color-mix(in srgb, var(--mint) 65%, transparent);
+  margin-inline: -12px;
+  padding-inline: 12px;
+  border-radius: 10px;
 }
 .doc-run .pair {
   background: var(--soft);

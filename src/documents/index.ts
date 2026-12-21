@@ -18,6 +18,7 @@ export async function parseFile(
   progress: Progress,
   signal: AbortSignal,
   forceOCR = false,
+  pageRange = '',
 ): Promise<DocumentModel> {
   const ext = fileType(file.name)
   if (file.size > MAX_BYTES) throw new Error('large')
@@ -26,7 +27,7 @@ export async function parseFile(
     return imageDocument(file, lang, progress, signal)
   const bytes = new Uint8Array(await file.arrayBuffer())
   signal.throwIfAborted()
-  if (ext === 'pdf') return pdfDocument(bytes, lang, progress, signal, forceOCR)
+  if (ext === 'pdf') return pdfDocument(bytes, lang, progress, signal, forceOCR, pageRange)
   if (['epub', 'docx', 'pptx', 'xlsx'].includes(ext)) return bookDocument(bytes, ext as ArchiveKind)
   return plainDocument(decode(bytes), ext)
 }

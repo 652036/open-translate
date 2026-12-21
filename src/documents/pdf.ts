@@ -11,6 +11,7 @@ import {
   type Output,
   type Mode,
 } from './model'
+import { parsePageRange } from './range'
 import { drawLabels, Recognizer, type OCRLanguage, type Progress } from './vision'
 
 type Word = { str: string; transform: number[]; width: number; height: number; hasEOL: boolean }
@@ -215,6 +216,7 @@ export async function pdfDocument(
   progress: Progress,
   signal: AbortSignal,
   forceOCR = false,
+  pageRange = '',
 ): Promise<DocumentModel> {
   const pdf: typeof import('pdfjs-dist') = await import('./pdf/pdf.min.mjs')
   pdf.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('pdf/pdf.worker.min.mjs')
@@ -233,8 +235,10 @@ export async function pdfDocument(
   try {
     const doc = await task.promise
     if (doc.numPages > 500) throw new Error('large')
+    const selectedPages = parsePageRange(pageRange, doc.numPages)
     const rows: Row[] = []
-    for (let n = 1; n <= doc.numPages; n++) {
+    for (let index = 0; index < selectedPages.length; index++) {
+      const n = selectedPages[index]
       signal.throwIfAborted()
       const page = await doc.getPage(n)
       const text = forceOCR
@@ -244,18 +248,24 @@ export async function pdfDocument(
       if (paragraphs.length) rows.push(...paragraphs)
       else {
         const image = await renderPage(page, 1750)
-        const recognized = await reader.read(image, (p) => progress((n - 1 + p) / doc.numPages), signal)
+        const recognized = await reader.read(
+          image,
+          (p) => progress((index + p) / selectedPages.length),
+          signal,
+        )
         rows.push(...recognized.map((r) => ({ ...r, section: n })))
         image.width = 0
       }
       page.cleanup()
-      progress(n / doc.numPages)
+      progress((index + 1) / selectedPages.length)
       if (rows.length > MAX_ROWS) throw new Error('large')
     }
     checkRows(rows)
     return {
       rows,
-      pages: doc.numPages,
+      pages: selectedPages.length,
+      pageNumbers: selectedPages,
+      totalPages: doc.numPages,
       dispose: () => {
         void task.destroy()
       },
@@ -267,8 +277,8 @@ export async function pdfDocument(
         page.cleanup()
         return data
       },
-      layoutPdf: (values, mode, onProgress, abort, searchable) =>
-        layoutPdf(doc, rows, values, mode, onProgress, abort, searchable),
+      layoutPdf: (values, mode, onProgress, abort, searchable, exportPages) =>
+        layoutPdf(doc, rows, values, mode, onProgress, abort, searchable, exportPages ?? selectedPages),
       serialize: (values, mode) => asText(rows, values, mode),
     }
   } catch (e) {
@@ -289,7 +299,16 @@ async function layoutPdf(
   progress: Progress,
   signal: AbortSignal,
   searchable: boolean,
+  targetPages?: number[],
 ): Promise<Output> {
+  const pagesToExport = targetPages
+    ? Array.from(new Set(targetPages)).sort((a, b) => a - b)
+    : Array.from({ length: doc.numPages }, (_, i) => i + 1)
+  if (
+    !pagesToExport.length ||
+    pagesToExport.some((n) => !Number.isInteger(n) || n < 1 || n > doc.numPages)
+  )
+    throw new Error('pageRange')
   const { PDFDocument } = await import('pdf-lib')
   const search = searchable ? await import('./pdf-layer') : undefined
   const output = await PDFDocument.create()
@@ -311,7 +330,8 @@ async function layoutPdf(
     if (!byPage.has(number)) byPage.set(number, [])
     byPage.get(number)!.push(i)
   }
-  for (let n = 1; n <= doc.numPages; n++) {
+  for (let index = 0; index < pagesToExport.length; index++) {
+    const n = pagesToExport[index]
     signal.throwIfAborted()
     const page = await doc.getPage(n)
     const { width, height } = page.getViewport({ scale: 1 })
@@ -342,7 +362,7 @@ async function layoutPdf(
         }
         search.addTextLayer(dest, translatedLines, w, dual ? w : 0)
       }
-      progress(n / doc.numPages)
+      progress((index + 1) / pagesToExport.length)
     } finally {
       canvas.width = 0
       page.cleanup()

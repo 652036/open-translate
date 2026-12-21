@@ -21,12 +21,16 @@ import {
   ShieldCheck,
   ArrowRight,
   RefreshCw,
+  Search,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-preact'
 import { confirmProvider, newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
 import { markerList } from '../shared/text'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
 import { type DocumentModel, type Mode, type Row, asText, htmlExport, toBlob } from '../documents/model'
+import { parseAllowedRange, parsePageRange } from '../documents/range'
 import { ocrLanguages, type OCRLanguage, overlayImage } from '../documents/vision'
 import { download, Pair, Processing, ServicePicker, Tabs, useSession } from './common'
 
@@ -52,11 +56,14 @@ function Preview({
   const [view, setView] = useState<'source' | 'translated'>('source')
   const [overlay, setOverlay] = useState('')
   const hasBoxes = model.rows.some((r, i) => r.box && (r.section ?? 1) === page && values[i])
+  const showTabs = hasBoxes || view === 'translated'
+  useEffect(() => {
+    setView('source')
+  }, [model])
   useEffect(() => {
     let active = true
     setImage('')
     setOverlay('')
-    setView('source')
     model
       .image?.(page)
       .then((data) => {
@@ -78,14 +85,16 @@ function Preview({
           if (active) setOverlay(data)
         })
         .catch(error)
+    } else {
+      setOverlay('')
     }
     return () => {
       active = false
     }
-  }, [view, image, values, hasBoxes])
+  }, [view, image, values, hasBoxes, model, page])
   return (
     <div class="preview">
-      {hasBoxes && (
+      {showTabs && (
         <div class="row">
           <Tabs
             value={view}
@@ -96,7 +105,7 @@ function Preview({
             ]}
             onSelect={setView}
           />
-          {view === 'translated' && overlay && (
+          {view === 'translated' && hasBoxes && overlay && (
             <a href={overlay} download={name + '-' + page + '.png'} class="link">
               <Download size={15} /> PNG
             </a>
@@ -130,12 +139,22 @@ export function Documents({
   const [transfer, receive] = useState<Handoff>()
   const [ocr, changeOCR] = useState<OCRLanguage>('eng')
   const [force, forceOCR] = useState(false)
+  const [pdfRange, setPdfRange] = useState('')
+  const [pdfRangeError, setPdfRangeError] = useState('')
   const [status, setStatus] = useState<'idle' | 'parse' | 'translate' | 'export'>('idle')
   const [progress, setProgress] = useState(0)
   const [failure, setFailure] = useState('')
   const [errors, setErrors] = useState<Record<number, string>>({})
   const [values, setValues] = useState<string[]>([])
   const [page, go] = useState(1)
+  const [pageInput, setPageInput] = useState('1')
+  const [query, setQuery] = useState('')
+  const [matchCursor, setMatchCursor] = useState(0)
+  const [translateRange, setTranslateRange] = useState('')
+  const [translateRangeError, setTranslateRangeError] = useState('')
+  const [exportScope, setExportScope] = useState<'all' | 'page' | 'range'>('all')
+  const [exportRange, setExportRange] = useState('')
+  const [exportRangeError, setExportRangeError] = useState('')
   const [mode, setMode] = useState<Mode>('dual')
   const [exportAs, selectExport] = useState('original')
   const [editing, setEditing] = useState<number>()
@@ -148,10 +167,35 @@ export function Documents({
   const busy = status !== 'idle' || editing !== undefined
   const rows = model?.rows ?? []
   const indexed = rows.map((r, i) => ({ r, i }))
-  const pages = model?.pages ?? Math.ceil(rows.length / 24)
+  const pageList = model?.pageNumbers?.length
+    ? model.pageNumbers
+    : model?.sections?.length
+      ? model.sections.map((sec) => sec.number)
+      : model?.pages
+        ? Array.from({ length: model.pages }, (_, idx) => idx + 1)
+        : Array.from({ length: Math.max(1, Math.ceil(rows.length / 24)) }, (_, idx) => idx + 1)
+  const pages = pageList.length
+  const pageIndex = Math.max(0, pageList.indexOf(page))
+  const sectionMap = new Map(model?.sections?.map((sec) => [sec.number, sec.label]) ?? [])
+  const pageOf = (r: Row, i: number) => (model?.pages ? (r.section ?? 1) : Math.floor(i / 24) + 1)
   const visible = model?.pages
     ? indexed.filter(({ r }) => (r.section ?? 1) === page)
     : indexed.slice((page - 1) * 24, page * 24)
+  const needle = query.trim().toLowerCase()
+  const matches = needle
+    ? indexed.filter(({ r, i }) => {
+        const secLabel = r.section ? (sectionMap.get(r.section) ?? '') : ''
+        return (
+          display(r, r.source).toLowerCase().includes(needle) ||
+          display(r, values[i] || '')
+            .toLowerCase()
+            .includes(needle) ||
+          (r.label ?? '').toLowerCase().includes(needle) ||
+          secLabel.toLowerCase().includes(needle)
+        )
+      })
+    : []
+  const activeMatch = matches.length ? matches[Math.min(matchCursor, matches.length - 1)] : undefined
   const done = values.filter(Boolean).length
   const ext = file ? fileType(file.name) : ''
   const base = file?.name.replace(/\.[^.]+$/, '') ?? 'document'
@@ -196,14 +240,55 @@ export function Documents({
     setFailure('')
     setValues([])
     setErrors({})
-    go(1)
+    const first = model?.pageNumbers?.[0] ?? model?.sections?.[0]?.number ?? 1
+    go(first)
+    setPageInput(String(first))
   }
   function close() {
     reset()
     fileSet(undefined)
     setModel(undefined)
     receive(undefined)
+    setPdfRange('')
+    setPdfRangeError('')
+    setQuery('')
+    setMatchCursor(0)
+    setTranslateRange('')
+    setTranslateRangeError('')
+    setExportScope('all')
+    setExportRange('')
+    setExportRangeError('')
   }
+  function jumpToPage(raw: string) {
+    const parsed = Number(raw.trim())
+    if (Number.isInteger(parsed) && pageList.includes(parsed)) {
+      go(parsed)
+      setPageInput(String(parsed))
+      return
+    }
+    if (Number.isInteger(parsed) && !model?.pageNumbers) {
+      const clamped = Math.max(1, Math.min(pages, parsed))
+      go(clamped)
+      setPageInput(String(clamped))
+      return
+    }
+    setPageInput(String(page))
+  }
+  function jumpToMatch(nextIndex: number) {
+    if (!matches.length) return
+    const wrapped = ((nextIndex % matches.length) + matches.length) % matches.length
+    setMatchCursor(wrapped)
+    const hit = matches[wrapped]
+    go(pageOf(hit.r, hit.i))
+  }
+  useEffect(() => {
+    setPageInput(String(page))
+  }, [page])
+  useEffect(() => {
+    if (!activeMatch) return
+    const target = document.querySelector(`.doc-row[data-row="${activeMatch.i}"]`)
+    if (target instanceof HTMLElement) target.scrollIntoView({ block: 'nearest' })
+  }, [activeMatch?.i, page])
   useEffect(() => {
     if (model) reset()
   }, [s.source, s.target])
@@ -253,6 +338,14 @@ export function Documents({
     reset()
     setModel(undefined)
     fileSet(undefined)
+    setPdfRangeError('')
+    setTranslateRange('')
+    setTranslateRangeError('')
+    setExportScope('all')
+    setExportRange('')
+    setExportRangeError('')
+    setQuery('')
+    setMatchCursor(0)
     setStatus('parse')
     setProgress(0)
     const controller = new AbortController()
@@ -262,6 +355,7 @@ export function Documents({
       if (controller.signal.aborted) return
       fileSet(file)
       receive(undefined)
+      if (fileType(file.name) === 'pdf' && pdfRange.trim()) parsePageRange(pdfRange, 500)
       const parsed = await parseFile(
         file,
         ocr,
@@ -270,26 +364,43 @@ export function Documents({
         },
         controller.signal,
         force,
+        pdfRange,
       )
       if (controller.signal.aborted) {
         parsed.dispose?.()
         return
       }
+      const firstPage = parsed.pageNumbers?.[0] ?? parsed.sections?.[0]?.number ?? 1
       setModel(parsed)
+      go(firstPage)
+      setPageInput(String(firstPage))
       selectExport(parsed.layoutPdf ? 'layout' : 'original')
       setValues(Array(parsed.rows.length).fill(''))
     } catch (e) {
-      if (!controller.signal.aborted)
-        setFailure(explain(codeOf(e) === 'failed' ? 'invalid' : e, s.locale))
+      if (!controller.signal.aborted) {
+        const message = explain(codeOf(e) === 'failed' ? 'invalid' : e, s.locale)
+        if (codeOf(e) === 'pageRange') setPdfRangeError(message)
+        setFailure(message)
+      }
     } finally {
       if (!controller.signal.aborted) setStatus('idle')
     }
   }
 
-  async function start(onlyPage = false) {
+  async function start(target: boolean | number[] = false) {
     if (!model || busy) return
     const id = (group.current = newGroup())
-    const work = (onlyPage ? visible : indexed).filter(({ i }) => !values[i])
+    const pool =
+      target === true
+        ? visible
+        : Array.isArray(target)
+          ? indexed.filter(({ r, i }) => target.includes(pageOf(r, i)))
+          : indexed
+    const work = pool.filter(({ i }) => !values[i])
+    if (!work.length) {
+      group.current = ''
+      return
+    }
     const results = values.slice()
     const failed = { ...errors }
     let next = 0,
@@ -342,10 +453,31 @@ export function Documents({
       }
     }
   }
+  function startRange() {
+    if (!model || busy) return
+    try {
+      const selected = parseAllowedRange(translateRange, pageList)
+      setTranslateRangeError('')
+      void start(selected)
+    } catch (e) {
+      setTranslateRangeError(explain(e, s.locale))
+    }
+  }
   async function exportFile() {
     if (!file || !model || busy) return
     const filename = base + '.' + (mode === 'dual' ? 'bilingual' : s.target)
     if ((exportAs === 'layout' || exportAs === 'raster') && model.layoutPdf) {
+      let exportPages = pageList
+      if (exportScope === 'page') exportPages = [page]
+      else if (exportScope === 'range') {
+        try {
+          exportPages = parseAllowedRange(exportRange, pageList)
+          setExportRangeError('')
+        } catch (e) {
+          setExportRangeError(explain(e, s.locale))
+          return
+        }
+      }
       const controller = new AbortController()
       parsing.current = controller
       const { signal } = controller
@@ -360,6 +492,7 @@ export function Documents({
           },
           signal,
           exportAs === 'layout',
+          exportPages,
         )
         if (!signal.aborted) download(toBlob(output), filename + '.pdf')
       } catch (e) {
@@ -401,20 +534,52 @@ export function Documents({
           ))}
         </select>
       </label>
-      {(!model || ext === 'pdf') && (
-        <label class="field">
-          {t('PDF 文字提取', 'PDF text extraction')}
-          <select
-            class="control"
-            value={force ? 'force' : 'auto'}
-            onChange={(e) => forceOCR(e.currentTarget.value === 'force')}
-          >
-            <option value="auto">
-              {t('优先文字层，空白页使用 OCR', 'Prefer text, OCR empty pages')}
-            </option>
-            <option value="force">{t('所有页面使用 OCR', 'OCR every page')}</option>
-          </select>
-        </label>
+      {(!model || ext === 'pdf') && !images && (
+        <>
+          <label class="field">
+            {t('PDF 文字提取', 'PDF text extraction')}
+            <select
+              class="control"
+              value={force ? 'force' : 'auto'}
+              onChange={(e) => forceOCR(e.currentTarget.value === 'force')}
+            >
+              <option value="auto">
+                {t('优先文字层，空白页使用 OCR', 'Prefer text, OCR empty pages')}
+              </option>
+              <option value="force">{t('所有页面使用 OCR', 'OCR every page')}</option>
+            </select>
+          </label>
+          <label class="field">
+            {t('PDF 页码范围', 'PDF page range')}
+            <input
+              class="control"
+              type="text"
+              placeholder={t('全部页，例如 1-5, 8', 'All pages, e.g. 1-5, 8')}
+              value={pdfRange}
+              disabled={busy}
+              aria-invalid={pdfRangeError ? 'true' : undefined}
+              onInput={(e) => {
+                setPdfRange(e.currentTarget.value)
+                setPdfRangeError('')
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && model && file) {
+                  e.preventDefault()
+                  retryOCR()
+                }
+              }}
+            />
+            {model?.totalPages && (
+              <small>
+                {t(
+                  `共 ${model.totalPages} 页，已加载 ${pageList.length} 页`,
+                  `${pageList.length} of ${model.totalPages} pages loaded`,
+                )}
+              </small>
+            )}
+            {pdfRangeError && <small class="field-error">{pdfRangeError}</small>}
+          </label>
+        </>
       )}
     </div>
   )
@@ -646,6 +811,38 @@ export function Documents({
                 {done} / {rows.length} {t('段', 'segments')}
               </small>
             </div>
+            {pages > 1 && status === 'idle' && (
+              <div class="doc-scope">
+                <input
+                  class="control"
+                  type="text"
+                  aria-label={t('翻译页码范围', 'Translate page or section range')}
+                  placeholder={t('范围翻译，例如 1-3, 5', 'Translate range, e.g. 1-3, 5')}
+                  value={translateRange}
+                  disabled={busy}
+                  aria-invalid={translateRangeError ? 'true' : undefined}
+                  onInput={(e) => {
+                    setTranslateRange(e.currentTarget.value)
+                    setTranslateRangeError('')
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && translateRange.trim()) {
+                      e.preventDefault()
+                      startRange()
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={busy || !translateRange.trim()}
+                  onClick={startRange}
+                >
+                  {t('翻译范围', 'Translate range')}
+                </button>
+                {translateRangeError && <small class="field-error">{translateRangeError}</small>}
+              </div>
+            )}
             <progress max={rows.length} value={done} />
           </section>
           <div class="row doc-nav">
@@ -663,23 +860,124 @@ export function Documents({
             <div class="actions">
               <button
                 class="icon-button"
-                disabled={page === 1 || editing !== undefined}
+                disabled={pageIndex <= 0 || editing !== undefined}
                 title={t('上一页', 'Previous')}
-                onClick={() => go(page - 1)}
+                onClick={() => go(pageList[pageIndex - 1])}
               >
                 <ChevronLeft size={17} />
               </button>
-              <span>
-                {page} / {pages}
-              </span>
+              <form
+                class="jump-form"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  jumpToPage(pageInput)
+                }}
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  class="control jump-input"
+                  aria-label={t('跳转到页码', 'Jump to page')}
+                  value={pageInput}
+                  disabled={editing !== undefined || pages <= 1}
+                  onInput={(e) => setPageInput(e.currentTarget.value)}
+                  onBlur={() => jumpToPage(pageInput)}
+                />
+                <span class="page-total">
+                  /{' '}
+                  {model.totalPages && model.totalPages !== pages
+                    ? `${pageList.at(-1)} (${pages}/${model.totalPages})`
+                    : (pageList.at(-1) ?? pages)}
+                </span>
+              </form>
               <button
                 class="icon-button"
                 title={t('下一页', 'Next')}
-                disabled={page === pages || editing !== undefined}
-                onClick={() => go(page + 1)}
+                disabled={pageIndex >= pages - 1 || editing !== undefined}
+                onClick={() => go(pageList[pageIndex + 1])}
               >
                 <ChevronRight size={17} />
               </button>
+            </div>
+          </div>
+          <div class="doc-tools">
+            {model.sections && model.sections.length > 0 && (
+              <select
+                class="control section-select"
+                aria-label={t('选择章节', 'Select section')}
+                value={String(page)}
+                disabled={editing !== undefined}
+                onChange={(e) => go(Number(e.currentTarget.value))}
+              >
+                {model.sections.map((sec) => (
+                  <option key={sec.number} value={String(sec.number)}>
+                    {sec.number}. {sec.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            <div class="search-box">
+              <Search size={15} />
+              <input
+                type="search"
+                class="control doc-search"
+                aria-label={t('搜索段落', 'Search segments')}
+                placeholder={t('搜索原文、译文或标签…', 'Search source, translation, or label…')}
+                value={query}
+                disabled={editing !== undefined}
+                onInput={(e) => {
+                  const next = e.currentTarget.value
+                  setQuery(next)
+                  setMatchCursor(0)
+                  const term = next.trim().toLowerCase()
+                  if (!term) return
+                  const firstHit = indexed.find(({ r, i }) => {
+                    const secLabel = r.section ? (sectionMap.get(r.section) ?? '') : ''
+                    return (
+                      display(r, r.source).toLowerCase().includes(term) ||
+                      display(r, values[i] || '')
+                        .toLowerCase()
+                        .includes(term) ||
+                      (r.label ?? '').toLowerCase().includes(term) ||
+                      secLabel.toLowerCase().includes(term)
+                    )
+                  })
+                  if (firstHit) go(pageOf(firstHit.r, firstHit.i))
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && matches.length) {
+                    e.preventDefault()
+                    jumpToMatch(e.shiftKey ? matchCursor - 1 : matchCursor + 1)
+                  }
+                }}
+              />
+              {needle && (
+                <div class="search-nav">
+                  <small>
+                    {matches.length
+                      ? `${Math.min(matchCursor + 1, matches.length)} / ${matches.length}`
+                      : t('无匹配', '0 matches')}
+                  </small>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    title={t('上一个匹配', 'Previous match')}
+                    disabled={!matches.length}
+                    onClick={() => jumpToMatch(matchCursor - 1)}
+                  >
+                    <ChevronUp size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    title={t('下一个匹配', 'Next match')}
+                    disabled={!matches.length}
+                    onClick={() => jumpToMatch(matchCursor + 1)}
+                  >
+                    <ChevronDown size={15} />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
           <div class={'card doc-view' + (model.image ? ' split-view' : '')}>
@@ -689,11 +987,13 @@ export function Documents({
                 <div class="empty">{t('本页没有可翻译文字。', 'No text on this page.')}</div>
               )}
               {visible.map(({ r, i }) => (
-                <div class="doc-row" key={i}>
+                <div class={'doc-row' + (activeMatch?.i === i ? ' match' : '')} data-row={i} key={i}>
                   <div class="row">
                     <small>
-                      {r.section && !model.image ? t('章节 ', 'Section ') + r.section + '  ·  ' : ''}#
-                      {i + 1}
+                      {r.section && !model.image
+                        ? (sectionMap.get(r.section) ?? t('章节 ', 'Section ') + r.section) + '  ·  '
+                        : ''}
+                      #{i + 1}
                       {r.label && (
                         <span class="timecode" dir="ltr">
                           {r.label}
@@ -801,12 +1101,48 @@ export function Documents({
                         )}
             </small>
             <div class="button-group">
+              {(exportAs === 'layout' || exportAs === 'raster') && model.layoutPdf && pages > 1 && (
+                <>
+                  <select
+                    class="control"
+                    aria-label={t('导出范围', 'Export scope')}
+                    value={exportScope}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setExportScope(e.currentTarget.value as 'all' | 'page' | 'range')
+                      setExportRangeError('')
+                    }}
+                  >
+                    <option value="all">{t('全部已加载页', 'All loaded pages')}</option>
+                    <option value="page">{t('仅当前页', 'Current page')}</option>
+                    <option value="range">{t('指定页码范围', 'Page range')}</option>
+                  </select>
+                  {exportScope === 'range' && (
+                    <input
+                      class="control export-range"
+                      type="text"
+                      aria-label={t('导出页码范围', 'Export page range')}
+                      placeholder={t('例如 1-3, 5', 'e.g. 1-3, 5')}
+                      value={exportRange}
+                      disabled={busy}
+                      aria-invalid={exportRangeError ? 'true' : undefined}
+                      onInput={(e) => {
+                        setExportRange(e.currentTarget.value)
+                        setExportRangeError('')
+                      }}
+                    />
+                  )}
+                </>
+              )}
               <select
                 class="control"
                 aria-label={t('导出格式', 'Export format')}
                 value={exportAs}
                 disabled={busy}
-                onChange={(e) => selectExport(e.currentTarget.value)}
+                onChange={(e) => {
+                  selectExport(e.currentTarget.value)
+                  setExportRangeError('')
+                }}
               >
                 {model.layoutPdf && <option value="layout">{t('可检索 PDF', 'Searchable PDF')}</option>}
                 {model.layoutPdf && <option value="raster">{t('图像 PDF', 'Image PDF')}</option>}
@@ -827,6 +1163,7 @@ export function Documents({
                 </button>
               )}
             </div>
+            {exportRangeError && <small class="field-error">{exportRangeError}</small>}
           </section>
         </div>
       )}

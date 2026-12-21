@@ -215,6 +215,12 @@
     flex-direction: row;
     align-items: center;
   }
+  .section-select,
+  .doc-scope input.control,
+  .export-range {
+    max-width: 100%;
+    width: 100%;
+  }
   .row > .select-wrap {
     width: 100%;
   }

@@ -1,10 +1,10 @@
 import { setup } from './harness.mjs'
 import test from 'node:test'
 import { readFile, writeFile } from 'node:fs/promises'
-import { unzipSync, strFromU8 } from 'fflate'
+import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate'
 import assert from 'node:assert/strict'
 import { fileUI } from './file-ui.mjs'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { pdfFile, pngFile, books } from './fixtures.mjs'
 import { fieldNotes } from './field-notes.mjs'
 
@@ -296,4 +296,165 @@ test('popup capture uses the selected rectangle and one-time local OCR handoff',
   await result.locator('.extracted').waitFor({ timeout: 18000 })
   assert.match(await result.locator('.extracted').innerText(), /Hello World/i)
   assert.equal(calls.length, 0)
+})
+
+test('PDF page-range parsing, range translation, persistent overlay preview, and scoped layout export', async (t) => {
+  const { app, choose, download, close, calls } = await fileUI(t)
+  const pdf = await PDFDocument.create()
+  const font = await pdf.embedFont(StandardFonts.Helvetica)
+  for (let n = 1; n <= 5; n++) {
+    const page = pdf.addPage([550, 700])
+    page.drawText(`Page ${n} text`, { font, size: 24, x: 55, y: 600 })
+  }
+  const fivePagePdf = Buffer.from(await pdf.save())
+
+  // Invalid page range shows inline error before parsing.
+  const preRange = app.getByLabel('PDF 页码范围')
+  await preRange.fill('99')
+  await app.locator('input[type=file]').first().setInputFiles({
+    name: 'five.pdf',
+    buffer: fivePagePdf,
+    mimeType: 'application/pdf',
+  })
+  await app.locator('.warning[role=alert]').waitFor({ timeout: 10000 })
+  assert.ok((await app.locator('.field-error').count()) >= 1)
+  await app.getByRole('button', { name: '移除文件' }).click()
+
+  // Valid range 2-4 loads only pages 2, 3, and 4.
+  await app.getByLabel('PDF 页码范围').fill('2-4')
+  await choose('five.pdf', fivePagePdf)
+  await app.locator('.preview img').waitFor()
+  assert.match(await app.locator('.extracted').innerText(), /Page 2 text/)
+  assert.equal(await app.getByLabel('跳转到页码').inputValue(), '2')
+  assert.match(await app.locator('.page-total').innerText(), /3\/5/)
+
+  // Direct jump to page 4.
+  const jump = app.getByLabel('跳转到页码')
+  await jump.fill('4')
+  await jump.press('Enter')
+  assert.match(await app.locator('.extracted').innerText(), /Page 4 text/)
+
+  // Translate only pages 2 and 4 via range translation.
+  await app.getByLabel('翻译页码范围').fill('2, 4')
+  await app.getByRole('button', { name: '翻译范围' }).click()
+  await app.locator('.doc-row .translated').waitFor()
+  assert.deepEqual(calls.map((c) => c.text).sort(), ['Page 2 text', 'Page 4 text'])
+
+  // Enable Overlay on page 4, turn to untranslated page 3 (fallback without resetting toggle), then to translated page 2.
+  await app.getByRole('button', { name: '译图' }).click()
+  await app.locator('.preview a').waitFor()
+  assert.match(await app.locator('.preview img').getAttribute('src'), /^data:image\/png/)
+
+  await app.getByTitle('上一页').click()
+  assert.match(await app.locator('.extracted').innerText(), /Page 3 text/)
+  assert.equal(await app.getByRole('button', { name: '译图' }).getAttribute('aria-pressed'), 'true')
+  await app.waitForFunction(() =>
+    document.querySelector('.preview img')?.getAttribute('src')?.startsWith('data:image/jpeg'),
+  )
+  assert.equal(await app.locator('.preview a').count(), 0)
+
+  await app.getByTitle('上一页').click()
+  assert.match(await app.locator('.extracted').innerText(), /Page 2 text/)
+  assert.equal(await app.getByRole('button', { name: '译图' }).getAttribute('aria-pressed'), 'true')
+  await app.locator('.preview a').waitFor()
+  assert.match(await app.locator('.preview img').getAttribute('src'), /^data:image\/png/)
+
+  // Scoped PDF exports: current page (1 page), range 2,4 (2 pages), all loaded (3 pages, not 5).
+  await app.getByLabel('导出范围').selectOption('page')
+  const onePage = await PDFDocument.load((await download()).buffer)
+  assert.equal(onePage.getPageCount(), 1)
+
+  await app.getByLabel('导出范围').selectOption('range')
+  await app.getByLabel('导出页码范围').fill('2, 4')
+  const twoPages = await PDFDocument.load((await download()).buffer)
+  assert.equal(twoPages.getPageCount(), 2)
+
+  await app.getByLabel('导出范围').selectOption('all')
+  const allLoaded = await PDFDocument.load((await download()).buffer)
+  assert.equal(allLoaded.getPageCount(), 3)
+
+  // Loading a new document resets view to source and page cursor to first loaded page.
+  await close()
+  await choose('fresh.pdf', await pdfFile())
+  await app.locator('.preview img').waitFor()
+  assert.equal(await app.getByLabel('跳转到页码').inputValue(), '1')
+  assert.match(await app.locator('.preview img').getAttribute('src'), /^data:image\/jpeg/)
+})
+
+test('EPUB, PPTX, XLSX, and DOCX expose section labels, section selector, jump, and segment search', async (t) => {
+  const { app, choose, close } = await fileUI(t)
+  const pack = (entries) =>
+    Buffer.from(zipSync(Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, strToU8(v)]))))
+
+  const multiEpub = pack({
+    mimetype: 'application/epub+zip',
+    'META-INF/container.xml':
+      '<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
+    'OEBPS/content.opf':
+      '<package><manifest><item id="c1" href="c1.xhtml"/><item id="c2" href="c2.xhtml"/><item id="c3" href="c3.xhtml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/><itemref idref="c3"/></spine></package>',
+    'OEBPS/c1.xhtml':
+      '<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Introduction</h1><p>Alpha opening paragraph.</p></body></html>',
+    'OEBPS/c2.xhtml':
+      '<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Methods</h1><p>Beta experiment details.</p></body></html>',
+    'OEBPS/c3.xhtml':
+      '<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Conclusion</h1><p>Gamma unique finding.</p></body></html>',
+  })
+  await choose('book.epub', multiEpub)
+  const sectionSelect = app.getByLabel('选择章节')
+  assert.deepEqual(await sectionSelect.locator('option').allTextContents(), [
+    '1. Introduction',
+    '2. Methods',
+    '3. Conclusion',
+  ])
+  // Paginates by chapter rather than 24-row slice (chapter 1 has only 2 rows).
+  assert.equal(await app.locator('.doc-row').count(), 2)
+  await sectionSelect.selectOption('3')
+  assert.match(await app.locator('.extracted').innerText(), /Gamma unique finding/)
+  // Search jumps back to chapter 2.
+  await app.getByLabel('搜索段落').fill('Beta experiment')
+  assert.match(await app.locator('.extracted').innerText(), /Beta experiment details/)
+  assert.equal(await sectionSelect.inputValue(), '2')
+  await close()
+
+  const multiXlsx = pack({
+    'xl/workbook.xml':
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Revenue" sheetId="1" r:id="rId1"/><sheet name="Costs" sheetId="2" r:id="rId2"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml':
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c t="inlineStr"><is><t>Quarter one sales</t></is></c></row></sheetData></worksheet>',
+    'xl/worksheets/sheet2.xml':
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c t="inlineStr"><is><t>Cloud hosting expense</t></is></c></row></sheetData></worksheet>',
+  })
+  await choose('budget.xlsx', multiXlsx)
+  assert.deepEqual(await app.getByLabel('选择章节').locator('option').allTextContents(), [
+    '1. Revenue',
+    '2. Costs',
+  ])
+  await close()
+
+  const multiPptx = pack({
+    'ppt/slides/slide1.xml':
+      '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="ctrTitle"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Overview</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>',
+    'ppt/slides/slide2.xml':
+      '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Architecture</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>',
+  })
+  await choose('deck.pptx', multiPptx)
+  assert.deepEqual(await app.getByLabel('选择章节').locator('option').allTextContents(), [
+    '1. Slide 1: Overview',
+    '2. Slide 2: Architecture',
+  ])
+  await close()
+
+  const multiDocx = pack({
+    'word/document.xml':
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Main body text</w:t></w:r></w:p></w:body></w:document>',
+    'word/footnotes.xml':
+      '<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote><w:p><w:r><w:t>Footnote explanation</w:t></w:r></w:p></w:footnote></w:footnotes>',
+  })
+  await choose('report.docx', multiDocx)
+  assert.deepEqual(await app.getByLabel('选择章节').locator('option').allTextContents(), [
+    '1. Document',
+    '2. Footnotes',
+  ])
 })

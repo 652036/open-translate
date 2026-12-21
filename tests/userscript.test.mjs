@@ -2579,3 +2579,84 @@ test('Userscript update controls work on mobile, follow the pinned URL and stay 
   assert.equal((await requests()).length, 2)
   await checkFit(f)
 })
+
+test('Userscript Files panel supports direct segment jump, section selection, search, and range translation', async (t) => {
+  const { zipSync, strToU8 } = await import('fflate')
+  const f = await fixture(t)
+  const { ball, popup, button, screen, requests } = f
+  await ball.click({ button: 'right' })
+  await button('文件').click()
+  await screen('documents')
+  const srt = [
+    '1\n00:00:01,000 --> 00:00:02,000\nFirst cue line',
+    '2\n00:00:03,000 --> 00:00:04,000\nSecond cue line',
+    '3\n00:00:05,000 --> 00:00:06,000\nThird cue line',
+    '4\n00:00:07,000 --> 00:00:08,000\nFourth keyword line',
+    '5\n00:00:09,000 --> 00:00:10,000\nFifth cue line',
+  ].join('\n\n')
+  await popup.locator('input[type=file]').setInputFiles({
+    name: 'long.srt',
+    mimeType: 'application/x-subrip',
+    buffer: Buffer.from(srt),
+  })
+  await popup.getByText('long.srt').waitFor()
+  await checkFit(f)
+  const jump = popup.getByLabel('跳转到段落')
+  await jump.fill('4')
+  await jump.press('Enter')
+  await popup.getByText('Fourth keyword line').waitFor()
+  const search = popup.getByLabel('搜索段落')
+  await search.fill('Second')
+  await popup.getByText('Second cue line').waitFor()
+  const rangeInput = popup.getByLabel('翻译范围')
+  await rangeInput.fill('99')
+  await button('翻译范围').click()
+  await popup.locator('.ot-warning').waitFor()
+  assert.equal((await requests()).length, 0)
+  await rangeInput.fill('2-3')
+  await button('翻译范围').click()
+  await popup.getByText(/2\/5/).waitFor()
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['Second cue line', 'Third cue line'],
+  )
+  const epub = Buffer.from(
+    zipSync({
+      mimetype: strToU8('application/epub+zip'),
+      'META-INF/container.xml': strToU8(
+        '<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
+      ),
+      'OEBPS/content.opf': strToU8(
+        '<package><manifest><item id="c1" href="c1.xhtml"/><item id="c2" href="c2.xhtml"/><item id="c3" href="c3.xhtml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/><itemref idref="c3"/></spine></package>',
+      ),
+      'OEBPS/c1.xhtml': strToU8(
+        '<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Dawn</h1><p>Chapter one text.</p></body></html>',
+      ),
+      'OEBPS/c2.xhtml': strToU8(
+        '<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Noon</h1><p>Chapter two text.</p></body></html>',
+      ),
+      'OEBPS/c3.xhtml': strToU8(
+        '<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Dusk</h1><p>Chapter three text.</p></body></html>',
+      ),
+    }),
+  )
+  await popup.locator('input[type=file]').setInputFiles({
+    name: 'novel.epub',
+    mimeType: 'application/epub+zip',
+    buffer: epub,
+  })
+  await popup.getByText('novel.epub').waitFor()
+  const sectionSelect = popup.getByLabel('选择章节')
+  const options = await sectionSelect.locator('option').allTextContents()
+  assert.deepEqual(options, ['1. Dawn', '2. Noon', '3. Dusk'])
+  await sectionSelect.selectOption('3')
+  await popup.getByText('Dusk', { exact: true }).waitFor()
+  const beforeCalls = (await requests()).length
+  await button('翻译本章').click()
+  await popup.getByText(/2\/6/).waitFor()
+  assert.deepEqual(
+    (await requests()).slice(beforeCalls).map((r) => r.text),
+    ['Dusk', 'Chapter three text.'],
+  )
+  await checkFit(f)
+})

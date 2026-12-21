@@ -70,6 +70,10 @@ const labels: Record<string, [string, string]> = {
     'Choose the source language and click Translate in the workspace to download the language pack.',
   ],
   invalid: ['格式有误，请检查文件或配置。', 'Invalid file or configuration.'],
+  pageRange: [
+    '页码或范围无效，请输入如 1-5, 8 的有效范围。',
+    'Invalid page or section range. Enter valid numbers such as 1-5, 8.',
+  ],
   large: ['文件超过处理上限，请拆分后重试。', 'File exceeds processing limits. Try a smaller file.'],
   encrypted: ['暂不支持加密或受 DRM 保护的文件。', 'Encrypted or DRM-protected files are unsupported.'],
   noText: [

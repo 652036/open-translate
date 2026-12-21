@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { decode, plainDocument } from '../../src/documents/plain'
 import { htmlExport, MAX_ROWS } from '../../src/documents/model'
 import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
+import { formatPageRange, parseAllowedRange, parsePageRange } from '../../src/documents/range'
+import { sectionLabelForPath } from '../../src/documents/books'
 import { addTextLayer } from '../../src/documents/pdf-layer'
 import { PDFDocument } from 'pdf-lib'
 import { labelPalette } from '../../src/documents/palette'
@@ -232,4 +234,34 @@ test('interleaved two-column PDF prose reads down each column and respects full-
     pdfParagraphs(table),
     table.map((row) => row.str),
   )
+})
+
+test('page range parser handles single pages, intervals, Chinese commas, and rejects invalid ranges', () => {
+  assert.deepEqual(parsePageRange('', 4), [1, 2, 3, 4])
+  assert.deepEqual(parsePageRange('  ', 3), [1, 2, 3])
+  assert.deepEqual(parsePageRange('3-5, 9', 12), [3, 4, 5, 9])
+  assert.deepEqual(parsePageRange('5， 2-4, 3', 10), [2, 3, 4, 5])
+  assert.deepEqual(parseAllowedRange('3-4, 9', [3, 4, 5, 9]), [3, 4, 9])
+  assert.deepEqual(parseAllowedRange('', [3, 4, 5, 9]), [3, 4, 5, 9])
+  assert.equal(formatPageRange([9, 3, 4, 5, 4]), '3-5, 9')
+  for (const bad of ['0', '13', '5-3', '1-', ',2', 'abc', '1,,3', '-2']) {
+    assert.throws(() => parsePageRange(bad, 12), /pageRange/, bad)
+  }
+  assert.throws(() => parsePageRange('1', 0), /pageRange/)
+  assert.throws(() => parseAllowedRange('2', [3, 4, 5, 9]), /pageRange/)
+  assert.throws(() => parseAllowedRange('3-6', [3, 4, 5, 9]), /pageRange/)
+})
+
+test('sectionLabelForPath formats readable labels for EPUB, PPTX, XLSX, and DOCX parts', () => {
+  assert.equal(sectionLabelForPath('epub', 'OEBPS/ch01.xhtml', 0, 'Introduction'), 'Introduction')
+  assert.equal(sectionLabelForPath('epub', 'OEBPS/chapter_one.xhtml', 0), 'chapter one')
+  assert.equal(sectionLabelForPath('pptx', 'ppt/slides/slide14.xml', 13, 'Roadmap'), 'Slide 14: Roadmap')
+  assert.equal(sectionLabelForPath('pptx', 'ppt/slides/slide2.xml', 1), 'Slide 2')
+  assert.equal(sectionLabelForPath('xlsx', 'xl/sharedStrings.xml', 0), 'Shared Strings')
+  assert.equal(sectionLabelForPath('xlsx', 'xl/worksheets/sheet2.xml', 1, 'Revenue Q1'), 'Revenue Q1')
+  assert.equal(sectionLabelForPath('xlsx', 'xl/worksheets/sheet3.xml', 2), 'Sheet 3')
+  assert.equal(sectionLabelForPath('docx', 'word/document.xml', 0), 'Document')
+  assert.equal(sectionLabelForPath('docx', 'word/footnotes.xml', 1), 'Footnotes')
+  assert.equal(sectionLabelForPath('docx', 'word/header2.xml', 2), 'Header 2')
+  assert.equal(sectionLabelForPath('docx', 'word/footer1.xml', 3), 'Footer 1')
 })

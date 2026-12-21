@@ -808,8 +808,17 @@
   __iconData12.node;
   var ChevronRight = createLucideIcon(__iconData12);
 
-  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  // node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
   var __iconData13 = {
+    name: "chevron-up",
+    size: 24,
+    node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
+  };
+  __iconData13.node;
+  var ChevronUp = createLucideIcon(__iconData13);
+
+  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  var __iconData14 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -817,11 +826,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData13.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData13);
+  __iconData14.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData14);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData14 = {
+  var __iconData15 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -830,11 +839,11 @@
     ],
     aliases: ["check-circle-2"]
   };
-  __iconData14.node;
-  var CircleCheck = createLucideIcon(__iconData14);
+  __iconData15.node;
+  var CircleCheck = createLucideIcon(__iconData15);
 
   // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
-  var __iconData15 = {
+  var __iconData16 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -848,11 +857,11 @@
       ]
     ]
   };
-  __iconData15.node;
-  var Clipboard = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var Clipboard = createLucideIcon(__iconData16);
 
   // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData16 = {
+  var __iconData17 = {
     name: "copy",
     size: 24,
     node: [
@@ -860,11 +869,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData16.node;
-  var Copy = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var Copy = createLucideIcon(__iconData17);
 
   // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData17 = {
+  var __iconData18 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -872,11 +881,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData17.node;
-  var CornerDownLeft = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var CornerDownLeft = createLucideIcon(__iconData18);
 
   // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData18 = {
+  var __iconData19 = {
     name: "download",
     size: 24,
     node: [
@@ -885,11 +894,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData18.node;
-  var Download = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var Download = createLucideIcon(__iconData19);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData19 = {
+  var __iconData20 = {
     name: "earth",
     size: 24,
     node: [
@@ -909,11 +918,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData19.node;
-  var Earth = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var Earth = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData20 = {
+  var __iconData21 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -935,11 +944,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData20.node;
-  var EyeOff = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var EyeOff = createLucideIcon(__iconData21);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData21 = {
+  var __iconData22 = {
     name: "file-text",
     size: 24,
     node: [
@@ -956,11 +965,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData21.node;
-  var FileText = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var FileText = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData22 = {
+  var __iconData23 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -975,11 +984,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData22.node;
-  var FlaskConical = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var FlaskConical = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "info",
     size: 24,
     node: [
@@ -988,11 +997,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData23.node;
-  var Info = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var Info = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1006,11 +1015,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData24.node;
-  var KeyRound = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var KeyRound = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1025,11 +1034,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData25.node;
-  var Keyboard = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var Keyboard = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "languages",
     size: 24,
     node: [
@@ -1041,11 +1050,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData26.node;
-  var Languages = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Languages = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1054,21 +1063,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData27.node;
-  var ListFilter = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var ListFilter = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData28.node;
-  var LoaderCircle = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var LoaderCircle = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1077,11 +1086,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData29.node;
-  var Monitor = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var Monitor = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1094,11 +1103,11 @@
       ]
     ]
   };
-  __iconData30.node;
-  var MousePointer2 = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var MousePointer2 = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1112,11 +1121,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData31.node;
-  var Pencil = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var Pencil = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1132,11 +1141,11 @@
       ]
     ]
   };
-  __iconData32.node;
-  var PinOff = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var PinOff = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "pin",
     size: 24,
     node: [
@@ -1150,11 +1159,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var Pin = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var Pin = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "plus",
     size: 24,
     node: [
@@ -1162,11 +1171,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData34.node;
-  var Plus = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Plus = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1176,11 +1185,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData35.node;
-  var RefreshCw = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var RefreshCw = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1188,11 +1197,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData36.node;
-  var RotateCcw = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var RotateCcw = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData37 = {
+  var __iconData38 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1203,11 +1212,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData37.node;
-  var ScanLine = createLucideIcon(__iconData37);
+  __iconData38.node;
+  var ScanLine = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData38 = {
+  var __iconData39 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1220,11 +1229,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData38.node;
-  var ScanText = createLucideIcon(__iconData38);
+  __iconData39.node;
+  var ScanText = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData39 = {
+  var __iconData40 = {
     name: "search",
     size: 24,
     node: [
@@ -1232,11 +1241,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData39.node;
-  var Search = createLucideIcon(__iconData39);
+  __iconData40.node;
+  var Search = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData40 = {
+  var __iconData41 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1246,11 +1255,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData40.node;
-  var Settings2 = createLucideIcon(__iconData40);
+  __iconData41.node;
+  var Settings2 = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData41 = {
+  var __iconData42 = {
     name: "settings",
     size: 24,
     node: [
@@ -1264,11 +1273,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData41.node;
-  var Settings = createLucideIcon(__iconData41);
+  __iconData42.node;
+  var Settings = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData42 = {
+  var __iconData43 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1282,11 +1291,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData42.node;
-  var ShieldCheck = createLucideIcon(__iconData42);
+  __iconData43.node;
+  var ShieldCheck = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData43 = {
+  var __iconData44 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1301,20 +1310,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData43.node;
-  var SlidersHorizontal = createLucideIcon(__iconData43);
+  __iconData44.node;
+  var SlidersHorizontal = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData44 = {
+  var __iconData45 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData44.node;
-  var Square = createLucideIcon(__iconData44);
+  __iconData45.node;
+  var Square = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData45 = {
+  var __iconData46 = {
     name: "star",
     size: 24,
     node: [
@@ -1327,11 +1336,11 @@
       ]
     ]
   };
-  __iconData45.node;
-  var Star = createLucideIcon(__iconData45);
+  __iconData46.node;
+  var Star = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData46 = {
+  var __iconData47 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1342,11 +1351,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData46.node;
-  var TextCursorInput = createLucideIcon(__iconData46);
+  __iconData47.node;
+  var TextCursorInput = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData47 = {
+  var __iconData48 = {
     name: "trash",
     size: 24,
     node: [
@@ -1358,11 +1367,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData47.node;
-  var Trash = createLucideIcon(__iconData47);
+  __iconData48.node;
+  var Trash = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData48 = {
+  var __iconData49 = {
     name: "upload",
     size: 24,
     node: [
@@ -1371,11 +1380,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData48.node;
-  var Upload = createLucideIcon(__iconData48);
+  __iconData49.node;
+  var Upload = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData49 = {
+  var __iconData50 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1390,11 +1399,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData49.node;
-  var Volume2 = createLucideIcon(__iconData49);
+  __iconData50.node;
+  var Volume2 = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData50 = {
+  var __iconData51 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1415,11 +1424,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData50.node;
-  var WandSparkles = createLucideIcon(__iconData50);
+  __iconData51.node;
+  var WandSparkles = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData51 = {
+  var __iconData52 = {
     name: "x",
     size: 24,
     node: [
@@ -1427,8 +1436,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData51.node;
-  var X = createLucideIcon(__iconData51);
+  __iconData52.node;
+  var X = createLucideIcon(__iconData52);
 
   // src/shared/catalog.ts
   var engines = {
@@ -9172,6 +9181,10 @@
       "Choose the source language and click Translate in the workspace to download the language pack."
     ],
     invalid: ["格式有误，请检查文件或配置。", "Invalid file or configuration."],
+    pageRange: [
+      "页码或范围无效，请输入如 1-5, 8 的有效范围。",
+      "Invalid page or section range. Enter valid numbers such as 1-5, 8."
+    ],
     large: ["文件超过处理上限，请拆分后重试。", "File exceeds processing limits. Try a smaller file."],
     encrypted: ["暂不支持加密或受 DRM 保护的文件。", "Encrypted or DRM-protected files are unsupported."],
     noText: [
@@ -16301,21 +16314,98 @@ registerProcessor(
       } else el.append(run);
     }
   }
+  function truncateLabel(text, limit = 60) {
+    let clean3 = compact(text);
+    return clean3.length > limit ? clean3.slice(0, limit - 1).trimEnd() + "…" : clean3;
+  }
+  function sectionLabelForPath(kind, path, index2, title) {
+    let cleanTitle = title ? truncateLabel(title) : "";
+    if (kind === "epub") {
+      if (cleanTitle) return cleanTitle;
+      let stem = path.split("/").at(-1)?.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      return stem ? truncateLabel(stem) : `Chapter ${index2 + 1}`;
+    }
+    if (kind === "pptx") {
+      let num = path.match(/slide(\d+)\.xml$/i)?.[1] ?? String(index2 + 1);
+      return cleanTitle ? `Slide ${num}: ${cleanTitle}` : `Slide ${num}`;
+    }
+    if (kind === "xlsx")
+      return /sharedStrings\.xml$/i.test(path) ? "Shared Strings" : cleanTitle || `Sheet ${path.match(/sheet(\d+)\.xml$/i)?.[1] ?? String(index2 + 1)}`;
+    if (/\/document\.xml$/i.test(path)) return "Document";
+    if (/\/footnotes\.xml$/i.test(path)) return "Footnotes";
+    if (/\/endnotes\.xml$/i.test(path)) return "Endnotes";
+    let header = path.match(/header(\d+)\.xml$/i)?.[1];
+    if (header) return `Header ${header}`;
+    let footer = path.match(/footer(\d+)\.xml$/i)?.[1];
+    return footer ? `Footer ${footer}` : `Section ${index2 + 1}`;
+  }
+  function xlsxSheetNames(files) {
+    let names = /* @__PURE__ */ new Map();
+    if (!files["xl/workbook.xml"]) return names;
+    try {
+      let rels = /* @__PURE__ */ new Map();
+      if (files["xl/_rels/workbook.xml.rels"]) {
+        let relDoc = xml(files["xl/_rels/workbook.xml.rels"]);
+        for (let rel of tags(relDoc, "Relationship")) {
+          let id = rel.getAttribute("Id"), target = rel.getAttribute("Target");
+          if (!id || !target) continue;
+          let normalized = target.replace(/^\/+/, "").replace(/^(?!xl\/)/, "xl/");
+          rels.set(id, normalized);
+        }
+      }
+      let wb = xml(files["xl/workbook.xml"]);
+      tags(wb, "sheet").forEach((sheet2, idx) => {
+        let name = sheet2.getAttribute("name")?.trim();
+        if (!name) return;
+        let rid = sheet2.getAttribute("r:id") ?? sheet2.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"), path = rid && rels.get(rid) || `xl/worksheets/sheet${idx + 1}.xml`;
+        names.set(path, name);
+      });
+    } catch {
+    }
+    return names;
+  }
+  function extractDocTitle(kind, doc) {
+    if (kind === "epub") {
+      let heading2 = doc.querySelector("h1,h2,h3"), headingText = heading2 ? compact(heading2.textContent ?? "") : "";
+      if (headingText) return headingText;
+      let title = doc.querySelector("title"), titleText = title ? compact(title.textContent ?? "") : "";
+      return titleText || void 0;
+    }
+    if (kind === "pptx")
+      for (let sp of tags(doc, "sp")) {
+        let type = tags(sp, "ph")[0]?.getAttribute("type");
+        if (type === "title" || type === "ctrTitle") {
+          let text = compact(
+            tags(sp, "t").map((t3) => t3.textContent).join(" ")
+          );
+          if (text) return text;
+        }
+      }
+  }
   function bookDocument(bytes, kind) {
-    let files = unpack2(bytes), paths = pathsFor(kind, files), rows = [], refs = /* @__PURE__ */ new Map();
+    let files = unpack2(bytes), paths = pathsFor(kind, files), sheetNames = kind === "xlsx" ? xlsxSheetNames(files) : void 0, rows = [], sections2 = [], refs = /* @__PURE__ */ new Map();
     for (let [index2, path] of paths.entries()) {
-      let doc = xml(files[path]), at = /* @__PURE__ */ new Map();
+      let doc = xml(files[path]), at = /* @__PURE__ */ new Map(), sectionNumber = sections2.length + 1;
       for (let [n2, el] of locations(kind, doc).entries()) {
         let source = compact(
           textNodes(kind, el).map((t3) => t3.textContent).join("")
         );
-        if (hasWords(source) && (at.set(n2, rows.push({ source, section: index2 + 1 }) - 1), rows.length > 16e3))
+        if (hasWords(source) && (at.set(n2, rows.push({ source, section: sectionNumber }) - 1), rows.length > 16e3))
           throw new Error("large");
       }
-      at.size && refs.set(path, at);
+      if (at.size) {
+        refs.set(path, at);
+        let title = kind === "xlsx" ? sheetNames?.get(path) : extractDocTitle(kind, doc);
+        sections2.push({
+          number: sectionNumber,
+          label: sectionLabelForPath(kind, path, index2, title)
+        });
+      }
     }
     return checkRows(rows), {
       rows,
+      pages: sections2.length,
+      sections: sections2,
       serialize(values, mode, lang) {
         let output = /* @__PURE__ */ Object.create(null);
         kind === "epub" && (output.mimetype = [strToU8(media.epub), { level: 0 }]), Object.keys(files).forEach((name) => {
@@ -16471,11 +16561,42 @@ registerProcessor(
     };
   }
 
+  // src/documents/range.ts
+  function parsePageRange(spec, total) {
+    if (!Number.isInteger(total) || total < 1) throw new Error("pageRange");
+    let trimmed = spec.trim();
+    if (!trimmed) return Array.from({ length: total }, (_3, i4) => i4 + 1);
+    let parts = trimmed.split(/[,，]/), pages = /* @__PURE__ */ new Set();
+    for (let raw of parts) {
+      let token = raw.trim();
+      if (!token) throw new Error("pageRange");
+      let range = token.match(/^(\d+)\s*[-–—~]\s*(\d+)$/);
+      if (range) {
+        let start = Number(range[1]), end = Number(range[2]);
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end > total || start > end)
+          throw new Error("pageRange");
+        for (let n2 = start; n2 <= end; n2++) pages.add(n2);
+        continue;
+      }
+      if (!/^\d+$/.test(token)) throw new Error("pageRange");
+      let page = Number(token);
+      if (!Number.isSafeInteger(page) || page < 1 || page > total) throw new Error("pageRange");
+      pages.add(page);
+    }
+    if (!pages.size) throw new Error("pageRange");
+    return Array.from(pages).sort((a4, b) => a4 - b);
+  }
+
   // src/userscript/files.tsx
   var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"];
   function Files() {
-    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), token = _2(""), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
-    y2(
+    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [jumpInput, setJumpInput] = s2("1"), [query, setQuery] = s2(""), [matchCursor, setMatchCursor] = s2(0), [rangeInput, setRangeInput] = s2(""), [rangeError, setRangeError] = s2(""), [busy, working] = s2(!1), token = _2(""), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length, sections2 = doc?.sections ?? [], multiSection = sections2.length > 1, sectionMap = new Map(sections2.map((sec) => [sec.number, sec.label])), currentSection = row?.section ?? 1, currentSectionIndices = doc ? doc.rows.flatMap((entry, idx) => (entry.section ?? 1) === currentSection ? [idx] : []) : [], needle = query.trim().toLowerCase(), matches = doc && needle ? doc.rows.flatMap((entry, idx) => {
+      let secLabel = entry.section ? sectionMap.get(entry.section) ?? "" : "";
+      return entry.source.toLowerCase().includes(needle) || (values[idx] || "").toLowerCase().includes(needle) || (entry.label ?? "").toLowerCase().includes(needle) || secLabel.toLowerCase().includes(needle) ? [idx] : [];
+    }) : [];
+    y2(() => {
+      setJumpInput(String(cursor + 1));
+    }, [cursor]), y2(
       () => () => {
         token.current && cancel(token.current), token.current = "";
       },
@@ -16483,6 +16604,26 @@ registerProcessor(
     ), y2(() => {
       token.current && cancel(token.current), token.current = "", working(!1), setValues([]);
     }, [s3.source, s3.target, s3.connectionId, s3.enhance, s3.tone]);
+    function jumpToSegment(raw) {
+      if (!doc) return;
+      let parsed = Number(raw.trim());
+      if (Number.isInteger(parsed)) {
+        let clamped = Math.max(1, Math.min(doc.rows.length, parsed));
+        show(clamped - 1), setJumpInput(String(clamped));
+        return;
+      }
+      setJumpInput(String(cursor + 1));
+    }
+    function jumpToSection(secNumber) {
+      if (!doc) return;
+      let idx = doc.rows.findIndex((entry) => (entry.section ?? 1) === secNumber);
+      idx >= 0 && show(idx);
+    }
+    function jumpToMatch(nextIndex) {
+      if (!matches.length) return;
+      let wrapped = (nextIndex % matches.length + matches.length) % matches.length;
+      setMatchCursor(wrapped), show(matches[wrapped]);
+    }
     async function load(file) {
       if (file)
         try {
@@ -16490,18 +16631,20 @@ registerProcessor(
           if (!types.includes(ext) || !file.size) throw new Error("invalid");
           if (file.size > 41943040) throw new Error("large");
           let bytes = new Uint8Array(await file.arrayBuffer()), model2 = archives.includes(ext) ? bookDocument(bytes, ext) : plainDocument(decode(bytes), ext);
-          setDoc(model2), setName(file.name), setValues([]), show(0);
+          setDoc(model2), setName(file.name), setValues([]), show(0), setJumpInput("1"), setQuery(""), setMatchCursor(0), setRangeInput(""), setRangeError("");
         } catch (err2) {
           error(err2);
         }
     }
-    async function start() {
+    async function start(indices) {
       if (!doc || busy) return;
+      let work = indices ?? doc.rows.map((_3, idx) => idx);
+      if (!work.some((i4) => !values[i4])) return;
       let id = token.current = newGroup(), next = values.slice(), last = 0, prior = -2;
       working(!0);
       try {
         config.approved || await confirmProvider(s3);
-        for (let i4 = 0; i4 < doc.rows.length; i4++) {
+        for (let i4 of work) {
           if (token.current !== id) return;
           if (next[i4]) continue;
           let entry = doc.rows[i4], previous = prior === i4 - 1 && entry.section === doc.rows[prior].section ? doc.rows[prior].source : void 0, result = await translate(s3, entry.source, id, { previous });
@@ -16513,6 +16656,15 @@ registerProcessor(
       } finally {
         token.current === id && (token.current = "", setValues(next), working(!1));
       }
+    }
+    function startRange() {
+      if (!(!doc || busy))
+        try {
+          let target = multiSection ? parsePageRange(rangeInput, sections2.length) : parsePageRange(rangeInput, doc.rows.length), indices = multiSection ? doc.rows.flatMap((entry, idx) => target.includes(entry.section ?? 1) ? [idx] : []) : target.map((n2) => n2 - 1);
+          setRangeError(""), start(indices);
+        } catch (err2) {
+          setRangeError(explain(err2, s3.locale));
+        }
     }
     function exportFile() {
       if (doc)
@@ -16566,7 +16718,7 @@ registerProcessor(
         doc && row && /* @__PURE__ */ a3($, { children: [
           /* @__PURE__ */ a3("strong", { children: name }),
           /* @__PURE__ */ a3("div", { class: "row", children: [
-            busy ? /* @__PURE__ */ a3(
+            /* @__PURE__ */ a3("div", { class: "button-group", children: busy ? /* @__PURE__ */ a3(
               "button",
               {
                 class: "secondary",
@@ -16575,16 +16727,136 @@ registerProcessor(
                 },
                 children: t3("停止", "Stop")
               }
-            ) : /* @__PURE__ */ a3("button", { class: "primary", disabled: count === doc.rows.length, onClick: start, children: [
-              /* @__PURE__ */ a3(Languages, { size: 16 }),
-              count ? t3("继续翻译", "Continue") : t3("翻译", "Translate")
-            ] }),
+            ) : /* @__PURE__ */ a3($, { children: [
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  class: "primary",
+                  disabled: count === doc.rows.length,
+                  onClick: () => {
+                    start();
+                  },
+                  children: [
+                    /* @__PURE__ */ a3(Languages, { size: 16 }),
+                    count ? t3("继续翻译", "Continue") : t3("翻译", "Translate")
+                  ]
+                }
+              ),
+              multiSection && /* @__PURE__ */ a3(
+                "button",
+                {
+                  class: "secondary",
+                  disabled: currentSectionIndices.every((i4) => values[i4]),
+                  onClick: () => {
+                    start(currentSectionIndices);
+                  },
+                  children: t3("翻译本章", "This section")
+                }
+              )
+            ] }) }),
             /* @__PURE__ */ a3("small", { children: [
               engine(s3.provider).name,
               " · ",
               count,
               "/",
               doc.rows.length
+            ] })
+          ] }),
+          (doc.rows.length > 1 || multiSection) && !busy && /* @__PURE__ */ a3("div", { class: "ot-files-range", children: [
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                type: "text",
+                class: "control",
+                "aria-label": t3("翻译范围", "Translate range"),
+                placeholder: multiSection ? t3("章节范围，如 1-3", "Sections, e.g. 1-3") : t3("段落范围，如 1-20", "Segments, e.g. 1-20"),
+                value: rangeInput,
+                "aria-invalid": rangeError ? "true" : void 0,
+                onInput: (e3) => {
+                  setRangeInput(e3.currentTarget.value), setRangeError("");
+                },
+                onKeyDown: (e3) => {
+                  e3.key === "Enter" && rangeInput.trim() && (e3.preventDefault(), startRange());
+                }
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "secondary",
+                disabled: !rangeInput.trim(),
+                onClick: startRange,
+                children: t3("翻译范围", "Translate range")
+              }
+            ),
+            rangeError && /* @__PURE__ */ a3("small", { class: "ot-warning", children: rangeError })
+          ] }),
+          sections2.length > 0 && /* @__PURE__ */ a3(
+            "select",
+            {
+              class: "control",
+              "aria-label": t3("选择章节", "Select section"),
+              value: String(currentSection),
+              disabled: busy,
+              onChange: (e3) => jumpToSection(Number(e3.currentTarget.value)),
+              children: sections2.map((sec) => /* @__PURE__ */ a3("option", { value: String(sec.number), children: [
+                sec.number,
+                ". ",
+                sec.label
+              ] }, sec.number))
+            }
+          ),
+          doc.rows.length > 1 && /* @__PURE__ */ a3("div", { class: "ot-files-search", children: [
+            /* @__PURE__ */ a3(Search, { size: 15 }),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                type: "search",
+                class: "control",
+                "aria-label": t3("搜索段落", "Search segments"),
+                placeholder: t3("搜索原文、译文或标签…", "Search segments…"),
+                value: query,
+                onInput: (e3) => {
+                  let next = e3.currentTarget.value;
+                  setQuery(next), setMatchCursor(0);
+                  let term = next.trim().toLowerCase();
+                  if (!term) return;
+                  let first = doc.rows.findIndex((entry, idx) => {
+                    let secLabel = entry.section ? sectionMap.get(entry.section) ?? "" : "";
+                    return entry.source.toLowerCase().includes(term) || (values[idx] || "").toLowerCase().includes(term) || (entry.label ?? "").toLowerCase().includes(term) || secLabel.toLowerCase().includes(term);
+                  });
+                  first >= 0 && show(first);
+                },
+                onKeyDown: (e3) => {
+                  e3.key === "Enter" && matches.length && (e3.preventDefault(), jumpToMatch(e3.shiftKey ? matchCursor - 1 : matchCursor + 1));
+                }
+              }
+            ),
+            needle && /* @__PURE__ */ a3("div", { class: "actions", children: [
+              /* @__PURE__ */ a3("small", { children: matches.length ? `${Math.min(matchCursor + 1, matches.length)}/${matches.length}` : "0" }),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("上一个匹配", "Previous match"),
+                  disabled: !matches.length,
+                  onClick: () => jumpToMatch(matchCursor - 1),
+                  children: /* @__PURE__ */ a3(ChevronUp, { size: 15 })
+                }
+              ),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("下一个匹配", "Next match"),
+                  disabled: !matches.length,
+                  onClick: () => jumpToMatch(matchCursor + 1),
+                  children: /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+                }
+              )
             ] })
           ] }),
           /* @__PURE__ */ a3("div", { class: "row", children: [
@@ -16598,7 +16870,34 @@ registerProcessor(
                 children: /* @__PURE__ */ a3(ArrowLeft, { size: 16 })
               }
             ),
-            /* @__PURE__ */ a3("small", { children: row.label || cursor + 1 + " / " + doc.rows.length }),
+            /* @__PURE__ */ a3(
+              "form",
+              {
+                class: "ot-files-jump",
+                onSubmit: (e3) => {
+                  e3.preventDefault(), jumpToSegment(jumpInput);
+                },
+                children: [
+                  /* @__PURE__ */ a3(
+                    "input",
+                    {
+                      type: "text",
+                      inputMode: "numeric",
+                      class: "control",
+                      "aria-label": t3("跳转到段落", "Jump to segment"),
+                      value: jumpInput,
+                      disabled: doc.rows.length <= 1,
+                      onInput: (e3) => setJumpInput(e3.currentTarget.value),
+                      onBlur: () => jumpToSegment(jumpInput)
+                    }
+                  ),
+                  /* @__PURE__ */ a3("small", { children: [
+                    "/ ",
+                    doc.rows.length
+                  ] })
+                ]
+              }
+            ),
             /* @__PURE__ */ a3(
               "button",
               {
@@ -16610,6 +16909,7 @@ registerProcessor(
               }
             )
           ] }),
+          row.label && /* @__PURE__ */ a3("small", { dir: "ltr", children: row.label }),
           /* @__PURE__ */ a3("p", { dir: "auto", children: row.source }),
           /* @__PURE__ */ a3(
             "textarea",
@@ -17954,6 +18254,12 @@ select.control {
     flex-direction: row;
     align-items: center;
   }
+  .section-select,
+  .doc-scope input.control,
+  .export-range {
+    max-width: 100%;
+    width: 100%;
+  }
   .row > .select-wrap {
     width: 100%;
   }
@@ -18482,6 +18788,50 @@ select.control {
 .ot-app .ot-files .row {
   justify-content: space-between;
 }
+.ot-app .ot-files-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ot-app .ot-files-range input.control {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.ot-app .ot-files-range .ot-warning {
+  width: 100%;
+  margin-top: 0;
+}
+.ot-app .ot-files-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  min-width: 0;
+}
+.ot-app .ot-files-search > svg {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.ot-app .ot-files-search input.control {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 32px;
+}
+.ot-app .ot-files-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ot-app .ot-files-jump input.control {
+  width: 60px;
+  min-height: 32px;
+  padding: 4px 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .ot-app .key-input {
   padding: 9px 12px;
   min-height: 42px;
@@ -18777,6 +19127,7 @@ lucide-preact/dist/esm/icons/check.mjs:
 lucide-preact/dist/esm/icons/chevron-down.mjs:
 lucide-preact/dist/esm/icons/chevron-left.mjs:
 lucide-preact/dist/esm/icons/chevron-right.mjs:
+lucide-preact/dist/esm/icons/chevron-up.mjs:
 lucide-preact/dist/esm/icons/chevrons-left-right.mjs:
 lucide-preact/dist/esm/icons/circle-check.mjs:
 lucide-preact/dist/esm/icons/clipboard.mjs:

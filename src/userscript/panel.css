@@ -464,6 +464,50 @@
 .ot-app .ot-files .row {
   justify-content: space-between;
 }
+.ot-app .ot-files-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ot-app .ot-files-range input.control {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.ot-app .ot-files-range .ot-warning {
+  width: 100%;
+  margin-top: 0;
+}
+.ot-app .ot-files-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  min-width: 0;
+}
+.ot-app .ot-files-search > svg {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.ot-app .ot-files-search input.control {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 32px;
+}
+.ot-app .ot-files-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ot-app .ot-files-jump input.control {
+  width: 60px;
+  min-height: 32px;
+  padding: 4px 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .ot-app .key-input {
   padding: 9px 12px;
   min-height: 42px;

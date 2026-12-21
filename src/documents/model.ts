@@ -17,9 +17,16 @@ export type Row = {
 }
 export type Mode = 'dual' | 'only'
 export type Output = { content: string | Uint8Array; extension: string; mime: string }
+export interface SectionInfo {
+  number: number
+  label: string
+}
 export interface DocumentModel {
   rows: Row[]
   pages?: number
+  pageNumbers?: number[]
+  totalPages?: number
+  sections?: SectionInfo[]
   image?: (section: number) => Promise<string>
   dispose?: () => void
   layoutPdf?: (
@@ -28,6 +35,7 @@ export interface DocumentModel {
     progress: (fraction: number) => void,
     signal: AbortSignal,
     searchable: boolean,
+    pages?: number[],
   ) => Promise<Output>
   serialize: (translations: string[], mode: Mode, lang: Lang) => Output
 }
