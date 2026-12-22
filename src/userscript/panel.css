@@ -352,10 +352,33 @@
 .ot-quick .pref .select-wrap > svg {
   right: 1px;
 }
-.ot-quick .pref .icon-button {
+.ot-quick .pref .configure-service {
   min-width: 24px;
   width: 24px;
   height: 26px;
+}
+.configure-service span {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 540px) {
+  .ot-quick .pref .configure-service {
+    flex: none;
+    min-width: 44px;
+    width: auto;
+    height: 40px;
+    gap: 5px;
+    padding: 0 8px;
+    background: var(--shade);
+    color: var(--accent);
+    font-size: 13px;
+  }
+  .configure-service span {
+    display: inline;
+  }
+  .ot-quick .pref select,
+  .ot-app .model-actions button {
+    min-height: 40px;
+  }
 }
 .ot-quick nav {
   display: grid;
@@ -530,6 +553,9 @@
   }
 }
 @media (max-width: 355px) {
+  .ot-quick .pref .configure-service svg {
+    display: none;
+  }
   .ot-quick button.big kbd {
     display: none;
   }

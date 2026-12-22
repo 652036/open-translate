@@ -8,7 +8,7 @@
 
 **[安装油猴版](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js)** · [使用指南](docs/USERSCRIPT.md) · [下载源码](https://github.com/652036/open-translate/archive/refs/heads/main.zip) · [构建浏览器扩展](#从源码构建)
 
-[0.6.7 开发预览版](CHANGELOG.md) · Tampermonkey · Chromium · Firefox · [MIT](LICENSE) · [第三方许可](#许可证与贡献)
+[0.7.0 开发预览版](CHANGELOG.md) · Tampermonkey · Chromium · Firefox · [MIT](LICENSE) · [第三方许可](#许可证与贡献)
 
 ![浏览器中的中英双语阅读，逐段插入译文并保留原有插图与导航](docs/screenshots/reading.png)
 
@@ -26,8 +26,10 @@
 ### 油猴 Tampermonkey
 
 1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)，打开 [open-translate.user.js](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js) 并确认安装。浏览器若直接下载了文件，可将它导入油猴。无需登录 GitHub。
-2. 刷新网页，单击右侧悬浮球即可翻译。默认会把待译文字交给 Google 非官方网页接口。要先换服务，长按、右键或按 `Alt+S` 打开面板。
+2. 刷新网页，单击右侧悬浮球即可翻译。默认会把待译文字交给 Google 非官方网页接口。需要先换服务时，手机上拖动悬浮球后松手，或用长按、右键、`Alt+S` 打开面板。处理较慢的段落旁会显示一个小圆圈。
 3. 脚本[每 12 小时匿名检查更新](docs/USERSCRIPT.md#脚本更新)。从 0.6.3 及以后版本升级可点「更多 → 检查脚本更新」。更早版本请用完整脚本覆盖原条目，以保留设置和收藏。
+
+**自定义 API**　点「翻译服务」一行的设置按钮，选 OpenAI Compatible，填入服务商的基础地址（如 `https://api.example.org/v1`）和密钥。点「拉取模型」，选好后点「保存并测试」即设为默认服务。0.7.0 的普通版新增 `@connect *`，升级可能需要确认。Tampermonkey 首次询问时请核对并只允许该域名。部分管理器可能直接允许所有域名。详见[服务配置](docs/PROVIDERS.md)。
 
 油猴版独立运行，支持网页、划词、输入、字幕、文本和部分文件格式。PDF、图片 OCR 和截图需要下面的浏览器扩展。两种版本的设置独立，建议只启用其中一种。详见[油猴版使用说明](docs/USERSCRIPT.md)。
 
@@ -40,14 +42,14 @@
 
 ### Chrome、Edge 等 Chromium 浏览器
 
-1. [从源码构建](#从源码构建)得到 `dist/chromium` 目录。已有 `open-translate-0.6.7-chromium.zip` 时可直接解压并保留目录。
+1. [从源码构建](#从源码构建)得到 `dist/chromium` 目录。已有 `open-translate-0.7.0-chromium.zip` 时可直接解压并保留目录。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，打开「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的目录。从源码构建时选择 `dist/chromium`。
 4. 固定扩展，刷新一个普通网页。点击「翻译此页」或按 `Alt+A`，再次触发即可还原。可用 [示例短文](tests/fixtures/article.html) 检查阅读效果。
 
 ### Firefox
 
-[从源码构建](#从源码构建)，或解压已有的 `open-translate-0.6.7-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
+[从源码构建](#从源码构建)，或解压已有的 `open-translate-0.7.0-firefox.zip`。访问 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择解压目录或 `dist/firefox` 下的 `manifest.json`。当前包未签名，重启 Firefox 后需重新载入。
 
 扩展尚未上架商店，[已验证的功能与限制](docs/FEATURES.md)可供安装前参考。声明的最低版本为 Chromium 128 和 Firefox 142。扩展商店、浏览器内部页面和受保护的 PDF 查看器会限制注入。本地网页需要另行开启文件网址访问权限，工作台选择本地文件无需此权限。
 

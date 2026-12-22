@@ -580,7 +580,12 @@ test('X modern profile in the extension bounds the bio, preserves both lines and
     '<html lang="en"><main><div><h1>Field Notes</h1><div class="whitespace-pre-wrap text-body" dir="auto">Official Badge</div><span>@field_notes</span></div><div id="bio" class="whitespace-pre-wrap text-body" dir="auto">I write books\nex. spotify, netflix</div><a href="/field_notes/about">Joined June 2023</a></main></html>',
     'x.com',
   )
-  await page.evaluate(() => history.pushState({}, '', '/field_notes'))
+  await page.evaluate(() => {
+    history.pushState({}, '', '/field_notes')
+    document
+      .querySelector('main')
+      .insertAdjacentHTML('beforeend', '<p id="social">Followed by <strong>Jordan Lee</strong></p>')
+  })
   const original = await page.locator('main').innerHTML()
   stub((text) => text.replace(/I write books (⟦\d+⟧)/, '我$1写书'))
   await command('start')
@@ -590,6 +595,7 @@ test('X modern profile in the extension bounds the bio, preserves both lines and
   assert.equal(calls.length, 1)
   assert.doesNotMatch(calls[0].text, /Badge|Notes|spotify|netflix|June/i)
   assert.equal(await page.locator('main a').innerText(), '2023年6月加入')
+  assert.equal(await page.locator('#social').innerText(), 'Jordan Lee 也关注了此账号')
   await command('stop')
   assert.equal(await page.locator('main').innerHTML(), original)
 })

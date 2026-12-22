@@ -158,13 +158,25 @@ export class TranslatorQueue {
   async translate(...args: Parameters<TranslatorQueue['translateWithSource']>) {
     return (await this.translateWithSource(...args)).text
   }
-  async translateWithSource(job: Job, hint: string | undefined, s: Settings, signal: AbortSignal) {
+  async translateWithSource(
+    job: Job,
+    hint: string | undefined,
+    s: Settings,
+    signal: AbortSignal,
+    serviceTest = false,
+  ): Promise<Translation> {
     if (signal.aborted) throw new Error('cancelled')
     const rev = this.revision
     const { senses, frame: rawFrame, webBio, ...base } = job
     const remote: Job = base
     const { text, provider, profile, source, target, tone } = remote
     if (webProvider(provider)) this.windows[provider].setLimit(s.minuteLimits[provider])
+    // A connection check must reach the current provider even after a previous
+    // success. Keep the same quota, cancellation and server cooldown handling.
+    if (serviceTest) {
+      const response = await this.fetch(job, signal)
+      return typeof response === 'string' ? { text: response } : response
+    }
     const frame = s.profiles[provider]?.selectionContext
       ? selectionFrame(rawFrame, text, s.glossary, target)
       : undefined

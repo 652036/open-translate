@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import {
   CircleCheck,
   Globe2,
@@ -13,18 +13,18 @@ import {
   engine,
   engineIds,
   endpoint,
-  originPattern,
-  validEndpoint,
   supportsPrompt,
   supportsContext,
   supportsSelectionContext,
   webProvider,
 } from '../shared/catalog'
 import { burstLimit, burstMs } from '../background/rate'
-import { newGroup, translate } from '../shared/messages'
+import { newGroup, serviceSample, testSavedService } from '../shared/messages'
 import { explain } from '../shared/errors'
 import { supportsNative } from '../shared/native'
-import { isUserscript, scrollPanelToTop } from '../shared/platform'
+import { isUserscript, scriptBridge, scrollPanelToTop } from '../shared/platform'
+import { boundKey, type State } from '../shared/state'
+import { grantService, ModelPicker, serviceError } from './model-picker'
 import { ProviderSelect, Toggle, useSession } from './common'
 
 export function Services({ requested }: { requested?: string }) {
@@ -41,17 +41,23 @@ export function Services({ requested }: { requested?: string }) {
   const [pageContext, setPageContext] = useState(!!profile?.pageContext)
   const [selectionContext, setSelectionContext] = useState(!!profile?.selectionContext)
   const [minuteLimit, setMinuteLimit] = useState(webProvider(id) ? String(s.minuteLimits[id] ?? '') : '')
-  const [token, setToken] = useState('')
+  const [token, setToken] = useState<string>()
+  const [savedKey, setSavedKey] = useState('')
   const [failure, setFailure] = useState('')
   const [result, setResult] = useState('')
   const [busy, setBusy] = useState(false)
-  const known = config.configured.includes(id) && url === endpoint(id, profile)
+  const [loadingModels, setLoadingModels] = useState(false)
+  const address = url.trim()
+  const known = config.configured.includes(id) && address === endpoint(id, profile)
+  // Never put a userscript key in the page DOM or a public config response.
+  const credential = () =>
+    token?.trim() ?? (known ? (isUserscript ? scriptBridge().keyFor(id, address) : savedKey) : undefined)
   const native = id === 'native'
   const credentials = !['native', 'google', 'bing', 'mymemory'].includes(id)
   useEffect(() => {
     setMinuteLimit(webProvider(id) ? String(s.minuteLimits[id] ?? '') : '')
   }, [id, s.minuteLimits.google, s.minuteLimits.bing])
-  useEffect(() => {
+  useLayoutEffect(() => {
     setURL(endpoint(id, profile))
     setModel(profile?.model ?? def.model ?? '')
     setRegion(profile?.region ?? '')
@@ -59,10 +65,27 @@ export function Services({ requested }: { requested?: string }) {
     setContextual(!!profile?.context)
     setPageContext(!!profile?.pageContext)
     setSelectionContext(!!profile?.selectionContext)
-    setToken('')
+    setToken(undefined)
     setFailure('')
     setResult('')
   }, [id])
+  useLayoutEffect(() => {
+    setSavedKey('')
+    if (isUserscript || !known) return
+    // Only the extension's own services page renders a text input.
+    let current = true
+    void chrome.storage.local.get('vault').then(
+      ({ vault }) => {
+        if (current) setSavedKey(boundKey(vault as State['vault'], id, address) ?? '')
+      },
+      () => {
+        if (current) setFailure(explain('failed', s.locale))
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [id, address, known, s.connectionId])
   const explanation = () => {
     if (native)
       return supportsNative()
@@ -88,6 +111,11 @@ export function Services({ requested }: { requested?: string }) {
       return t(
         '免密钥，有每日免费额度。每次请求最多 500 字节，扩展会自动分段。建议明确选择原文语言。',
         'Free daily quota without a key. Requests are split below 500 bytes. Choose an explicit source language for best results.',
+      )
+    if (def.custom && def.kind === 'chat')
+      return t(
+        '可填 HTTPS 根地址、以 /v1 结尾的基础地址或完整的 /chat/completions 接口。本机可用 HTTP。更改地址后请重新填写密钥。',
+        'Use an HTTPS root URL, a /v1 base URL or a full /chat/completions endpoint. HTTP works on loopback. Re-enter the key after changing the URL.',
       )
     if (def.custom)
       return t(
@@ -119,7 +147,9 @@ export function Services({ requested }: { requested?: string }) {
       'Bring your own API key. Rates, quotas and supported languages depend on the provider.',
     )
   }
-  async function commit(test: boolean) {
+  async function saveAndTest() {
+    if (busy || loadingModels) return
+    setResult('')
     if (
       webProvider(id) &&
       minuteLimit &&
@@ -134,17 +164,13 @@ export function Services({ requested }: { requested?: string }) {
       return
     }
     setFailure('')
-    setResult('')
     setBusy(true)
+    let applied = false
     try {
-      if (def.custom || def.optional) {
-        if (!validEndpoint(url.trim())) throw new Error('endpoint')
-        const granted =
-          isUserscript || (await chrome.permissions.request({ origins: [originPattern(url.trim())] }))
-        if (!granted) throw new Error('permission')
-      }
+      if (def.model && !model.trim()) throw new Error('model')
+      await grantService(id, address)
       const newProfile = {
-        url: def.custom ? url.trim() : undefined,
+        url: def.custom ? address : undefined,
         model: model.trim(),
         region: region.trim(),
         context,
@@ -161,19 +187,18 @@ export function Services({ requested }: { requested?: string }) {
           : { ...s.profiles, [id]: newProfile }
       const saved = await save(
         { provider: id, profiles, ...limits },
-        { secret: token.trim() || undefined, approve: true },
+        { secret: token?.trim(), approve: true },
       )
-      setToken('')
-      if (test) {
-        const dst = s.target === 'en' ? 'zh-CN' : s.target
-        const output = await translate(saved.settings, 'Hello, world!', newGroup(), {
-          source: 'en',
-          target: dst,
-        })
-        setResult(output)
-      } else toast(t('翻译服务已保存', 'Service saved'))
+      applied = true
+      setToken(undefined)
+      setResult(await testSavedService(saved.settings, newGroup()))
     } catch (e) {
-      setFailure(explain(e, s.locale))
+      const detail = serviceError(e, id, s.locale)
+      setFailure(
+        applied
+          ? t('已保存并设为默认服务，测试失败。', 'Saved as the default service. Test failed. ') + detail
+          : detail,
+      )
     } finally {
       setBusy(false)
     }
@@ -182,7 +207,8 @@ export function Services({ requested }: { requested?: string }) {
     if (!confirm(t('清除此服务保存在本机的密钥？', 'Remove the saved key for this service?'))) return
     try {
       await save({ provider: id }, { secret: '' })
-      setToken('')
+      setToken(undefined)
+      setSavedKey('')
       setResult('')
       toast(t('密钥已移除', 'Key removed'))
     } catch (e) {
@@ -234,8 +260,8 @@ export function Services({ requested }: { requested?: string }) {
             {isUserscript && def.custom && (
               <small>
                 {t(
-                  '使用自定义域名时，请核对并允许油猴的跨域请求。若被拦截，请只把该主机名添加到脚本头部的 @connect 中。',
-                  'Check the custom host before granting the manager access. If blocked, add only that hostname to the script header with @connect.',
+                  'Tampermonkey 首次访问新域名时，请核对地址并选「总是允许此域名」。其他管理器可能直接允许所有域名。',
+                  'On first use, verify the host and choose “Always allow domain” in Tampermonkey. Other managers may grant access to all domains.',
                 )}
               </small>
             )}
@@ -269,25 +295,18 @@ export function Services({ requested }: { requested?: string }) {
             {t('接口地址', 'Endpoint')}
             <input
               type="url"
+              disabled={busy}
+              maxLength={1024}
               autoComplete="off"
               spellcheck={false}
               value={url}
               onInput={(e) => {
                 // Unsaved keys must also stay bound to the endpoint shown at entry.
-                setToken('')
+                setToken(undefined)
+                setFailure('')
+                setResult('')
                 setURL(e.currentTarget.value)
               }}
-            />
-          </label>
-        )}
-        {def.model && (
-          <label class="field">
-            {t('模型名称', 'Model')}
-            <input
-              value={model}
-              placeholder={def.model}
-              spellcheck={false}
-              onInput={(e) => setModel(e.currentTarget.value)}
             />
           </label>
         )}
@@ -311,44 +330,61 @@ export function Services({ requested }: { requested?: string }) {
                   type="button"
                   id="api-key"
                   class="link"
+                  disabled={busy}
                   onClick={(event) => {
                     if (!event.isTrusted) return
+                    const current = credential() ?? ''
                     const input = window.prompt(
                       t(
-                        '仅在可信网站操作。请粘贴密钥，输入内容可见。',
-                        'Use a trusted page. Paste your API key. Input is visible.',
+                        '仅在可信网页操作。此处会显示完整密钥，可直接查看或修改。',
+                        'Use a trusted page. View or edit the full API key here.',
                       ) +
                         '\n' +
                         def.name +
                         ' · ' +
-                        url,
+                        address,
+                      current,
                     )
-                    if (input !== null) setToken(input.trim())
+                    if (input !== null && input.trim() !== current) {
+                      setToken(input.trim())
+                      setFailure('')
+                      setResult('')
+                    }
                   }}
                 >
                   {token
                     ? t('已填写，保存后生效', 'Entered. Save to apply')
-                    : known
-                      ? t('更换密钥', 'Change API key')
-                      : t('填写密钥', 'Set API key')}
+                    : known && token === ''
+                      ? t('保存后移除密钥', 'Save to remove key')
+                      : known
+                        ? t('查看或修改密钥', 'View or edit key')
+                        : t('填写密钥', 'Set API key')}
                 </button>
               ) : (
                 <input
                   id="api-key"
-                  type="password"
-                  value={token}
-                  autoComplete="new-password"
+                  type="text"
+                  value={token ?? savedKey}
+                  disabled={busy}
+                  maxLength={4096}
+                  autoComplete="off"
+                  autoCapitalize="off"
                   spellcheck={false}
-                  placeholder={
-                    known
-                      ? t('已保存在本机，留空保持不变', 'Saved on this device. Leave blank to keep.')
-                      : t('填写服务商提供的密钥', 'Enter your provider key')
-                  }
-                  onInput={(e) => setToken(e.currentTarget.value)}
+                  placeholder={t('填写服务商提供的密钥', 'Enter your provider key')}
+                  onInput={(e) => {
+                    setToken(e.currentTarget.value)
+                    setFailure('')
+                    setResult('')
+                  }}
                 />
               )}
               {known && s.provider === id && (
-                <button class="icon-button" title={t('删除密钥', 'Remove API key')} onClick={forget}>
+                <button
+                  disabled={busy}
+                  class="icon-button"
+                  title={t('删除密钥', 'Remove API key')}
+                  onClick={forget}
+                >
                   <Trash2 size={17} />
                 </button>
               )}
@@ -356,15 +392,32 @@ export function Services({ requested }: { requested?: string }) {
             <small>
               {isUserscript
                 ? t(
-                    '密钥存放在油猴脚本存储中，未额外加密。仅在可信页面配置。',
-                    'Keys are stored by your script manager without additional encryption. Configure on a trusted page.',
+                    '点按后在浏览器对话框中显示完整密钥。密钥保存在油猴中，未额外加密。',
+                    'Tap to view the full key in a browser dialog. Your script manager stores it without extra encryption.',
                   )
                 : t(
-                    '密钥保存在本机浏览器的扩展存储中，未加密。请勿在共享设备上保存。',
-                    'Stored unencrypted in this browser profile. Avoid saving keys on shared devices.',
+                    '密钥在此处以明文显示，未加密保存在本机。请勿分享包含密钥的截图。',
+                    'The full key is visible here and stored unencrypted on this device. Keep it out of screenshots.',
                   )}
             </small>
           </div>
+        )}
+        {def.model && (
+          <ModelPicker
+            id={id}
+            url={address}
+            draft={token}
+            credential={credential}
+            loading={setLoadingModels}
+            fetching={loadingModels}
+            model={model}
+            change={(value) => {
+              setModel(value)
+              setResult('')
+              setFailure('')
+            }}
+            disabled={busy}
+          />
         )}
         {def.model && id !== 'qwenMt' && (
           <div class="row">
@@ -460,9 +513,14 @@ export function Services({ requested }: { requested?: string }) {
           </div>
         )}
         {result && (
-          <div class="callout">
+          <div class="callout" role="status">
             <CircleCheck size={18} />
-            <span>Hello, world! → {result}</span>
+            <div>
+              <b>{t('已保存并设为默认服务', 'Saved as the default service')}</b>
+              <p>
+                {serviceSample} → {result}
+              </p>
+            </div>
           </div>
         )}
         {failure && (
@@ -470,32 +528,30 @@ export function Services({ requested }: { requested?: string }) {
             {failure}
           </div>
         )}
-        <div class="foot-row">
+        <div class="foot-row service-submit">
           <small>
             {native
-              ? t('测试将调用浏览器语言包。', 'Testing uses a browser language pack.')
+              ? t(
+                  '保存即设为默认服务，并用浏览器语言包测试。',
+                  'Save as default and test using the browser language pack.',
+                )
               : t(
-                  '启用后，待译文字会发送到所选服务。测试会发送 “Hello, world!”。',
-                  'Translation sends text to this provider. The test sends “Hello, world!”.',
+                  '保存即设为默认翻译服务，并发送 “Hello, world!” 测试。测试可能消耗额度。',
+                  'Save as the default translation service and send “Hello, world!” to test it. This may use quota.',
                 )}
           </small>
-          <div class="button-group">
-            <button
-              class="secondary"
-              disabled={busy || (native && !supportsNative())}
-              onClick={() => commit(true)}
-            >
-              {busy ? <LoaderCircle class="spin" size={16} /> : <FlaskConical size={16} />}
-              {t('保存并测试', 'Save & test')}
-            </button>
-            <button
-              class="primary"
-              disabled={busy || (native && !supportsNative())}
-              onClick={() => commit(false)}
-            >
-              {t('启用服务', 'Use service')}
-            </button>
-          </div>
+          <button
+            type="button"
+            class="primary"
+            aria-busy={busy}
+            disabled={busy || loadingModels || (native && !supportsNative())}
+            onClick={(event) => {
+              if (event.isTrusted) void saveAndTest()
+            }}
+          >
+            {busy ? <LoaderCircle class="spin" size={16} /> : <FlaskConical size={16} />}
+            {t('保存并测试', 'Save & test')}
+          </button>
         </div>
       </section>
       <section class="card stack catalog">
