@@ -558,3 +558,50 @@ test('identify only short-circuits chrome.i18n.detectLanguage on dominant single
     else (globalThis as { chrome?: unknown }).chrome = prevChrome
   }
 })
+
+test('maskNames: false leaves brand and technical nouns in plain text while keeping markup, identities, URLs, glossary, and Chinese spacing', async () => {
+  const input =
+    'OpenAI and Claude Agent SDK run in VS Code as an AI agent. Visit ⟦0⟧docs⟦1⟧ at https://example.com/sdk or mail dev@example.com, ping @alice on #ai, and use AcmeTerm.'
+  const glossary = [{ from: 'AcmeTerm', to: '自定义术语' }]
+  const { masked, restore, aliases } = maskTerms(input, glossary, 'zh-CN', {
+    source: 'en',
+    maskNames: false,
+  })
+
+  // Brand, model, software, and technical nouns stay in plain text with no OTX aliases.
+  assert.equal(aliases.size, 0)
+  for (const noun of ['OpenAI', 'Claude Agent SDK', 'VS Code', 'AI agent']) {
+    assert.ok(masked.includes(noun), `expected ${noun} to remain unmasked in: ${masked}`)
+  }
+  // Structural markers, URLs, emails, @handles, #hashtags, and personal glossary entries stay masked.
+  assert.ok(masked.includes('⟦0⟧docs⟦1⟧'))
+  for (const secret of ['https://example.com/sdk', 'dev@example.com', '@alice', '#ai', 'AcmeTerm']) {
+    assert.ok(!masked.includes(secret), `expected ${secret} to be masked in: ${masked}`)
+  }
+  // Restoring Chinese output applies chineseSpacing around plain-text Latin nouns and restored tokens.
+  const restored = restore(
+    'OpenAI和Claude Agent SDK在VS Code中作为AI agent运行。请查看⟦0⟧文档⟦1⟧：⟦2⟧或联系⟦3⟧，在⟦5⟧上联系⟦4⟧，并使用⟦6⟧。',
+  )
+  assert.equal(
+    restored,
+    'OpenAI 和 Claude Agent SDK 在 VS Code 中作为 AI agent 运行。请查看⟦0⟧文档⟦1⟧：https://example.com/sdk 或联系 dev@example.com，在 #ai 上联系 @alice，并使用自定义术语。',
+  )
+
+  // Reordering non-fixed inline term markers within a line succeeds in one call without split retries.
+  const calls: string[] = []
+  const reordered = await translateText(
+    'Ask @alice about AcmeTerm in ⟦0⟧VS Code⟦1⟧.',
+    async (chunk) => {
+      calls.push(chunk)
+      assert.ok(chunk.includes('VS Code'))
+      // Swap non-fixed markers ⟦2⟧ (@alice) and ⟦3⟧ (AcmeTerm) to fit natural Chinese word order.
+      return '在⟦0⟧VS Code⟦1⟧中向⟦3⟧咨询⟦2⟧。'
+    },
+    glossary,
+    'zh-CN',
+    3600,
+    { source: 'en', maskNames: false },
+  )
+  assert.equal(calls.length, 1)
+  assert.equal(reordered, '在⟦0⟧VS Code⟦1⟧中向自定义术语咨询 @alice。')
+})

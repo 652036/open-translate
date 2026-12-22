@@ -10,7 +10,7 @@ import {
   type Job,
 } from '../../src/background/provider'
 import { TranslatorQueue, Lru, Pool } from '../../src/background/queue'
-import { engineIds, engine } from '../../src/shared/catalog'
+import { engineIds, engine, supportsContext } from '../../src/shared/catalog'
 import { defaults } from '../../src/shared/settings'
 import { codeOf } from '../../src/shared/errors'
 const job: Job = {
@@ -569,5 +569,101 @@ test('LLM prompts send dedicated Traditional Chinese guidance for zh-TW without 
     assert.ok(cn.includes('具体信息'), provider)
     assert.ok(!readPrompt(provider, 'zh-TW', 'literal').includes('先通讀整段'), provider)
     assert.ok(!readPrompt(provider, 'zh-CN', 'literal').includes('先通读整段'), provider)
+  }
+})
+
+test('LLM system prompt preserves structural markup order while allowing natural inline term marker order', () => {
+  for (const provider of ['openai', 'claude', 'gemini'] as const) {
+    const req = buildRequest({ ...job, provider, key: 'example' })
+    const body = JSON.parse(req.init.body as string)
+    const instruction = (body.system ??
+      body.system_instruction?.parts[0].text ??
+      body.messages[0].content) as string
+    assert.ok(instruction.includes('Keep every ⟦number⟧ marker exactly once'), provider)
+    assert.ok(!instruction.includes('Keep every ⟦number⟧ marker exactly once, in order.'), provider)
+    assert.match(instruction, /structural markup markers/i, provider)
+    assert.match(instruction, /inline term markers naturally within the same line/i, provider)
+  }
+})
+
+test('TranslatorQueue bypasses automatic name masking for all LLM and DeepL providers while keeping web MT and protected tokens intact', async () => {
+  const sample =
+    'OpenAI and Claude Agent SDK work in VS Code. OpenAI builds AI agent tools with Claude. See ⟦0⟧guide⟦1⟧ at https://example.com or ping @dev on #llm, mail a@example.com, and keep CustomGlossary.'
+  const settings = {
+    ...defaults(),
+    cache: false,
+    glossary: [{ from: 'CustomGlossary', to: '个人术语' }],
+  }
+  assert.equal(settings.enhance, true)
+
+  const contextProviders = engineIds.filter((id) => supportsContext(id))
+  assert.equal(contextProviders.length, 23)
+  assert.ok(contextProviders.includes('openai'))
+  assert.ok(contextProviders.includes('claude'))
+  assert.ok(contextProviders.includes('gemini'))
+  assert.ok(contextProviders.includes('deepl'))
+  assert.ok(contextProviders.includes('deeplPro'))
+
+  for (const provider of contextProviders) {
+    const sent: string[] = []
+    const queue = new TranslatorQueue(async (j) => {
+      sent.push(j.text)
+      // Reorder non-fixed markers within the line while keeping fixed DOM markers ⟦0⟧..⟦1⟧ in order.
+      return j.text
+        .replace(
+          'OpenAI and Claude Agent SDK work in VS Code.',
+          'OpenAI和Claude Agent SDK在VS Code中运行。',
+        )
+        .replace('OpenAI builds AI agent tools with Claude.', 'OpenAI用Claude构建AI agent工具。')
+        .replace(
+          'See ⟦0⟧guide⟦1⟧ at ⟦2⟧ or ping ⟦3⟧ on ⟦4⟧, mail ⟦5⟧, and keep ⟦6⟧.',
+          '查看⟦0⟧指南⟦1⟧（⟦2⟧），在⟦4⟧联系⟦3⟧，发邮件至⟦5⟧，并保留⟦6⟧。',
+        )
+    })
+    const result = await queue.translate(
+      { ...job, provider, text: sample },
+      'en',
+      settings,
+      new AbortController().signal,
+    )
+    assert.equal(sent.length, 1, provider)
+    for (const noun of ['OpenAI', 'Claude Agent SDK', 'VS Code', 'AI agent', 'Claude']) {
+      assert.ok(sent[0].includes(noun), `${provider} should send ${noun} in plain text: ${sent[0]}`)
+    }
+    assert.doesNotMatch(sent[0], /OTX\d+Q/, provider)
+    assert.ok(sent[0].includes('⟦0⟧guide⟦1⟧'), provider)
+    for (const protectedToken of [
+      'https://example.com',
+      '@dev',
+      '#llm',
+      'a@example.com',
+      'CustomGlossary',
+    ]) {
+      assert.ok(!sent[0].includes(protectedToken), `${provider} should still mask ${protectedToken}`)
+    }
+    assert.equal(
+      result,
+      'OpenAI 和 Claude Agent SDK 在 VS Code 中运行。 OpenAI 用 Claude 构建 AI agent 工具。查看⟦0⟧指南⟦1⟧（https://example.com），在 #llm 联系 @dev，发邮件至 a@example.com，并保留个人术语。',
+      provider,
+    )
+  }
+
+  // Web MT providers (google and bing) keep name masking, repeated-name deduplication, and OTX aliases unchanged.
+  for (const provider of ['google', 'bing'] as const) {
+    const sent: string[] = []
+    const queue = new TranslatorQueue(async (j) => {
+      sent.push(j.text)
+      return j.text
+    })
+    await queue.translate(
+      { ...job, provider, text: 'OpenAI builds AI agent tools. OpenAI works in VS Code.' },
+      'en',
+      settings,
+      new AbortController().signal,
+    )
+    assert.equal(sent.length, 1, provider)
+    assert.ok(!sent[0].includes('OpenAI'), `${provider} should still mask OpenAI`)
+    assert.ok(!sent[0].includes('VS Code'), `${provider} should still mask VS Code`)
+    assert.match(sent[0], /OTX0Q.*OTX0Q/, `${provider} should deduplicate repeated OpenAI via OTX alias`)
   }
 })

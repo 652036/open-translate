@@ -1,4 +1,11 @@
-import { engine, engines, webProvider, type EngineId, type WebProvider } from '../shared/catalog'
+import {
+  engine,
+  engines,
+  supportsContext,
+  webProvider,
+  type EngineId,
+  type WebProvider,
+} from '../shared/catalog'
 import { identify, type Lang } from '../shared/languages'
 import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
@@ -216,6 +223,7 @@ export class TranslatorQueue {
                 webMT: webProvider(provider),
                 webLabels: webProvider(provider) && job.webLabel,
                 webBio: webProvider(provider) && webBio,
+                maskNames: !supportsContext(provider),
               }
             : undefined,
           webProvider(provider) ? frame : undefined,

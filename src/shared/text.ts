@@ -147,6 +147,7 @@ export type TranslationOptions = {
   webBio?: boolean
   literal?: boolean
   senses?: string[]
+  maskNames?: boolean
 }
 export function maskTerms(
   text: string,
@@ -231,14 +232,16 @@ export function maskTerms(
     }
     if (options.webMT && needsSense(masked, options.source, target))
       masked = resolveSenses(masked, protectName, target, options.senses, names)
-    masked = protectNames(
-      masked,
-      webChinese ? protectName : token,
-      options.source,
-      target,
-      names,
-      options.senses,
-    )
+    if (options.maskNames !== false) {
+      masked = protectNames(
+        masked,
+        webChinese ? protectName : token,
+        options.source,
+        target,
+        names,
+        options.senses,
+      )
+    }
     // Collapse a fully masked link or a run of nested tags. Its position relative
     // to other formatting stays fixed; adjacent readable text remains translatable.
     masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
