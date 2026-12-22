@@ -21,6 +21,7 @@ import {
   type Segment,
 } from './segments'
 import { renderSegment, syncSiblingAttrs, type Rendered } from './render'
+import { showProgress } from './progress'
 import { twitter, tweetBodies, replySubject } from './twitter'
 import { description, profileBio, ProfileLabels } from './twitter-profile'
 import { modelAliases } from '../shared/quality'
@@ -35,6 +36,7 @@ type Task = {
   rendered?: Rendered
   removed?: boolean
   group?: string
+  stopProgress?: () => void
 }
 
 const attrDiffNames = new Set(['hidden', 'inert', 'aria-hidden', 'lang', 'translate', 'contenteditable'])
@@ -294,6 +296,7 @@ export class Reader {
     task.item = item
     task.state = 'working'
     try {
+      task.stopProgress = showProgress(item, this.s.accent)
       if (twitter || independentPosts()) task.group = newGroup()
       const translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
         hint: item.hint,
@@ -359,6 +362,9 @@ export class Reader {
         for (const queued of this.pending) queued.state = 'failed'
         this.pending = []
       }
+    } finally {
+      task.stopProgress?.()
+      task.stopProgress = undefined
     }
   }
   retry() {
@@ -432,6 +438,8 @@ export class Reader {
     this.viewport.unobserve(parent)
     for (const task of this.tasks.get(parent) ?? []) {
       task.removed = true
+      task.stopProgress?.()
+      task.stopProgress = undefined
       if (task.group && task.state === 'working') cancel(task.group)
       task.rendered?.restore()
     }
@@ -453,6 +461,14 @@ export class Reader {
     }
     let removed = false
     for (const record of records) {
+      if (
+        record.target === document.documentElement &&
+        record.type === 'childList' &&
+        [...record.addedNodes, ...record.removedNodes].every(
+          (n) => n instanceof HTMLElement && n.dataset.openTranslate === 'progress',
+        )
+      )
+        continue
       const el =
         record.target instanceof ShadowRoot
           ? record.target.host

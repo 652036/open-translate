@@ -14,8 +14,11 @@ export function signature(s: Settings) {
   return JSON.stringify([s.provider, endpoint(s.provider, s.profiles[s.provider])])
 }
 export function secret(state: State, id: EngineId) {
-  const entry = state.vault[id]
-  return entry && entry.url === endpoint(id, state.settings.profiles[id]) ? entry.key : undefined
+  return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]))
+}
+export function boundKey(vault: Vault | undefined, id: EngineId, url: string) {
+  const entry = vault?.[id]
+  return entry && entry.url === url && typeof entry.key === 'string' ? entry.key : undefined
 }
 export function approved(state: State) {
   return state.settings.provider === 'native' || signature(state.settings) === state.approved

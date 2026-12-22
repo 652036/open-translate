@@ -46,6 +46,7 @@ export class Controller {
     readonly root: ShadowRoot,
   ) {
     useScriptBridge({
+      keyFor: (id, url) => this.runtime.keyFor(id, url),
       send: (message) => this.runtime.send(message),
       navigate: (screen, query) => this.open(screen, query),
       scroll: () => this.root.querySelector('.ot-body')?.scrollTo(0, 0),
