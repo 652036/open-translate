@@ -409,10 +409,35 @@ export async function translateText(
   }
   // The web translation services have no context field. When the user has opted in,
   // ask for the highlighted phrase in its sentence. Only accept an unambiguous
-  // pair of boundaries. If missing, retry just the selection through the
-  // normal queue. Never show the entire reference sentence as the answer.
-  if (webFrame && masked === text && !/[⟦⟧]/.test(text) && hasWords(text)) {
-    const input = [webFrame.before, '⟦0⟧' + text + '⟦1⟧', webFrame.after].filter(Boolean).join(' ')
+  // pair of boundaries and an intact inner marker set. If missing, retry just
+  // the selection through the normal queue. Never show the entire reference sentence as the answer.
+  if (
+    webFrame &&
+    !parts.prefix &&
+    !parts.suffix &&
+    !parts.line &&
+    !/[⟦⟧]/.test(text) &&
+    !/[⟦⟧]/.test(webFrame.before) &&
+    !/[⟦⟧]/.test(webFrame.after) &&
+    hasWords(masked)
+  ) {
+    const innerIds = [...masked.matchAll(marker)].map((m) => Number(m[1]))
+    const startId = innerIds.length ? Math.max(...innerIds) + 1 : 0
+    const endId = startId + 1
+    const sent = new Map<string, string>()
+    const useAliases =
+      protection.aliases.size > 0 && !/OTX\s*\d+\s*Q/i.test(webFrame.before + ' ' + webFrame.after)
+    const payload = useAliases
+      ? masked.replace(marker, (key) => {
+          const word = protection.aliases.get(key)
+          if (!word) return key
+          sent.set(word.replace(/^[@#]/, ''), key)
+          return word
+        })
+      : masked
+    const input = [webFrame.before, `⟦${startId}⟧${payload}⟦${endId}⟧`, webFrame.after]
+      .filter(Boolean)
+      .join(' ')
     if (utf8.encode(input).length <= limit) {
       let output: string | undefined
       try {
@@ -421,9 +446,32 @@ export async function translateText(
         if (!(err instanceof Error && err.message === 'markers')) throw err
       }
       if (output !== undefined) {
-        const match = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output)
-        const selected = match?.[1].trim()
-        if (selected && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
+        const boundary = new RegExp(
+          `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
+          'u',
+        )
+        const match = boundary.exec(output)
+        let selected = match?.[1].trim()
+        if (selected && sent.size) {
+          selected = selected.replace(
+            /(?:[@#＠＃][ \t]*)?OTX\s*(\d{1,8})\s*Q/gi,
+            (m, n: string) => sent.get('OTX' + n + 'Q') ?? m,
+          )
+        }
+        if (selected) selected = selected.replace(marker, '⟦$1⟧')
+        const sortedIds = (value: string) =>
+          [...value.matchAll(marker)]
+            .map((m) => m[1])
+            .sort()
+            .join(',')
+        if (
+          selected &&
+          !(sent.size && /OTX\s*\d+\s*Q/i.test(selected)) &&
+          !/[⟦⟧]/.test(stripMarkers(selected)) &&
+          sortedIds(selected) === sortedIds(masked) &&
+          selected.length <= Math.max(24, text.length * 5) &&
+          hasWords(selected)
+        )
           return restore(selected)
       }
     }

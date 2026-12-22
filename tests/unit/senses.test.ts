@@ -248,6 +248,201 @@ for (const provider of ['google', 'bing'] as const)
       assert.ok(!calls.some((text) => text.includes('Revoked')))
     },
   )
+for (const provider of ['google', 'bing'] as const)
+  test(
+    provider +
+      ' opt-in selection context preserves sentence frame for masked terms and falls back on damaged inner markers',
+    async () => {
+      const { buildRequest, extract } = await import('../../src/background/provider')
+      const base = defaults()
+      const s = {
+        ...base,
+        provider,
+        glossary: [{ from: 'OpenClaw', to: 'OpenClaw' }],
+        profiles: { ...base.profiles, [provider]: { selectionContext: true } },
+      }
+      const cases = [
+        {
+          text: 'API rate limit',
+          frame: { before: 'The', after: 'resets hourly' },
+          expectedPayload: 'The ⟦1⟧OTX0Q rate limit⟦2⟧ resets hourly',
+          expectedWire: 'The {{OTM1Q}}OTX0Q rate limit{{OTM2Q}} resets hourly',
+          framedReply: '每小时重置一次⟦1⟧OTX0Q 速率限制⟦2⟧',
+          framedWireReply: '每小时重置一次{{OTM1Q}}OTX0Q 速率限制{{OTM2Q}}',
+          expected: 'API 速率限制',
+        },
+        {
+          text: 'OpenAI release',
+          frame: { before: 'The latest', after: 'fixed latency' },
+          expectedPayload: 'The latest ⟦1⟧OTX0Q release⟦2⟧ fixed latency',
+          expectedWire: 'The latest {{OTM1Q}}OTX0Q release{{OTM2Q}} fixed latency',
+          framedReply: '最新的⟦1⟧OTX0Q 发布⟦2⟧修复了延迟',
+          framedWireReply: '最新的{{OTM1Q}}OTX0Q 发布{{OTM2Q}}修复了延迟',
+          expected: 'OpenAI 发布',
+        },
+        {
+          text: 'v2.0 branch',
+          frame: { before: 'Checkout the', after: 'before building' },
+          expectedPayload: 'Checkout the ⟦1⟧OTX0Q branch⟦2⟧ before building',
+          expectedWire: 'Checkout the {{OTM1Q}}OTX0Q branch{{OTM2Q}} before building',
+          framedReply: '构建前检出⟦1⟧OTX0Q 分支⟦2⟧',
+          framedWireReply: '构建前检出{{OTM1Q}}OTX0Q 分支{{OTM2Q}}',
+          expected: 'v2.0 分支',
+        },
+        {
+          text: 'OpenClaw bank',
+          frame: { before: 'We opened an account at', after: 'for deposits' },
+          expectedPayload: 'We opened an account at ⟦1⟧OTX0Q bank⟦2⟧ for deposits',
+          expectedWire: 'We opened an account at {{OTM1Q}}OTX0Q bank{{OTM2Q}} for deposits',
+          framedReply: '我们在⟦1⟧OTX0Q 银行⟦2⟧开设了存款账户',
+          framedWireReply: '我们在{{OTM1Q}}OTX0Q 银行{{OTM2Q}}开设了存款账户',
+          expected: 'OpenClaw 银行',
+        },
+      ]
+      for (const item of cases) {
+        const calls: string[] = []
+        const queue = new TranslatorQueue(async (job) => {
+          assert.equal(job.frame, undefined)
+          calls.push(job.text)
+          if (provider === 'bing') {
+            const sent = JSON.parse(buildRequest(job).init.body as string)[0] as string
+            assert.equal(sent, item.expectedWire)
+            return extract('bing', [{ translations: [{ text: item.framedWireReply }] }], job.text)
+          }
+          return item.framedReply
+        })
+        const result = await queue.translate(
+          { ...s, text: item.text, profile: s.profiles[provider], frame: item.frame },
+          'en',
+          s,
+          new AbortController().signal,
+        )
+        assert.equal(result, item.expected, item.text)
+        assert.deepEqual(calls, [item.expectedPayload], item.text)
+      }
+
+      // Non-Chinese target keeps raw inner markers without OTX aliases.
+      const nonZhCalls: string[] = []
+      const nonZhQueue = new TranslatorQueue(async (job) => {
+        nonZhCalls.push(job.text)
+        if (provider === 'bing') {
+          const sent = JSON.parse(buildRequest(job).init.body as string)[0] as string
+          assert.equal(sent, 'Checkout the {{OTM1Q}}{{OTM0Q}} branch{{OTM2Q}} now')
+          return extract(
+            'bing',
+            [{ translations: [{ text: 'Vérifiez la {{OTM1Q}}branche {{OTM0Q}}{{OTM2Q}} maintenant' }] }],
+            job.text,
+          )
+        }
+        return 'Vérifiez la ⟦ 1 ⟧branche ⟦ 0 ⟧⟦ 2 ⟧ maintenant'
+      })
+      assert.equal(
+        await nonZhQueue.translate(
+          {
+            ...s,
+            target: 'fr',
+            text: 'v2.0 branch',
+            profile: s.profiles[provider],
+            frame: { before: 'Checkout the', after: 'now' },
+          },
+          'en',
+          s,
+          new AbortController().signal,
+        ),
+        'branche v2.0',
+      )
+      assert.deepEqual(nonZhCalls, ['Checkout the ⟦1⟧⟦0⟧ branch⟦2⟧ now'])
+
+      // Reordered inner markers inside a framed span are accepted and restored.
+      const reorderedCalls: string[] = []
+      const reorderedQueue = new TranslatorQueue(async (job) => {
+        reorderedCalls.push(job.text)
+        return '查看⟦2⟧OTX1Q 的 OTX0Q 发布⟦3⟧说明'
+      })
+      assert.equal(
+        await reorderedQueue.translate(
+          {
+            ...s,
+            text: 'OpenAI v2.0 release',
+            profile: s.profiles[provider],
+            frame: { before: 'Read the', after: 'notes' },
+          },
+          'en',
+          s,
+          new AbortController().signal,
+        ),
+        'v2.0 的 OpenAI 发布',
+      )
+      assert.deepEqual(reorderedCalls, ['Read the ⟦2⟧OTX0Q OTX1Q release⟦3⟧ notes'])
+
+      // Corrupted inner markers, aliases, or boundaries fall back to translating the bare selection.
+      let reply = ''
+      const fallbackCalls: string[] = []
+      const fallbackQueue = new TranslatorQueue(async (job) => {
+        fallbackCalls.push(job.text)
+        return job.text.includes('⟦1⟧') ? reply : 'OTX0Q 裸选结果'
+      })
+      for (const [i, bad] of [
+        '每小时重置一次⟦1⟧速率限制⟦2⟧',
+        '每小时重置一次⟦1⟧OTX0Q OTX0Q 速率限制⟦2⟧',
+        '每小时重置一次⟦1⟧OTX9Q 速率限制⟦2⟧',
+        '每小时重置一次⟦1⟧OTX0Q OTX9Q 速率限制⟦2⟧',
+        '每小时重置一次⟦1⟧OTX0Q ⟦ 速率限制⟦2⟧',
+        '每小时重置一次⟦1⟧OTX0Q⟦2⟧',
+        '每小时重置一次⟦2⟧OTX0Q 速率限制⟦1⟧',
+        '每小时重置一次⟦1⟧OTX0Q 速率限制⟦1⟧⟦2⟧',
+        '每小时重置一次 OTX0Q 速率限制',
+      ].entries()) {
+        reply = bad
+        const answer = await fallbackQueue.translate(
+          {
+            ...s,
+            text: 'API rate limit',
+            profile: s.profiles[provider],
+            frame: { before: 'Case ' + i, after: 'resets hourly' },
+          },
+          'en',
+          s,
+          new AbortController().signal,
+        )
+        assert.equal(answer, 'API 裸选结果', bad)
+        assert.equal(fallbackCalls.at(-1), 'OTX0Q rate limit', bad)
+      }
+    },
+  )
+test('web selection frames skip alias substitution on OTX collisions and resolve fully masked text locally', async () => {
+  const calls: string[] = []
+  const result = await translateText(
+    'API rate limit',
+    async (chunk) => {
+      calls.push(chunk)
+      return '参考 OTX0Q 的⟦1⟧⟦ 0 ⟧ 速率限制⟦2⟧设置'
+    },
+    [],
+    'zh-CN',
+    1700,
+    en,
+    { before: 'See OTX0Q for', after: 'settings' },
+  )
+  assert.equal(result, 'API 速率限制')
+  assert.deepEqual(calls, ['See OTX0Q for ⟦1⟧⟦0⟧ rate limit⟦2⟧ settings'])
+
+  // Fully masked selection has no translatable words outside markers and resolves locally.
+  assert.equal(
+    await translateText('OpenAI', local, [], 'zh-CN', 1700, en, {
+      before: 'Released by',
+      after: 'today',
+    }),
+    'OpenAI',
+  )
+  assert.equal(
+    await translateText('OpenClaw', local, [{ from: 'OpenClaw', to: 'OpenClaw' }], 'zh-CN', 1700, en, {
+      before: 'Built with',
+      after: 'tools',
+    }),
+    'OpenClaw',
+  )
+})
 test('selection reference redacts identifiers, respects opt-in per provider and never becomes an instruction', async () => {
   const { selectionFrame } = await import('../../src/shared/text')
   const { sourceSentence } = await import('../../src/shared/senses')
