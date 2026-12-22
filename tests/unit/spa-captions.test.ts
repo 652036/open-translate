@@ -199,14 +199,14 @@ test('Captions pauses when hidden, skips video-less page scans, resets on query 
   const scheduledDelays: number[] = []
 
   const observers: Array<{
-    cb: () => void
+    cb: (records?: unknown[]) => void
     target: FakeElement | null
     disconnected: boolean
   }> = []
 
   class MockMutationObserver {
-    entry: { cb: () => void; target: FakeElement | null; disconnected: boolean }
-    constructor(cb: () => void) {
+    entry: { cb: (records?: unknown[]) => void; target: FakeElement | null; disconnected: boolean }
+    constructor(cb: (records?: unknown[]) => void) {
       this.entry = { cb, target: null, disconnected: false }
       observers.push(this.entry)
     }
@@ -338,7 +338,7 @@ test('Captions pauses when hidden, skips video-less page scans, resets on query 
       () => {},
     )
 
-    // 1. Linked page mode with no <video> skips the 8 player selector scans and visibleRect reads
+    // 1. Linked page mode with no <video> enters zero-timer standby and skips player selector scans
     queriedSelectors.length = 0
     captions.setMode('page')
     for (const playerSelector of players) {
@@ -348,19 +348,24 @@ test('Captions pauses when hidden, skips video-less page scans, resets on query 
       )
     }
     assert.equal(rectReads, 0)
-    assert.equal(timers.size, 1)
+    assert.equal(timers.size, 0)
+    const standbyObs = observers[observers.length - 2]
+    assert.equal(standbyObs.target, docRoot)
 
-    // 2. Hidden tab cancels pending timer and executes zero update() calls until visible again
+    // 2. Hidden tab disconnects standby observer and executes zero update() calls until visible again
     hidden = true
     dispatchDocEvent('visibilitychange')
     assert.equal(timers.size, 0, 'pending timer must be cancelled when document.hidden is true')
+    assert.equal(standbyObs.target, null, 'standby observer must disconnect when hidden')
     assert.equal(runDueTimers(5000), 0, 'zero update() ticks while tab is hidden')
 
-    // Becoming visible resumes scheduling
+    // Becoming visible schedules a single check and returns to standby if still no video
     hidden = false
     dispatchDocEvent('visibilitychange')
-    assert.equal(timers.size, 1, 'timer must resume when tab becomes visible')
+    assert.equal(timers.size, 1, 'wake check must be scheduled when tab becomes visible')
     assert.ok(runDueTimers(10) >= 1)
+    assert.equal(timers.size, 0, 'must return to zero-timer standby when still no video')
+    assert.equal(standbyObs.target, docRoot)
 
     // 3. Player container without a caption subtree must NOT be observed
     const player = new FakeElement('div')
@@ -373,8 +378,10 @@ test('Captions pauses when hidden, skips video-less page scans, resets on query 
     }
     player.append(video)
     docBody.append(player)
+    standbyObs.cb([{ type: 'childList', target: docBody, addedNodes: [player] }])
 
-    runDueTimers(900)
+    runDueTimers(10)
+    assert.equal(standbyObs.target, null, 'standby observer must disconnect when video mounts')
     const obs = observers[observers.length - 1]
     assert.equal(
       obs.target,

@@ -13329,6 +13329,30 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   function supportsPageCaptions(rule) {
     return !rule?.captionSelector && !Object.hasOwn(meetings, location.hostname) && !/(?:^|\.)(?:zoom\.us|teams\.cloud\.microsoft|webex\.com)$/.test(location.hostname);
   }
+  function hasCaptionSource(rule, linked = !1) {
+    return document.querySelector("video") ? !0 : linked ? !1 : Object.hasOwn(meetings, location.hostname) ? !0 : !!(rule?.captionSelector && validSelector(rule.captionSelector));
+  }
+  function isOwnElement(node) {
+    if (!node || typeof node != "object") return !1;
+    let el = node;
+    return !!(el.dataset?.openTranslate !== void 0 || typeof el.hasAttribute == "function" && el.hasAttribute("data-open-translate") || typeof el.closest == "function" && el.closest(own));
+  }
+  function containsVideo(node) {
+    if (!node || typeof node != "object") return !1;
+    let el = node;
+    return typeof el.tagName != "string" || isOwnElement(el) ? !1 : el.tagName.toUpperCase() === "VIDEO" ? !0 : typeof el.querySelector == "function" && !!el.querySelector("video");
+  }
+  function hasAddedVideo(records) {
+    for (let record2 of records) {
+      if (record2.type && record2.type !== "childList" || isOwnElement(record2.target)) continue;
+      let added = record2.addedNodes;
+      if (added?.length) {
+        for (let node of Array.from(added))
+          if (containsVideo(node)) return !0;
+      }
+    }
+    return !1;
+  }
   function activeText(video) {
     let gap;
     for (let track of Array.from(video.textTracks)) {
@@ -13372,13 +13396,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   function currentRoute() {
     return location.pathname + location.search;
   }
-  function currentCue(rule, linked = !1) {
+  function currentCue(rule, linked = !1, manual = !1) {
     let skip2 = rule?.exclude, include = linked && rule?.include;
     if (include && !validSelector(include)) return;
     let selectorOverride = rule?.captionSelector;
     if (skip2 && !validSelector(skip2) || selectorOverride && !validSelector(selectorOverride)) return;
-    let rawVideos = Array.from(document.querySelectorAll("video"));
-    if (linked && !rawVideos.length) return;
+    let rawVideos = Array.from(document.querySelectorAll("video")), meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : void 0;
+    if (!rawVideos.length && (linked || !manual && !meeting && !selectorOverride)) return;
     let videos = rawVideos.filter(
       (video2) => (!linked || !video2.srcObject) && (!include || video2.closest(include)) && (!skip2 || !video2.closest(skip2)) && visibleRect(video2)
     ), playing = videos.filter((v3) => !v3.paused && !v3.ended), audible = playing.filter((v3) => !v3.muted && v3.volume > 0), selected = (audible.length ? audible : playing.length ? playing : videos).filter(
@@ -13392,7 +13416,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (cue?.text) return cue;
         gap ??= cue;
       }
-    let meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : void 0, selectors = selectorOverride ? [selectorOverride] : twitter ? [xCaptions, ...players] : meeting ? [meeting, ...players] : players;
+    let selectors = selectorOverride ? [selectorOverride] : twitter ? [xCaptions, ...players] : meeting ? [meeting, ...players] : players;
     for (let selector of selectors) {
       let parts = Array.from(document.querySelectorAll(selector)).filter(visibleRect);
       if (!parts.length) continue;
@@ -13496,6 +13520,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     mode = "off";
     timer = 0;
     timerDue = 0;
+    standbyObserver = new MutationObserver((records) => {
+      hasAddedVideo(records) && this.scheduleCoalesced(0);
+    });
+    standingBy = !1;
     // Coalesce idle player churn, but process changes to an active cue immediately.
     observer = new MutationObserver(() => this.scheduleCoalesced(this.source ? 0 : 60));
     observed;
@@ -13519,7 +13547,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     wake = (event) => {
       if (this.enabled) {
         if (document.hidden) {
-          this.cancelTimer(), this.reset();
+          this.cancelTimer(), this.stopStandby(), this.reset();
           return;
         }
         event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type) && this.reset(), this.schedule(0);
@@ -13546,13 +13574,25 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     setMode(mode, restart = !1) {
       if (mode === this.mode && !restart) return;
       let before = this.enabled;
-      if (this.mode = mode, this.reset(), this.cancelTimer(), before !== this.enabled) {
+      if (this.mode = mode, this.stopStandby(), this.reset(), this.cancelTimer(), before !== this.enabled) {
         this.enabled ? window.addEventListener("resize", this.wake) : window.removeEventListener("resize", this.wake);
         for (let event of this.events)
           this.enabled ? document.addEventListener(event, this.wake, !0) : document.removeEventListener(event, this.wake, !0);
         this.hinted = !1;
       }
       this.enabled && !document.hidden && this.update();
+    }
+    shouldStandby() {
+      return (this.mode === "auto" || this.mode === "page") && !hasCaptionSource(this.rule, this.linked);
+    }
+    enterStandby() {
+      this.cancelTimer(), this.reset(), !this.standingBy && document.documentElement && (this.standbyObserver.observe(document.documentElement, {
+        childList: !0,
+        subtree: !0
+      }), this.standingBy = !0);
+    }
+    stopStandby() {
+      this.standingBy && (this.standbyObserver.disconnect(), this.standingBy = !1);
     }
     cancelTimer() {
       clearTimeout(this.timer), this.timer = 0, this.timerDue = 0;
@@ -13589,7 +13629,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.watch(), this.focus = void 0, this.missingSince = 0, this.buffer.clear(), this.clear();
     }
     current() {
-      return document.hidden ? void 0 : currentCue(this.rule, this.linked);
+      return document.hidden ? void 0 : currentCue(this.rule, this.linked, this.mode === "manual");
     }
     position(cue) {
       placeCaption(
@@ -13605,10 +13645,14 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     update() {
       if (!this.enabled) return;
       if (document.hidden) {
-        this.cancelTimer(), this.reset();
+        this.cancelTimer(), this.stopStandby(), this.reset();
         return;
       }
-      this.schedule(this.linked && !document.querySelector("video") ? 900 : 180);
+      if (this.shouldStandby()) {
+        this.enterStandby();
+        return;
+      }
+      this.stopStandby(), this.schedule(180);
       let cue = this.current(), video = cue?.video, now = performance.now(), route = currentRoute(), focus = this.focus;
       focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== route || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue);
       let nextText = cue?.text ?? "";
