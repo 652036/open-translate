@@ -57,3 +57,85 @@ test('Lookahead skips simultaneous speakers, stops at 10 seconds and tolerates u
   }
   assert.equal(cueText(inaccessible), '')
 })
+
+function textNode(text: string) {
+  return { nodeType: 3, textContent: text }
+}
+
+function elemNode(tagName: string, childNodes: unknown[] = []) {
+  return {
+    nodeType: 1,
+    tagName: tagName.toUpperCase(),
+    childNodes,
+    get textContent(): string {
+      return (childNodes as Array<{ textContent?: string }>).map((n) => n.textContent ?? '').join('')
+    },
+  }
+}
+
+function fragment(childNodes: unknown[]) {
+  return {
+    nodeType: 11,
+    childNodes,
+    get textContent(): string {
+      return (childNodes as Array<{ textContent?: string }>).map((n) => n.textContent ?? '').join('')
+    },
+  }
+}
+
+test('cueText strips <rt> and <rp> and preserves <br> in getCueAsHTML DocumentFragment', () => {
+  const rubyCue = cue(0, 1, '<ruby>漢字<rt>かんじ</rt></ruby>')
+  rubyCue.getCueAsHTML = () =>
+    fragment([
+      elemNode('ruby', [textNode('漢字'), elemNode('rt', [textNode('かんじ')])]),
+    ]) as unknown as DocumentFragment
+  assert.equal(cueText(rubyCue), '漢字')
+
+  const rubyRpCue = cue(0, 1, '<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を読む')
+  rubyRpCue.getCueAsHTML = () =>
+    fragment([
+      elemNode('ruby', [
+        textNode('漢字'),
+        elemNode('rp', [textNode('(')]),
+        elemNode('rt', [textNode('かんじ')]),
+        elemNode('rp', [textNode(')')]),
+      ]),
+      textNode('を読む'),
+    ]) as unknown as DocumentFragment
+  assert.equal(cueText(rubyRpCue), '漢字を読む')
+
+  const brCue = cue(0, 1, 'Hello<br>world')
+  brCue.getCueAsHTML = () =>
+    fragment([
+      elemNode('span', [textNode('Hello')]),
+      elemNode('br'),
+      elemNode('span', [textNode('world')]),
+    ]) as unknown as DocumentFragment
+  assert.equal(cueText(brCue), 'Hello world')
+
+  const inlineCue = cue(0, 1, '<span>Hel</span><span>lo</span>')
+  inlineCue.getCueAsHTML = () =>
+    fragment([
+      elemNode('span', [textNode('Hel')]),
+      elemNode('span', [textNode('lo')]),
+    ]) as unknown as DocumentFragment
+  assert.equal(cueText(inlineCue), 'Hello')
+})
+
+test('cueText strips <rt>/<rp> (including unclosed WebVTT shorthand) and preserves <br> in string fallback', () => {
+  assert.equal(cueText(cue(0, 1, '<ruby>漢字<rt>かんじ</rt></ruby>')), '漢字')
+  assert.equal(
+    cueText(cue(0, 1, '<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を読む')),
+    '漢字を読む',
+  )
+  // Valid WebVTT shorthand omitting </rt> before </ruby> or next <rt>
+  assert.equal(cueText(cue(0, 1, '<ruby>漢字<rt>かんじ</ruby>を読む')), '漢字を読む')
+  assert.equal(cueText(cue(0, 1, '<ruby>漢<rt>かん</rt>字<rt>じ</ruby>')), '漢字')
+  assert.equal(cueText(cue(0, 1, '<ruby>漢<rt>かん<rt>じ</ruby>')), '漢')
+  assert.equal(cueText(cue(0, 1, '<ruby>漢字<rt.furigana><i>かんじ</i></ruby>')), '漢字')
+  assert.equal(cueText(cue(0, 1, '<ruby>漢字<rt>かんじ')), '漢字')
+  // Line breaks in string fallback
+  assert.equal(cueText(cue(0, 1, 'Hello<br>world')), 'Hello world')
+  assert.equal(cueText(cue(0, 1, 'Hello<br/>world')), 'Hello world')
+  assert.equal(cueText(cue(0, 1, '<ruby>漢字<rt>かんじ</ruby><br>次の行')), '漢字 次の行')
+})
