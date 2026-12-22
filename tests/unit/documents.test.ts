@@ -176,6 +176,134 @@ test('PDF text geometry is normalized, accounts for the viewport and clips off-p
   assert.deepEqual(second.lines, [])
 })
 
+test('PDF extraction tracks directional paragraph margins for 1.5em and 2.5em indents and pdfRows bounds', () => {
+  const line = (str: string, x: number, y: number, width = 260, height = 12) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width,
+    height,
+    hasEOL: true,
+  })
+  const viewport = {
+    width: 600,
+    height: 800,
+    convertToViewportPoint: (x: number, y: number) => [x, 800 - y],
+  }
+
+  // Two consecutive paragraphs with 1.5em (18pt at 12pt height) first-line indents.
+  const indent15 = [
+    line('First paragraph starts here', 90, 700, 242),
+    line('and wraps back to the body margin.', 72, 685, 260),
+    line('Second paragraph also indented', 90, 670, 242),
+    line('continues on the body margin.', 72, 655, 260),
+  ]
+  assert.deepEqual(pdfParagraphs(indent15), [
+    'First paragraph starts here and wraps back to the body margin.',
+    'Second paragraph also indented continues on the body margin.',
+  ])
+  const rows15 = pdfRows(indent15, viewport, 1)
+  assert.equal(rows15.length, 2)
+  assert.ok(rows15[0].box && rows15[1].box)
+  assert.ok(
+    rows15[0].box.y + rows15[0].box.height < rows15[1].box.y,
+    'expected non-overlapping bounding boxes for consecutive 1.5em paragraphs',
+  )
+  assert.ok(Math.abs(rows15[0].box.x - 72 / 600) < 1e-6)
+  assert.ok(Math.abs(rows15[1].box.x - 72 / 600) < 1e-6)
+
+  // Paragraphs with 2.5em (30pt at 12pt height) first-line indents must not orphan line 1.
+  const indent25 = [
+    line('Deeply indented opening line', 102, 700, 230),
+    line('returns to the body margin cleanly', 72, 685, 260),
+    line('and keeps a third body line.', 72, 670, 220),
+    line('Next deeply indented paragraph', 102, 655, 230),
+    line('also stays intact.', 72, 640, 180),
+  ]
+  assert.deepEqual(pdfParagraphs(indent25), [
+    'Deeply indented opening line returns to the body margin cleanly and keeps a third body line.',
+    'Next deeply indented paragraph also stays intact.',
+  ])
+  const rows25 = pdfRows(indent25, viewport, 1)
+  assert.equal(rows25.length, 2)
+  assert.equal(rows25[0].lines?.length, 3)
+  assert.ok(rows25[0].box && rows25[1].box)
+  assert.ok(Math.abs(rows25[0].box.x - 72 / 600) < 1e-6)
+  assert.ok(Math.abs(rows25[0].box.x + rows25[0].box.width - 332 / 600) < 1e-6)
+  assert.ok(rows25[0].box.y + rows25[0].box.height < rows25[1].box.y)
+
+  // Abrupt leftward shifts exceeding 3.5x height still start a new paragraph.
+  const abrupt = [
+    line('Centered caption', 220, 700, 120),
+    line('Body text at the left margin.', 72, 685, 260),
+  ]
+  assert.deepEqual(pdfParagraphs(abrupt), ['Centered caption', 'Body text at the left margin.'])
+})
+
+test('PDF extraction rejoins Unicode hyphens across scripts while preserving hard compound hyphens', () => {
+  const line = (str: string, y: number, x = 72, height = 12) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width: 240,
+    height,
+    hasEOL: true,
+  })
+  const items = [
+    // English ASCII hyphen (U+002D) + German ASCII hyphen
+    line('An inter-', 700),
+    line('national Über-', 685),
+    line('setzung in practice.', 670),
+    // Spanish Unicode hyphen (U+2010) and accented continuation
+    line('La comunica\u2010', 620),
+    line('ción en espa\u2010', 605),
+    line('ñol funciona.', 590),
+    // German non-breaking hyphen (U+2011)
+    line('Die Grö\u2011', 540),
+    line('ße stimmt.', 525),
+    // Cyrillic soft hyphen (U+00AD)
+    line('Точный пере\u00ad', 475),
+    line('вод текста.', 460),
+    // Hard hyphens preserved before uppercase letters or digits
+    line('Supports non-', 410),
+    line('ASCII and UTF-', 395),
+    line('8 text.', 380),
+  ]
+  assert.deepEqual(pdfParagraphs(items), [
+    'An international Übersetzung in practice.',
+    'La comunicación en español funciona.',
+    'Die Größe stimmt.',
+    'Точный перевод текста.',
+    'Supports non-ASCII and UTF-8 text.',
+  ])
+})
+
+test('PDF extraction joins wrapped CJK lines without extra spaces around CJK and full-width punctuation', () => {
+  const line = (str: string, y: number, x = 72, height = 12) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width: 240,
+    height,
+    hasEOL: true,
+  })
+  const items = [
+    // Chinese full-width comma, closing book mark, period, and opening bracket on next line
+    line('今天天气很好，', 700),
+    line('我们阅读《自然笔记》', 685),
+    line('（修订版）。', 670),
+    line('确实很有收获。', 655),
+    // Japanese ideographic comma and closing corner bracket
+    line('「こんにちは」、', 605),
+    line('世界と挨拶する。', 590),
+    // English curly quotes keep normal inter-line spacing
+    line('He said “hello”', 540),
+    line('and waved.', 525),
+  ]
+  assert.deepEqual(pdfParagraphs(items), [
+    '今天天气很好，我们阅读《自然笔记》（修订版）。确实很有收获。',
+    '「こんにちは」、世界と挨拶する。',
+    'He said “hello” and waved.',
+  ])
+})
+
 test('PDF search maps survive multiple alphabets, supplementary characters and page offsets', async () => {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const source = await PDFDocument.create()
