@@ -6,7 +6,7 @@ import { choose, matchingRule, type Settings } from '../shared/settings'
 import { confirmProvider, type Action, type PageState, type Protocol } from '../shared/messages'
 import { explain } from '../shared/errors'
 import { ManagerRuntime, dockKey, write } from './runtime'
-import { getDock, type DockOptions } from './dock'
+import { getDock, type DockPatch } from './dock'
 import type { Screen } from './quick'
 import { updates } from './update'
 
@@ -111,9 +111,18 @@ export class Controller {
     clearTimeout(this.statusTimer)
     this.redraw()
   }
-  updateDock = (patch: Partial<DockOptions>) => {
+  private refreshDock() {
+    const next = getDock()
+    if (JSON.stringify(next) !== JSON.stringify(this.options)) {
+      this.options = next
+      this.redraw()
+    }
+  }
+  updateDock = (patch: DockPatch) => {
     try {
-      this.options = { ...this.options, ...patch }
+      const current = getDock()
+      const delta = typeof patch === 'function' ? patch(current) : patch
+      this.options = { ...current, ...delta }
       write(dockKey, this.options)
       this.redraw()
     } catch (err) {
@@ -229,7 +238,9 @@ export class Controller {
     GM_registerMenuCommand(t('双语字幕', 'Bilingual captions'), () => this.run('captions'))
     GM_registerMenuCommand(t('显示悬浮球', 'Show floating button'), () => {
       this.temporary = false
-      this.updateDock({ hidden: this.options.hidden.filter((host) => host !== location.hostname) })
+      this.updateDock((current) => ({
+        hidden: current.hidden.filter((host) => host !== location.hostname),
+      }))
       void this.save({ floating: true }).then(() => {
         if (matchingRule(this.s.rules, location.hostname)?.action === 'never') this.open('quick')
       }, this.error)
@@ -298,11 +309,10 @@ export class Controller {
     )
     if (typeof GM_addValueChangeListener === 'function')
       GM_addValueChangeListener(dockKey, (_, __, ___, remote) => {
-        if (remote) {
-          this.options = getDock()
-          this.redraw()
-        }
+        if (remote) this.refreshDock()
       })
+    window.addEventListener('pageshow', () => this.refreshDock())
+    window.addEventListener('focus', () => this.refreshDock())
     return true
   }
 }

@@ -9,7 +9,7 @@ import type { Translation } from '../shared/messages'
 import { engine } from '../shared/catalog'
 
 /** Isolated manager transport, never page fetch or a relay through a website. */
-export function requestViaManager(job: Job, signal?: AbortSignal): Promise<Translation> {
+export async function requestViaManager(job: Job, signal?: AbortSignal): Promise<Translation> {
   const { url, init } = buildRequest(job)
   const timeout = engine(job.provider).model ? 45000 : 18000
   return new Promise((resolve, reject) => {

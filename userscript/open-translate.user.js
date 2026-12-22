@@ -14826,7 +14826,7 @@ registerProcessor(
   }
 
   // src/userscript/transport.ts
-  function requestViaManager(job, signal) {
+  async function requestViaManager(job, signal) {
     let { url, init } = buildRequest(job), timeout = engine(job.provider).model ? 45e3 : 18e3;
     return new Promise((resolve, reject) => {
       if (signal?.aborted) return reject(new Error("cancelled"));
@@ -15094,7 +15094,7 @@ registerProcessor(
       return this.queue.setLimits(after.minuteLimits), matchingRule(after.rules, location.hostname)?.action === "never" || !approved(next) || next.connectionId !== old.connectionId ? this.stop() : (before.cache !== after.cache || before.enhance !== after.enhance || before.tone !== after.tone || JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)) && this.queue.clear(), this.state = next, this.snapshot = publicConfig(next), this.onChange?.(this.snapshot, remote), this.snapshot;
     }
     save(change, revoke = !1) {
-      let next = withSettings(this.state, change, revoke);
+      let next = withSettings(storedState(), change, revoke);
       return write(preferencesKey, next), this.apply(next, !1);
     }
     async remote(data) {
@@ -15150,8 +15150,10 @@ registerProcessor(
           return this.save({ patch: {} }, !0);
         case "translate":
           return this.remote(data);
-        case "cancel":
-          return this.groups.get(data)?.controller.abort(), !0;
+        case "cancel": {
+          let key = data, record2 = this.groups.get(key);
+          return record2 && (this.groups.delete(key), record2.controller.abort()), !0;
+        }
         case "open":
           return this.open?.(data.page), !0;
         case "items":
@@ -15624,9 +15626,14 @@ registerProcessor(
     close = () => {
       this.screen = void 0, this.lastInput = void 0, this.lastSelection = void 0, this.pinned = !1, this.prompt = void 0, this.query = "", clearTimeout(this.statusTimer), this.redraw();
     };
+    refreshDock() {
+      let next = getDock();
+      JSON.stringify(next) !== JSON.stringify(this.options) && (this.options = next, this.redraw());
+    }
     updateDock = (patch) => {
       try {
-        this.options = { ...this.options, ...patch }, write(dockKey, this.options), this.redraw();
+        let current3 = getDock(), delta = typeof patch == "function" ? patch(current3) : patch;
+        this.options = { ...current3, ...delta }, write(dockKey, this.options), this.redraw();
       } catch (err2) {
         this.error(err2);
       }
@@ -15686,7 +15693,9 @@ registerProcessor(
         t3("翻译整个页面 / 显示原文", "Translate entire page / Restore"),
         () => this.run("full")
       ), GM_registerMenuCommand(t3("双语字幕", "Bilingual captions"), () => this.run("captions")), GM_registerMenuCommand(t3("显示悬浮球", "Show floating button"), () => {
-        this.temporary = !1, this.updateDock({ hidden: this.options.hidden.filter((host) => host !== location.hostname) }), this.save({ floating: !0 }).then(() => {
+        this.temporary = !1, this.updateDock((current3) => ({
+          hidden: current3.hidden.filter((host) => host !== location.hostname)
+        })), this.save({ floating: !0 }).then(() => {
           matchingRule(this.s.rules, location.hostname)?.action === "never" && this.open("quick");
         }, this.error);
       }), GM_registerMenuCommand(t3("翻译服务与设置", "Services and settings"), () => this.open("services")), GM_registerMenuCommand(t3("检查脚本更新", "Check for script updates"), () => {
@@ -15727,8 +15736,8 @@ registerProcessor(
         },
         { passive: !0 }
       ), typeof GM_addValueChangeListener == "function" && GM_addValueChangeListener(dockKey, (_3, __, ___, remote) => {
-        remote && (this.options = getDock(), this.redraw());
-      }), !0) : !1;
+        remote && this.refreshDock();
+      }), window.addEventListener("pageshow", () => this.refreshDock()), window.addEventListener("focus", () => this.refreshDock()), !0) : !1;
     }
   };
 
@@ -15949,7 +15958,6 @@ registerProcessor(
     ] });
   }
   function Hide({
-    options,
     update,
     hideHere,
     close
@@ -15964,7 +15972,7 @@ registerProcessor(
         "button",
         {
           onClick: () => {
-            update({ hidden: [.../* @__PURE__ */ new Set([...options.hidden, site2])].slice(-500) }), close();
+            update((current3) => ({ hidden: [.../* @__PURE__ */ new Set([...current3.hidden, site2])].slice(-500) })), close();
           },
           children: [
             /* @__PURE__ */ a3(Earth, { size: 16 }),
@@ -19746,7 +19754,6 @@ select.control {
             screen === "hide" && /* @__PURE__ */ a3(
               Hide,
               {
-                options,
                 update: c3.updateDock,
                 close: c3.close,
                 hideHere: () => {

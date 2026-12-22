@@ -29,7 +29,7 @@ import { matchingRule, type Rule } from '../shared/settings'
 import type { Page, PageState, Action } from '../shared/messages'
 import { Pair, Tabs, ProviderSelect, Toggle, useSession } from '../ui/common'
 import { explain } from '../shared/errors'
-import type { DockOptions } from './dock'
+import type { DockOptions, DockPatch } from './dock'
 import { UpdateAction, UpdateStatus } from './update'
 
 export type Screen = Page | 'quick' | 'hide' | 'more' | 'ball' | 'allow'
@@ -271,13 +271,11 @@ export function More({ open, run }: { open: Open; run: (action: Action) => void 
 }
 
 export function Hide({
-  options,
   update,
   hideHere,
   close,
 }: {
-  options: DockOptions
-  update: (patch: Partial<DockOptions>) => void
+  update: (patch: DockPatch) => void
   hideHere: () => void
   close: () => void
 }) {
@@ -291,7 +289,7 @@ export function Hide({
       </button>
       <button
         onClick={() => {
-          update({ hidden: [...new Set([...options.hidden, site])].slice(-500) })
+          update((current) => ({ hidden: [...new Set([...current.hidden, site])].slice(-500) }))
           close()
         }}
       >

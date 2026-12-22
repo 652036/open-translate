@@ -15,6 +15,7 @@ export type DockOptions = {
   click: 'translate' | 'panel'
   hidden: string[]
 }
+export type DockPatch = Partial<DockOptions> | ((current: DockOptions) => Partial<DockOptions>)
 export function getDock(): DockOptions {
   const raw = read<Partial<DockOptions>>(dockKey)
   const viewport = raw?.viewport
