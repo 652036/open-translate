@@ -15,7 +15,8 @@ import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
 import { addTextLayer } from '../../src/documents/pdf-layer'
 import { PDFDocument } from 'pdf-lib'
 import { labelPalette } from '../../src/documents/palette'
-import { imageDocument, labelWords } from '../../src/documents/vision'
+import { imageDocument, labelWords, Recognizer, type OCRLanguage } from '../../src/documents/vision'
+import type { Worker } from 'tesseract.js'
 import { strToU8, zipSync } from 'fflate'
 
 test('image and PDF overlays respect dark backgrounds and CJK punctuation', () => {
@@ -624,4 +625,157 @@ test('fileType handles dotless names and transferredFile enforces MIME types and
     globalThis.chrome = prevChrome
     globalThis.fetch = prevFetch
   }
+})
+
+test('Recognizer.read normalizes CJK spacing, wrapped hyphens, and blockless fallback while preserving Hangul and compounds', async () => {
+  const canvas = { width: 200, height: 100 } as HTMLCanvasElement
+  const readWith = async (lang: OCRLanguage, data: unknown) => {
+    const fakeWorker = {
+      recognize: async () => ({ data }),
+      terminate: async () => {},
+    } as unknown as Worker
+    const ocr = new Recognizer(lang, async () => fakeWorker)
+    try {
+      return await ocr.read(canvas, () => {}, new AbortController().signal)
+    } finally {
+      await ocr.close()
+    }
+  }
+
+  const zhRows = await readWith('chi_sim', {
+    text: '',
+    blocks: [
+      {
+        paragraphs: [
+          {
+            text: '今 天 天 气 很 好 ，\n明 天 下 雨 。',
+            bbox: { x0: 20, y0: 10, x1: 180, y1: 60 },
+            lines: [
+              { text: '今 天 天 气 很 好 ，', bbox: { x0: 20, y0: 10, x1: 180, y1: 30 } },
+              { text: '明 天 下 雨 。', bbox: { x0: 20, y0: 35, x1: 120, y1: 60 } },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+  assert.equal(zhRows.length, 1)
+  assert.equal(zhRows[0].source, '今天天气很好，明天下雨。')
+  assert.deepEqual(zhRows[0].box, { x: 0.1, y: 0.1, width: 0.8, height: 0.5 })
+  assert.deepEqual(zhRows[0].lines, [
+    { text: '今天天气很好，', box: { x: 0.1, y: 0.1, width: 0.8, height: 0.2 } },
+    { text: '明天下雨。', box: { x: 0.1, y: 0.35, width: 0.5, height: 0.25 } },
+  ])
+
+  const jaRows = await readWith('jpn', {
+    text: '',
+    blocks: [
+      {
+        paragraphs: [
+          {
+            text: '「 月 」 は ど こ で す か ？\nコ ン ピ ュ ー タ ー を 使 う 。',
+            bbox: { x0: 10, y0: 10, x1: 190, y1: 50 },
+            lines: [
+              { text: '「 月 」 は ど こ で す か ？', bbox: { x0: 10, y0: 10, x1: 190, y1: 28 } },
+              { text: 'コ ン ピ ュ ー タ ー を 使 う 。', bbox: { x0: 10, y0: 30, x1: 190, y1: 50 } },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+  assert.equal(jaRows[0].source, '「月」はどこですか？コンピューターを使う。')
+  assert.deepEqual(
+    jaRows[0].lines?.map((line) => line.text),
+    ['「月」はどこですか？', 'コンピューターを使う。'],
+  )
+
+  const mixedRows = await readWith('chi_sim', {
+    text: '',
+    blocks: [
+      {
+        paragraphs: [
+          {
+            text: '使 用 OpenAI API 进 行\n快 速 翻 译 （ v2 ） 。',
+            bbox: { x0: 0, y0: 0, x1: 200, y1: 50 },
+            lines: [
+              { text: '使 用 OpenAI API 进 行', bbox: { x0: 0, y0: 0, x1: 200, y1: 25 } },
+              { text: '快 速 翻 译 （ v2 ） 。', bbox: { x0: 0, y0: 25, x1: 200, y1: 50 } },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+  assert.equal(mixedRows[0].source, '使用 OpenAI API 进行快速翻译（ v2 ）。')
+  assert.deepEqual(
+    mixedRows[0].lines?.map((line) => line.text),
+    ['使用 OpenAI API 进行', '快速翻译（ v2 ）。'],
+  )
+
+  const koRows = await readWith('kor', {
+    text: '',
+    blocks: [
+      {
+        paragraphs: [
+          {
+            text: '오늘 날씨가\n매우 좋습니다.',
+            bbox: { x0: 0, y0: 0, x1: 200, y1: 50 },
+            lines: [
+              { text: '오늘 날씨가', bbox: { x0: 0, y0: 0, x1: 200, y1: 25 } },
+              { text: '매우 좋습니다.', bbox: { x0: 0, y0: 25, x1: 200, y1: 50 } },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+  assert.equal(koRows[0].source, '오늘 날씨가 매우 좋습니다.')
+  assert.deepEqual(
+    koRows[0].lines?.map((line) => line.text),
+    ['오늘 날씨가', '매우 좋습니다.'],
+  )
+
+  const enRows = await readWith('eng', {
+    text: '',
+    blocks: [
+      {
+        paragraphs: [
+          {
+            text: 'An inter-\nnational standard for docu-\nments.',
+            bbox: { x0: 0, y0: 0, x1: 200, y1: 50 },
+            lines: [
+              { text: 'An inter-', bbox: { x0: 0, y0: 0, x1: 200, y1: 15 } },
+              { text: 'national standard for docu-', bbox: { x0: 0, y0: 15, x1: 200, y1: 30 } },
+              { text: 'ments.', bbox: { x0: 0, y0: 30, x1: 200, y1: 50 } },
+            ],
+          },
+          {
+            text: 'A well-known Mid-\nCentury range 1990-\n2000 and -\nitem.',
+            bbox: { x0: 0, y0: 50, x1: 200, y1: 100 },
+            lines: [
+              { text: 'A well-known Mid-', bbox: { x0: 0, y0: 50, x1: 200, y1: 65 } },
+              { text: 'Century range 1990-', bbox: { x0: 0, y0: 65, x1: 200, y1: 80 } },
+              { text: '2000 and -', bbox: { x0: 0, y0: 80, x1: 200, y1: 90 } },
+              { text: 'item.', bbox: { x0: 0, y0: 90, x1: 200, y1: 100 } },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+  assert.equal(enRows[0].source, 'An international standard for documents.')
+  assert.equal(enRows[1].source, 'A well-known Mid- Century range 1990- 2000 and - item.')
+
+  const fallbackCjk = await readWith('chi_sim', {
+    text: '今 天 天 气 很 好\n明 天 下 雨',
+    blocks: [],
+  })
+  assert.deepEqual(fallbackCjk, [{ source: '今天天气很好明天下雨' }])
+
+  const fallbackLatin = await readWith('eng', {
+    text: 'An inter-\nnational standard.',
+    blocks: [],
+  })
+  assert.deepEqual(fallbackLatin, [{ source: 'An international standard.' }])
 })

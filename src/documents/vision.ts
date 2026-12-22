@@ -31,6 +31,31 @@ function defaultWorker(lang: OCRLanguage, onProgress: Progress) {
   })
 }
 
+const ocrCjkChar =
+  '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\u3001-\\u30ff\\uff01-\\uff0f\\uff1a-\\uff20\\uff3b-\\uff40\\uff5b-\\uff65'
+const ocrCjkSpace = new RegExp(`(?<=[${ocrCjkChar}]) (?=[${ocrCjkChar}])`, 'gu')
+const ocrCjkStart = new RegExp(`^[${ocrCjkChar}]`, 'u')
+const ocrCjkEnd = new RegExp(`[${ocrCjkChar}]$`, 'u')
+
+function normalizeOcrLine(text: string) {
+  return compact(text).replace(ocrCjkSpace, '')
+}
+
+function normalizeOcrParagraph(text: string) {
+  const lines = text
+    .split(/\r\n|\r|\n/u)
+    .map(normalizeOcrLine)
+    .filter(Boolean)
+  if (!lines.length) return ''
+  let result = lines[0]
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i]
+    if (/[\p{Lu}\p{Ll}]-$/u.test(result) && /^\p{Ll}/u.test(line)) result = result.slice(0, -1) + line
+    else result += (ocrCjkEnd.test(result) && ocrCjkStart.test(line) ? '' : ' ') + line
+  }
+  return result
+}
+
 export class Recognizer {
   private worker?: Worker
   private pending?: Promise<Worker>
@@ -73,14 +98,14 @@ export class Recognizer {
       const rows: Row[] = []
       for (const block of data.blocks ?? [])
         for (const p of block.paragraphs) {
-          const source = compact(p.text)
+          const source = normalizeOcrParagraph(p.text)
           if (!hasWords(source)) continue
           const { x0, y0, x1, y1 } = p.bbox
           rows.push({
             source,
             lines: p.lines.flatMap((line) => {
               const { x0, y0, x1, y1 } = line.bbox
-              const text = compact(line.text)
+              const text = normalizeOcrLine(line.text)
               return text && x1 > x0 && y1 > y0
                 ? [
                     {
@@ -103,7 +128,10 @@ export class Recognizer {
             },
           })
         }
-      if (!rows.length && hasWords(data.text)) rows.push({ source: data.text.trim() })
+      if (!rows.length) {
+        const source = normalizeOcrParagraph(data.text)
+        if (hasWords(source)) rows.push({ source })
+      }
       return rows
     } catch {
       throw new Error(signal.aborted ? 'cancelled' : 'ocr')
