@@ -78,7 +78,7 @@ export function technicalContext(text: string) {
 // Recognise new combinations by their components. A compound establishes
 // evidence for repeated mentions only inside this translation segment.
 // Inline markers separate runs and must never be swallowed as part of a name.
-export function protectTechnical(text: string, token: Tokenizer, priorAI = false) {
+export function protectTechnical(text: string, token: Tokenizer, priorAI = false, preserveNouns = true) {
   const names = new Set<string>()
   const compound =
     /(?<![\w@#])([a-z][\w-]{1,56})((?:⟦\d+⟧)*[ \t-]+(?:⟦\d+⟧)*)(agents?(?:[ \t]+(?:SDK|CLI|kit|mode|builder|studio|framework|toolkit))?|assistant|copilot|studio|developer (?:tools|API|SDK|CLI)|API|SDK|CLI|IDE|MCP|devtools|workbench|workspace|plugin|extension|cloud|enterprise|pro|mode|skills|toolkit)(?!\w)/gi
@@ -118,7 +118,9 @@ export function protectTechnical(text: string, token: Tokenizer, priorAI = false
         identifier ||
         (distinctive && (titled || aiProviders.test(id))) ||
         (ambiguous && titled && strongSuffix) ||
-        (shorthand && (role || strongTail || /^(?:mode|skills|toolkit)$/i.test(suffix))) ||
+        (shorthand &&
+          ((!role && strongTail) ||
+            (preserveNouns && (role || /^(?:mode|skills|toolkit)$/i.test(suffix))))) ||
         repeated
       ))
         return whole
@@ -147,7 +149,7 @@ export function protectTechnical(text: string, token: Tokenizer, priorAI = false
       )
         return token(word)
     }
-    if (!/^(?:agents?|prompts?|plugins?|chatbots?)$/i.test(word)) return word
+    if (!preserveNouns || !/^(?:agents?|prompts?|plugins?|chatbots?)$/i.test(word)) return word
     const left = technicalText.slice(Math.max(0, offset - 38), offset).replace(/⟦\d+⟧/gu, '')
     const right = technicalText
       .slice(offset + word.length, offset + word.length + 36)

@@ -8255,7 +8255,7 @@
       if (products.has(head.toLowerCase())) return !0;
     return !1;
   }
-  function protectTechnical(text, token, priorAI = !1) {
+  function protectTechnical(text, token, priorAI = !1, preserveNouns = !0) {
     let names = /* @__PURE__ */ new Set(), compound = /(?<![\w@#])([a-z][\w-]{1,56})((?:⟦\d+⟧)*[ \t-]+(?:⟦\d+⟧)*)(agents?(?:[ \t]+(?:SDK|CLI|kit|mode|builder|studio|framework|toolkit))?|assistant|copilot|studio|developer (?:tools|API|SDK|CLI)|API|SDK|CLI|IDE|MCP|devtools|workbench|workspace|plugin|extension|cloud|enterprise|pro|mode|skills|toolkit)(?!\w)/gi, technicalText = text.replace(
       compound,
       (whole, base, gap, suffix, offset) => {
@@ -8265,7 +8265,7 @@
         let titled = /^[A-Z]/.test(base), identifier2 = /[a-z][A-Z]|[a-zA-Z]\d/.test(base), entries = candidates(base), distinctive = aiProviders.test(id) || familiarCompany.test(id) || !!entries?.some((entry) => entry.id === id && !entry.ambiguous && !entry.fragment), ambiguous = !distinctive && (products.has(id) || !!entries?.some((entry) => entry.id === id && !entry.fragment)), shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base), strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix), strongSuffix = strongTail || /^developer (?:tools|API|SDK|CLI)\b/i.test(suffix), repeated = !ambiguous && titled && strongTail && !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
           base
         ) && (text.lastIndexOf(base) !== offset || text.indexOf(base) !== offset);
-        return identifier2 || distinctive && (titled || aiProviders.test(id)) || ambiguous && titled && strongSuffix || shorthand && (role || strongTail || /^(?:mode|skills|toolkit)$/i.test(suffix)) || repeated ? ((distinctive || repeated) && !shorthand && names.add(id), gap.includes("⟦") ? token(base) + gap + token(suffix) : token(whole)) : whole;
+        return identifier2 || distinctive && (titled || aiProviders.test(id)) || ambiguous && titled && strongSuffix || shorthand && (!role && strongTail || preserveNouns && (role || /^(?:mode|skills|toolkit)$/i.test(suffix))) || repeated ? ((distinctive || repeated) && !shorthand && names.add(id), gap.includes("⟦") ? token(base) + gap + token(suffix) : token(whole)) : whole;
       }
     ), technicalTopic = priorAI || names.size > 0;
     return technicalText.replace(/(?<![\w@#])[a-z]\w{1,56}\b/gi, (word2, offset) => {
@@ -8276,7 +8276,7 @@
         if ((technicalTopic || languageUse.test(context)) && !/\b(?:snakes?|reptiles?|venom|prey|scales|coiled|constrictors?)\b/i.test(context))
           return token(word2);
       }
-      if (!/^(?:agents?|prompts?|plugins?|chatbots?)$/i.test(word2)) return word2;
+      if (!preserveNouns || !/^(?:agents?|prompts?|plugins?|chatbots?)$/i.test(word2)) return word2;
       let left = technicalText.slice(Math.max(0, offset - 38), offset).replace(/⟦\d+⟧/gu, ""), right = technicalText.slice(offset + word2.length, offset + word2.length + 36).replace(/⟦\d+⟧/gu, "");
       return /^agents?$/i.test(word2) && (ordinaryAgent.test(left) || /^\s+of (?:the |a )?(?:government|law|state|crown|change|infection)\b/i.test(right) || /^\s+[A-Z][a-z]+\b/.test(right) && word2 === "Agent" && !technicalRoleTitle.test(right)) || /^prompts?$/i.test(word2) && (/^\s+(?:reply|response|action|payment|attention|arrival|delivery|service|assistance|me|you|him|her|them|us|a|an|the)\b/i.test(
         right
@@ -8807,26 +8807,25 @@
     return input.replace(identifier, (value) => /^#\d+$/.test(value) ? value : token(value));
   }
   function protectNames(input, token, source, target, aliases, hints) {
-    let text = input.replace(version, token).replace(reference, token);
-    if (target !== "zh-CN" && target !== "zh-TW") return text;
-    (source === "auto" || source === "en") && (/\b(?:[PM]R #\d+|[Vv][Ss] ?[Cc]ode|GitHub|IDE|npm|copilot[A-Z]\w*)\b/.test(input) && (text = text.replace(/\b(?:GitHub )?[Cc]opilot\b/g, token)), text = text.replace(
+    let text = input.replace(version, token).replace(reference, token), chinese = target === "zh-CN" || target === "zh-TW", english = source === "auto" || source === "en";
+    english && (/\b(?:[PM]R #\d+|[Vv][Ss] ?[Cc]ode|GitHub|IDE|npm|copilot[A-Z]\w*)\b/.test(input) && (text = text.replace(/\b(?:GitHub )?[Cc]opilot\b/g, token)), text = text.replace(
       /\b(typescript|javascript)(?= (?:code|file|project|compiler|types|module)s?\b)/g,
       (lang) => token(lang === "typescript" ? "TypeScript" : "JavaScript")
-    ), text = text.replace(
+    ), chinese && (text = text.replace(
       /\b(mobile|desktop) (safari|chrome|firefox|edge)\b/gi,
       (_3, edition, name) => {
         let which = edition.toLowerCase() === "mobile" ? target === "zh-CN" ? "移动版" : "行動版" : "桌面版";
         return token(which + " " + name[0].toUpperCase() + name.slice(1).toLowerCase());
       }
-    )), text = modelSpelling(text).replace(model, (match) => {
+    ))), text = modelSpelling(text).replace(model, (match) => {
       let tail = match.match(heading)?.[0] || "";
       return token(match.slice(0, match.length - tail.length)) + tail;
     }).replace(namedModel, token).replace(
       device,
       (value) => /^(?:Surface|Pixel|Galaxy|Windows|Android)$/.test(value) ? value : token(value)
     );
-    let english = source === "auto" || source === "en", technicalTopic = english && (hints?.includes("ai") || technicalContext(input));
-    return english && (text = protectTechnical(text, token, technicalTopic)), text = text.replace(software, token), english && (text = protectBrands(text, token, technicalTopic, comparisonNames(input))), text = text.replace(apiName, token), aliases?.size ? text.replace(
+    let technicalTopic = english && (hints?.includes("ai") || technicalContext(input));
+    return english && (text = protectTechnical(text, token, technicalTopic, chinese)), text = text.replace(software, token), english && (text = protectBrands(text, token, technicalTopic, comparisonNames(input))), text = text.replace(apiName, token), aliases?.size ? text.replace(
       /\b[A-Z][a-z]{2,20}\b/g,
       (word2, index2) => aliases.has(word2) && !literalChemical(text, word2, index2) ? token(word2) : word2
     ) : text;
@@ -8946,7 +8945,7 @@
     return text[prev];
   }
   function maskTerms(text, glossary, target, options) {
-    let { lengths, terms } = compile(glossary, target), chinese = !!options && (target === "zh-CN" || target === "zh-TW"), names = chinese ? modelAliases(text) : void 0, counter = 0, values = /* @__PURE__ */ new Map(), existing = new Set(Array.from(text.matchAll(marker), (m3) => m3[1])), token = (value) => {
+    let { lengths, terms } = compile(glossary, target), chinese = !!options && (target === "zh-CN" || target === "zh-TW"), names = options ? modelAliases(text) : void 0, counter = 0, values = /* @__PURE__ */ new Map(), existing = new Set(Array.from(text.matchAll(marker), (m3) => m3[1])), token = (value) => {
       for (; existing.has(String(counter)); ) counter++;
       let mark = `⟦${counter++}⟧`;
       return values.set(mark, value), mark;

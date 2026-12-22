@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { buildRequest } from '../../src/background/provider'
 import { TranslatorQueue } from '../../src/background/queue'
+import { langCodes, type Lang } from '../../src/shared/languages'
 import { normalizeSettings, defaults } from '../../src/shared/settings'
 import { chunks, contextExcerpt, maskTerms, translateText } from '../../src/shared/text'
 import { changeTitle, isIdentity, translateLabel } from '../../src/shared/quality'
@@ -421,4 +422,104 @@ test('zh-TW supports all 61 curated UI labels, mobile credit clarification and T
     }),
     '@patch-team (Casey)：撤销更改：修复(parser)!：处理空输入 PR #734',
   )
+})
+
+test('all 60 target languages protect proper names, models, software and API identifiers without Chinese leakage', () => {
+  const sample =
+    'Use Gemini Agent with Claude 3.5 Sonnet and OpenAI API in TypeScript via document.querySelector inside VS Code.'
+  const entities = [
+    'Gemini Agent',
+    'Claude 3.5 Sonnet',
+    'OpenAI API',
+    'TypeScript',
+    'document.querySelector',
+    'VS Code',
+  ]
+  assert.equal(langCodes.length, 60)
+  for (const target of langCodes) {
+    const protection = maskTerms(sample, [], target, google)
+    for (const entity of entities) {
+      assert.ok(!protection.masked.includes(entity), `${target} should mask ${entity}`)
+    }
+    assert.equal(protection.restore(protection.masked), sample, target)
+    if (target !== 'zh-CN' && target !== 'zh-TW') {
+      assert.equal(protection.aliases.size, 0, `${target} should not emit OTX aliases`)
+      const mobile = maskTerms('mobile safari and desktop chrome', [], target, google)
+      assert.doesNotMatch(mobile.restore(mobile.masked), /[\p{Script=Han}]/u, target)
+      assert.equal(mobile.restore(mobile.masked), 'mobile safari and desktop chrome', target)
+    }
+  }
+})
+
+test('non-Chinese targets across scripts track passage-scoped model aliases, respect glossary priority and preserve inline markup', async () => {
+  const targets: readonly Lang[] = ['ja', 'ko', 'de', 'fr', 'es', 'ru', 'ar']
+  const aliasPassage =
+    'We compared Gemini Helium and Claude 3.5 Sonnet. Helium is fast, and Sonnet is accurate.'
+  for (const target of targets) {
+    const masked = maskTerms(aliasPassage, [], target, google)
+    assert.doesNotMatch(masked.masked, /\b(?:Gemini|Helium|Claude|Sonnet)\b/, target)
+    assert.equal(masked.restore(masked.masked), aliasPassage, target)
+
+    const chemical = maskTerms('Helium is a gas.', [], target, google)
+    assert.equal(chemical.masked, 'Helium is a gas.', target)
+
+    const mixedChemical = maskTerms(
+      'Gemini Helium is a model. Helium is a gas in balloons.',
+      [],
+      target,
+      google,
+    )
+    assert.match(mixedChemical.masked, /^⟦\d+⟧ is a model\. Helium is a gas in balloons\.$/, target)
+    assert.equal(
+      mixedChemical.restore(mixedChemical.masked),
+      'Gemini Helium is a model. Helium is a gas in balloons.',
+      target,
+    )
+
+    const glossary = maskTerms(
+      'Gemini Helium and VS Code',
+      [
+        { from: 'Gemini Helium', to: 'CustomModel' },
+        { from: 'VS Code', to: 'CustomIDE' },
+      ],
+      target,
+      google,
+    )
+    assert.equal(glossary.restore(glossary.masked), 'CustomModel and CustomIDE', target)
+  }
+
+  const calls: string[] = []
+  const output = await translateText(
+    'Open ⟦0⟧VS Code⟦1⟧ for TypeScript and ⟦2⟧GitHub Copilot⟦3⟧.',
+    async (sent) => {
+      calls.push(sent)
+      assert.doesNotMatch(sent, /OTX\d+Q/)
+      assert.doesNotMatch(sent, /VS Code|TypeScript|GitHub Copilot/)
+      return sent.replace('Open', 'Öffne').replace('for', 'für').replace('and', 'und')
+    },
+    [],
+    'de',
+    1700,
+    google,
+  )
+  assert.equal(calls.length, 1)
+  assert.equal(output, 'Öffne ⟦0⟧VS Code⟦1⟧ für TypeScript und ⟦2⟧GitHub Copilot⟦3⟧.')
+
+  const retryCalls: string[] = []
+  const reordered = await translateText(
+    'First: Gemini Helium ⟦0⟧\nSecond: Claude 3.5 Sonnet',
+    async (sent) => {
+      retryCalls.push(sent)
+      if (sent.includes('First:') && sent.includes('Second:')) {
+        return 'Erstens: ⟦1⟧ ⟦0⟧\nZweitens: ⟦2⟧'
+      }
+      return sent.replace('First:', 'Erstens:').replace('Second:', 'Zweitens:')
+    },
+    [],
+    'de',
+    1700,
+    google,
+  )
+  assert.ok(retryCalls.length > 1)
+  assert.equal(reordered, 'Erstens: Gemini Helium ⟦0⟧\nZweitens: Claude 3.5 Sonnet')
 })

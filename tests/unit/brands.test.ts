@@ -83,7 +83,7 @@ test('the local grammar declines dates, unknown entities, URLs, other engines an
   await translateText(text, echo, [], 'fr', 1700, google)
   await translateText(text, echo, [], 'zh-CN', 1700, { source: 'fr', webMT: true })
   await translateText(text, echo, [], 'zh-CN', 1700)
-  assert.deepEqual(sent, ['Boycott ⟦0⟧.', text, text, text])
+  assert.deepEqual(sent, ['Boycott ⟦0⟧.', 'Boycott ⟦0⟧.', text, text])
 })
 
 test('catalogue uses product and business context without unconditionally locking ordinary words', () => {
@@ -329,4 +329,58 @@ test('Delivery of information uses topical evidence for both web engines', async
     assert.deepEqual(calls, ['OTX0Q sends me OTX1Q every week.'])
     assert.equal(result, 'Gemini Agent 每周都会发来分析结果。')
   }
+})
+
+test('non-Chinese targets protect technical compounds and acronyms while letting ordinary nouns translate', () => {
+  const nonChinese = ['ja', 'ko', 'de', 'fr', 'es', 'ru', 'ar'] as const
+  const prose = 'We build AI agents with custom prompts.'
+  for (const target of nonChinese) {
+    const masked = maskTerms(prose, [], target, google)
+    assert.match(masked.masked, /\bagents\b/, target)
+    assert.match(masked.masked, /\bprompts\b/, target)
+    assert.equal(masked.restore(masked.masked), prose, target)
+
+    const standalone = maskTerms('The agent uses a plugin and a chatbot with a prompt.', [], target, {
+      ...google,
+      senses: ['ai'],
+    })
+    assert.equal(standalone.masked, 'The agent uses a plugin and a chatbot with a prompt.', target)
+
+    const compound = maskTerms(
+      'Gemini Agent calls OpenAI API with Python and JSON, while agents read prompts.',
+      [],
+      target,
+      google,
+    )
+    assert.doesNotMatch(compound.masked, /\b(?:Gemini|OpenAI|API|Python|JSON)\b/, target)
+    assert.match(compound.masked, /\bagents\b/, target)
+    assert.match(compound.masked, /\bprompts\b/, target)
+    assert.equal(
+      compound.restore(compound.masked),
+      'Gemini Agent calls OpenAI API with Python and JSON, while agents read prompts.',
+      target,
+    )
+  }
+
+  for (const target of ['zh-CN', 'zh-TW'] as const) {
+    const masked = maskTerms(prose, [], target, google)
+    assert.doesNotMatch(masked.masked, /\bagents\b/, target)
+    assert.doesNotMatch(masked.masked, /\bprompts\b/, target)
+    assert.equal(masked.restore(masked.masked), prose, target)
+  }
+
+  const saved: string[] = []
+  const withoutNouns = protectTechnical(
+    'Gemini Agent uses API with Python, agents, prompts, plugins and chatbots.',
+    (v) => {
+      saved.push(v)
+      return `⟦${saved.length - 1}⟧`
+    },
+    true,
+    false,
+  ).replace(/⟦(\d+)⟧/g, (_, i) => `[${saved[Number(i)]}]`)
+  assert.equal(
+    withoutNouns,
+    '[Gemini Agent] uses [API] with [Python], agents, prompts, plugins and chatbots.',
+  )
 })
