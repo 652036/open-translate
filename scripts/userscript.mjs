@@ -61,6 +61,9 @@ const header = [
     'GM_xmlhttpRequest',
   ].map((api) => '// @grant        ' + api),
   ...domains.map((d) => '// @connect      ' + d),
+  // Keep known hosts explicit. Tampermonkey asks about other user-selected
+  // hosts on first use. Other managers may grant wildcard access up front.
+  '// @connect      *',
   '// ==/UserScript==',
 ].join('\n')
 const notices = []
@@ -105,7 +108,8 @@ const result = await build({
 assert.equal(result.outputFiles.length, 1)
 const code = result.outputFiles[0].text
 assert.ok(code.startsWith(header))
-assert.doesNotMatch(code, /@connect\s+\*|@require\s+https?:|\/\/\s*@grant\s+unsafeWindow/)
+assert.equal(header.match(/^\/\/ @connect\s+\*$/gm)?.length, 1)
+assert.doesNotMatch(code, /@require\s+https?:|\/\/\s*@grant\s+unsafeWindow/)
 assert.ok(!Object.keys(result.metafile.inputs).some((p) => /tesseract|pdfjs-dist|pdf-lib/.test(p)))
 const dest = 'userscript/open-translate.user.js'
 const meta = 'userscript/open-translate.meta.js'
@@ -117,4 +121,11 @@ if (process.argv.includes('--check')) {
   await writeFile(dest, code)
   await writeFile(meta, header + '\n')
 }
-console.log(dest, version, Buffer.byteLength(code), 'bytes;', domains.length, 'explicit hosts')
+console.log(
+  dest,
+  version,
+  Buffer.byteLength(code),
+  'bytes;',
+  domains.length,
+  'explicit hosts + @connect *',
+)

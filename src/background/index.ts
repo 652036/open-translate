@@ -15,6 +15,7 @@ import {
   type Handoff,
   type Page,
   pageMessage,
+  serviceSample,
 } from '../shared/messages'
 import { codeOf } from '../shared/errors'
 import { engine, endpoint, originPattern } from '../shared/catalog'
@@ -162,6 +163,8 @@ async function notifyTabs() {
 }
 async function remote(data: Protocol['translate'][0], sender: chrome.runtime.MessageSender) {
   const { text, provider, source, target, hint, group } = data
+  if (data.serviceTest && (!sender.url?.startsWith(extension) || text !== serviceSample))
+    throw new Error('invalid')
   const start = generation
   if (typeof text !== 'string' || text.length > 30000 || !text.trim()) throw new Error('length')
   if ((source !== 'auto' && !langCodes.includes(source)) || !langCodes.includes(target))
@@ -214,6 +217,7 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
       hint,
       s,
       record.controller.signal,
+      data.serviceTest === true,
     )
   } finally {
     if (--record.users === 0 && groups.get(name) === record) groups.delete(name)

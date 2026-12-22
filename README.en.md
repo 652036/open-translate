@@ -13,12 +13,18 @@ Read web pages in two languages, translate video captions, or work with images a
 ## Quick start
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) and allow user scripts in your browser. Open the [install link](https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js) and confirm the installation. If the browser downloads the file, import the `.user.js` file in Tampermonkey.
-2. Reload a page. Right-click or long-press the floating button to choose a language, translation service and display mode. You can also press `Alt+S`.
+2. Reload a page. On a phone, drag the floating button and release it to open the panel. You can also right-click, long-press or press `Alt+S` to choose a language, service and display mode.
 3. Click the button or press `Alt+A` to translate. For video, turn on captions in the player first. The script can translate captions the player exposes. It cannot read subtitles painted directly into video frames.
 
-**Privacy.** The first translation sends the selected text and any linked captions to the chosen provider. The default is an unofficial Google Translate endpoint. Other options include Microsoft Translator, your own API and local models. API keys are stored locally without additional encryption. Check your provider before translating sensitive material. See the [privacy guide in Chinese](PRIVACY.md).
+While a paragraph is being translated, a small ring appears beside it without changing the layout. Quick results skip the indicator.
 
-**Updates.** Version 0.6.7 asks the userscript manager to check public metadata without login cookies every 12 hours. For an immediate check, open **More → Check for script updates**. Tampermonkey controls installation. Keep the original script entry when upgrading to preserve settings. You do not need a GitHub account.
+**Custom models.** Open **Service → Set up** on a phone or the sliders button on desktop. Choose **OpenAI Compatible**, enter a base URL such as `https://api.example.org/v1` and your key, then use **Fetch models**. Choose a model and click **Save & test** to set the default and test it with “Hello, world!”. A failed test leaves the saved service selected. The list request sends your key to the specified service without page text. Manual entry is available if the service has no model list.
+
+**Permission change in 0.7.0.** The userscript adds `@connect *` for custom domains. An update may require confirmation. If Tampermonkey prompts, check the hostname and choose **Always allow domain** only for a trusted service. Other managers may grant access to every domain at once.
+
+**Privacy.** The first translation sends the selected text and any linked captions to the chosen provider. The default is an unofficial Google Translate endpoint. Other options include Microsoft Translator, your own API and local models. API keys are stored locally without additional encryption. The extension shows the full key in its settings. The userscript shows it in a browser dialog when you tap **View or edit key**. Keep keys out of screenshots. See the [privacy guide in Chinese](PRIVACY.md).
+
+**Updates.** Version 0.7.0 asks the userscript manager to check public metadata without login cookies every 12 hours. For an immediate check, open **More → Check for script updates**. Tampermonkey controls installation. Keep the original script entry when upgrading to preserve settings. You do not need a GitHub account.
 
 ## Build the extension
 

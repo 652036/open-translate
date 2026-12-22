@@ -213,6 +213,9 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
                 : undefined,
             })
             move(undefined)
+            // Touch has no hover toolbar. Open only on release, after saving
+            // the new anchor, and swallow the compatibility click above.
+            if (touch && e.isTrusted) expand('quick')
           }
         }}
         onPointerCancel={() => {

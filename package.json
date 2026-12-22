@@ -1,6 +1,6 @@
 {
   "name": "open-translate",
-  "version": "0.6.7",
+  "version": "0.7.0",
   "description": "Bilingual web, video and document translation for Chromium, Firefox and Tampermonkey",
   "homepage": "https://github.com/652036/open-translate#readme",
   "repository": {
