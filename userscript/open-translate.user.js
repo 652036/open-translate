@@ -17371,6 +17371,423 @@ registerProcessor(
     };
   }
 
+  // src/documents/markdown.ts
+  function* eachLineWithEol(text) {
+    let pos = 0, index2 = 0, nextLf = text.indexOf(`
+`, 0), nextCr = text.indexOf("\r", 0);
+    for (; ; ) {
+      nextLf >= 0 && nextLf < pos && (nextLf = text.indexOf(`
+`, pos)), nextCr >= 0 && nextCr < pos && (nextCr = text.indexOf("\r", pos));
+      let end = nextLf < 0 ? nextCr : nextCr < 0 ? nextLf : Math.min(nextLf, nextCr);
+      if (end < 0) {
+        yield { index: index2, text: text.slice(pos), eol: "" };
+        return;
+      }
+      let eol = text.charCodeAt(end) === 13 && text.charCodeAt(end + 1) === 10 ? `\r
+` : text[end];
+      yield { index: index2++, text: text.slice(pos, end), eol }, pos = end + eol.length;
+    }
+  }
+  var LineStream = class {
+    iter;
+    buffered = null;
+    constructor(text) {
+      this.iter = eachLineWithEol(text);
+    }
+    peek() {
+      return this.buffered === null && (this.buffered = this.iter.next()), this.buffered.done ? void 0 : this.buffered.value;
+    }
+    next() {
+      if (this.buffered !== null) {
+        let current4 = this.buffered;
+        return this.buffered = null, current4.done ? void 0 : current4.value;
+      }
+      let current3 = this.iter.next();
+      return current3.done ? void 0 : current3.value;
+    }
+  }, ASCII_PUNCT = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
+  function scanCodeSpan(text, start) {
+    let tickEnd = start;
+    for (; tickEnd < text.length && text.charCodeAt(tickEnd) === 96; ) tickEnd++;
+    let tickLen = tickEnd - start, i4 = tickEnd;
+    for (; i4 < text.length; )
+      if (text.charCodeAt(i4) === 96) {
+        let runEnd = i4;
+        for (; runEnd < text.length && text.charCodeAt(runEnd) === 96; ) runEnd++;
+        if (runEnd - i4 === tickLen) return runEnd;
+        i4 = runEnd;
+      } else
+        i4++;
+    return -1;
+  }
+  function scanHtmlOrAutolink(text, start) {
+    if (text.startsWith("<!--", start)) {
+      let close = text.indexOf("-->", start + 4);
+      return close >= 0 ? close + 3 : -1;
+    }
+    if (text.startsWith("<?", start)) {
+      let close = text.indexOf("?>", start + 2);
+      return close >= 0 ? close + 2 : -1;
+    }
+    let next = text[start + 1];
+    if (!next) return -1;
+    if (next === "!") {
+      if (text.startsWith("<![CDATA[", start)) {
+        let close = text.indexOf("]]>", start + 9);
+        return close >= 0 ? close + 3 : -1;
+      }
+      if (/[A-Za-z]/.test(text[start + 2] ?? "")) {
+        let close = text.indexOf(">", start + 2);
+        return close >= 0 ? close + 1 : -1;
+      }
+      return -1;
+    }
+    if (!/[A-Za-z/]/.test(next) || next === "/" && !/[A-Za-z]/.test(text[start + 2] ?? "")) return -1;
+    let autolinkMatch = text.slice(start).match(/^(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/);
+    if (autolinkMatch) return start + autolinkMatch[0].length;
+    let quote2 = "";
+    for (let i4 = start + 1; i4 < text.length; i4++) {
+      let ch = text[i4];
+      if (quote2) {
+        ch === quote2 && (quote2 = "");
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote2 = ch;
+        continue;
+      }
+      if (ch === "<") return -1;
+      if (ch === ">") return i4 + 1;
+    }
+    return -1;
+  }
+  function scanInlineDestination(text, start) {
+    let j2 = start + 2;
+    for (; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
+    if (j2 < text.length && text[j2] === "<") {
+      j2++;
+      let closed = !1;
+      for (; j2 < text.length; ) {
+        let ch = text[j2];
+        if (ch === "\\" && j2 + 1 < text.length) {
+          j2 += 2;
+          continue;
+        }
+        if (ch === "<") return -1;
+        if (ch === ">") {
+          j2++, closed = !0;
+          break;
+        }
+        j2++;
+      }
+      if (!closed) return -1;
+    } else {
+      let parenDepth = 0;
+      for (; j2 < text.length; ) {
+        let ch = text[j2];
+        if (ch === "\\" && j2 + 1 < text.length) {
+          j2 += 2;
+          continue;
+        }
+        if (ch === "(") {
+          parenDepth++, j2++;
+          continue;
+        }
+        if (ch === ")") {
+          if (parenDepth === 0) break;
+          parenDepth--, j2++;
+          continue;
+        }
+        if (ch === " " || ch === "	") break;
+        j2++;
+      }
+      if (parenDepth !== 0) return -1;
+    }
+    for (; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
+    if (j2 < text.length && (text[j2] === '"' || text[j2] === "'" || text[j2] === "(")) {
+      let closeDelim = text[j2] === "(" ? ")" : text[j2];
+      j2++;
+      let closedTitle = !1;
+      for (; j2 < text.length; ) {
+        let ch = text[j2];
+        if (ch === "\\" && j2 + 1 < text.length) {
+          j2 += 2;
+          continue;
+        }
+        if (ch === closeDelim) {
+          j2++, closedTitle = !0;
+          break;
+        }
+        j2++;
+      }
+      if (!closedTitle) return -1;
+      for (; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
+    }
+    return j2 < text.length && text[j2] === ")" ? j2 + 1 : -1;
+  }
+  function scanReferenceLabel(text, start) {
+    let j2 = start + 2;
+    for (; j2 < text.length; ) {
+      let ch = text[j2];
+      if (ch === "\\" && j2 + 1 < text.length) {
+        j2 += 2;
+        continue;
+      }
+      if (ch === "[") return -1;
+      if (ch === "]") return j2 + 1;
+      j2++;
+    }
+    return -1;
+  }
+  function protectMarkdown(text, inTableCell = !1) {
+    let literals = [], mask = (value) => `⟦${literals.push(value) - 1}⟧`, source = "", i4 = 0;
+    for (; i4 < text.length; ) {
+      let ch = text[i4];
+      if (ch === "⟦") {
+        let existing = text.slice(i4).match(/^⟦\d+⟧/);
+        if (existing) {
+          source += mask(existing[0]), i4 += existing[0].length;
+          continue;
+        }
+      }
+      if (ch === "\\" && i4 + 1 < text.length && ASCII_PUNCT.test(text[i4 + 1])) {
+        let pair2 = text.slice(i4, i4 + 2);
+        source += inTableCell && text[i4 + 1] === "|" ? mask(pair2) : pair2, i4 += 2;
+        continue;
+      }
+      if (ch === "`") {
+        let end = scanCodeSpan(text, i4);
+        if (end > 0) {
+          source += mask(text.slice(i4, end)), i4 = end;
+          continue;
+        }
+        let runEnd = i4;
+        for (; runEnd < text.length && text.charCodeAt(runEnd) === 96; ) runEnd++;
+        source += text.slice(i4, runEnd), i4 = runEnd;
+        continue;
+      }
+      if (ch === "<") {
+        let end = scanHtmlOrAutolink(text, i4);
+        if (end > 0) {
+          source += mask(text.slice(i4, end)), i4 = end;
+          continue;
+        }
+      }
+      if (ch === "]") {
+        if (text[i4 + 1] === "(") {
+          let end = scanInlineDestination(text, i4);
+          if (end > 0) {
+            source += mask(text.slice(i4, end)), i4 = end;
+            continue;
+          }
+        } else if (text[i4 + 1] === "[") {
+          let end = scanReferenceLabel(text, i4);
+          if (end > 0) {
+            source += mask(text.slice(i4, end)), i4 = end;
+            continue;
+          }
+        }
+      }
+      source += ch, i4++;
+    }
+    return {
+      source,
+      restore: (result) => result.replace(marker, (_3, id) => literals[Number(id)] ?? "")
+    };
+  }
+  function parseTableRow(line) {
+    let pipes = [], i4 = 0;
+    for (; i4 < line.length; ) {
+      let ch = line[i4];
+      if (ch === "\\" && i4 + 1 < line.length) {
+        i4 += 2;
+        continue;
+      }
+      if (ch === "`") {
+        let end = scanCodeSpan(line, i4);
+        if (end > 0) {
+          i4 = end;
+          continue;
+        }
+        for (; i4 < line.length && line.charCodeAt(i4) === 96; ) i4++;
+        continue;
+      }
+      ch === "|" && pipes.push(i4), i4++;
+    }
+    if (!pipes.length) return null;
+    let firstNonSpace = 0;
+    for (; firstNonSpace < line.length && (line[firstNonSpace] === " " || line[firstNonSpace] === "	"); )
+      firstNonSpace++;
+    let lastNonSpace = line.length - 1;
+    for (; lastNonSpace >= 0 && (line[lastNonSpace] === " " || line[lastNonSpace] === "	"); ) lastNonSpace--;
+    let pipeStart = 0, pipeEnd = pipes.length, leadPrefix = "", trailSuffix = "", contentStart = 0, contentEnd = line.length;
+    pipes[0] === firstNonSpace && (leadPrefix = line.slice(0, firstNonSpace + 1), contentStart = firstNonSpace + 1, pipeStart = 1), pipeEnd > pipeStart && pipes[pipeEnd - 1] === lastNonSpace && (trailSuffix = line.slice(lastNonSpace), contentEnd = lastNonSpace, pipeEnd--);
+    let cells = [], cellStart = contentStart;
+    for (let p3 = pipeStart; p3 < pipeEnd; p3++)
+      cells.push(line.slice(cellStart, pipes[p3])), cellStart = pipes[p3] + 1;
+    return cells.push(line.slice(cellStart, contentEnd)), { leadPrefix, trailSuffix, cells };
+  }
+  function isDelimiterRow(parsed) {
+    return parsed !== null && parsed.cells.length > 0 && parsed.cells.every((cell) => /^:?-{1,}:?$/.test(cell.trim()));
+  }
+  function matchOpeningFence(line) {
+    let match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (!match) return null;
+    let fence = match[1], info = match[2];
+    return fence[0] === "`" && info.includes("`") ? null : { char: fence[0], len: fence.length };
+  }
+  function isClosingFence(line, fence) {
+    let match = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+    return !!match && match[1][0] === fence.char && match[1].length >= fence.len;
+  }
+  function isIndentedCode(line) {
+    return /^(?:    |\t)/.test(line);
+  }
+  function isLinkRefDef(line) {
+    return /^ {0,3}\[(?:[^\]\\]|\\.)+\]:/.test(line);
+  }
+  function isAtxHeading(line) {
+    return /^ {0,3}(?:>[ \t]?)*#{1,6}(?:[ \t]|$)/.test(line);
+  }
+  function isBlockStarter(line) {
+    return !line.trim() || isIndentedCode(line) || matchOpeningFence(line) !== null || /^ {0,3}<!--/.test(line) || isLinkRefDef(line) || isAtxHeading(line) || /^ {0,3}>/.test(line) || /^ {0,3}(?:[-+*] |\d+[.)] )/.test(line) || /^ {0,3}(?:[-*_][ \t]*){3,}$/.test(line);
+  }
+  function sanitizeTableCellTranslation(raw) {
+    return raw.replace(
+      /(\\*)(\|)/g,
+      (_3, slashes, pipe) => slashes.length % 2 === 0 ? slashes + "\\" + pipe : slashes + pipe
+    ).replace(/\r?\n/g, "<br>");
+  }
+  function markdownDocument(text, extension = "md") {
+    let docNewline = text.includes(`\r
+`) ? `\r
+` : `
+`, rows = [], limit = createRowLimiter(), formatters = [], literal = (value) => {
+      formatters.push(() => value);
+    };
+    function addTableRow(parsed, eol) {
+      let cellFormatters = [];
+      for (let rawCell of parsed.cells) {
+        let leadLen = rawCell.length - rawCell.trimStart().length, trailLen = rawCell.length - rawCell.trimEnd().length, inner = rawCell.trim();
+        if (!inner) {
+          cellFormatters.push(() => rawCell);
+          continue;
+        }
+        let lead = rawCell.slice(0, leadLen), trail = trailLen ? rawCell.slice(rawCell.length - trailLen) : "", mask = protectMarkdown(inner, !0);
+        if (!hasWords(mask.source)) {
+          cellFormatters.push(() => rawCell);
+          continue;
+        }
+        limit.add(mask.source);
+        let rowIndex = rows.length;
+        rows.push({ source: mask.source, display: mask.restore }), cellFormatters.push((values, dual) => {
+          let value = values[rowIndex];
+          if (!value) return rawCell;
+          let translated = mask.restore(sanitizeTableCellTranslation(value)).trim();
+          return translated ? dual ? `${lead}${inner}<br>${translated}${trail}` : `${lead}${translated}${trail}` : rawCell;
+        });
+      }
+      formatters.push((values, dual) => {
+        let rendered = cellFormatters.map((fn) => fn(values, dual)).join("|");
+        return parsed.leadPrefix + rendered + parsed.trailSuffix + eol;
+      });
+    }
+    let stream = new LineStream(text), inFrontMatter = !1, fence = null, inHtmlComment = !1;
+    for (; ; ) {
+      let entry = stream.next();
+      if (!entry) break;
+      let { index: index2, text: line, eol } = entry;
+      if (index2 === 0 && /^---[ \t]*$/.test(line)) {
+        inFrontMatter = !0, literal(line + eol);
+        continue;
+      }
+      if (inFrontMatter) {
+        /^(?:---|\.\.\.)[ \t]*$/.test(line) && (inFrontMatter = !1), literal(line + eol);
+        continue;
+      }
+      if (fence) {
+        isClosingFence(line, fence) && (fence = null), literal(line + eol);
+        continue;
+      }
+      let openingFence = matchOpeningFence(line);
+      if (openingFence) {
+        fence = openingFence, literal(line + eol);
+        continue;
+      }
+      if (inHtmlComment) {
+        line.includes("-->") && (inHtmlComment = !1), literal(line + eol);
+        continue;
+      }
+      if (/^ {0,3}<!--/.test(line)) {
+        line.includes("-->") || (inHtmlComment = !0), literal(line + eol);
+        continue;
+      }
+      if (!line.trim() || isIndentedCode(line) || isLinkRefDef(line)) {
+        literal(line + eol);
+        continue;
+      }
+      if (!isBlockStarter(line)) {
+        let nextEntry = stream.peek();
+        if (nextEntry && !isIndentedCode(nextEntry.text)) {
+          let headerRow = parseTableRow(line), delimRow = headerRow ? parseTableRow(nextEntry.text) : null;
+          if (headerRow && isDelimiterRow(delimRow) && headerRow.cells.length === delimRow.cells.length) {
+            addTableRow(headerRow, eol);
+            let consumedDelim = stream.next();
+            for (literal(consumedDelim.text + consumedDelim.eol); ; ) {
+              let bodyPeek = stream.peek();
+              if (!bodyPeek || isBlockStarter(bodyPeek.text)) break;
+              let parsedBody = parseTableRow(bodyPeek.text);
+              if (!parsedBody) break;
+              let bodyEntry = stream.next();
+              addTableRow(parsedBody, bodyEntry.eol);
+            }
+            continue;
+          }
+        }
+      }
+      let headingMatch = line.match(/^( {0,3}(?:>[ \t]?)*#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/);
+      if (headingMatch) {
+        let prefix2 = headingMatch[1], body2 = headingMatch[2], suffix = headingMatch[3] ?? "", mask2 = protectMarkdown(body2);
+        if (!hasWords(mask2.source)) {
+          literal(line + eol);
+          continue;
+        }
+        limit.add(mask2.source);
+        let rowIndex2 = rows.length;
+        rows.push({ source: mask2.source, display: mask2.restore });
+        let lineSep2 = eol || docNewline;
+        formatters.push((values, dual) => {
+          let value = values[rowIndex2], translated = value && mask2.restore(value);
+          return translated ? dual ? line + lineSep2 + prefix2 + translated + suffix + eol : prefix2 + translated + suffix + eol : line + eol;
+        });
+        continue;
+      }
+      let prefixMatch = line.match(/^([ \t]*(?:>[ \t]?)*)((?:[-+*] |\d+[.)] )(?:\[[ xX]\] )?)?/), quoteAndIndent = prefixMatch?.[1] ?? "", listMarker = prefixMatch?.[2] ?? "", prefix = quoteAndIndent + listMarker, body = line.slice(prefix.length), mask = protectMarkdown(body);
+      if (!hasWords(mask.source)) {
+        literal(line + eol);
+        continue;
+      }
+      limit.add(mask.source);
+      let rowIndex = rows.length;
+      rows.push({ source: mask.source, display: mask.restore });
+      let lineSep = eol || docNewline, dualPrefix = listMarker ? quoteAndIndent + " ".repeat(listMarker.length) : quoteAndIndent;
+      formatters.push((values, dual) => {
+        let value = values[rowIndex], translated = value && mask.restore(value);
+        return translated ? dual ? line + "  " + lineSep + dualPrefix + translated + eol : prefix + translated + eol : line + eol;
+      });
+    }
+    return limit.finish(), {
+      rows,
+      serialize(values, mode) {
+        return {
+          mime: "text/markdown;charset=utf-8",
+          extension,
+          content: formatters.map((fn) => fn(values, mode === "dual")).join("")
+        };
+      }
+    };
+  }
+
   // src/documents/plain.ts
   function* eachLine(text) {
     let pos = 0, index2 = 0, nextLf = text.indexOf(`
@@ -17412,6 +17829,7 @@ registerProcessor(
     ass: "text/x-ssa"
   };
   function plainDocument(text, extension) {
+    if (extension === "md" || extension === "markdown") return markdownDocument(text, extension);
     let newline = text.includes(`\r
 `) ? `\r
 ` : `
@@ -17455,8 +17873,7 @@ registerProcessor(
         let spoken = parts.slice(timestamp + 1), label = parts[timestamp].trim().split(/\s+/).slice(0, 3).join(" ").replace("-->", "→");
         segment(spoken.join(newline), compact(spoken.join(" ")), "", newline, "subtitle", label);
       }
-    } else {
-      let fence = "", frontMatter = !1;
+    } else
       for (let [index2, line] of eachLine(text)) {
         if (index2 && literal(newline), !line.trim()) {
           literal(line);
@@ -17478,37 +17895,11 @@ registerProcessor(
             continue;
           }
           literal(match[1]), segment(match[2], match[2], "", " / ", "lrc", match[1]);
-        } else if (extension === "md" || extension === "markdown") {
-          if ((index2 === 0 || frontMatter) && /^---\s*$/.test(line)) {
-            frontMatter = !frontMatter, literal(line);
-            continue;
-          }
-          let token = line.trimStart().match(/^(`{3,}|~{3,})/)?.[1];
-          if (token && !frontMatter) {
-            fence ? token.startsWith(fence) && (fence = "") : fence = token, literal(line);
-            continue;
-          }
-          if (fence || frontMatter || /^(?:    |\t| *\[[^\]]+\]:| *\|| *<!--)/.test(line)) {
-            literal(line);
-            continue;
-          }
-          let prefix = line.match(/^(\s*(?:#{1,6} |[-+*] |\d+[.)] |> )?)/)?.[0] ?? "", body = line.slice(prefix.length), mask = protect(body);
-          if (!hasWords(mask.source)) {
-            literal(line);
-            continue;
-          }
-          limit.add(mask.source);
-          let i4 = rows.length;
-          rows.push({ source: mask.source, display: mask.restore }), formatters.push((values, dual) => {
-            let translated = values[i4] && mask.restore(values[i4]);
-            return translated ? dual ? line + "  " + newline + prefix.replace(/(?:#{1,6} |[-+*] |\d+[.)] )$/, (match) => " ".repeat(match.length)) + translated : prefix + translated : line;
-          });
         } else {
           let prefix = line.match(/^\s*/)?.[0] ?? "";
           segment(line, line.trim(), prefix);
         }
       }
-    }
     return limit.finish(), {
       rows,
       serialize(values, mode) {
@@ -17550,7 +17941,7 @@ registerProcessor(
         if (file.size > 41943040) throw new Error("large");
         let bytes = new Uint8Array(await file.arrayBuffer());
         if (signal.aborted) return;
-        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : plainDocument(decode(bytes), ext);
+        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? markdownDocument(decode(bytes), ext) : plainDocument(decode(bytes), ext);
         signal.aborted || (setDoc(model2), setName(file.name), setValues([]), show(0));
       });
     }

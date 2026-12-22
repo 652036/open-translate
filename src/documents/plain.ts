@@ -8,6 +8,7 @@ import {
   createRowLimiter,
   outputRow,
 } from './model'
+import { markdownDocument } from './markdown'
 
 function* eachLine(text: string): Generator<[number, string]> {
   let pos = 0
@@ -59,6 +60,7 @@ export function plainDocument(
 ): Omit<DocumentModel, 'serialize'> & {
   serialize: (values: string[], mode: Mode, lang: Lang) => Output
 } {
+  if (extension === 'md' || extension === 'markdown') return markdownDocument(text, extension)
   const newline = text.includes('\r\n') ? '\r\n' : '\n'
   const rows: Row[] = []
   const limit = createRowLimiter()
@@ -112,8 +114,6 @@ export function plainDocument(
       segment(spoken.join(newline), compact(spoken.join(' ')), '', newline, 'subtitle', label)
     }
   } else {
-    let fence = '',
-      frontMatter = false
     for (const [index, line] of eachLine(text)) {
       if (index) literal(newline)
       if (!line.trim()) {
@@ -141,45 +141,6 @@ export function plainDocument(
         }
         literal(match[1])
         segment(match[2], match[2], '', ' / ', 'lrc', match[1])
-      } else if (extension === 'md' || extension === 'markdown') {
-        if ((index === 0 || frontMatter) && /^---\s*$/.test(line)) {
-          frontMatter = !frontMatter
-          literal(line)
-          continue
-        }
-        const token = line.trimStart().match(/^(`{3,}|~{3,})/)?.[1]
-        if (token && !frontMatter) {
-          if (!fence) fence = token
-          else if (token.startsWith(fence)) fence = ''
-          literal(line)
-          continue
-        }
-        if (fence || frontMatter || /^(?:    |\t| *\[[^\]]+\]:| *\|| *<!--)/.test(line)) {
-          literal(line)
-          continue
-        }
-        const prefix = line.match(/^(\s*(?:#{1,6} |[-+*] |\d+[.)] |> )?)/)?.[0] ?? ''
-        const body = line.slice(prefix.length)
-        const mask = protect(body)
-        if (!hasWords(mask.source)) {
-          literal(line)
-          continue
-        }
-        limit.add(mask.source)
-        const i = rows.length
-        rows.push({ source: mask.source, display: mask.restore })
-        formatters.push((values, dual) => {
-          const translated = values[i] && mask.restore(values[i])
-          return translated
-            ? dual
-              ? line +
-                '  ' +
-                newline +
-                prefix.replace(/(?:#{1,6} |[-+*] |\d+[.)] )$/, (match) => ' '.repeat(match.length)) +
-                translated
-              : prefix + translated
-            : line
-        })
       } else {
         const prefix = line.match(/^\s*/)?.[0] ?? ''
         segment(line, line.trim(), prefix)
