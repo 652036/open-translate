@@ -22,7 +22,7 @@ import { Documents } from './documents'
 import { engine } from '../shared/catalog'
 import type { Page } from '../shared/messages'
 
-function App() {
+export function App() {
   const { s, t } = useSession()
   const [hash, update] = useState(location.hash)
   const [open, toggle] = useState(false)
@@ -124,13 +124,16 @@ function App() {
     </div>
   )
 }
-render(
-  <ErrorBoundary>
-    <Provider>
-      <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
-    </Provider>
-  </ErrorBoundary>,
-  document.getElementById('root')!,
-)
+const root = typeof document !== 'undefined' ? document.getElementById('root') : null
+if (root) {
+  render(
+    <ErrorBoundary>
+      <Provider>
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+      </Provider>
+    </ErrorBoundary>,
+    root,
+  )
+}

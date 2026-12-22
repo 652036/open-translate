@@ -56,6 +56,8 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
   let removeAllError: Error | null = null
   let localGetError: Error | null = null
   let messagesMap: Record<string, string> = {}
+  let runtimeSendHandler: ((message: unknown) => unknown | Promise<unknown>) | null = null
+  let tabSendHandler: ((tabId: number, message: unknown) => unknown | Promise<unknown>) | null = null
 
   function emitChanges(area: string, changes: Record<string, StorageChange>) {
     if (!Object.keys(changes).length) return
@@ -139,6 +141,9 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     },
     runtime: {
       id: extensionId,
+      getManifest() {
+        return { version: '0.6.7', name: 'Open Translate' }
+      },
       getURL(path: string) {
         return `chrome-extension://${extensionId}/${path.replace(/^\/+/, '')}`
       },
@@ -158,7 +163,8 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
           installedListeners.delete(listener)
         },
       },
-      async sendMessage() {
+      async sendMessage(message: unknown) {
+        if (runtimeSendHandler) return await runtimeSendHandler(message)
         return { ok: true, value: undefined }
       },
     },
@@ -183,6 +189,7 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
       },
       async sendMessage(tabId: number, message: unknown) {
         tabMessages.push({ tabId, message })
+        if (tabSendHandler) return await tabSendHandler(tabId, message)
         return { ok: true }
       },
       async captureVisibleTab() {
@@ -276,6 +283,14 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     setMessages(map: Record<string, string>) {
       messagesMap = { ...map }
     },
+    setRuntimeSendHandler(handler: ((message: unknown) => unknown | Promise<unknown>) | null) {
+      runtimeSendHandler = handler
+    },
+    setTabSendHandler(
+      handler: ((tabId: number, message: unknown) => unknown | Promise<unknown>) | null,
+    ) {
+      tabSendHandler = handler
+    },
     dispatchMessage<T = unknown>(
       message: unknown,
       sender: Partial<chrome.runtime.MessageSender> = {},
@@ -328,6 +343,8 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
       removeAllError = null
       localGetError = null
       messagesMap = {}
+      runtimeSendHandler = null
+      tabSendHandler = null
       sessionQuotaBytes = options.sessionQuotaBytes ?? 10 * 1024 * 1024
     },
   }

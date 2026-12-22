@@ -31,7 +31,7 @@ import { matchingRule } from '../shared/settings'
 import { engine } from '../shared/catalog'
 import { explain } from '../shared/errors'
 
-function Popup() {
+export function Popup() {
   const { s, config, save, error, t, reload } = useSession()
   const [tab, setTab] = useState<chrome.tabs.Tab>()
   const [state, setState] = useState<PageState>()
@@ -304,9 +304,12 @@ function Popup() {
     </main>
   )
 }
-render(
-  <Provider>
-    <Popup />
-  </Provider>,
-  document.getElementById('root')!,
-)
+const root = typeof document !== 'undefined' ? document.getElementById('root') : null
+if (root) {
+  render(
+    <Provider>
+      <Popup />
+    </Provider>,
+    root,
+  )
+}

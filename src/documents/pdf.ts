@@ -245,8 +245,14 @@ export async function pdfDocument(
   progress: Progress,
   signal: AbortSignal,
   forceOCR = false,
+  deps?: {
+    loadPdf?: () => Promise<typeof import('pdfjs-dist')>
+    makeRecognizer?: (lang: OCRLanguage) => Recognizer
+  },
 ): Promise<DocumentModel> {
-  const pdf: typeof import('pdfjs-dist') = await import('./pdf/pdf.min.mjs')
+  const pdf: typeof import('pdfjs-dist') = deps?.loadPdf
+    ? await deps.loadPdf()
+    : await import('./pdf/pdf.min.mjs')
   pdf.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('pdf/pdf.worker.min.mjs')
   const task = pdf.getDocument({
     data: Uint8Array.from(bytes),
@@ -259,7 +265,7 @@ export async function pdfDocument(
     stopAtErrors: false,
     maxImageSize: 32000000,
   })
-  const reader = new Recognizer(lang)
+  const reader = deps?.makeRecognizer ? deps.makeRecognizer(lang) : new Recognizer(lang)
   try {
     const doc = await task.promise
     if (doc.numPages > 500) throw new Error('large')

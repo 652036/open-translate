@@ -134,6 +134,7 @@ export async function imageDocument(
   lang: OCRLanguage,
   progress: Progress,
   signal: AbortSignal,
+  makeWorker?: (lang: OCRLanguage, onProgress: Progress) => Promise<Worker>,
 ): Promise<DocumentModel> {
   const bitmap = await createImageBitmap(blob)
   let canvas: HTMLCanvasElement | undefined
@@ -158,7 +159,7 @@ export async function imageDocument(
   } finally {
     bitmap.close()
   }
-  const ocr = new Recognizer(lang)
+  const ocr = new Recognizer(lang, makeWorker)
   try {
     const rows = await ocr.read(canvas, progress, signal)
     checkRows(rows)
