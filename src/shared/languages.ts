@@ -266,6 +266,7 @@ export function isTargetText(text: string, target: Lang, hint?: string) {
     // translation when the text itself gives unambiguous evidence.
     if (target === 'zh-TW' && page !== 'zh-TW')
       return traditionalHan.test(text) && !simplifiedHan.test(text)
+    if (target === 'zh-CN' && traditionalHan.test(text)) return false
     return true
   }
   if (target === 'ja') return script === 'kana' || (page === 'ja' && script === 'han')
