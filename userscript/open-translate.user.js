@@ -17380,12 +17380,20 @@ registerProcessor(
 `, pos)), nextCr >= 0 && nextCr < pos && (nextCr = text.indexOf("\r", pos));
       let end = nextLf < 0 ? nextCr : nextCr < 0 ? nextLf : Math.min(nextLf, nextCr);
       if (end < 0) {
-        yield [index2, text.slice(pos)];
+        yield [index2, text.slice(pos), pos, text.length];
         return;
       }
-      yield [index2++, text.slice(pos, end)], pos = text.charCodeAt(end) === 13 && text.charCodeAt(end + 1) === 10 ? end + 2 : end + 1;
+      yield [index2++, text.slice(pos, end), pos, end], pos = text.charCodeAt(end) === 13 && text.charCodeAt(end + 1) === 10 ? end + 2 : end + 1;
     }
   }
+  function isHorizontalBlank(text, start, end) {
+    for (let i4 = start; i4 < end; i4++) {
+      let code = text.charCodeAt(i4);
+      if (code !== 32 && code !== 9) return !1;
+    }
+    return !0;
+  }
+  var cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/, vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/;
   function decode(bytes) {
     if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder("utf-16le").decode(bytes);
     if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder("utf-16be").decode(bytes);
@@ -17415,107 +17423,103 @@ registerProcessor(
     let newline = text.includes(`\r
 `) ? `\r
 ` : `
-`, rows = [], limit = createRowLimiter(), formatters = [];
-    function literal(value) {
-      formatters.push(() => value);
-    }
-    function segment(original, body, prefix = "", sep = newline, kind = "text", label) {
+`, rows = [], spans = [], limit = createRowLimiter();
+    function segment(start, end, body, prefix = "", sep = newline, kind = "text", label) {
       let masked = protect(body);
-      if (!hasWords(masked.source)) {
-        literal(original);
-        return;
-      }
+      if (!hasWords(masked.source)) return;
       limit.add(masked.source);
-      let i4 = rows.length;
-      rows.push({ source: masked.source, display: masked.restore, label }), formatters.push((values, dual) => {
-        if (!values[i4]) return original;
-        let dst = masked.restore(values[i4]).trim();
-        return ["subtitle", "ass", "lrc"].includes(kind) && (dst = dst.replace(/\r?\n/g, " ")), kind === "subtitle" && (dst = dst.replace(/-->/g, "→")), outputRow(original, prefix + dst, dual ? "dual" : "only", sep);
-      });
+      let row = rows.length;
+      rows.push({ source: masked.source, display: masked.restore, label }), spans.push({ start, end, row, prefix, sep, kind });
     }
     if (extension === "srt" || extension === "vtt") {
-      let blocks = text.replace(/\r\n?/g, `
-`).split(/(\n(?:[ \t]*\n)+|\n$)/);
-      for (let block of blocks) {
-        let raw = block.replaceAll(`
-`, newline);
-        if (!block.trim() || /^(?:NOTE|STYLE|REGION)(?:\s|$)/.test(block)) {
-          literal(raw);
+      let inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spoken = [], flushBlock = () => {
+        if (inBlock && !skipBlock && timestampFound && spokenStart >= 0) {
+          let joined = spoken.length === 1 ? spoken[0] : spoken.join(" ");
+          segment(spokenStart, spokenEnd, compact(joined), "", newline, "subtitle", label);
+        }
+        inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spoken.length = 0;
+      };
+      for (let [, line, start, end] of eachLine(text)) {
+        if (isHorizontalBlank(text, start, end)) {
+          inBlock && flushBlock();
           continue;
         }
-        let parts = block.split(`
-`), timestamp = parts.findIndex(
-          (line) => /^(?:\d+:)?\d\d:\d\d[.,]\d{1,3}\s+-->\s+(?:\d+:)?\d\d:\d\d[.,]\d{1,3}/.test(line.trim())
-        );
-        if (timestamp < 0 || timestamp === parts.length - 1) {
-          literal(raw);
+        if (inBlock) {
+          if (skipBlock)
+            continue;
+        } else {
+          inBlock = !0;
+          let first = line.charCodeAt(0);
+          if ((first === 78 || first === 83 || first === 82) && vttIgnoredBlock.test(line)) {
+            skipBlock = !0;
+            continue;
+          }
+        }
+        if (!timestampFound) {
+          if (line.includes("-->")) {
+            let match = cueTimestamp.exec(line.trim());
+            match && (timestampFound = !0, label = match[1] + " → " + match[2]);
+          }
           continue;
         }
-        literal(parts.slice(0, timestamp + 1).join(newline) + newline);
-        let spoken = parts.slice(timestamp + 1), label = parts[timestamp].trim().split(/\s+/).slice(0, 3).join(" ").replace("-->", "→");
-        segment(spoken.join(newline), compact(spoken.join(" ")), "", newline, "subtitle", label);
+        spokenStart < 0 && (spokenStart = start), spokenEnd = end, spoken.push(line);
       }
+      inBlock && flushBlock();
     } else {
       let fence = "", frontMatter = !1;
-      for (let [index2, line] of eachLine(text)) {
-        if (index2 && literal(newline), !line.trim()) {
-          literal(line);
-          continue;
-        }
-        if (extension === "ass" || extension === "ssa") {
-          let match = line.match(/^(Dialogue:\s*(?:[^,]*,){9})(.*)$/i);
-          if (!match) {
-            literal(line);
-            continue;
+      for (let [index2, line, start, end] of eachLine(text))
+        if (line.trim())
+          if (extension === "ass" || extension === "ssa") {
+            let match = line.match(/^(Dialogue:\s*(?:[^,]*,){9})(.*)$/i);
+            if (!match) continue;
+            let label = match[1].split(",").slice(1, 3).map((v3) => v3.trim()).join(" → ");
+            segment(start + match[1].length, end, match[2].replace(/\\[Nn]/g, " "), "", "\\N", "ass", label);
+          } else if (extension === "lrc") {
+            let match = line.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)(.+)$/);
+            if (!match) continue;
+            segment(start + match[1].length, end, match[2], "", " / ", "lrc", match[1]);
+          } else if (extension === "md" || extension === "markdown") {
+            if ((index2 === 0 || frontMatter) && /^---\s*$/.test(line)) {
+              frontMatter = !frontMatter;
+              continue;
+            }
+            let token = line.trimStart().match(/^(`{3,}|~{3,})/)?.[1];
+            if (token && !frontMatter) {
+              fence ? token.startsWith(fence) && (fence = "") : fence = token;
+              continue;
+            }
+            if (fence || frontMatter || /^(?:    |\t| *\[[^\]]+\]:| *\|| *<!--)/.test(line)) continue;
+            let prefix = line.match(/^(\s*(?:#{1,6} |[-+*] |\d+[.)] |> )?)/)?.[0] ?? "", body = line.slice(prefix.length);
+            segment(start, end, body, prefix, newline, "markdown");
+          } else {
+            let prefix = line.match(/^\s*/)?.[0] ?? "";
+            segment(start, end, line.trim(), prefix);
           }
-          literal(match[1]);
-          let label = match[1].split(",").slice(1, 3).map((v3) => v3.trim()).join(" → ");
-          segment(match[2], match[2].replace(/\\[Nn]/g, " "), "", "\\N", "ass", label);
-        } else if (extension === "lrc") {
-          let match = line.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)(.+)$/);
-          if (!match) {
-            literal(line);
-            continue;
-          }
-          literal(match[1]), segment(match[2], match[2], "", " / ", "lrc", match[1]);
-        } else if (extension === "md" || extension === "markdown") {
-          if ((index2 === 0 || frontMatter) && /^---\s*$/.test(line)) {
-            frontMatter = !frontMatter, literal(line);
-            continue;
-          }
-          let token = line.trimStart().match(/^(`{3,}|~{3,})/)?.[1];
-          if (token && !frontMatter) {
-            fence ? token.startsWith(fence) && (fence = "") : fence = token, literal(line);
-            continue;
-          }
-          if (fence || frontMatter || /^(?:    |\t| *\[[^\]]+\]:| *\|| *<!--)/.test(line)) {
-            literal(line);
-            continue;
-          }
-          let prefix = line.match(/^(\s*(?:#{1,6} |[-+*] |\d+[.)] |> )?)/)?.[0] ?? "", body = line.slice(prefix.length), mask = protect(body);
-          if (!hasWords(mask.source)) {
-            literal(line);
-            continue;
-          }
-          limit.add(mask.source);
-          let i4 = rows.length;
-          rows.push({ source: mask.source, display: mask.restore }), formatters.push((values, dual) => {
-            let translated = values[i4] && mask.restore(values[i4]);
-            return translated ? dual ? line + "  " + newline + prefix.replace(/(?:#{1,6} |[-+*] |\d+[.)] )$/, (match) => " ".repeat(match.length)) + translated : prefix + translated : line;
-          });
-        } else {
-          let prefix = line.match(/^\s*/)?.[0] ?? "";
-          segment(line, line.trim(), prefix);
-        }
-      }
     }
     return limit.finish(), {
       rows,
       serialize(values, mode) {
-        return {
+        let dual = mode === "dual", out = [], cursor = 0;
+        for (let span of spans) {
+          let value = values[span.row];
+          if (!value) continue;
+          let restore = rows[span.row].display, replacement;
+          if (span.kind === "markdown") {
+            let translated = restore(value);
+            if (!translated) continue;
+            dual ? replacement = text.slice(span.start, span.end) + "  " + newline + span.prefix.replace(/(?:#{1,6} |[-+*] |\d+[.)] )$/, (match) => " ".repeat(match.length)) + translated : replacement = span.prefix + translated;
+          } else {
+            let dst = restore(value).trim();
+            (span.kind === "subtitle" || span.kind === "ass" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
+            let original = text.slice(span.start, span.end);
+            replacement = outputRow(original, span.prefix + dst, dual ? "dual" : "only", span.sep);
+          }
+          span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
+        }
+        return cursor < text.length && out.push(text.slice(cursor)), {
           mime: (mime[extension] || "text/plain") + ";charset=utf-8",
           extension,
-          content: formatters.map((fn) => fn(values, mode === "dual")).join("")
+          content: out.join("")
         };
       }
     };
