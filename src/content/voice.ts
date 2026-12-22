@@ -4,7 +4,7 @@ import { compact, hasWords } from '../shared/text'
 import { captionRow, placeCaption, visibleRect, type ControlRect } from './media'
 import { validSelector } from './segments'
 import { englishModel, recognitionWorker, prepareWorklet } from './speech-engine'
-import { SpeechPhrases } from './speech-phrases'
+import { SpeechPhrases, commitWordCount } from './speech-phrases'
 
 type Player = HTMLMediaElement & {
   captureStream?: () => MediaStream
@@ -38,6 +38,13 @@ export function selectedMedia(rule?: Rule) {
   return choices.length === 1 ? choices[0] : undefined
 }
 
+type Request = {
+  text: string
+  context?: string
+  utterance: number
+  committed?: boolean
+}
+
 // One explicitly selected media element per session. No device capture, no
 // tab recording, no audio upload and no automatic handoff to the next item.
 export class Voice {
@@ -54,16 +61,26 @@ export class Voice {
   private host = document.createElement('div')
   private status = document.createElement('button')
   private line = document.createElement('div')
-  private group = newGroup()
+  private inFlight = ''
   private timer = 0
   private deadline = 0
   private expiry = 0
+  private staleTimer = 0
   private epoch = 0
   private revision = 0
   private outstanding = 0
   private phrases = new SpeechPhrases()
+  private cursor = 0
+  private utterance = 1
   private previous = ''
-  private pending = ''
+  private dispatched = ''
+  private activeText = ''
+  private activeUtterance = 0
+  private renderedTranslation = ''
+  private renderedUtterance = 0
+  private queued: Request[] = []
+  private latest?: Request
+  private lastError = 0
   private ready = false
   private finished = false
   private previousAt = 0
@@ -74,6 +91,7 @@ export class Voice {
     private rule: Rule | undefined,
     private close: (error?: string) => void,
     private control: ControlRect,
+    private onError: (error: unknown) => void = () => {},
   ) {
     this.player = media
     this.src = media.currentSrc
@@ -282,6 +300,42 @@ export class Voice {
     this.outstanding++
     this.worker!.postMessage({ samples, epoch }, [samples.buffer])
   }
+  private localContext() {
+    return performance.now() - this.previousAt < 8000 ? this.previous || undefined : undefined
+  }
+  private armStaleTimer(utterance: number, revision: number) {
+    if (
+      !this.renderedTranslation ||
+      !this.renderedUtterance ||
+      utterance === this.renderedUtterance ||
+      this.staleTimer
+    )
+      return
+    this.staleTimer = window.setTimeout(() => {
+      this.staleTimer = 0
+      if (this.revision !== revision || this.stopped) return
+      this.renderedTranslation = ''
+      this.renderedUtterance = 0
+      this.show(this.s.mode === 'dual' ? this.activeText : '')
+    }, 500)
+  }
+  private clearCaption(cancelActive = false) {
+    this.revision++
+    if (cancelActive && this.inFlight) cancel(this.inFlight)
+    this.inFlight = ''
+    this.queued.length = 0
+    this.latest = undefined
+    this.dispatched = ''
+    this.activeText = ''
+    this.activeUtterance = 0
+    this.renderedTranslation = ''
+    this.renderedUtterance = 0
+    clearTimeout(this.staleTimer)
+    this.staleTimer = 0
+    clearTimeout(this.expiry)
+    this.expiry = 0
+    this.show('')
+  }
   private receive(data: Answer) {
     if (this.stopped) return
     if (data.error) return this.close('speechUnavailable')
@@ -295,64 +349,137 @@ export class Voice {
     }
     if (data.epoch !== this.epoch) return
     if (!data.flushed) this.outstanding = Math.max(0, this.outstanding - 1)
-    const text = compact(data.text ?? '')
-      .split(' ')
-      .slice(-30)
-      .join(' ')
-    if (!this.phrases.accept(text, !!data.final, this.outstanding) || !hasWords(text)) return
-    if (text !== this.pending) this.translate(text)
-    if (data.final) {
+    const raw = compact(data.text ?? '')
+    const words = raw ? raw.split(' ') : []
+    let remaining = words.slice(this.cursor)
+    let cut = commitWordCount(remaining)
+    while (cut > 0) {
+      const chunk = remaining.slice(0, cut).join(' ')
+      const utterance = this.utterance
+      const context = this.localContext()
+      this.cursor += cut
+      remaining = remaining.slice(cut)
+      if (this.latest?.utterance === utterance) this.latest = undefined
+      if (hasWords(chunk) && chunk !== this.dispatched) {
+        this.translate({ text: chunk, context, utterance, committed: true })
+      }
+      this.previous = chunk.slice(-240)
+      this.previousAt = performance.now()
+      this.utterance++
+      this.phrases.reset()
+      cut = commitWordCount(remaining)
+    }
+    const text = remaining.join(' ')
+    const final = !!data.final
+    if (final) this.cursor = 0
+    if (!this.phrases.accept(text, final, this.outstanding) || !hasWords(text)) return
+    const utterance = this.utterance
+    const context = this.localContext()
+    if (
+      text !== this.dispatched ||
+      this.queued.length > 0 ||
+      (this.latest && this.latest.text !== text)
+    ) {
+      this.translate({ text, context, utterance, committed: final })
+    }
+    if (final) {
       this.previous = text.slice(-240)
       this.previousAt = performance.now()
+      this.utterance++
     }
   }
-  private translate(text: string) {
+  private translate(req: Request) {
     if (!this.valid()) return
-    if (this.pending) cancel(this.group)
-    this.group = newGroup()
-    this.pending = text
-    const revision = ++this.revision
-    const previous = performance.now() - this.previousAt < 8000 ? this.previous : undefined
-    this.show(this.s.mode === 'dual' || this.s.target === 'en' ? text : '')
+    const revision = this.revision
+    this.activeText = req.text
+    this.activeUtterance = req.utterance
+    if (this.s.target === 'en') {
+      clearTimeout(this.staleTimer)
+      this.staleTimer = 0
+      this.renderedTranslation = ''
+      this.renderedUtterance = 0
+      this.dispatched = req.text
+      this.show(req.text)
+    } else {
+      this.armStaleTimer(req.utterance, revision)
+      const english = this.s.mode === 'dual' ? req.text : ''
+      if (english || this.renderedTranslation) this.show(english, this.renderedTranslation)
+    }
     clearTimeout(this.expiry)
     this.expiry = window.setTimeout(() => {
-      if (this.revision === revision) {
-        this.revision++
-        cancel(this.group)
-        this.show('')
-        this.pending = ''
-      }
+      if (this.revision === revision && !this.stopped) this.clearCaption(true)
     }, 6500)
     if (this.s.target === 'en') return
-    translate(this.s, text, this.group, {
+    if (this.inFlight) {
+      if (req.committed) {
+        if (this.latest?.utterance === req.utterance) this.latest = undefined
+        this.queued.push(req)
+      } else {
+        this.latest = req
+      }
+      return
+    }
+    this.dispatch(req)
+  }
+  private dispatch(req: Request) {
+    if (!this.valid()) return
+    const group = (this.inFlight = newGroup())
+    const revision = this.revision
+    this.dispatched = req.text
+    this.armStaleTimer(req.utterance, revision)
+    translate(this.s, req.text, group, {
       source: 'en',
       hint: 'en',
-      localContext: previous,
+      localContext: req.context,
       realtime: true,
     }).then(
       (result) => {
+        if (this.inFlight === group) this.inFlight = ''
         if (this.revision !== revision || !this.valid()) return
-        this.show(this.s.mode === 'dual' && result !== text ? text : '', result)
+        clearTimeout(this.staleTimer)
+        this.staleTimer = 0
+        this.renderedTranslation = result
+        this.renderedUtterance = req.utterance
+        const source = req.utterance === this.activeUtterance ? this.activeText : req.text
+        this.show(this.s.mode === 'dual' && result !== source ? source : '', result)
+        this.pump()
       },
       (err) => {
-        if (this.revision === revision && !this.stopped)
-          this.close(err instanceof Error ? err.message : 'failed')
+        if (this.inFlight === group) this.inFlight = ''
+        if (this.dispatched === req.text) this.dispatched = ''
+        if (this.revision !== revision || this.stopped) return
+        if (Date.now() - this.lastError > 15000) {
+          this.onError(err)
+          this.lastError = Date.now()
+        }
+        this.pump()
       },
     )
+  }
+  private pump() {
+    if (this.inFlight || this.stopped || !this.valid()) return
+    const next = this.queued.shift() ?? this.latest
+    if (!next) return
+    if (next === this.latest) this.latest = undefined
+    if (next.text === this.dispatched) {
+      this.pump()
+      return
+    }
+    this.dispatch(next)
   }
   private reset() {
     if (this.stopped) return
     this.epoch++
-    this.revision++
-    cancel(this.group)
-    clearTimeout(this.expiry)
+    this.clearCaption(true)
     if (this.ready) this.worker?.postMessage({ reset: true })
     this.finished = false
     this.outstanding = 0
+    this.cursor = 0
+    this.utterance++
     this.phrases.reset()
     this.worklet?.port.postMessage(this.epoch)
-    this.previous = this.pending = ''
-    this.show('')
+    this.previous = ''
+    this.previousAt = 0
   }
   private finish() {
     if (this.stopped || !this.ready || this.finished) return
@@ -367,10 +494,9 @@ export class Voice {
   stop() {
     if (this.stopped) return
     this.ctrl.abort()
-    this.revision++
-    cancel(this.group)
+    this.cursor = 0
+    this.clearCaption(true)
     clearTimeout(this.deadline)
-    clearTimeout(this.expiry)
     clearInterval(this.timer)
     this.disconnect()
     void this.context?.close().catch(() => {})
