@@ -252,6 +252,42 @@ class FakeStyle {
     else this.removeProperty('display')
   }
 
+  get left(): string {
+    return this.getPropertyValue('left')
+  }
+
+  set left(value: string) {
+    if (value) this.setProperty('left', value)
+    else this.removeProperty('left')
+  }
+
+  get top(): string {
+    return this.getPropertyValue('top')
+  }
+
+  set top(value: string) {
+    if (value) this.setProperty('top', value)
+    else this.removeProperty('top')
+  }
+
+  get width(): string {
+    return this.getPropertyValue('width')
+  }
+
+  set width(value: string) {
+    if (value) this.setProperty('width', value)
+    else this.removeProperty('width')
+  }
+
+  get height(): string {
+    return this.getPropertyValue('height')
+  }
+
+  set height(value: string) {
+    if (value) this.setProperty('height', value)
+    else this.removeProperty('height')
+  }
+
   setProperty(name: string, value: string, priority = '') {
     this.props.set(name.toLowerCase(), { value, priority })
     this.syncAttr()
@@ -414,7 +450,10 @@ export class FakeElement extends FakeNode {
 
   scrollHeight = 20
   clientHeight = 20
+  offsetWidth = 0
+  offsetHeight = 0
   visible = true
+  private pointerCaptures = new Set<number>()
 
   checkVisibility(): boolean {
     return this.visible && this.style.display !== 'none'
@@ -422,6 +461,18 @@ export class FakeElement extends FakeNode {
 
   getBoundingClientRect() {
     return { x: 10, y: 20, width: 200, height: 30, top: 20, left: 10, right: 210, bottom: 50 }
+  }
+
+  setPointerCapture(pointerId: number): void {
+    this.pointerCaptures.add(pointerId)
+  }
+
+  releasePointerCapture(pointerId: number): void {
+    this.pointerCaptures.delete(pointerId)
+  }
+
+  hasPointerCapture(pointerId: number): boolean {
+    return this.pointerCaptures.has(pointerId)
   }
 
   focus(): void {
@@ -440,6 +491,8 @@ export class FakeElement extends FakeNode {
   dispatchEvent(event: unknown): boolean {
     const type = (event as { type?: string })?.type
     if (!type) return true
+    const inlineHandler = (this as unknown as Record<string, unknown>)['on' + type]
+    if (typeof inlineHandler === 'function') inlineHandler.call(this, event)
     for (const cb of this.listeners.get(type) ?? []) cb(event)
     return true
   }
@@ -715,6 +768,31 @@ export class FakeSelection {
   }
 }
 
+export class FakeDOMRect {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+  constructor(x = 0, y = 0, width = 0, height = 0) {
+    this.x = x
+    this.y = y
+    this.width = width
+    this.height = height
+  }
+  get left(): number {
+    return this.x
+  }
+  get top(): number {
+    return this.y
+  }
+  get right(): number {
+    return this.x + this.width
+  }
+  get bottom(): number {
+    return this.y + this.height
+  }
+}
+
 export class FakeDocument extends FakeNode {
   documentElement: FakeElement
   head: FakeElement
@@ -723,6 +801,7 @@ export class FakeDocument extends FakeNode {
   adoptedStyleSheets: FakeCSSStyleSheet[] = []
   execCommandHandler?: (cmd: string, showUI: boolean, value?: string) => boolean
   readonly isXML: boolean
+  private listeners = new Map<string, Set<(event: unknown) => void>>()
 
   constructor(isXML = false) {
     super(FakeNode.DOCUMENT_NODE, null)
@@ -839,6 +918,26 @@ export class FakeDocument extends FakeNode {
     }
     walk(this)
     return out
+  }
+
+  addEventListener(type: string, cb: (event: unknown) => void) {
+    let set = this.listeners.get(type)
+    if (!set) {
+      set = new Set()
+      this.listeners.set(type, set)
+    }
+    set.add(cb)
+  }
+
+  removeEventListener(type: string, cb: (event: unknown) => void) {
+    this.listeners.get(type)?.delete(cb)
+  }
+
+  dispatchEvent(event: unknown): boolean {
+    const type = (event as { type?: string })?.type
+    if (!type) return true
+    for (const cb of this.listeners.get(type) ?? []) cb(event)
+    return true
   }
 }
 
@@ -1296,9 +1395,14 @@ export function installDOMFake(options: DOMFakeOptions = {}) {
     origin,
     href: origin + pathname,
   }
+  const winListeners = new Map<string, Set<(event: unknown) => void>>()
   const win = {
     location: loc,
     document,
+    innerWidth: 1280,
+    innerHeight: 720,
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
     getComputedStyle(el: FakeElement) {
       const overrides = computedStyles.get(el) ?? {}
       return {
@@ -1314,14 +1418,32 @@ export function installDOMFake(options: DOMFakeOptions = {}) {
       }
     },
     getSelection: () => selection,
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type: string, cb: (event: unknown) => void) {
+      let set = winListeners.get(type)
+      if (!set) {
+        set = new Set()
+        winListeners.set(type, set)
+      }
+      set.add(cb)
+    },
+    removeEventListener(type: string, cb: (event: unknown) => void) {
+      winListeners.get(type)?.delete(cb)
+    },
+    dispatchEvent(event: unknown): boolean {
+      const type = (event as { type?: string })?.type
+      if (!type) return true
+      for (const cb of winListeners.get(type) ?? []) cb(event)
+      return true
+    },
   }
 
   const globals: Record<string, unknown> = {
     document,
     window: win,
     location: loc,
+    innerWidth: win.innerWidth,
+    innerHeight: win.innerHeight,
+    DOMRect: FakeDOMRect,
     DOMParser: FakeDOMParser,
     XMLSerializer: FakeXMLSerializer,
     Node: FakeNode,

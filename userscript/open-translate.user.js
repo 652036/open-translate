@@ -13003,7 +13003,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       ), window.addEventListener(
         "scroll",
         () => {
-          this.quick?.remove();
+          this.clearSlot("quick");
         },
         { passive: !0 }
       );
@@ -13022,25 +13022,31 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     timer = 0;
     group = "";
     capture;
+    clearSlot(slot) {
+      this[slot]?.remove(), this[slot] = void 0;
+    }
+    clearToast() {
+      clearTimeout(this.timer), this.timer = 0, this.clearSlot("toast");
+    }
     t(zh2, en) {
       return choose(this.s, zh2, en);
     }
     update(s3, running, toggle) {
-      if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.float?.remove(), !s3.floating) return;
+      if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.clearSlot("float"), !s3.floating) return;
       let title = running ? this.t("显示原文", "Show original") : this.t("翻译网页", "Translate page");
       this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = title + " · Alt+A", this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
     }
     info(message) {
-      this.toast?.remove(), clearTimeout(this.timer), this.toast = element("div", "toast", message), this.toast.setAttribute("role", "status"), this.wrap.append(this.toast), this.timer = window.setTimeout(() => this.toast?.remove(), 3800);
+      this.clearToast(), this.toast = element("div", "toast", message), this.toast.setAttribute("role", "status"), this.wrap.append(this.toast), this.timer = window.setTimeout(() => this.clearToast(), 3800);
     }
     error(err2) {
       this.info(explain(err2, this.s.locale));
     }
     dismiss() {
-      this.hideOriginal(), this.panel?.remove(), this.panel = void 0, this.quick?.remove(), this.capture?.remove(), this.group && cancel(this.group), this.group = "";
+      this.hideOriginal(), this.clearSlot("panel"), this.clearSlot("quick"), this.clearSlot("capture"), this.group && cancel(this.group), this.group = "";
     }
     hideOriginal() {
-      this.originalTip?.remove(), this.originalTip = void 0;
+      this.clearSlot("originalTip");
     }
     original(text, x4, y3) {
       if (this.hideOriginal(), this.capture || this.panel) return;
@@ -13048,7 +13054,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       tip.setAttribute("role", "tooltip"), tip.dir = "auto", this.wrap.append(tip), this.originalTip = tip, position(tip, new DOMRect(x4, y3, 0, 0));
     }
     selection(rect, open) {
-      this.quick?.remove(), this.quick = button(this.t("译", "Translate"), open, "quick"), this.wrap.append(this.quick), position(this.quick, rect);
+      this.clearSlot("quick"), this.quick = button(this.t("译", "Translate"), open, "quick"), this.wrap.append(this.quick), position(this.quick, rect);
     }
     card(title) {
       this.dismiss();
@@ -13149,6 +13155,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           })
         );
       } catch (err2) {
+        if (group !== this.group) return;
         value.textContent = explain(err2, s3.locale), buttons.append(
           button(this.t("重试", "Retry"), () => {
             this.preview(text, rect, draft, context);
@@ -13158,10 +13165,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           })
         );
       }
-      position(panel, rect);
+      group === this.group && position(panel, rect);
     }
     screenshot() {
-      this.dismiss(), this.toast?.remove();
+      this.dismiss(), this.clearToast();
       let overlay = element("div", "capture");
       this.capture = overlay;
       let box = element("div");
@@ -13172,9 +13179,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           this.t("拖动框选要翻译的区域 · Esc 退出", "Drag to select an area · Esc to cancel")
         )
       ), this.wrap.append(overlay);
-      let start;
+      let start, pointerId, finishCapture = () => {
+        if (start = void 0, pointerId !== void 0) {
+          let id = pointerId;
+          pointerId = void 0;
+          try {
+            overlay.hasPointerCapture?.(id) && overlay.releasePointerCapture(id);
+          } catch {
+          }
+        }
+        this.capture === overlay ? this.clearSlot("capture") : overlay.remove();
+      };
       overlay.onpointerdown = (e3) => {
-        !e3.isTrusted || e3.button !== 0 || (start = { x: e3.clientX, y: e3.clientY }, overlay.setPointerCapture(e3.pointerId), overlay.append(box));
+        !e3.isTrusted || e3.button !== 0 || (start = { x: e3.clientX, y: e3.clientY }, pointerId = e3.pointerId, overlay.setPointerCapture(e3.pointerId), overlay.append(box));
       }, overlay.onpointermove = (e3) => {
         if (!start) return;
         let x4 = Math.max(0, Math.min(innerWidth, e3.clientX)), y3 = Math.max(0, Math.min(innerHeight, e3.clientY));
@@ -13184,11 +13201,14 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           width: Math.abs(x4 - start.x) + "px",
           height: Math.abs(y3 - start.y) + "px"
         });
+      }, overlay.onpointercancel = () => {
+        finishCapture();
+      }, overlay.onlostpointercapture = () => {
+        start && finishCapture();
       }, overlay.onpointerup = async (e3) => {
         if (!start || !e3.isTrusted) return;
-        start = void 0;
         let rect = box.getBoundingClientRect();
-        if (overlay.remove(), !(rect.width < 8 || rect.height < 8)) {
+        if (finishCapture(), !(rect.width < 8 || rect.height < 8)) {
           this.float && (this.float.hidden = !0);
           try {
             await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
