@@ -175,11 +175,13 @@ export function Quick({
           />
           <button
             type="button"
-            class="icon-button"
+            class="icon-button configure-service"
             title={t('配置翻译服务', 'Manage services')}
+            aria-label={t('配置翻译服务', 'Manage services')}
             onClick={() => open('services')}
           >
             <SlidersHorizontal size={15} />
+            <span>{t('设置', 'Set up')}</span>
           </button>
         </div>
         <div class="pref">

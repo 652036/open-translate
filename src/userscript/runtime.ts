@@ -1,7 +1,17 @@
 import { TranslatorQueue } from '../background/queue'
-import { approved, publicConfig, withSettings, withBookmark, secret, type State } from '../shared/state'
+import {
+  approved,
+  boundKey,
+  publicConfig,
+  withSettings,
+  withBookmark,
+  secret,
+  type State,
+} from '../shared/state'
+import type { EngineId } from '../shared/catalog'
 import { matchingRule, normalizeSettings, type Bookmark } from '../shared/settings'
 import type { Batch, Config, Message, Page, Protocol } from '../shared/messages'
+import { serviceSample } from '../shared/messages'
 import { contextExcerpt } from '../shared/text'
 import { requestViaManager } from './transport'
 import { read, write, requestLog, cooldownStore, createTabState } from './storage'
@@ -53,6 +63,9 @@ export class ManagerRuntime {
   get config() {
     return this.snapshot
   }
+  keyFor(id: EngineId, url: string) {
+    return boundKey(this.state.vault, id, url)
+  }
   private stop() {
     for (const group of this.groups.values()) group.controller.abort()
     this.groups.clear()
@@ -94,6 +107,7 @@ export class ManagerRuntime {
     if (!approved(state)) throw new Error('consent')
     if (matchingRule(s.rules, location.hostname)?.action === 'never') throw new Error('blocked')
     if (!text.trim() || text.length > 30000) throw new Error('length')
+    if (data.serviceTest && text !== serviceSample) throw new Error('invalid')
     const profile = s.profiles[provider]
     const prior = contextExcerpt(
       (profile?.pageContext && data.webPrevious) || (profile?.context && data.previous),
@@ -123,6 +137,7 @@ export class ManagerRuntime {
         hint,
         s,
         record.controller.signal,
+        data.serviceTest === true,
       )
     } finally {
       if (--record.users === 0 && this.groups.get(group) === record) this.groups.delete(group)
