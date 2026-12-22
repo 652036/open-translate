@@ -13,6 +13,36 @@ export interface Rendered {
 
 const originalTexts = new WeakMap<Text, string>()
 
+type ParentLayout = {
+  isGrid: boolean
+  isFlex: boolean
+  isFlexRow: boolean
+  isFlexNowrap: boolean
+  placeAfter: boolean
+  count: number
+  restoreWrap?: () => void
+}
+
+const parentLayouts = new WeakMap<HTMLElement, ParentLayout>()
+const hostIndices = new WeakMap<HTMLElement, number>()
+const hostOwners = new WeakMap<HTMLElement, HTMLElement>()
+const mirroredAttrs = ['hidden', 'inert', 'aria-hidden'] as const
+
+export function syncSiblingAttrs(parent: HTMLElement, host: HTMLElement) {
+  if (!parent.parentElement || host.parentElement !== parent.parentElement) return
+  for (const attr of mirroredAttrs) {
+    const value = parent.getAttribute(attr)
+    if (value === null) host.removeAttribute(attr)
+    else host.setAttribute(attr, value)
+  }
+  const hiddenValue = parent.getAttribute('hidden')
+  if (hiddenValue !== null && hiddenValue !== 'until-found') {
+    host.style.setProperty('display', 'none', 'important')
+  } else {
+    host.style.setProperty('display', 'block', 'important')
+  }
+}
+
 const unsafeOuterTags = new Set([
   'HTML',
   'TABLE',
@@ -45,13 +75,37 @@ function canInsertAfter(parent: HTMLElement, parentStyle: CSSStyleDeclaration) {
   return false
 }
 
-function insertAfterParent(parent: HTMLElement, host: HTMLElement) {
+function insertAfterParent(parent: HTMLElement, host: HTMLElement, index?: number) {
   const outer = parent.parentElement!
   let after: Node | null = parent.nextSibling
   while (after instanceof HTMLElement && after.dataset.openTranslate === 'translation') {
+    if (hostOwners.get(after) !== parent) break
+    if (index !== undefined) {
+      const existing = hostIndices.get(after)
+      if (existing !== undefined && existing > index) break
+    }
     after = after.nextSibling
   }
   outer.insertBefore(host, after)
+}
+
+function insertInParent(parent: HTMLElement, host: HTMLElement, index?: number) {
+  if (index !== undefined) {
+    for (let cur = parent.firstChild; cur; cur = cur.nextSibling) {
+      if (
+        cur instanceof HTMLElement &&
+        cur.dataset.openTranslate === 'translation' &&
+        hostOwners.get(cur) === parent
+      ) {
+        const existing = hostIndices.get(cur)
+        if (existing !== undefined && existing > index) {
+          parent.insertBefore(host, cur)
+          return
+        }
+      }
+    }
+  }
+  parent.append(host)
 }
 
 // A title or comment with one text slot does not need a wrapper. Keep the
@@ -112,7 +166,12 @@ function labelInPlace(parent: HTMLElement, label?: string) {
   }
 }
 
-export function renderSegment(item: Segment, translation: Translation, s: Settings): Rendered {
+export function renderSegment(
+  item: Segment,
+  translation: Translation,
+  s: Settings,
+  index?: number,
+): Rendered {
   let result = translation.text
   const label = sourceLabel(item, translation, s)
   if (item.bio) result = alignBioBreaks(item, result)
@@ -145,12 +204,41 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
   const size = ((Number.parseFloat(font.fontSize) || 16) * s.scale) / 100
   const display = only ? 'inline' : 'block'
   const undo: Array<() => void> = []
-  const parentDisplay = font.display
-  const isGrid = !twitter && !only && (parentDisplay === 'grid' || parentDisplay === 'inline-grid')
-  const isFlex = !twitter && !only && (parentDisplay === 'flex' || parentDisplay === 'inline-flex')
-  const isFlexRow = isFlex && font.flexDirection !== 'column' && font.flexDirection !== 'column-reverse'
-  const isFlexNowrap = isFlexRow && font.flexWrap === 'nowrap'
-  const placeAfter = (isGrid || isFlexNowrap) && canInsertAfter(parent, font)
+  let isGrid = false
+  let isFlex = false
+  let isFlexRow = false
+  let isFlexNowrap = false
+  let placeAfter = false
+  if (!twitter && !only) {
+    let layout = parentLayouts.get(parent)
+    if (!layout) {
+      const parentDisplay = font.display
+      const grid = parentDisplay === 'grid' || parentDisplay === 'inline-grid'
+      const flex = parentDisplay === 'flex' || parentDisplay === 'inline-flex'
+      const flexRow = flex && font.flexDirection !== 'column' && font.flexDirection !== 'column-reverse'
+      const flexNowrap = flexRow && font.flexWrap === 'nowrap'
+      layout = {
+        isGrid: grid,
+        isFlex: flex,
+        isFlexRow: flexRow,
+        isFlexNowrap: flexNowrap,
+        placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
+        count: 0,
+      }
+      parentLayouts.set(parent, layout)
+    }
+    ;({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout)
+    layout.count++
+    const trackedLayout = layout
+    undo.push(() => {
+      if (parentLayouts.get(parent) !== trackedLayout) return
+      trackedLayout.count--
+      if (trackedLayout.count <= 0) {
+        trackedLayout.restoreWrap?.()
+        parentLayouts.delete(parent)
+      }
+    })
+  }
   let layoutStyle = 'flex-basis:100%;'
   if (placeAfter || (isFlex && !isFlexRow)) {
     layoutStyle = ''
@@ -158,17 +246,20 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
     layoutStyle = 'grid-column:1 / -1!important;'
   } else if (isFlexNowrap) {
     layoutStyle = 'flex-basis:100%!important;flex-shrink:0!important;'
-    const hadStyle = parent.hasAttribute('style')
-    const prevWrap = parent.style.getPropertyValue('flex-wrap')
-    const prevPriority = parent.style.getPropertyPriority('flex-wrap')
-    parent.style.setProperty('flex-wrap', 'wrap', 'important')
-    undo.push(() => {
-      if (parent.style.getPropertyValue('flex-wrap') === 'wrap') {
-        if (prevWrap) parent.style.setProperty('flex-wrap', prevWrap, prevPriority)
-        else parent.style.removeProperty('flex-wrap')
-        if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+    const trackedLayout = parentLayouts.get(parent)
+    if (trackedLayout && !trackedLayout.restoreWrap) {
+      const hadStyle = parent.hasAttribute('style')
+      const prevWrap = parent.style.getPropertyValue('flex-wrap')
+      const prevPriority = parent.style.getPropertyPriority('flex-wrap')
+      parent.style.setProperty('flex-wrap', 'wrap', 'important')
+      trackedLayout.restoreWrap = () => {
+        if (parent.style.getPropertyValue('flex-wrap') === 'wrap') {
+          if (prevWrap) parent.style.setProperty('flex-wrap', prevWrap, prevPriority)
+          else parent.style.removeProperty('flex-wrap')
+          if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+        }
       }
-    })
+    }
   }
   if (!twitter)
     host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:${only ? 'inherit' : '1.65'}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`
@@ -211,10 +302,17 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
   if (s.style === 'blur' && !only) content.tabIndex = 0
   richText(content, result, item.marks)
   root.append(content)
+  hostOwners.set(host, parent)
+  if (index !== undefined) hostIndices.set(host, index)
   const controls = twitter && parent.querySelector(tweetControls)
-  if (placeAfter) insertAfterParent(parent, host)
-  else if (isGrid || isFlexNowrap) parent.append(host)
-  else parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1)!.nextSibling)
+  if (placeAfter) {
+    insertAfterParent(parent, host, index)
+    syncSiblingAttrs(parent, host)
+  } else if (isGrid || isFlexNowrap) {
+    insertInParent(parent, host, index)
+  } else {
+    parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1)!.nextSibling)
+  }
 
   // Keep original nodes, parentage and event handlers alive without reparenting text nodes.
   if (only) {
@@ -264,9 +362,12 @@ export function renderSegment(item: Segment, translation: Translation, s: Settin
   }
   const refold = twitter && fitTweet(parent)
   if (refold) undo.push(refold)
+  let restored = false
   return {
     host,
     restore() {
+      if (restored) return
+      restored = true
       host.remove()
       for (const action of undo) action()
     },

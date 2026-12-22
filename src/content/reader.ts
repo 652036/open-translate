@@ -20,7 +20,7 @@ import {
   originalText,
   type Segment,
 } from './segments'
-import { renderSegment, type Rendered } from './render'
+import { renderSegment, syncSiblingAttrs, type Rendered } from './render'
 import { twitter, tweetBodies, replySubject } from './twitter'
 import { description, profileBio, ProfileLabels } from './twitter-profile'
 import { modelAliases } from '../shared/quality'
@@ -29,6 +29,7 @@ import { needsSense } from '../shared/senses'
 
 type Task = {
   item: Segment
+  index: number
   state: 'waiting' | 'queued' | 'working' | 'done' | 'failed'
   result?: Translation
   rendered?: Rendered
@@ -177,7 +178,7 @@ export class Reader {
     if (!items.length) return
     this.tasks.set(
       parent,
-      items.map((item) => ({ item, state: 'waiting' })),
+      items.map((item, index) => ({ item, index, state: 'waiting' })),
     )
     if (immediate) this.enqueue(parent)
     else this.viewport.observe(parent)
@@ -329,7 +330,7 @@ export class Reader {
           return
         }
         task.result = translated
-        task.rendered = renderSegment(item, translated, this.s)
+        task.rendered = renderSegment(item, translated, this.s, task.index)
       })
       if (stale) return
       task.state = 'done'
@@ -372,13 +373,19 @@ export class Reader {
   restyle(s: Settings) {
     this.s = s
     this.mutate(() => {
-      for (const tasks of this.tasks.values())
+      for (const tasks of this.tasks.values()) {
+        const ready: Task[] = []
         for (const task of tasks) {
           if (task.state !== 'done' || !task.result || !task.item.parent.isConnected) continue
           task.rendered?.restore()
-          if (task.item.nodes.every((n) => n.parentNode === task.item.parent))
-            task.rendered = renderSegment(task.item, task.result, s)
+          task.rendered = undefined
+          ready.push(task)
         }
+        for (const task of ready) {
+          if (task.item.nodes.every((n) => n.parentNode === task.item.parent))
+            task.rendered = renderSegment(task.item, task.result!, s, task.index)
+        }
+      }
     })
   }
   original(el: Element) {
@@ -530,6 +537,10 @@ export class Reader {
             lang !== tasks[0].item.hint
           )
             this.untrack(parent)
+          else if (attrs.has(parent)) {
+            for (const task of tasks)
+              if (task.rendered?.host) syncSiblingAttrs(parent, task.rendered.host)
+          }
         }
       }
       if ([...this.roots].some((root) => !root.isConnected)) {
