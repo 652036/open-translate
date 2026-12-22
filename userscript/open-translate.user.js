@@ -833,8 +833,22 @@
   __iconData14.node;
   var CircleCheck = createLucideIcon(__iconData14);
 
-  // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
+  // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
   var __iconData15 = {
+    name: "circle-exclamation-point",
+    size: 24,
+    node: [
+      ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+      ["line", { x1: "12", x2: "12", y1: "8", y2: "12", key: "1pkeuh" }],
+      ["line", { x1: "12", x2: "12.01", y1: "16", y2: "16", key: "4dfq90" }]
+    ],
+    aliases: ["alert-circle", "circle-alert"]
+  };
+  __iconData15.node;
+  var CircleExclamationPoint = createLucideIcon(__iconData15);
+
+  // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
+  var __iconData16 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -848,11 +862,11 @@
       ]
     ]
   };
-  __iconData15.node;
-  var Clipboard = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var Clipboard = createLucideIcon(__iconData16);
 
   // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData16 = {
+  var __iconData17 = {
     name: "copy",
     size: 24,
     node: [
@@ -860,11 +874,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData16.node;
-  var Copy = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var Copy = createLucideIcon(__iconData17);
 
   // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData17 = {
+  var __iconData18 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -872,11 +886,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData17.node;
-  var CornerDownLeft = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var CornerDownLeft = createLucideIcon(__iconData18);
 
   // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData18 = {
+  var __iconData19 = {
     name: "download",
     size: 24,
     node: [
@@ -885,11 +899,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData18.node;
-  var Download = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var Download = createLucideIcon(__iconData19);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData19 = {
+  var __iconData20 = {
     name: "earth",
     size: 24,
     node: [
@@ -909,11 +923,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData19.node;
-  var Earth = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var Earth = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData20 = {
+  var __iconData21 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -935,11 +949,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData20.node;
-  var EyeOff = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var EyeOff = createLucideIcon(__iconData21);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData21 = {
+  var __iconData22 = {
     name: "file-text",
     size: 24,
     node: [
@@ -956,11 +970,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData21.node;
-  var FileText = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var FileText = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData22 = {
+  var __iconData23 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -975,11 +989,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData22.node;
-  var FlaskConical = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var FlaskConical = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "info",
     size: 24,
     node: [
@@ -988,11 +1002,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData23.node;
-  var Info = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var Info = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1006,11 +1020,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData24.node;
-  var KeyRound = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var KeyRound = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1025,11 +1039,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData25.node;
-  var Keyboard = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var Keyboard = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "languages",
     size: 24,
     node: [
@@ -1041,11 +1055,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData26.node;
-  var Languages = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Languages = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1054,21 +1068,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData27.node;
-  var ListFilter = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var ListFilter = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData28.node;
-  var LoaderCircle = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var LoaderCircle = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1077,11 +1091,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData29.node;
-  var Monitor = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var Monitor = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1094,11 +1108,11 @@
       ]
     ]
   };
-  __iconData30.node;
-  var MousePointer2 = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var MousePointer2 = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1112,11 +1126,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData31.node;
-  var Pencil = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var Pencil = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1132,11 +1146,11 @@
       ]
     ]
   };
-  __iconData32.node;
-  var PinOff = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var PinOff = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "pin",
     size: 24,
     node: [
@@ -1150,11 +1164,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var Pin = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var Pin = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "plus",
     size: 24,
     node: [
@@ -1162,11 +1176,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData34.node;
-  var Plus = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Plus = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1176,11 +1190,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData35.node;
-  var RefreshCw = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var RefreshCw = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1188,11 +1202,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData36.node;
-  var RotateCcw = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var RotateCcw = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData37 = {
+  var __iconData38 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1203,11 +1217,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData37.node;
-  var ScanLine = createLucideIcon(__iconData37);
+  __iconData38.node;
+  var ScanLine = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData38 = {
+  var __iconData39 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1220,11 +1234,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData38.node;
-  var ScanText = createLucideIcon(__iconData38);
+  __iconData39.node;
+  var ScanText = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData39 = {
+  var __iconData40 = {
     name: "search",
     size: 24,
     node: [
@@ -1232,11 +1246,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData39.node;
-  var Search = createLucideIcon(__iconData39);
+  __iconData40.node;
+  var Search = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData40 = {
+  var __iconData41 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1246,11 +1260,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData40.node;
-  var Settings2 = createLucideIcon(__iconData40);
+  __iconData41.node;
+  var Settings2 = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData41 = {
+  var __iconData42 = {
     name: "settings",
     size: 24,
     node: [
@@ -1264,11 +1278,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData41.node;
-  var Settings = createLucideIcon(__iconData41);
+  __iconData42.node;
+  var Settings = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData42 = {
+  var __iconData43 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1282,11 +1296,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData42.node;
-  var ShieldCheck = createLucideIcon(__iconData42);
+  __iconData43.node;
+  var ShieldCheck = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData43 = {
+  var __iconData44 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1301,20 +1315,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData43.node;
-  var SlidersHorizontal = createLucideIcon(__iconData43);
+  __iconData44.node;
+  var SlidersHorizontal = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData44 = {
+  var __iconData45 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData44.node;
-  var Square = createLucideIcon(__iconData44);
+  __iconData45.node;
+  var Square = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData45 = {
+  var __iconData46 = {
     name: "star",
     size: 24,
     node: [
@@ -1327,11 +1341,11 @@
       ]
     ]
   };
-  __iconData45.node;
-  var Star = createLucideIcon(__iconData45);
+  __iconData46.node;
+  var Star = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData46 = {
+  var __iconData47 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1342,11 +1356,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData46.node;
-  var TextCursorInput = createLucideIcon(__iconData46);
+  __iconData47.node;
+  var TextCursorInput = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData47 = {
+  var __iconData48 = {
     name: "trash",
     size: 24,
     node: [
@@ -1358,11 +1372,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData47.node;
-  var Trash = createLucideIcon(__iconData47);
+  __iconData48.node;
+  var Trash = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData48 = {
+  var __iconData49 = {
     name: "upload",
     size: 24,
     node: [
@@ -1371,11 +1385,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData48.node;
-  var Upload = createLucideIcon(__iconData48);
+  __iconData49.node;
+  var Upload = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData49 = {
+  var __iconData50 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1390,11 +1404,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData49.node;
-  var Volume2 = createLucideIcon(__iconData49);
+  __iconData50.node;
+  var Volume2 = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData50 = {
+  var __iconData51 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1415,11 +1429,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData50.node;
-  var WandSparkles = createLucideIcon(__iconData50);
+  __iconData51.node;
+  var WandSparkles = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData51 = {
+  var __iconData52 = {
     name: "x",
     size: 24,
     node: [
@@ -1427,8 +1441,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData51.node;
-  var X = createLucideIcon(__iconData51);
+  __iconData52.node;
+  var X = createLucideIcon(__iconData52);
 
   // src/shared/catalog.ts
   var engines = {
@@ -9347,6 +9361,40 @@
   function useSession() {
     return T2(Session);
   }
+  function fallbackLocale() {
+    return (typeof document < "u" && document.documentElement?.lang || !1 || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  }
+  var ErrorBoundary = class extends x {
+    static contextType = Session;
+    state = {
+      failed: !1,
+      resetKey: this.props.resetKey
+    };
+    static getDerivedStateFromError() {
+      return { failed: !0 };
+    }
+    static getDerivedStateFromProps(props, state) {
+      return props.resetKey !== state.resetKey ? { failed: !1, resetKey: props.resetKey } : null;
+    }
+    componentDidCatch() {
+    }
+    recover = () => {
+      this.setState({ failed: !1, resetKey: this.props.resetKey }), this.props.onReset ? this.props.onReset() : typeof location < "u" && location.reload();
+    };
+    render() {
+      if (!this.state.failed) return this.props.children;
+      let locale = this.context?.s.locale ?? fallbackLocale(), t3 = (zh2, en) => locale === "zh" ? zh2 : en;
+      return /* @__PURE__ */ a3("div", { class: "card empty", role: "alert", children: [
+        /* @__PURE__ */ a3(CircleExclamationPoint, { size: 28 }),
+        /* @__PURE__ */ a3("b", { children: t3("页面加载出现异常", "Something went wrong") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "当前视图遇到意外错误，你可以重新加载以恢复。",
+          "This view encountered an unexpected error. Reload to recover."
+        ) }),
+        /* @__PURE__ */ a3("button", { type: "button", class: "primary", onClick: this.recover, children: t3("重新加载", "Reload") })
+      ] });
+    }
+  };
   function Toggle({
     label,
     checked,
@@ -17556,15 +17604,15 @@ registerProcessor(
     }
     async function start() {
       if (!doc || busy || token.current || fileTask.current) return;
-      let id = token.current = newGroup(), next = values.slice(), last = 0, prior = -2;
+      let id = token.current = newGroup(), next = values.slice(), last = 0;
       working(!0);
       try {
         config.approved || await confirmProvider(s3);
         for (let i4 = 0; i4 < doc.rows.length; i4++) {
           if (token.current !== id) return;
           if (next[i4]) continue;
-          let entry = doc.rows[i4], previous = prior === i4 - 1 && entry.section === doc.rows[prior].section ? doc.rows[prior].source : void 0, result = await translate(s3, entry.source, id, { previous });
-          if (prior = i4, token.current !== id) return;
+          let entry = doc.rows[i4], previous = i4 > 0 && doc.rows[i4 - 1].section === entry.section ? doc.rows[i4 - 1].source : void 0, result = await translate(s3, entry.source, id, { previous });
+          if (token.current !== id) return;
           next[i4] = result, performance.now() - last > 150 && (setValues(next.slice()), last = performance.now());
         }
       } catch (err2) {
@@ -19729,49 +19777,57 @@ select.control {
               }
             )
           ] }),
-          /* @__PURE__ */ a3("div", { class: "ot-body" + (advanced ? " content" : ""), children: [
-            screen === "allow" && /* @__PURE__ */ a3("div", { class: "ot-consent", children: [
-              /* @__PURE__ */ a3("p", { children: [
-                t3("待译文字将发送到 ", "Text for translation will be sent to "),
-                /* @__PURE__ */ a3("strong", { children: engine(c3.s.provider).name }),
-                t3("，请勿提交敏感信息。", ". Avoid sensitive text.")
-              ] }),
-              /* @__PURE__ */ a3("button", { class: "primary", onClick: allow, children: [
-                t3("同意并翻译", "Allow & translate"),
-                /* @__PURE__ */ a3(ArrowRight, { size: 16 })
-              ] }),
-              /* @__PURE__ */ a3("button", { class: "link", onClick: () => c3.open("services"), children: t3("选择服务", "Choose service") })
-            ] }),
-            screen === "quick" && /* @__PURE__ */ a3(Quick, { page: c3.page, run: (action) => c3.run(action, !0), open: c3.open }),
-            screen === "hide" && /* @__PURE__ */ a3(
-              Hide,
-              {
-                options,
-                update: c3.updateDock,
-                close: c3.close,
-                hideHere: () => {
-                  c3.temporary = !0, c3.close();
-                }
-              }
-            ),
-            screen === "more" && /* @__PURE__ */ a3(More, { open: c3.open, run: (action) => c3.run(action) }),
-            screen === "ball" && /* @__PURE__ */ a3(BallPreferences, { options, update: c3.updateDock }),
-            screen === "settings" && /* @__PURE__ */ a3(SettingsPage, {}),
-            screen === "services" && /* @__PURE__ */ a3(Services, { requested: new URLSearchParams(c3.query).get("engine") || void 0 }),
-            screen === "sites" && /* @__PURE__ */ a3(Sites, {}),
-            screen === "privacy" && /* @__PURE__ */ a3(Privacy, {}),
-            screen === "library" && /* @__PURE__ */ a3(Library, {}),
-            screen === "glossary" && /* @__PURE__ */ a3(Glossary, {}),
-            screen === "text" && /* @__PURE__ */ a3(TextPage, {}),
-            screen === "documents" && /* @__PURE__ */ a3(Files, {})
-          ] }, screen)
+          /* @__PURE__ */ a3("div", { class: "ot-body" + (advanced ? " content" : ""), children: /* @__PURE__ */ a3(
+            ErrorBoundary,
+            {
+              resetKey: screen,
+              onReset: () => screen === "quick" ? c3.redraw() : c3.open("quick"),
+              children: [
+                screen === "allow" && /* @__PURE__ */ a3("div", { class: "ot-consent", children: [
+                  /* @__PURE__ */ a3("p", { children: [
+                    t3("待译文字将发送到 ", "Text for translation will be sent to "),
+                    /* @__PURE__ */ a3("strong", { children: engine(c3.s.provider).name }),
+                    t3("，请勿提交敏感信息。", ". Avoid sensitive text.")
+                  ] }),
+                  /* @__PURE__ */ a3("button", { class: "primary", onClick: allow, children: [
+                    t3("同意并翻译", "Allow & translate"),
+                    /* @__PURE__ */ a3(ArrowRight, { size: 16 })
+                  ] }),
+                  /* @__PURE__ */ a3("button", { class: "link", onClick: () => c3.open("services"), children: t3("选择服务", "Choose service") })
+                ] }),
+                screen === "quick" && /* @__PURE__ */ a3(Quick, { page: c3.page, run: (action) => c3.run(action, !0), open: c3.open }),
+                screen === "hide" && /* @__PURE__ */ a3(
+                  Hide,
+                  {
+                    options,
+                    update: c3.updateDock,
+                    close: c3.close,
+                    hideHere: () => {
+                      c3.temporary = !0, c3.close();
+                    }
+                  }
+                ),
+                screen === "more" && /* @__PURE__ */ a3(More, { open: c3.open, run: (action) => c3.run(action) }),
+                screen === "ball" && /* @__PURE__ */ a3(BallPreferences, { options, update: c3.updateDock }),
+                screen === "settings" && /* @__PURE__ */ a3(SettingsPage, {}),
+                screen === "services" && /* @__PURE__ */ a3(Services, { requested: new URLSearchParams(c3.query).get("engine") || void 0 }),
+                screen === "sites" && /* @__PURE__ */ a3(Sites, {}),
+                screen === "privacy" && /* @__PURE__ */ a3(Privacy, {}),
+                screen === "library" && /* @__PURE__ */ a3(Library, {}),
+                screen === "glossary" && /* @__PURE__ */ a3(Glossary, {}),
+                screen === "text" && /* @__PURE__ */ a3(TextPage, {}),
+                screen === "documents" && /* @__PURE__ */ a3(Files, {})
+              ]
+            },
+            screen
+          ) }, screen)
         ]
       }
     );
   }
   function App({ c: c3 }) {
     let { t: t3, save, toast, error, reload, config, s: s3 } = c3;
-    return /* @__PURE__ */ a3(Session.Provider, { value: { config, s: s3, t: t3, save, reload, toast, error }, children: /* @__PURE__ */ a3("div", { class: "ot-app", "data-theme": s3.theme, lang: s3.locale === "zh" ? "zh-CN" : "en", dir: "ltr", children: [
+    return /* @__PURE__ */ a3(Session.Provider, { value: { config, s: s3, t: t3, save, reload, toast, error }, children: /* @__PURE__ */ a3("div", { class: "ot-app", "data-theme": s3.theme, lang: s3.locale === "zh" ? "zh-CN" : "en", dir: "ltr", children: /* @__PURE__ */ a3(ErrorBoundary, { onReset: () => c3.redraw(), children: [
       c3.visible && /* @__PURE__ */ a3(
         Dock,
         {
@@ -19788,7 +19844,7 @@ select.control {
       ),
       c3.screen && /* @__PURE__ */ a3(Popup, { c: c3, screen: c3.screen }),
       c3.notice && /* @__PURE__ */ a3("div", { class: "ot-notice" + (c3.notice.error ? " danger" : ""), role: "status", children: c3.notice.text })
-    ] }) });
+    ] }) }) });
   }
   async function main() {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
@@ -19806,9 +19862,12 @@ select.control {
     addSheet(document, content_default);
     for (let type of ["keydown", "keyup", "keypress", "input", "paste", "copy", "click"])
       root.addEventListener(type, (e3) => e3.stopPropagation());
-    controller.redraw = () => J(/* @__PURE__ */ a3(App, { c: controller }), mount), controller.redraw();
+    controller.redraw = () => J(
+      /* @__PURE__ */ a3(ErrorBoundary, { onReset: () => controller.redraw(), children: /* @__PURE__ */ a3(App, { c: controller }) }),
+      mount
+    ), controller.redraw();
   }
-  main().catch(() => console.warn("[Open Translate] Unable to load. Check userscript permissions."));
+  typeof window < "u" && typeof document < "u" && main().catch(() => console.warn("[Open Translate] Unable to load. Check userscript permissions."));
 })();
 /*! Bundled license information:
 
@@ -19837,6 +19896,7 @@ lucide-preact/dist/esm/icons/chevron-left.mjs:
 lucide-preact/dist/esm/icons/chevron-right.mjs:
 lucide-preact/dist/esm/icons/chevrons-left-right.mjs:
 lucide-preact/dist/esm/icons/circle-check.mjs:
+lucide-preact/dist/esm/icons/circle-exclamation-point.mjs:
 lucide-preact/dist/esm/icons/clipboard.mjs:
 lucide-preact/dist/esm/icons/copy.mjs:
 lucide-preact/dist/esm/icons/corner-down-left.mjs:

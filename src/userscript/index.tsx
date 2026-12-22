@@ -2,7 +2,7 @@ import { render } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ChevronLeft, Languages, Settings, X, ArrowRight, Pin, PinOff } from 'lucide-preact'
 import { engine } from '../shared/catalog'
-import { Session } from '../ui/common'
+import { ErrorBoundary, Session } from '../ui/common'
 import { SettingsPage, Sites, Privacy } from '../ui/preferences'
 import { Glossary, Library } from '../ui/library'
 import { Services } from '../ui/services'
@@ -18,7 +18,7 @@ import panel from './panel.css'
 import hidden from '../../public/content.css'
 import { addSheet } from '../content/style'
 
-function Popup({ c, screen }: { c: Controller; screen: Screen }) {
+export function Popup({ c, screen }: { c: Controller; screen: Screen }) {
   const { t, options } = c
   const dialog = useRef<HTMLDivElement>(null)
   const advanced = !['quick', 'more', 'hide', 'allow', 'ball'].includes(screen)
@@ -110,77 +110,85 @@ function Popup({ c, screen }: { c: Controller; screen: Screen }) {
         </button>
       </div>
       <div class={'ot-body' + (advanced ? ' content' : '')} key={screen}>
-        {screen === 'allow' && (
-          <div class="ot-consent">
-            <p>
-              {t('待译文字将发送到 ', 'Text for translation will be sent to ')}
-              <strong>{engine(c.s.provider).name}</strong>
-              {t('，请勿提交敏感信息。', '. Avoid sensitive text.')}
-            </p>
-            <button class="primary" onClick={allow}>
-              {t('同意并翻译', 'Allow & translate')}
-              <ArrowRight size={16} />
-            </button>
-            <button class="link" onClick={() => c.open('services')}>
-              {t('选择服务', 'Choose service')}
-            </button>
-          </div>
-        )}
-        {screen === 'quick' && (
-          <Quick page={c.page} run={(action) => c.run(action, true)} open={c.open} />
-        )}
-        {screen === 'hide' && (
-          <Hide
-            options={options}
-            update={c.updateDock}
-            close={c.close}
-            hideHere={() => {
-              c.temporary = true
-              c.close()
-            }}
-          />
-        )}
-        {screen === 'more' && <More open={c.open} run={(action) => c.run(action)} />}
-        {screen === 'ball' && <BallPreferences options={options} update={c.updateDock} />}
-        {screen === 'settings' && <SettingsPage />}
-        {screen === 'services' && (
-          <Services requested={new URLSearchParams(c.query).get('engine') || undefined} />
-        )}
-        {screen === 'sites' && <Sites />}
-        {screen === 'privacy' && <Privacy />}
-        {screen === 'library' && <Library />}
-        {screen === 'glossary' && <Glossary />}
-        {screen === 'text' && <TextPage />}
-        {screen === 'documents' && <Files />}
+        <ErrorBoundary
+          key={screen}
+          resetKey={screen}
+          onReset={() => (screen === 'quick' ? c.redraw() : c.open('quick'))}
+        >
+          {screen === 'allow' && (
+            <div class="ot-consent">
+              <p>
+                {t('待译文字将发送到 ', 'Text for translation will be sent to ')}
+                <strong>{engine(c.s.provider).name}</strong>
+                {t('，请勿提交敏感信息。', '. Avoid sensitive text.')}
+              </p>
+              <button class="primary" onClick={allow}>
+                {t('同意并翻译', 'Allow & translate')}
+                <ArrowRight size={16} />
+              </button>
+              <button class="link" onClick={() => c.open('services')}>
+                {t('选择服务', 'Choose service')}
+              </button>
+            </div>
+          )}
+          {screen === 'quick' && (
+            <Quick page={c.page} run={(action) => c.run(action, true)} open={c.open} />
+          )}
+          {screen === 'hide' && (
+            <Hide
+              options={options}
+              update={c.updateDock}
+              close={c.close}
+              hideHere={() => {
+                c.temporary = true
+                c.close()
+              }}
+            />
+          )}
+          {screen === 'more' && <More open={c.open} run={(action) => c.run(action)} />}
+          {screen === 'ball' && <BallPreferences options={options} update={c.updateDock} />}
+          {screen === 'settings' && <SettingsPage />}
+          {screen === 'services' && (
+            <Services requested={new URLSearchParams(c.query).get('engine') || undefined} />
+          )}
+          {screen === 'sites' && <Sites />}
+          {screen === 'privacy' && <Privacy />}
+          {screen === 'library' && <Library />}
+          {screen === 'glossary' && <Glossary />}
+          {screen === 'text' && <TextPage />}
+          {screen === 'documents' && <Files />}
+        </ErrorBoundary>
       </div>
     </div>
   )
 }
 
-function App({ c }: { c: Controller }) {
+export function App({ c }: { c: Controller }) {
   const { t, save, toast, error, reload, config, s } = c
   return (
     <Session.Provider value={{ config, s, t, save, reload, toast, error }}>
       <div class="ot-app" data-theme={s.theme} lang={s.locale === 'zh' ? 'zh-CN' : 'en'} dir="ltr">
-        {c.visible && (
-          <Dock
-            options={c.options}
-            page={c.page}
-            update={c.updateDock}
-            close={c.close}
-            panel={c.open}
-            toggle={() => c.run('toggle', true)}
-            height={c.height}
-            center={c.dockCenter}
-            opened={!!c.screen}
-          />
-        )}
-        {c.screen && <Popup c={c} screen={c.screen} />}
-        {c.notice && (
-          <div class={'ot-notice' + (c.notice.error ? ' danger' : '')} role="status">
-            {c.notice.text}
-          </div>
-        )}
+        <ErrorBoundary onReset={() => c.redraw()}>
+          {c.visible && (
+            <Dock
+              options={c.options}
+              page={c.page}
+              update={c.updateDock}
+              close={c.close}
+              panel={c.open}
+              toggle={() => c.run('toggle', true)}
+              height={c.height}
+              center={c.dockCenter}
+              opened={!!c.screen}
+            />
+          )}
+          {c.screen && <Popup c={c} screen={c.screen} />}
+          {c.notice && (
+            <div class={'ot-notice' + (c.notice.error ? ' danger' : '')} role="status">
+              {c.notice.text}
+            </div>
+          )}
+        </ErrorBoundary>
       </div>
     </Session.Provider>
   )
@@ -209,7 +217,14 @@ async function main() {
   for (const type of ['keydown', 'keyup', 'keypress', 'input', 'paste', 'copy', 'click']) {
     root.addEventListener(type, (e) => e.stopPropagation())
   }
-  controller.redraw = () => render(<App c={controller} />, mount)
+  controller.redraw = () =>
+    render(
+      <ErrorBoundary onReset={() => controller.redraw()}>
+        <App c={controller} />
+      </ErrorBoundary>,
+      mount,
+    )
   controller.redraw()
 }
-void main().catch(() => console.warn('[Open Translate] Unable to load. Check userscript permissions.'))
+if (typeof window !== 'undefined' && typeof document !== 'undefined')
+  void main().catch(() => console.warn('[Open Translate] Unable to load. Check userscript permissions.'))

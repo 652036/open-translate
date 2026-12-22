@@ -266,7 +266,8 @@ export function Documents({
     const [prevSource, prevTarget] = langPair.current
     langPair.current = [s.source, s.target]
     if (!model || (prevSource === s.source && prevTarget === s.target)) return
-    const hasWork = done > 0 || editing !== undefined || Boolean(draft.trim())
+    const hasWork = status === 'translate' || done > 0 || editing !== undefined || Boolean(draft.trim())
+    stop()
     if (!hasWork) {
       reset()
       return
@@ -392,9 +393,7 @@ export function Documents({
       async function worker() {
         while (next < work.length && group.current === id && !halt) {
           const { r, i } = work[next++]
-          const prior = work[next - 2]
-          const previous =
-            prior && prior.i + 1 === i && r.section === prior.r.section ? prior.r.source : undefined
+          const previous = i > 0 && rows[i - 1].section === r.section ? rows[i - 1].source : undefined
           try {
             results[i] = await translate(s, r.source, id, { previous })
             delete failed[i]

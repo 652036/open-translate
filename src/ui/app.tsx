@@ -22,7 +22,26 @@ import { Documents } from './documents'
 import { engine } from '../shared/catalog'
 import type { Page } from '../shared/messages'
 
-function App() {
+export type AppPanels = {
+  text?: typeof TextPage
+  documents?: typeof Documents
+  services?: typeof Services
+  settings?: typeof SettingsPage
+  sites?: typeof Sites
+  privacy?: typeof Privacy
+  glossary?: typeof Glossary
+  library?: typeof Library
+}
+
+export function App({ panels }: { panels?: AppPanels } = {}) {
+  const TextView = panels?.text ?? TextPage
+  const DocumentsView = panels?.documents ?? Documents
+  const ServicesView = panels?.services ?? Services
+  const SettingsView = panels?.settings ?? SettingsPage
+  const SitesView = panels?.sites ?? Sites
+  const PrivacyView = panels?.privacy ?? Privacy
+  const GlossaryView = panels?.glossary ?? Glossary
+  const LibraryView = panels?.library ?? Library
   const { s, t } = useSession()
   const [hash, update] = useState(location.hash)
   const [open, toggle] = useState(false)
@@ -99,12 +118,14 @@ function App() {
       <main class="workspace" id="workspace">
         <div class="content">
           <div hidden={page !== 'text'}>
-            <TextPage />
+            <ErrorBoundary resetKey={page} onReset={() => {}}>
+              <TextView />
+            </ErrorBoundary>
           </div>
           {(page === 'documents' || keepDocuments) && (
             <div hidden={page !== 'documents'}>
-              <ErrorBoundary>
-                <Documents
+              <ErrorBoundary resetKey={page} onReset={() => setKeepDocuments(false)}>
+                <DocumentsView
                   token={params.get('import') ?? undefined}
                   images={params.has('image')}
                   active={page === 'documents'}
@@ -113,24 +134,52 @@ function App() {
               </ErrorBoundary>
             </div>
           )}
-          {page === 'services' && <Services key={hash} requested={params.get('engine') ?? undefined} />}
-          {page === 'settings' && <SettingsPage />}
-          {page === 'sites' && <Sites />}
-          {page === 'privacy' && <Privacy />}
-          {page === 'glossary' && <Glossary />}
-          {page === 'library' && <Library />}
+          {page === 'services' && (
+            <ErrorBoundary key="services" resetKey={hash} onReset={() => {}}>
+              <ServicesView key={hash} requested={params.get('engine') ?? undefined} />
+            </ErrorBoundary>
+          )}
+          {page === 'settings' && (
+            <ErrorBoundary key="settings" resetKey={page} onReset={() => {}}>
+              <SettingsView />
+            </ErrorBoundary>
+          )}
+          {page === 'sites' && (
+            <ErrorBoundary key="sites" resetKey={page} onReset={() => {}}>
+              <SitesView />
+            </ErrorBoundary>
+          )}
+          {page === 'privacy' && (
+            <ErrorBoundary key="privacy" resetKey={page} onReset={() => {}}>
+              <PrivacyView />
+            </ErrorBoundary>
+          )}
+          {page === 'glossary' && (
+            <ErrorBoundary key="glossary" resetKey={page} onReset={() => {}}>
+              <GlossaryView />
+            </ErrorBoundary>
+          )}
+          {page === 'library' && (
+            <ErrorBoundary key="library" resetKey={page} onReset={() => {}}>
+              <LibraryView />
+            </ErrorBoundary>
+          )}
         </div>
       </main>
     </div>
   )
 }
-render(
-  <ErrorBoundary>
-    <Provider>
+if (typeof document !== 'undefined') {
+  const root = document.getElementById('root')
+  if (root)
+    render(
       <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
-    </Provider>
-  </ErrorBoundary>,
-  document.getElementById('root')!,
-)
+        <Provider>
+          <ErrorBoundary>
+            <App />
+          </ErrorBoundary>
+        </Provider>
+      </ErrorBoundary>,
+      root,
+    )
+}

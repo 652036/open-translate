@@ -1,4 +1,4 @@
-import { render } from 'preact'
+import { render, type ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import {
   Settings,
@@ -18,7 +18,7 @@ import {
   LoaderCircle,
   RefreshCw,
 } from 'lucide-preact'
-import { Brand, Provider, Pair, Tabs, Toggle, ProviderSelect, useSession } from './common'
+import { Brand, ErrorBoundary, Provider, Pair, Tabs, Toggle, ProviderSelect, useSession } from './common'
 import {
   confirmProvider,
   pageMessage,
@@ -31,14 +31,23 @@ import { matchingRule } from '../shared/settings'
 import { engine } from '../shared/catalog'
 import { explain } from '../shared/errors'
 
-function Popup() {
+export function parseTabUrl(url?: string) {
+  if (!url || !/^(https?|file):/.test(url)) return undefined
+  try {
+    return new URL(url)
+  } catch {
+    return undefined
+  }
+}
+
+export function Popup() {
   const { s, config, save, error, t, reload } = useSession()
   const [tab, setTab] = useState<chrome.tabs.Tab>()
   const [state, setState] = useState<PageState>()
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [storeError, setError] = useState('')
-  const page = tab?.url && /^(https?|file):/.test(tab.url) ? new URL(tab.url) : undefined
+  const page = parseTabUrl(tab?.url)
   const domain = page?.hostname ?? state?.host ?? ''
   const pdf = page?.pathname.toLowerCase().endsWith('.pdf')
   const rule = matchingRule(s.rules, domain)
@@ -304,9 +313,16 @@ function Popup() {
     </main>
   )
 }
-render(
-  <Provider>
-    <Popup />
-  </Provider>,
-  document.getElementById('root')!,
-)
+export function PopupRoot({ children = <Popup /> }: { children?: ComponentChildren }) {
+  return (
+    <ErrorBoundary>
+      <Provider>
+        <ErrorBoundary>{children}</ErrorBoundary>
+      </Provider>
+    </ErrorBoundary>
+  )
+}
+if (typeof document !== 'undefined') {
+  const root = document.getElementById('root')
+  if (root) render(<PopupRoot />, root)
+}

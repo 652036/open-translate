@@ -79,8 +79,7 @@ export function Files() {
     if (!doc || busy || token.current || fileTask.current) return
     const id = (token.current = newGroup()),
       next = values.slice()
-    let last = 0,
-      prior = -2
+    let last = 0
     working(true)
     try {
       if (!config.approved) await confirmProvider(s)
@@ -89,11 +88,8 @@ export function Files() {
         if (next[i]) continue
         const entry = doc.rows[i]
         const previous =
-          prior === i - 1 && entry.section === doc.rows[prior].section
-            ? doc.rows[prior].source
-            : undefined
+          i > 0 && doc.rows[i - 1].section === entry.section ? doc.rows[i - 1].source : undefined
         const result = await translate(s, entry.source, id, { previous })
-        prior = i
         if (token.current !== id) return
         next[i] = result
         if (performance.now() - last > 150) {
