@@ -638,16 +638,18 @@ test('pdfDocument destroys loading task and removes abort listener when aborted 
       () => {},
       controller.signal,
       false,
-      async () =>
-        ({
-          GlobalWorkerOptions: { workerSrc: '' },
-          getDocument: () => ({
-            promise: loadDeferred.promise,
-            destroy: async () => {
-              destroyCalls++
-            },
-          }),
-        }) as unknown as typeof import('pdfjs-dist'),
+      {
+        loadPdf: async () =>
+          ({
+            GlobalWorkerOptions: { workerSrc: '' },
+            getDocument: () => ({
+              promise: loadDeferred.promise,
+              destroy: async () => {
+                destroyCalls++
+              },
+            }),
+          }) as unknown as typeof import('pdfjs-dist'),
+      },
     )
     await flush()
     assert.equal(listeners.added, 1)
@@ -733,16 +735,18 @@ test('pdfDocument cancels active renderPage during scanned-page OCR on abort', a
         () => {},
         controller.signal,
         false,
-        async () =>
-          ({
-            GlobalWorkerOptions: { workerSrc: '' },
-            getDocument: () => ({
-              promise: Promise.resolve(fakeDoc),
-              destroy: async () => {
-                destroyCalls++
-              },
-            }),
-          }) as unknown as typeof import('pdfjs-dist'),
+        {
+          loadPdf: async () =>
+            ({
+              GlobalWorkerOptions: { workerSrc: '' },
+              getDocument: () => ({
+                promise: Promise.resolve(fakeDoc),
+                destroy: async () => {
+                  destroyCalls++
+                },
+              }),
+            }) as unknown as typeof import('pdfjs-dist'),
+        },
       )
       await flush()
       assert.equal(canvases.length, 1)

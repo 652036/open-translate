@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { defaults } from '../../src/shared/settings'
+import { installHappyDOM } from './helpers/happy-dom'
+
+test('twitter-profile detects named and unmarked bios and translates/restores all profile labels', async () => {
+  const dom = installHappyDOM({ url: 'https://x.com/alice' })
+  try {
+    const { profileBio, ProfileLabels } = await import('../../src/content/twitter-profile')
+
+    // 1. Named UserDescription bio
+    document.body.innerHTML = `
+      <div data-testid="primaryColumn">
+        <div data-testid="UserDescription">Building open tools.</div>
+      </div>
+    `
+    assert.equal(profileBio()?.textContent, 'Building open tools.')
+
+    // 2. Unmarked X layout bio (h1 + @alice + .whitespace-pre-wrap.text-body + /alice/following)
+    document.body.innerHTML = `
+      <main>
+        <section>
+          <h1>Alice</h1>
+          <div dir="auto">@alice</div>
+          <div dir="auto" class="whitespace-pre-wrap text-body">Unmarked profile bio text.</div>
+          <a href="/alice/following">120 Following</a>
+          <a href="/alice/followers">4.5K Followers</a>
+          <a href="/alice/verified_followers">12 Verified Followers</a>
+          <a href="/alice/about">Joined March 2020</a>
+          <div data-testid="UserLocation"><span>UK</span><span>US</span></div>
+          <div data-testid="UserJoinDate"><span>Joined</span><span>Sep 2021</span></div>
+          <div role="tablist">
+            <div role="tab">Posts</div>
+            <div role="tab">Replies</div>
+            <div role="tab">Highlights</div>
+            <div role="tab">Media</div>
+          </div>
+          <button>Follow</button>
+          <button>Message</button>
+          <div>Follows you</div>
+          <div>1,234 posts</div>
+          <div><span>500</span><span>posts</span></div>
+          <div>@alice, you aren't verified yet.</div>
+          <div>Get verified like @alice to stand out and get boosted reach.</div>
+        </section>
+      </main>
+    `
+    const bio = profileBio()
+    assert.equal(bio?.textContent, 'Unmarked profile bio text.')
+
+    const labels = new ProfileLabels()
+    assert.equal(labels.relevant, true)
+
+    // Sync in zh-CN
+    const zhSettings = { ...defaults('zh-CN'), target: 'zh-CN' as const, enhance: true }
+    labels.sync(zhSettings, undefined, bio)
+    const text = document.body.textContent ?? ''
+    assert.ok(text.includes('正在关注'))
+    assert.ok(text.includes('位粉丝'))
+    assert.ok(text.includes('认证粉丝'))
+    assert.ok(text.includes('2020年3月加入'))
+    assert.ok(text.includes('英国'))
+    assert.ok(text.includes('美国'))
+    assert.ok(text.includes('加入时间'))
+    assert.ok(text.includes('2021年9月'))
+    assert.ok(text.includes('帖子'))
+    assert.ok(text.includes('关注'))
+    assert.ok(text.includes('私信'))
+    assert.ok(text.includes('关注了你'))
+    assert.ok(text.includes('1,234 条帖子'))
+    assert.ok(text.includes('你还没有通过认证'))
+    assert.ok(text.includes('像 @alice'))
+    // Bio itself must not be mutated by ProfileLabels
+    assert.equal(bio?.textContent, 'Unmarked profile bio text.')
+
+    // Sync in zh-TW
+    labels.sync({ ...zhSettings, target: 'zh-TW' }, undefined, bio)
+    assert.ok((document.body.textContent ?? '').includes('追蹤'))
+
+    // Sync with enhance=false restores original English labels
+    labels.sync({ ...zhSettings, enhance: false }, undefined, bio)
+    assert.ok((document.body.textContent ?? '').includes('120 Following'))
+    assert.ok((document.body.textContent ?? '').includes('Follow'))
+  } finally {
+    await dom.restore()
+  }
+})
+
+test('renderSegment covers simple text replacement, grid/flex layout placement, ShadowRoot concealment, and Twitter mode', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/' })
+  try {
+    const { renderSegment } = await import('../../src/content/render')
+    const baseSettings = defaults('en-US')
+
+    // 1. Simple text replacement in 'only' mode with scale=100
+    const p = document.createElement('p')
+    p.textContent = '  Hello world  '
+    document.body.append(p)
+    const simple = renderSegment(
+      { parent: p, nodes: [p.firstChild!], text: 'Hello world', marks: [], hint: 'en' },
+      { text: '你好世界' },
+      { ...baseSettings, mode: 'only', scale: 100 },
+    )
+    assert.equal(p.textContent, '  你好世界  ')
+    simple.restore()
+    assert.equal(p.textContent, '  Hello world  ')
+
+    // 2. Dual mode with blur style (tabIndex=0) inside flex-nowrap container with block outer (placeAfter=true)
+    const outer = document.createElement('div')
+    outer.style.display = 'block'
+    const flexRow = document.createElement('div')
+    flexRow.style.display = 'flex'
+    flexRow.style.flexWrap = 'nowrap'
+    flexRow.textContent = 'Flex row item'
+    outer.append(flexRow)
+    document.body.append(outer)
+    const afterFlex = renderSegment(
+      { parent: flexRow, nodes: [flexRow.firstChild!], text: 'Flex row item', marks: [], hint: 'en' },
+      { text: '弹性行项' },
+      { ...baseSettings, mode: 'dual', style: 'blur' },
+    )
+    assert.equal(flexRow.nextSibling, afterFlex.host)
+    assert.equal(afterFlex.host?.shadowRoot?.querySelector('.blur')?.getAttribute('tabindex'), '0')
+    afterFlex.restore()
+    assert.equal(flexRow.nextSibling, null)
+
+    // 3. Flex-nowrap inside table cell / absolute parent (canInsertAfter=false -> mutates flex-wrap and restores)
+    const absFlex = document.createElement('div')
+    absFlex.style.display = 'flex'
+    absFlex.style.flexWrap = 'nowrap'
+    absFlex.style.position = 'absolute'
+    absFlex.textContent = 'Absolute flex item'
+    outer.append(absFlex)
+    const inPlaceFlex = renderSegment(
+      {
+        parent: absFlex,
+        nodes: [absFlex.firstChild!],
+        text: 'Absolute flex item',
+        marks: [],
+        hint: 'en',
+      },
+      { text: '绝对定位项' },
+      { ...baseSettings, mode: 'dual', style: 'tint' },
+    )
+    assert.equal(absFlex.style.getPropertyValue('flex-wrap'), 'wrap')
+    inPlaceFlex.restore()
+    assert.equal(absFlex.style.getPropertyValue('flex-wrap'), 'nowrap')
+
+    // 4. Grid container with unsafe outer (UL -> canInsertAfter=false -> grid-column: 1/-1)
+    const ul = document.createElement('ul')
+    const grid = document.createElement('li')
+    grid.style.display = 'grid'
+    grid.textContent = 'Grid item'
+    ul.append(grid)
+    document.body.append(ul)
+    const gridRendered = renderSegment(
+      { parent: grid, nodes: [grid.firstChild!], text: 'Grid item', marks: [], hint: 'en' },
+      { text: '网格项' },
+      { ...baseSettings, mode: 'dual', style: 'underline' },
+    )
+    assert.ok(gridRendered.host?.style.cssText.includes('grid-column'))
+    gridRendered.restore()
+
+    // 5. 'only' mode concealment inside a ShadowRoot (sets display:none !important and restores)
+    const shadowHost = document.createElement('div')
+    document.body.append(shadowHost)
+    const shadow = shadowHost.attachShadow({ mode: 'open' })
+    const shadowP = document.createElement('p')
+    const innerSpan = document.createElement('span')
+    innerSpan.textContent = 'Part A '
+    const trailingText = document.createTextNode('Part B')
+    shadowP.append(innerSpan, trailingText)
+    shadow.append(shadowP)
+    const shadowOnly = renderSegment(
+      {
+        parent: shadowP,
+        nodes: [innerSpan, trailingText],
+        text: 'Part A Part B',
+        marks: [],
+        hint: 'en',
+      },
+      { text: '部分甲 部分乙' },
+      { ...baseSettings, mode: 'only', scale: 110 },
+    )
+    assert.equal(innerSpan.dataset.otConcealed, 'true')
+    assert.equal(innerSpan.style.display, 'none')
+    assert.equal(trailingText.data, '')
+    shadowOnly.restore()
+    assert.equal(innerSpan.dataset.otConcealed, undefined)
+    assert.equal(innerSpan.style.display, '')
+    assert.equal(trailingText.data, 'Part B')
+  } finally {
+    await dom.restore()
+  }
+})

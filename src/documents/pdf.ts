@@ -309,7 +309,13 @@ export async function pdfDocument(
   progress: Progress,
   signal: AbortSignal,
   forceOCR = false,
-  loadPdf: () => Promise<typeof import('pdfjs-dist')> = () => import('./pdf/pdf.min.mjs'),
+  {
+    loadPdf = () => import('./pdf/pdf.min.mjs'),
+    makeRecognizer = (language) => new Recognizer(language),
+  }: {
+    loadPdf?: () => Promise<typeof import('pdfjs-dist')>
+    makeRecognizer?: (language: OCRLanguage) => Recognizer
+  } = {},
 ): Promise<DocumentModel> {
   if (signal.aborted) throw new Error('cancelled')
   const pdf = await loadPdf()
@@ -338,7 +344,7 @@ export async function pdfDocument(
     }
     return destroyPromise
   }
-  const reader = new Recognizer(lang)
+  const reader = makeRecognizer(lang)
   try {
     let doc: PDFDocumentProxy
     let rejectAbort: ((reason?: unknown) => void) | undefined
