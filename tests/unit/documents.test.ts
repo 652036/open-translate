@@ -411,6 +411,109 @@ test('plainDocument rejects 500k-line input, oversized single rows, and total ch
   )
 })
 
+test('plainDocument bounds heap on non-translatable Markdown and blank-line floods', () => {
+  const fencedMd = 'Intro paragraph\n```\n' + 'x\n'.repeat(1_000_000) + '```\nOutro paragraph\n'
+  const mdStartHeap = process.memoryUsage().heapUsed
+  const mdDoc = plainDocument(fencedMd, 'md')
+  const mdHeapDeltaMb = (process.memoryUsage().heapUsed - mdStartHeap) / (1024 * 1024)
+  assert.deepEqual(
+    mdDoc.rows.map((r) => r.source),
+    ['Intro paragraph', 'Outro paragraph'],
+  )
+  assert.ok(
+    mdHeapDeltaMb < 40,
+    `expected bounded heap for fenced Markdown flood, grew by ${mdHeapDeltaMb.toFixed(1)}MB`,
+  )
+  const mdOnly = mdDoc.serialize(['引言段落', '结语段落'], 'only', 'zh-CN')
+  assert.equal(
+    mdOnly.content,
+    fencedMd.replace('Intro paragraph', '引言段落').replace('Outro paragraph', '结语段落'),
+  )
+  const mdDual = mdDoc.serialize(['引言段落', ''], 'dual', 'zh-CN')
+  assert.equal(mdDual.content, fencedMd.replace('Intro paragraph', 'Intro paragraph  \n引言段落'))
+
+  const blankTxt = '  First line\n' + '\n'.repeat(1_000_000) + '  Last line\n'
+  const txtStartHeap = process.memoryUsage().heapUsed
+  const txtDoc = plainDocument(blankTxt, 'txt')
+  const txtHeapDeltaMb = (process.memoryUsage().heapUsed - txtStartHeap) / (1024 * 1024)
+  assert.deepEqual(
+    txtDoc.rows.map((r) => r.source),
+    ['First line', 'Last line'],
+  )
+  assert.ok(
+    txtHeapDeltaMb < 40,
+    `expected bounded heap for blank-line text flood, grew by ${txtHeapDeltaMb.toFixed(1)}MB`,
+  )
+  const txtDual = txtDoc.serialize(['第一行', '最后一行'], 'dual', 'zh-CN')
+  assert.equal(
+    txtDual.content,
+    blankTxt
+      .replace('  First line', '  First line\n  第一行')
+      .replace('  Last line', '  Last line\n  最后一行'),
+  )
+})
+
+test('plainDocument rejects oversized SRT and VTT files early via streaming scanner', () => {
+  const cues = Array.from(
+    { length: 200_000 },
+    (_, i) => `${i + 1}\n00:00:01,000 --> 00:00:02,000\nHello world\n\n`,
+  ).join('')
+  for (const [ext, input] of [
+    ['srt', cues],
+    ['vtt', 'WEBVTT\n\n' + cues.replaceAll(',', '.')],
+  ] as const) {
+    const startHeap = process.memoryUsage().heapUsed
+    const started = performance.now()
+    assert.throws(() => plainDocument(input, ext), /large/)
+    const elapsedMs = performance.now() - started
+    const heapDeltaMb = (process.memoryUsage().heapUsed - startHeap) / (1024 * 1024)
+    assert.ok(elapsedMs < 1000, `expected early ${ext} rejection, took ${elapsedMs.toFixed(1)}ms`)
+    assert.ok(
+      heapDeltaMb < 60,
+      `expected bounded heap delta for ${ext}, grew by ${heapDeltaMb.toFixed(1)}MB`,
+    )
+  }
+})
+
+test('plainDocument preserves subtitle edge cases and Markdown dual-mode prefixes', () => {
+  const vtt = [
+    'WEBVTT',
+    '',
+    'STYLE',
+    '::cue { color: white; }',
+    '',
+    'REGION',
+    'id:top',
+    '',
+    '00:00:01.000 --> 00:00:02.500',
+    'No identifier cue',
+    '',
+    '00:00:03.000 --> 00:00:04.000',
+    '',
+    '00:00:05.000 --> 00:00:06.000',
+    '123',
+    '',
+    '00:00:07.000 --> 00:00:08.000',
+    'Arrow test',
+  ].join('\n')
+  const vttDoc = plainDocument(vtt, 'vtt')
+  assert.deepEqual(
+    vttDoc.rows.map((r) => r.source),
+    ['No identifier cue', 'Arrow test'],
+  )
+  assert.equal(
+    vttDoc.serialize(['无编号字幕', 'A --> B\n第二行'], 'only', 'zh-CN').content,
+    vtt.replace('No identifier cue', '无编号字幕').replace('Arrow test', 'A → B 第二行'),
+  )
+
+  const md = ['# Title', '- Item one', '> Quoted line'].join('\r\n')
+  const mdDoc = plainDocument(md, 'markdown')
+  assert.equal(
+    mdDoc.serialize(['标题', '第一项', '引用行'], 'dual', 'zh-CN').content,
+    ['# Title  \r\n  标题', '- Item one  \r\n  第一项', '> Quoted line  \r\n> 引用行'].join('\r\n'),
+  )
+})
+
 function withFakeXmlGlobals<T>(fn: (parsedCount: () => number) => Promise<T>): Promise<T> {
   const prevParser = globalThis.DOMParser
   const prevSerializer = globalThis.XMLSerializer
