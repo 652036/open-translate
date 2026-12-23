@@ -85,6 +85,14 @@ function columnOrder(lines: Line[]) {
   flush()
   return result
 }
+const hyphenatedEnd = /\p{L}\p{M}*[-\u00ad\u2010\u2011]$/u
+const softHyphenEnd = /\p{L}\p{M}*\u00ad$/u
+const hardHyphenEnd = /\p{L}\p{M}*[-\u2010\u2011]$/u
+const cjkNoSpaceAfter =
+  /[\p{Script=Han}\u3040-\u30ff\u3001-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]$/u
+const cjkNoSpaceBefore =
+  /^[\p{Script=Han}\u3040-\u30ff\u3001-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]/u
+
 function pdfBlocks(items: Word[]) {
   const lines: Line[] = []
   let line: Line | undefined
@@ -111,21 +119,29 @@ function pdfBlocks(items: Word[]) {
   }
   const paragraphs: TextBlock[] = []
   let last: Line | undefined
+  let bodyLeft: number | undefined
   for (const row of columnOrder(lines)) {
     const text = compact(row.text)
     if (!text) continue
+    const prior = paragraphs.at(-1)
+    const shift = bodyLeft !== undefined ? row.left - bodyLeft : 0
+    const indentedStart = shift >= row.height * 0.5 && shift <= row.height * 3.5
+    const returnedToBody = !!prior && prior.lines.length === 1 && shift < 0 && -shift <= row.height * 3.5
+    const abruptShift = !returnedToBody && Math.abs(shift) > row.height * 2.4
     const newParagraph =
       !last ||
+      !prior ||
       last.y <= row.y ||
       last.y - row.y > Math.max(row.height, last.height) * 1.68 ||
       Math.abs(row.height - last.height) > last.height * 0.17 ||
-      Math.abs(row.left - last.left) > row.height * 2.4 ||
+      indentedStart ||
+      abruptShift ||
       /^\s*(?:[•●◉▪]|\d+\. )/.test(text) ||
-      paragraphs.at(-1)!.source.length > 1700
+      prior.source.length > 1700
     // PDF text positions are baselines. Include approximate ascent and descent.
     const top = row.y + row.height * 0.88
     const bottom = row.y - row.height * 0.24
-    if (newParagraph)
+    if (newParagraph) {
       paragraphs.push({
         source: text,
         left: row.left,
@@ -135,12 +151,19 @@ function pdfBlocks(items: Word[]) {
         fontHeight: row.height,
         lines: [row],
       })
-    else {
-      const prior = paragraphs.at(-1)!
+      bodyLeft = row.left
+    } else {
       prior.lines.push(row)
-      if (/[a-z]-$/i.test(prior.source) && /^[a-z]/.test(text))
+      if (returnedToBody) bodyLeft = row.left
+      if (
+        (hyphenatedEnd.test(prior.source) && /^\p{Ll}/u.test(text)) ||
+        (softHyphenEnd.test(prior.source) && /^\p{L}/u.test(text))
+      )
         prior.source = prior.source.slice(0, -1) + text
-      else prior.source += (/[\p{Script=Han}ぁ-ヿ]$/u.test(prior.source) ? '' : ' ') + text
+      else if (hardHyphenEnd.test(prior.source) && /^[\p{Lu}\p{Nd}]/u.test(text)) prior.source += text
+      else
+        prior.source +=
+          (cjkNoSpaceAfter.test(prior.source) || cjkNoSpaceBefore.test(text) ? '' : ' ') + text
       prior.left = Math.min(prior.left, row.left)
       prior.right = Math.max(prior.right, row.right)
       prior.bottom = Math.min(prior.bottom, bottom)
