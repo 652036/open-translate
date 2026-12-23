@@ -1,6 +1,8 @@
 import type { Lang, Source } from './languages'
 import { companyHeadline, profileTerms, technicalMeanings } from './brands'
 import { chineseClauses, connectChinese, localizeVersus } from './phrasing'
+import { clarifyMeasures, repairTrends } from './trends'
+import { clarifyAssignment, clarifyPost } from './social'
 import {
   changeTitle,
   chineseSpacing,
@@ -212,6 +214,7 @@ export function maskTerms(
   masked += protect(text.slice(last))
   const lookup = (key: string) => values.get(key) ?? key
   const fixed = new Set(existing)
+  const local = new Set<string>()
   const webChinese = options?.webMT && chinese && (options.source === 'auto' || options.source === 'en')
   // Two mentions of one name should look like one noun to MT. Keep markup,
   // identities and glossary entries independent even if their labels agree.
@@ -228,6 +231,17 @@ export function maskTerms(
   if (options) {
     if (webChinese) {
       if (options.webBio) masked = profileTerms(masked, token, target === 'zh-TW')
+      if (!options.literal)
+        masked = clarifyPost(
+          clarifyMeasures(masked),
+          (v) => {
+            const key = token(v)
+            local.add(key)
+            return key
+          },
+          target === 'zh-TW',
+          options.senses,
+        )
       masked = technicalMeanings(masked, token, target === 'zh-TW')
     }
     if (options.webMT && needsSense(masked, options.source, target))
@@ -242,6 +256,7 @@ export function maskTerms(
         options.senses,
       )
     }
+    if (webChinese && !options.literal) masked = clarifyAssignment(masked, nameKeys, lookup)
     // Collapse a fully masked link or a run of nested tags. Its position relative
     // to other formatting stays fixed; adjacent readable text remains translatable.
     masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
@@ -265,6 +280,23 @@ export function maskTerms(
       parts = plan
     }
   }
+  // Some services transliterate an isolated marker at the edge of a post.
+  // Keep fully local headings and closing lines out of the request. Preserve
+  // the original break markers and send the remaining prose as one passage.
+  if (local.size && parts.body.includes('\n')) {
+    const lines = parts.body.split('\n')
+    const ready = (line: string) => {
+      const match = /^(⟦\d+⟧)(?:[ \t]+(?:⟦\d+⟧)+)?$/u.exec(line)
+      return !!match && local.has(match[1])
+    }
+    let first = 0,
+      last = lines.length - 1
+    while (first < last && ready(lines[first])) first++
+    while (last > first && ready(lines[last])) last--
+    if (first) parts.prefix += lines.slice(0, first).join('\n') + '\n'
+    if (last < lines.length - 1) parts.suffix = '\n' + lines.slice(last + 1).join('\n') + parts.suffix
+    parts.body = lines.slice(first, last + 1).join('\n')
+  }
   // A word-shaped alias behaves like a noun in web MT. Bracketed numbers
   // often end a clause. Keep ordinary markup markers intact for validation.
   const aliases = new Map<string, string>()
@@ -283,8 +315,10 @@ export function maskTerms(
     aliases,
     restore: (result: string) => {
       if (!chinese) return result.replace(marker, (m, n: string) => values.get('⟦' + n + '⟧') ?? m)
-      if (webChinese && !options?.literal && nameKeys.size >= 2)
-        result = localizeVersus(masked, result, nameKeys, target === 'zh-TW')
+      if (webChinese && !options?.literal) {
+        if (nameKeys.size >= 2) result = localizeVersus(masked, result, nameKeys, target === 'zh-TW')
+        result = repairTrends(masked, result, target === 'zh-TW')
+      }
       const parts = chineseSpacing(result).split(/(⟦\s*\d+\s*⟧)/gu)
       for (let i = 1; i < parts.length; i += 2) {
         const key = parts[i].replace(marker, '⟦$1⟧')

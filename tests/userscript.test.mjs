@@ -2090,6 +2090,294 @@ test('Hover modifier supports Ctrl for a single paragraph, cancels pending hover
   await page.keyboard.up('Control')
   assert.equal((await requests()).length, 3)
 })
+const readLines = Array.from(
+  { length: 18 },
+  (_, i) => 'Part ' + (i + 1) + ' An account of a trip to the mountains and the western coast.',
+)
+const readStyle = `<meta name=viewport content="width=device-width,initial-scale=1">
+  <style>body{margin:0;font:16px/24px system-ui} main{padding:0 16px}p{margin:16px 0}html,main{scroll-behavior:smooth}</style>`
+async function longArticle(t, pane = false, feed = false) {
+  const f = await fixture(t, {
+    url: feed ? 'https://x.com/home' : 'https://example.org/chapters',
+    touch: true,
+    width: 390,
+    height: 762,
+    values: xSettings({ mode: 'dual', scope: 'full' }),
+    html: `<!doctype html><html lang=en>${readStyle}
+      <style>${pane ? 'main{height:660px;overflow:auto;overflow-anchor:none}' : 'html{overflow-anchor:none}'}
+      ${feed ? 'main{position:relative}p{position:absolute;left:16px;right:16px;margin:0}' : ''}</style>
+      <main><article>${readLines.map((line, i) => '<p id="p' + i + '" ' + (feed ? 'data-testid="tweetText"' : '') + '>' + line + '</p>').join('')}</article></main></html>`,
+  })
+  await f.page.evaluate(
+    ({ pane, feed }) => {
+      window.readingPane = pane ? document.querySelector('main') : document.scrollingElement
+      window.fixture.answer = (s) =>
+        s.replace(
+          /Part (\d+) [^.]+\./g,
+          (_, n) => '段' + n + ' ' + '我们从山脚出发，天黑之前赶到了西边的海岸。'.repeat(6),
+        )
+      if (feed) {
+        const entries = [...document.querySelectorAll('p')]
+        const layout = () => {
+          let y = 0
+          for (const p of entries) {
+            p.style.transform = 'translateY(' + y + 'px)'
+            y += p.offsetHeight + 16
+          }
+          document.querySelector('article').style.height = y + 'px'
+        }
+        layout()
+        const observer = new ResizeObserver(layout)
+        for (const p of entries) observer.observe(p)
+      }
+    },
+    { pane, feed },
+  )
+  return f
+}
+
+test('Reading position stays on the same paragraph through restyling and undo in a scroll pane', async (t) => {
+  const { page, ball, button } = await longArticle(t, true)
+  await ball.tap()
+  await page.locator('#p2 .text').waitFor()
+  const top = () => page.locator('#p2').evaluate((p) => p.getBoundingClientRect().top)
+  await page.evaluate(() =>
+    window.readingPane.scrollBy({
+      top: document.querySelector('#p2').getBoundingClientRect().top - 115,
+      behavior: 'instant',
+    }),
+  )
+  const y = await top()
+  assert.ok(Math.abs(y - 115) < 2, 'initial y=' + y)
+  await ball.click({ button: 'right' })
+  await button('仅译文').click()
+  await page.locator('#p2').filter({ hasText: '段3' }).waitFor()
+  assert.ok(Math.abs((await top()) - y) < 2, 'restyle moved the paragraph to ' + (await top()))
+  await page.keyboard.press('Escape')
+  await ball.tap()
+  await page.locator('#p2').filter({ hasText: 'Part 3' }).waitFor()
+  assert.ok(Math.abs((await top()) - y) < 2, 'restore moved the paragraph')
+  assert.equal(await page.evaluate(() => scrollY), 0)
+})
+
+test('Reading position is measured at delivery time, including a scroll during pending responses', async (t) => {
+  const { page, ball } = await longArticle(t)
+  await page.evaluate(() => (window.fixture.hold = true))
+  await ball.tap()
+  await page.waitForFunction(() => window.fixture.held.size > 0)
+  const start = await page.evaluate(() => {
+    window.readingPane.scrollBy({
+      top: document.querySelector('#p7').getBoundingClientRect().top - 210,
+      behavior: 'instant',
+    })
+    const y = document.querySelector('#p7').getBoundingClientRect().top
+    window.fixture.release()
+    return y
+  })
+  assert.ok(Math.abs(start - 210) < 2, 'initial y=' + start)
+  await page.locator('#p7 .text').waitFor()
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll('p'))
+      .slice(0, 8)
+      .every((el) => el.querySelector('[data-open-translate=translation]')),
+  )
+  const top = () => page.locator('#p7').evaluate((p) => p.getBoundingClientRect().top)
+  assert.ok(Math.abs((await top()) - 210) < 2, 'moved on delivery to ' + (await top()))
+  await ball.tap()
+  await page.locator('#p7 .text').waitFor({ state: 'detached' })
+  assert.ok(Math.abs((await top()) - 210) < 2)
+})
+
+test('Reading position inside a single long original stays put when a bilingual copy arrives below', async (t) => {
+  const { page, ball } = await fixture(t, {
+    url: 'https://example.org/book',
+    touch: true,
+    width: 390,
+    height: 762,
+    values: xSettings({ mode: 'dual' }),
+    html: `<!doctype html><html lang=en>${readStyle}<main><p id=page>${'Trees on the mountain gave us enough shade to keep walking. '.repeat(33)}</p></main></html>`,
+  })
+  await page.evaluate(() => {
+    window.fixture.answer = (s) =>
+      s.replaceAll(
+        'Trees on the mountain gave us enough shade to keep walking.',
+        '山上的树荫让我们能继续前行。',
+      )
+    window.fixture.hold = true
+  })
+  await ball.tap()
+  await page.waitForFunction(() => window.fixture.held.size > 0)
+  const y = await page.evaluate(() => {
+    scrollTo({ top: 325, behavior: 'instant' })
+    window.fixture.release()
+    return scrollY
+  })
+  assert.equal(y, 325)
+  await page.locator('#page .text').waitFor()
+  assert.ok(
+    Math.abs((await page.evaluate(() => scrollY)) - y) < 2,
+    'adding a translation moved the source text',
+  )
+  await ball.tap()
+  await page.locator('#page .text').waitFor({ state: 'detached' })
+  assert.ok(
+    Math.abs((await page.evaluate(() => scrollY)) - y) < 2,
+    'removing a translation moved the source text',
+  )
+})
+
+test('X keeps the same long post paragraph even when its translation is in a shadow tree', async (t) => {
+  for (const mode of ['dual', 'only']) {
+    const { page, ball } = await fixture(t, {
+      url: twitterUrl,
+      touch: true,
+      width: 390,
+      height: 762,
+      values: xSettings({ mode }),
+      html: `<!doctype html><html lang=en>${readStyle}<article><div data-testid=tweetText id=story style="white-space:pre-wrap">${readLines.join('\n\n')}</div></article></html>`,
+    })
+    await page.evaluate(() => {
+      window.fixture.answer = (s) =>
+        s.replace(
+          /Part (\d+) [^.]+\./g,
+          (_, n) => '段' + n + ' ' + '我们从山脚出发，天黑之前赶到了西边的海岸。'.repeat(6),
+        )
+      window.third = (key) => {
+        const p = document.querySelector('#story')
+        const root =
+          p.querySelector('[data-open-translate=translation]')?.shadowRoot.querySelector('.text') ?? p
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const offset = n.textContent.indexOf(key)
+          if (offset < 0) continue
+          const r = new Range()
+          r.setStart(n, offset)
+          r.setEnd(n, offset + 1)
+          return r.getBoundingClientRect().top
+        }
+      }
+    })
+    await ball.tap()
+    await page.waitForFunction(() => window.third('段3 ') !== undefined)
+    await page.evaluate(() => scrollBy({ top: window.third('段3 ') - 123, behavior: 'instant' }))
+    await ball.tap()
+    await page.waitForFunction(() => window.third('Part 3 ') !== undefined)
+    const y = await page.evaluate(() => window.third('Part 3 '))
+    assert.ok(Math.abs(y - 123) < 2, mode + ' ' + y)
+    assert.equal(await page.locator('#story').innerText(), readLines.join('\n\n'))
+  }
+})
+
+test('X follows a row when a virtual timeline recomputes its offset after undo', async (t) => {
+  const { page, ball } = await longArticle(t, false, true)
+  await ball.tap()
+  await page.locator('#p2 .text').waitFor()
+  await page.waitForFunction(() => document.querySelector('#p2').getBoundingClientRect().top > 320)
+  await page.evaluate(() =>
+    scrollBy({
+      top: document.querySelector('#p2').getBoundingClientRect().top - 105,
+      behavior: 'instant',
+    }),
+  )
+  await ball.tap()
+  await page.locator('#p2 .text').waitFor({ state: 'detached' })
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  const y = await page.locator('#p2').evaluate((el) => el.getBoundingClientRect().top)
+  assert.ok(Math.abs(y - 105) < 2, 'row moved to ' + y)
+})
+
+test('X stops following timeline layout immediately when the reader starts scrolling', async (t) => {
+  const { page, ball } = await longArticle(t, false, true)
+  await ball.tap()
+  await page.locator('#p2 .text').waitFor()
+  await page.waitForFunction(() => document.querySelector('#p2').getBoundingClientRect().top > 320)
+  await page.evaluate(() => {
+    const p = document.querySelector('#p2')
+    scrollBy({ top: p.getBoundingClientRect().top - 105, behavior: 'instant' })
+    const observer = new MutationObserver(() => {
+      if (p.querySelector('[data-open-translate=translation]')) return
+      observer.disconnect()
+      window.interruptedAt = scrollY
+      window.dispatchEvent(new WheelEvent('wheel', { deltaY: 30 }))
+    })
+    observer.observe(p, { childList: true })
+  })
+  await ball.tap()
+  await page.waitForFunction(() => window.interruptedAt > 0)
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  assert.equal(await page.evaluate(() => scrollY - window.interruptedAt), 0)
+  assert.ok(
+    await page.locator('#p2').evaluate((el) => el.getBoundingClientRect().top < 0),
+    'a delayed layout change was expected',
+  )
+})
+
+test('X keeps measurement lines intact and limits slang hints to replies to the original post', async (t) => {
+  const summary =
+    'Is programming cooked?\n\nOn paper:\n~12% less energy than a Nova T2 (est)\nØ60 × 48 mm\nWe tested the motor and its CAN FD controller.'
+  const echo = "It's quite cooked."
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    width: 390,
+    height: 824,
+    touch: true,
+    html: `<!doctype html><html lang=en><meta name=viewport content="width=device-width,initial-scale=1">
+      <style>[data-testid=tweetText]{white-space:pre-wrap;line-height:22px}article{margin:16px}</style>
+      <main data-testid="primaryColumn"><section aria-label="Timeline: Conversation">
+        <article><a href="/north/status/1"><time>10h</time></a>
+          <div data-testid="User-Name">North Design</div>
+          <div data-testid="tweetText" id="subject">${summary}</div></article>
+        <article data-in-reply-to-status-id="1"><div data-testid="tweetText" id="echo">${echo}</div></article>
+        <article data-in-reply-to-status-id="1"><div data-testid="tweetText" id="measures">Power went from 48 to 52 W, weight from 1.35 to 1.14 kg.</div></article>
+        <article data-in-reply-to-status-id="1"><div role="link"><div data-testid="tweetText" id="quote">${echo}</div></div></article>
+        <article data-in-reply-to-status-id="6"><div data-testid="tweetText" id="elsewhere">${echo}</div></article>
+        <article data-in-reply-to-status-id="1"><div data-testid="tweetText" id="food">The chicken is ready. ${echo}</div></article>
+      </section></main></html>`,
+    values: xSettings({ mode: 'only' }),
+  })
+  const original = await page.locator('main').innerHTML()
+  await page.evaluate(() => {
+    window.fixture.answer = (s) => {
+      if (s.startsWith('Power went')) return '功率从 48 W 增至 52 W，重量从 1.35 kg 增至 1.14 kg。'
+      if (s.includes('chicken')) return '鸡肉好了，已经熟透了。'
+      if (s.startsWith('It')) return '已经熟透了。'
+      // A web response leaves the comparison after its break token but
+      // immediately before the real newline.
+      return s
+        .replace(/Estimated [^\n]+? (OTX\d+Q) (⟦\d+⟧)\n/, '预计能耗比 $1 $2 低约 12%\n')
+        .replace(/We tested the motor and its (OTX\d+Q) controller./, '我们测试了电机及其 $1 控制器。')
+    }
+  })
+  await ball.tap()
+  for (const [id, part] of Object.entries({
+    subject: '写代码这行是不是要凉了？',
+    echo: '这下真的完了。',
+    measures: '重量从 1.35 kg 降至 1.14 kg',
+    quote: '已经熟透了。',
+    elsewhere: '已经熟透了。',
+    food: '鸡肉好了',
+  }))
+    await page
+      .locator('#' + id)
+      .filter({ hasText: part })
+      .waitFor()
+  assert.equal(
+    await page.locator('#subject').innerText(),
+    '写代码这行是不是要凉了？\n\n纸面参数：\n预计能耗比 Nova T2 低约 12%\nØ60 × 48 mm\n我们测试了电机及其 CAN FD 控制器。',
+  )
+  const sent = (await requests()).map((r) => r.text)
+  assert.equal(sent.filter((s) => s.includes('energy')).length, 1)
+  assert.doesNotMatch(sent.join(' '), /programming|Nova|North Design|CAN FD|Ø60/)
+  assert.ok(sent.includes(echo))
+  await ball.tap()
+  await page.locator('#subject').filter({ hasText: 'Is programming' }).waitFor()
+  assert.equal(await page.locator('main').innerHTML(), original)
+})
+
 test('X named models guide linked replies without sending other posts, crossing quotes or forcing chemistry terms', async (t) => {
   const question = 'What do you use helium for and does it replace neon?'
   const { page, ball, requests } = await fixture(t, {
@@ -2788,6 +3076,66 @@ test('Centered subtitles follow the player on either dock side, rotation and ful
   await page.evaluate(() => document.exitFullscreen())
   await centered()
   assert.equal((await requests()).length, 1)
+})
+
+test('X inline captions scroll with the video without translating again or changing the row', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: 'https://x.com/home',
+    width: 390,
+    height: 824,
+    touch: true,
+    values: xSettings({ cache: false }),
+    html: `<!doctype html><html lang=en><meta name=viewport content="width=device-width,initial-scale=1">
+      <style>body{margin:0} main{height:824px;overflow:auto} article{padding:460px 13px 1200px}
+      section{position:relative;overflow:hidden;border:1px solid}
+      video{display:block;width:100%;height:200px}
+      span{position:absolute;bottom:6px;left:40px}
+      .plain section,.plain span{position:static}</style>
+      <main><article><section data-testid=videoComponent><div data-testid=videoPlayer>
+        <video muted playsinline></video><span data-testid=videoCaptions>Keep watching the sky.</span>
+      </div></section></article></main></html>`,
+  })
+  const original = await page.locator('article').innerHTML()
+  await ball.tap()
+  const host = page.locator('[data-open-translate=captions]')
+  await host.locator('div').filter({ hasText: 'Keep watching' }).waitFor()
+  for (const plain of [false, true]) {
+    // The native path has a positioned parent. The fallback has neither a
+    // usable containing block nor a window-level scroll event.
+    if (plain) await page.locator('main').evaluate((node) => node.classList.add('plain'))
+    await page.waitForFunction((plain) => {
+      const host = document.querySelector('[data-open-translate=captions]')
+      return host && getComputedStyle(host).position === (plain ? 'fixed' : 'absolute')
+    }, plain)
+    const stats = await host.evaluate(async (node) => {
+      const video = document.querySelector('video')
+      const scroller = document.querySelector('main')
+      const gap = () => node.getBoundingClientRect().bottom - video.getBoundingClientRect().top
+      const start = gap()
+      const width = node.getBoundingClientRect().width
+      let drift = 0
+      let writes = 0
+      const observer = new MutationObserver((list) => (writes += list.length))
+      observer.observe(node, { attributes: true, attributeFilter: ['style'] })
+      for (let i = 0; i <= 32; i++) {
+        scroller.scrollTop = Math.min(i, 32 - i) * 29
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        drift = Math.max(
+          drift,
+          Math.abs(gap() - start),
+          Math.abs(node.getBoundingClientRect().width - width),
+        )
+      }
+      observer.disconnect()
+      return { drift, writes, connected: node.isConnected }
+    })
+    assert.ok(stats.connected && stats.drift <= 1, JSON.stringify(stats))
+    if (!plain) assert.equal(stats.writes, 0)
+  }
+  assert.equal((await requests()).length, 1)
+  await ball.tap()
+  await host.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('article').innerHTML(), original)
 })
 
 test('A single mobile tap links X video captions, restores the page and respects manual off', async (t) => {
