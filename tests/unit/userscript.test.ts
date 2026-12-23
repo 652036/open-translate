@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { installGMFake } from './helpers/gm'
 import { requestViaManager } from '../../src/userscript/transport'
 import { read, write, requestLog } from '../../src/userscript/storage'
-import { ManagerRuntime } from '../../src/userscript/runtime'
+import { ManagerRuntime, dockKey } from '../../src/userscript/runtime'
+import { getDock } from '../../src/userscript/dock'
 import { HttpError, type Job } from '../../src/background/provider'
 
 const googleJob: Job = {
@@ -290,5 +291,175 @@ describe('userscript transport, storage, and runtime', () => {
     assert.equal(runtime.config.settings.target, 'ja')
     assert.equal(changes.at(-1)?.remote, true)
     assert.equal(changes.at(-1)?.target, 'ja')
+  })
+
+  test('ManagerRuntime.save preserves concurrent settings edits from another tab', () => {
+    gm = installGMFake({ hostname: 'docs.example' })
+    const tabA = new ManagerRuntime()
+    const tabB = new ManagerRuntime()
+
+    // Tab A saves a glossary entry; GM_setValue in installGMFake does not fire remote=true listeners,
+    // simulating delayed or absent cross-tab listener delivery.
+    tabA.save({
+      patch: {
+        glossary: [{ from: 'Open Translate', to: '开译', target: 'zh-CN' }],
+      },
+    })
+
+    // Tab B still has stale in-memory state and saves a tone patch.
+    const savedByB = tabB.save({ patch: { tone: 'academic' } })
+    assert.equal(savedByB.settings.tone, 'academic')
+    assert.deepEqual(savedByB.settings.glossary, [
+      { from: 'Open Translate', to: '开译', target: 'zh-CN' },
+    ])
+
+    const persisted = JSON.parse(gm.values.get('ot.preferences.v1')!)
+    assert.equal(persisted.settings.tone, 'academic')
+    assert.deepEqual(persisted.settings.glossary, [
+      { from: 'Open Translate', to: '开译', target: 'zh-CN' },
+    ])
+  })
+
+  test('Controller.updateDock preserves concurrent dock edits from another tab', async () => {
+    gm = installGMFake({ hostname: 'b.example' })
+    const savedWidth = Object.getOwnPropertyDescriptor(globalThis, 'innerWidth')
+    const savedHeight = Object.getOwnPropertyDescriptor(globalThis, 'innerHeight')
+    const savedUpdate = Object.getOwnPropertyDescriptor(globalThis, '__OT_UPDATE__')
+    Object.defineProperty(globalThis, 'innerWidth', {
+      value: 1280,
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(globalThis, 'innerHeight', {
+      value: 800,
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(globalThis, '__OT_UPDATE__', {
+      value: {
+        name: 'Open Translate',
+        namespace: 'https://github.com/652036/open-translate',
+        version: '0.6.7',
+        metaURL:
+          'https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js',
+        downloadURL:
+          'https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js',
+      },
+      configurable: true,
+      writable: true,
+    })
+    try {
+      const { Controller } = await import('../../src/userscript/controller')
+      const stubHost = {} as HTMLElement
+      const stubRoot = { querySelector: () => null } as unknown as ShadowRoot
+      const tabB = new Controller(stubHost, stubRoot)
+
+      // Tab A writes a hidden hostname to ot.dock.v1 before Tab B sees any listener event.
+      write(dockKey, { ...getDock(), hidden: ['a.example'] })
+
+      // Tab B updates dock side using a partial patch.
+      tabB.updateDock({ side: 'left' })
+      assert.equal(tabB.options.side, 'left')
+      assert.deepEqual(tabB.options.hidden, ['a.example'])
+      assert.equal(getDock().side, 'left')
+      assert.deepEqual(getDock().hidden, ['a.example'])
+
+      // Tab A hides another host before Tab B appends its own host via functional updater.
+      write(dockKey, { ...getDock(), hidden: ['a.example', 'c.example'] })
+      tabB.updateDock((current) => ({
+        hidden: [...new Set([...current.hidden, 'b.example'])].slice(-500),
+      }))
+      assert.deepEqual(tabB.options.hidden, ['a.example', 'c.example', 'b.example'])
+      assert.deepEqual(getDock().hidden, ['a.example', 'c.example', 'b.example'])
+      assert.equal(getDock().side, 'left')
+    } finally {
+      if (savedWidth) Object.defineProperty(globalThis, 'innerWidth', savedWidth)
+      else delete (globalThis as Record<string, unknown>).innerWidth
+      if (savedHeight) Object.defineProperty(globalThis, 'innerHeight', savedHeight)
+      else delete (globalThis as Record<string, unknown>).innerHeight
+      if (savedUpdate) Object.defineProperty(globalThis, '__OT_UPDATE__', savedUpdate)
+      else delete (globalThis as Record<string, unknown>).__OT_UPDATE__
+    }
+  })
+
+  test('ManagerRuntime.send cancel allows immediate reuse of the same group ID', async () => {
+    gm = installGMFake({ hostname: 'docs.example' })
+    let callCount = 0
+    gm.setRequestHandler((req) => {
+      callCount++
+      if (callCount === 1) {
+        // First request stays pending until aborted.
+        return {
+          abort() {
+            queueMicrotask(() => req.onabort())
+          },
+        }
+      }
+      // Second request resolves normally.
+      queueMicrotask(() =>
+        req.onload({
+          status: 200,
+          finalUrl: req.url,
+          responseText: JSON.stringify([[['重启成功', 'Restart ok']], null, 'en']),
+        }),
+      )
+      return {}
+    })
+
+    const runtime = new ManagerRuntime()
+    const saved = runtime.save({ patch: { provider: 'google', target: 'zh-CN', enhance: false } })
+    await runtime.send({
+      type: 'approve',
+      data: { provider: 'google', connectionId: saved.settings.connectionId },
+    })
+
+    const first = runtime.send({
+      type: 'translate',
+      data: {
+        provider: 'google',
+        connectionId: runtime.config.settings.connectionId,
+        text: 'First request',
+        source: 'en',
+        target: 'zh-CN',
+        hint: '',
+        group: 'g1',
+      },
+    })
+
+    // Wait one microtask so the first request enters GM_xmlhttpRequest and is in-flight.
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await runtime.send({ type: 'cancel', data: 'g1' })
+
+    const second = runtime.send({
+      type: 'translate',
+      data: {
+        provider: 'google',
+        connectionId: runtime.config.settings.connectionId,
+        text: 'Restart ok',
+        source: 'en',
+        target: 'zh-CN',
+        hint: '',
+        group: 'g1',
+      },
+    })
+
+    await assert.rejects(() => first, /cancelled/)
+    const secondResult = (await second) as { text: string }
+    assert.equal(secondResult.text, '重启成功')
+  })
+
+  test('requestViaManager rejects asynchronously on invalid provider configuration', async () => {
+    gm = installGMFake()
+    const missingKeyJob: Job = {
+      provider: 'openai',
+      source: 'en',
+      target: 'zh-CN',
+      text: 'Hello',
+      tone: 'natural',
+    }
+    // Call directly without try/catch to ensure it returns a rejected Promise rather than throwing synchronously.
+    const promise = requestViaManager(missingKeyJob)
+    assert.ok(promise instanceof Promise)
+    await assert.rejects(() => promise, /key/)
   })
 })

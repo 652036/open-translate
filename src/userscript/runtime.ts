@@ -95,7 +95,7 @@ export class ManagerRuntime {
     return this.snapshot
   }
   save(change: Protocol['save'][0], revoke = false) {
-    const next = withSettings(this.state, change, revoke)
+    const next = withSettings(storedState(), change, revoke)
     write(preferencesKey, next)
     return this.apply(next, false)
   }
@@ -164,9 +164,15 @@ export class ManagerRuntime {
         return this.save({ patch: {} }, true)
       case 'translate':
         return this.remote(data as Batch)
-      case 'cancel':
-        this.groups.get(data as string)?.controller.abort()
+      case 'cancel': {
+        const key = data as string
+        const record = this.groups.get(key)
+        if (record) {
+          this.groups.delete(key)
+          record.controller.abort()
+        }
         return true
+      }
       case 'open':
         this.open?.((data as Protocol['open'][0]).page)
         return true

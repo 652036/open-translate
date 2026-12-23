@@ -131,7 +131,6 @@ function Popup({ c, screen }: { c: Controller; screen: Screen }) {
         )}
         {screen === 'hide' && (
           <Hide
-            options={options}
             update={c.updateDock}
             close={c.close}
             hideHere={() => {
