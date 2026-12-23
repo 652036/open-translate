@@ -235,14 +235,106 @@ function wording(text: string, el: HTMLElement, user: string, tw: boolean) {
   if (pitch) return '像 ' + pitch[1] + ' ' + label(details['to stand out and get boosted reach.'])
 }
 
+type LabelPart = { node: Text; before: string }
+const followedBy = /^Followed\s+by(?:\s+|$)/i
+
+// X can render the whole sentence in one text node, or put every name,
+// separator and count in separate spans. Only edit the template. Never flatten
+// the row or put the Chinese ending inside the last person's profile link.
+function followers(parts: LabelPart[], start: number, user: string, tw: boolean) {
+  const { node, before } = parts[start]
+  const text = before.trim()
+  if (!followedBy.test(text)) return
+  const el = node.parentElement!
+  if (el.closest('h1,h2,h3,[role=heading],[role=feed],[role=tablist],aside,[data-testid=UserLocation]'))
+    return
+  const link = el.closest('a')
+  if (
+    link &&
+    (link.origin !== location.origin ||
+      !new RegExp(
+        '^/' + user + '/(?:followers_you_follow|followers_you_know|followers|verified_followers)/?$',
+        'i',
+      ).test(link.pathname))
+  )
+    return
+  const ending = tw ? ' 也追蹤了此帳號' : ' 也关注了此账号'
+  const other = tw ? '你追蹤的另外 ' : '你关注的另外 '
+  const count = /^(?:,?\s*and\s+)?([\d,.]+[KMB]?)\s+others?(?:\s+you follow)?$/i
+  const names = text.replace(followedBy, '')
+  if (names) {
+    const people = /^([\d,.]+[KMB]?)\s+(?:people|users?|accounts?) you follow$/i.exec(names)
+    let subject = names
+    if (people) subject = (tw ? '你追蹤的 ' : '你关注的 ') + people[1] + ' 人'
+    else {
+      const list = /^(.*?),?\s+and\s+(.+)$/.exec(names)
+      if (list) {
+        const last = list[2].replace(count, (_, n) => other + n + ' 人')
+        subject = list[1].replace(/,\s+/g, '、') + ' 和 ' + last
+      }
+    }
+    return { changes: [before.replace(text, () => subject + ending)] }
+  }
+
+  // Find the smallest inline group shared by the prefix and the names.
+  let last = start + 1
+  if (!parts[last] || (link && !link.contains(parts[last].node))) return
+  // The mutual-followers link can be a flex row containing avatars and a
+  // separate text wrapper. Place the ending inside the text wrapper.
+  if (link) {
+    while (parts[last + 1] && link.contains(parts[last + 1].node)) {
+      if (++last - start > 24) return
+    }
+  }
+  let row: HTMLElement | null = el
+  const end = parts[last].node
+  for (let depth = 0; row && !row.contains(end) && depth < 5; depth++) row = row.parentElement
+  if (
+    !row ||
+    !row.contains(end) ||
+    row.matches('main,header,section,[role=main],[data-testid=primaryColumn]') ||
+    row.querySelector(
+      'article,button,h1,h2,h3,nav,[role=feed],[role=tablist],[data-testid=UserName],[data-testid=UserDescription]',
+    ) ||
+    !row.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+  )
+    return
+  const changes = [before.replace(/Followed\s+by\s*$/i, '')]
+  for (let i = start + 1; i < parts.length && row.contains(parts[i].node); i++) {
+    if (changes.length > 24) return
+    const { node: current, before: part } = parts[i]
+    const value = part.trim()
+    const number = count.exec(value)
+    const next = parts[i + 1]
+    // A linked display name can contain commas or the word "and".
+    if (current.parentElement?.closest('a') && !link) changes.push(part)
+    else if (value === ',') changes.push('、')
+    else if (/^,?\s*and$/.test(value)) changes.push(' 和 ')
+    else if (number) changes.push((value.includes('and') ? ' 和 ' : '') + other + number[1] + ' 人')
+    else if (
+      /^[\d,.]+[KMB]?$/.test(value) &&
+      next &&
+      row.contains(next.node) &&
+      /^others?(?:\s+you follow)?$/i.test(next.before.trim())
+    ) {
+      changes.push(other + value, ' 人')
+      i++
+    } else changes.push(part)
+  }
+  return { changes, row, ending }
+}
+
 // Never replace an element. When React updates a label in place, its new text
 // becomes the new original. Removing the translator cannot undo a follow action.
 export class ProfileLabels {
   private edits = new Map<Text, { before: string; after: string }>()
+  private endings = new Map<HTMLElement, Text>()
   get relevant() {
     return this.edits.size > 0 || !!handle()
   }
   restore() {
+    for (const node of this.endings.values()) node.remove()
+    this.endings.clear()
     for (const [node, { before, after }] of this.edits) if (node.data === after) node.data = before
     this.edits.clear()
   }
@@ -273,26 +365,55 @@ export class ProfileLabels {
         return NodeFilter.FILTER_ACCEPT
       },
     })
+    const parts: LabelPart[] = []
+    const endings = new Set(this.endings.values())
+    const active = new Set<HTMLElement>()
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (!(n instanceof Text) || !n.parentElement) continue
+      if (endings.has(n)) continue
       const el = n.parentElement
       const old = this.edits.get(n)
       const before = old && old.after === n.data ? old.before : n.data
-      if (before.length > 180 || el.isContentEditable || (rule?.include && !el.closest(rule.include)))
+      if (before.length > 360 || el.isContentEditable || (rule?.include && !el.closest(rule.include)))
         continue
+      if (before.trim()) parts.push({ node: n, before })
+    }
+    const edit = ({ node, before }: LabelPart, after: string) => {
+      if (after === before) return
+      if (node.data !== after) node.data = after
+      visited.add(node)
+      this.edits.set(node, { before, after })
+    }
+    const tw = s.target === 'zh-TW'
+    for (let i = 0; i < parts.length; i++) {
+      const { node, before } = parts[i]
+      const el = node.parentElement!
+      const social = followers(parts, i, user, tw)
+      if (social && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+        const { row, ending, changes } = social
+        for (let j = 0; j < changes.length; j++) edit(parts[i + j], changes[j])
+        i += changes.length - 1
+        if (row && ending) {
+          const tail = this.endings.get(row) ?? document.createTextNode(ending)
+          if (tail.data !== ending) tail.data = ending
+          if (tail !== row.lastChild) row.append(tail)
+          active.add(row)
+          this.endings.set(row, tail)
+        }
+        continue
+      }
       const text = before.trim()
-      if (!text) continue
-      const translated = wording(
-        text.replace(/\s+/g, ' ').replace(/'/g, '’'),
-        el,
-        user,
-        s.target === 'zh-TW',
-      )
+      const translated = wording(text.replace(/\s+/g, ' ').replace(/'/g, '’'), el, user, tw)
       if (!translated || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue
-      const after = before.replace(text, () => translated)
-      if (n.data !== after) n.data = after
-      visited.add(n)
-      this.edits.set(n, { before, after })
+      edit(
+        parts[i],
+        before.replace(text, () => translated),
+      )
+    }
+    for (const [row, tail] of this.endings) {
+      if (active.has(row)) continue
+      tail.remove()
+      this.endings.delete(row)
     }
     for (const [node, entry] of this.edits)
       if (!visited.has(node)) {

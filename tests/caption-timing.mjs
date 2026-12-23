@@ -108,13 +108,23 @@ for (const firefoxMode of [false, true]) {
             return sample[i][1]
           }
           function tick() {
+            // activeCues can change before the browser dispatches cuechange.
+            // The native track is already readable in that frame. DOM mode
+            // still has to wait for the handler to populate the caption.
+            const active = track.activeCues[0]
+            if (mode === 'track' && active) {
+              const index = sample.findIndex((r) => r[0] === active.text)
+              log[index].cue ??= performance.now()
+            }
             const line = document.querySelector('[data-open-translate=captions]')?.shadowRoot
               ?.textContent
             const i = sample.findIndex((r) => r[1] === line)
             if (i >= 0 && !log[i].out) {
               log[i].out = performance.now()
               log[i].mediaTime = video.currentTime
-              log[i].active = track.activeCues[0]?.text === sample[i][0]
+              log[i].active = active?.text === sample[i][0]
+              log[i].inWindow =
+                !!active && log[i].mediaTime >= active.startTime && log[i].mediaTime < active.endTime
             }
             window.requestAnimationFrame(tick)
           }
@@ -138,7 +148,7 @@ for (const firefoxMode of [false, true]) {
       ])
       assert.equal((await f.requests()).length, sample.length)
       assert.ok(
-        records.every((r) => r.active),
+        records.every((r) => r.active && r.inWindow),
         'Overlay must first appear during the matching cue: ' + JSON.stringify(records),
       )
       assert.ok(

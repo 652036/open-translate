@@ -240,8 +240,15 @@ input[type='color'] {
   max-width: 560px;
 }
 .foot-row .button-group,
+.service-submit > button,
 .foot-row .link {
   flex: none;
+}
+@media (max-width: 540px) {
+  .service-submit > button {
+    width: 100%;
+    min-height: 44px;
+  }
 }
 .button-group {
   display: flex;
@@ -569,6 +576,27 @@ select.control {
 }
 .key-input input:focus {
   box-shadow: none;
+}
+.model-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.model-actions .model-fetch {
+  min-height: 34px;
+  padding: 5px 10px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.model-field select {
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.model-field .warning {
+  overflow-wrap: anywhere;
+  font-weight: 400;
 }
 .search {
   max-width: 280px;

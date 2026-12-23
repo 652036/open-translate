@@ -88,7 +88,7 @@ export function needsSense(text: string, source: Source, target: Lang) {
   return (
     (source === 'en' || source === 'auto') &&
     (target === 'zh-CN' || target === 'zh-TW') &&
-    testWord.test(text)
+    (testWord.test(text) || /\bcooked\b/i.test(text))
   )
 }
 

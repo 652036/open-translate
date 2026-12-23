@@ -37,6 +37,7 @@ export type Action =
 export type PageMessage = { action: Action; approved?: boolean }
 export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
 export type Translation = { text: string; detected?: Lang }
+export const serviceSample = 'Hello, world!'
 type Connection = Pick<Settings, 'provider' | 'connectionId'>
 export type Batch = Connection & {
   text: string
@@ -45,6 +46,7 @@ export type Batch = Connection & {
   hint?: string
   previous?: string
   realtime?: boolean
+  serviceTest?: boolean
   webPrevious?: string
   webLabel?: boolean
   webBio?: boolean
@@ -90,6 +92,21 @@ export async function rpc<K extends keyof Protocol>(
 }
 export function confirmProvider({ provider, connectionId }: Settings) {
   return rpc('approve', { provider, connectionId })
+}
+export async function testSavedService(s: Settings, group: string) {
+  const target = s.target === 'en' ? 'zh-CN' : s.target
+  if (s.provider === 'native')
+    return localTranslate({ ...s, glossary: [], enhance: false }, serviceSample, 'en', target)
+  const result = await rpc('translate', {
+    provider: s.provider,
+    connectionId: s.connectionId,
+    source: 'en',
+    target,
+    text: serviceSample,
+    group,
+    serviceTest: true,
+  })
+  return result.text
 }
 export async function translate(...args: Parameters<typeof translateWithSource>) {
   return (await translateWithSource(...args)).text

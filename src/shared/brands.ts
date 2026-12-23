@@ -64,6 +64,12 @@ export function technicalContext(text: string) {
   if (
     technology.test(text) ||
     technicalRole.test(text) ||
+    (/\bagents? (?:passed|ran|wrote|generated|failed) (?:all |the |its |unit )*(?:checks|tests|code)\b/i.test(
+      text,
+    ) &&
+      /\b(?:Claude|Gemini|OpenAI|Anthropic|Codex|Copilot|Grok|GPT|ChatGPT|DeepSeek|Qwen)\b/.test(
+        text,
+      )) ||
     /\b(?:(?:parallel|coding) sub-?agents?|sub-?agent (?:loops?|workflows?|tools?|orchestration))\b/i.test(
       text,
     )

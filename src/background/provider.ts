@@ -1,5 +1,6 @@
 import { maxCooldownMs } from './rate'
-import { endpoint, engine, validEndpoint, type EngineId, type Profile } from '../shared/catalog'
+import { engine, translationURL, type EngineId, type Profile } from '../shared/catalog'
+import { modelHeaders } from './models'
 import { languages, normalizeLang, type Source, type Lang } from '../shared/languages'
 import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
@@ -68,6 +69,9 @@ function prompt({ source, target, tone, profile, previous, frame }: Job) {
     style,
     'Resolve ambiguous words separately at each occurrence using local syntax, subject and nearby sentences. A repeated word can change meaning. Distinguish proper names from common nouns and figurative expressions from literal uses.',
     'Preserve negation, quantities, units, product names, versions, identifiers, @handles and #hashtags. Do not infer missing facts or add explanations.',
+    tone !== 'literal'
+      ? 'Read slang and clipped headlines in context. Resolve omitted subjects in lists. Check each change against its own starting value, ending value and units. Preserve estimates, signs and the distinction between a change by an amount and a change to a value.'
+      : '',
     tone !== 'literal' && target === 'zh-CN'
       ? '先通读整段，辨明动作主体、受事和修饰关系。跨句的转折、让步和比较要连起来理解，按中文语序表达，保留原有换行。明确每组比较的双方、否定范围和反问的对象，区分对话中的称呼与被评价者。用自然的中文动宾搭配，区分能力、行为和行为产生的具体信息。产品、技术术语与缩写保留英文，同一对象前后用词一致。上下文明确时可省去重复代词，不要补写原文没有的事实。'
       : tone !== 'literal' && target === 'zh-TW'
@@ -114,11 +118,12 @@ function useMicrosoftMarkers(input: string) {
 export function buildRequest(job: Job) {
   const { provider, profile, key, text, source, target } = job
   const e = engine(provider)
-  const base = endpoint(provider, profile)
-  if (!validEndpoint(base)) throw new Error('endpoint')
+  const url = translationURL(provider, profile)
   if (!key && !e.free) throw new Error('key')
-  const url = new URL(base)
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(e.model && modelHeaders(provider, key)),
+  }
   const model = profile?.model || e.model
   const src = source === 'auto' ? undefined : source
   const userText = job.frame
@@ -183,7 +188,6 @@ export function buildRequest(job: Job) {
       body = [{ Text: text }]
       break
     case 'qwen-mt':
-      headers.Authorization = 'Bearer ' + key
       body = {
         model,
         messages: [{ role: 'user', content: text }],
@@ -192,11 +196,6 @@ export function buildRequest(job: Job) {
       }
       break
     case 'chat':
-      if (key) headers.Authorization = 'Bearer ' + key
-      if (provider === 'github') {
-        headers.Accept = 'application/vnd.github+json'
-        headers['X-GitHub-Api-Version'] = '2026-03-10'
-      }
       body = {
         model,
         ...(provider === 'deepseek' || (provider === 'glm' && model === 'glm-4.5-flash')
@@ -211,9 +210,6 @@ export function buildRequest(job: Job) {
       }
       break
     case 'claude':
-      headers['x-api-key'] = key!
-      headers['anthropic-version'] = '2023-06-01'
-      headers['anthropic-dangerous-direct-browser-access'] = 'true'
       body = {
         model,
         max_tokens: 4096,
@@ -223,7 +219,6 @@ export function buildRequest(job: Job) {
       break
     case 'gemini':
       if (!model || !/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('model')
-      headers['x-goog-api-key'] = key!
       url.pathname += model + ':generateContent'
       body = {
         system_instruction: { parts: [{ text: prompt(job) }] },
@@ -387,8 +382,17 @@ async function readBoundedText(response: Response, signal: AbortSignal): Promise
 }
 
 export async function requestWithSource(job: Job, signal?: AbortSignal): Promise<Translation> {
-  const { url, init } = buildRequest(job)
-  const timeout = AbortSignal.timeout(engine(job.provider).model ? 45000 : 18000)
+  const raw = await requestJSON(buildRequest(job), engine(job.provider).model ? 45000 : 18000, signal)
+  return extractTranslation(job, raw)
+}
+
+export type ProviderRequest = { url: URL; init: RequestInit }
+export async function requestJSON(
+  { url, init }: ProviderRequest,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const timeout = AbortSignal.timeout(timeoutMs)
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
   let response: Response
   try {
@@ -407,12 +411,10 @@ export async function requestWithSource(job: Job, signal?: AbortSignal): Promise
     if (err instanceof Error && err.message === 'response') throw err
     throw new Error(signal?.aborted ? 'cancelled' : timeout.aborted ? 'timeout' : 'network')
   }
-  let raw: unknown
   try {
     if (!text.trim()) throw new Error('response')
-    raw = JSON.parse(text)
+    return JSON.parse(text)
   } catch {
     throw new Error('response')
   }
-  return extractTranslation(job, raw)
 }

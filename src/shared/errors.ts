@@ -37,6 +37,14 @@ const labels: Record<string, [string, string]> = {
     'Connection failed. Check your network, service URL and CORS settings.',
   ],
   model: ['请检查模型名称。', 'Check the model name.'],
+  modelsPath: [
+    '无法推断模型列表地址。请填写以 /v1 或 /chat/completions 结尾的地址，或手动输入模型。',
+    'Use a URL ending in /v1 or /chat/completions, or enter the model manually.',
+  ],
+  modelsEmpty: [
+    '没有找到可选模型。请检查服务权限，或手动输入模型名称。',
+    'No models found. Check your access or enter a model manually.',
+  ],
   source: ['请指定原文语言。', 'Choose a source language.'],
   response: [
     '服务未返回有效译文，请检查模型和语言。',

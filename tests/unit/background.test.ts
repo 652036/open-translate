@@ -97,6 +97,14 @@ describe('background storage and service worker', () => {
     )
     assert.equal(denied.ok, false)
     assert.equal(denied.error, 'invalid')
+    const testRequest = { type: 'translate', data: { serviceTest: true, text: 'Hello, world!' } }
+    const fromPage = await env.dispatchMessage(testRequest, { url: 'https://example.com/page' })
+    assert.equal(fromPage.error, 'invalid')
+    const customText = await env.dispatchMessage({
+      type: 'translate',
+      data: { serviceTest: true, text: 'Arbitrary content' },
+    })
+    assert.equal(customText.error, 'invalid')
 
     // Configure rules, glossary, and profile from a trusted extension page.
     const saved = await env.dispatchMessage<Config>({

@@ -169,7 +169,38 @@ export function protectNames(
       /^(?:Surface|Pixel|Galaxy|Windows|Android)$/.test(value) ? value : token(value),
     )
   const technicalTopic = english && (hints?.includes('ai') || technicalContext(input))
-  if (english) text = protectTechnical(text, token, technicalTopic, chinese)
+  if (english) {
+    text = text.replace(
+      /\b(?:CAN FD|[A-Z]{2,6}\d{2,5}[A-Z]\d[A-Z\d]*|PCB|BLDC|CAD|MRR|ARR|TTK)\b/g,
+      token,
+    )
+    const equipment =
+      /\b(?:actuators?|gears?|motors?|torque|robots?|gearbox|controllers?|drives?)\b/i.test(input)
+    if (equipment)
+      text = text.replace(/\b[A-Z][a-zA-Z]{2,26} [A-Z]{1,4}\d{1,5}[A-Z]?\b/g, (name) =>
+        /^(?:The|This|That|Our|Use|With|For|See|Each|Meet|Try|New|From|One|Its|Your) /.test(name)
+          ? name
+          : token(name),
+      )
+    // Product names followed by a version also occur without a company
+    // prefix. Demand a technical context before recognizing unfamiliar names.
+    if (
+      equipment ||
+      technicalTopic ||
+      /\b(?:got|asked|had|used|trying|testing) [A-Z]\w+ \d+\.\d+/.test(input)
+    )
+      text = text.replace(/\b[A-Z][a-z]{2,24} \d+(?:\.\d+){1,3}\b/g, (name, offset: number) =>
+        /^(?:Version|Chapter|Section|Figure|Table|After|Before|From|For|About|Just|Only|Over|Under|Around|At|Between|Part) /.test(
+          name,
+        ) ||
+        /^(?:%| (?:kg|km|mm|m|s|seconds?|hours?|times|days?|years?)\b)/i.test(
+          text.slice(offset + name.length),
+        )
+          ? name
+          : token(name),
+      )
+    text = protectTechnical(text, token, technicalTopic, chinese)
+  }
   text = text.replace(software, token)
   if (english) text = protectBrands(text, token, technicalTopic, comparisonNames(input))
   text = text.replace(apiName, token)
