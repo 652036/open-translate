@@ -39,14 +39,112 @@ function activeText(video: HTMLVideoElement): Cue | undefined {
   }
   return gap
 }
-function captionText(el: HTMLElement, exclude?: string) {
+const RUBY_SKIP_TAGS = new Set(['RT', 'RP'])
+
+const BLOCK_TAGS = new Set([
+  'ADDRESS',
+  'ARTICLE',
+  'ASIDE',
+  'BLOCKQUOTE',
+  'DD',
+  'DETAILS',
+  'DIV',
+  'DL',
+  'DT',
+  'FIELDSET',
+  'FIGCAPTION',
+  'FIGURE',
+  'FOOTER',
+  'FORM',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'HEADER',
+  'HR',
+  'LI',
+  'MAIN',
+  'NAV',
+  'OL',
+  'P',
+  'PRE',
+  'SECTION',
+  'SUMMARY',
+  'TABLE',
+  'TBODY',
+  'TD',
+  'TFOOT',
+  'TH',
+  'THEAD',
+  'TR',
+  'UL',
+])
+
+const BLOCK_DISPLAY = new Set([
+  'block',
+  'flex',
+  'flow-root',
+  'grid',
+  'list-item',
+  'table',
+  'table-caption',
+  'table-footer-group',
+  'table-header-group',
+  'table-row',
+  'table-row-group',
+])
+
+function isBlockElement(el: Element) {
+  const display = getComputedStyle(el).display
+  if (display) return BLOCK_DISPLAY.has(display)
+  return BLOCK_TAGS.has(el.tagName.toUpperCase())
+}
+
+export function captionText(el: HTMLElement, exclude?: string) {
   const output: string[] = []
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const p = node.parentElement
-    if (p && visibleRect(p) && (!exclude || !p.closest(exclude))) output.push(node.textContent ?? '')
+  const pushSpace = () => {
+    if (output.length && !/\s$/.test(output[output.length - 1])) output.push(' ')
   }
-  return output.join('')
+  const walk = (node: Node, isRoot: boolean) => {
+    if (node.nodeType === 3) {
+      const p = node.parentElement
+      if (p && visibleRect(p) && (!exclude || !p.closest(exclude))) {
+        const text = node.textContent ?? ''
+        if (text) output.push(text)
+      }
+      return
+    }
+    if (node.nodeType !== 1) return
+    const element = node as Element
+    const tag = element.tagName.toUpperCase()
+    if (RUBY_SKIP_TAGS.has(tag)) return
+    if (exclude && element.closest(exclude)) return
+    if (tag === 'BR') {
+      if (
+        element.parentElement &&
+        visibleRect(element.parentElement) &&
+        getComputedStyle(element).display !== 'none'
+      ) {
+        pushSpace()
+      }
+      return
+    }
+    const block = !isRoot && isBlockElement(element)
+    if (block) {
+      const before = output.length
+      for (const child of Array.from(element.childNodes)) walk(child, false)
+      if (output.length > before) {
+        if (before > 0 && !/\s$/.test(output[before - 1])) output.splice(before, 0, ' ')
+        if (!/\s$/.test(output[output.length - 1])) output.push(' ')
+      }
+      return
+    }
+    for (const child of Array.from(element.childNodes)) walk(child, false)
+  }
+  walk(el, true)
+  return compact(output.join(''))
 }
 type Cue = {
   text: string

@@ -14506,10 +14506,28 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   };
 
   // src/content/caption-buffer.ts
+  function fragmentText(node) {
+    if (node.nodeType === 3) return node.textContent ?? "";
+    if (node.nodeType === 1) {
+      let tag = node.tagName?.toUpperCase();
+      if (tag === "RT" || tag === "RP") return "";
+      if (tag === "BR") return " ";
+    }
+    let children = node.childNodes;
+    if (!children?.length) return node.nodeType === 1 ? "" : node.textContent ?? "";
+    let out = "";
+    for (let child of Array.from(children)) out += fragmentText(child);
+    return out;
+  }
+  function stripCueMarkup(text) {
+    return text.replace(/<rp(?=[\s./>])[^>]*>[\s\S]*?(?:<\/rp\s*>|(?=<(?:rt|\/ruby)(?=[\s./>]))|$)/gi, "").replace(/<rt(?=[\s./>])[^>]*>[\s\S]*?(?:<\/rt\s*>|(?=<(?:rt|rp|\/ruby)(?=[\s./>]))|$)/gi, "").replace(/<br(?=[\s/>])[^>]*>/gi, " ").replace(/<[^>]*>/g, "");
+  }
   function cueText(cue) {
     try {
       let vtt = cue;
-      return typeof vtt.text != "string" ? "" : compact(vtt.getCueAsHTML?.().textContent ?? vtt.text.replace(/<[^>]*>/g, ""));
+      if (typeof vtt.text != "string") return "";
+      let fragment = vtt.getCueAsHTML?.();
+      return compact(fragment ? fragmentText(fragment) : stripCueMarkup(vtt.text));
     } catch {
       return "";
     }
@@ -14616,13 +14634,90 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     }
     return gap;
   }
+  var RUBY_SKIP_TAGS = /* @__PURE__ */ new Set(["RT", "RP"]), BLOCK_TAGS = /* @__PURE__ */ new Set([
+    "ADDRESS",
+    "ARTICLE",
+    "ASIDE",
+    "BLOCKQUOTE",
+    "DD",
+    "DETAILS",
+    "DIV",
+    "DL",
+    "DT",
+    "FIELDSET",
+    "FIGCAPTION",
+    "FIGURE",
+    "FOOTER",
+    "FORM",
+    "H1",
+    "H2",
+    "H3",
+    "H4",
+    "H5",
+    "H6",
+    "HEADER",
+    "HR",
+    "LI",
+    "MAIN",
+    "NAV",
+    "OL",
+    "P",
+    "PRE",
+    "SECTION",
+    "SUMMARY",
+    "TABLE",
+    "TBODY",
+    "TD",
+    "TFOOT",
+    "TH",
+    "THEAD",
+    "TR",
+    "UL"
+  ]), BLOCK_DISPLAY = /* @__PURE__ */ new Set([
+    "block",
+    "flex",
+    "flow-root",
+    "grid",
+    "list-item",
+    "table",
+    "table-caption",
+    "table-footer-group",
+    "table-header-group",
+    "table-row",
+    "table-row-group"
+  ]);
+  function isBlockElement(el) {
+    let display = getComputedStyle(el).display;
+    return display ? BLOCK_DISPLAY.has(display) : BLOCK_TAGS.has(el.tagName.toUpperCase());
+  }
   function captionText(el, exclude) {
-    let output = [], walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      let p3 = node.parentElement;
-      p3 && visibleRect(p3) && (!exclude || !p3.closest(exclude)) && output.push(node.textContent ?? "");
-    }
-    return output.join("");
+    let output = [], pushSpace = () => {
+      output.length && !/\s$/.test(output[output.length - 1]) && output.push(" ");
+    }, walk = (node, isRoot) => {
+      if (node.nodeType === 3) {
+        let p3 = node.parentElement;
+        if (p3 && visibleRect(p3) && (!exclude || !p3.closest(exclude))) {
+          let text = node.textContent ?? "";
+          text && output.push(text);
+        }
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      let element2 = node, tag = element2.tagName.toUpperCase();
+      if (RUBY_SKIP_TAGS.has(tag) || exclude && element2.closest(exclude)) return;
+      if (tag === "BR") {
+        element2.parentElement && visibleRect(element2.parentElement) && getComputedStyle(element2).display !== "none" && pushSpace();
+        return;
+      }
+      if (!isRoot && isBlockElement(element2)) {
+        let before = output.length;
+        for (let child of Array.from(element2.childNodes)) walk(child, !1);
+        output.length > before && (before > 0 && !/\s$/.test(output[before - 1]) && output.splice(before, 0, " "), /\s$/.test(output[output.length - 1]) || output.push(" "));
+        return;
+      }
+      for (let child of Array.from(element2.childNodes)) walk(child, !1);
+    };
+    return walk(el, !0), compact(output.join(""));
   }
   function ownerOf(el) {
     let scope = twitter ? el.closest("[data-testid=videoComponent], article") : null;

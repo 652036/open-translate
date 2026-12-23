@@ -3,11 +3,34 @@ import { isTargetText } from '../shared/languages'
 import type { Settings } from '../shared/settings'
 import { compact, hasWords } from '../shared/text'
 
+function fragmentText(node: Node): string {
+  if (node.nodeType === 3) return node.textContent ?? ''
+  if (node.nodeType === 1) {
+    const tag = (node as Element).tagName?.toUpperCase()
+    if (tag === 'RT' || tag === 'RP') return ''
+    if (tag === 'BR') return ' '
+  }
+  const children = node.childNodes
+  if (!children?.length) return node.nodeType === 1 ? '' : (node.textContent ?? '')
+  let out = ''
+  for (const child of Array.from(children)) out += fragmentText(child)
+  return out
+}
+
+function stripCueMarkup(text: string) {
+  return text
+    .replace(/<rp(?=[\s./>])[^>]*>[\s\S]*?(?:<\/rp\s*>|(?=<(?:rt|\/ruby)(?=[\s./>]))|$)/gi, '')
+    .replace(/<rt(?=[\s./>])[^>]*>[\s\S]*?(?:<\/rt\s*>|(?=<(?:rt|rp|\/ruby)(?=[\s./>]))|$)/gi, '')
+    .replace(/<br(?=[\s/>])[^>]*>/gi, ' ')
+    .replace(/<[^>]*>/g, '')
+}
+
 export function cueText(cue: TextTrackCue) {
   try {
     const vtt = cue as VTTCue
     if (typeof vtt.text !== 'string') return ''
-    return compact(vtt.getCueAsHTML?.().textContent ?? vtt.text.replace(/<[^>]*>/g, ''))
+    const fragment = vtt.getCueAsHTML?.()
+    return compact(fragment ? fragmentText(fragment) : stripCueMarkup(vtt.text))
   } catch {
     return ''
   }

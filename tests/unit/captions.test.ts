@@ -24,35 +24,58 @@ class FakeRect {
   }
 }
 
+const FAKE_BLOCK_TAGS = new Set(['DIV', 'P', 'LI', 'BLOCKQUOTE', 'SECTION', 'ARTICLE'])
+
+class FakeText {
+  nodeType = 3
+  constructor(
+    public textContent: string,
+    public parentElement: FakeElement | null = null,
+  ) {}
+}
+
 class FakeElement {
+  nodeType = 1
   dataset: Record<string, string> = {}
   style: Record<string, unknown> = { cssText: '', setProperty() {} }
   translate = true
   dir = ''
   lang = ''
+  visible = true
+  className = ''
   parentElement: FakeElement | null = null
   children: FakeElement[] = []
+  childNodes: Array<FakeElement | FakeText> = []
   shadowRoot: FakeElement | null = null
   private _text = ''
   constructor(public tagName: string) {}
   checkVisibility() {
-    return true
+    return this.visible && this.style.display !== 'none' && this.style.visibility !== 'hidden'
   }
-  get textContent() {
+  get textContent(): string {
+    if (this.childNodes.length) return this.childNodes.map((n) => n.textContent).join('')
     return this._text
   }
   set textContent(value: string) {
     this._text = value
+    this.children = []
+    this.childNodes = value ? [new FakeText(value, this)] : []
     onDomMutation?.()
   }
   attachShadow() {
     this.shadowRoot = new FakeElement('#shadow')
     return this.shadowRoot
   }
-  append(child: FakeElement) {
-    if (child.parentElement && child.parentElement !== this) child.remove()
-    if (!this.children.includes(child)) this.children.push(child)
-    child.parentElement = this
+  append(...nodes: Array<FakeElement | FakeText | string>) {
+    for (const item of nodes) {
+      const child = typeof item === 'string' ? new FakeText(item, this) : item
+      if (child instanceof FakeElement) {
+        if (child.parentElement && child.parentElement !== this) child.remove()
+        if (!this.children.includes(child)) this.children.push(child)
+      }
+      if (!this.childNodes.includes(child)) this.childNodes.push(child)
+      child.parentElement = this
+    }
     onDomMutation?.()
   }
   remove() {
@@ -60,13 +83,34 @@ class FakeElement {
     const list = this.parentElement.children
     const i = list.indexOf(this)
     if (i >= 0) list.splice(i, 1)
+    const nodes = this.parentElement.childNodes
+    const j = nodes.indexOf(this)
+    if (j >= 0) nodes.splice(j, 1)
     this.parentElement = null
     onDomMutation?.()
   }
   getBoundingClientRect() {
+    if (!this.visible || this.style.display === 'none') return new FakeRect(0, 0, 0, 0)
     return new FakeRect(0, 0, 640, 360)
   }
-  closest() {
+  matches(selector: string) {
+    for (const raw of selector.split(',')) {
+      const part = raw.trim()
+      if (!part) continue
+      if (part.startsWith('.')) {
+        if (this.className.split(/\s+/).includes(part.slice(1))) return true
+      } else if (/^[a-zA-Z0-9-]+$/.test(part)) {
+        if (this.tagName === part.toUpperCase()) return true
+      } else if (part === '[translate=no]') {
+        if (!this.translate) return true
+      }
+    }
+    return false
+  }
+  closest(selector: string): FakeElement | null {
+    for (let el: FakeElement | null = this; el; el = el.parentElement) {
+      if (el.matches(selector)) return el
+    }
     return null
   }
   querySelectorAll(selector: string) {
@@ -120,7 +164,13 @@ Object.assign(globalThis, {
     observe() {}
     disconnect() {}
   },
-  getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
+  getComputedStyle: (el?: FakeElement) => ({
+    display:
+      (typeof el?.style?.display === 'string' && el.style.display) ||
+      (el && FAKE_BLOCK_TAGS.has(el.tagName) ? 'block' : 'inline'),
+    visibility: (typeof el?.style?.visibility === 'string' && el.style.visibility) || 'visible',
+    opacity: (typeof el?.style?.opacity === 'string' && el.style.opacity) || '1',
+  }),
   performance: { now: () => fakeNow },
   window: {
     innerWidth: 1280,
@@ -178,7 +228,8 @@ Object.assign(globalThis, {
   },
 })
 
-const { Captions, hasSentenceBoundary, isRollingUpdate } = await import('../../src/content/captions')
+const { Captions, captionText, hasSentenceBoundary, isRollingUpdate } =
+  await import('../../src/content/captions')
 
 async function flushMicrotasks() {
   for (let i = 0; i < 6; i++) await Promise.resolve()
@@ -544,4 +595,95 @@ test('Discrete cue switch cancels in-flight request without blanking, while empt
   assert.equal(line.textContent, '')
 
   captions.setMode('off')
+})
+
+function el(
+  tag: string,
+  children: Array<FakeElement | string> = [],
+  opts?: { className?: string; display?: string; visible?: boolean },
+) {
+  const node = new FakeElement(tag.toUpperCase())
+  if (opts?.className) node.className = opts.className
+  if (opts?.display) node.style.display = opts.display
+  if (opts?.visible === false) node.visible = false
+  if (children.length) node.append(...children)
+  return node
+}
+
+test('captionText preserves <br> and block line breaks without splitting inline spans', () => {
+  // <br> line break inside a single container
+  const brCaption = el('span', ['Hello', el('br'), 'world'])
+  assert.equal(captionText(brCaption as unknown as HTMLElement), 'Hello world')
+
+  // Multiple <br> tags collapse cleanly
+  const multiBr = el('div', ['First', el('br'), el('br'), 'Second'])
+  assert.equal(captionText(multiBr as unknown as HTMLElement), 'First Second')
+
+  // Hidden <br> does not insert a space
+  const hiddenBr = el('span', ['Hel', el('br', [], { display: 'none' }), 'lo'])
+  assert.equal(captionText(hiddenBr as unknown as HTMLElement), 'Hello')
+
+  // Nested <div> and <p> lines
+  const divLines = el('div', [el('div', ['Line one']), el('div', ['Line two'])])
+  assert.equal(captionText(divLines as unknown as HTMLElement), 'Line one Line two')
+
+  const pLines = el('div', [el('p', ['Alpha']), el('p', ['Beta'])])
+  assert.equal(captionText(pLines as unknown as HTMLElement), 'Alpha Beta')
+
+  // Block-styled spans act as line boundaries
+  const blockSpans = el('div', [
+    el('span', ['First line'], { display: 'block' }),
+    el('span', ['Second line'], { display: 'block' }),
+  ])
+  assert.equal(captionText(blockSpans as unknown as HTMLElement), 'First line Second line')
+
+  // Adjacent inline spans stay joined without extra spaces
+  const inlineSpans = el('div', [el('span', ['Hel']), el('span', ['lo']), el('span', ['!'])])
+  assert.equal(captionText(inlineSpans as unknown as HTMLElement), 'Hello!')
+
+  // Inline-block spans also stay joined without extra spaces
+  const inlineBlockSpans = el('div', [
+    el('span', ['Kara'], { display: 'inline-block' }),
+    el('span', ['oke'], { display: 'inline-block' }),
+  ])
+  assert.equal(captionText(inlineBlockSpans as unknown as HTMLElement), 'Karaoke')
+
+  // Hidden block element between inline spans does not split the word
+  const hiddenBlock = el('div', [
+    el('span', ['Hel']),
+    el('div', ['hidden'], { visible: false }),
+    el('span', ['lo']),
+  ])
+  assert.equal(captionText(hiddenBlock as unknown as HTMLElement), 'Hello')
+})
+
+test('captionText strips <rt> and <rp> ruby annotations and respects exclude selectors', () => {
+  const ruby = el('div', [el('ruby', ['漢字', el('rt', ['かんじ'])])])
+  assert.equal(captionText(ruby as unknown as HTMLElement), '漢字')
+
+  const rubyWithRp = el('div', [
+    el('ruby', ['漢字', el('rp', ['(']), el('rt', ['かんじ']), el('rp', [')'])]),
+    'を読む',
+  ])
+  assert.equal(captionText(rubyWithRp as unknown as HTMLElement), '漢字を読む')
+
+  const rubyWithNestedRt = el('div', [
+    el('ruby', ['東京', el('rt', [el('span', ['とう']), el('span', ['きょう'])])]),
+    el('br'),
+    'へ行く',
+  ])
+  assert.equal(captionText(rubyWithNestedRt as unknown as HTMLElement), '東京 へ行く')
+
+  // Excluded child selector is skipped without breaking surrounding text
+  const withExcluded = el('div', [
+    el('span', ['Speaker: '], { className: 'speaker-label' }),
+    el('span', ['Hello']),
+    el('br'),
+    el('span', ['world']),
+  ])
+  assert.equal(captionText(withExcluded as unknown as HTMLElement, '.speaker-label'), 'Hello world')
+
+  // Excluded root returns empty string
+  const excludedRoot = el('div', ['Ignored'], { className: 'speaker-label' })
+  assert.equal(captionText(excludedRoot as unknown as HTMLElement, '.speaker-label'), '')
 })
