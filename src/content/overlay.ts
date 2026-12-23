@@ -81,6 +81,15 @@ export class Overlay {
   private timer = 0
   private group = ''
   private capture?: HTMLElement
+  private clearSlot(slot: 'float' | 'panel' | 'quick' | 'originalTip' | 'toast' | 'capture') {
+    this[slot]?.remove()
+    this[slot] = undefined
+  }
+  private clearToast() {
+    clearTimeout(this.timer)
+    this.timer = 0
+    this.clearSlot('toast')
+  }
   constructor(public s: Settings) {
     this.host.dataset.openTranslate = 'controls'
     this.host.translate = false
@@ -105,7 +114,7 @@ export class Overlay {
     window.addEventListener(
       'scroll',
       () => {
-        this.quick?.remove()
+        this.clearSlot('quick')
       },
       { passive: true },
     )
@@ -116,7 +125,7 @@ export class Overlay {
   update(s: Settings, running: boolean, toggle: () => void) {
     this.s = s
     this.wrap.className = 'wrap ' + s.theme
-    this.float?.remove()
+    this.clearSlot('float')
     if (!s.floating) return
     const title = running ? this.t('显示原文', 'Show original') : this.t('翻译网页', 'Translate page')
     this.float = button(this.t('译', 'A文'), toggle, 'float' + (running ? ' on' : ''))
@@ -125,28 +134,25 @@ export class Overlay {
     this.wrap.append(this.float)
   }
   info(message: string) {
-    this.toast?.remove()
-    clearTimeout(this.timer)
+    this.clearToast()
     this.toast = element('div', 'toast', message)
     this.toast.setAttribute('role', 'status')
     this.wrap.append(this.toast)
-    this.timer = window.setTimeout(() => this.toast?.remove(), 3800)
+    this.timer = window.setTimeout(() => this.clearToast(), 3800)
   }
   error(err: unknown) {
     this.info(explain(err, this.s.locale))
   }
   dismiss() {
     this.hideOriginal()
-    this.panel?.remove()
-    this.panel = undefined
-    this.quick?.remove()
-    this.capture?.remove()
+    this.clearSlot('panel')
+    this.clearSlot('quick')
+    this.clearSlot('capture')
     if (this.group) cancel(this.group)
     this.group = ''
   }
   hideOriginal() {
-    this.originalTip?.remove()
-    this.originalTip = undefined
+    this.clearSlot('originalTip')
   }
   original(text: string, x: number, y: number) {
     this.hideOriginal()
@@ -159,7 +165,7 @@ export class Overlay {
     position(tip, new DOMRect(x, y, 0, 0))
   }
   selection(rect: DOMRect, open: () => void) {
-    this.quick?.remove()
+    this.clearSlot('quick')
     this.quick = button(this.t('译', 'Translate'), open, 'quick')
     this.wrap.append(this.quick)
     position(this.quick, rect)
@@ -305,17 +311,19 @@ export class Overlay {
           }),
         )
     } catch (err) {
+      if (group !== this.group) return
       value.textContent = explain(err, s.locale)
       buttons.append(
         button(this.t('重试', 'Retry'), () => void this.preview(text, rect, draft, context)),
         button(this.t('设置', 'Settings'), () => void rpc('open', { page: 'services' })),
       )
     }
+    if (group !== this.group) return
     position(panel, rect)
   }
   screenshot() {
     this.dismiss()
-    this.toast?.remove()
+    this.clearToast()
     const overlay = element('div', 'capture')
     this.capture = overlay
     const box = element('div')
@@ -328,9 +336,25 @@ export class Overlay {
     )
     this.wrap.append(overlay)
     let start: { x: number; y: number } | undefined
+    let pointerId: number | undefined
+    const finishCapture = () => {
+      start = undefined
+      if (pointerId !== undefined) {
+        const id = pointerId
+        pointerId = undefined
+        try {
+          if (overlay.hasPointerCapture?.(id)) overlay.releasePointerCapture(id)
+        } catch {
+          /* Pointer capture may already be released. */
+        }
+      }
+      if (this.capture === overlay) this.clearSlot('capture')
+      else overlay.remove()
+    }
     overlay.onpointerdown = (e) => {
       if (!e.isTrusted || e.button !== 0) return
       start = { x: e.clientX, y: e.clientY }
+      pointerId = e.pointerId
       overlay.setPointerCapture(e.pointerId)
       overlay.append(box)
     }
@@ -345,11 +369,16 @@ export class Overlay {
         height: Math.abs(y - start.y) + 'px',
       })
     }
+    overlay.onpointercancel = () => {
+      finishCapture()
+    }
+    overlay.onlostpointercapture = () => {
+      if (start) finishCapture()
+    }
     overlay.onpointerup = async (e) => {
       if (!start || !e.isTrusted) return
-      start = undefined
       const rect = box.getBoundingClientRect()
-      overlay.remove()
+      finishCapture()
       if (rect.width < 8 || rect.height < 8) return
       if (this.float) this.float.hidden = true
       try {
