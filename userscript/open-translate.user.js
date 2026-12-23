@@ -9356,8 +9356,11 @@
       let label = text.match(/^((?:⟦\d+⟧)*)([^⟦⟧]+)((?:⟦\d+⟧)*)$/u), local = label && translateLabel(label[2], options.source, target);
       if (label && local) return label[1] + local + label[3];
     }
-    if (webFrame && masked === text && !/[⟦⟧]/.test(text) && hasWords(text)) {
-      let input = [webFrame.before, "⟦0⟧" + text + "⟦1⟧", webFrame.after].filter(Boolean).join(" ");
+    if (webFrame && !parts.prefix && !parts.suffix && !parts.line && !/[⟦⟧]/.test(text) && !/[⟦⟧]/.test(webFrame.before) && !/[⟦⟧]/.test(webFrame.after) && hasWords(masked)) {
+      let innerIds = [...masked.matchAll(marker)].map((m3) => Number(m3[1])), startId = innerIds.length ? Math.max(...innerIds) + 1 : 0, endId = startId + 1, sent = /* @__PURE__ */ new Map(), payload = protection.aliases.size > 0 && !/OTX\s*\d+\s*Q/i.test(webFrame.before + " " + webFrame.after) ? masked.replace(marker, (key) => {
+        let word2 = protection.aliases.get(key);
+        return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
+      }) : masked, input = [webFrame.before, `⟦${startId}⟧${payload}⟦${endId}⟧`, webFrame.after].filter(Boolean).join(" ");
       if (utf8.encode(input).length <= limit) {
         let output2;
         try {
@@ -9366,8 +9369,16 @@
           if (!(err2 instanceof Error && err2.message === "markers")) throw err2;
         }
         if (output2 !== void 0) {
-          let selected = /^[^⟦⟧]*⟦\s*0\s*⟧([^⟦⟧]+)⟦\s*1\s*⟧[^⟦⟧]*$/u.exec(output2)?.[1].trim();
-          if (selected && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
+          let selected = new RegExp(
+            `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
+            "u"
+          ).exec(output2)?.[1].trim();
+          selected && sent.size && (selected = selected.replace(
+            /(?:[@#＠＃][ \t]*)?OTX\s*(\d{1,8})\s*Q/gi,
+            (m3, n2) => sent.get("OTX" + n2 + "Q") ?? m3
+          )), selected && (selected = selected.replace(marker, "⟦$1⟧"));
+          let sortedIds = (value) => [...value.matchAll(marker)].map((m3) => m3[1]).sort().join(",");
+          if (selected && !(sent.size && /OTX\s*\d+\s*Q/i.test(selected)) && !/[⟦⟧]/.test(stripMarkers(selected)) && sortedIds(selected) === sortedIds(masked) && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
             return restore(selected);
         }
       }
