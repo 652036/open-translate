@@ -101,6 +101,7 @@ try {
   await Promise.all([confirm.waitForEvent('close'), install.click()])
   if (offline) {
     await checkTimeline()
+    await checkReadingPosition()
     await checkProfile()
     await checkModernProfile()
     const index = process.argv.indexOf('--speech-pack')
@@ -323,6 +324,104 @@ async function checkTimeline() {
     'Both modes and touch restore passed for the installed userscript with local X and translation fixtures. Reply metrics:',
     initial,
   )
+}
+
+// Use the translation-only preference saved by checkTimeline. The whole post
+// is a single text node, so keeping the post itself still would lose the line.
+async function checkReadingPosition() {
+  const page = await ctx.newPage()
+  await page.setViewportSize({ width: 390, height: 850 })
+  const url = 'https://x.com/field_notes/status/17'
+  const source = Array.from(
+    { length: 15 },
+    (_, i) => 'Part ' + (i + 1) + ' We left the hills and walked down to the coast before nightfall.',
+  ).join('\n\n')
+  await page.route(url, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html lang=en><meta name=viewport content="width=device-width,initial-scale=1">
+      <style>body{margin:0;padding:18px;background:black;color:white;font:17px/26px system-ui}
+      [data-testid=tweetText]{white-space:pre-wrap}</style>
+      <main><article><div data-testid=tweetText>${source}</div></article></main></html>`,
+    }),
+  )
+  const pattern = 'https://translate.googleapis.com/**'
+  let calls = 0
+  const respond = async (route) => {
+    const text = new URL(route.request().url()).searchParams.get('q')
+    const answer = text.replace(
+      /Part (\d+) We left [^.]+\./g,
+      (_, n) =>
+        '第' +
+        n +
+        '段 我们离开了那片起伏的山丘，沿着山坡上的小路一路向下，终于赶在天完全黑下来之前，步行抵达了海岸。',
+    )
+    calls++
+    await route.fulfill({ json: [[[answer, text]]], headers: { 'access-control-allow-origin': '*' } })
+  }
+  await ctx.route(pattern, respond)
+  try {
+    await page.goto(url)
+    await page.locator('[data-open-translate=userscript]').waitFor({ state: 'attached' })
+    const post = page.locator('[data-testid=tweetText]')
+    const top = (key) =>
+      post.evaluate((el, key) => {
+        const node = el.firstChild
+        const i = node.textContent.indexOf(key)
+        if (i < 0) throw Error('Missing paragraph ' + key)
+        const range = new Range()
+        range.setStart(node, i)
+        range.setEnd(node, i + 1)
+        return range.getBoundingClientRect().top
+      }, key)
+    const cdp = await ctx.newCDPSession(page)
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+    const tap = async () => {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: 368, y: 366 }],
+      })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    // At scrollY=0 we have the lowest possible screen position of the
+    // original paragraph. Exercise both an exact restore and this limit.
+    assert.equal(await page.evaluate(() => scrollY), 0)
+    const limit = await top('Part 3 ')
+    for (const target of [limit - 10, limit + 5]) {
+      await tap()
+      await post.filter({ hasText: '第3段' }).waitFor()
+      await page.evaluate(
+        (dy) => scrollBy({ top: dy, behavior: 'instant' }),
+        (await top('第3段')) - target,
+      )
+      const y = await top('第3段')
+      assert.ok(Math.abs(y - target) < 2)
+      assert.ok(await page.evaluate(() => scrollY > 0))
+      const sent = calls
+      await tap()
+      await post.filter({ hasText: 'Part 3 ' }).waitFor()
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      )
+      const restored = await top('Part 3 ')
+      const expected = Math.min(y, limit)
+      assert.ok(Math.abs(expected - restored) < 2, 'Paragraph 3 moved from ' + y + ' to ' + restored)
+      if (y > limit) assert.equal(await page.evaluate(() => scrollY), 0)
+      assert.equal(await post.innerText(), source)
+      assert.equal(calls, sent)
+      console.log(
+        'Installed script touch restore, paragraph 3',
+        y,
+        '→',
+        restored,
+        'px, expected',
+        expected,
+      )
+    }
+  } finally {
+    await ctx.unroute(pattern, respond)
+    await page.close()
+  }
 }
 
 async function checkProfile() {

@@ -238,8 +238,16 @@ export function endpoint(id: EngineId, profile?: Profile) {
 }
 export function validEndpoint(input: string) {
   try {
+    if (
+      input.length > 1024 ||
+      !/^https?:\/\/[^/]/i.test(input) ||
+      /^https?:\/\/[^/]*@/i.test(input) ||
+      /[\p{Cc}\s\\?#]/u.test(input)
+    )
+      return false
     const url = new URL(input)
     return (
+      !url.hostname.includes('*') &&
       !url.username &&
       !url.password &&
       !url.hash &&
@@ -250,6 +258,20 @@ export function validEndpoint(input: string) {
   } catch {
     return false
   }
+}
+// The configured string (including its path) is still the credential identity.
+// Only expand unambiguous OpenAI bases. A relay may use its own full route.
+export function translationURL(id: EngineId, profile?: Profile) {
+  const raw = endpoint(id, profile)
+  if (!validEndpoint(raw)) throw new Error('endpoint')
+  const url = new URL(raw)
+  if (id === 'custom' || id === 'ollama') {
+    const path = url.pathname.replace(/\/+$/, '')
+    if (!path) url.pathname = '/v1/chat/completions'
+    else if (/\/v\d+(?:beta\d*)?$/i.test(path)) url.pathname = path + '/chat/completions'
+    else if (path.endsWith('/chat/completions')) url.pathname = path
+  }
+  return url
 }
 export function originPattern(url: string) {
   const { protocol, hostname } = new URL(url)

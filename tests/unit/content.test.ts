@@ -270,7 +270,7 @@ describe('content segments, render, input, and twitter', () => {
     dom.location.pathname = '/messages/123'
     assert.equal(twitterMod.readableTweet(outer as unknown as HTMLElement), false)
 
-    // alignBioBreaks rejoins trailing text moved after a newline marker
+    // Rejoin trailing text only when the same line's own break moved.
     const bioSeg = {
       parent: outer as unknown as HTMLElement,
       nodes: [],
@@ -279,7 +279,10 @@ describe('content segments, render, input, and twitter', () => {
       marks: [{ type: 'newline' as const }],
       bio: true,
     }
-    assert.equal(twitterMod.alignBioBreaks(bioSeg, '建设者 ⟦0⟧者\n作家'), '建设者 者⟦0⟧\n作家')
+    assert.equal(twitterMod.alignTweetBreaks(bioSeg, '建设者 ⟦0⟧者\n作家'), '建设者 者⟦0⟧\n作家')
+    for (const unaligned of ['甲⟦0⟧乙', '甲⟦1⟧乙\n丙', '甲⟦0⟧乙⟦1⟧\n丙', '甲⟦0⟧乙\n丙\n丁']) {
+      assert.equal(twitterMod.alignTweetBreaks(bioSeg, unaligned), unaligned)
+    }
 
     // replaceTweetText updates text nodes in place and restores cleanly unless modified
     const t1 = dom.document.createTextNode('  Hello ')

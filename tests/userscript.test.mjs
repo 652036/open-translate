@@ -48,7 +48,8 @@ test('Metadata is self contained, reproducible and limited to manager APIs', asy
   assert.equal(header.match(/@version\s+(\S+)/)[1], version)
   assert.match(header, /@noframes/)
   assert.match(header, /@connect\s+translate\.googleapis\.com/)
-  assert.doesNotMatch(header, /@(?:connect\s+\*|grant\s+unsafeWindow|require|resource)/)
+  assert.equal(header.match(/^\/\/ @connect\s+\*$/gm)?.length, 1)
+  assert.doesNotMatch(header, /@(?:grant\s+unsafeWindow|require|resource)/)
   assert.doesNotMatch(script, /\bchrome\.(storage|runtime|tabs|permissions)|\beval\(|\bnew Function\(/)
 })
 
@@ -212,7 +213,7 @@ test('Dragging to the other edge persists and hiding/restoring respects page, si
   assert.deepEqual(await requests(), [])
 })
 
-test('Touch tap translates and restores, long press opens controls, mobile drag does not translate', async (t) => {
+test('Touch tap translates and restores, long press and drag open settings without translating', async (t) => {
   const f = await fixture(t, { touch: true, width: 360, height: 700 })
   const { page, ball, popup, screen, ctx, requests, output, button, reload } = f
   const point = await boxCenter(ball)
@@ -232,7 +233,15 @@ test('Touch tap translates and restores, long press opens controls, mobile drag 
   await button('关闭').tap()
   await touch('touchStart', point)
   await touch('touchMove', { x: 44, y: 600 })
+  assert.equal(await popup.count(), 0)
   await touch('touchEnd')
+  await screen('quick')
+  const configure = popup.getByTitle('配置翻译服务')
+  assert.equal(await configure.innerText(), '设置')
+  assert.ok((await configure.boundingBox()).height >= 40)
+  await configure.tap()
+  await screen('services')
+  await button('关闭').tap()
   assert.equal((await requests()).length, sent)
   await ball.tap()
   await output.first().waitFor()
@@ -270,6 +279,9 @@ test('Touch dock and panel keep their anchor as browser bars resize the page, in
   await send('touchStart', initial)
   await send('touchMove', { x: 20, y: 624 })
   await send('touchEnd')
+  await f.screen('quick')
+  await checkFit(f)
+  await button('关闭').tap()
   const dragged = { x: 22, y: 624 }
   assert.deepEqual(await boxCenter(ball), dragged)
   await resize(390, 830)
@@ -311,14 +323,129 @@ test('Pinning the side panel, Alt+S and Alt+W keep the page usable', async (t) =
   await output.first().waitFor({ state: 'detached' })
 })
 
+test('Paragraph progress follows visible work without changing the original markup or layout on touch', async (t) => {
+  const html =
+    '<!doctype html><html lang=en><meta name=viewport content="width=device-width"><body><article>' +
+    Array.from({ length: 6 }, (_, i) => '<p>Some readable text on line ' + i + '.</p>').join('') +
+    '</article><div style="height:1500px"></div></body></html>'
+  const { page, ball, output } = await fixture(t, { touch: true, width: 360, height: 720, html })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const progress = page.locator('[data-open-translate=progress]')
+  const article = page.locator('article')
+  const markup = await article.innerHTML()
+  const dimensions = await article.boundingBox()
+  await page.evaluate(() => {
+    window.fixture.hold = true
+  })
+  await ball.tap()
+  await progress.nth(3).waitFor()
+  assert.equal(await progress.count(), 4)
+  assert.equal(await article.innerHTML(), markup)
+  assert.deepEqual(await article.boundingBox(), dimensions)
+  const markers = await progress.evaluateAll((elements) =>
+    elements.map((el) => ({
+      top: el.getBoundingClientRect().top,
+      left: el.getBoundingClientRect().left,
+      passThrough: getComputedStyle(el).pointerEvents,
+      animated: el.getAnimations().some((a) => a.playState === 'running'),
+    })),
+  )
+  const lines = await article.locator('p').evaluateAll((paragraphs) =>
+    paragraphs.map((p) => {
+      const range = document.createRange()
+      range.selectNodeContents(p)
+      return range.getBoundingClientRect().toJSON()
+    }),
+  )
+  for (const m of markers) {
+    assert.equal(m.passThrough, 'none')
+    assert.equal(m.animated, true)
+    assert.ok(
+      lines.some(
+        (line) =>
+          m.top >= line.top - 1 &&
+          m.top < line.bottom &&
+          m.left >= line.right &&
+          m.left <= line.right + 6,
+      ),
+    )
+  }
+  await page.evaluate(() => scrollTo(0, 500))
+  await page.locator('[data-open-translate=progress]:visible').first().waitFor({ state: 'hidden' })
+  await page.evaluate(() => scrollTo(0, 0))
+  await progress.nth(3).waitFor()
+  await page.evaluate(() => window.fixture.release())
+  await output.nth(5).waitFor()
+  assert.equal(await progress.count(), 0)
+  await ball.tap()
+  await output.first().waitFor({ state: 'detached' })
+  assert.equal(await article.innerHTML(), markup)
+})
+
+test('Progress stays inside a nested reading pane and clear of text on a full-width line', async (t) => {
+  const html =
+    '<html lang=en><meta name=viewport content="width=device-width">' +
+    '<style>main{margin-top:260px;height:100px;overflow:auto}p{font:16px/22px monospace;margin:0}</style>' +
+    '<main><article><p>Nearly full lines should stay clear</p></article><div style="height:600px"></div></main></html>'
+  const { page, ball } = await fixture(t, { html, touch: true, width: 360, height: 700 })
+  await page.evaluate(() => {
+    window.fixture.hold = true
+  })
+  await ball.tap()
+  const progress = page.locator('[data-open-translate=progress]')
+  await progress.waitFor()
+  const text = await page.locator('p').evaluate((p) => {
+    const range = document.createRange()
+    range.selectNodeContents(p)
+    return range.getBoundingClientRect().toJSON()
+  })
+  const ring = await progress.boundingBox()
+  assert.ok(ring.x >= text.right || ring.x + ring.width <= text.left)
+  await page.locator('main').evaluate((pane) => pane.scrollTo(0, 160))
+  await progress.waitFor({ state: 'hidden' })
+  await page.locator('main').evaluate((pane) => pane.scrollTo(0, 0))
+  await progress.waitFor()
+  await ball.tap()
+  await progress.waitFor({ state: 'detached' })
+})
+
+test('Progress respects reduced motion, clears after failure and stays absent on immediate results', async (t) => {
+  const { page, ball, host, output, button } = await fixture(t, { csp: true })
+  const progress = page.locator('[data-open-translate=progress]')
+  await page.evaluate(() => Object.assign(window.fixture, { fail: 403, hold: true }))
+  await ball.click()
+  await progress.nth(2).waitFor()
+  assert.equal(await progress.first().evaluate((el) => el.getAnimations().length), 0)
+  await page.evaluate(() => window.fixture.release())
+  await host.locator('.ot-flag').waitFor()
+  await progress.first().waitFor({ state: 'detached' })
+  await ball.click({ button: 'right' })
+  await page.evaluate(() => {
+    window.fixture.fail = 0
+    window.fixture.progressSeen = false
+    new MutationObserver((events) => {
+      if (
+        events.some((e) => Array.from(e.addedNodes).some((n) => n.dataset?.openTranslate === 'progress'))
+      )
+        window.fixture.progressSeen = true
+    }).observe(document.documentElement, { childList: true })
+  })
+  await button('重试').click()
+  await output.nth(2).waitFor()
+  assert.equal(await page.evaluate(() => window.fixture.progressSeen), false)
+})
+
 test('Cancelling during translation ignores delayed manager callbacks, revocation and blocked sites stop work', async (t) => {
   const { page, ball, requests, output, reload, command, button, screen } = await fixture(t)
   await page.evaluate(() => Object.assign(window.fixture, { delay: 700, late: true }))
   await ball.click()
   await page.waitForFunction(() => window.fixture.requests.length === 3)
   await ball.and(page.locator('[aria-busy=true]')).waitFor()
+  const progress = page.locator('[data-open-translate=progress]')
+  await progress.nth(2).waitFor()
   await ball.click()
   await page.waitForFunction(() => window.fixture.cancelled > 0)
+  assert.equal(await progress.count(), 0)
   await page.waitForTimeout(760)
   assert.equal(await output.count(), 0)
   await page.evaluate(() => (window.fixture.delay = 5))
@@ -521,7 +648,13 @@ test('Custom endpoint key stays out of page inputs, is scoped to its URL and is 
   await endpoint.fill('https://service.example/v1/chat/completions')
   page.once('dialog', (d) => d.accept(placeholder))
   await popup.locator('#api-key').click()
-  await button('启用服务').click()
+  await page.evaluate(() => {
+    window.fixture.response = JSON.stringify({ choices: [{ message: { content: '测试成功' } }] })
+  })
+  const submit = button('保存并测试')
+  assert.equal(await popup.locator('.service-submit button').count(), 1)
+  await submit.click()
+  await popup.getByText('Hello, world! → 测试成功').waitFor()
   const stored = () => page.evaluate(() => JSON.parse(window.fixture.values['ot.preferences.v1']))
   assert.equal((await stored()).vault.custom.key, placeholder)
   assert.equal((await stored()).vault.custom.url, 'https://service.example/v1/chat/completions')
@@ -546,9 +679,145 @@ test('Custom endpoint key stays out of page inputs, is scoped to its URL and is 
     false,
   )
   await endpoint.fill('https://other.example/v1/chat/completions')
-  await button('启用服务').click()
+  await page.evaluate(() => {
+    window.fixture.fail = 401
+  })
+  await submit.click()
+  await popup.getByText(/已保存并设为默认服务，测试失败。密钥无效/).waitFor()
   assert.equal((await stored()).vault.custom, undefined)
+  assert.equal((await stored()).settings.provider, 'custom')
+  assert.equal(
+    (await stored()).settings.profiles.custom.url,
+    'https://other.example/v1/chat/completions',
+  )
+  const [first, second] = await requests()
+  assert.equal(first.headers.Authorization, 'Bearer ' + placeholder)
+  assert.equal(second.headers.Authorization, undefined)
+})
+
+test('Touch model picker uses a draft key, keeps it out of the page and reuses it only at its saved address', async (t) => {
+  const f = await fixture(t, { touch: true, width: 360, height: 700, csp: true })
+  const { page, popup, command, screen, button, requests, reload } = f
+  const address = 'https://catalog.example/proxy/v1'
+  const key = 'synthetic-list-key'
+  const chosen = 'fixture/reasoner:free'
+  const models = Array.from({ length: 54 }, (_, i) => ({ id: 'model-' + i }))
+  const respond = (data) =>
+    page.evaluate((data) => {
+      window.fixture.response = JSON.stringify(data)
+    }, data)
+  const stored = () =>
+    page.evaluate(() => JSON.parse(window.fixture.values['ot.preferences.v1'] ?? '{}'))
+  const open = async () => {
+    await command('翻译服务与设置')
+    await screen('services')
+  }
+  await open()
+  await popup.getByLabel('翻译服务', { exact: true }).selectOption('custom')
+  const endpoint = popup.locator('input[type=url]')
+  await endpoint.fill(address)
+  page.once('dialog', (d) => d.accept(key))
+  await popup.locator('#api-key').tap()
+  await respond({ data: [...models, { id: chosen }, { id: key }, { id: chosen }] })
+  await button('拉取模型').evaluate((el) => el.click())
   assert.deepEqual(await requests(), [])
+  await button('拉取模型').tap()
+  await popup.getByText('已获取 55 个模型').waitFor()
+  await checkFit(f)
+  assert.equal((await stored()).vault?.custom, undefined)
+  const [request] = await requests()
+  assert.equal(request.method, 'GET')
+  assert.equal(request.url, address + '/models')
+  assert.equal(request.data, undefined)
+  assert.equal(request.anonymous, true)
+  assert.equal(request.redirect, 'error')
+  assert.equal(request.headers.Authorization, 'Bearer ' + key)
+  assert.ok(!(await popup.innerHTML()).includes(key))
+  const list = popup.locator('select#service-model')
+  assert.equal(await list.inputValue(), '')
+  await popup.getByLabel('筛选模型').fill('nonexistent')
+  assert.ok(await list.isDisabled())
+  assert.equal(await list.locator('option').textContent(), '没有匹配的模型')
+  await popup.getByLabel('筛选模型').fill('REASON')
+  await popup.getByText('匹配 1 个模型').waitFor()
+  assert.equal(await list.locator('option:enabled').count(), 1)
+  await list.selectOption(chosen)
+  await button('手动输入').tap()
+  assert.equal(await popup.locator('input#service-model').inputValue(), chosen)
+  await button('选择模型').tap()
+  assert.equal(await list.inputValue(), chosen)
+  await respond({ choices: [{ message: { content: '测试译文' } }] })
+  await button('保存并测试').tap()
+  await popup.getByText('Hello, world! → 测试译文').waitFor()
+  const [, chat] = await requests()
+  assert.equal(chat.url, address + '/chat/completions')
+  assert.equal(chat.method, 'POST')
+  assert.equal(chat.headers.Authorization, 'Bearer ' + key)
+  assert.equal(JSON.parse(chat.data).model, chosen)
+  assert.deepEqual((await stored()).vault.custom, { url: address, key })
+  assert.equal((await stored()).settings.provider, 'custom')
+  assert.equal((await stored()).settings.profiles.custom.model, chosen)
+  // Re-testing the active service must make a fresh request, even with the translation cache enabled.
+  await page.evaluate(() => {
+    window.fixture.fail = 403
+  })
+  await button('保存并测试').tap()
+  await popup.getByText(/已保存并设为默认服务，测试失败。服务拒绝访问/).waitFor()
+  assert.equal((await requests()).length, 3)
+  await reload()
+  await open()
+  let shown
+  page.once('dialog', (d) => {
+    shown = d.defaultValue()
+    return d.dismiss()
+  })
+  await popup.locator('#api-key').tap()
+  assert.equal(shown, key)
+  await respond({ data: [{ id: chosen }] })
+  await button('拉取模型').tap()
+  await list.waitFor()
+  assert.equal((await requests())[0].headers.Authorization, 'Bearer ' + key)
+  await endpoint.fill('https://catalog.example/different/v1')
+  await button('拉取模型').tap()
+  await list.waitFor()
+  assert.equal((await requests())[1].headers.Authorization, undefined)
+  assert.deepEqual((await stored()).vault.custom, { url: address, key })
+})
+
+test('Changing endpoints cancels model discovery and ignores late results. Unsupported APIs keep manual entry', async (t) => {
+  const { page, popup, command, screen, button, requests } = await fixture(t)
+  await command('翻译服务与设置')
+  await screen('services')
+  await popup.getByLabel('翻译服务', { exact: true }).selectOption('custom')
+  const endpoint = popup.locator('input[type=url]')
+  await endpoint.fill('https://old.example/v1')
+  await page.evaluate(() =>
+    Object.assign(window.fixture, {
+      hold: true,
+      late: true,
+      response: JSON.stringify({ data: ['stale'] }),
+    }),
+  )
+  await button('拉取模型').click()
+  await button('拉取中').waitFor()
+  assert.ok(await button('保存并测试').isDisabled())
+  await endpoint.fill('https://new.example/v1')
+  await page.waitForFunction(() => window.fixture.cancelled === 1)
+  assert.ok(await button('保存并测试').isEnabled())
+  assert.equal(await page.evaluate(() => window.fixture.release()), 1)
+  await page.evaluate(() => {
+    window.fixture.fail = 404
+  })
+  await button('拉取模型').click()
+  await popup.getByText(/手动输入模型名称/).waitFor()
+  assert.equal(await popup.getByText('stale').count(), 0)
+  const manual = popup.locator('input#service-model')
+  await manual.fill('manual-model')
+  await endpoint.fill('http://insecure.example/v1')
+  await button('拉取模型').click()
+  await popup.locator('[role=alert]').filter({ hasText: 'HTTPS' }).waitFor()
+  assert.equal(await manual.inputValue(), 'manual-model')
+  assert.equal((await requests()).length, 2)
 })
 
 test('Responsive Chinese and English layouts fit a narrow screen and keep advanced pages accessible', async (t) => {
@@ -1326,6 +1595,8 @@ test('X recycled rows discard late results and expansion survives only mode with
   await page.evaluate(() => Object.assign(window.fixture, { delay: 800, late: true }))
   await ball.click()
   await page.waitForFunction(() => window.fixture.requests.length === 2)
+  const progress = page.locator('[data-open-translate=progress]')
+  await progress.nth(1).waitFor()
   await page.evaluate(() => {
     window.fixture.delay = 5
     document.querySelector('#removed').remove()
@@ -1336,6 +1607,7 @@ test('X recycled rows discard late results and expansion survives only mode with
     document.querySelector('time').textContent = '9h'
   })
   await page.waitForFunction(() => window.fixture.cancelled === 2)
+  await progress.first().waitFor({ state: 'detached' })
   const body = page.locator('#body')
   await body.filter({ hasText: '译文 New intro' }).waitFor()
   assert.ok(await page.locator('#body span').isVisible())
@@ -1818,6 +2090,294 @@ test('Hover modifier supports Ctrl for a single paragraph, cancels pending hover
   await page.keyboard.up('Control')
   assert.equal((await requests()).length, 3)
 })
+const readLines = Array.from(
+  { length: 18 },
+  (_, i) => 'Part ' + (i + 1) + ' An account of a trip to the mountains and the western coast.',
+)
+const readStyle = `<meta name=viewport content="width=device-width,initial-scale=1">
+  <style>body{margin:0;font:16px/24px system-ui} main{padding:0 16px}p{margin:16px 0}html,main{scroll-behavior:smooth}</style>`
+async function longArticle(t, pane = false, feed = false) {
+  const f = await fixture(t, {
+    url: feed ? 'https://x.com/home' : 'https://example.org/chapters',
+    touch: true,
+    width: 390,
+    height: 762,
+    values: xSettings({ mode: 'dual', scope: 'full' }),
+    html: `<!doctype html><html lang=en>${readStyle}
+      <style>${pane ? 'main{height:660px;overflow:auto;overflow-anchor:none}' : 'html{overflow-anchor:none}'}
+      ${feed ? 'main{position:relative}p{position:absolute;left:16px;right:16px;margin:0}' : ''}</style>
+      <main><article>${readLines.map((line, i) => '<p id="p' + i + '" ' + (feed ? 'data-testid="tweetText"' : '') + '>' + line + '</p>').join('')}</article></main></html>`,
+  })
+  await f.page.evaluate(
+    ({ pane, feed }) => {
+      window.readingPane = pane ? document.querySelector('main') : document.scrollingElement
+      window.fixture.answer = (s) =>
+        s.replace(
+          /Part (\d+) [^.]+\./g,
+          (_, n) => '段' + n + ' ' + '我们从山脚出发，天黑之前赶到了西边的海岸。'.repeat(6),
+        )
+      if (feed) {
+        const entries = [...document.querySelectorAll('p')]
+        const layout = () => {
+          let y = 0
+          for (const p of entries) {
+            p.style.transform = 'translateY(' + y + 'px)'
+            y += p.offsetHeight + 16
+          }
+          document.querySelector('article').style.height = y + 'px'
+        }
+        layout()
+        const observer = new ResizeObserver(layout)
+        for (const p of entries) observer.observe(p)
+      }
+    },
+    { pane, feed },
+  )
+  return f
+}
+
+test('Reading position stays on the same paragraph through restyling and undo in a scroll pane', async (t) => {
+  const { page, ball, button } = await longArticle(t, true)
+  await ball.tap()
+  await page.locator('#p2 .text').waitFor()
+  const top = () => page.locator('#p2').evaluate((p) => p.getBoundingClientRect().top)
+  await page.evaluate(() =>
+    window.readingPane.scrollBy({
+      top: document.querySelector('#p2').getBoundingClientRect().top - 115,
+      behavior: 'instant',
+    }),
+  )
+  const y = await top()
+  assert.ok(Math.abs(y - 115) < 2, 'initial y=' + y)
+  await ball.click({ button: 'right' })
+  await button('仅译文').click()
+  await page.locator('#p2').filter({ hasText: '段3' }).waitFor()
+  assert.ok(Math.abs((await top()) - y) < 2, 'restyle moved the paragraph to ' + (await top()))
+  await page.keyboard.press('Escape')
+  await ball.tap()
+  await page.locator('#p2').filter({ hasText: 'Part 3' }).waitFor()
+  assert.ok(Math.abs((await top()) - y) < 2, 'restore moved the paragraph')
+  assert.equal(await page.evaluate(() => scrollY), 0)
+})
+
+test('Reading position is measured at delivery time, including a scroll during pending responses', async (t) => {
+  const { page, ball } = await longArticle(t)
+  await page.evaluate(() => (window.fixture.hold = true))
+  await ball.tap()
+  await page.waitForFunction(() => window.fixture.held.size > 0)
+  const start = await page.evaluate(() => {
+    window.readingPane.scrollBy({
+      top: document.querySelector('#p7').getBoundingClientRect().top - 210,
+      behavior: 'instant',
+    })
+    const y = document.querySelector('#p7').getBoundingClientRect().top
+    window.fixture.release()
+    return y
+  })
+  assert.ok(Math.abs(start - 210) < 2, 'initial y=' + start)
+  await page.locator('#p7 .text').waitFor()
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll('p'))
+      .slice(0, 8)
+      .every((el) => el.querySelector('[data-open-translate=translation]')),
+  )
+  const top = () => page.locator('#p7').evaluate((p) => p.getBoundingClientRect().top)
+  assert.ok(Math.abs((await top()) - 210) < 2, 'moved on delivery to ' + (await top()))
+  await ball.tap()
+  await page.locator('#p7 .text').waitFor({ state: 'detached' })
+  assert.ok(Math.abs((await top()) - 210) < 2)
+})
+
+test('Reading position inside a single long original stays put when a bilingual copy arrives below', async (t) => {
+  const { page, ball } = await fixture(t, {
+    url: 'https://example.org/book',
+    touch: true,
+    width: 390,
+    height: 762,
+    values: xSettings({ mode: 'dual' }),
+    html: `<!doctype html><html lang=en>${readStyle}<main><p id=page>${'Trees on the mountain gave us enough shade to keep walking. '.repeat(33)}</p></main></html>`,
+  })
+  await page.evaluate(() => {
+    window.fixture.answer = (s) =>
+      s.replaceAll(
+        'Trees on the mountain gave us enough shade to keep walking.',
+        '山上的树荫让我们能继续前行。',
+      )
+    window.fixture.hold = true
+  })
+  await ball.tap()
+  await page.waitForFunction(() => window.fixture.held.size > 0)
+  const y = await page.evaluate(() => {
+    scrollTo({ top: 325, behavior: 'instant' })
+    window.fixture.release()
+    return scrollY
+  })
+  assert.equal(y, 325)
+  await page.locator('#page .text').waitFor()
+  assert.ok(
+    Math.abs((await page.evaluate(() => scrollY)) - y) < 2,
+    'adding a translation moved the source text',
+  )
+  await ball.tap()
+  await page.locator('#page .text').waitFor({ state: 'detached' })
+  assert.ok(
+    Math.abs((await page.evaluate(() => scrollY)) - y) < 2,
+    'removing a translation moved the source text',
+  )
+})
+
+test('X keeps the same long post paragraph even when its translation is in a shadow tree', async (t) => {
+  for (const mode of ['dual', 'only']) {
+    const { page, ball } = await fixture(t, {
+      url: twitterUrl,
+      touch: true,
+      width: 390,
+      height: 762,
+      values: xSettings({ mode }),
+      html: `<!doctype html><html lang=en>${readStyle}<article><div data-testid=tweetText id=story style="white-space:pre-wrap">${readLines.join('\n\n')}</div></article></html>`,
+    })
+    await page.evaluate(() => {
+      window.fixture.answer = (s) =>
+        s.replace(
+          /Part (\d+) [^.]+\./g,
+          (_, n) => '段' + n + ' ' + '我们从山脚出发，天黑之前赶到了西边的海岸。'.repeat(6),
+        )
+      window.third = (key) => {
+        const p = document.querySelector('#story')
+        const root =
+          p.querySelector('[data-open-translate=translation]')?.shadowRoot.querySelector('.text') ?? p
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const offset = n.textContent.indexOf(key)
+          if (offset < 0) continue
+          const r = new Range()
+          r.setStart(n, offset)
+          r.setEnd(n, offset + 1)
+          return r.getBoundingClientRect().top
+        }
+      }
+    })
+    await ball.tap()
+    await page.waitForFunction(() => window.third('段3 ') !== undefined)
+    await page.evaluate(() => scrollBy({ top: window.third('段3 ') - 123, behavior: 'instant' }))
+    await ball.tap()
+    await page.waitForFunction(() => window.third('Part 3 ') !== undefined)
+    const y = await page.evaluate(() => window.third('Part 3 '))
+    assert.ok(Math.abs(y - 123) < 2, mode + ' ' + y)
+    assert.equal(await page.locator('#story').innerText(), readLines.join('\n\n'))
+  }
+})
+
+test('X follows a row when a virtual timeline recomputes its offset after undo', async (t) => {
+  const { page, ball } = await longArticle(t, false, true)
+  await ball.tap()
+  await page.locator('#p2 .text').waitFor()
+  await page.waitForFunction(() => document.querySelector('#p2').getBoundingClientRect().top > 320)
+  await page.evaluate(() =>
+    scrollBy({
+      top: document.querySelector('#p2').getBoundingClientRect().top - 105,
+      behavior: 'instant',
+    }),
+  )
+  await ball.tap()
+  await page.locator('#p2 .text').waitFor({ state: 'detached' })
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  const y = await page.locator('#p2').evaluate((el) => el.getBoundingClientRect().top)
+  assert.ok(Math.abs(y - 105) < 2, 'row moved to ' + y)
+})
+
+test('X stops following timeline layout immediately when the reader starts scrolling', async (t) => {
+  const { page, ball } = await longArticle(t, false, true)
+  await ball.tap()
+  await page.locator('#p2 .text').waitFor()
+  await page.waitForFunction(() => document.querySelector('#p2').getBoundingClientRect().top > 320)
+  await page.evaluate(() => {
+    const p = document.querySelector('#p2')
+    scrollBy({ top: p.getBoundingClientRect().top - 105, behavior: 'instant' })
+    const observer = new MutationObserver(() => {
+      if (p.querySelector('[data-open-translate=translation]')) return
+      observer.disconnect()
+      window.interruptedAt = scrollY
+      window.dispatchEvent(new WheelEvent('wheel', { deltaY: 30 }))
+    })
+    observer.observe(p, { childList: true })
+  })
+  await ball.tap()
+  await page.waitForFunction(() => window.interruptedAt > 0)
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  assert.equal(await page.evaluate(() => scrollY - window.interruptedAt), 0)
+  assert.ok(
+    await page.locator('#p2').evaluate((el) => el.getBoundingClientRect().top < 0),
+    'a delayed layout change was expected',
+  )
+})
+
+test('X keeps measurement lines intact and limits slang hints to replies to the original post', async (t) => {
+  const summary =
+    'Is programming cooked?\n\nOn paper:\n~12% less energy than a Nova T2 (est)\nØ60 × 48 mm\nWe tested the motor and its CAN FD controller.'
+  const echo = "It's quite cooked."
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    width: 390,
+    height: 824,
+    touch: true,
+    html: `<!doctype html><html lang=en><meta name=viewport content="width=device-width,initial-scale=1">
+      <style>[data-testid=tweetText]{white-space:pre-wrap;line-height:22px}article{margin:16px}</style>
+      <main data-testid="primaryColumn"><section aria-label="Timeline: Conversation">
+        <article><a href="/north/status/1"><time>10h</time></a>
+          <div data-testid="User-Name">North Design</div>
+          <div data-testid="tweetText" id="subject">${summary}</div></article>
+        <article data-in-reply-to-status-id="1"><div data-testid="tweetText" id="echo">${echo}</div></article>
+        <article data-in-reply-to-status-id="1"><div data-testid="tweetText" id="measures">Power went from 48 to 52 W, weight from 1.35 to 1.14 kg.</div></article>
+        <article data-in-reply-to-status-id="1"><div role="link"><div data-testid="tweetText" id="quote">${echo}</div></div></article>
+        <article data-in-reply-to-status-id="6"><div data-testid="tweetText" id="elsewhere">${echo}</div></article>
+        <article data-in-reply-to-status-id="1"><div data-testid="tweetText" id="food">The chicken is ready. ${echo}</div></article>
+      </section></main></html>`,
+    values: xSettings({ mode: 'only' }),
+  })
+  const original = await page.locator('main').innerHTML()
+  await page.evaluate(() => {
+    window.fixture.answer = (s) => {
+      if (s.startsWith('Power went')) return '功率从 48 W 增至 52 W，重量从 1.35 kg 增至 1.14 kg。'
+      if (s.includes('chicken')) return '鸡肉好了，已经熟透了。'
+      if (s.startsWith('It')) return '已经熟透了。'
+      // A web response leaves the comparison after its break token but
+      // immediately before the real newline.
+      return s
+        .replace(/Estimated [^\n]+? (OTX\d+Q) (⟦\d+⟧)\n/, '预计能耗比 $1 $2 低约 12%\n')
+        .replace(/We tested the motor and its (OTX\d+Q) controller./, '我们测试了电机及其 $1 控制器。')
+    }
+  })
+  await ball.tap()
+  for (const [id, part] of Object.entries({
+    subject: '写代码这行是不是要凉了？',
+    echo: '这下真的完了。',
+    measures: '重量从 1.35 kg 降至 1.14 kg',
+    quote: '已经熟透了。',
+    elsewhere: '已经熟透了。',
+    food: '鸡肉好了',
+  }))
+    await page
+      .locator('#' + id)
+      .filter({ hasText: part })
+      .waitFor()
+  assert.equal(
+    await page.locator('#subject').innerText(),
+    '写代码这行是不是要凉了？\n\n纸面参数：\n预计能耗比 Nova T2 低约 12%\nØ60 × 48 mm\n我们测试了电机及其 CAN FD 控制器。',
+  )
+  const sent = (await requests()).map((r) => r.text)
+  assert.equal(sent.filter((s) => s.includes('energy')).length, 1)
+  assert.doesNotMatch(sent.join(' '), /programming|Nova|North Design|CAN FD|Ø60/)
+  assert.ok(sent.includes(echo))
+  await ball.tap()
+  await page.locator('#subject').filter({ hasText: 'Is programming' }).waitFor()
+  assert.equal(await page.locator('main').innerHTML(), original)
+})
+
 test('X named models guide linked replies without sending other posts, crossing quotes or forcing chemistry terms', async (t) => {
   const question = 'What do you use helium for and does it replace neon?'
   const { page, ball, requests } = await fixture(t, {
@@ -1943,6 +2503,104 @@ test('X profile controls and both company headlines stay local, keep layout and 
   assert.equal(await page.locator('.social a').first().innerText(), '66 Following')
   assert.equal(await page.locator('#late').innerText(), 'Subscribe')
   assert.deepEqual(await requests(), [])
+})
+
+test('X profile follower notes translate locally and preserve names, links, avatars and updated text', async (t) => {
+  const html = `<html lang=en><meta name=viewport content="width=device-width"><main>
+    <div data-testid="UserName"><h1>Followed by Friends</h1>@field_notes</div>
+    <a href="/field_notes/following">6 Following</a>
+    <a href="/field_notes/verified_followers">5,906 Followers</a>
+    <p id="flat">Followed by Morgan O'Neil</p>
+    <div id="plural">Followed by Riley, Taylor, and 12 others you follow</div>
+    <a id="mutual" href="/field_notes/followers_you_follow"><img alt="profile photo"><span dir="ltr"><span>Followed by </span><strong>Jordan Lee</strong></span></a>
+    <div id="split"><span>Followed by </span><a href="/first">Avery Park</a><span>, </span><b>Sam 👋</b><span>, and </span><span>1 other you follow</span></div>
+    <div id="pair">Followed by <a href="/second">Jo</a> and <a href="/third">June</a></div>
+    <div id="fragment"><span>Followed by </span><a href="/co">And Company, Inc.</a><span> and </span><b>29</b><span> others you follow</span></div>
+    <a id="other" href="/other/followers_you_follow">Followed by Someone</a>
+    <div data-testid="UserCell">Followed by Other User</div>
+    <aside>Followed by A Recommendation</aside>
+    <div role="feed"><p>Followed by A Feed Author</p></div>
+    <div data-testid="dmDrawer">Followed by Private User</div>
+  </main></html>`
+  for (const tw of [false, true]) {
+    const { page, ball, requests } = await fixture(t, {
+      html,
+      url: 'https://x.com/field_notes',
+      touch: true,
+      width: 390,
+      height: 800,
+      values: xSettings({ target: tw ? 'zh-TW' : 'zh-CN', mode: tw ? 'dual' : 'only' }),
+    })
+    const main = page.locator('main')
+    const original = await main.innerHTML()
+    const ending = tw ? ' 也追蹤了此帳號' : ' 也关注了此账号'
+    await page.evaluate(() => {
+      window.nameLink = document.querySelector('#split a')
+      window.photo = document.querySelector('#mutual img')
+      window.nameLink.onclick = (e) => {
+        e.preventDefault()
+        window.openedName = true
+      }
+    })
+    await ball.tap()
+    await page
+      .locator('#flat')
+      .filter({ hasText: "Morgan O'Neil" + ending })
+      .waitFor()
+    assert.equal(await page.locator('#mutual').innerText(), 'Jordan Lee' + ending)
+    assert.equal(await page.locator('#mutual > span').innerText(), 'Jordan Lee' + ending)
+    assert.equal(await page.locator('#pair').innerText(), 'Jo 和 June' + ending)
+    const extra = tw ? '你追蹤的另外 ' : '你关注的另外 '
+    assert.equal(
+      await page.locator('#fragment').innerText(),
+      'And Company, Inc. 和 ' + extra + '29 人' + ending,
+    )
+    assert.equal(
+      await page.locator('#plural').innerText(),
+      'Riley、Taylor 和 ' + extra + '12 人' + ending,
+    )
+    assert.equal(
+      await page.locator('#split').innerText(),
+      'Avery Park、Sam 👋 和 ' + extra + '1 人' + ending,
+    )
+    assert.equal(await page.locator('#split a').innerText(), 'Avery Park')
+    assert.ok(await page.evaluate(() => document.querySelector('#mutual img') === window.photo))
+    await page.locator('#split a').tap()
+    assert.ok(
+      await page.evaluate(
+        () => window.openedName && window.nameLink === document.querySelector('#split a'),
+      ),
+    )
+    for (const selector of [
+      'h1',
+      '#other',
+      '[data-testid=UserCell]',
+      'aside',
+      '[role=feed]',
+      '[data-testid=dmDrawer]',
+    ])
+      assert.match(await page.locator(selector).innerText(), /^Followed by /)
+    await ball.tap()
+    assert.equal(await main.innerHTML(), original)
+    await ball.tap()
+    const row = page.locator('#mutual')
+    await row.filter({ hasText: 'Jordan Lee' + ending }).waitFor()
+    await row.locator('strong').evaluate((el) => {
+      el.firstChild.data = 'Next Name'
+    })
+    await page.locator('#flat').evaluate((el) => {
+      el.firstChild.data = 'Followed by Another Name'
+    })
+    await page
+      .locator('#flat')
+      .filter({ hasText: 'Another Name' + ending })
+      .waitFor()
+    assert.equal(await row.innerText(), 'Next Name' + ending)
+    await ball.tap()
+    assert.equal(await row.innerText(), 'Followed by Next Name')
+    assert.equal(await page.locator('#flat').innerText(), 'Followed by Another Name')
+    assert.deepEqual(await requests(), [])
+  }
 })
 
 test('X modern profile translates just the linked multiline bio, keeps the same nodes and restores it', async (t) => {
@@ -2276,13 +2934,14 @@ test('Microsoft Translator is separate from Azure, with persistent optional per-
     page.evaluate(() => JSON.parse(window.fixture.values['ot.preferences.v1']).settings)
   const service = popup.getByLabel('翻译服务', { exact: true })
   const field = popup.locator('#minute-limit')
-  const save = button('启用服务')
+  const save = button('保存并测试')
   await command('翻译服务与设置')
   await screen('services')
   assert.equal(await field.inputValue(), '')
   assert.match(await popup.locator('#minute-limit-note').textContent(), /1\.05 秒最多 20 次/)
   await field.fill('13')
   await save.click()
+  await popup.getByText(/Hello, world! →/).waitFor()
   assert.deepEqual((await settings()).minuteLimits, { google: 13 })
   await service.selectOption('microsoft')
   assert.equal(await field.count(), 0)
@@ -2300,9 +2959,16 @@ test('Microsoft Translator is separate from Azure, with persistent optional per-
   }
   await field.fill('17')
   await save.click()
+  await popup.getByText(/Hello, world! →/).waitFor()
   assert.deepEqual((await settings()).minuteLimits, { google: 13, bing: 17 })
   assert.equal((await settings()).provider, 'bing')
-  assert.equal((await requests()).length, 0)
+  assert.deepEqual(
+    (await requests()).map((r) => [new URL(r.url).hostname, r.text]),
+    [
+      ['translate.googleapis.com', 'Hello, world!'],
+      ['edge.microsoft.com', 'Hello, world!'],
+    ],
+  )
   await reload()
   await ball.click()
   await output.filter({ hasText: 'Gemini Agent' }).waitFor()
@@ -2410,6 +3076,66 @@ test('Centered subtitles follow the player on either dock side, rotation and ful
   await page.evaluate(() => document.exitFullscreen())
   await centered()
   assert.equal((await requests()).length, 1)
+})
+
+test('X inline captions scroll with the video without translating again or changing the row', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: 'https://x.com/home',
+    width: 390,
+    height: 824,
+    touch: true,
+    values: xSettings({ cache: false }),
+    html: `<!doctype html><html lang=en><meta name=viewport content="width=device-width,initial-scale=1">
+      <style>body{margin:0} main{height:824px;overflow:auto} article{padding:460px 13px 1200px}
+      section{position:relative;overflow:hidden;border:1px solid}
+      video{display:block;width:100%;height:200px}
+      span{position:absolute;bottom:6px;left:40px}
+      .plain section,.plain span{position:static}</style>
+      <main><article><section data-testid=videoComponent><div data-testid=videoPlayer>
+        <video muted playsinline></video><span data-testid=videoCaptions>Keep watching the sky.</span>
+      </div></section></article></main></html>`,
+  })
+  const original = await page.locator('article').innerHTML()
+  await ball.tap()
+  const host = page.locator('[data-open-translate=captions]')
+  await host.locator('div').filter({ hasText: 'Keep watching' }).waitFor()
+  for (const plain of [false, true]) {
+    // The native path has a positioned parent. The fallback has neither a
+    // usable containing block nor a window-level scroll event.
+    if (plain) await page.locator('main').evaluate((node) => node.classList.add('plain'))
+    await page.waitForFunction((plain) => {
+      const host = document.querySelector('[data-open-translate=captions]')
+      return host && getComputedStyle(host).position === (plain ? 'fixed' : 'absolute')
+    }, plain)
+    const stats = await host.evaluate(async (node) => {
+      const video = document.querySelector('video')
+      const scroller = document.querySelector('main')
+      const gap = () => node.getBoundingClientRect().bottom - video.getBoundingClientRect().top
+      const start = gap()
+      const width = node.getBoundingClientRect().width
+      let drift = 0
+      let writes = 0
+      const observer = new MutationObserver((list) => (writes += list.length))
+      observer.observe(node, { attributes: true, attributeFilter: ['style'] })
+      for (let i = 0; i <= 32; i++) {
+        scroller.scrollTop = Math.min(i, 32 - i) * 29
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        drift = Math.max(
+          drift,
+          Math.abs(gap() - start),
+          Math.abs(node.getBoundingClientRect().width - width),
+        )
+      }
+      observer.disconnect()
+      return { drift, writes, connected: node.isConnected }
+    })
+    assert.ok(stats.connected && stats.drift <= 1, JSON.stringify(stats))
+    if (!plain) assert.equal(stats.writes, 0)
+  }
+  assert.equal((await requests()).length, 1)
+  await ball.tap()
+  await host.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('article').innerHTML(), original)
 })
 
 test('A single mobile tap links X video captions, restores the page and respects manual off', async (t) => {

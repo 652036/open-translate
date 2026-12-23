@@ -32,21 +32,38 @@ test('save and test a provider using a synthetic credential; key never appears i
   const { ctx, app, goto, rpc } = await setup(t)
   const placeholder = 'test-value-no-real-token'
   let requests = 0
+  let catalogs = 0
   await ctx.route('https://api.openai.com/**', async (route) => {
     const request = route.request()
     assert.equal(request.headers().authorization, 'Bearer ' + placeholder)
+    if (request.method() === 'GET') {
+      assert.equal(request.url(), 'https://api.openai.com/v1/models')
+      assert.equal(request.postData(), null)
+      catalogs++
+      return route.fulfill({ json: { data: [{ id: 'fixture-new' }, { id: 'fixture-other' }] } })
+    }
     assert.equal(request.method(), 'POST')
+    assert.equal(request.postDataJSON().model, 'fixture-new')
     assert.equal(request.postDataJSON().messages[1].content, 'Hello, world!')
     requests++
     await route.fulfill({ json: { choices: [{ message: { content: '你好，世界！' } }] } })
   })
   await goto('services?engine=openai')
+  assert.equal(await app.locator('.service-submit button').count(), 1)
+  assert.equal(await app.locator('#api-key').getAttribute('type'), 'text')
   await app.locator('#api-key').fill(placeholder)
+  await app.getByRole('button', { name: '拉取模型' }).click()
+  await app.locator('select#service-model').selectOption('fixture-new')
+  assert.equal(catalogs, 1)
+  assert.equal(requests, 0)
+  assert.deepEqual((await rpc('config')).configured, [])
   await app.getByRole('button', { name: '保存并测试' }).click()
   await app.getByText('Hello, world! → 你好，世界！').waitFor()
   assert.equal(requests, 1)
   const config = await rpc('config')
   assert.equal(config.approved, true)
+  assert.equal(config.settings.provider, 'openai')
+  assert.equal(config.settings.profiles.openai.model, 'fixture-new')
   assert.deepEqual(config.configured, ['openai'])
   assert.ok(!JSON.stringify(config).includes(placeholder))
   await goto('privacy')
@@ -58,9 +75,15 @@ test('save and test a provider using a synthetic credential; key never appears i
   assert.ok(!json.includes(placeholder))
   assert.equal(JSON.parse(json).preferences.profiles, undefined)
   await goto('services')
+  await eventually(async () => (await app.locator('#api-key').inputValue()) === placeholder)
+  await app.getByRole('button', { name: '拉取模型' }).click()
+  await app.locator('select#service-model').waitFor()
+  assert.equal(await app.locator('select#service-model').inputValue(), 'fixture-new')
+  assert.equal(catalogs, 2)
   app.once('dialog', (d) => d.accept())
   await app.getByTitle('删除密钥').click()
   await eventually(async () => (await rpc('config')).configured.length === 0)
+  assert.equal(await app.locator('#api-key').inputValue(), '')
 })
 test('glossary editor and import, site CSS validation, dark mode and UI language persist', async (t) => {
   const { app, goto, rpc } = await setup(t)
