@@ -117,18 +117,30 @@ function fallbackLocale(): 'zh' | 'en' {
 }
 
 export class ErrorBoundary extends Component<
-  { children?: ComponentChildren; onReset?: () => void },
-  { failed: boolean }
+  { children?: ComponentChildren; onReset?: () => void; resetKey?: unknown },
+  { failed: boolean; resetKey?: unknown }
 > {
   static contextType = Session
   declare context: SessionValue | null
-  state = { failed: false }
+  state: { failed: boolean; resetKey?: unknown } = {
+    failed: false,
+    resetKey: this.props.resetKey,
+  }
   static getDerivedStateFromError() {
     return { failed: true }
   }
+  static getDerivedStateFromProps(
+    props: { resetKey?: unknown },
+    state: { failed: boolean; resetKey?: unknown },
+  ) {
+    if (props.resetKey !== state.resetKey) {
+      return { failed: false, resetKey: props.resetKey }
+    }
+    return null
+  }
   componentDidCatch() {}
   private recover = () => {
-    this.setState({ failed: false })
+    this.setState({ failed: false, resetKey: this.props.resetKey })
     if (this.props.onReset) this.props.onReset()
     else if (typeof location !== 'undefined') location.reload()
   }
