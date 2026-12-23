@@ -1,7 +1,7 @@
 import { choose, type Settings, type Rule } from '../shared/settings'
 import { cancel, newGroup, translate } from '../shared/messages'
 import { compact, hasWords } from '../shared/text'
-import { captionRow, placeCaption, visibleRect, type ControlRect } from './media'
+import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './media'
 import { validSelector } from './segments'
 import { englishModel, recognitionWorker, prepareWorklet } from './speech-engine'
 import { SpeechPhrases } from './speech-phrases'
@@ -54,6 +54,7 @@ export class Voice {
   private host = document.createElement('div')
   private status = document.createElement('button')
   private line = document.createElement('div')
+  private anchor = new CaptionAnchor(this.host, this.line)
   private group = newGroup()
   private timer = 0
   private deadline = 0
@@ -81,7 +82,7 @@ export class Voice {
     host.dataset.openTranslate = 'voice'
     host.translate = false
     host.style.cssText =
-      'all:initial!important;position:fixed!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;transform:translate(-50%,-100%)!important'
+      'all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important'
     const root = host.attachShadow({ mode: 'closed' })
     this.line.dir = 'auto'
     this.line.style.cssText =
@@ -140,16 +141,7 @@ export class Voice {
     if (!this.valid()) return this.close()
     const rect = this.player.getBoundingClientRect()
     const audio = this.player instanceof HTMLAudioElement || rect.height < 108
-    placeCaption(
-      this.host,
-      this.line,
-      rect,
-      this.s.captionScale,
-      this.control,
-      audio ? 'audio' : 'voice',
-    )
-    const parent = document.fullscreenElement ?? document.documentElement
-    if (this.host.parentNode !== parent) parent.append(this.host)
+    this.anchor.place(this.player, rect, this.s.captionScale, this.control, audio ? 'audio' : 'voice')
   }
   async start() {
     if (!this.valid()) return this.close('speechMedia')
@@ -374,7 +366,7 @@ export class Voice {
     clearInterval(this.timer)
     this.disconnect()
     void this.context?.close().catch(() => {})
-    this.host.remove()
+    this.anchor.remove()
     this.line.textContent = ''
   }
   private disconnect() {
