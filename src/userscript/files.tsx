@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { ArrowLeft, ArrowRight, Languages, Download, Upload } from 'lucide-preact'
 import { bookDocument, type ArchiveKind } from '../documents/books'
+import { markdownDocument } from '../documents/markdown'
 import { decode, plainDocument } from '../documents/plain'
 import { MAX_BYTES, type DocumentModel, type Mode, toBlob } from '../documents/model'
 import { cancel, confirmProvider, newGroup, translate } from '../shared/messages'
@@ -67,7 +68,9 @@ export function Files() {
       if (signal.aborted) return
       const model = archives.includes(ext)
         ? await bookDocument(bytes, ext as ArchiveKind, signal)
-        : plainDocument(decode(bytes), ext)
+        : ext === 'md' || ext === 'markdown'
+          ? markdownDocument(decode(bytes), ext)
+          : plainDocument(decode(bytes), ext)
       if (signal.aborted) return
       setDoc(model)
       setName(file.name)

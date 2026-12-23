@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { decode, plainDocument } from '../../src/documents/plain'
+import { markdownDocument } from '../../src/documents/markdown'
 import {
   createRowLimiter,
   htmlExport,
@@ -110,6 +111,227 @@ test('Markdown protects link targets, inline code, front matter and fenced code'
       .replace(' or ', '或')
       .replace(code + '.', code + '。'),
   )
+})
+test('Markdown dual-mode ATX headings repeat hash prefixes for levels 1 through 6 without indented code blocks', () => {
+  const source = [
+    '# Heading one',
+    '## Heading two',
+    '### Heading three',
+    '#### Heading four',
+    '##### Heading five',
+    '###### Heading six',
+    '> ### Quoted heading',
+    '## Closed heading ##',
+    '',
+  ].join('\n')
+  const doc = markdownDocument(source, 'markdown')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Heading one',
+      'Heading two',
+      'Heading three',
+      'Heading four',
+      'Heading five',
+      'Heading six',
+      'Quoted heading',
+      'Closed heading',
+    ],
+  )
+  const translations = [
+    '标题一',
+    '标题二',
+    '标题三',
+    '标题四',
+    '标题五',
+    '标题六',
+    '引用标题',
+    '闭合标题',
+  ]
+  const dual = doc.serialize(translations, 'dual', 'zh-CN')
+  assert.equal(dual.mime, 'text/markdown;charset=utf-8')
+  assert.equal(dual.extension, 'markdown')
+  assert.equal(
+    dual.content,
+    [
+      '# Heading one',
+      '# 标题一',
+      '## Heading two',
+      '## 标题二',
+      '### Heading three',
+      '### 标题三',
+      '#### Heading four',
+      '#### 标题四',
+      '##### Heading five',
+      '##### 标题五',
+      '###### Heading six',
+      '###### 标题六',
+      '> ### Quoted heading',
+      '> ### 引用标题',
+      '## Closed heading ##',
+      '## 闭合标题 ##',
+      '',
+    ].join('\n'),
+  )
+  for (const line of (dual.content as string).split('\n')) {
+    assert.ok(!/^ {4,}/.test(line), `unexpected 4-space indented line: ${JSON.stringify(line)}`)
+  }
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    [
+      '# 标题一',
+      '## 标题二',
+      '### 标题三',
+      '#### 标题四',
+      '##### 标题五',
+      '###### 标题六',
+      '> ### 引用标题',
+      '## 闭合标题 ##',
+      '',
+    ].join('\n'),
+  )
+})
+test('Markdown parses piped-table-only files and preserves escaped pipes and code spans in cells', () => {
+  const source = [
+    '| Feature | Details |',
+    '| :--- | ---: |',
+    '| Escaped pipe | Use a \\| b safely |',
+    '| Code span | Call `a | b` or ``c | `d` `` now |',
+    '| 123 | `only_code` |',
+    '',
+  ].join('\n')
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Feature', 'Details', 'Escaped pipe', 'Use a ⟦0⟧ b safely', 'Code span', 'Call ⟦0⟧ or ⟦1⟧ now'],
+  )
+  const translations = ['特性', '详情', '转义竖线', '安全使用 a ⟦0⟧ b', '代码段', '现在调用 ⟦0⟧ 或 ⟦1⟧']
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    [
+      '| 特性 | 详情 |',
+      '| :--- | ---: |',
+      '| 转义竖线 | 安全使用 a \\| b |',
+      '| 代码段 | 现在调用 `a | b` 或 ``c | `d` `` |',
+      '| 123 | `only_code` |',
+      '',
+    ].join('\n'),
+  )
+  const dual = doc.serialize(translations, 'dual', 'zh-CN')
+  assert.equal(
+    dual.content,
+    [
+      '| Feature<br>特性 | Details<br>详情 |',
+      '| :--- | ---: |',
+      '| Escaped pipe<br>转义竖线 | Use a \\| b safely<br>安全使用 a \\| b |',
+      '| Code span<br>代码段 | Call `a | b` or ``c | `d` `` now<br>现在调用 `a | b` 或 ``c | `d` `` |',
+      '| 123 | `only_code` |',
+      '',
+    ].join('\n'),
+  )
+})
+test('Markdown keeps pipeless GFM table delimiters immediately after the header row in dual mode', () => {
+  const source = [
+    'Term | Meaning',
+    '--- | ---',
+    'Alpha | First letter',
+    'Beta | Second letter',
+    '',
+  ].join('\n')
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Term', 'Meaning', 'Alpha', 'First letter', 'Beta', 'Second letter'],
+  )
+  const translations = ['术语', '含义', '阿尔法', '第一个字母', '贝塔', '第二个字母']
+  const dual = doc.serialize(translations, 'dual', 'zh-CN')
+  assert.equal(
+    dual.content,
+    [
+      'Term<br>术语 | Meaning<br>含义',
+      '--- | ---',
+      'Alpha<br>阿尔法 | First letter<br>第一个字母',
+      'Beta<br>贝塔 | Second letter<br>第二个字母',
+      '',
+    ].join('\n'),
+  )
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    ['术语 | 含义', '--- | ---', '阿尔法 | 第一个字母', '贝塔 | 第二个字母', ''].join('\n'),
+  )
+})
+test('Markdown inline scanner protects reference links, balanced parenthesized URLs, multi-backtick code, HTML tags and markers', () => {
+  const source = [
+    'Read [the guide][arch-doc] and ![diagram][arch-img].',
+    'See [Wiki](https://example.org/Foo_(bar)) and [Nested](https://example.org/a_(b_(c)) "Title (1)").',
+    'Run ``outer `inner` code`` and ```triple ``double`` end``` here.',
+    'Keep <span title="a > b">HTML</span>, <!-- note -->, <https://example.org>, and ⟦0⟧ intact.',
+    '',
+    '[arch-doc]: https://example.org/arch',
+    '[arch-img]: https://example.org/arch.png',
+    '',
+  ].join('\n')
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Read [the guide⟦0⟧ and ![diagram⟦1⟧.',
+      'See [Wiki⟦0⟧ and [Nested⟦1⟧.',
+      'Run ⟦0⟧ and ⟦1⟧ here.',
+      'Keep ⟦0⟧HTML⟦1⟧, ⟦2⟧, ⟦3⟧, and ⟦4⟧ intact.',
+    ],
+  )
+  const out = doc.serialize(
+    [
+      '阅读[指南⟦0⟧和![图表⟦1⟧。',
+      '参见[维基⟦0⟧和[嵌套⟦1⟧。',
+      '在这里运行 ⟦0⟧ 和 ⟦1⟧。',
+      '保持 ⟦0⟧HTML⟦1⟧、⟦2⟧、⟦3⟧ 和 ⟦4⟧ 完整。',
+    ],
+    'only',
+    'zh-CN',
+  )
+  assert.equal(
+    out.content,
+    [
+      '阅读[指南][arch-doc]和![图表][arch-img]。',
+      '参见[维基](https://example.org/Foo_(bar))和[嵌套](https://example.org/a_(b_(c)) "Title (1)")。',
+      '在这里运行 ``outer `inner` code`` 和 ```triple ``double`` end```。',
+      '保持 <span title="a > b">HTML</span>、<!-- note -->、<https://example.org> 和 ⟦0⟧ 完整。',
+      '',
+      '[arch-doc]: https://example.org/arch',
+      '[arch-img]: https://example.org/arch.png',
+      '',
+    ].join('\n'),
+  )
+})
+test('Markdown preserves front matter, fenced/indented code, multi-line HTML comments, link defs, and CRLF verbatim', () => {
+  const source = [
+    '---',
+    'title: Docs',
+    '---',
+    '<!--',
+    'Multi-line HTML comment',
+    '-->',
+    '    indentedCode()',
+    '````md',
+    '```',
+    'still inside four-backtick fence',
+    '````',
+    'Visible paragraph.',
+    '[ref]: https://example.org/ref',
+    '',
+  ].join('\r\n')
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Visible paragraph.'],
+  )
+  const dual = doc.serialize(['可见段落。'], 'dual', 'zh-CN')
+  assert.equal(dual.content, source.replace('Visible paragraph.', 'Visible paragraph.  \r\n可见段落。'))
 })
 test('plain text maintains whitespace and UTF-16LE is decoded', () => {
   const src = decode(Uint8Array.from(Buffer.from('\uFEFF  Hello\n\n  World\n', 'utf16le')))
@@ -409,6 +631,21 @@ test('plainDocument rejects 500k-line input, oversized single rows, and total ch
       plainDocument((longLine + '\n').repeat(Math.ceil(MAX_TOTAL_CHARS / longLine.length) + 1), 'md'),
     /large/,
   )
+
+  const hugeMd = 'Hello world from a very large Markdown document line.\n'.repeat(500_000)
+  const mdStartHeap = process.memoryUsage().heapUsed
+  const mdStarted = performance.now()
+  assert.throws(() => markdownDocument(hugeMd, 'md'), /large/)
+  const mdElapsedMs = performance.now() - mdStarted
+  const mdHeapDeltaMb = (process.memoryUsage().heapUsed - mdStartHeap) / (1024 * 1024)
+  assert.ok(mdElapsedMs < 1000, `expected early Markdown rejection, took ${mdElapsedMs.toFixed(1)}ms`)
+  assert.ok(
+    mdHeapDeltaMb < 100,
+    `expected bounded Markdown heap delta, grew by ${mdHeapDeltaMb.toFixed(1)}MB`,
+  )
+
+  const hugeTable = '| Col A | Col B |\n| --- | --- |\n' + '| Hello | World |\n'.repeat(10_000)
+  assert.throws(() => markdownDocument(hugeTable, 'md'), /large/)
 })
 
 test('plainDocument bounds heap on non-translatable Markdown and blank-line floods', () => {
@@ -510,7 +747,7 @@ test('plainDocument preserves subtitle edge cases and Markdown dual-mode prefixe
   const mdDoc = plainDocument(md, 'markdown')
   assert.equal(
     mdDoc.serialize(['标题', '第一项', '引用行'], 'dual', 'zh-CN').content,
-    ['# Title  \r\n  标题', '- Item one  \r\n  第一项', '> Quoted line  \r\n> 引用行'].join('\r\n'),
+    ['# Title\r\n# 标题', '- Item one  \r\n  第一项', '> Quoted line  \r\n> 引用行'].join('\r\n'),
   )
 })
 
@@ -1009,4 +1246,19 @@ test('Recognizer.read normalizes CJK spacing, wrapped hyphens, and blockless fal
     blocks: [],
   })
   assert.deepEqual(fallbackLatin, [{ source: 'An international standard.' }])
+})
+
+test('Markdown omits multiline comments even after prose, keeps mixed newlines and skips untouched cells', () => {
+  const source =
+    'Before\r\nDraft <!-- internal notes\n~~~\nprivate\n-->\rAfter\n| Label | Value |\r\n| -- | -- |\n| 12 | World |\r'
+  const doc = plainDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Before', 'After', 'Label', 'Value', 'World'],
+  )
+  assert.equal(doc.serialize([], 'dual', 'zh-CN').content, source)
+  assert.equal(
+    doc.serialize(['前', '', '', '', '世界|你好'], 'only', 'zh-CN').content,
+    source.replace('Before', '前').replace('World', '世界\\|你好'),
+  )
 })
