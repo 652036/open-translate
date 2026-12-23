@@ -354,6 +354,32 @@ test('language hints do not discard Japanese text with kanji or mixed English', 
   assert.equal(isTargetText('這是繁體中文評論。', 'zh-TW', 'zh-CN'), false)
   assert.equal(isTargetText('漢字', 'zh-TW', 'ja'), false)
   assert.equal(isTargetText('The word 繁體 is Traditional Chinese', 'zh-TW', 'en'), false)
+  for (const hint of ['en', 'zh', 'zh-TW', undefined]) {
+    assert.equal(
+      isTargetText('這是繁體中文評論，應該翻譯成簡體。', 'zh-CN', hint),
+      false,
+      `Traditional Chinese should not skip for zh-CN (hint=${String(hint)})`,
+    )
+    assert.equal(
+      isTargetText('繁體中文和简体中文', 'zh-CN', hint),
+      false,
+      `Mixed-script Chinese should not skip for zh-CN (hint=${String(hint)})`,
+    )
+  }
+  for (const hint of ['en', 'zh', undefined]) {
+    assert.equal(
+      isTargetText('这是简体中文评论，应该直接跳过翻译。', 'zh-CN', hint),
+      true,
+      `Simplified Chinese should skip for zh-CN (hint=${String(hint)})`,
+    )
+    assert.equal(
+      isTargetText('你好', 'zh-CN', hint),
+      true,
+      `Neutral Han should skip for zh-CN (hint=${String(hint)})`,
+    )
+  }
+  assert.equal(isTargetText('这是简体中文评论，应该直接跳过翻译。', 'zh-CN', 'zh-TW'), false)
+  assert.equal(isTargetText('你好', 'zh-CN', 'zh-TW'), false)
 })
 test('large dictionaries prefer language-specific translations and cannot consume protected text', () => {
   const list = Array.from({ length: 1996 }, (_, i) => ({ from: 'alpha' + i + 'x', to: 'beta' + i }))
