@@ -45,7 +45,8 @@
     "test:userscript": "node --test tests/userscript.test.mjs",
     "test:speech": "node tests/speech.mjs",
     "test:captions": "node tests/caption-timing.mjs",
-    "test:tampermonkey": "node tests/userscript-manager.mjs"
+    "test:tampermonkey": "node tests/userscript-manager.mjs",
+    "test:firefox:extended": "node --test --test-concurrency=1 tests/firefox/*.test.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/chi_sim": "1.0.0",
