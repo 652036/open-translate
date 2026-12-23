@@ -137,8 +137,9 @@ export function protectNames(
   hints?: string[],
 ) {
   let text = input.replace(version, token).replace(reference, token)
-  if (target !== 'zh-CN' && target !== 'zh-TW') return text
-  if (source === 'auto' || source === 'en') {
+  const chinese = target === 'zh-CN' || target === 'zh-TW'
+  const english = source === 'auto' || source === 'en'
+  if (english) {
     if (/\b(?:[PM]R #\d+|[Vv][Ss] ?[Cc]ode|GitHub|IDE|npm|copilot[A-Z]\w*)\b/.test(input)) {
       text = text.replace(/\b(?:GitHub )?[Cc]opilot\b/g, token)
     }
@@ -146,14 +147,16 @@ export function protectNames(
       /\b(typescript|javascript)(?= (?:code|file|project|compiler|types|module)s?\b)/g,
       (lang) => token(lang === 'typescript' ? 'TypeScript' : 'JavaScript'),
     )
-    text = text.replace(
-      /\b(mobile|desktop) (safari|chrome|firefox|edge)\b/gi,
-      (_, edition: string, name: string) => {
-        const which =
-          edition.toLowerCase() === 'mobile' ? (target === 'zh-CN' ? '移动版' : '行動版') : '桌面版'
-        return token(which + ' ' + name[0].toUpperCase() + name.slice(1).toLowerCase())
-      },
-    )
+    if (chinese) {
+      text = text.replace(
+        /\b(mobile|desktop) (safari|chrome|firefox|edge)\b/gi,
+        (_, edition: string, name: string) => {
+          const which =
+            edition.toLowerCase() === 'mobile' ? (target === 'zh-CN' ? '移动版' : '行動版') : '桌面版'
+          return token(which + ' ' + name[0].toUpperCase() + name.slice(1).toLowerCase())
+        },
+      )
+    }
   }
   text = modelSpelling(text)
     .replace(model, (match) => {
@@ -165,7 +168,6 @@ export function protectNames(
     .replace(device, (value) =>
       /^(?:Surface|Pixel|Galaxy|Windows|Android)$/.test(value) ? value : token(value),
     )
-  const english = source === 'auto' || source === 'en'
   const technicalTopic = english && (hints?.includes('ai') || technicalContext(input))
   if (english) {
     text = text.replace(
@@ -197,7 +199,7 @@ export function protectNames(
           ? name
           : token(name),
       )
-    text = protectTechnical(text, token, technicalTopic)
+    text = protectTechnical(text, token, technicalTopic, chinese)
   }
   text = text.replace(software, token)
   if (english) text = protectBrands(text, token, technicalTopic, comparisonNames(input))

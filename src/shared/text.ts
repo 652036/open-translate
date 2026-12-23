@@ -158,7 +158,7 @@ export function maskTerms(
 ) {
   const { lengths, terms } = compile(glossary, target)
   const chinese = !!options && (target === 'zh-CN' || target === 'zh-TW')
-  const names = chinese ? modelAliases(text) : undefined
+  const names = options ? modelAliases(text) : undefined
   let counter = 0
   const values = new Map<string, string>()
   const existing = new Set(Array.from(text.matchAll(marker), (m) => m[1]))
