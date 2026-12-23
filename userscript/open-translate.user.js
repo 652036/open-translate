@@ -13437,7 +13437,17 @@
   }
 
   // src/content/render.ts
-  var originalTexts = /* @__PURE__ */ new WeakMap(), unsafeOuterTags = /* @__PURE__ */ new Set([
+  var originalTexts = /* @__PURE__ */ new WeakMap(), parentLayouts = /* @__PURE__ */ new WeakMap(), hostIndices = /* @__PURE__ */ new WeakMap(), hostOwners = /* @__PURE__ */ new WeakMap(), mirroredAttrs = ["hidden", "inert", "aria-hidden"];
+  function syncSiblingAttrs(parent, host) {
+    if (!parent.parentElement || host.parentElement !== parent.parentElement) return;
+    for (let attr of mirroredAttrs) {
+      let value = parent.getAttribute(attr);
+      value === null ? host.removeAttribute(attr) : host.setAttribute(attr, value);
+    }
+    let hiddenValue = parent.getAttribute("hidden");
+    hiddenValue !== null && hiddenValue !== "until-found" ? host.style.setProperty("display", "none", "important") : host.style.setProperty("display", "block", "important");
+  }
+  var unsafeOuterTags = /* @__PURE__ */ new Set([
     "HTML",
     "TABLE",
     "THEAD",
@@ -13456,11 +13466,29 @@
     let outerStyle = getComputedStyle(outer), outerDisplay = outerStyle.display;
     return outerDisplay === "block" || outerDisplay === "flow-root" || outerDisplay === "list-item" || (outerDisplay === "flex" || outerDisplay === "inline-flex") && (outerStyle.flexDirection === "column" || outerStyle.flexDirection === "column-reverse");
   }
-  function insertAfterParent(parent, host) {
+  function insertAfterParent(parent, host, index2) {
     let outer = parent.parentElement, after = parent.nextSibling;
-    for (; after instanceof HTMLElement && after.dataset.openTranslate === "translation"; )
+    for (; after instanceof HTMLElement && after.dataset.openTranslate === "translation" && hostOwners.get(after) === parent; ) {
+      if (index2 !== void 0) {
+        let existing = hostIndices.get(after);
+        if (existing !== void 0 && existing > index2) break;
+      }
       after = after.nextSibling;
+    }
     outer.insertBefore(host, after);
+  }
+  function insertInParent(parent, host, index2) {
+    if (index2 !== void 0) {
+      for (let cur = parent.firstChild; cur; cur = cur.nextSibling)
+        if (cur instanceof HTMLElement && cur.dataset.openTranslate === "translation" && hostOwners.get(cur) === parent) {
+          let existing = hostIndices.get(cur);
+          if (existing !== void 0 && existing > index2) {
+            parent.insertBefore(host, cur);
+            return;
+          }
+        }
+    }
+    parent.append(host);
   }
   function replaceSimpleText(item, result) {
     if (item.nodes.length !== 1 || item.marks.length || !result.trim()) return;
@@ -13500,7 +13528,7 @@
         parent.dataset.otSource === label && delete parent.dataset.otSource;
       };
   }
-  function renderSegment(item, translation, s3) {
+  function renderSegment(item, translation, s3, index2) {
     let result = translation.text, label = sourceLabel(item, translation, s3);
     (twitter || item.bio) && (result = alignTweetBreaks(item, result));
     let parent = item.parent, only = s3.mode === "only";
@@ -13521,17 +13549,40 @@
     }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], parentDisplay = font.display, isGrid = !twitter && !only && (parentDisplay === "grid" || parentDisplay === "inline-grid"), isFlex = !twitter && !only && (parentDisplay === "flex" || parentDisplay === "inline-flex"), isFlexRow = isFlex && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", isFlexNowrap = isFlexRow && font.flexWrap === "nowrap", placeAfter = (isGrid || isFlexNowrap) && canInsertAfter(parent, font), layoutStyle = "flex-basis:100%;";
+    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlex = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
+    if (!twitter && !only) {
+      let layout = parentLayouts.get(parent);
+      if (!layout) {
+        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flex = parentDisplay === "flex" || parentDisplay === "inline-flex", flexRow = flex && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
+        layout = {
+          isGrid: grid,
+          isFlex: flex,
+          isFlexRow: flexRow,
+          isFlexNowrap: flexNowrap,
+          placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
+          count: 0
+        }, parentLayouts.set(parent, layout);
+      }
+      ({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
+      let trackedLayout = layout;
+      undo.push(() => {
+        parentLayouts.get(parent) === trackedLayout && (trackedLayout.count--, trackedLayout.count <= 0 && (trackedLayout.restoreWrap?.(), parentLayouts.delete(parent)));
+      });
+    }
+    let layoutStyle = "flex-basis:100%;";
     if (placeAfter || isFlex && !isFlexRow)
       layoutStyle = "";
     else if (isGrid)
       layoutStyle = "grid-column:1 / -1!important;";
     else if (isFlexNowrap) {
       layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
-      let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
-      parent.style.setProperty("flex-wrap", "wrap", "important"), undo.push(() => {
-        parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
-      });
+      let trackedLayout = parentLayouts.get(parent);
+      if (trackedLayout && !trackedLayout.restoreWrap) {
+        let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
+        parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
+          parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
+        };
+      }
     }
     if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter) {
       host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.scale !== 100 && host.style.setProperty(
@@ -13561,9 +13612,9 @@
   `
     );
     let content = document.createElement("span");
-    twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content);
+    twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
     let controls = twitter && parent.querySelector(tweetControls);
-    if (placeAfter ? insertAfterParent(parent, host) : isGrid || isFlexNowrap ? parent.append(host) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling), only) {
+    if (placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling), only) {
       let shadow = parent.getRootNode() instanceof ShadowRoot, conceal = (node) => {
         if (node instanceof HTMLElement) {
           if (controls) {
@@ -13594,11 +13645,15 @@
       for (let node of item.nodes) node.parentNode === parent && conceal(node);
     }
     let refold = twitter && fitTweet(parent);
-    return refold && undo.push(refold), {
+    refold && undo.push(refold);
+    let restored = !1;
+    return {
       host,
       restore() {
-        host.remove();
-        for (let action of undo) action();
+        if (!restored) {
+          restored = !0, host.remove();
+          for (let action of undo) action();
+        }
       }
     };
   }
@@ -13882,7 +13937,7 @@
     track(parent, items, immediate = !1) {
       items.length && (this.tasks.set(
         parent,
-        items.map((item) => ({ item, state: "waiting" }))
+        items.map((item, index2) => ({ item, index: index2, state: "waiting" }))
       ), immediate ? this.enqueue(parent) : this.viewport.observe(parent));
     }
     enqueue(parent) {
@@ -13965,7 +14020,7 @@
             return;
           }
           let resume = readingPosition(this.tasks, item.parent);
-          task.result = translated, task.rendered = renderSegment(item, translated, this.s), resume?.();
+          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.();
         }), stale) return;
         task.state = "done", this.feedback();
       } catch (e3) {
@@ -14003,9 +14058,13 @@
     restyle(s3) {
       this.s = s3, this.mutate(() => {
         let resume = readingPosition(this.tasks);
-        for (let tasks of this.tasks.values())
+        for (let tasks of this.tasks.values()) {
+          let ready = [];
           for (let task of tasks)
-            task.state !== "done" || !task.result || !task.item.parent.isConnected || (task.rendered?.restore(), task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && (task.rendered = renderSegment(task.item, task.result, s3)));
+            task.state !== "done" || !task.result || !task.item.parent.isConnected || (task.rendered?.restore(), task.rendered = void 0, ready.push(task));
+          for (let task of ready)
+            task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && (task.rendered = renderSegment(task.item, task.result, s3, task.index));
+        }
         resume?.();
       });
     }
@@ -14092,7 +14151,11 @@
           for (let [parent, tasks] of this.tasks) {
             if (!hasAncestorIn(parent, attrs, !0)) continue;
             let bio = parent === this.bio, lang = composedClosest(parent, "[lang]")?.getAttribute("lang") || "";
-            (parent.isContentEditable || composedClosest(parent, attrExcluded(this.rule, bio)) || lang !== tasks[0].item.hint) && this.untrack(parent);
+            if (parent.isContentEditable || composedClosest(parent, attrExcluded(this.rule, bio)) || lang !== tasks[0].item.hint)
+              this.untrack(parent);
+            else if (attrs.has(parent))
+              for (let task of tasks)
+                task.rendered?.host && syncSiblingAttrs(parent, task.rendered.host);
           }
         if ([...this.roots].some((root) => !root.isConnected))
           if (this.observer.disconnect(), this.observing = !1, this.running || this.tasks.size) {

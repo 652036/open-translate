@@ -188,14 +188,87 @@ function matchSimple(el: FakeElement, raw: string): boolean {
 let querySelectorCount = 0
 let fragmentCreationCount = 0
 
+class FakeStyleDeclaration {
+  private props = new Map<string, { value: string; priority: string }>()
+  constructor(private el: FakeElement) {}
+  private syncAttr() {
+    const serialized = [...this.props.entries()]
+      .map(([k, { value, priority }]) => `${k}:${value}${priority ? `!${priority}` : ''}`)
+      .join(';')
+    if (serialized) this.el.attrs.set('style', serialized)
+    else this.el.attrs.delete('style')
+  }
+  loadFromAttr(raw: string) {
+    this.props.clear()
+    for (const part of raw.split(';')) {
+      const idx = part.indexOf(':')
+      if (idx < 0) continue
+      const key = part.slice(0, idx).trim().toLowerCase()
+      let val = part.slice(idx + 1).trim()
+      let priority = ''
+      if (val.toLowerCase().endsWith('!important')) {
+        priority = 'important'
+        val = val.slice(0, -10).trim()
+      }
+      if (key) this.props.set(key, { value: val, priority })
+    }
+  }
+  get cssText(): string {
+    return this.el.getAttribute('style') ?? ''
+  }
+  set cssText(value: string) {
+    this.loadFromAttr(value)
+    this.syncAttr()
+  }
+  get display(): string {
+    return this.getPropertyValue('display')
+  }
+  set display(value: string) {
+    if (value) this.setProperty('display', value)
+    else this.removeProperty('display')
+  }
+  get visibility(): string {
+    return this.getPropertyValue('visibility')
+  }
+  set visibility(value: string) {
+    if (value) this.setProperty('visibility', value)
+    else this.removeProperty('visibility')
+  }
+  get opacity(): string {
+    return this.getPropertyValue('opacity')
+  }
+  set opacity(value: string) {
+    if (value) this.setProperty('opacity', value)
+    else this.removeProperty('opacity')
+  }
+  setProperty(name: string, value: string, priority = '') {
+    this.props.set(name.toLowerCase(), { value, priority })
+    this.syncAttr()
+  }
+  getPropertyValue(name: string): string {
+    return this.props.get(name.toLowerCase())?.value ?? ''
+  }
+  getPropertyPriority(name: string): string {
+    return this.props.get(name.toLowerCase())?.priority ?? ''
+  }
+  removeProperty(name: string): string {
+    const prev = this.getPropertyValue(name)
+    this.props.delete(name.toLowerCase())
+    this.syncAttr()
+    return prev
+  }
+}
+
 class FakeElement extends FakeNode {
   tagName: string
   attrs = new Map<string, string>()
   shadowRoot: FakeShadowRoot | null = null
-  style: Record<string, string> = {}
+  style: FakeStyleDeclaration
+  computedStyle: Record<string, string> = {}
   constructor(tagName: string) {
     super(FakeNode.ELEMENT_NODE)
     this.tagName = tagName.toUpperCase()
+    this.style = new FakeStyleDeclaration(this)
   }
   get textContent(): string {
     return this.childNodes.map((n) => n.textContent ?? '').join('')
@@ -228,9 +301,11 @@ class FakeElement extends FakeNode {
   }
   setAttribute(name: string, value: string) {
     this.attrs.set(name, String(value))
+    if (name === 'style') this.style.loadFromAttr(String(value))
   }
   removeAttribute(name: string) {
     this.attrs.delete(name)
+    if (name === 'style') this.style.loadFromAttr('')
   }
   hasAttribute(name: string): boolean {
     return this.attrs.has(name)
@@ -482,9 +557,14 @@ Object.assign(globalThis, {
   innerHeight: 900,
   getComputedStyle(el: FakeElement) {
     return {
-      display: el.style.display || 'block',
-      visibility: el.style.visibility || 'visible',
-      opacity: el.style.opacity || '1',
+      display: el.style.getPropertyValue('display') || el.computedStyle.display || 'block',
+      visibility: el.style.getPropertyValue('visibility') || el.computedStyle.visibility || 'visible',
+      opacity: el.style.getPropertyValue('opacity') || el.computedStyle.opacity || '1',
+      flexDirection:
+        el.style.getPropertyValue('flex-direction') || el.computedStyle.flexDirection || 'row',
+      flexWrap: el.style.getPropertyValue('flex-wrap') || el.computedStyle.flexWrap || 'nowrap',
+      position: el.style.getPropertyValue('position') || el.computedStyle.position || 'static',
+      fontSize: el.style.getPropertyValue('font-size') || el.computedStyle.fontSize || '16px',
       contentVisibility: 'visible',
     }
   },
@@ -495,7 +575,8 @@ Object.assign(globalThis, {
   },
 })
 
-const { discover, excluded } = await import('../../src/content/segments')
+const { discover, excluded, segments } = await import('../../src/content/segments')
+const { renderSegment } = await import('../../src/content/render')
 const { Reader } = await import('../../src/content/reader')
 
 function el(tag: string, attrs: Record<string, string> = {}, children: Array<FakeNode | string> = []) {
@@ -881,6 +962,214 @@ test('Reader.execute skips renderSegment when parent mutates in flight before mu
     'stale translation must not be rendered when takeRecords() marks parent changed',
   )
   assert.equal(reader.stats.done, 0, 'stale task must not be marked done')
+
+  reader.stop()
+})
+
+test('renderSegment tracks flex-nowrap parent layout state, preserves order and flex-shrink, and ref-counts flex-wrap restore', () => {
+  // Use a flex row outer container so canInsertAfter(parent) returns false.
+  const outer = el('div', {}, [])
+  outer.computedStyle = { display: 'flex', flexDirection: 'row' }
+  const parent = el('div', {}, ['First segment text.', el('img'), 'Second segment text.'])
+  parent.computedStyle = { display: 'flex', flexDirection: 'row', flexWrap: 'nowrap' }
+  outer.appendChild(parent)
+  resetBody(outer)
+
+  const s = makeSettings({ mode: 'dual' })
+  const items = segments(parent as unknown as HTMLElement, s, '')
+  assert.equal(items.length, 2)
+  assert.equal(parent.hasAttribute('style'), false)
+
+  const r1 = renderSegment(items[0], { text: 'ZH:First', detected: 'en' }, s, 0)
+  const r2 = renderSegment(items[1], { text: 'ZH:Second', detected: 'en' }, s, 1)
+
+  const hosts = parent.childNodes.filter(
+    (n): n is FakeHTMLElement =>
+      n instanceof FakeHTMLElement && n.dataset.openTranslate === 'translation',
+  )
+  assert.deepEqual(hosts, [r1.host as unknown as FakeHTMLElement, r2.host as unknown as FakeHTMLElement])
+  assert.ok(r1.host!.style.cssText.includes('flex-shrink:0!important'))
+  assert.ok(r2.host!.style.cssText.includes('flex-shrink:0!important'))
+  assert.equal(parent.style.getPropertyValue('flex-wrap'), 'wrap')
+
+  // Restoring segment 1 while segment 2 remains mounted keeps flex-wrap: wrap on parent.
+  r1.restore()
+  assert.equal(parent.style.getPropertyValue('flex-wrap'), 'wrap')
+
+  // Restoring segment 2 restores the original inline style attribute (absent).
+  r2.restore()
+  assert.equal(parent.style.getPropertyValue('flex-wrap'), '')
+  assert.equal(parent.hasAttribute('style'), false)
+})
+
+test('Reader orders out-of-order concurrent resolutions for placeAfter, appended grid, and appended flex-nowrap containers', async () => {
+  const resolvers = new Map<string, (value: unknown) => void>()
+  sendMessageImpl = (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return new Promise((resolve) => {
+        resolvers.set(text, resolve)
+      })
+    }
+    return Promise.resolve({ ok: true, value: undefined })
+  }
+
+  // 1) placeAfter container (block outer -> grid parent)
+  const blockOuter = el('div', {}, [])
+  blockOuter.computedStyle = { display: 'block' }
+  const placeAfterParent = el('div', {}, ['PA first segment.', el('img'), 'PA second segment.'])
+  placeAfterParent.computedStyle = { display: 'grid' }
+  blockOuter.appendChild(placeAfterParent)
+
+  // 2) appended isGrid container (flex-row outer -> grid parent)
+  const rowOuterGrid = el('div', {}, [])
+  rowOuterGrid.computedStyle = { display: 'flex', flexDirection: 'row' }
+  const appendedGrid = el('div', {}, ['Grid first segment.', el('img'), 'Grid second segment.'])
+  appendedGrid.computedStyle = { display: 'grid' }
+  rowOuterGrid.appendChild(appendedGrid)
+
+  // 3) appended isFlexNowrap container (flex-row outer -> flex-nowrap parent)
+  const rowOuterFlex = el('div', {}, [])
+  rowOuterFlex.computedStyle = { display: 'flex', flexDirection: 'row' }
+  const appendedFlex = el('div', {}, ['Flex first segment.', el('img'), 'Flex second segment.'])
+  appendedFlex.computedStyle = { display: 'flex', flexDirection: 'row', flexWrap: 'nowrap' }
+  rowOuterFlex.appendChild(appendedFlex)
+
+  resetBody(blockOuter, rowOuterGrid, rowOuterFlex)
+
+  const reader = new Reader(makeSettings({ mode: 'dual' }), undefined, () => {})
+  const io = intersectionObservers.at(-1)!
+  reader.start('full')
+
+  // Resolve segment 2 before segment 1 for each container.
+  for (const [container, first, second] of [
+    [placeAfterParent, 'PA first segment.', 'PA second segment.'],
+    [appendedGrid, 'Grid first segment.', 'Grid second segment.'],
+    [appendedFlex, 'Flex first segment.', 'Flex second segment.'],
+  ] as const) {
+    io.intersect(container)
+    await new Promise((r) => setTimeout(r, 10))
+    assert.ok(resolvers.has(first) && resolvers.has(second))
+    resolvers.get(second)!({ ok: true, value: { text: `ZH:${second}`, detected: 'en' } })
+    await new Promise((r) => setTimeout(r, 10))
+    resolvers.get(first)!({ ok: true, value: { text: `ZH:${first}`, detected: 'en' } })
+    await new Promise((r) => setTimeout(r, 10))
+  }
+
+  const hostText = (h: FakeHTMLElement) =>
+    (
+      h.shadowRoot!.childNodes.find(
+        (n) => n instanceof FakeElement && n.tagName === 'SPAN',
+      ) as FakeElement
+    ).textContent
+
+  const hostTexts = (container: FakeElement) =>
+    container.childNodes
+      .filter(
+        (n): n is FakeHTMLElement =>
+          n instanceof FakeHTMLElement && n.dataset.openTranslate === 'translation',
+      )
+      .map(hostText)
+
+  assert.deepEqual(hostTexts(blockOuter), ['ZH:PA first segment.', 'ZH:PA second segment.'])
+  assert.deepEqual(hostTexts(appendedGrid), ['ZH:Grid first segment.', 'ZH:Grid second segment.'])
+  assert.deepEqual(hostTexts(appendedFlex), ['ZH:Flex first segment.', 'ZH:Flex second segment.'])
+
+  // Reader.restyle on multi-segment flex-nowrap parent preserves order and flex-shrink:0!important.
+  reader.restyle(makeSettings({ mode: 'dual', style: 'tint' }))
+  const flexHosts = appendedFlex.childNodes.filter(
+    (n): n is FakeHTMLElement =>
+      n instanceof FakeHTMLElement && n.dataset.openTranslate === 'translation',
+  )
+  assert.deepEqual(flexHosts.map(hostText), ['ZH:Flex first segment.', 'ZH:Flex second segment.'])
+  for (const h of flexHosts) {
+    assert.ok(h.style.cssText.includes('flex-shrink:0!important'))
+  }
+  assert.equal(appendedFlex.style.getPropertyValue('flex-wrap'), 'wrap')
+
+  reader.stop()
+  assert.equal(appendedFlex.hasAttribute('style'), false)
+})
+
+test('placeAfter parent mirrors hidden, inert, and aria-hidden onto sibling hosts with zero extra translations', async () => {
+  const calls: string[] = []
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      calls.push(text)
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+
+  const outer = el('div', {}, [])
+  outer.computedStyle = { display: 'block' }
+  const panel = el('div', { id: 'panel' }, ['Panel first segment.', el('img'), 'Panel second segment.'])
+  panel.computedStyle = { display: 'grid' }
+  outer.appendChild(panel)
+  resetBody(outer)
+
+  const reader = new Reader(makeSettings({ mode: 'dual' }), undefined, () => {})
+  const obs = observers.at(-1)!
+  const io = intersectionObservers.at(-1)!
+
+  reader.start('full')
+  io.intersect(panel)
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(calls.length, 2)
+
+  const siblingHosts = () =>
+    outer.childNodes.filter(
+      (n): n is FakeHTMLElement =>
+        n instanceof FakeHTMLElement && n.dataset.openTranslate === 'translation',
+    )
+  assert.equal(siblingHosts().length, 2)
+
+  for (const [attr, value] of [
+    ['hidden', ''],
+    ['inert', ''],
+    ['aria-hidden', 'true'],
+  ] as const) {
+    panel.setAttribute(attr, value)
+    obs.emit([
+      {
+        type: 'attributes',
+        target: panel as unknown as Node,
+        attributeName: attr,
+        addedNodes: [] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+
+    for (const host of siblingHosts()) {
+      assert.equal(host.getAttribute(attr), value, `sibling host must mirror ${attr}`)
+      if (attr === 'hidden') {
+        assert.equal(host.style.getPropertyValue('display'), 'none')
+      }
+    }
+    assert.equal(calls.length, 2, `setting ${attr} must not trigger re-translation`)
+
+    panel.removeAttribute(attr)
+    obs.emit([
+      {
+        type: 'attributes',
+        target: panel as unknown as Node,
+        attributeName: attr,
+        addedNodes: [] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+
+    for (const host of siblingHosts()) {
+      assert.equal(host.hasAttribute(attr), false, `removing ${attr} must restore sibling host`)
+      if (attr === 'hidden') {
+        assert.equal(host.style.getPropertyValue('display'), 'block')
+      }
+    }
+    assert.equal(calls.length, 2, `removing ${attr} must not trigger re-translation`)
+  }
 
   reader.stop()
 })
