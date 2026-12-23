@@ -34,15 +34,41 @@ export function visibleRect(node: Element) {
     return
   return r
 }
-// Anchor both languages to the visible player's midpoint. A side control can
-// narrow the available line symmetrically, but must never move that midpoint.
-export function placeCaption(
-  host: HTMLElement,
-  line: HTMLElement,
+// Prefer a player-sized containing block. In a virtualised feed the browser
+// then moves both layers together, including while JS is busy or a row is
+// translated. Never restyle a site element to manufacture a containing block.
+function playerBox(media: HTMLMediaElement, rect: DOMRect) {
+  const parent = media.offsetParent
+  if (!parent || parent === document.body || parent === document.documentElement) return
+  if (!(parent instanceof HTMLElement) || getComputedStyle(parent).position === 'static') return
+  const box = parent.getBoundingClientRect()
+  if (
+    Math.abs(box.width - parent.offsetWidth) > 1 ||
+    Math.abs(box.height - parent.offsetHeight) > 1 ||
+    Math.abs(box.left - rect.left) > 8 ||
+    Math.abs(box.top - rect.top) > 8 ||
+    Math.abs(box.right - rect.right) > 8 ||
+    Math.abs(box.bottom - rect.bottom) > 8
+  )
+    return
+  for (let node = media.parentElement; node && node !== parent; node = node.parentElement) {
+    if (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth) return
+  }
+  return {
+    parent,
+    left: box.left + parent.clientLeft - parent.scrollLeft,
+    top: box.top + parent.clientTop - parent.scrollTop,
+  }
+}
+
+// Anchor both languages to the visible player's midpoint. Reserve the side
+// control's width on a scrolling player so passing it doesn't rewrap the text.
+function captionBox(
   rect: DOMRect,
   scale: number,
   control: ControlRect,
   mode: 'captions' | 'audio' | 'voice',
+  inline: boolean,
   originalTop?: number,
 ) {
   const audio = mode === 'audio'
@@ -51,7 +77,7 @@ export function placeCaption(
       ? rect.top - 6
       : rect.bottom + 136
     : rect.top + rect.height * (mode === 'voice' ? 0.84 : 0.78)
-  let top = Math.min(innerHeight - 12, Math.max(82, y))
+  let top = inline ? y : Math.min(innerHeight - 12, Math.max(82, y))
   // DOM captions can wrap above the usual bottom margin. Ignore full-height
   // player containers and captions positioned in the upper part of the frame.
   if (
@@ -59,21 +85,82 @@ export function placeCaption(
     originalTop > rect.top + rect.height * 0.35 &&
     originalTop < rect.bottom
   )
-    top = Math.min(top, Math.max(82, originalTop - 6))
+    top = Math.min(top, inline ? originalTop - 6 : Math.max(82, originalTop - 6))
   const x = (Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2
   let half = Math.min(x, innerWidth - x) - 8
   const ball = control()
-  if (ball?.width && ball.height && ball.top < top + 6 && ball.bottom > top - (170 * scale) / 100) {
+  if (ball?.width && ball.height) {
+    const overlaps = ball.top < top + 6 && ball.bottom > top - (170 * scale) / 100
     const space = Math.max(ball.left - x, x - ball.right) - 12
     // A small player near the dock (or a drag across the video) can leave
     // too little room for a line. Clear the control vertically in that case.
-    if (space >= 70) half = Math.min(half, space)
-    else if (ball.top >= 90) top = Math.min(top, ball.top - 8)
+    if (space >= 70) {
+      if (inline || overlaps) half = Math.min(half, space)
+    } else if (overlaps && ball.top >= 90 && (!inline || ball.top >= rect.top + 70))
+      top = Math.min(top, ball.top - 8)
   }
   const width = Math.max(1, Math.min(half * 2, audio ? 560 : Math.max(140, rect.width * 0.94), 1120))
-  host.style.setProperty('left', x + 'px', 'important')
-  host.style.setProperty('top', top + 'px', 'important')
-  host.style.setProperty('width', width + 'px', 'important')
-  line.style.fontSize =
-    (Math.max(14, Math.min(30, (audio ? width : rect.width) / 42)) * scale) / 100 + 'px'
+  const font = (Math.max(14, Math.min(30, (audio ? width : rect.width) / 42)) * scale) / 100
+  return { x, top, width, font }
+}
+
+export class CaptionAnchor {
+  private fallback?: { media: HTMLMediaElement; x: number; y: number }
+  constructor(
+    private host: HTMLElement,
+    private line: HTMLElement,
+  ) {}
+
+  // No suitable wrapper (for example a static container or a scaled player).
+  // Only read the selected video and move the layer. Scrolling must not run
+  // caption discovery, touch the cue buffer or schedule translation requests.
+  private onScroll = () => {
+    // Scroll events already run with rendering. Deferring the transform to
+    // another callback can leave a nested scrolling container one frame ahead.
+    const link = this.fallback
+    if (!link) return
+    if (!link.media.isConnected || !this.host.isConnected) return this.remove()
+    const rect = link.media.getBoundingClientRect()
+    this.move(rect.left + link.x, rect.top + link.y)
+  }
+  private move(x: number, y: number) {
+    this.host.style.setProperty(
+      'transform',
+      'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-100%)',
+      'important',
+    )
+  }
+  private unbind() {
+    if (!this.fallback) return
+    window.removeEventListener('scroll', this.onScroll, true)
+    this.fallback = undefined
+  }
+  remove() {
+    this.unbind()
+    this.host.remove()
+  }
+  place(
+    media: HTMLMediaElement | undefined,
+    rect: DOMRect,
+    scale: number,
+    control: ControlRect,
+    mode: 'captions' | 'audio' | 'voice',
+    originalTop?: number,
+  ) {
+    const fullscreen = document.fullscreenElement
+    const video = !fullscreen && mode !== 'audio' ? media : undefined
+    const local = video && playerBox(video, rect)
+    const { x, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop)
+    const parent = local?.parent ?? fullscreen ?? document.documentElement
+    if (video && !local) {
+      if (!this.fallback)
+        window.addEventListener('scroll', this.onScroll, { passive: true, capture: true })
+      this.fallback = { media: video, x: x - rect.left, y: top - rect.top }
+    } else this.unbind()
+    this.host.style.setProperty('position', local ? 'absolute' : 'fixed', 'important')
+    this.host.style.setProperty('width', width + 'px', 'important')
+    this.line.style.fontSize = font + 'px'
+    this.move(x - (local?.left ?? 0), top - (local?.top ?? 0))
+    if (this.host.parentElement !== parent) parent.append(this.host)
+  }
 }

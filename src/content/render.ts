@@ -3,7 +3,14 @@ import { languageName, normalizeLang } from '../shared/languages'
 import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import { type Segment, richText } from './segments'
-import { alignBioBreaks, fitTweet, postText, replaceTweetText, tweetControls, twitter } from './twitter'
+import {
+  alignTweetBreaks,
+  fitTweet,
+  postText,
+  replaceTweetText,
+  tweetControls,
+  twitter,
+} from './twitter'
 import { compact } from '../shared/text'
 
 export interface Rendered {
@@ -174,7 +181,7 @@ export function renderSegment(
 ): Rendered {
   let result = translation.text
   const label = sourceLabel(item, translation, s)
-  if (item.bio) result = alignBioBreaks(item, result)
+  if (twitter || item.bio) result = alignTweetBreaks(item, result)
   const parent = item.parent
   const only = s.mode === 'only'
   if (!twitter && only && s.scale === 100) {

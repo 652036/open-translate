@@ -22,11 +22,13 @@ import {
 } from './segments'
 import { renderSegment, syncSiblingAttrs, type Rendered } from './render'
 import { showProgress } from './progress'
+import { readingPosition } from './reading-position'
 import { twitter, tweetBodies, replySubject } from './twitter'
 import { description, profileBio, ProfileLabels } from './twitter-profile'
 import { modelAliases } from '../shared/quality'
 import { independentPosts } from './sites'
 import { needsSense } from '../shared/senses'
+import { figurativeTopic } from '../shared/social'
 
 type Task = {
   item: Segment
@@ -213,7 +215,7 @@ export class Reader {
       needsSense(item.text, this.s.source, this.s.target)
     if (!this.running) return
     if (twitter) {
-      if (!local || !/\b(?:helium|neon)\b/i.test(item.text)) return
+      if (!local || !/\b(?:helium|neon|cooked)\b/i.test(item.text)) return
       const subject = replySubject(item.parent)
       if (
         !subject ||
@@ -226,8 +228,10 @@ export class Reader {
       const task = tasks[0]
       if (task.removed || task.state === 'failed' || task.item.hint !== item.hint) return
       const source = task.rendered ? task.item.text : snapshot(task.item, this.s, this.rule)?.text
-      // Only a fixed topic hint can be carried across, and only if the reply
-      // repeats a name that was explicitly introduced in the focal post.
+      // A reply may echo an idiom or a model name from the focal post.
+      // Carry only a fixed topic ID, never the original post or its author.
+      if (source && /\bcooked\b/i.test(item.text) && figurativeTopic(source))
+        return { senses: ['figurative'] }
       if (
         source &&
         [...modelAliases(source)].some(
@@ -332,8 +336,10 @@ export class Reader {
           stale = true
           return
         }
+        const resume = readingPosition(this.tasks, item.parent)
         task.result = translated
         task.rendered = renderSegment(item, translated, this.s, task.index)
+        resume?.()
       })
       if (stale) return
       task.state = 'done'
@@ -379,6 +385,7 @@ export class Reader {
   restyle(s: Settings) {
     this.s = s
     this.mutate(() => {
+      const resume = readingPosition(this.tasks)
       for (const tasks of this.tasks.values()) {
         const ready: Task[] = []
         for (const task of tasks) {
@@ -392,6 +399,7 @@ export class Reader {
             task.rendered = renderSegment(task.item, task.result!, s, task.index)
         }
       }
+      resume?.()
     })
   }
   original(el: Element) {
@@ -611,6 +619,10 @@ export class Reader {
     })
   }
   stop() {
+    const resume =
+      this.path === location.pathname + location.search || !this.running
+        ? readingPosition(this.tasks)
+        : undefined
     this.running = false
     this.roots.clear()
     this.observer.disconnect()
@@ -628,6 +640,7 @@ export class Reader {
     if (this.tasks.size && !twitter && !independentPosts()) cancel(this.group)
     this.group = newGroup()
     for (const parent of this.tasks.keys()) this.untrack(parent)
+    resume?.()
     this.lastError = undefined
     this.paused = false
     releaseTranslators()

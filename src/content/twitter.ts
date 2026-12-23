@@ -101,14 +101,26 @@ export function replySubject(parent: HTMLElement) {
 }
 // A translator can keep the real line break but move its placeholder before
 // a trailing verb. Only rejoin plain text on that same line, never a link.
-export function alignBioBreaks(item: Segment, result: string) {
-  if (!result.includes('\n') || item.text.split('\n').length !== result.split('\n').length) return result
-  return result.replace(/((?:⟦\d+⟧)+)([^⟦⟧\n]+)(?=\n)/gu, (whole, group: string, tail: string) => {
-    const breaks = [...group.matchAll(marker)].every((m) =>
-      ['newline', 'br'].includes(item.marks[Number(m[1])]?.type),
+export function alignTweetBreaks(item: Segment, result: string) {
+  if (!result.includes('\n')) return result
+  const lines = result.split('\n')
+  const source = item.text.split('\n')
+  if (source.length !== lines.length) return result
+  for (let i = 0; i < lines.length - 1; i++) {
+    const group = /(?:⟦\d+⟧)+$/u.exec(source[i])?.[0]
+    if (!group || lines[i].endsWith(group)) continue
+    const index = lines[i].indexOf(group)
+    if (index < 0) continue
+    const tail = lines[i].slice(index + group.length)
+    if (/[⟦⟧]/.test(tail) || !tail.trim()) continue
+    if (
+      [...group.matchAll(marker)].every((m) =>
+        ['newline', 'br'].includes(item.marks[Number(m[1])]?.type),
+      )
     )
-    return breaks ? tail.trimStart() + group : whole
-  })
+      lines[i] = lines[i].slice(0, index) + tail.trimStart() + group
+  }
+  return lines.join('\n')
 }
 
 // Split around the existing DOM elements. Only literal text (including

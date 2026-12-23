@@ -3,7 +3,7 @@ import { cancel, newGroup, translate } from '../shared/messages'
 import { validSelector } from './segments'
 import { compact } from '../shared/text'
 import { twitter } from './twitter'
-import { captionRow, placeCaption, visibleRect, type ControlRect } from './media'
+import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './media'
 import { CaptionBuffer, cueText, translatable } from './caption-buffer'
 import { players, meetings, xCaptions } from './caption-selectors'
 
@@ -254,6 +254,7 @@ export class Captions {
   private buffer = new CaptionBuffer()
   private host = document.createElement('div')
   private line = document.createElement('div')
+  private anchor = new CaptionAnchor(this.host, this.line)
   private source = ''
   private dispatchedSource = ''
   private rolling = false
@@ -306,7 +307,7 @@ export class Captions {
     this.host.dataset.openTranslate = 'captions'
     this.host.translate = false
     this.host.style.cssText =
-      'all:initial!important;position:fixed!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;text-wrap:balance!important;transform:translate(-50%,-100%)!important'
+      'all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;text-wrap:balance!important'
     this.line.dir = 'auto'
     this.line.style.cssText =
       captionRow +
@@ -397,7 +398,7 @@ export class Captions {
     this.pendingSince = 0
     this.changed = performance.now()
     this.line.textContent = ''
-    this.host.remove()
+    this.anchor.remove()
   }
   private reset() {
     this.watch()
@@ -410,9 +411,8 @@ export class Captions {
     return document.hidden ? undefined : currentCue(this.rule, this.linked)
   }
   private position(cue: Cue) {
-    placeCaption(
-      this.host,
-      this.line,
+    this.anchor.place(
+      cue.video,
       cue.rect,
       this.settings.captionScale,
       this.control,
@@ -464,11 +464,11 @@ export class Captions {
         clearTimeout(this.staleTimer)
         if (cue?.track) {
           this.line.textContent = ''
-          this.host.remove()
+          this.anchor.remove()
         } else if (this.line.textContent) {
           this.staleTimer = window.setTimeout(() => {
             this.line.textContent = ''
-            this.host.remove()
+            this.anchor.remove()
           }, 500)
         }
         this.source = nextText
@@ -513,9 +513,7 @@ export class Captions {
       this.clear()
       this.source = text
     } else if (eligible) {
-      const parent = document.fullscreenElement ?? document.documentElement
-      if (this.line.textContent && this.host.parentElement !== parent) parent.append(this.host)
-      this.position(cue)
+      if (this.line.textContent) this.position(cue)
       if (this.focus) this.focus.last = now
       if (
         !track &&
@@ -581,7 +579,6 @@ export class Captions {
       this.line.textContent = result
       this.line.lang = this.settings.target
       this.position(live)
-      ;(document.fullscreenElement ?? document.documentElement).append(this.host)
       if (
         !cue.track &&
         ((this.source && this.source !== this.dispatchedSource) ||

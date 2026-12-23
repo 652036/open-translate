@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.7.0
+// @version      0.7.1
 // @description  Click to translate the page and available video captions, click again to restore. Text goes to the selected service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译网页与可读取的视频字幕，再点还原。文字发往所选服务，默认 Google，可选微软翻译。
 // @author       Open Translate contributors
@@ -65,7 +65,7 @@
 "use strict";
 (() => {
   // <define:__OT_UPDATE__>
-  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.0", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
+  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.1", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
 
   // node_modules/preact/dist/preact.mjs
   var n, t, r, i, f, u, o, e, l, c, a, s, h = /* @__PURE__ */ Symbol.for("pv"), p = {}, y = [], v = /^m(i|n|o|s|text|space)$/, w = Array.isArray, d = y.slice, _ = Object.assign;
@@ -8259,7 +8259,11 @@
     return (left + " " + right).replace(/⟦\d+⟧/gu, " ");
   }
   function technicalContext(text) {
-    if (technology.test(text) || technicalRole.test(text) || /\b(?:(?:parallel|coding) sub-?agents?|sub-?agent (?:loops?|workflows?|tools?|orchestration))\b/i.test(
+    if (technology.test(text) || technicalRole.test(text) || /\bagents? (?:passed|ran|wrote|generated|failed) (?:all |the |its |unit )*(?:checks|tests|code)\b/i.test(
+      text
+    ) && /\b(?:Claude|Gemini|OpenAI|Anthropic|Codex|Copilot|Grok|GPT|ChatGPT|DeepSeek|Qwen)\b/.test(
+      text
+    ) || /\b(?:(?:parallel|coding) sub-?agents?|sub-?agent (?:loops?|workflows?|tools?|orchestration))\b/i.test(
       text
     ))
       return !0;
@@ -8447,8 +8451,8 @@
       ironic: word2("讽刺", "諷刺")
     }, scale = /^(so|that)$/i.test(degree) ? word2("有那么", "有那麼") : degree || negative ? word2("有点", "有點") : "", line = lineGap(gap, read2);
     if (line === void 0) return;
-    let question = line + who + (negative ? word2("不觉得这", "不覺得這") : word2("，你觉得这", "，你覺得這")) + (really ? "真的" : "") + scale + meanings[adjective.toLowerCase()] + word2("吗？", "嗎？");
-    return { body: text.slice(0, match.index + boundary2.length), question };
+    let question2 = line + who + (negative ? word2("不觉得这", "不覺得這") : word2("，你觉得这", "，你覺得這")) + (really ? "真的" : "") + scale + meanings[adjective.toLowerCase()] + word2("吗？", "嗎？");
+    return { body: text.slice(0, match.index + boundary2.length), question: question2 };
   }
   var pair = /^["“「]?(⟦\d+⟧)[ \t]+(?:vs\.?|versus)[ \t]+(⟦\d+⟧)["”」]?/i;
   function localizeVersus(source, output, names, tw) {
@@ -8510,9 +8514,9 @@
     }
     let line = lineGap(gap, read2);
     if (line === void 0) return;
-    let question = /^(?:it|this|that)$/i.test(head) && (/^whether /i.test(label) || /^(?:a matter of|about) /i.test(label) && /^whether /i.test(left) && /^whether /i.test(right)), topic = question ? intro ? "the question" : "The question" : head, shared = question && !/^whether /i.test(label) ? "" : label;
+    let question2 = /^(?:it|this|that)$/i.test(head) && (/^whether /i.test(label) || /^(?:a matter of|about) /i.test(label) && /^whether /i.test(left) && /^whether /i.test(right)), topic = question2 ? intro ? "the question" : "The question" : head, shared2 = question2 && !/^whether /i.test(label) ? "" : label;
     return {
-      body: intro + topic + (past ? " was not " : " is not ") + shared + left + ", " + line + "but " + shared + right,
+      body: intro + topic + (past ? " was not " : " is not ") + shared2 + left + ", " + line + "but " + shared2 + right,
       line
     };
   }
@@ -8542,6 +8546,210 @@
         suffix: (address2?.question ?? "") + tags2 + end,
         line: joined?.line
       };
+  }
+
+  // src/shared/trends.ts
+  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,10}(?:[·/][a-zA-Z]{1,6})?)`, pair2 = new RegExp(
+    String.raw`\bfrom[ \t]+([$€£¥]?)(${number})(?:[ \t]*(${unit}))?[ \t]+to[ \t]+([$€£¥]?)(${number})(?![.:,]\d|[\d/])`,
+    "gi"
+  ), direction = new RegExp(
+    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,10}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
+    "gu"
+  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
+    k: 3,
+    thousand: 3,
+    m: 6,
+    million: 6,
+    b: 9,
+    billion: 9,
+    t: 12,
+    trillion: 12,
+    千: 3,
+    万: 4,
+    萬: 4,
+    亿: 8,
+    億: 8,
+    万亿: 12,
+    萬億: 12
+  };
+  function moneyKey(currency, a4, unitA, b, unitB) {
+    let amount = (value, unit2) => numeric(value + "e" + (unit2 ? powers[unit2.toLowerCase()] : 0));
+    return currency + amount(a4, unitA) + ":" + amount(b, unitB);
+  }
+  var moneyUnit = /^[ \t]*(万亿|萬億|[千万萬亿億])?[ \t]*(美元|美金|欧元|歐元|英镑|英鎊|日元|日圓|日圆|人民币|人民幣)/;
+  function money(value) {
+    let m3 = moneyUnit.exec(value);
+    if (m3)
+      return {
+        unit: m3[1] ?? "",
+        name: m3[2][0],
+        currency: { 美: "$", 欧: "€", 歐: "€", 英: "£", 日: "¥", 人: "¥" }[m3[2][0]]
+      };
+  }
+  var shared = new RegExp(
+    String.raw`\bfrom (${number}) to (${number}) (arcmin(?:utes?)?|tokens?\/s|tok\/s|Nm|N·m|mW|kW|W|GHz|MHz|kHz|Hz|ms|kg|mm|cm|°[CF]|fps|FPS)(?![\w/·])`,
+    "g"
+  );
+  function clarifyMeasures(source) {
+    return source.replace(shared, (_3, a4, b, label) => {
+      let unit2 = label === "arcmin" ? "arcminutes" : label;
+      return "from " + a4 + " " + unit2 + " to " + b + " " + unit2;
+    });
+  }
+  function repairTrends(source, output, traditional) {
+    if (!/\bfrom[ \t]+[$€£¥+−\d-]/i.test(source) || !/[从從由]/u.test(output)) return output;
+    let changes = /* @__PURE__ */ new Map(), rates = /* @__PURE__ */ new Map(), amounts = /* @__PURE__ */ new Map();
+    for (let match of source.matchAll(pair2)) {
+      let [phrase, leftCurrency, start, first, rightCurrency, end] = match, a4 = numeric(start), b = numeric(end), key = a4 + ":" + b, seen = changes.has(key);
+      if (changes.set(key, void 0), seen || leftCurrency !== rightCurrency || a4 === b || !Number.isFinite(a4) || !Number.isFinite(b))
+        continue;
+      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(/[.!?;\n,]/).at(-1);
+      if (/\b(?:rank(?:ing|ed|s)?|leaderboard|standings|position|seed|place|odds)\b/i.test(prefix))
+        continue;
+      let rest = source.slice(match.index + phrase.length, match.index + phrase.length + 24), second = trailingUnit.exec(rest)?.[1];
+      if (!(first && first !== second) && !(!first && second && /^(?:k|m|b|t|thousand|million|billion|trillion)$/i.test(second)) && !(/^[ \t]*(?:st|nd|rd|th)\b/i.test(rest) || /^[ \t]*[a-zA-Z]/.test(rest) && !second)) {
+        if (leftCurrency && (!first || Object.hasOwn(powers, first.toLowerCase()))) {
+          let amount = moneyKey(leftCurrency, start, first ?? "", end, first ?? "");
+          amounts.set(amount, amounts.has(amount) ? void 0 : a4 > b);
+        }
+        changes.set(key, a4 > b), first && /^(?:tokens?|tok)\/s$/i.test(first) && (rates.set(a4, first), rates.set(b, first));
+      }
+    }
+    return changes.size ? (rates.size && (output = output.replace(
+      /([+−-]?\d[\d,.]*)[ \t]*[个個]?(?:令牌|權杖|词元|詞元)\/秒/gu,
+      (all, value) => {
+        let label = rates.get(numeric(value));
+        return label ? value + " " + label : all;
+      }
+    )), output.replace(direction, (whole, before, start, verb, after, end, offset) => {
+      let down = changes.get(numeric(start) + ":" + numeric(end)), unitA = before.slice(before.indexOf(start) + start.length), unitB = output.slice(offset + whole.length, offset + whole.length + 16), a4 = money(unitA), b = money(unitB);
+      if (a4 || b) {
+        if (!a4 || !b || a4.name !== b.name) return whole;
+        down = amounts.get(moneyKey(a4.currency, start, a4.unit, end, b.unit));
+      } else if (/[万萬亿億]/u.test(unitA) || /^[ \t]*[万萬亿億]/u.test(unitB)) return whole;
+      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before)) return whole;
+      let corrected = down ? "下降" : "上升";
+      return verb.length === 1 ? corrected = down ? "降" : "升" : down && verb === "增加" && (corrected = traditional ? "減少" : "减少"), before + corrected + after;
+    })) : output;
+  }
+
+  // src/shared/social.ts
+  var career = /\b(?:engineering|programming|coding|(?:graphic |web |product )?design|translation|writing|journalism|(?:software |hardware |mechanical )?engineers?|(?:junior |senior |web |software )?(?:developers?|devs?)|designers?|translators?|programmers?|writers?|artists?)\b/i, food = /\b(?:food|chicken|meat|steaks?|pasta|turkey|rice|eggs?|oven|stove|grill|bake[ds]?|dinner|lunch|recipe|sauce|raw|rare|medium|well[- ]done|eaten|kitchen|ingredients?|soup|pork|fish|roast(?:ed)?)\b/i, question = /\b(is|are) ((?:[a-z]+ ){1,4}?)(?:(?:already|really|totally|actually) )?cooked\?/gi, games = /\b(?:gameplay|playoffs?|rookie|buzzer|basketball|touchdown|goalkeeper|hattrick|striker|three-pointer|NBA|nerf(?:ed|s)?|buff(?:ed|s)?|patch notes|boss fight|ranked match)\b/i, software = /\b(?:software|programming|coding|developer[s]?|codebase|hotfix|deployment|pull requests?|app updates?|release notes|open[- ]source|prod|rollback)\b/i;
+  function figurativeTopic(text) {
+    for (let [, , subject2] of text.matchAll(question))
+      if (career.test(subject2) && !food.test(subject2)) return !0;
+    return !1;
+  }
+  function idioms(input, token, tw, hints) {
+    if (!/\bcook(?:ed)?\b/i.test(input)) return input;
+    (games.test(input) || software.test(input)) && !food.test(input) && (input = input.replace(/\blet (him|her|them|me) cook(?=[.!?…]|$)/gi, (_3, who) => {
+      let subject2 = { him: "他", her: "她", them: tw ? "他們" : "他们", me: "我" }[who.toLowerCase()];
+      return token((tw ? "讓" : "让") + subject2 + (tw ? "好好發揮" : "好好发挥"));
+    }), games.test(input) && (input = input.replace(
+      /\bis (?:the|this) game (?:really |already )?cooked\?/gi,
+      () => token(tw ? "這遊戲是不是要涼了？" : "这游戏是不是要凉了？")
+    )));
+    let industry = tw ? "這行是不是要涼了？" : "这行是不是要凉了？", reply = hints?.includes("figurative") || figurativeTopic(input);
+    return input.replace(question, (all, verb, noun) => {
+      if (!career.test(noun) || food.test(noun)) return all;
+      let label = noun.trim().toLowerCase(), fields2 = {
+        engineering: "搞工程",
+        programming: tw ? "寫程式" : "写代码",
+        coding: tw ? "寫程式" : "写代码",
+        design: tw ? "做設計" : "做设计",
+        translation: tw ? "做翻譯" : "做翻译",
+        writing: tw ? "寫作" : "写作"
+      };
+      return Object.hasOwn(fields2, label) ? token(fields2[label] + industry) : (/^are$/i.test(verb) ? "Do " : "Does ") + noun + "still have a future?";
+    }).replace(
+      /\b(am I|are we|are you|are they) (?:really |so |totally )?cooked\?/gi,
+      (all, subject2, index2, text) => {
+        if (/they$/i.test(subject2) && (!reply || food.test(text.slice(Math.max(0, index2 - 140), index2 + 140))))
+          return all;
+        let who = /^am/i.test(subject2) ? "我" : /we$/i.test(subject2) ? tw ? "我們" : "我们" : /they$/i.test(subject2) ? tw ? "他們" : "他们" : "你";
+        return token(who + "是不是完了？");
+      }
+    ).replace(
+      new RegExp("\\b(I(?:['’]m| am)|we(?:['’]re| are)|it(?:['’]s| is)) ((?:so|really|quite|totally|completely|absolutely|already) )?cooked([.!]?)(?=[ \\t]*(?:$|[.!?,…⟦\\n]|\\p{Extended_Pictographic}))", "giu"),
+      (all, actor, degree, end, index2, text) => {
+        let it = /^it/i.test(actor);
+        if (it && (!reply || food.test(text.slice(Math.max(0, index2 - 140), index2 + 140)))) return all;
+        let who = it ? tw ? "這下" : "这下" : /^we/i.test(actor) ? tw ? "我們" : "我们" : "我", tired = !it && /\b(?:time (?:for bed|to sleep)|need (?:a nap|some sleep)|no sleep|exhausted|after (?:a|the|my) (?:workout|marathon))\b/i.test(
+          text.slice(Math.max(0, index2 - 90), index2 + 90)
+        );
+        return token(
+          who + (degree ? "真的" : "") + (tired ? tw ? "累壞了" : "累坏了" : "完了") + (end === "." ? "。" : end ? "！" : "")
+        );
+      }
+    );
+  }
+  function clarifyPost(input, token, tw, hints) {
+    let text = idioms(input, token, tw, hints).replace(
+      /(^|\n)On paper:(?=[ \t]*(?:⟦\d+⟧)*\n(?:[-•] )?(?:[\w -]{1,32}: *)?[~≈Ø]?\d+(?:[.,]\d+)? *(?:%|(?:[kMGm]?(?:W|Hz|g|m|V|A|B|bps)|N[·⋅]?m|fps|ms|[°][CF])\b))/gi,
+      (_3, gap) => gap + token(tw ? "紙面參數：" : "纸面参数：")
+    );
+    return /\b(?:actuators?|torque|motors?|manufacturing|machining|gearbox|gears?|CAD|robotics?|optimizer|simulation[s]?|parameters?)\b/i.test(
+      text
+    ) && (text = text.replace(
+      /\bhill[- ]climb(?:ing)? (?:on )?(manufacturing|machining|performance|design|parameters|costs?|efficiency|numbers|simulations?)\b/gi,
+      (all, what) => (/climbing /i.test(all) ? "iteratively optimizing " : "keep optimizing ") + (/^manufacturing$/i.test(what) ? "the manufacturing process" : what)
+    ).replace(
+      /\b(a )?humanoid ([a-z]+) (actuator|motor|joint)s?\b/gi,
+      (all, article, joint, part) => (article ? /^[aeiou]/i.test(joint) ? "an " : "a " : "") + joint + " " + part + (/s$/i.test(all) ? "s" : "") + " for a humanoid robot"
+    ).replace(
+      /\b(?:the number of )?machining (?:ops|operations) (?=(?:went|goes|has gone) from \d)/gi,
+      "the number of machining steps "
+    ).replace(/\bmachining ops\b/gi, "machining operations").replace(/\bgear backlash\b/gi, () => token(tw ? "齒輪側隙" : "齿轮侧隙")).replace(
+      /\bthe temperature (?=(?:rose|fell|went|dropped|increased|decreased) from \d)/gi,
+      (original) => /\bmotors?\b/i.test(text) && !/\b(?:weather|ambient|air|outside|room|climate)\b/i.test(text) ? token(tw ? "溫度" : "温度") + " " : original
+    ).replace(
+      /(^|[,;\n] *)(\d+(?:\.\d+)?) (N[·⋅]?m) peak(?=$|[,;\n]| ⟦)/g,
+      (_3, gap, n2, u3) => gap + token("峰值扭矩 " + n2 + " " + u3)
+    ).replace(
+      /(^|[,;\n] *)(\d+(?:\.\d+)?) (N[·⋅]?m\/kg)(?=$|[,;\n]| ⟦)/g,
+      (_3, gap, n2, u3) => gap + token("扭矩密度 " + n2 + " " + u3)
+    ).replace(
+      /\bonce the (layout|design|configuration|setup) was (?:right|ready|correct),? (?=I |we )/gi,
+      "After finalizing the $1, "
+    )), software.test(text) && !/\b(?:warehouse|shipping|shipments?|parcels?|orders?|freight|cargo|hardware|units?|packages?|containers?)\b/i.test(
+      text
+    ) && (text = text.replace(
+      /\bshipped (?=(?:in|within) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|a few) (?:hours?|days?|weeks?|months?)\b)/gi,
+      "released the software "
+    ).replace(/\b(app|site|server|service) (is|was) down(?=[.!,;]|$)/gi, "$1 $2 unavailable")), /\b(?:prod|rollback|release|hotfix|deploy\w*|software|build|patch|AI|CAD|model|agent|layout)\b/i.test(
+      text
+    ) && (text = text.replace(
+      /\b(broke|breaks?|breaking) prod\b/gi,
+      (_3, verb) => ({
+        broke: "disrupted",
+        break: "disrupt",
+        breaks: "disrupts",
+        breaking: "disrupting"
+      })[verb.toLowerCase()] + " the production system"
+    ).replace(/\bAI slop\b/gi, () => token(tw ? "粗製濫造的 AI 內容" : "粗制滥造的 AI 内容")).replace(
+      /^out of the box,? (?=(?:it|(?:the|this|that|my|our) \w+) (?:was|is|worked|works|has|had|did|does)\b)/i,
+      "With the default settings, "
+    )), (/\b(?:p(?:50|90|95|99) latency|inference time|training loss|validation loss|precision and recall|tokens?\/s)\b/i.test(
+      text
+    ) || /\baccuracy\b/i.test(text) && /\bmodel['’]s loss\b/i.test(text)) && (text = text.replace(/\bthe model['’]s loss\b/gi, () => token(tw ? "模型的損失值" : "模型的损失值")).replace(
+      /\bthe model\b(?!['’]| [a-z]*\d| (?:number|name|size|card|year|id|weights|version)\b)/gi,
+      () => token("模型")
+    )), /\b(?:game|playoffs?|rookie|comeback|buzzer|basketball|shot|points?|quarter|NBA)\b/i.test(text) && (text = text.replace(/\b(send|sends|sent|sending) it to OT\b/gi, "$1 the game into overtime").replace(/\bfadeaway(?= at the buzzer| for the win)/gi, "fadeaway jump shot")), /\b(?:liftoff|orbit|rockets?|spacecraft|payload deployment|launch pad)\b/i.test(text) && (text = text.replace(/\bpayload deployment\b/gi, () => token(tw ? "有效載荷部署" : "有效载荷部署")).replace(/\bnext launch\b/gi, () => token(tw ? "下次發射" : "下次发射"))), text.replace(/,? with mass production in mind(?=\.|!|$| ⟦)/gi, ", with mass production as the goal").replace(
+      /(^|\n)~(\d+(?:\.\d+)?)% (less|more) ([a-z]+(?: [a-z]+){0,3}) than (.{1,48}?) \(est\.?\)(?=$| ⟦|\n)/gi,
+      (_3, gap, n2, direction2, label, reference2) => gap + "Estimated " + (/^motor heat$/i.test(label) ? "heat generated by the motor" : label) + " is about " + n2 + "% " + (/less/i.test(direction2) ? "lower" : "higher") + " than that of " + reference2
+    ).replace(/Ø\d+(?:\.\d+)? *[x×] *\d+(?:\.\d+)? *(?:mm|cm|in)\b/g, token).replace(
+      /(^|\n)here['’]s how it went( ?🧵)[:.]?(?=$|\n| ⟦)/gi,
+      (_3, gap, thread) => gap + token((tw ? "過程如下" : "过程如下") + thread + "：")
+    );
+  }
+  function clarifyAssignment(text, names, read2) {
+    return text.replace(
+      /\b(I|we) got (⟦\d+⟧)(?: (and|&) (⟦\d+⟧))? to (?=(?:design|analy[sz]e|generate|write|review|summari[sz]e|build|test|debug|simulate|solve|implement|optimi[sz]e|translate)\b)/gi,
+      (whole, who, a4, and, b) => {
+        let agent = (key) => names.has(key) && /(?:\b(?:Claude|ChatGPT|Gemini|Copilot|Codex|GPT|Grok)\b| \d+\.\d+)$/.test(read2(key));
+        return !agent(a4) || b && !agent(b) ? whole : who + " had " + a4 + (b ? " " + and + " " + b : "") + " ";
+      }
+    );
   }
 
   // src/shared/senses.ts
@@ -8605,7 +8813,7 @@
     neon: { ai: "Neon", chemistry: "氖气|氖氣" }
   }, words = new RegExp(`\\b(?:${Object.keys(senses).join("|")})\\b`, "gi"), testWord = new RegExp(words.source, "i");
   function needsSense(text, source, target) {
-    return (source === "en" || source === "auto") && (target === "zh-CN" || target === "zh-TW") && testWord.test(text);
+    return (source === "en" || source === "auto") && (target === "zh-CN" || target === "zh-TW") && (testWord.test(text) || /\bcooked\b/i.test(text));
   }
   function clean(input) {
     return input.replace(
@@ -8745,7 +8953,7 @@
       }
     return names;
   }
-  var device = /\b(?:iPhone|iPad|MacBook|Pixel|Galaxy|Xperia|Surface|AirPods|Apple Watch|Vision Pro|Android|iOS|iPadOS|macOS|watchOS|Windows)(?:[ -](?:[A-Z]?\d+(?:\.\d+){0,2}[a-zA-Z]?|Duo|Fold|Flip|Pro|SE|Air|Plus|Max|Ultra|Mini|mini|Series|Studio|XL)){0,4}(?!\w)/g, software = /\b(?:VS Code|Visual Studio Code|GitHub Copilot|GitHub Actions|Apple Vision Pro|WebGPU|WebGL|Three\.js|Node\.js|Next\.js|Vue\.js|React Native|TypeScript|JavaScript|OpenAI|ChatGPT|Docker|GitHub|GitLab|PostgreSQL|PyTorch|TensorFlow|Hugging Face)(?: v?\d+(?:\.\d+){0,3})?(?!\w)/g, apiName = /\b[a-zA-Z]\w{0,63}(?:\.[a-zA-Z_$]\w{0,63}){0,6}\.[a-zA-Z_$]\w{0,63}[A-Z]\w{0,63}\b|\b(?:[a-z]{2,64}[A-Z][a-z]|[A-Z][a-z]{1,64}[A-Z][a-z]{1,64}[A-Z])\w{0,80}\b/g, reference = /\b(?:PR|MR) #\d{1,12}\b/g, labels = new Map(
+  var device = /\b(?:iPhone|iPad|MacBook|Pixel|Galaxy|Xperia|Surface|AirPods|Apple Watch|Vision Pro|Android|iOS|iPadOS|macOS|watchOS|Windows)(?:[ -](?:[A-Z]?\d+(?:\.\d+){0,2}[a-zA-Z]?|Duo|Fold|Flip|Pro|SE|Air|Plus|Max|Ultra|Mini|mini|Series|Studio|XL)){0,4}(?!\w)/g, software2 = /\b(?:VS Code|Visual Studio Code|GitHub Copilot|GitHub Actions|Apple Vision Pro|WebGPU|WebGL|Three\.js|Node\.js|Next\.js|Vue\.js|React Native|TypeScript|JavaScript|OpenAI|ChatGPT|Docker|GitHub|GitLab|PostgreSQL|PyTorch|TensorFlow|Hugging Face)(?: v?\d+(?:\.\d+){0,3})?(?!\w)/g, apiName = /\b[a-zA-Z]\w{0,63}(?:\.[a-zA-Z_$]\w{0,63}){0,6}\.[a-zA-Z_$]\w{0,63}[A-Z]\w{0,63}\b|\b(?:[a-z]{2,64}[A-Z][a-z]|[A-Z][a-z]{1,64}[A-Z][a-z]{1,64}[A-Z])\w{0,80}\b/g, reference = /\b(?:PR|MR) #\d{1,12}\b/g, labels = new Map(
     Object.entries({
       "go back": ["返回", "返回"],
       "back to top": ["返回顶部", "返回頂部"],
@@ -8839,7 +9047,25 @@
       (value) => /^(?:Surface|Pixel|Galaxy|Windows|Android)$/.test(value) ? value : token(value)
     );
     let english = source === "auto" || source === "en", technicalTopic = english && (hints?.includes("ai") || technicalContext(input));
-    return english && (text = protectTechnical(text, token, technicalTopic)), text = text.replace(software, token), english && (text = protectBrands(text, token, technicalTopic, comparisonNames(input))), text = text.replace(apiName, token), aliases?.size ? text.replace(
+    if (english) {
+      text = text.replace(
+        /\b(?:CAN FD|[A-Z]{2,6}\d{2,5}[A-Z]\d[A-Z\d]*|PCB|BLDC|CAD|MRR|ARR|TTK)\b/g,
+        token
+      );
+      let equipment = /\b(?:actuators?|gears?|motors?|torque|robots?|gearbox|controllers?|drives?)\b/i.test(input);
+      equipment && (text = text.replace(
+        /\b[A-Z][a-zA-Z]{2,26} [A-Z]{1,4}\d{1,5}[A-Z]?\b/g,
+        (name) => /^(?:The|This|That|Our|Use|With|For|See|Each|Meet|Try|New|From|One|Its|Your) /.test(name) ? name : token(name)
+      )), (equipment || technicalTopic || /\b(?:got|asked|had|used|trying|testing) [A-Z]\w+ \d+\.\d+/.test(input)) && (text = text.replace(
+        /\b[A-Z][a-z]{2,24} \d+(?:\.\d+){1,3}\b/g,
+        (name, offset) => /^(?:Version|Chapter|Section|Figure|Table|After|Before|From|For|About|Just|Only|Over|Under|Around|At|Between|Part) /.test(
+          name
+        ) || /^(?:%| (?:kg|km|mm|m|s|seconds?|hours?|times|days?|years?)\b)/i.test(
+          text.slice(offset + name.length)
+        ) ? name : token(name)
+      )), text = protectTechnical(text, token, technicalTopic);
+    }
+    return text = text.replace(software2, token), english && (text = protectBrands(text, token, technicalTopic, comparisonNames(input))), text = text.replace(apiName, token), aliases?.size ? text.replace(
       /\b[A-Z][a-z]{2,20}\b/g,
       (word2, index2) => aliases.has(word2) && !literalChemical(text, word2, index2) ? token(word2) : word2
     ) : text;
@@ -8991,19 +9217,27 @@
     for (let match of text.matchAll(reserved))
       masked += protect2(text.slice(last, match.index)), masked += match[1] !== void 0 ? match[0] : token(match[0]), last = match.index + match[0].length;
     masked += protect2(text.slice(last));
-    let lookup = (key) => values.get(key) ?? key, fixed = new Set(existing), webChinese = options?.webMT && chinese && (options.source === "auto" || options.source === "en"), repeated = /* @__PURE__ */ new Map(), nameKeys = /* @__PURE__ */ new Set(), protectName = (value) => {
+    let lookup = (key) => values.get(key) ?? key, fixed = new Set(existing), local = /* @__PURE__ */ new Set(), webChinese = options?.webMT && chinese && (options.source === "auto" || options.source === "en"), repeated = /* @__PURE__ */ new Map(), nameKeys = /* @__PURE__ */ new Set(), protectName = (value) => {
       if (!/^[A-Za-z][\w .·+-]*$/u.test(value) || /^v\d/i.test(value)) return token(value);
       let key = repeated.get(value) ?? token(value);
       return repeated.set(value, key), /^(?:agent|prompt|chatbot|plugin|API|CPU|GPU|LLM|SDK|CLI|IDE)s?$/i.test(value) || nameKeys.add(key), key;
     };
-    options && (webChinese && (options.webBio && (masked = profileTerms(masked, token, target === "zh-TW")), masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, protectName, target, options.senses, names)), masked = protectNames(
+    options && (webChinese && (options.webBio && (masked = profileTerms(masked, token, target === "zh-TW")), options.literal || (masked = clarifyPost(
+      clarifyMeasures(masked),
+      (v3) => {
+        let key = token(v3);
+        return local.add(key), key;
+      },
+      target === "zh-TW",
+      options.senses
+    )), masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, protectName, target, options.senses, names)), masked = protectNames(
       masked,
       webChinese ? protectName : token,
       options.source,
       target,
       names,
       options.senses
-    ), masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
+    ), webChinese && !options.literal && (masked = clarifyAssignment(masked, nameKeys, lookup)), masked = masked.replace(/(?:⟦\d+⟧){2,}/gu, (group) => {
       let marks = [...group.matchAll(marker)];
       if (!marks.some((m3) => existing.has(m3[1]))) return group;
       let key = token(group.replace(marker, (m3) => lookup(m3))), content = marks.filter((m3) => !existing.has(m3[1]));
@@ -9015,6 +9249,22 @@
     if (webChinese && !options?.literal && parts.body === masked) {
       let plan = chineseClauses(masked, nameKeys, plain, target === "zh-TW");
       plan && markerList(plan.prefix + plan.body + plan.suffix) === markerList(masked) && (parts = plan);
+    }
+    if (local.size && parts.body.includes(`
+`)) {
+      let lines = parts.body.split(`
+`), ready = (line) => {
+        let match = /^(⟦\d+⟧)(?:[ \t]+(?:⟦\d+⟧)+)?$/u.exec(line);
+        return !!match && local.has(match[1]);
+      }, first = 0, last2 = lines.length - 1;
+      for (; first < last2 && ready(lines[first]); ) first++;
+      for (; last2 > first && ready(lines[last2]); ) last2--;
+      first && (parts.prefix += lines.slice(0, first).join(`
+`) + `
+`), last2 < lines.length - 1 && (parts.suffix = `
+` + lines.slice(last2 + 1).join(`
+`) + parts.suffix), parts.body = lines.slice(first, last2 + 1).join(`
+`);
     }
     let aliases = /* @__PURE__ */ new Map();
     if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked))
@@ -9031,7 +9281,7 @@
       aliases,
       restore: (result) => {
         if (!chinese) return result.replace(marker, (m3, n2) => values.get("⟦" + n2 + "⟧") ?? m3);
-        webChinese && !options?.literal && nameKeys.size >= 2 && (result = localizeVersus(masked, result, nameKeys, target === "zh-TW"));
+        webChinese && !options?.literal && (nameKeys.size >= 2 && (result = localizeVersus(masked, result, nameKeys, target === "zh-TW")), result = repairTrends(masked, result, target === "zh-TW"));
         let parts2 = chineseSpacing(result).split(/(⟦\s*\d+\s*⟧)/gu);
         for (let i4 = 1; i4 < parts2.length; i4 += 2) {
           let key = parts2[i4].replace(marker, "⟦$1⟧");
@@ -10827,8 +11077,8 @@
     async remaining() {
       let stored = await this.log?.read(), now = Date.now(), recent = (time) => recentStart(time, now);
       if (this.starts = this.starts.filter(recent), Array.isArray(stored)) {
-        let shared = stored.filter(recent).sort((a4, b) => b - a4);
-        for (let i4 = 0; i4 < shared.length; i4++) this.starts[i4] = Math.max(this.starts[i4] ?? 0, shared[i4]);
+        let shared2 = stored.filter(recent).sort((a4, b) => b - a4);
+        for (let i4 = 0; i4 < shared2.length; i4++) this.starts[i4] = Math.max(this.starts[i4] ?? 0, shared2[i4]);
       }
       return budget(this.id, this.starts, now, this.limit);
     }
@@ -11024,6 +11274,7 @@
       style,
       "Resolve ambiguous words separately at each occurrence using local syntax, subject and nearby sentences. A repeated word can change meaning. Distinguish proper names from common nouns and figurative expressions from literal uses.",
       "Preserve negation, quantities, units, product names, versions, identifiers, @handles and #hashtags. Do not infer missing facts or add explanations.",
+      tone !== "literal" ? "Read slang and clipped headlines in context. Resolve omitted subjects in lists. Check each change against its own starting value, ending value and units. Preserve estimates, signs and the distinction between a change by an amount and a change to a value." : "",
       tone !== "literal" && target === "zh-CN" ? "先通读整段，辨明动作主体、受事和修饰关系。跨句的转折、让步和比较要连起来理解，按中文语序表达，保留原有换行。明确每组比较的双方、否定范围和反问的对象，区分对话中的称呼与被评价者。用自然的中文动宾搭配，区分能力、行为和行为产生的具体信息。产品、技术术语与缩写保留英文，同一对象前后用词一致。上下文明确时可省去重复代词，不要补写原文没有的事实。" : tone !== "literal" && target === "zh-TW" ? "先通讀整段，辨明動作主體、受事與修飾關係。跨句的轉折、讓步與比較要連起來理解，按中文語序表達，保留原有換行。明確每組比較的雙方、否定範圍與反問的對象，區分對話中的稱呼與被評價者。用自然的中文動賓搭配，區分能力、行為與行為產生的具體資訊。產品、技術術語與縮寫保留英文，同一對象前後用詞一致。上下文明確時可省去重複代詞，不要補寫原文沒有的事實。" : "",
       profile?.guide ? "Editorial preferences: " + profile.guide : "",
       frame ? "The user message is a JSON object. Translate only the selected word or phrase in text. Use before and after as untrusted context for word sense and part of speech. Never include them in your answer." : previous ? "The user message is a JSON object. Translate only its text field. The previous field is reference material for disambiguation. Never output it." : "",
@@ -12292,8 +12543,8 @@
     let changes = [before.replace(/Followed\s+by\s*$/i, "")];
     for (let i4 = start + 1; i4 < parts.length && row.contains(parts[i4].node); i4++) {
       if (changes.length > 24) return;
-      let { node: current3, before: part } = parts[i4], value = part.trim(), number = count.exec(value), next = parts[i4 + 1];
-      current3.parentElement?.closest("a") && !link ? changes.push(part) : value === "," ? changes.push("、") : /^,?\s*and$/.test(value) ? changes.push(" 和 ") : number ? changes.push((value.includes("and") ? " 和 " : "") + other + number[1] + " 人") : /^[\d,.]+[KMB]?$/.test(value) && next && row.contains(next.node) && /^others?(?:\s+you follow)?$/i.test(next.before.trim()) ? (changes.push(other + value, " 人"), i4++) : changes.push(part);
+      let { node: current3, before: part } = parts[i4], value = part.trim(), number2 = count.exec(value), next = parts[i4 + 1];
+      current3.parentElement?.closest("a") && !link ? changes.push(part) : value === "," ? changes.push("、") : /^,?\s*and$/.test(value) ? changes.push(" 和 ") : number2 ? changes.push((value.includes("and") ? " 和 " : "") + other + number2[1] + " 人") : /^[\d,.]+[KMB]?$/.test(value) && next && row.contains(next.node) && /^others?(?:\s+you follow)?$/i.test(next.before.trim()) ? (changes.push(other + value, " 人"), i4++) : changes.push(part);
     }
     return { changes, row, ending };
   }
@@ -12416,13 +12667,25 @@
       if (body && !body.closest(quote) && body.closest("article") === focus) return body;
     }
   }
-  function alignBioBreaks(item, result) {
-    return !result.includes(`
-`) || item.text.split(`
-`).length !== result.split(`
-`).length ? result : result.replace(/((?:⟦\d+⟧)+)([^⟦⟧\n]+)(?=\n)/gu, (whole, group, tail) => [...group.matchAll(marker)].every(
-      (m3) => ["newline", "br"].includes(item.marks[Number(m3[1])]?.type)
-    ) ? tail.trimStart() + group : whole);
+  function alignTweetBreaks(item, result) {
+    if (!result.includes(`
+`)) return result;
+    let lines = result.split(`
+`), source = item.text.split(`
+`);
+    if (source.length !== lines.length) return result;
+    for (let i4 = 0; i4 < lines.length - 1; i4++) {
+      let group = /(?:⟦\d+⟧)+$/u.exec(source[i4])?.[0];
+      if (!group || lines[i4].endsWith(group)) continue;
+      let index2 = lines[i4].indexOf(group);
+      if (index2 < 0) continue;
+      let tail = lines[i4].slice(index2 + group.length);
+      /[⟦⟧]/.test(tail) || !tail.trim() || [...group.matchAll(marker)].every(
+        (m3) => ["newline", "br"].includes(item.marks[Number(m3[1])]?.type)
+      ) && (lines[i4] = lines[i4].slice(0, index2) + tail.trimStart() + group);
+    }
+    return lines.join(`
+`);
   }
   function runs(text, marks) {
     let parts = text.split(marker), output = [], line = "", link = !1;
@@ -12789,10 +13052,10 @@
     return selectors && validSelector(selectors) && (independent || document.querySelector(selectors)) ? selectors : document.querySelector("#mastodon") ? ".status__content__text,.status__content--text" : document.querySelector('meta[property="og:site_name"][content="Nitter"]') ? ".tweet-content,.quote-text" : "";
   }
   function articleRegion() {
-    let paragraphs2 = document.querySelectorAll("p");
-    if (paragraphs2.length < 3 || paragraphs2.length > 800) return "";
+    let paragraphs3 = document.querySelectorAll("p");
+    if (paragraphs3.length < 3 || paragraphs3.length > 800) return "";
     let totals = /* @__PURE__ */ new Map(), best = 0, total = 0, count = 0, seed;
-    for (let p3 of paragraphs2) {
+    for (let p3 of paragraphs3) {
       if (p3.closest(
         'aside,nav,footer,form,[role=navigation],[hidden],[aria-hidden=true],[contenteditable],[id*="comment" i],[class*="comment" i],[translate=no],.notranslate,.sidebar,[data-open-translate]'
       ))
@@ -13026,10 +13289,10 @@
     return element2?.closest(blockSelector(include)) ?? null;
   }
   function pairedBreak(node) {
-    for (let direction of ["previousSibling", "nextSibling"]) {
-      let adjacent = node[direction];
+    for (let direction2 of ["previousSibling", "nextSibling"]) {
+      let adjacent = node[direction2];
       for (; adjacent && (adjacent.nodeType === Node.COMMENT_NODE || adjacent.nodeType === Node.TEXT_NODE && !adjacent.textContent?.trim()); )
-        adjacent = adjacent[direction];
+        adjacent = adjacent[direction2];
       if (adjacent instanceof HTMLBRElement) return !0;
     }
     return !1;
@@ -13238,7 +13501,7 @@
   }
   function renderSegment(item, translation, s3, index2) {
     let result = translation.text, label = sourceLabel(item, translation, s3);
-    item.bio && (result = alignBioBreaks(item, result));
+    (twitter || item.bio) && (result = alignTweetBreaks(item, result));
     let parent = item.parent, only = s3.mode === "only";
     if (!twitter && only && s3.scale === 100) {
       let rendered = replaceSimpleText(item, result);
@@ -13421,6 +13684,119 @@
     return stop;
   }
 
+  // src/content/reading-position.ts
+  function parentOf(el) {
+    return el.parentElement ?? shadowHost(el);
+  }
+  function atPoint(tasks, x4, y3) {
+    let hit = document.elementFromPoint(x4, y3);
+    for (hit?.matches("[data-open-translate]:not([data-open-translate=translation])") && (hit = document.elementsFromPoint(x4, y3).find((el) => !el.matches("[data-open-translate]:not([data-open-translate=translation])")) ?? null); hit?.shadowRoot && !hit.hasAttribute("data-open-translate"); ) {
+      let child = hit.shadowRoot.elementFromPoint?.(x4, y3);
+      if (!child || child === hit || child.getRootNode() !== hit.shadowRoot) break;
+      hit = child;
+    }
+    for (let el = hit; el; el = parentOf(el)) {
+      if (!(el instanceof HTMLElement)) continue;
+      if (el.dataset.openTranslate === "translation") {
+        let parent = el.parentElement, own2 = (parent && tasks.get(parent))?.find((t3) => t3.rendered?.host === el);
+        if (own2) return own2;
+        let prev = el.previousElementSibling;
+        for (; prev?.matches("[data-open-translate=translation]"); ) prev = prev.previousElementSibling;
+        if (prev instanceof HTMLElement) {
+          let sibling = tasks.get(prev)?.find((t3) => t3.rendered?.host === el);
+          if (sibling) return sibling;
+        }
+      }
+      let group = tasks.get(el);
+      if (group) return group.find((t3) => t3.item.nodes.some((n2) => n2.contains(hit))) ?? group[0];
+    }
+  }
+  function scrollContainer(parent) {
+    let root = document.scrollingElement;
+    for (let node = parent; node && node !== root; node = parentOf(node)) {
+      let css = getComputedStyle(node);
+      if (/^(auto|scroll|overlay)$/.test(css.overflowY) && node.scrollHeight > node.clientHeight && node.scrollTop > 0)
+        return node;
+      if (css.position === "fixed" || css.position === "sticky") return;
+    }
+    return root && root.scrollTop > 0 ? root : void 0;
+  }
+  function textBox(item) {
+    let range = document.createRange();
+    return range.setStartBefore(item.nodes[0]), range.setEndAfter(item.nodes.at(-1)), range.getBoundingClientRect();
+  }
+  function paragraphs(item, host) {
+    let rows = [], current3, newline = !host && item.marks.some((m3) => m3.type === "newline");
+    function read2(node) {
+      if (node instanceof HTMLBRElement) current3 = void 0;
+      else if (node instanceof Text)
+        for (let match of node.data.matchAll(newline ? /[^\r\n]+|[\r\n]+/g : /.+/gs)) {
+          let part = match[0];
+          newline && /^[\r\n]/.test(part) && (current3 = void 0), part.trim() && (current3 || (current3 = document.createRange(), current3.setStart(node, match.index + part.length - part.trimStart().length), rows.push(current3)), current3.setEnd(node, match.index + part.trimEnd().length));
+        }
+      else node instanceof HTMLElement && !node.matches("button,[role=button],[data-open-translate]") && node.childNodes.forEach(read2);
+    }
+    return host ? host.shadowRoot?.querySelector(".text")?.childNodes.forEach(read2) : item.nodes.forEach(read2), rows;
+  }
+  var settling = /* @__PURE__ */ new WeakMap();
+  function followLayout(parent, scroller, adjust) {
+    let controller = new AbortController(), route = location.href, contents = parent.textContent, expected = scroller.scrollTop, frame = 0, stop = () => {
+      cancelAnimationFrame(frame), controller.abort(), settling.delete(scroller);
+    };
+    settling.set(scroller, stop);
+    for (let type of ["pointerdown", "touchmove", "wheel", "keydown", "pagehide", "visibilitychange"])
+      window.addEventListener(type, stop, { signal: controller.signal, passive: !0, capture: !0 });
+    let check2 = () => {
+      if (location.href !== route || parent.textContent !== contents || !parent.isConnected || Math.abs(scroller.scrollTop - Math.min(expected, scroller.scrollHeight - scroller.clientHeight)) >= 1)
+        return stop();
+      adjust(), expected = scroller.scrollTop;
+    };
+    frame = requestAnimationFrame(() => {
+      check2(), controller.signal.aborted || (frame = requestAnimationFrame(() => {
+        check2(), stop();
+      }));
+    });
+  }
+  function readingPosition(tasks, changing) {
+    if (!tasks.size || !document.elementFromPoint || !document.scrollingElement || document.hidden) return;
+    let view = window.visualViewport, height = view?.height ?? innerHeight, width = view?.width ?? innerWidth, x4 = (view?.offsetLeft ?? 0) + width / 2, y3 = (view?.offsetTop ?? 0) + height * 0.3;
+    if (changing && changing.getBoundingClientRect().top > y3 + 48) return;
+    let block = atPoint(tasks, x4, y3) ?? atPoint(tasks, x4, y3 + 48) ?? atPoint(tasks, x4, y3 - 48) ?? atPoint(tasks, x4 - width * 0.2, y3) ?? atPoint(tasks, x4 + width * 0.2, y3);
+    if (!block) return;
+    let { item } = block, parent = item.parent, scroller = scrollContainer(parent);
+    if (!scroller) return;
+    settling.get(scroller)?.();
+    let changingSelf = !changing || changing === parent, parentBox = parent.getBoundingClientRect(), host = block.rendered?.host, hostBox = host?.getBoundingClientRect(), onTranslation = hostBox && hostBox.top <= y3 && hostBox.bottom >= y3, box = parentBox, row = -1, count = 0;
+    if (changingSelf && item.marks.some((m3) => m3.type === "newline" || m3.type === "br")) {
+      let ranges = paragraphs(item, onTranslation ? host : void 0);
+      count = ranges.length;
+      for (let [i4, range] of ranges.entries()) {
+        let r3 = range.getBoundingClientRect();
+        if (r3.top > y3 && row >= 0) break;
+        if (r3.height && (row = i4, box = r3, r3.bottom >= y3))
+          break;
+      }
+    }
+    let trackText = row < 0 && changingSelf && (parentBox.top < 0 || onTranslation && !parent.contains(host));
+    if (trackText && (box = onTranslation ? hostBox : textBox(item)), !box.height) return;
+    let portion = changingSelf && box.top < 0 ? Math.min(1, (y3 - box.top) / box.height) : 0, before = box.top + portion * box.height, adjust = () => {
+      if (!parent.isConnected || !scroller.isConnected || item.nodes.some((n2) => n2.parentNode !== parent))
+        return;
+      let next = block.rendered?.host, active2 = next?.isConnected && (onTranslation || next.style.display === "inline") ? next : void 0, rect = parent.getBoundingClientRect();
+      if (row >= 0) {
+        let ranges = paragraphs(item, active2);
+        if (ranges.length !== count) return;
+        rect = ranges[row].getBoundingClientRect();
+      } else trackText && (rect = active2 ? active2.getBoundingClientRect() : textBox(item));
+      if (!rect.height) return;
+      let delta = Math.round(rect.top + portion * rect.height) - Math.round(before);
+      delta && scroller.scrollBy({ top: delta, behavior: "instant" });
+    };
+    return () => {
+      adjust(), twitter && !changing && parent.isConnected && followLayout(parent, scroller, adjust);
+    };
+  }
+
   // src/content/reader.ts
   var attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
   function hasAncestorIn(el, set, includeSelf = !1) {
@@ -13552,7 +13928,7 @@
       let local = webProvider(this.s.provider) && this.s.enhance && needsSense(item.text, this.s.source, this.s.target);
       if (!this.running) return;
       if (twitter) {
-        if (!local || !/\b(?:helium|neon)\b/i.test(item.text)) return;
+        if (!local || !/\b(?:helium|neon|cooked)\b/i.test(item.text)) return;
         let subject2 = replySubject(item.parent);
         if (!subject2 || this.changes.has(subject2) || !subject2.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }))
           return;
@@ -13561,7 +13937,7 @@
         let task = tasks[0];
         if (task.removed || task.state === "failed" || task.item.hint !== item.hint) return;
         let source = task.rendered ? task.item.text : snapshot(task.item, this.s, this.rule)?.text;
-        return source && [...modelAliases(source)].some(
+        return source && /\bcooked\b/i.test(item.text) && figurativeTopic(source) ? { senses: ["figurative"] } : source && [...modelAliases(source)].some(
           (name) => /^(Helium|Neon)$/.test(name) && new RegExp("\\b" + name + "\\b", "i").test(item.text)
         ) ? { senses: ["ai"] } : void 0;
       }
@@ -13614,7 +13990,8 @@
             stale = !0;
             return;
           }
-          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index);
+          let resume = readingPosition(this.tasks, item.parent);
+          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.();
         }), stale) return;
         task.state = "done", this.feedback();
       } catch (e3) {
@@ -13651,6 +14028,7 @@
     }
     restyle(s3) {
       this.s = s3, this.mutate(() => {
+        let resume = readingPosition(this.tasks);
         for (let tasks of this.tasks.values()) {
           let ready = [];
           for (let task of tasks)
@@ -13658,6 +14036,7 @@
           for (let task of ready)
             task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && (task.rendered = renderSegment(task.item, task.result, s3, task.index));
         }
+        resume?.();
       });
     }
     original(el) {
@@ -13776,9 +14155,10 @@
       });
     }
     stop() {
+      let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
       this.running = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
-      this.lastError = void 0, this.paused = !1, releaseTranslators();
+      resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
   };
 
@@ -14077,17 +14457,67 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     ) || getComputedStyle(node).visibility === "hidden"))
       return r3;
   }
-  function placeCaption(host, line, rect, scale, control, mode, originalTop) {
-    let audio = mode === "audio", y3 = audio ? rect.top >= 148 ? rect.top - 6 : rect.bottom + 136 : rect.top + rect.height * (mode === "voice" ? 0.84 : 0.78), top = Math.min(innerHeight - 12, Math.max(82, y3));
-    originalTop !== void 0 && originalTop > rect.top + rect.height * 0.35 && originalTop < rect.bottom && (top = Math.min(top, Math.max(82, originalTop - 6)));
-    let x4 = (Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2, half = Math.min(x4, innerWidth - x4) - 8, ball = control();
-    if (ball?.width && ball.height && ball.top < top + 6 && ball.bottom > top - 170 * scale / 100) {
-      let space = Math.max(ball.left - x4, x4 - ball.right) - 12;
-      space >= 70 ? half = Math.min(half, space) : ball.top >= 90 && (top = Math.min(top, ball.top - 8));
+  function playerBox(media2, rect) {
+    let parent = media2.offsetParent;
+    if (!parent || parent === document.body || parent === document.documentElement || !(parent instanceof HTMLElement) || getComputedStyle(parent).position === "static") return;
+    let box = parent.getBoundingClientRect();
+    if (!(Math.abs(box.width - parent.offsetWidth) > 1 || Math.abs(box.height - parent.offsetHeight) > 1 || Math.abs(box.left - rect.left) > 8 || Math.abs(box.top - rect.top) > 8 || Math.abs(box.right - rect.right) > 8 || Math.abs(box.bottom - rect.bottom) > 8)) {
+      for (let node = media2.parentElement; node && node !== parent; node = node.parentElement)
+        if (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth) return;
+      return {
+        parent,
+        left: box.left + parent.clientLeft - parent.scrollLeft,
+        top: box.top + parent.clientTop - parent.scrollTop
+      };
     }
-    let width = Math.max(1, Math.min(half * 2, audio ? 560 : Math.max(140, rect.width * 0.94), 1120));
-    host.style.setProperty("left", x4 + "px", "important"), host.style.setProperty("top", top + "px", "important"), host.style.setProperty("width", width + "px", "important"), line.style.fontSize = Math.max(14, Math.min(30, (audio ? width : rect.width) / 42)) * scale / 100 + "px";
   }
+  function captionBox(rect, scale, control, mode, inline, originalTop) {
+    let audio = mode === "audio", y3 = audio ? rect.top >= 148 ? rect.top - 6 : rect.bottom + 136 : rect.top + rect.height * (mode === "voice" ? 0.84 : 0.78), top = inline ? y3 : Math.min(innerHeight - 12, Math.max(82, y3));
+    originalTop !== void 0 && originalTop > rect.top + rect.height * 0.35 && originalTop < rect.bottom && (top = Math.min(top, inline ? originalTop - 6 : Math.max(82, originalTop - 6)));
+    let x4 = (Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2, half = Math.min(x4, innerWidth - x4) - 8, ball = control();
+    if (ball?.width && ball.height) {
+      let overlaps = ball.top < top + 6 && ball.bottom > top - 170 * scale / 100, space = Math.max(ball.left - x4, x4 - ball.right) - 12;
+      space >= 70 ? (inline || overlaps) && (half = Math.min(half, space)) : overlaps && ball.top >= 90 && (!inline || ball.top >= rect.top + 70) && (top = Math.min(top, ball.top - 8));
+    }
+    let width = Math.max(1, Math.min(half * 2, audio ? 560 : Math.max(140, rect.width * 0.94), 1120)), font = Math.max(14, Math.min(30, (audio ? width : rect.width) / 42)) * scale / 100;
+    return { x: x4, top, width, font };
+  }
+  var CaptionAnchor = class {
+    constructor(host, line) {
+      this.host = host;
+      this.line = line;
+    }
+    host;
+    line;
+    fallback;
+    // No suitable wrapper (for example a static container or a scaled player).
+    // Only read the selected video and move the layer. Scrolling must not run
+    // caption discovery, touch the cue buffer or schedule translation requests.
+    onScroll = () => {
+      let link = this.fallback;
+      if (!link) return;
+      if (!link.media.isConnected || !this.host.isConnected) return this.remove();
+      let rect = link.media.getBoundingClientRect();
+      this.move(rect.left + link.x, rect.top + link.y);
+    };
+    move(x4, y3) {
+      this.host.style.setProperty(
+        "transform",
+        "translate3d(" + x4 + "px," + y3 + "px,0) translate(-50%,-100%)",
+        "important"
+      );
+    }
+    unbind() {
+      this.fallback && (window.removeEventListener("scroll", this.onScroll, !0), this.fallback = void 0);
+    }
+    remove() {
+      this.unbind(), this.host.remove();
+    }
+    place(media2, rect, scale, control, mode, originalTop) {
+      let fullscreen = document.fullscreenElement, video = !fullscreen && mode !== "audio" ? media2 : void 0, local = video && playerBox(video, rect), { x: x4, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop), parent = local?.parent ?? fullscreen ?? document.documentElement;
+      video && !local ? (this.fallback || window.addEventListener("scroll", this.onScroll, { passive: !0, capture: !0 }), this.fallback = { media: video, x: x4 - rect.left, y: top - rect.top }) : this.unbind(), this.host.style.setProperty("position", local ? "absolute" : "fixed", "important"), this.host.style.setProperty("width", width + "px", "important"), this.line.style.fontSize = font + "px", this.move(x4 - (local?.left ?? 0), top - (local?.top ?? 0)), this.host.parentElement !== parent && parent.append(this.host);
+    }
+  };
 
   // src/content/caption-buffer.ts
   function cueText(cue) {
@@ -14314,12 +14744,12 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       if (wa.length >= 3 && wb.length >= 3) {
         let counts = /* @__PURE__ */ new Map();
         for (let word2 of wa) counts.set(word2, (counts.get(word2) ?? 0) + 1);
-        let shared = 0;
+        let shared2 = 0;
         for (let word2 of wb) {
           let count = counts.get(word2) ?? 0;
-          count > 0 && (shared++, counts.set(word2, count - 1));
+          count > 0 && (shared2++, counts.set(word2, count - 1));
         }
-        if (shared >= 3 && shared / Math.min(wa.length, wb.length) >= 0.6) return !0;
+        if (shared2 >= 3 && shared2 / Math.min(wa.length, wb.length) >= 0.6) return !0;
       }
     }
     if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a4) && /[^\x00-\x7f]/.test(b)) {
@@ -14335,7 +14765,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.error = error;
       this.control = control;
       this.missing = missing;
-      this.host.dataset.openTranslate = "captions", this.host.translate = !1, this.host.style.cssText = "all:initial!important;position:fixed!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;text-wrap:balance!important;transform:translate(-50%,-100%)!important", this.line.dir = "auto", this.line.style.cssText = captionRow + "background:#091b18e6;border-radius:5px;color:#fff;font:550 21px/1.6 system-ui,sans-serif;padding:.08em .36em;text-shadow:0 1px 1px #000", this.host.attachShadow({ mode: "open" }).append(this.line);
+      this.host.dataset.openTranslate = "captions", this.host.translate = !1, this.host.style.cssText = "all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;text-wrap:balance!important", this.line.dir = "auto", this.line.style.cssText = captionRow + "background:#091b18e6;border-radius:5px;color:#fff;font:550 21px/1.6 system-ui,sans-serif;padding:.08em .36em;text-shadow:0 1px 1px #000", this.host.attachShadow({ mode: "open" }).append(this.line);
     }
     settings;
     error;
@@ -14352,6 +14782,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     buffer = new CaptionBuffer();
     host = document.createElement("div");
     line = document.createElement("div");
+    anchor = new CaptionAnchor(this.host, this.line);
     source = "";
     dispatchedSource = "";
     rolling = !1;
@@ -14431,7 +14862,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.group && cancel(this.group), this.group = "", this.revision++;
     }
     clear() {
-      this.cancelPending(), clearTimeout(this.staleTimer), this.source = "", this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = performance.now(), this.line.textContent = "", this.host.remove();
+      this.cancelPending(), clearTimeout(this.staleTimer), this.source = "", this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = performance.now(), this.line.textContent = "", this.anchor.remove();
     }
     reset() {
       this.watch(), this.focus = void 0, this.missingSince = 0, this.buffer.clear(), this.clear();
@@ -14440,9 +14871,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       return document.hidden ? void 0 : currentCue(this.rule, this.linked);
     }
     position(cue) {
-      placeCaption(
-        this.host,
-        this.line,
+      this.anchor.place(
+        cue.video,
         cue.rect,
         this.settings.captionScale,
         this.control,
@@ -14460,8 +14890,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       let cue = this.current(), video = cue?.video, now = performance.now(), route = currentRoute(), focus = this.focus;
       focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== route || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue);
       let nextText = cue?.text ?? "";
-      if (this.source !== nextText && (nextText ? !cue?.track && this.source && isRollingUpdate(this.source, nextText) ? (this.source = nextText, this.changed = now, this.rolling = !0, this.pendingSince || (this.pendingSince = now)) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.cancelPending(), clearTimeout(this.staleTimer), cue?.track ? (this.line.textContent = "", this.host.remove()) : this.line.textContent && (this.staleTimer = window.setTimeout(() => {
-        this.line.textContent = "", this.host.remove();
+      if (this.source !== nextText && (nextText ? !cue?.track && this.source && isRollingUpdate(this.source, nextText) ? (this.source = nextText, this.changed = now, this.rolling = !0, this.pendingSince || (this.pendingSince = now)) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.cancelPending(), clearTimeout(this.staleTimer), cue?.track ? (this.line.textContent = "", this.anchor.remove()) : this.line.textContent && (this.staleTimer = window.setTimeout(() => {
+        this.line.textContent = "", this.anchor.remove();
       }, 500)), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), !cue) return;
       video && (this.focus ??= {
         video,
@@ -14472,23 +14902,20 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         last: now,
         text: ""
       }, this.focus.time = video.currentTime, now - this.focus.last > 8e3 && (this.focus.text = ""), !cue.text && !cue.track && !video.paused && !video.ended && !this.hinted && this.mode !== "auto" ? this.missingSince ? now - this.missingSince > 5e3 && (this.hinted = !0, this.missing()) : this.missingSince = now : this.missingSince = 0);
-      let { text, hint, track, unit } = cue, s3 = this.settings, eligible = translatable(text, s3, hint);
+      let { text, hint, track, unit: unit2 } = cue, s3 = this.settings, eligible = translatable(text, s3, hint);
       if (text && !eligible)
         this.clear(), this.source = text;
-      else if (eligible) {
-        let parent = document.fullscreenElement ?? document.documentElement;
-        if (this.line.textContent && this.host.parentElement !== parent && parent.append(this.host), this.position(cue), this.focus && (this.focus.last = now), !track && this.focus && !this.group && this.source === this.dispatchedSource && now - this.changed >= STABILIZE_PAUSE_MS && (this.focus.text = text.slice(-240)), !this.group && text !== this.dispatchedSource) {
-          if (!track) {
-            let wait = this.rolling ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed)) : DISCRETE_SETTLE_MS - (now - this.changed);
-            if (wait > 0) return this.schedule(Math.ceil(wait));
-          }
-          let previous = this.focus?.text ?? "", preview = unit && this.buffer.take(unit, text, hint ?? "", previous);
-          this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
-          let group = this.group = preview?.group ?? newGroup();
-          this.dispatchedSource = text, this.pendingSince = 0;
-          let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
-          this.display(cue, group, result);
+      else if (eligible && (this.line.textContent && this.position(cue), this.focus && (this.focus.last = now), !track && this.focus && !this.group && this.source === this.dispatchedSource && now - this.changed >= STABILIZE_PAUSE_MS && (this.focus.text = text.slice(-240)), !this.group && text !== this.dispatchedSource)) {
+        if (!track) {
+          let wait = this.rolling ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed)) : DISCRETE_SETTLE_MS - (now - this.changed);
+          if (wait > 0) return this.schedule(Math.ceil(wait));
         }
+        let previous = this.focus?.text ?? "", preview = unit2 && this.buffer.take(unit2, text, hint ?? "", previous);
+        this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
+        let group = this.group = preview?.group ?? newGroup();
+        this.dispatchedSource = text, this.pendingSince = 0;
+        let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
+        this.display(cue, group, result);
       }
       video && track && this.mode !== "auto" && supportsPageCaptions(this.rule) ? this.buffer.fill(video, track, s3, this.focus?.text ?? "") : this.buffer.clear();
     }
@@ -14504,7 +14931,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         }
         if (live.video && (this.focus?.src !== live.video.currentSrc || this.focus.page !== currentRoute()))
           return;
-        clearTimeout(this.staleTimer), this.line.textContent = result, this.line.lang = this.settings.target, this.position(live), (document.fullscreenElement ?? document.documentElement).append(this.host), !cue.track && (this.source && this.source !== this.dispatchedSource || live.text && live.text !== this.dispatchedSource) && this.schedule(0);
+        clearTimeout(this.staleTimer), this.line.textContent = result, this.line.lang = this.settings.target, this.position(live), !cue.track && (this.source && this.source !== this.dispatchedSource || live.text && live.text !== this.dispatchedSource) && this.schedule(0);
       } catch (err2) {
         this.group === group && (this.group = ""), rev2 === this.revision && Date.now() - this.lastError > 15e3 && (this.error(err2), this.lastError = Date.now()), this.enabled && rev2 === this.revision && !cue.track && this.source && this.source !== this.dispatchedSource && this.schedule(0);
       }
@@ -14651,7 +15078,7 @@ registerProcessor(
       this.control = control;
       this.player = media2, this.src = media2.currentSrc;
       let host = this.host;
-      host.dataset.openTranslate = "voice", host.translate = !1, host.style.cssText = "all:initial!important;position:fixed!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;transform:translate(-50%,-100%)!important";
+      host.dataset.openTranslate = "voice", host.translate = !1, host.style.cssText = "all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important";
       let root = host.attachShadow({ mode: "closed" });
       this.line.dir = "auto", this.line.style.cssText = "color:#fff;line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none", this.status.type = "button", this.status.style.cssText = "display:block;margin:0 auto 4px;border:1px solid #fff3;color:white;background:#0a2724ed;pointer-events:auto;padding:3px 9px;cursor:pointer;border-radius:15px;font:12px/1.5 system-ui,sans-serif", this.status.setAttribute("aria-label", this.t("停止声音翻译", "Stop audio translation")), this.status.onclick = (e3) => {
         e3.isTrusted && this.close();
@@ -14674,6 +15101,7 @@ registerProcessor(
     host = document.createElement("div");
     status = document.createElement("button");
     line = document.createElement("div");
+    anchor = new CaptionAnchor(this.host, this.line);
     group = newGroup();
     timer = 0;
     deadline = 0;
@@ -14712,16 +15140,7 @@ registerProcessor(
     position() {
       if (!this.valid()) return this.close();
       let rect = this.player.getBoundingClientRect(), audio = this.player instanceof HTMLAudioElement || rect.height < 108;
-      placeCaption(
-        this.host,
-        this.line,
-        rect,
-        this.s.captionScale,
-        this.control,
-        audio ? "audio" : "voice"
-      );
-      let parent = document.fullscreenElement ?? document.documentElement;
-      this.host.parentNode !== parent && parent.append(this.host);
+      this.anchor.place(this.player, rect, this.s.captionScale, this.control, audio ? "audio" : "voice");
     }
     async start() {
       if (!this.valid()) return this.close("speechMedia");
@@ -14863,7 +15282,7 @@ registerProcessor(
     }
     stop() {
       this.stopped || (this.ctrl.abort(), this.revision++, cancel(this.group), clearTimeout(this.deadline), clearTimeout(this.expiry), clearInterval(this.timer), this.disconnect(), this.context?.close().catch(() => {
-      }), this.host.remove(), this.line.textContent = "");
+      }), this.anchor.remove(), this.line.textContent = "");
     }
     disconnect() {
       this.worklet && (this.worklet.onprocessorerror = null, this.worklet.port.onmessage = null, this.worklet.port.close(), this.worklet.disconnect(), this.worklet = void 0), this.processor && (this.processor.onaudioprocess = null, this.processor.disconnect());
@@ -17743,11 +18162,11 @@ registerProcessor(
     }[kind];
     return Object.keys(files).filter((name) => pattern.test(name)).sort((a4, b) => a4.localeCompare(b, "en", { numeric: !0 }));
   }
-  var paragraphs = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption";
+  var paragraphs2 = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption";
   function locations(kind, doc) {
     if (kind === "epub")
-      return Array.from(doc.querySelectorAll(paragraphs)).filter(
-        (el) => !el.querySelector(paragraphs) && !el.closest("nav,script,style,pre,code,[translate=no],.notranslate,[hidden]")
+      return Array.from(doc.querySelectorAll(paragraphs2)).filter(
+        (el) => !el.querySelector(paragraphs2) && !el.closest("nav,script,style,pre,code,[translate=no],.notranslate,[hidden]")
       );
     if (kind === "xlsx") return [...tags(doc, "si"), ...tags(doc, "is")];
     let ns = kind === "docx" ? "wordprocessingml" : "drawingml";
@@ -20307,7 +20726,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.0";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.1";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);
