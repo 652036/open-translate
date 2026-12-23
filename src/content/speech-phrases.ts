@@ -1,3 +1,15 @@
+const SEGMENT_LIMIT = 24
+const SEGMENT_MAX = 30
+const TRAILING_FUNCTION_WORD = /^(?:a|an|the|and|or|of|to|in|with|for|at|on|from|is|are|was|were)$/i
+
+export function commitWordCount(words: string[]) {
+  if (words.length <= SEGMENT_LIMIT) return 0
+  let cut = SEGMENT_LIMIT
+  while (cut < Math.min(words.length - 1, SEGMENT_MAX) && TRAILING_FUNCTION_WORD.test(words[cut - 1]))
+    cut++
+  return cut
+}
+
 // The recogniser sends one partial result per 4096 samples at 16 kHz.
 // Count *audio* blocks instead of wall time: a busy tab can take seconds
 // to process the first word, without actually having heard a sentence.

@@ -15234,6 +15234,14 @@ registerProcessor(
   }
 
   // src/content/speech-phrases.ts
+  var TRAILING_FUNCTION_WORD = /^(?:a|an|the|and|or|of|to|in|with|for|at|on|from|is|are|was|were)$/i;
+  function commitWordCount(words2) {
+    if (words2.length <= 24) return 0;
+    let cut = 24;
+    for (; cut < Math.min(words2.length - 1, 30) && TRAILING_FUNCTION_WORD.test(words2[cut - 1]); )
+      cut++;
+    return cut;
+  }
   var SpeechPhrases = class {
     blocks = 0;
     unchanged = 0;
@@ -15257,12 +15265,14 @@ registerProcessor(
     let all = playableMedia(rule), playing = all.filter((media2) => !media2.paused && !media2.ended), audible = playing.filter((media2) => !media2.muted && media2.volume > 0), choices = audible.length ? audible : playing.length ? playing : all;
     return choices.length === 1 ? choices[0] : void 0;
   }
-  var Voice = class {
-    constructor(media2, s3, rule, close, control) {
+  var captionLifetime = 6500, maxPendingPhrases = 2, Voice = class {
+    constructor(media2, s3, rule, close, control, onError = () => {
+    }) {
       this.s = s3;
       this.rule = rule;
       this.close = close;
       this.control = control;
+      this.onError = onError;
       this.player = media2, this.src = media2.currentSrc;
       let host = this.host;
       host.dataset.openTranslate = "voice", host.translate = !1, host.style.cssText = "all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important";
@@ -15275,6 +15285,7 @@ registerProcessor(
     rule;
     close;
     control;
+    onError;
     ctrl = new AbortController();
     player;
     src;
@@ -15289,16 +15300,26 @@ registerProcessor(
     status = document.createElement("button");
     line = document.createElement("div");
     anchor = new CaptionAnchor(this.host, this.line);
-    group = newGroup();
+    inFlight = "";
     timer = 0;
     deadline = 0;
     expiry = 0;
+    staleTimer = 0;
     epoch = 0;
     revision = 0;
     outstanding = 0;
     phrases = new SpeechPhrases();
+    cursor = 0;
+    utterance = 1;
     previous = "";
-    pending = "";
+    dispatched = "";
+    activeText = "";
+    activeUtterance = 0;
+    renderedTranslation = "";
+    renderedUtterance = 0;
+    queued = [];
+    latest;
+    lastError = 0;
     ready = !1;
     finished = !1;
     previousAt = 0;
@@ -15423,6 +15444,17 @@ registerProcessor(
         this.outstanding++, this.worker.postMessage({ samples, epoch }, [samples.buffer]);
       }
     }
+    localContext() {
+      return performance.now() - this.previousAt < 8e3 && this.previous || void 0;
+    }
+    armStaleTimer(utterance, revision) {
+      !this.renderedTranslation || !this.renderedUtterance || utterance === this.renderedUtterance || this.staleTimer || (this.staleTimer = window.setTimeout(() => {
+        this.staleTimer = 0, !(this.revision !== revision || this.stopped) && (this.renderedTranslation = "", this.renderedUtterance = 0, this.show(this.s.mode === "dual" ? this.activeText : ""));
+      }, 500));
+    }
+    clearCaption(cancelActive = !1) {
+      this.revision++, cancelActive && this.inFlight && cancel(this.inFlight), this.inFlight = "", this.queued.length = 0, this.latest = void 0, this.dispatched = "", this.activeText = "", this.activeUtterance = 0, this.renderedTranslation = "", this.renderedUtterance = 0, clearTimeout(this.staleTimer), this.staleTimer = 0, clearTimeout(this.expiry), this.expiry = 0, this.show("");
+    }
     receive(data) {
       if (this.stopped) return;
       if (data.error) return this.close("speechUnavailable");
@@ -15433,31 +15465,72 @@ registerProcessor(
       }
       if (data.epoch !== this.epoch) return;
       data.flushed || (this.outstanding = Math.max(0, this.outstanding - 1));
-      let text = compact(data.text ?? "").split(" ").slice(-30).join(" ");
-      !this.phrases.accept(text, !!data.final, this.outstanding) || !hasWords(text) || (text !== this.pending && this.translate(text), data.final && (this.previous = text.slice(-240), this.previousAt = performance.now()));
+      let raw = compact(data.text ?? ""), remaining = (raw ? raw.split(" ") : []).slice(this.cursor), cut = commitWordCount(remaining);
+      for (; cut > 0; ) {
+        let chunk = remaining.slice(0, cut).join(" "), utterance2 = this.utterance, context2 = this.localContext();
+        this.cursor += cut, remaining = remaining.slice(cut), this.latest?.utterance === utterance2 && (this.latest = void 0), hasWords(chunk) && chunk !== this.dispatched && this.translate({ text: chunk, context: context2, utterance: utterance2, committed: !0 }), this.previous = chunk.slice(-240), this.previousAt = performance.now(), this.utterance++, this.phrases.reset(), cut = commitWordCount(remaining);
+      }
+      let text = remaining.join(" "), final = !!data.final;
+      if (final && (this.cursor = 0), !this.phrases.accept(text, final, this.outstanding) || !hasWords(text)) return;
+      let utterance = this.utterance, context = this.localContext();
+      (text !== this.dispatched || this.queued.length > 0 || this.latest && this.latest.text !== text) && this.translate({ text, context, utterance, committed: final }), final && (this.previous = text.slice(-240), this.previousAt = performance.now(), this.utterance++);
     }
-    translate(text) {
+    translate(phrase) {
       if (!this.valid()) return;
-      this.pending && cancel(this.group), this.group = newGroup(), this.pending = text;
-      let revision = ++this.revision, previous = performance.now() - this.previousAt < 8e3 ? this.previous : void 0;
-      this.show(this.s.mode === "dual" || this.s.target === "en" ? text : ""), clearTimeout(this.expiry), this.expiry = window.setTimeout(() => {
-        this.revision === revision && (this.revision++, cancel(this.group), this.show(""), this.pending = "");
-      }, 6500), this.s.target !== "en" && translate(this.s, text, this.group, {
+      let req = { ...phrase, receivedAt: Date.now() }, revision = this.revision;
+      if (this.activeText = req.text, this.activeUtterance = req.utterance, this.s.target === "en")
+        clearTimeout(this.staleTimer), this.staleTimer = 0, this.renderedTranslation = "", this.renderedUtterance = 0, this.dispatched = req.text, this.show(req.text);
+      else {
+        this.armStaleTimer(req.utterance, revision);
+        let english = this.s.mode === "dual" ? req.text : "";
+        (english || this.renderedTranslation) && this.show(english, this.renderedTranslation);
+      }
+      if (clearTimeout(this.expiry), this.expiry = window.setTimeout(() => {
+        this.revision === revision && !this.stopped && this.clearCaption(!0);
+      }, captionLifetime), this.s.target !== "en") {
+        if (this.inFlight) {
+          req.committed ? (this.latest?.utterance === req.utterance && (this.latest = void 0), this.queued.length >= maxPendingPhrases && this.queued.shift(), this.queued.push(req)) : this.latest = req;
+          return;
+        }
+        this.dispatch(req);
+      }
+    }
+    dispatch(req) {
+      if (!this.valid()) return;
+      let group = this.inFlight = newGroup(), revision = this.revision;
+      this.dispatched = req.text, this.armStaleTimer(req.utterance, revision), translate(this.s, req.text, group, {
         source: "en",
         hint: "en",
-        localContext: previous,
+        localContext: req.context,
         realtime: !0
       }).then(
         (result) => {
-          this.revision !== revision || !this.valid() || this.show(this.s.mode === "dual" && result !== text ? text : "", result);
+          if (this.inFlight === group && (this.inFlight = ""), this.revision !== revision || !this.valid()) return;
+          if (this.obsolete(req)) return this.pump();
+          clearTimeout(this.staleTimer), this.staleTimer = 0, this.renderedTranslation = result, this.renderedUtterance = req.utterance;
+          let source = req.utterance === this.activeUtterance ? this.activeText : req.text;
+          this.show(this.s.mode === "dual" && result !== source ? source : "", result), this.pump();
         },
         (err2) => {
-          this.revision === revision && !this.stopped && this.close(err2 instanceof Error ? err2.message : "failed");
+          this.inFlight === group && (this.inFlight = ""), !(this.revision !== revision || this.stopped) && (this.dispatched === req.text && (this.dispatched = ""), Date.now() - this.lastError > 15e3 && (this.onError(err2), this.lastError = Date.now()), this.pump());
         }
       );
     }
+    obsolete(req) {
+      return Date.now() - req.receivedAt >= captionLifetime || this.activeUtterance - req.utterance > maxPendingPhrases;
+    }
+    pump() {
+      if (!(this.inFlight || !this.valid()))
+        for (; this.queued.length || this.latest; ) {
+          let next = this.queued.shift() ?? this.latest;
+          if (next === this.latest && (this.latest = void 0), !(next.text === this.dispatched || this.obsolete(next))) {
+            this.dispatch(next);
+            return;
+          }
+        }
+    }
     reset() {
-      this.stopped || (this.epoch++, this.revision++, cancel(this.group), clearTimeout(this.expiry), this.ready && this.worker?.postMessage({ reset: !0 }), this.finished = !1, this.outstanding = 0, this.phrases.reset(), this.worklet?.port.postMessage(this.epoch), this.previous = this.pending = "", this.show(""));
+      this.stopped || (this.epoch++, this.clearCaption(!0), this.ready && this.worker?.postMessage({ reset: !0 }), this.finished = !1, this.outstanding = 0, this.cursor = 0, this.utterance++, this.phrases.reset(), this.worklet?.port.postMessage(this.epoch), this.previous = "", this.previousAt = 0);
     }
     finish() {
       if (this.stopped || !this.ready || this.finished) return;
@@ -15468,7 +15541,7 @@ registerProcessor(
       }, 7e3);
     }
     stop() {
-      this.stopped || (this.ctrl.abort(), this.revision++, cancel(this.group), clearTimeout(this.deadline), clearTimeout(this.expiry), clearInterval(this.timer), this.disconnect(), this.context?.close().catch(() => {
+      this.stopped || (this.ctrl.abort(), this.cursor = 0, this.clearCaption(!0), clearTimeout(this.deadline), clearInterval(this.timer), this.disconnect(), this.context?.close().catch(() => {
       }), this.anchor.remove(), this.line.textContent = "");
     }
     disconnect() {
@@ -15647,7 +15720,14 @@ registerProcessor(
       overlay.voicePrompt(() => {
         if (active2.blocked || !active2.approved || active2.settings.connectionId !== s3.connectionId || active2.settings.provider !== s3.provider || active2.settings.target !== s3.target || active2.settings.source !== s3.source || selectedMedia(active2.rule) !== media2 || media2.currentSrc !== src)
           return overlay.error("changed");
-        manualCaptions = !1, captions.setMode("off"), voice?.stop(), voice = new Voice(media2, active2.settings, active2.rule, stopVoice, floatingRect), voice.start(), update();
+        manualCaptions = !1, captions.setMode("off"), voice?.stop(), voice = new Voice(
+          media2,
+          active2.settings,
+          active2.rule,
+          stopVoice,
+          floatingRect,
+          (err2) => overlay.error(err2)
+        ), voice.start(), update();
       });
     }
     function apply(next, initial = !1) {

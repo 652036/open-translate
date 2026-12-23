@@ -219,7 +219,9 @@ export async function mountPage(hooks: PageHooks = {}) {
       manualCaptions = false
       captions.setMode('off')
       voice?.stop()
-      voice = new Voice(media, active.settings, active.rule, stopVoice, floatingRect)
+      voice = new Voice(media, active.settings, active.rule, stopVoice, floatingRect, (err) =>
+        overlay.error(err),
+      )
       void voice.start()
       update()
     })
