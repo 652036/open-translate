@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { h, options, render } from 'preact'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { Worker } from 'tesseract.js'
 import { Recognizer, imageDocument, overlayImage } from '../../src/documents/vision'
-import { createPdfLifecycle } from '../../src/documents/pdf'
+import { createPdfLifecycle, layoutPdf, pdfDocument, renderPage } from '../../src/documents/pdf'
 import type { DocumentModel, Row } from '../../src/documents/model'
 import { Preview, pageOverlayEntries, pageOverlaySignature, transferHost } from '../../src/ui/documents'
 import { ErrorBoundary, Session } from '../../src/ui/common'
@@ -534,5 +535,413 @@ test('Privacy.importFile reports large errors instead of invalid for files over 
     input.dispatch('change', { currentTarget: target, target })
     await flush()
     assert.deepEqual(reported, ['large'])
+  })
+})
+
+function trackAbortListeners(signal: AbortSignal) {
+  let added = 0
+  let removed = 0
+  const origAdd = signal.addEventListener.bind(signal)
+  const origRemove = signal.removeEventListener.bind(signal)
+  signal.addEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    opts?: boolean | AddEventListenerOptions,
+  ) => {
+    if (type === 'abort') added++
+    return origAdd(type, listener, opts)
+  }) as typeof signal.addEventListener
+  signal.removeEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    opts?: boolean | AddEventListenerOptions,
+  ) => {
+    if (type === 'abort') removed++
+    return origRemove(type, listener, opts)
+  }) as typeof signal.removeEventListener
+  return {
+    get added() {
+      return added
+    },
+    get removed() {
+      return removed
+    },
+    get active() {
+      return added - removed
+    },
+  }
+}
+
+function withFakeChrome<T>(fn: () => Promise<T>): Promise<T> {
+  const prevChrome = globalThis.chrome
+  Object.defineProperty(globalThis, 'chrome', {
+    configurable: true,
+    writable: true,
+    value: {
+      runtime: {
+        getURL: (path: string) => `chrome-extension://test/${path}`,
+      },
+    },
+  })
+  return Promise.resolve()
+    .then(fn)
+    .finally(() => {
+      if (prevChrome === undefined) Reflect.deleteProperty(globalThis, 'chrome')
+      else
+        Object.defineProperty(globalThis, 'chrome', {
+          configurable: true,
+          writable: true,
+          value: prevChrome,
+        })
+    })
+}
+
+function withFakeCanvasDoc<T>(
+  fn: (canvases: Array<{ width: number; height: number }>) => Promise<T>,
+): Promise<T> {
+  const prevDoc = globalThis.document
+  const canvases: Array<{ width: number; height: number }> = []
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    writable: true,
+    value: {
+      createElement: () => {
+        const c = { width: 0, height: 0 }
+        canvases.push(c)
+        return c
+      },
+    },
+  })
+  return Promise.resolve()
+    .then(() => fn(canvases))
+    .finally(() => {
+      if (prevDoc === undefined) Reflect.deleteProperty(globalThis, 'document')
+      else
+        Object.defineProperty(globalThis, 'document', {
+          configurable: true,
+          writable: true,
+          value: prevDoc,
+        })
+    })
+}
+
+test('pdfDocument destroys loading task and removes abort listener when aborted during task.promise', async () => {
+  const loadDeferred = createDeferred<PDFDocumentProxy>()
+  let destroyCalls = 0
+  const controller = new AbortController()
+  const listeners = trackAbortListeners(controller.signal)
+
+  await withFakeChrome(async () => {
+    const pending = pdfDocument(
+      new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+      'eng',
+      () => {},
+      controller.signal,
+      false,
+      async () =>
+        ({
+          GlobalWorkerOptions: { workerSrc: '' },
+          getDocument: () => ({
+            promise: loadDeferred.promise,
+            destroy: async () => {
+              destroyCalls++
+            },
+          }),
+        }) as unknown as typeof import('pdfjs-dist'),
+    )
+    await flush()
+    assert.equal(listeners.added, 1)
+    assert.equal(listeners.active, 1)
+
+    controller.abort()
+    await assert.rejects(pending, /cancelled/)
+    assert.equal(destroyCalls, 1)
+    assert.equal(listeners.removed, 1)
+    assert.equal(listeners.active, 0)
+  })
+})
+
+test('renderPage cancels RenderTask, resets canvas width, and removes abort listener on abort', async () => {
+  await withFakeCanvasDoc(async (canvases) => {
+    let cancelCalls = 0
+    let renderCalls = 0
+    const renderDeferred = createDeferred<void>()
+    const fakePage = {
+      getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+      render: () => {
+        renderCalls++
+        return {
+          promise: renderDeferred.promise,
+          cancel: () => {
+            cancelCalls++
+          },
+        }
+      },
+    } as unknown as PDFPageProxy
+
+    const alreadyAborted = new AbortController()
+    alreadyAborted.abort()
+    await assert.rejects(renderPage(fakePage, 1300, alreadyAborted.signal), /cancelled/)
+    assert.equal(renderCalls, 0)
+
+    const controller = new AbortController()
+    const listeners = trackAbortListeners(controller.signal)
+    const pending = renderPage(fakePage, 1300, controller.signal)
+    await flush()
+    assert.equal(renderCalls, 1)
+    assert.equal(canvases.length, 1)
+    assert.ok(canvases[0].width > 0)
+    assert.equal(listeners.active, 1)
+
+    controller.abort()
+    await assert.rejects(pending, /cancelled/)
+    assert.equal(cancelCalls, 1)
+    assert.equal(canvases[0].width, 0)
+    assert.equal(listeners.active, 0)
+  })
+})
+
+test('pdfDocument cancels active renderPage during scanned-page OCR on abort', async () => {
+  await withFakeChrome(async () => {
+    await withFakeCanvasDoc(async (canvases) => {
+      let destroyCalls = 0
+      let cancelCalls = 0
+      let cleanupCalls = 0
+      const renderDeferred = createDeferred<void>()
+      const fakePage = {
+        getTextContent: async () => ({ items: [] }),
+        getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+        render: () => ({
+          promise: renderDeferred.promise,
+          cancel: () => {
+            cancelCalls++
+          },
+        }),
+        cleanup: () => {
+          cleanupCalls++
+        },
+      } as unknown as PDFPageProxy
+      const fakeDoc = {
+        numPages: 1,
+        getPage: async () => fakePage,
+      } as unknown as PDFDocumentProxy
+
+      const controller = new AbortController()
+      const pending = pdfDocument(
+        new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+        'eng',
+        () => {},
+        controller.signal,
+        false,
+        async () =>
+          ({
+            GlobalWorkerOptions: { workerSrc: '' },
+            getDocument: () => ({
+              promise: Promise.resolve(fakeDoc),
+              destroy: async () => {
+                destroyCalls++
+              },
+            }),
+          }) as unknown as typeof import('pdfjs-dist'),
+      )
+      await flush()
+      assert.equal(canvases.length, 1)
+      assert.ok(canvases[0].width > 0)
+
+      controller.abort()
+      await assert.rejects(pending, /cancelled/)
+      assert.equal(cancelCalls, 1)
+      assert.equal(canvases[0].width, 0)
+      assert.equal(cleanupCalls, 1)
+      assert.equal(destroyCalls, 1)
+    })
+  })
+})
+
+test('layoutPdf cancels active page render, resets canvas width, and stops before subsequent pages on abort', async () => {
+  await withFakeCanvasDoc(async (canvases) => {
+    let getPageCalls = 0
+    let cancelCalls = 0
+    let cleanupCalls = 0
+    const renderStarted = createDeferred<void>()
+    const renderDeferred = createDeferred<void>()
+    const fakePage = {
+      getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+      render: () => {
+        renderStarted.resolve()
+        return {
+          promise: renderDeferred.promise,
+          cancel: () => {
+            cancelCalls++
+          },
+        }
+      },
+      cleanup: () => {
+        cleanupCalls++
+      },
+    } as unknown as PDFPageProxy
+    const fakeDoc = {
+      numPages: 2,
+      getPage: async () => {
+        getPageCalls++
+        return fakePage
+      },
+    } as unknown as PDFDocumentProxy
+
+    const controller = new AbortController()
+    const pending = layoutPdf(
+      fakeDoc,
+      [{ source: 'Hello', section: 1 }],
+      ['Bonjour'],
+      'dual',
+      () => {},
+      controller.signal,
+      false,
+    )
+    await renderStarted.promise
+    assert.equal(getPageCalls, 1)
+    assert.equal(canvases.length, 1)
+    assert.ok(canvases[0].width > 0)
+
+    controller.abort()
+    await assert.rejects(pending, /cancelled/)
+    assert.equal(cancelCalls, 1)
+    assert.equal(canvases[0].width, 0)
+    assert.equal(cleanupCalls, 1)
+    assert.equal(getPageCalls, 1)
+  })
+})
+
+test('createPdfLifecycle.dispose aborts active renders before destroy while external abort keeps lifecycle alive', async () => {
+  await withFakeCanvasDoc(async (canvases) => {
+    let destroyCalls = 0
+    let cancelCalls = 0
+    const lifecycle = createPdfLifecycle(async () => {
+      destroyCalls++
+    })
+
+    const makePage = () => {
+      const renderDeferred = createDeferred<void>()
+      return {
+        getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+        render: () => ({
+          promise: renderDeferred.promise,
+          cancel: () => {
+            cancelCalls++
+          },
+        }),
+      } as unknown as PDFPageProxy
+    }
+
+    // 1. External abort cancels only that render without disposing lifecycle.
+    const external = new AbortController()
+    const first = lifecycle.run((signal) => renderPage(makePage(), 1300, signal), external.signal)
+    await flush()
+    external.abort()
+    await assert.rejects(first, /cancelled/)
+    assert.equal(cancelCalls, 1)
+    assert.equal(canvases[0].width, 0)
+    assert.equal(destroyCalls, 0)
+
+    // 2. dispose() aborts in-flight render and destroys once it settles.
+    const second = lifecycle.run((signal) => renderPage(makePage(), 1300, signal))
+    await flush()
+    assert.equal(destroyCalls, 0)
+    assert.ok(canvases[1].width > 0)
+
+    lifecycle.dispose()
+    await assert.rejects(second, /cancelled/)
+    await flush()
+    assert.equal(cancelCalls, 2)
+    assert.equal(canvases[1].width, 0)
+    assert.equal(destroyCalls, 1)
+  })
+})
+
+test('Preview aborts prior model.image on page switch and unmount without triggering invalid error', async () => {
+  const reported: unknown[] = []
+  const requests: Array<{
+    page: number
+    signal?: AbortSignal
+    deferred: ReturnType<typeof createDeferred<string>>
+  }> = []
+  const model: DocumentModel = {
+    rows: [
+      { source: 'Page 1', section: 1 },
+      { source: 'Page 2', section: 2 },
+      { source: 'Page 3', section: 3 },
+    ],
+    pages: 3,
+    image: (page, signal) => {
+      const deferred = createDeferred<string>()
+      signal?.addEventListener(
+        'abort',
+        () => {
+          deferred.reject(new Error('cancelled'))
+        },
+        { once: true },
+      )
+      requests.push({ page, signal, deferred })
+      return deferred.promise
+    },
+    serialize: () => ({ content: '', extension: 'txt', mime: 'text/plain' }),
+  }
+  const session = {
+    config: { settings: defaults('en'), configured: [], approved: true, connectionId: '' },
+    s: defaults('en'),
+    t: (_zh: string, en: string) => en,
+    save: async () => {
+      throw new Error('unused')
+    },
+    reload: async () => {
+      throw new Error('unused')
+    },
+    toast: () => {},
+    error: (e: unknown) => {
+      reported.push(e)
+    },
+  }
+
+  await withFakeDom(async (root) => {
+    const draw = (page: number) =>
+      render(
+        h(
+          Session.Provider,
+          { value: session },
+          h(Preview, { model, page, values: ['', '', ''], name: 'doc' }),
+        ),
+        root as unknown as Element,
+      )
+
+    draw(1)
+    await flush()
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].page, 1)
+    assert.equal(requests[0].signal?.aborted, false)
+
+    // Switch to page 2 while page 1 is still rendering.
+    draw(2)
+    await flush()
+    assert.equal(requests[0].signal?.aborted, true)
+    assert.equal(requests.length, 2)
+    assert.equal(requests[1].page, 2)
+    assert.equal(requests[1].signal?.aborted, false)
+    assert.deepEqual(reported, [])
+
+    requests[1].deferred.resolve('data:image/jpeg;base64,page-2')
+    await flush()
+    const img = root.find((n) => n.nodeName === 'IMG')
+    assert.ok(img, 'Page 2 preview image should render')
+
+    // Start page 3 and unmount before it settles.
+    draw(3)
+    await flush()
+    assert.equal(requests.length, 3)
+    assert.equal(requests[2].signal?.aborted, false)
+
+    render(null, root as unknown as Element)
+    await flush()
+    assert.equal(requests[2].signal?.aborted, true)
+    assert.deepEqual(reported, [])
   })
 })

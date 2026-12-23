@@ -20,7 +20,7 @@ export type Output = { content: string | Uint8Array; extension: string; mime: st
 export interface DocumentModel {
   rows: Row[]
   pages?: number
-  image?: (section: number) => Promise<string>
+  image?: (section: number, signal?: AbortSignal) => Promise<string>
   dispose?: () => void
   layoutPdf?: (
     translations: string[],

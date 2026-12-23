@@ -89,20 +89,21 @@ export function Preview({
   )
   const hasBoxes = useMemo(() => pageValues.some(Boolean), [pageValues])
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
+    const { signal } = controller
     setImage('')
     setOverlay('')
     setView('source')
     model
-      .image?.(page)
+      .image?.(page, signal)
       .then((data) => {
-        if (active) setImage(data)
+        if (!signal.aborted) setImage(data)
       })
-      .catch(() => {
-        if (active) error('invalid')
+      .catch((e) => {
+        if (!signal.aborted && codeOf(e) !== 'cancelled') error('invalid')
       })
     return () => {
-      active = false
+      controller.abort()
     }
   }, [model, page])
   useEffect(() => {
@@ -446,7 +447,7 @@ export function Documents({
         )
         if (!signal.aborted) download(toBlob(output), filename + '.pdf')
       } catch (e) {
-        if (!signal.aborted) error(e)
+        if (!signal.aborted && codeOf(e) !== 'cancelled') error(e)
       } finally {
         if (!signal.aborted) setStatus('idle')
       }
