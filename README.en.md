@@ -24,7 +24,7 @@ While a paragraph is being translated, a small ring appears beside it without ch
 
 **Privacy.** The first translation sends the selected text and any linked captions to the chosen provider. The default is an unofficial Google Translate endpoint. Other options include Microsoft Translator, your own API and local models. API keys are stored locally without additional encryption. The extension shows the full key in its settings. The userscript shows it in a browser dialog when you tap **View or edit key**. Keep keys out of screenshots. See the [privacy guide in Chinese](PRIVACY.md).
 
-**Updates.** Version 0.7.1 asks the userscript manager to check public metadata without login cookies every 12 hours. For an immediate check, open **More → Check for script updates**. Tampermonkey controls installation. Keep the original script entry when upgrading to preserve settings. You do not need a GitHub account.
+**Updates.** Version 0.7.2 asks the userscript manager to check public metadata without login cookies every 12 hours. For an immediate check, open **More → Check for script updates**. Tampermonkey controls installation. Keep the original script entry when upgrading to preserve settings. You do not need a GitHub account.
 
 ## Build the extension
 

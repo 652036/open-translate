@@ -1,5 +1,5 @@
 import type { Lang } from '../shared/languages'
-import { hasWords, marker } from '../shared/text'
+import { hasWords, marker, stripMarkers } from '../shared/text'
 import {
   type DocumentModel,
   type Mode,
@@ -208,6 +208,8 @@ function scanReferenceLabel(text: string, start: number): number {
  * Left-to-right inline Markdown scanner that masks syntax-sensitive tokens with `⟦n⟧` placeholders.
  */
 export function protectMarkdown(text: string, inTableCell = false) {
+  // Most lines have no inline syntax. Skip the scanner and reuse the same restore function.
+  if (!/[⟦`<\\\]]/u.test(text)) return { source: text, restore: stripMarkers }
   const literals: string[] = []
   const mask = (value: string) => `⟦${literals.push(value) - 1}⟧`
   let source = ''

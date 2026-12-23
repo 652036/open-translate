@@ -1,6 +1,6 @@
 # 与沉浸式翻译的功能对照
 
-本表以公开使用文档中的用户操作为对照，记录 Open Translate 0.7.1 的覆盖范围。功能名称相似并不保证相同的站点覆盖、翻译质量、速度或排版还原率。
+本表以公开使用文档中的用户操作为对照，记录 Open Translate 0.7.2 的覆盖范围。功能名称相似并不保证相同的站点覆盖、翻译质量、速度或排版还原率。
 
 参考 [产品文档](https://immersivetranslate.com/zh-Hans/docs/) · [快速开始](https://immersivetranslate.com/zh-Hans/docs/usage/) · [网页](https://immersivetranslate.com/zh-Hans/docs/features/webpage/) · [PDF](https://immersivetranslate.com/zh-Hans/docs/features/pdf/) · [图片](https://immersivetranslate.com/zh-Hans/docs/features/image/) · [高级规则](https://immersivetranslate.com/zh-Hans/docs/advanced/)
 
@@ -23,7 +23,7 @@
 | AI 辅助                        | 四种语气、每服务自定义要求，网页与工作台可分别开启前文参考                                                                                                | 没有代理式网页操作、全文问答或整本书的跨章上下文                                    |
 | 术语与收藏                     | 术语按目标语言设置，JSON 与 TSV 导入，收藏检索、复习与 CSV 导出                                                                                           | 术语库上限 2,000 条，收藏另有容量限制                                               |
 
-英译中自动参考[公开名称索引](../third_party/brands/README.md)。公司、产品与普通词重名时需结合上下文，无法保证所有专名都能识别。
+增强翻译会自动参考[公开名称索引](../third_party/brands/README.md)。公司、产品与普通词重名时需结合上下文，无法保证所有专名都能识别。
 
 ## 字幕、图片和文件
 

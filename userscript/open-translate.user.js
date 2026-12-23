@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.7.1
+// @version      0.7.2
 // @description  Click to translate the page and available video captions, click again to restore. Text goes to the selected service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译网页与可读取的视频字幕，再点还原。文字发往所选服务，默认 Google，可选微软翻译。
 // @author       Open Translate contributors
@@ -65,7 +65,7 @@
 "use strict";
 (() => {
   // <define:__OT_UPDATE__>
-  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.1", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
+  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.2", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
 
   // node_modules/preact/dist/preact.mjs
   var n, t, r, i, f, u, o, e, l, c, a, s, h = /* @__PURE__ */ Symbol.for("pv"), p = {}, y = [], v = /^m(i|n|o|s|text|space)$/, w = Array.isArray, d = y.slice, _ = Object.assign;
@@ -18743,6 +18743,7 @@ registerProcessor(
     return -1;
   }
   function protectMarkdown(text, inTableCell = !1) {
+    if (!/[⟦`<\\\]]/u.test(text)) return { source: text, restore: stripMarkers };
     let literals = [], mask = (value) => `⟦${literals.push(value) - 1}⟧`, source = "", i4 = 0;
     for (; i4 < text.length; ) {
       let ch = text[i4];
@@ -18965,6 +18966,7 @@ registerProcessor(
     }
   }
   function protect(line) {
+    if (!/[⟦`<{\]]/u.test(line)) return { source: line, restore: stripMarkers };
     let literals = [];
     return {
       source: line.replace(
@@ -21397,7 +21399,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.1";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.2";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);

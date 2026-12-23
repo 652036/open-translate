@@ -64,6 +64,16 @@ npm run verify
 | `npm run test:technical -- /path/to/english/*.md`                    | 离线统计本地技术文档中的专名保护范围                                                                                                    |
 | `npm run test:quality -- --live`                                     | 可选。用 16 条自拟样本比较增强翻译开关，默认 Google，加 `--microsoft` 只调用微软翻译，见[评测说明](docs/QUALITY.md)                     |
 
+### 可选的 Firefox 扩展页面检查
+
+默认验证保留普通权限的 Firefox 安装和键盘操作测试。若要通过 WebDriver BiDi 读取扩展内部页面，Firefox 要求为本次浏览器进程启用系统访问。仅在隔离的开发环境中审阅测试代码并构建本地扩展后运行以下命令。请勿将这个变量加入全局环境。
+
+```sh
+MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 npm run test:firefox:extended
+```
+
+这组测试使用一次性配置、合成密钥和模拟翻译响应。它覆盖页面还原、设置、文档、权限拒绝和备份中的密钥隔离。默认的 `npm run verify` 和 `npm run verify:all` 不会开启该权限。DOM 单元测试使用仅开发环境安装的 [happy-dom 21.0.4](https://www.npmjs.com/package/happy-dom/v/21.0.4)（MIT），扩展与油猴安装包不含该依赖。
+
 `test:office` 需要能执行 `python3` 且已安装 `python-docx`、`python-pptx`、`openpyxl`。建议使用单独的 Python 虚拟环境。其他测试无需 Python。独立运行浏览器测试前先执行 `npm run build`。`EXTENSION_PATH` 可改为已解压的对应安装包目录。
 
 `test:e2e` 实际运行扩展并拦截远端翻译请求。它验证界面、后台、网页、文件和下载之间的协作。截图测试用合成图像替代操作系统截图 API 的返回值，框选、裁剪、传递和 OCR 仍运行实际代码。Firefox 测试不覆盖所有 Chromium 场景。自动可访问性检查不能代替键盘和读屏实测。

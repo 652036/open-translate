@@ -1,7 +1,7 @@
 import { eachLine } from './lines'
 import { markdownDocument } from './markdown'
 import type { Lang } from '../shared/languages'
-import { compact, hasWords, marker } from '../shared/text'
+import { compact, hasWords, marker, stripMarkers } from '../shared/text'
 import {
   type DocumentModel,
   type Mode,
@@ -43,6 +43,8 @@ export function decode(bytes: Uint8Array) {
   }
 }
 function protect(line: string) {
+  // Most lines have no inline syntax. Skip the scanner and reuse the same restore function.
+  if (!/[⟦`<{\]]/u.test(line)) return { source: line, restore: stripMarkers }
   const literals: string[] = []
   const source = line.replace(
     /⟦\d+⟧|`[^`]*`|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)|<[^>]+>|\{\\[^}]*\}/g,

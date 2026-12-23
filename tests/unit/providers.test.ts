@@ -10,7 +10,7 @@ import {
   type Job,
 } from '../../src/background/provider'
 import { TranslatorQueue, Lru, Pool } from '../../src/background/queue'
-import { engineIds, engine } from '../../src/shared/catalog'
+import { engineIds, engine, supportsContext } from '../../src/shared/catalog'
 import { defaults } from '../../src/shared/settings'
 import { codeOf } from '../../src/shared/errors'
 const job: Job = {
@@ -569,5 +569,28 @@ test('LLM prompts send dedicated Traditional Chinese guidance for zh-TW without 
     assert.ok(cn.includes('具体信息'), provider)
     assert.ok(!readPrompt(provider, 'zh-TW', 'literal').includes('先通讀整段'), provider)
     assert.ok(!readPrompt(provider, 'zh-CN', 'literal').includes('先通读整段'), provider)
+  }
+})
+
+test('Enhanced translation protects product names and handles at the provider boundary', async () => {
+  const text = 'Gemini Agent works with OpenAI API in VS Code. Contact @example.'
+  for (const provider of engineIds.filter(
+    (id) => supportsContext(id) || id === 'google' || id === 'bing',
+  )) {
+    const payloads: string[] = []
+    const queue = new TranslatorQueue(async (request) => {
+      payloads.push(request.text)
+      return request.text.replace('works with', '可以配合').replace('Contact', '联系')
+    })
+    const output = await queue.translate(
+      { ...job, provider, text },
+      'en',
+      { ...defaults(), provider, cache: false, enhance: true },
+      new AbortController().signal,
+    )
+    assert.equal(payloads.length, 1, provider)
+    assert.doesNotMatch(payloads[0], /Gemini|Agent|OpenAI|VS Code|@example/i, provider)
+    for (const term of ['Gemini Agent', 'OpenAI API', 'VS Code', '@example'])
+      assert.ok(output.includes(term), provider + ' did not restore ' + term)
   }
 })
