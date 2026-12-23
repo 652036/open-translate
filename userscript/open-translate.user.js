@@ -9393,42 +9393,60 @@
   }
 
   // src/shared/native.ts
-  var active = /* @__PURE__ */ new Map();
+  var active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers"]);
+  function nativeApi() {
+    let api = globalThis.Translator;
+    if ((typeof api == "object" || typeof api == "function") && api !== null && typeof api.availability == "function" && typeof api.create == "function")
+      return api;
+  }
+  function destroyInstance(entry) {
+    entry.then((instance) => instance.destroy?.()).catch(() => {
+    });
+  }
+  function evict(key, entry) {
+    active.get(key) === entry && (active.delete(key), destroyInstance(entry));
+  }
   function supportsNative() {
-    return "Translator" in globalThis;
+    return !!nativeApi();
   }
   async function localTranslate(s3, text, source, target, hint) {
-    let api = globalThis.Translator;
+    let api = nativeApi();
     if (!api) throw new Error("native");
     let src = source === "auto" ? await identify(text, hint) : source;
     if (src === target) return text;
-    let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) };
-    if (!active.has(key)) {
+    let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry = active.get(key);
+    if (!entry) {
       let ready = (async () => {
         let status = await api.availability(config);
         if (status === "unavailable") throw new Error("native");
         if (status === "downloadable" && !navigator.userActivation?.isActive) throw new Error("download");
         return api.create(config);
       })();
-      active.set(key, ready), ready.catch(() => active.delete(key));
+      entry = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
     }
+    let current3 = entry;
     try {
-      let translator = await active.get(key);
+      let translator = await current3;
       return await translateText(
         text,
-        (input) => translator.translate(input),
+        async (input) => {
+          try {
+            return await translator.translate(input);
+          } catch (err2) {
+            throw evict(key, current3), err2;
+          }
+        },
         s3.glossary,
         target,
         3200,
-        s3.enhance ? { source } : void 0
+        s3.enhance ? { source: src } : void 0
       );
     } catch (e3) {
-      throw new Error(e3 instanceof Error && e3.message === "download" ? "download" : "native");
+      throw e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
     }
   }
   function releaseTranslators() {
-    for (let promise of active.values()) promise.then((instance) => instance.destroy?.()).catch(() => {
-    });
+    for (let promise of active.values()) destroyInstance(promise);
     active.clear();
   }
 
