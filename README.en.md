@@ -18,13 +18,15 @@ Read web pages in two languages, translate video captions, or work with images a
 
 While a paragraph is being translated, a small ring appears beside it without changing the layout. Quick results skip the indicator.
 
+**Reconnecting.** If a page translation loses its connection, keyless Google and Microsoft translation retry up to three times. The reader waits while offline or hidden, then starts with one nearby paragraph. Restoring the original cancels recovery. Rate limits, paid APIs and custom services still require a manual retry.
+
 **Custom models.** Open **Service → Set up** on a phone or the sliders button on desktop. Choose **OpenAI Compatible**, enter a base URL such as `https://api.example.org/v1` and your key, then use **Fetch models**. Choose a model and click **Save & test** to set the default and test it with “Hello, world!”. A failed test leaves the saved service selected. The list request sends your key to the specified service without page text. Manual entry is available if the service has no model list.
 
 **Permission change in 0.7.0.** The userscript adds `@connect *` for custom domains. An update may require confirmation. If Tampermonkey prompts, check the hostname and choose **Always allow domain** only for a trusted service. Other managers may grant access to every domain at once.
 
 **Privacy.** The first translation sends the selected text and any linked captions to the chosen provider. The default is an unofficial Google Translate endpoint. Other options include Microsoft Translator, your own API and local models. API keys are stored locally without additional encryption. The extension shows the full key in its settings. The userscript shows it in a browser dialog when you tap **View or edit key**. Keep keys out of screenshots. See the [privacy guide in Chinese](PRIVACY.md).
 
-**Updates.** Version 0.7.2 asks the userscript manager to check public metadata without login cookies every 12 hours. For an immediate check, open **More → Check for script updates**. Tampermonkey controls installation. Keep the original script entry when upgrading to preserve settings. You do not need a GitHub account.
+**Updates.** Version 0.7.3 asks the userscript manager to check public metadata without login cookies every 12 hours. For an immediate check, open **More → Check for script updates**. Tampermonkey controls installation. Keep the original script entry when upgrading to preserve settings. You do not need a GitHub account.
 
 ## Build the extension
 

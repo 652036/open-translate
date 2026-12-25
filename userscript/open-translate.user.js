@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.7.2
+// @version      0.7.3
 // @description  Click to translate the page and available video captions, click again to restore. Text goes to the selected service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译网页与可读取的视频字幕，再点还原。文字发往所选服务，默认 Google，可选微软翻译。
 // @author       Open Translate contributors
@@ -65,7 +65,7 @@
 "use strict";
 (() => {
   // <define:__OT_UPDATE__>
-  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.2", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
+  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.3", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
 
   // node_modules/preact/dist/preact.mjs
   var n, t, r, i, f, u, o, e, l, c, a, s, h = /* @__PURE__ */ Symbol.for("pv"), p = {}, y = [], v = /^m(i|n|o|s|text|space)$/, w = Array.isArray, d = y.slice, _ = Object.assign;
@@ -9579,6 +9579,15 @@
       "请先在翻译服务中授权访问此地址。",
       "Grant access to this endpoint in Translation services."
     ],
+    networkRetry: ["翻译连接暂时中断，将自动重试。", "Connection interrupted. Retrying automatically."],
+    networkRedirect: [
+      "翻译请求跳转到了其他域名，已停止请求。请检查网络或服务地址。",
+      "Translation stopped after a cross-origin redirect. Check the network or service URL."
+    ],
+    networkSetup: [
+      "脚本管理器未能发起请求，请检查服务地址和域名授权。",
+      "The userscript manager could not start the request. Check the service URL and host permissions."
+    ],
     network: [
       "连接失败，请检查网络、服务地址或跨域设置。",
       "Connection failed. Check your network, service URL and CORS settings."
@@ -11646,7 +11655,7 @@
             if (!finished)
               try {
                 if (response.finalUrl && new URL(response.finalUrl).origin !== url.origin)
-                  throw new Error("network");
+                  throw new Error("networkRedirect");
                 if (!response.status) throw new Error("network");
                 if (response.status < 200 || response.status >= 300) {
                   let wait = /^retry-after:[ \t]*([^\r\n]+)/im.exec(response.responseHeaders || "");
@@ -11664,7 +11673,7 @@
           onabort: () => done(new Error("cancelled"))
         });
       } catch {
-        done(new Error("network"));
+        done(new Error("networkSetup"));
       }
     });
   }
@@ -13874,7 +13883,7 @@
   }
 
   // src/content/reader.ts
-  var attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
+  var recoveryDelays = [2e3, 6e3, 15e3], attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
   function hasAncestorIn(el, set, includeSelf = !1) {
     for (let cur = includeSelf ? el : el.parentElement ?? shadowHost(el); cur; cur = cur.parentElement ?? shadowHost(cur))
       if (set.has(cur)) return !0;
@@ -13896,6 +13905,10 @@
     pending = [];
     active = 0;
     paused = !1;
+    recovery;
+    attempts = 0;
+    probing = !1;
+    nearby = /* @__PURE__ */ new WeakSet();
     include = "";
     path = "";
     profile = twitter ? new ProfileLabels() : void 0;
@@ -13909,7 +13922,10 @@
     observer = new MutationObserver((records) => this.onMutation(records));
     viewport = new IntersectionObserver(
       (records) => {
-        for (let record3 of records) record3.isIntersecting && this.enqueue(record3.target);
+        for (let record3 of records) {
+          let parent = record3.target;
+          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : this.nearby.delete(parent);
+        }
       },
       { rootMargin: "450px 0px" }
     );
@@ -13993,10 +14009,10 @@
       this.drain();
     }
     drain() {
-      for (; this.active < 4 && this.pending.length; ) {
+      for (; this.active < (this.probing ? 1 : 4) && this.pending.length; ) {
         let task = this.pending.shift();
         task.removed || !task.item.parent.isConnected || (this.active++, this.active === 1 && this.feedback(), this.execute(task).finally(() => {
-          this.active--, this.drain(), this.active || this.feedback();
+          this.active--, !task.removed && task.state === "done" && (this.probing = !1), this.drain(), this.active || (this.paused === "network" && this.waitForNetwork(), this.paused || (this.attempts = 0), this.feedback());
         }));
       }
     }
@@ -14074,7 +14090,9 @@
         if (task.removed) return;
         task.state = "failed";
         let error = codeOf(e3);
-        if (this.lastError !== error && this.feedback(error), this.lastError = error, [
+        if (task.failure = error, this.paused === "manual") return;
+        let transient = this.running && webProvider(this.s.provider) && (error === "network" || error === "timeout"), notice = transient && this.attempts < recoveryDelays.length ? "networkRetry" : error;
+        if (this.lastError !== notice && (!this.attempts || notice !== "networkRetry") && this.feedback(notice), this.lastError = notice, transient || [
           "key",
           "consent",
           "permission",
@@ -14083,24 +14101,43 @@
           "http:429",
           "http:456",
           "network",
+          "networkRedirect",
+          "networkSetup",
           "native",
           "download"
         ].includes(error)) {
-          this.paused = !0;
-          for (let queued of this.pending) queued.state = "failed";
+          this.paused = transient ? "network" : "manual";
+          for (let queued of this.pending) queued.state = transient ? "waiting" : "failed";
           this.pending = [];
         }
       } finally {
         task.stopProgress?.(), task.stopProgress = void 0;
       }
     }
-    retry() {
-      this.lastError = void 0, this.paused = !1;
+    waitForNetwork() {
+      if (this.recovery || this.attempts >= recoveryDelays.length) return;
+      let controller = this.recovery = new AbortController(), { signal } = controller, resume = (event) => {
+        (!event || event.isTrusted) && !signal.aborted && !document.hidden && navigator.onLine !== !1 && this.retry(!0);
+      };
+      window.addEventListener("online", resume, { signal }), document.addEventListener("visibilitychange", resume, { signal });
+      let timer = window.setTimeout(resume, recoveryDelays[this.attempts]);
+      signal.addEventListener("abort", () => clearTimeout(timer), { once: !0 });
+    }
+    clearRecovery() {
+      this.recovery?.abort(), this.recovery = void 0, this.probing = !1;
+    }
+    inRange(parent) {
+      let rect = parent.getBoundingClientRect();
+      return rect.top < innerHeight + 450 && rect.bottom > -450;
+    }
+    retry(automatic = !1) {
+      this.clearRecovery(), this.attempts = automatic ? this.attempts + 1 : 0, this.probing = automatic, this.lastError = void 0, this.paused = !1;
       for (let [parent, tasks] of this.tasks) {
-        for (let t3 of tasks) t3.state === "failed" && (t3.state = "waiting");
-        let rect = parent.getBoundingClientRect();
-        rect.top < innerHeight + 450 && rect.bottom > -450 && this.enqueue(parent);
+        for (let task of tasks)
+          task.state === "failed" && (automatic && task.failure !== "network" && task.failure !== "timeout" ? this.lastError = task.failure : task.state = "waiting");
+        (automatic ? this.nearby.has(parent) : this.inRange(parent)) && this.enqueue(parent);
       }
+      this.feedback();
     }
     restyle(s3) {
       this.s = s3, this.mutate(() => {
@@ -14143,7 +14180,7 @@
       tree instanceof ShadowRoot && this.observeShadow(tree);
     }
     untrack(parent) {
-      this.viewport.unobserve(parent);
+      this.nearby.delete(parent), this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
         task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
@@ -14232,7 +14269,7 @@
     }
     stop() {
       let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
-      this.running = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      this.clearRecovery(), this.attempts = 0, this.running = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -21399,7 +21436,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.2";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.3";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);

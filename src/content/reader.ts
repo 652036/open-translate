@@ -39,8 +39,10 @@ type Task = {
   removed?: boolean
   group?: string
   stopProgress?: () => void
+  failure?: string
 }
 
+const recoveryDelays = [2000, 6000, 15000]
 const attrDiffNames = new Set(['hidden', 'inert', 'aria-hidden', 'lang', 'translate', 'contenteditable'])
 
 function hasAncestorIn(el: HTMLElement, set: Set<HTMLElement>, includeSelf = false) {
@@ -61,7 +63,11 @@ export class Reader {
   private tasks = new Map<HTMLElement, Task[]>()
   private pending: Task[] = []
   private active = 0
-  private paused = false
+  private paused: false | 'network' | 'manual' = false
+  private recovery?: AbortController
+  private attempts = 0
+  private probing = false
+  private nearby = new WeakSet<HTMLElement>()
   private include = ''
   private path = ''
   private profile = twitter ? new ProfileLabels() : undefined
@@ -75,7 +81,13 @@ export class Reader {
   private observer = new MutationObserver((records) => this.onMutation(records))
   private viewport = new IntersectionObserver(
     (records) => {
-      for (const record of records) if (record.isIntersecting) this.enqueue(record.target as HTMLElement)
+      for (const record of records) {
+        const parent = record.target as HTMLElement
+        if (record.isIntersecting) {
+          this.nearby.add(parent)
+          this.enqueue(parent)
+        } else this.nearby.delete(parent)
+      }
     },
     { rootMargin: '450px 0px' },
   )
@@ -196,15 +208,21 @@ export class Reader {
     this.drain()
   }
   private drain() {
-    while (this.active < 4 && this.pending.length) {
+    // Resume with one real paragraph. Keep the usual limit once it succeeds.
+    while (this.active < (this.probing ? 1 : 4) && this.pending.length) {
       const task = this.pending.shift()!
       if (task.removed || !task.item.parent.isConnected) continue
       this.active++
       if (this.active === 1) this.feedback()
       this.execute(task).finally(() => {
         this.active--
+        if (!task.removed && task.state === 'done') this.probing = false
         this.drain()
-        if (!this.active) this.feedback()
+        if (!this.active) {
+          if (this.paused === 'network') this.waitForNetwork()
+          if (!this.paused) this.attempts = 0
+          this.feedback()
+        }
       })
     }
   }
@@ -348,9 +366,17 @@ export class Reader {
       if (task.removed) return
       task.state = 'failed'
       const error = codeOf(e)
-      if (this.lastError !== error) this.feedback(error)
-      this.lastError = error
+      task.failure = error
+      // Never let a late connection error override a rate limit or permission failure.
+      if (this.paused === 'manual') return
+      const transient =
+        this.running && webProvider(this.s.provider) && (error === 'network' || error === 'timeout')
+      const notice = transient && this.attempts < recoveryDelays.length ? 'networkRetry' : error
+      if (this.lastError !== notice && (!this.attempts || notice !== 'networkRetry'))
+        this.feedback(notice)
+      this.lastError = notice
       if (
+        transient ||
         [
           'key',
           'consent',
@@ -360,12 +386,14 @@ export class Reader {
           'http:429',
           'http:456',
           'network',
+          'networkRedirect',
+          'networkSetup',
           'native',
           'download',
         ].includes(error)
       ) {
-        this.paused = true
-        for (const queued of this.pending) queued.state = 'failed'
+        this.paused = transient ? 'network' : 'manual'
+        for (const queued of this.pending) queued.state = transient ? 'waiting' : 'failed'
         this.pending = []
       }
     } finally {
@@ -373,14 +401,53 @@ export class Reader {
       task.stopProgress = undefined
     }
   }
-  retry() {
+  private waitForNetwork() {
+    // VPN route changes can leave navigator.onLine true. Use bounded backoff
+    // even without an online event, and wait for older requests to settle first.
+    if (this.recovery || this.attempts >= recoveryDelays.length) return
+    const controller = (this.recovery = new AbortController())
+    const { signal } = controller
+    const resume = (event?: Event) => {
+      if (
+        (!event || event.isTrusted) &&
+        !signal.aborted &&
+        !document.hidden &&
+        navigator.onLine !== false
+      )
+        this.retry(true)
+    }
+    window.addEventListener('online', resume, { signal })
+    document.addEventListener('visibilitychange', resume, { signal })
+    const timer = window.setTimeout(resume, recoveryDelays[this.attempts])
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+  }
+  private clearRecovery() {
+    this.recovery?.abort()
+    this.recovery = undefined
+    this.probing = false
+  }
+  private inRange(parent: HTMLElement) {
+    const rect = parent.getBoundingClientRect()
+    return rect.top < innerHeight + 450 && rect.bottom > -450
+  }
+  retry(automatic = false) {
+    this.clearRecovery()
+    this.attempts = automatic ? this.attempts + 1 : 0
+    this.probing = automatic
     this.lastError = undefined
     this.paused = false
     for (const [parent, tasks] of this.tasks) {
-      for (const t of tasks) if (t.state === 'failed') t.state = 'waiting'
-      const rect = parent.getBoundingClientRect()
-      if (rect.top < innerHeight + 450 && rect.bottom > -450) this.enqueue(parent)
+      for (const task of tasks) {
+        if (task.state === 'failed') {
+          if (automatic && task.failure !== 'network' && task.failure !== 'timeout')
+            this.lastError = task.failure
+          else task.state = 'waiting'
+        }
+      }
+      // The observer already accounts for nested scrollers. Avoid forced layout on recovery.
+      if (automatic ? this.nearby.has(parent) : this.inRange(parent)) this.enqueue(parent)
     }
+    this.feedback()
   }
   restyle(s: Settings) {
     this.s = s
@@ -443,6 +510,7 @@ export class Reader {
     if (tree instanceof ShadowRoot) this.observeShadow(tree)
   }
   private untrack(parent: HTMLElement) {
+    this.nearby.delete(parent)
     this.viewport.unobserve(parent)
     for (const task of this.tasks.get(parent) ?? []) {
       task.removed = true
@@ -623,6 +691,8 @@ export class Reader {
       this.path === location.pathname + location.search || !this.running
         ? readingPosition(this.tasks)
         : undefined
+    this.clearRecovery()
+    this.attempts = 0
     this.running = false
     this.roots.clear()
     this.observer.disconnect()

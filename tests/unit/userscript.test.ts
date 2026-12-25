@@ -40,7 +40,7 @@ describe('userscript transport, storage, and runtime', () => {
     assert.equal(ok.text, '你好世界')
     assert.equal(ok.detected, 'en')
 
-    // 2) Cross-origin redirect rejected as network error
+    // 2) A cross-origin redirect must not be retried as a transient network failure.
     gm.setRequestHandler((req) => {
       queueMicrotask(() =>
         req.onload({
@@ -50,7 +50,7 @@ describe('userscript transport, storage, and runtime', () => {
         }),
       )
     })
-    await assert.rejects(() => requestViaManager(googleJob), /network/)
+    await assert.rejects(() => requestViaManager(googleJob), /networkRedirect/)
 
     // 3) HTTP 429 with Retry-After maps to HttpError
     gm.setRequestHandler((req) => {
@@ -98,7 +98,7 @@ describe('userscript transport, storage, and runtime', () => {
     gm.setRequestHandler(() => {
       throw new Error('sync failure')
     })
-    await assert.rejects(() => requestViaManager(googleJob), /network/)
+    await assert.rejects(() => requestViaManager(googleJob), /networkSetup/)
 
     // 6) Pre-aborted and in-flight AbortSignal cancellation
     const preAborted = new AbortController()

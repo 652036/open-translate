@@ -32,6 +32,15 @@ const labels: Record<string, [string, string]> = {
     '请先在翻译服务中授权访问此地址。',
     'Grant access to this endpoint in Translation services.',
   ],
+  networkRetry: ['翻译连接暂时中断，将自动重试。', 'Connection interrupted. Retrying automatically.'],
+  networkRedirect: [
+    '翻译请求跳转到了其他域名，已停止请求。请检查网络或服务地址。',
+    'Translation stopped after a cross-origin redirect. Check the network or service URL.',
+  ],
+  networkSetup: [
+    '脚本管理器未能发起请求，请检查服务地址和域名授权。',
+    'The userscript manager could not start the request. Check the service URL and host permissions.',
+  ],
   network: [
     '连接失败，请检查网络、服务地址或跨域设置。',
     'Connection failed. Check your network, service URL and CORS settings.',

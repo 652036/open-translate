@@ -476,7 +476,70 @@ test('Cancelling during translation ignores delayed manager callbacks, revocatio
   assert.deepEqual(await requests(), [])
 })
 
-test('Retry works after network failure, manager redirects are rejected and output is text', async (t) => {
+test('VPN interruptions resume with one request even without an online event', async (t) => {
+  const paragraphs = Array.from(
+    { length: 8 },
+    (_, i) => `<p>Here is a separate sentence about the morning train on day ${i + 1}.</p>`,
+  )
+  const { page, ball, output, requests } = await fixture(t, {
+    html: `<!doctype html><html lang="en"><body><article>${paragraphs.join('')}</article></body></html>`,
+    touch: true,
+    width: 390,
+  })
+  await page.evaluate(() => {
+    const m = window.fixture
+    m.fail = () => {
+      if (m.requests.length <= 4) return 'network'
+      if (m.requests.length === 5) m.hold = true
+      return 200
+    }
+  })
+  await ball.tap()
+  await page.waitForFunction(() => window.fixture.held.size === 1)
+  await page.waitForTimeout(120)
+  assert.equal((await requests()).length, 5)
+  assert.equal(await page.evaluate(() => window.fixture.release()), 1)
+  await output.nth(7).waitFor()
+  assert.equal((await requests()).length, 12)
+  assert.equal(new Set((await requests()).map((r) => r.text)).size, 8)
+})
+
+test('Offline pages wait for connectivity, reuse successes and respect manual stop', async (t) => {
+  const { page, ctx, ball, output, requests, host } = await fixture(t)
+  await ctx.setOffline(true)
+  await page.evaluate(() => {
+    const m = window.fixture
+    m.fail = () => (m.requests.length === 1 ? 'network' : 200)
+  })
+  await ball.click()
+  await host.locator('.ot-flag').waitFor()
+  await output.nth(1).waitFor()
+  await page.waitForTimeout(2200)
+  assert.equal((await requests()).length, 3)
+  await ctx.setOffline(false)
+  await output.nth(2).waitFor()
+  const calls = await requests()
+  assert.equal(calls.length, 4)
+  assert.equal(calls[3].text, calls[0].text)
+  await ball.click()
+  await output.first().waitFor({ state: 'detached' })
+
+  await ctx.setOffline(true)
+  await page.evaluate(() => {
+    window.fixture.fail = 'timeout'
+    document.querySelector('#one').textContent = 'An uncached sentence for the cancellation test.'
+  })
+  await ball.click()
+  await host.locator('.ot-flag').waitFor()
+  await ball.click()
+  const count = (await requests()).length
+  await ctx.setOffline(false)
+  await page.waitForTimeout(2200)
+  assert.equal((await requests()).length, count)
+  assert.equal(await output.count(), 0)
+})
+
+test('Manual retry after HTTP 403, manager redirects are rejected and output is text', async (t) => {
   const { page, ball, button, popup, output, host } = await fixture(t)
   await page.evaluate(() => (window.fixture.fail = 403))
   await ball.click()

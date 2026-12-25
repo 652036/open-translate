@@ -1173,3 +1173,65 @@ test('placeAfter parent mirrors hidden, inert, and aria-hidden onto sibling host
 
   reader.stop()
 })
+
+test('Reader probes one paragraph and stops after three network retries', async () => {
+  const priorWindow = window
+  const priorDocument = document
+  const priorSend = sendMessageImpl
+  const callbacks: Array<() => void> = []
+  const delays: number[] = []
+  const events = new EventTarget()
+  const listen = events.addEventListener.bind(events)
+  Object.assign(globalThis, {
+    document: { ...fakeDocument, addEventListener: listen },
+    window: {
+      ...priorWindow,
+      addEventListener: listen,
+      setTimeout(fn: () => void, ms: number) {
+        if (![2000, 6000, 15000].includes(ms)) return priorWindow.setTimeout(fn, ms)
+        callbacks.push(fn)
+        delays.push(ms)
+        return -1
+      },
+    },
+  })
+  const notices: string[] = []
+  const reader = new Reader(makeSettings({ provider: 'bing' }), undefined, (error) => {
+    if (error) notices.push(error)
+  })
+  try {
+    const elements = Array.from({ length: 8 }, (_, i) => el('p', {}, [`A short test paragraph ${i}.`]))
+    resetBody(...elements)
+    const io = intersectionObservers.at(-1)!
+    let calls = 0
+    sendMessageImpl = async (msg) => {
+      if (msg.type !== 'translate') return { ok: true }
+      calls++
+      return { ok: false, error: 'network' }
+    }
+    reader.start('full')
+    for (const element of elements) io.intersect(element)
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+    await settle()
+    assert.equal(calls, 4)
+    for (const expected of [5, 6, 7]) {
+      assert.equal(callbacks.length, 1)
+      callbacks.shift()!()
+      await settle()
+      assert.equal(calls, expected)
+    }
+    assert.deepEqual(delays, [2000, 6000, 15000])
+    assert.equal(callbacks.length, 0)
+    assert.equal(reader.lastError, 'network')
+    assert.deepEqual(notices, ['networkRetry', 'network'])
+    sendMessageImpl = async () => ({ ok: true, value: { text: '已经重新连接。' } })
+    reader.retry()
+    await settle()
+    assert.equal(reader.stats.done, 8)
+    assert.equal(reader.stats.failed, 0)
+  } finally {
+    reader.stop()
+    sendMessageImpl = priorSend
+    Object.assign(globalThis, { window: priorWindow, document: priorDocument })
+  }
+})

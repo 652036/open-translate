@@ -56,7 +56,7 @@ export function managerJSON(
           if (finished) return
           try {
             if (response.finalUrl && new URL(response.finalUrl).origin !== url.origin)
-              throw new Error('network')
+              throw new Error('networkRedirect')
             if (!response.status) throw new Error('network')
             if (response.status < 200 || response.status >= 300) {
               const wait = /^retry-after:[ \t]*([^\r\n]+)/im.exec(response.responseHeaders || '')
@@ -74,7 +74,7 @@ export function managerJSON(
         onabort: () => done(new Error('cancelled')),
       })
     } catch {
-      done(new Error('network'))
+      done(new Error('networkSetup'))
     }
   })
 }

@@ -87,8 +87,10 @@ function installManager({ values, translations, simulateTabs }) {
       data: options.data,
       headers: options.headers,
     })
-    const status = m.fail || 200
+    const status = typeof m.fail === 'function' ? m.fail(text) : m.fail || 200
     const reply = () => {
+      if (status === 'network') return options.onerror()
+      if (status === 'timeout') return options.ontimeout()
       const body =
         url.hostname === 'api.mymemory.translated.net'
           ? { responseStatus: 200, responseData: { translatedText: answer } }
