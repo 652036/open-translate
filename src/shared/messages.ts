@@ -4,6 +4,7 @@ import type { Lang, Source } from './languages'
 import { localTranslate } from './native'
 import { needsSense, senseHints, type SelectionFrame, type LocalWindow } from './senses'
 import { isUserscript, scriptBridge } from './platform'
+import type { CommandBindings } from './shortcuts'
 
 export type Page =
   'text' | 'documents' | 'library' | 'glossary' | 'settings' | 'services' | 'sites' | 'privacy'
@@ -34,6 +35,7 @@ export type Action =
   | 'settings'
   | 'retry'
   | 'screenshot'
+  | 'mode'
 export type PageMessage = { action: Action; approved?: boolean }
 export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
 export type Translation = { text: string; detected?: Lang }
@@ -58,6 +60,7 @@ export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?
 export interface Protocol {
   speechWorker: [undefined, string]
   config: [undefined, Config]
+  commands: [undefined, CommandBindings]
   save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
   approve: [Connection, boolean]
   revoke: [undefined, Config]

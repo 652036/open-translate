@@ -306,4 +306,34 @@ describe('background storage and service worker', () => {
       process.off('unhandledRejection', onUnhandled)
     }
   })
+
+  test('commands RPC exposes live bindings to content scripts and mode command toggles display mode', async () => {
+    env.setCommands([
+      { name: 'toggle', shortcut: 'Alt+A', description: 'Toggle' },
+      { name: 'full', shortcut: '', description: 'Full' },
+      { name: 'mode', shortcut: 'Alt+M', description: 'Mode' },
+    ])
+    const fromContent = await env.dispatchMessage<Record<string, string>>(
+      { type: 'commands' },
+      { url: 'https://example.com/article' },
+    )
+    assert.equal(fromContent.ok, true)
+    assert.deepEqual(fromContent.value, { toggle: 'Alt+A', mode: 'Alt+M' })
+
+    env.setTabs([{ id: 42, url: 'https://example.com/article', active: true, windowId: 1 }])
+    assert.equal((await storage.readState()).settings.mode, 'dual')
+
+    env.emitCommand('mode', { id: 42 })
+    await new Promise((r) => setTimeout(r, 25))
+    assert.equal((await storage.readState()).settings.mode, 'only')
+    assert.ok(
+      env.tabMessages.some(
+        (m) => m.tabId === 42 && (m.message as { action?: string }).action === 'mode',
+      ),
+    )
+
+    env.emitCommand('mode', { id: 42 })
+    await new Promise((r) => setTimeout(r, 25))
+    assert.equal((await storage.readState()).settings.mode, 'dual')
+  })
 })

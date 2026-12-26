@@ -25,5 +25,8 @@
   },
   "toggleCaptions": {
     "message": "開關雙語字幕"
+  },
+  "toggleMode": {
+    "message": "切換雙語對照 / 僅譯文"
   }
 }

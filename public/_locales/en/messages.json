@@ -25,5 +25,8 @@
   },
   "toggleCaptions": {
     "message": "Toggle bilingual captions"
+  },
+  "toggleMode": {
+    "message": "Toggle bilingual / translation-only mode"
   }
 }

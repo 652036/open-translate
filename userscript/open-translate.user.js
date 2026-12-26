@@ -927,8 +927,21 @@
   __iconData20.node;
   var Earth = createLucideIcon(__iconData20);
 
-  // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
+  // node_modules/lucide-preact/dist/esm/icons/external-link.mjs
   var __iconData21 = {
+    name: "external-link",
+    size: 24,
+    node: [
+      ["path", { d: "M15 3h6v6", key: "1q9fwt" }],
+      ["path", { d: "M10 14 21 3", key: "gplh6r" }],
+      ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", key: "a6xqqp" }]
+    ]
+  };
+  __iconData21.node;
+  var ExternalLink = createLucideIcon(__iconData21);
+
+  // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
+  var __iconData22 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -950,11 +963,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData21.node;
-  var EyeOff = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var EyeOff = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData22 = {
+  var __iconData23 = {
     name: "file-text",
     size: 24,
     node: [
@@ -971,11 +984,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData22.node;
-  var FileText = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var FileText = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -990,11 +1003,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData23.node;
-  var FlaskConical = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var FlaskConical = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "info",
     size: 24,
     node: [
@@ -1003,11 +1016,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData24.node;
-  var Info = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var Info = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1021,11 +1034,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData25.node;
-  var KeyRound = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var KeyRound = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1040,11 +1053,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData26.node;
-  var Keyboard = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Keyboard = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "languages",
     size: 24,
     node: [
@@ -1056,11 +1069,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData27.node;
-  var Languages = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var Languages = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1069,21 +1082,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData28.node;
-  var ListFilter = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var ListFilter = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData29.node;
-  var LoaderCircle = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var LoaderCircle = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1092,11 +1105,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData30.node;
-  var Monitor = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var Monitor = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1109,11 +1122,11 @@
       ]
     ]
   };
-  __iconData31.node;
-  var MousePointer2 = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var MousePointer2 = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1127,11 +1140,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData32.node;
-  var Pencil = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var Pencil = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1147,11 +1160,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var PinOff = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var PinOff = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "pin",
     size: 24,
     node: [
@@ -1165,11 +1178,11 @@
       ]
     ]
   };
-  __iconData34.node;
-  var Pin = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pin = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "plus",
     size: 24,
     node: [
@@ -1177,11 +1190,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData35.node;
-  var Plus = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var Plus = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1191,11 +1204,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData36.node;
-  var RefreshCw = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var RefreshCw = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData37 = {
+  var __iconData38 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1203,11 +1216,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData37.node;
-  var RotateCcw = createLucideIcon(__iconData37);
+  __iconData38.node;
+  var RotateCcw = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData38 = {
+  var __iconData39 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1218,11 +1231,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData38.node;
-  var ScanLine = createLucideIcon(__iconData38);
+  __iconData39.node;
+  var ScanLine = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData39 = {
+  var __iconData40 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1235,11 +1248,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData39.node;
-  var ScanText = createLucideIcon(__iconData39);
+  __iconData40.node;
+  var ScanText = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData40 = {
+  var __iconData41 = {
     name: "search",
     size: 24,
     node: [
@@ -1247,11 +1260,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData40.node;
-  var Search = createLucideIcon(__iconData40);
+  __iconData41.node;
+  var Search = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData41 = {
+  var __iconData42 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1261,11 +1274,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData41.node;
-  var Settings2 = createLucideIcon(__iconData41);
+  __iconData42.node;
+  var Settings2 = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData42 = {
+  var __iconData43 = {
     name: "settings",
     size: 24,
     node: [
@@ -1279,11 +1292,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData42.node;
-  var Settings = createLucideIcon(__iconData42);
+  __iconData43.node;
+  var Settings = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData43 = {
+  var __iconData44 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1297,11 +1310,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData43.node;
-  var ShieldCheck = createLucideIcon(__iconData43);
+  __iconData44.node;
+  var ShieldCheck = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData44 = {
+  var __iconData45 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1316,20 +1329,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData44.node;
-  var SlidersHorizontal = createLucideIcon(__iconData44);
+  __iconData45.node;
+  var SlidersHorizontal = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData45 = {
+  var __iconData46 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData45.node;
-  var Square = createLucideIcon(__iconData45);
+  __iconData46.node;
+  var Square = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData46 = {
+  var __iconData47 = {
     name: "star",
     size: 24,
     node: [
@@ -1342,11 +1355,11 @@
       ]
     ]
   };
-  __iconData46.node;
-  var Star = createLucideIcon(__iconData46);
+  __iconData47.node;
+  var Star = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData47 = {
+  var __iconData48 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1357,11 +1370,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData47.node;
-  var TextCursorInput = createLucideIcon(__iconData47);
+  __iconData48.node;
+  var TextCursorInput = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData48 = {
+  var __iconData49 = {
     name: "trash",
     size: 24,
     node: [
@@ -1373,11 +1386,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData48.node;
-  var Trash = createLucideIcon(__iconData48);
+  __iconData49.node;
+  var Trash = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData49 = {
+  var __iconData50 = {
     name: "upload",
     size: 24,
     node: [
@@ -1386,11 +1399,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData49.node;
-  var Upload = createLucideIcon(__iconData49);
+  __iconData50.node;
+  var Upload = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData50 = {
+  var __iconData51 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1405,11 +1418,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData50.node;
-  var Volume2 = createLucideIcon(__iconData50);
+  __iconData51.node;
+  var Volume2 = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData51 = {
+  var __iconData52 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1430,11 +1443,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData51.node;
-  var WandSparkles = createLucideIcon(__iconData51);
+  __iconData52.node;
+  var WandSparkles = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData52 = {
+  var __iconData53 = {
     name: "x",
     size: 24,
     node: [
@@ -1442,8 +1455,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData52.node;
-  var X = createLucideIcon(__iconData52);
+  __iconData53.node;
+  var X = createLucideIcon(__iconData53);
 
   // src/shared/catalog.ts
   var engines = {
@@ -9928,6 +9941,263 @@
     download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
   }
 
+  // src/shared/shortcuts.ts
+  var extensionCommands = [
+    "toggle",
+    "full",
+    "selection",
+    "input",
+    "captions",
+    "screenshot",
+    "mode"
+  ], userscriptCommands = [
+    "toggle",
+    "full",
+    "selection",
+    "input",
+    "captions",
+    "mode",
+    "panel"
+  ], modifierOrder = ["Ctrl", "Alt", "Shift", "Meta"], specialKeyToCode = {
+    Space: "Space",
+    Enter: "Enter",
+    Tab: "Tab",
+    Backspace: "Backspace",
+    Delete: "Delete",
+    Insert: "Insert",
+    Home: "Home",
+    End: "End",
+    PageUp: "PageUp",
+    PageDown: "PageDown",
+    ArrowUp: "ArrowUp",
+    ArrowDown: "ArrowDown",
+    ArrowLeft: "ArrowLeft",
+    ArrowRight: "ArrowRight",
+    Comma: "Comma",
+    Period: "Period",
+    Slash: "Slash",
+    Backslash: "Backslash",
+    Minus: "Minus",
+    Equal: "Equal",
+    BracketLeft: "BracketLeft",
+    BracketRight: "BracketRight",
+    Semicolon: "Semicolon",
+    Quote: "Quote",
+    Backquote: "Backquote"
+  }, specialKeyLabels = {
+    ArrowUp: "↑",
+    ArrowDown: "↓",
+    ArrowLeft: "←",
+    ArrowRight: "→",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+    Backslash: "\\",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Semicolon: ";",
+    Quote: "'",
+    Backquote: "`"
+  }, bareModifierKeys = /* @__PURE__ */ new Set([
+    "Control",
+    "Shift",
+    "Alt",
+    "Meta",
+    "AltGraph",
+    "CapsLock",
+    "NumLock",
+    "ScrollLock"
+  ]), reservedNonMac = /* @__PURE__ */ new Set([
+    "Ctrl+A",
+    "Ctrl+C",
+    "Ctrl+F",
+    "Ctrl+H",
+    "Ctrl+J",
+    "Ctrl+L",
+    "Ctrl+N",
+    "Ctrl+P",
+    "Ctrl+R",
+    "Ctrl+S",
+    "Ctrl+T",
+    "Ctrl+U",
+    "Ctrl+V",
+    "Ctrl+W",
+    "Ctrl+X",
+    "Ctrl+Y",
+    "Ctrl+Z",
+    "Ctrl+Tab",
+    "Ctrl+F4",
+    "Ctrl+F5",
+    "Ctrl+Shift+C",
+    "Ctrl+Shift+I",
+    "Ctrl+Shift+J",
+    "Ctrl+Shift+N",
+    "Ctrl+Shift+R",
+    "Ctrl+Shift+T",
+    "Ctrl+Shift+Tab",
+    "Alt+D",
+    "Alt+F4",
+    "Alt+Tab",
+    "Alt+Home",
+    "Alt+ArrowLeft",
+    "Alt+ArrowRight"
+  ]), reservedMac = /* @__PURE__ */ new Set([
+    "Meta+A",
+    "Meta+C",
+    "Meta+F",
+    "Meta+H",
+    "Meta+L",
+    "Meta+M",
+    "Meta+N",
+    "Meta+P",
+    "Meta+Q",
+    "Meta+R",
+    "Meta+S",
+    "Meta+T",
+    "Meta+V",
+    "Meta+W",
+    "Meta+X",
+    "Meta+Z",
+    "Meta+Tab",
+    "Meta+Shift+N",
+    "Meta+Shift+R",
+    "Meta+Shift+T",
+    "Alt+Meta+C",
+    "Alt+Meta+I",
+    "Alt+Meta+J",
+    "Ctrl+Tab",
+    "Alt+Tab",
+    "Alt+F4"
+  ]);
+  function isMacPlatform(platform = typeof navigator < "u" && (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent) || "") {
+    return /mac/i.test(platform);
+  }
+  function defaultUserscriptShortcut(cmd, mac = isMacPlatform()) {
+    let letter = {
+      toggle: "A",
+      full: "W",
+      selection: "Q",
+      input: "I",
+      panel: "S"
+    }[cmd];
+    return letter ? mac ? `Ctrl+Shift+${letter}` : `Alt+${letter}` : "";
+  }
+  function keyFromToken(token) {
+    let trimmed = token.trim();
+    return trimmed ? /^[a-z]$/i.test(trimmed) ? trimmed.toUpperCase() : /^[0-9]$/.test(trimmed) ? trimmed : /^F([1-9]|1[0-2])$/i.test(trimmed) ? trimmed.toUpperCase() : Object.keys(specialKeyToCode).find((k3) => k3.toLowerCase() === trimmed.toLowerCase()) ?? "" : "";
+  }
+  function keyFromCode(code) {
+    return /^Key[A-Z]$/.test(code) ? code.slice(3) : /^Digit[0-9]$/.test(code) ? code.slice(5) : /^F([1-9]|1[0-2])$/.test(code) || specialKeyToCode[code] ? code : "";
+  }
+  function codeFromKey(key) {
+    return /^[A-Z]$/.test(key) ? "Key" + key : /^[0-9]$/.test(key) ? "Digit" + key : /^F([1-9]|1[0-2])$/.test(key) ? key : specialKeyToCode[key] ?? "";
+  }
+  function modifierFromToken(token) {
+    switch (token.trim().toLowerCase()) {
+      case "ctrl":
+      case "control":
+      case "macctrl":
+        return "Ctrl";
+      case "alt":
+      case "option":
+        return "Alt";
+      case "shift":
+        return "Shift";
+      case "meta":
+      case "cmd":
+      case "command":
+        return "Meta";
+      default:
+        return "";
+    }
+  }
+  function isReservedShortcut(binding, mac = isMacPlatform()) {
+    return binding ? mac ? reservedMac.has(binding) : binding.startsWith("Meta+") || binding.includes("+Meta+") ? !0 : reservedNonMac.has(binding) : !1;
+  }
+  function normalizeShortcut(raw) {
+    if (typeof raw != "string") return "";
+    let trimmed = raw.trim();
+    if (!trimmed) return "";
+    let parts = trimmed.split("+").map((p3) => p3.trim()).filter(Boolean);
+    if (parts.length < 2) return "";
+    let mods = /* @__PURE__ */ new Set(), key = "";
+    for (let i4 = 0; i4 < parts.length; i4++) {
+      let mod = modifierFromToken(parts[i4]);
+      if (mod && i4 < parts.length - 1) {
+        mods.add(mod);
+        continue;
+      }
+      if (i4 === parts.length - 1) {
+        key = keyFromToken(parts[i4]);
+        continue;
+      }
+      return "";
+    }
+    return !key || !mods.has("Ctrl") && !mods.has("Alt") && !mods.has("Meta") ? "" : [...modifierOrder.filter((m3) => mods.has(m3)), key].join("+");
+  }
+  function parseShortcut(binding) {
+    let normalized = normalizeShortcut(binding);
+    if (!normalized) return null;
+    let parts = normalized.split("+"), key = parts[parts.length - 1], code = codeFromKey(key);
+    if (!code) return null;
+    let mods = new Set(parts.slice(0, -1));
+    return {
+      ctrl: mods.has("Ctrl"),
+      alt: mods.has("Alt"),
+      shift: mods.has("Shift"),
+      meta: mods.has("Meta"),
+      code
+    };
+  }
+  function eventToShortcut(e3, mac = isMacPlatform()) {
+    if (bareModifierKeys.has(e3.key)) return { ignore: !0 };
+    if (e3.getModifierState?.("AltGraph")) return { error: "unsupported" };
+    let key = keyFromCode(e3.code) || keyFromToken(e3.key);
+    if (!key) return { error: "unsupported" };
+    if (!e3.ctrlKey && !e3.altKey && !e3.metaKey) return { error: "modifier" };
+    let parts = [];
+    e3.ctrlKey && parts.push("Ctrl"), e3.altKey && parts.push("Alt"), e3.shiftKey && parts.push("Shift"), e3.metaKey && parts.push("Meta"), parts.push(key);
+    let shortcut = parts.join("+");
+    return isReservedShortcut(shortcut, mac) ? { error: "reserved" } : { shortcut };
+  }
+  function matchesShortcut(e3, binding) {
+    if (!binding || e3.getModifierState?.("AltGraph")) return !1;
+    let parsed = parseShortcut(binding);
+    return parsed ? e3.code === parsed.code && e3.ctrlKey === parsed.ctrl && e3.altKey === parsed.alt && e3.shiftKey === parsed.shift && e3.metaKey === parsed.meta : !1;
+  }
+  function effectiveUserscriptBinding(shortcuts, cmd, siteDisabled = !1, mac = isMacPlatform()) {
+    if (siteDisabled || shortcuts?.enabled === !1) return "";
+    let custom = shortcuts?.bindings?.[cmd];
+    return custom === "" ? "" : typeof custom == "string" ? normalizeShortcut(custom) : defaultUserscriptShortcut(cmd, mac);
+  }
+  function matchUserscriptCommand(e3, shortcuts, siteDisabled = !1, mac = isMacPlatform()) {
+    if (!(siteDisabled || shortcuts?.enabled === !1))
+      for (let cmd of userscriptCommands) {
+        let binding = effectiveUserscriptBinding(shortcuts, cmd, !1, mac);
+        if (binding && matchesShortcut(e3, binding)) return cmd;
+      }
+  }
+  function formatShortcutParts(binding, mac = isMacPlatform()) {
+    let trimmed = binding?.trim();
+    return trimmed ? trimmed.includes("+") ? trimmed.split("+").map((part) => {
+      let clean3 = part.trim();
+      return clean3 === "MacCtrl" ? "Ctrl" : clean3 === "Meta" ? mac ? "⌘" : "Meta" : specialKeyLabels[clean3] ?? clean3;
+    }).filter(Boolean) : [trimmed] : [];
+  }
+  function formatCompactShortcut(binding, mac = isMacPlatform()) {
+    let parts = formatShortcutParts(binding, mac);
+    return parts.length ? parts.join(" ") : "";
+  }
+  function formatShortcutText(binding, mac = isMacPlatform()) {
+    let parts = formatShortcutParts(binding, mac);
+    return parts.length ? parts.join("+") : "";
+  }
+  async function readExtensionCommands() {
+    return {};
+  }
+
   // src/shared/settings.ts
   var translationStyles = ["line", "tint", "plain", "underline", "blur"];
   function defaults(locale = "zh") {
@@ -9960,7 +10230,8 @@
       enhance: !0,
       cache: !0,
       rules: [],
-      glossary: []
+      glossary: [],
+      shortcuts: { enabled: !0, bindings: {} }
     };
   }
   function pick(list, value, fallback) {
@@ -10035,8 +10306,18 @@
           exclude: clean2(raw.exclude, 512),
           captionSelector: clean2(raw.captionSelector, 256) || void 0,
           style: translationStyles.find((v3) => v3 === raw.style),
-          target: langCodes.includes(raw.target) ? raw.target : void 0
+          target: langCodes.includes(raw.target) ? raw.target : void 0,
+          disableShortcuts: raw.disableShortcuts === !0 ? !0 : void 0
         });
+      }
+    if (record(value.shortcuts) && (typeof value.shortcuts.enabled == "boolean" && (result.shortcuts.enabled = value.shortcuts.enabled), record(value.shortcuts.bindings)))
+      for (let cmd of userscriptCommands) {
+        let raw = value.shortcuts.bindings[cmd];
+        if (raw === "") result.shortcuts.bindings[cmd] = "";
+        else if (typeof raw == "string") {
+          let normalized = normalizeShortcut(raw);
+          normalized && (result.shortcuts.bindings[cmd] = normalized);
+        }
       }
     if (Array.isArray(value.glossary))
       for (let raw of value.glossary.slice(0, 2e3)) {
@@ -10095,8 +10376,115 @@
       ["blur", t3("模糊", "Blur")]
     ];
   }
-  function SettingsPage() {
-    let { s: s3, t: t3, error, save } = useSession(), set = (patch) => save(patch).catch(error), switches = [
+  function ShortcutKeys({ binding, empty }) {
+    let parts = formatShortcutParts(binding);
+    return parts.length ? /* @__PURE__ */ a3("span", { class: "shortcut-keys", children: parts.map((part, i4) => /* @__PURE__ */ a3("span", { children: [
+      i4 > 0 ? " + " : "",
+      /* @__PURE__ */ a3("kbd", { children: part })
+    ] }, part + "-" + i4)) }) : /* @__PURE__ */ a3("span", { class: "shortcut-empty", children: empty });
+  }
+  function SettingsPage({ userscript = !0 } = {}) {
+    let { s: s3, t: t3, error, save, toast } = useSession(), [commands, setCommands] = s2({}), [recording, setRecording] = s2(null), set = (patch) => save(patch).catch(error);
+    y2(() => {
+      if (userscript) return;
+      let active2 = !0, refresh = () => {
+        readExtensionCommands().then((next) => {
+          active2 && setCommands(next);
+        });
+      }, onVisible = () => {
+        document.visibilityState === "visible" && refresh();
+      };
+      return refresh(), window.addEventListener("focus", refresh), document.addEventListener("visibilitychange", onVisible), () => {
+        active2 = !1, window.removeEventListener("focus", refresh), document.removeEventListener("visibilitychange", onVisible);
+      };
+    }, [userscript]), y2(() => {
+      if (!userscript || !recording) return;
+      let onKeyDown = (e3) => {
+        if (e3.preventDefault(), e3.stopPropagation(), e3.stopImmediatePropagation(), e3.key === "Escape") {
+          setRecording(null);
+          return;
+        }
+        let res = eventToShortcut(e3);
+        if (res.ignore) return;
+        if (res.error === "modifier") {
+          toast(
+            t3("请使用包含 Ctrl、Alt 或 Meta 的组合键。", "Include Ctrl, Alt, or Meta in the shortcut."),
+            !0
+          );
+          return;
+        }
+        if (res.error === "reserved") {
+          toast(
+            t3("该组合键为浏览器保留快捷键，请换一个。", "That combination is reserved by the browser."),
+            !0
+          );
+          return;
+        }
+        if (res.error || !res.shortcut) {
+          toast(
+            t3(
+              "不支持此按键，请尝试字母、数字或功能键。",
+              "Unsupported key. Try a letter, number, or function key."
+            ),
+            !0
+          );
+          return;
+        }
+        if (userscriptCommands.find(
+          (cmd) => cmd !== recording && effectiveUserscriptBinding({ enabled: !0, bindings: s3.shortcuts.bindings }, cmd, !1) === res.shortcut
+        )) {
+          toast(
+            t3(
+              "该快捷键已分配给其他操作，请先清除或更换。",
+              "This shortcut is already assigned to another action."
+            ),
+            !0
+          );
+          return;
+        }
+        let nextBindings = { ...s3.shortcuts.bindings, [recording]: res.shortcut };
+        setRecording(null), save({ shortcuts: { ...s3.shortcuts, bindings: nextBindings } }).then(() => toast(t3("快捷键已更新", "Shortcut updated"))).catch(error);
+      };
+      return window.addEventListener("keydown", onKeyDown, !0), () => window.removeEventListener("keydown", onKeyDown, !0);
+    }, [userscript, recording, s3.shortcuts]);
+    async function openBrowserShortcuts() {
+      let browserApi = globalThis.browser;
+      if (typeof browserApi?.commands?.openShortcutSettings == "function")
+        try {
+          await browserApi.commands.openShortcutSettings();
+          return;
+        } catch {
+        }
+      let isFirefox = typeof navigator < "u" && /firefox/i.test(navigator.userAgent);
+      toast(
+        t3(
+          "请在浏览器的扩展管理页面中打开快捷键设置。",
+          "Open your browser’s extension shortcut settings manually."
+        ),
+        !0
+      );
+    }
+    let commandLabels = {
+      toggle: t3("翻译 / 显示原文", "Translate / Restore"),
+      full: t3("翻译整个页面", "Translate full page"),
+      selection: t3("翻译选中内容", "Translate selection"),
+      input: t3("翻译输入框", "Translate input"),
+      captions: t3("开关双语字幕", "Toggle bilingual captions"),
+      screenshot: t3("截图翻译", "Translate screenshot"),
+      mode: t3("切换双语对照 / 仅译文", "Toggle bilingual / translation-only"),
+      panel: t3("打开 / 收起翻译面板", "Open / Close translation panel")
+    }, currentHost2 = userscript && typeof location < "u" ? normalizeDomain(location.hostname) : "", currentRule = currentHost2 ? matchingRule(s3.rules, currentHost2) : void 0, siteShortcutsOff = currentRule?.disableShortcuts === !0;
+    function toggleSiteShortcuts(disableShortcuts) {
+      if (!currentHost2) return;
+      let existing = s3.rules.find((r3) => r3.domain === currentHost2), nextRule = {
+        action: existing?.action ?? currentRule?.action ?? "manual",
+        ...existing,
+        domain: currentHost2,
+        disableShortcuts: disableShortcuts ? !0 : void 0
+      };
+      set({ rules: [nextRule, ...s3.rules.filter((r3) => r3.domain !== currentHost2)] });
+    }
+    let switches = [
       [
         "floating",
         t3("网页悬浮按钮", "Floating button"),
@@ -10313,34 +10701,122 @@
       /* @__PURE__ */ a3("section", { class: "card stack shortcuts", children: [
         /* @__PURE__ */ a3("h2", { children: [
           /* @__PURE__ */ a3(Keyboard, { size: 20 }),
-          t3("默认快捷键", "Default shortcuts")
+          t3("快捷键", "Shortcuts")
         ] }),
-        ["A", "W", "Q", "I"].map((letter, i4) => /* @__PURE__ */ a3(
-          Option,
-          {
-            title: [
-              t3("翻译 / 显示原文", "Translate / Restore"),
-              t3("翻译整个页面", "Translate full page"),
-              t3("翻译选中内容", "Translate selection"),
-              t3("翻译输入框", "Translate input")
-            ][i4],
-            children: /* @__PURE__ */ a3("div", { children: [
-              /* @__PURE__ */ a3("kbd", { children: "Alt" }),
-              " + ",
-              /* @__PURE__ */ a3("kbd", { children: letter })
+        userscript ? /* @__PURE__ */ a3($, { children: [
+          /* @__PURE__ */ a3(
+            Option,
+            {
+              title: t3("启用快捷键", "Enable shortcuts"),
+              hint: t3(
+                "关闭后将停止监听网页键盘快捷键，Esc 仍可关闭面板。",
+                "Disable all userscript keyboard shortcuts. Esc still closes panels."
+              ),
+              children: /* @__PURE__ */ a3(
+                Toggle,
+                {
+                  label: t3("启用快捷键", "Enable shortcuts"),
+                  checked: s3.shortcuts.enabled,
+                  onChange: (enabled) => {
+                    setRecording(null), set({ shortcuts: { ...s3.shortcuts, enabled } });
+                  }
+                }
+              )
+            }
+          ),
+          currentHost2 ? /* @__PURE__ */ a3(
+            Option,
+            {
+              title: t3("在当前网站禁用快捷键", "Disable shortcuts on this site"),
+              hint: currentHost2,
+              children: /* @__PURE__ */ a3(
+                Toggle,
+                {
+                  label: t3("在当前网站禁用快捷键", "Disable shortcuts on this site"),
+                  checked: siteShortcutsOff,
+                  onChange: toggleSiteShortcuts
+                }
+              )
+            },
+            "site-shortcuts"
+          ) : null,
+          userscriptCommands.map((cmd) => {
+            let binding = effectiveUserscriptBinding(
+              { enabled: !0, bindings: s3.shortcuts.bindings },
+              cmd,
+              !1
+            ), active2 = recording === cmd;
+            return /* @__PURE__ */ a3(Option, { title: commandLabels[cmd], children: /* @__PURE__ */ a3("div", { class: "shortcut-control", children: [
+              active2 ? /* @__PURE__ */ a3("span", { class: "shortcut-recording", role: "status", children: t3("请按下组合键…", "Press shortcut…") }) : /* @__PURE__ */ a3(ShortcutKeys, { binding, empty: t3("未设置", "Not set") }),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: active2 ? "primary" : "secondary",
+                  onClick: () => setRecording(active2 ? null : cmd),
+                  children: active2 ? t3("取消", "Cancel") : t3("修改", "Rebind")
+                }
+              ),
+              binding ? /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("清除快捷键", "Clear shortcut"),
+                  "aria-label": t3("清除快捷键", "Clear shortcut"),
+                  onClick: () => {
+                    active2 && setRecording(null), set({
+                      shortcuts: {
+                        ...s3.shortcuts,
+                        bindings: { ...s3.shortcuts.bindings, [cmd]: "" }
+                      }
+                    });
+                  },
+                  children: /* @__PURE__ */ a3(X, { size: 15 })
+                }
+              ) : null
+            ] }) }, cmd);
+          }),
+          /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+            /* @__PURE__ */ a3("small", { children: t3(
+              "需包含 Ctrl、Alt 或 Meta 修饰键，自动跳过浏览器保留组合键。",
+              "Use Ctrl, Alt, or Meta with a key. Browser-reserved combinations are rejected."
+            ) }),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "secondary",
+                onClick: () => {
+                  setRecording(null), save({ shortcuts: { enabled: !0, bindings: {} } }).then(() => toast(t3("已恢复默认快捷键", "Shortcuts reset to defaults"))).catch(error);
+                },
+                children: [
+                  /* @__PURE__ */ a3(RotateCcw, { size: 15 }),
+                  t3("恢复默认", "Reset defaults")
+                ]
+              }
+            )
+          ] })
+        ] }) : /* @__PURE__ */ a3($, { children: [
+          extensionCommands.map((cmd) => /* @__PURE__ */ a3(Option, { title: commandLabels[cmd], children: /* @__PURE__ */ a3(ShortcutKeys, { binding: commands[cmd], empty: t3("未设置", "Not set") }) }, cmd)),
+          /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+            /* @__PURE__ */ a3("small", { children: t3(
+              "快捷键由浏览器管理。若按钮无法打开，请在 Chromium 访问 chrome://extensions/shortcuts，或在 Firefox 附加组件管理中打开「管理扩展快捷键」。",
+              "Managed by your browser. If the button does not open, visit chrome://extensions/shortcuts in Chromium or Manage Extension Shortcuts in Firefox Add-ons."
+            ) }),
+            /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: () => {
+              openBrowserShortcuts();
+            }, children: [
+              /* @__PURE__ */ a3(ExternalLink, { size: 15 }),
+              t3("修改浏览器快捷键", "Manage browser shortcuts")
             ] })
-          },
-          letter
-        )),
-        /* @__PURE__ */ a3("small", { children: t3(
-          "油猴版可用 Alt+S 打开翻译面板，快捷键可能与网站冲突。",
-          "Alt+S opens the panel. Sites may override these shortcuts."
-        ) })
+          ] })
+        ] })
       ] })
     ] });
   }
   var blank = { domain: "", action: "manual", include: "", exclude: "" };
-  function Sites() {
+  function Sites({ userscript = !0 } = {}) {
     let { s: s3, save, toast, t: t3, error, config } = useSession(), [form, set] = s2(blank), [edit, setEdit] = s2(""), [search, filter] = s2(""), actions2 = [
       ["manual", t3("手动", "Manual")],
       ["auto", t3("自动翻译", "Automatic")],
@@ -10471,10 +10947,29 @@
             )
           ] })
         ] }),
-        form.captionSelector && /* @__PURE__ */ a3("small", { children: t3(
+        form.captionSelector ? /* @__PURE__ */ a3("small", { children: t3(
           "双语字幕开启时，此选择器匹配的可见文字会交给翻译服务。请只选中当前字幕。",
           "While captions are on, matching visible text goes to the provider. Limit this to the active cue."
-        ) }),
+        ) }, "caption-hint") : null,
+        userscript ? /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("在此网站禁用快捷键", "Disable shortcuts on this site"),
+            hint: t3(
+              "避免油猴快捷键与该网站自身按键冲突。",
+              "Prevent userscript shortcuts from conflicting with this site."
+            ),
+            children: /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3("在此网站禁用快捷键", "Disable shortcuts on this site"),
+                checked: form.disableShortcuts === !0,
+                onChange: (disableShortcuts) => set({ ...form, disableShortcuts: disableShortcuts ? !0 : void 0 })
+              }
+            )
+          },
+          "rule-shortcuts"
+        ) : null,
         /* @__PURE__ */ a3("div", { class: "foot-row", children: [
           /* @__PURE__ */ a3("small", { children: form.action === "auto" ? t3(
             `网页文字将自动交给 ${engine(s3.provider).name} 处理。`,
@@ -10529,7 +11024,8 @@
               actions2.find(([k3]) => k3 === r3.action)?.[1],
               r3.target ? " · " + languageName(r3.target, s3.locale) : "",
               r3.style ? " · " + styleOptions(t3).find(([v3]) => v3 === r3.style)?.[1] : "",
-              r3.captionSelector ? " · " + t3("字幕", "Captions") : ""
+              r3.captionSelector ? " · " + t3("字幕", "Captions") : "",
+              r3.disableShortcuts ? " · " + t3("禁用快捷键", "Shortcuts off") : ""
             ] })
           ] }),
           /* @__PURE__ */ a3("div", { class: "actions", children: [
@@ -14372,10 +14868,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     t(zh2, en) {
       return choose(this.s, zh2, en);
     }
-    update(s3, running, toggle) {
+    update(s3, running, toggle, toggleShortcut = "") {
       if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.clearSlot("float"), !s3.floating) return;
       let title = running ? this.t("显示原文", "Show original") : this.t("翻译网页", "Translate page");
-      this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = title + " · Alt+A", this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
+      this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = toggleShortcut ? title + " · " + toggleShortcut : title, this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
     }
     info(message) {
       this.clearToast(), this.toast = element("div", "toast", message), this.toast.setAttribute("role", "status"), this.wrap.append(this.toast), this.timer = window.setTimeout(() => this.clearToast(), 3800);
@@ -15740,15 +16236,27 @@ registerProcessor(
   }
   async function mountPage(hooks = {}) {
     if (!document.body || document.querySelector("[data-open-translate=controls]")) return;
-    let config = await rpc("config");
+    let [config, initialCommands] = await Promise.all([
+      rpc("config"),
+      Promise.resolve({})
+    ]);
     if (document.querySelector("[data-open-translate=controls]")) return;
-    let active2 = effective(config), overlay = new Overlay(active2.settings), report = 0, reader = new Reader(active2.settings, active2.rule, (err2) => {
-      err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video")) ? overlay.info(
-        t3(
-          "未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。",
-          "No matching text. Check the target language or try Alt+W for the whole page."
-        )
-      ) : err2 && err2 !== "noText" && overlay.error(err2), hooks.changed && !report && (report = window.setTimeout(() => {
+    let active2 = effective(config), commands = initialCommands, activeShortcut = (name) => formatShortcutText(
+      effectiveUserscriptBinding(active2.settings.shortcuts, name, active2.rule?.disableShortcuts)
+    ), overlay = new Overlay(active2.settings), report = 0, reader = new Reader(active2.settings, active2.rule, (err2) => {
+      if (err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video"))) {
+        let fullKey = activeShortcut("full");
+        overlay.info(
+          fullKey ? t3(
+            `未找到待译正文。请检查目标语言，或用 ${fullKey} 试试整页翻译。`,
+            `No matching text. Check the target language or try ${fullKey} for the whole page.`
+          ) : t3(
+            "未找到待译正文。请检查目标语言，或切换为整页翻译重试。",
+            "No matching text. Check the target language or switch to full-page translation."
+          )
+        );
+      } else err2 && err2 !== "noText" && overlay.error(err2);
+      hooks.changed && !report && (report = window.setTimeout(() => {
         report = 0, hooks.changed?.(state());
       }, 150));
     }), floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect()), captions = new Captions2(
@@ -15788,8 +16296,12 @@ registerProcessor(
         reader.running,
         () => {
           action("toggle");
-        }
+        },
+        activeShortcut("toggle")
       ), hooks.changed?.(state());
+    }
+    function refreshCommands() {
+      !0;
     }
     function stopVoice(error) {
       voice?.stop(), voice = void 0, error && overlay.error(error), hooks.changed?.(state());
@@ -15857,7 +16369,18 @@ registerProcessor(
       });
     }
     async function action(name, refresh = !1) {
-      if ((refresh || name === "settings") && apply(effective(await rpc("config"))), name === "settings" || name === "status") return state();
+      if (refresh || name === "settings" || name === "mode") {
+        let [nextConfig, nextCommands] = await Promise.all([
+          rpc("config"),
+          Promise.resolve(commands)
+        ]);
+        commands = nextCommands, apply(effective(nextConfig));
+      }
+      if (name === "settings" || name === "status") return state();
+      if (name === "mode")
+        return overlay.info(
+          active2.settings.mode === "dual" ? t3("已切换为双语对照", "Switched to bilingual mode") : t3("已切换为仅译文", "Switched to translation-only mode")
+        ), state();
       if (name === "voice" && voice)
         return stopVoice(), state();
       if (name === "screenshot")
@@ -15931,7 +16454,7 @@ registerProcessor(
         }
         e3.timeStamp - lastTime > 480 && (spaces = 0), lastTime = e3.timeStamp, ++spaces === 3 && (spaces = 0, write2(!0));
       }
-    }), apply(active2, !0), action;
+    }), !0, apply(active2, !0), action;
   }
 
   // src/background/queue.ts
@@ -16363,6 +16886,8 @@ registerProcessor(
       switch (type) {
         case "config":
           return this.config;
+        case "commands":
+          return {};
         case "save":
           return this.save(data);
         case "approve": {
@@ -16411,7 +16936,15 @@ registerProcessor(
     };
   }
   function Dock({ options, update, page, toggle, panel, close, opened, height, center }) {
-    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, target = matchingRule(s3.rules, location.hostname)?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = options.click === "panel" ? "Alt+S" : "Alt+A", disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(s3.provider).name : void 0, delayHide = () => {
+    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, rule = matchingRule(s3.rules, location.hostname), target = rule?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = formatShortcutText(
+      effectiveUserscriptBinding(
+        s3.shortcuts,
+        options.click === "panel" ? "panel" : "toggle",
+        rule?.disableShortcuts
+      )
+    ), panelShortcut = formatShortcutText(
+      effectiveUserscriptBinding(s3.shortcuts, "panel", rule?.disableShortcuts)
+    ), disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(s3.provider).name : void 0, delayHide = () => {
       clearTimeout(hide.current), hide.current = window.setTimeout(() => show(!1), 170);
     };
     function reveal() {
@@ -16457,7 +16990,7 @@ registerProcessor(
               "aria-description": disclosure,
               "aria-busy": progress || !1,
               "aria-pressed": enabled,
-              "aria-keyshortcuts": shortcut,
+              "aria-keyshortcuts": shortcut || void 0,
               "data-ot-ball": "",
               onTouchStart: (e3) => {
                 e3.isTrusted && e3.cancelable && e3.preventDefault();
@@ -16516,7 +17049,7 @@ registerProcessor(
               "button",
               {
                 tabIndex: hot ? 0 : -1,
-                title: t3("翻译面板", "Translation panel") + " · Alt+S",
+                title: panelShortcut ? t3("翻译面板", "Translation panel") + " · " + panelShortcut : t3("翻译面板", "Translation panel"),
                 "aria-label": t3("翻译面板", "Translation panel"),
                 onPointerEnter: (e3) => {
                   e3.isTrusted && e3.pointerType === "mouse" && !e3.buttons && (menuDelay.current = window.setTimeout(() => expand("quick"), 500));
@@ -16901,14 +17434,24 @@ registerProcessor(
         e3.preventDefault(), e3.stopPropagation(), this.close();
         return;
       }
-      if (!e3.altKey || e3.metaKey || e3.ctrlKey || e3.shiftKey || e3.getModifierState("AltGraph")) return;
-      let action = {
-        KeyA: "toggle",
-        KeyW: "full",
-        KeyQ: "selection",
-        KeyI: "input"
-      }[e3.code];
-      !action && e3.code !== "KeyS" || this.page.blocked && e3.code !== "KeyS" || e3.target === this.host && e3.code !== "KeyS" && this.root.activeElement?.matches("input,textarea,select,[contenteditable=true]") || (e3.preventDefault(), e3.stopPropagation(), action ? this.run(action) : this.screen ? this.close() : (this.open("quick"), this.root.querySelector(".ot-quick button.big")?.focus({ preventScroll: !0 })));
+      let rule = matchingRule(this.s.rules, location.hostname), cmd = matchUserscriptCommand(e3, this.s.shortcuts, rule?.disableShortcuts);
+      if (cmd && !(this.page.blocked && cmd !== "panel") && !(e3.target === this.host && cmd !== "panel" && this.root.activeElement?.matches("input,textarea,select,[contenteditable=true]"))) {
+        if (e3.preventDefault(), e3.stopPropagation(), cmd === "panel") {
+          this.screen ? this.close() : (this.open("quick"), this.root.querySelector(".ot-quick button.big")?.focus({ preventScroll: !0 }));
+          return;
+        }
+        if (cmd === "mode") {
+          let nextMode = this.s.mode === "dual" ? "only" : "dual";
+          this.save({ mode: nextMode }).then(
+            () => this.toast(
+              nextMode === "dual" ? this.t("已切换为双语对照", "Switched to bilingual mode") : this.t("已切换为仅译文", "Switched to translation-only mode")
+            ),
+            this.error
+          );
+          return;
+        }
+        this.run(cmd);
+      }
     };
     menus() {
       let t3 = this.t;
@@ -16973,7 +17516,9 @@ registerProcessor(
     run,
     open
   }) {
-    let { config, s: s3, t: t3, save, error } = useSession(), rule = matchingRule(s3.rules, page.host), target = rule?.target ?? s3.target, auto = rule?.action === "auto", disabled = rule?.action === "never", autoLabel = t3("总是翻译此网站", "Always translate this site"), captionLabel = t3("双语字幕", "Bilingual captions"), enhanceLabel = t3("增强翻译", "Translation enhancements");
+    let { config, s: s3, t: t3, save, error } = useSession(), rule = matchingRule(s3.rules, page.host), target = rule?.target ?? s3.target, auto = rule?.action === "auto", disabled = rule?.action === "never", toggleKey = formatCompactShortcut(
+      effectiveUserscriptBinding(s3.shortcuts, "toggle", rule?.disableShortcuts)
+    ), autoLabel = t3("总是翻译此网站", "Always translate this site"), captionLabel = t3("双语字幕", "Bilingual captions"), enhanceLabel = t3("增强翻译", "Translation enhancements");
     async function changeRule(change) {
       if (!page.host) return;
       let next = { action: "manual", ...rule, domain: page.host, ...change };
@@ -17055,7 +17600,7 @@ registerProcessor(
         ) : /* @__PURE__ */ a3("button", { type: "button", class: "primary big", onClick: () => run("toggle"), children: [
           /* @__PURE__ */ a3(ActionIcon, { size: 18 }),
           page.running ? t3("显示原文", "Show original") : t3("翻译此页", "Translate page"),
-          /* @__PURE__ */ a3("kbd", { children: "Alt A" })
+          toggleKey ? /* @__PURE__ */ a3("kbd", { children: toggleKey }, "toggle-key") : null
         ] }),
         !config.approved && !disabled && /* @__PURE__ */ a3("p", { class: "ot-note", children: [
           s3.pageCaptions ? t3("点击翻译会发送正文和视频字幕至 ", "Translating sends text and video captions to ") : t3("点击翻译即同意发送待译文字至 ", "Translating sends text to "),
@@ -17161,15 +17706,15 @@ registerProcessor(
     ] });
   }
   function More({ open, run }) {
-    let { t: t3 } = useSession(), links = [
+    let { s: s3, t: t3 } = useSession(), siteDisabled = matchingRule(s3.rules, location.hostname)?.disableShortcuts, keyFor = (cmd) => formatCompactShortcut(effectiveUserscriptBinding(s3.shortcuts, cmd, siteDisabled)), links = [
       [
         ArrowDownToLine,
         t3("翻译整个页面 / 显示原文", "Translate entire page / Restore"),
         () => run("full"),
-        "Alt W"
+        keyFor("full")
       ],
-      [Languages, t3("翻译选中文字", "Translate selection"), () => run("selection"), "Alt Q"],
-      [TextCursorInput, t3("输入翻译", "Translate input"), () => run("input"), "Alt I"],
+      [Languages, t3("翻译选中文字", "Translate selection"), () => run("selection"), keyFor("selection")],
+      [TextCursorInput, t3("输入翻译", "Translate input"), () => run("input"), keyFor("input")],
       [SlidersHorizontal, t3("翻译服务", "Translation services"), () => open("services")],
       [BookOpen, t3("术语库", "Glossary"), () => open("glossary")],
       [Settings2, t3("阅读与交互", "Reading & controls"), () => open("settings")],
@@ -17192,7 +17737,7 @@ registerProcessor(
     hideHere,
     close
   }) {
-    let { save, t: t3, error } = useSession(), site2 = location.hostname;
+    let { s: s3, save, t: t3, error } = useSession(), site2 = location.hostname, siteDisabled = matchingRule(s3.rules, site2)?.disableShortcuts, toggleText = formatShortcutText(effectiveUserscriptBinding(s3.shortcuts, "toggle", siteDisabled));
     return /* @__PURE__ */ a3("div", { class: "ot-list", children: [
       /* @__PURE__ */ a3("button", { onClick: hideHere, children: [
         /* @__PURE__ */ a3(X, { size: 16 }),
@@ -17214,10 +17759,10 @@ registerProcessor(
         /* @__PURE__ */ a3(EyeOff, { size: 16 }),
         /* @__PURE__ */ a3("span", { children: t3("在所有网站隐藏", "Hide everywhere") })
       ] }),
-      /* @__PURE__ */ a3("p", { class: "ot-note", children: t3(
-        "可通过油猴菜单「显示悬浮球」恢复。Alt+A 仍可翻译。",
-        "Restore from the userscript menu. Alt+A still translates."
-      ) })
+      /* @__PURE__ */ a3("p", { class: "ot-note", children: toggleText ? t3(
+        `可通过油猴菜单「显示悬浮球」恢复。${toggleText} 仍可翻译。`,
+        `Restore from the userscript menu. ${toggleText} still translates.`
+      ) : t3("可通过油猴菜单「显示悬浮球」恢复。", "Restore from the userscript menu.") })
     ] });
   }
   function BallPreferences({
@@ -20275,6 +20820,33 @@ select.control {
   padding-top: 18px;
   border-top: 1px solid var(--line);
 }
+.shortcut-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shortcut-control .primary,
+.shortcut-control .secondary {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.shortcut-empty {
+  font-size: 12px;
+  color: var(--muted);
+}
+.shortcut-recording {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--accent);
+}
 .options > .row > .select-wrap {
   max-width: 58%;
   width: 205px;
@@ -21488,6 +22060,7 @@ lucide-preact/dist/esm/icons/copy.mjs:
 lucide-preact/dist/esm/icons/corner-down-left.mjs:
 lucide-preact/dist/esm/icons/download.mjs:
 lucide-preact/dist/esm/icons/earth.mjs:
+lucide-preact/dist/esm/icons/external-link.mjs:
 lucide-preact/dist/esm/icons/eye-off.mjs:
 lucide-preact/dist/esm/icons/file-text.mjs:
 lucide-preact/dist/esm/icons/flask-conical.mjs:

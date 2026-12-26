@@ -169,6 +169,59 @@ test('Controller lifecycle, save auto-restart, focus/selection restore, shortcut
     document.dispatchEvent(trustedEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     assert.equal(controller.screen, undefined)
 
+    // Custom shortcuts: bind mode to Alt+M and captions to Alt+C, clear panel
+    await controller.save({
+      shortcuts: { enabled: true, bindings: { mode: 'Alt+M', captions: 'Alt+C', panel: '' } },
+    })
+    await flush(15)
+    // Cleared panel shortcut does not open quick panel
+    document.dispatchEvent(
+      trustedEvent(new KeyboardEvent('keydown', { code: 'KeyS', altKey: true, bubbles: true })),
+    )
+    assert.equal(controller.screen, undefined)
+
+    // Mode shortcut toggles dual -> only
+    assert.equal(controller.s.mode, 'dual')
+    document.dispatchEvent(
+      trustedEvent(new KeyboardEvent('keydown', { code: 'KeyM', altKey: true, bubbles: true })),
+    )
+    await flush(20)
+    assert.equal(controller.s.mode, 'only')
+
+    // Captions shortcut toggles captions
+    document.dispatchEvent(
+      trustedEvent(new KeyboardEvent('keydown', { code: 'KeyC', altKey: true, bubbles: true })),
+    )
+    await flush(20)
+    assert.equal(controller.page.captions, true)
+
+    // Global disable skips shortcuts
+    await controller.save({
+      shortcuts: { enabled: false, bindings: { mode: 'Alt+M' } },
+    })
+    await flush(15)
+    document.dispatchEvent(
+      trustedEvent(new KeyboardEvent('keydown', { code: 'KeyM', altKey: true, bubbles: true })),
+    )
+    await flush(15)
+    assert.equal(controller.s.mode, 'only')
+
+    // Per-site disable skips shortcuts even when globally enabled
+    await controller.save({
+      shortcuts: { enabled: true, bindings: { mode: 'Alt+M' } },
+      rules: [{ domain: 'example.com', action: 'manual', disableShortcuts: true }],
+    })
+    await flush(15)
+    document.dispatchEvent(
+      trustedEvent(new KeyboardEvent('keydown', { code: 'KeyM', altKey: true, bubbles: true })),
+    )
+    await flush(15)
+    assert.equal(controller.s.mode, 'only')
+
+    // Restore defaults for remaining lifecycle assertions
+    await controller.save({ shortcuts: { enabled: true, bindings: {} }, rules: [] })
+    await flush(15)
+
     // Pointerdown outside closes unpinned screen
     controller.open('quick')
     document.body.dispatchEvent(trustedEvent(new PointerEvent('pointerdown', { bubbles: true })))

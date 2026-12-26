@@ -22,6 +22,7 @@ import { engine, endpoint, originPattern } from '../shared/catalog'
 import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
+import { readExtensionCommands } from '../shared/shortcuts'
 import { TranslatorQueue } from './queue'
 import { cooldownKey, startsKey, type CooldownStore, type StartLog } from './rate'
 
@@ -231,6 +232,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
     !trusted &&
     ![
       'config',
+      'commands',
       'approve',
       'translate',
       'cancel',
@@ -273,6 +275,8 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       }
       return config
     }
+    case 'commands':
+      return readExtensionCommands()
     case 'translate':
       return remote(data as Protocol['translate'][0], sender)
     case 'cancel': {
@@ -424,6 +428,17 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (tab?.id) pageMessage(tab.id, info.menuItemId as Action).catch(() => {})
 })
 chrome.commands.onCommand.addListener(async (name, tab) => {
+  if (name === 'mode') {
+    const updated = await locked(async () => {
+      const old = await readState()
+      const mode = old.settings.mode === 'dual' ? 'only' : 'dual'
+      return saveState(old, { patch: { mode } })
+    }).catch(() => undefined)
+    if (updated) notifyTabs().catch(() => {})
+    const active = tab?.id ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
+    if (active !== undefined) pageMessage(active, 'mode').catch(() => {})
+    return
+  }
   const active = tab?.id ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
   if (active !== undefined) pageMessage(active, name as Action).catch(() => {})
 })

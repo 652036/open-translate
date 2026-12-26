@@ -122,14 +122,14 @@ export class Overlay {
   private t(zh: string, en: string) {
     return choose(this.s, zh, en)
   }
-  update(s: Settings, running: boolean, toggle: () => void) {
+  update(s: Settings, running: boolean, toggle: () => void, toggleShortcut = '') {
     this.s = s
     this.wrap.className = 'wrap ' + s.theme
     this.clearSlot('float')
     if (!s.floating) return
     const title = running ? this.t('显示原文', 'Show original') : this.t('翻译网页', 'Translate page')
     this.float = button(this.t('译', 'A文'), toggle, 'float' + (running ? ' on' : ''))
-    this.float.title = title + ' · Alt+A'
+    this.float.title = toggleShortcut ? title + ' · ' + toggleShortcut : title
     this.float.setAttribute('aria-label', title)
     this.wrap.append(this.float)
   }

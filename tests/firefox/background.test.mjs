@@ -309,6 +309,7 @@ test('permissions.contains, permissions.request guards, contextMenus, and comman
     'captions',
     'full',
     'input',
+    'mode',
     'screenshot',
     'selection',
     'toggle',

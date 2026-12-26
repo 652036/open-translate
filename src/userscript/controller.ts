@@ -3,6 +3,7 @@ import { webProvider } from '../shared/catalog'
 import { mountPage } from '../content/page'
 import { useScriptBridge } from '../shared/platform'
 import { choose, matchingRule, type Settings } from '../shared/settings'
+import { matchUserscriptCommand } from '../shared/shortcuts'
 import { confirmProvider, type Action, type PageState, type Protocol } from '../shared/messages'
 import { explain } from '../shared/errors'
 import { ManagerRuntime, dockKey, write } from './runtime'
@@ -202,30 +203,40 @@ export class Controller {
       this.close()
       return
     }
-    if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.getModifierState('AltGraph')) return
-    const shortcuts: Record<string, Action> = {
-      KeyA: 'toggle',
-      KeyW: 'full',
-      KeyQ: 'selection',
-      KeyI: 'input',
-    }
-    const action = shortcuts[e.code]
-    if (!action && e.code !== 'KeyS') return
-    if (this.page.blocked && e.code !== 'KeyS') return
+    const rule = matchingRule(this.s.rules, location.hostname)
+    const cmd = matchUserscriptCommand(e, this.s.shortcuts, rule?.disableShortcuts)
+    if (!cmd) return
+    if (this.page.blocked && cmd !== 'panel') return
     if (
       e.target === this.host &&
-      e.code !== 'KeyS' &&
+      cmd !== 'panel' &&
       this.root.activeElement?.matches('input,textarea,select,[contenteditable=true]')
     )
       return
     e.preventDefault()
     e.stopPropagation()
-    if (action) this.run(action)
-    else if (this.screen) this.close()
-    else {
-      this.open('quick')
-      this.root.querySelector<HTMLElement>('.ot-quick button.big')?.focus({ preventScroll: true })
+    if (cmd === 'panel') {
+      if (this.screen) this.close()
+      else {
+        this.open('quick')
+        this.root.querySelector<HTMLElement>('.ot-quick button.big')?.focus({ preventScroll: true })
+      }
+      return
     }
+    if (cmd === 'mode') {
+      const nextMode = this.s.mode === 'dual' ? 'only' : 'dual'
+      void this.save({ mode: nextMode }).then(
+        () =>
+          this.toast(
+            nextMode === 'dual'
+              ? this.t('已切换为双语对照', 'Switched to bilingual mode')
+              : this.t('已切换为仅译文', 'Switched to translation-only mode'),
+          ),
+        this.error,
+      )
+      return
+    }
+    this.run(cmd)
   }
   private menus() {
     const t = this.t

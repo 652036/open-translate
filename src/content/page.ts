@@ -1,4 +1,10 @@
 import { matchingRule, choose, type Settings } from '../shared/settings'
+import { isUserscript } from '../shared/platform'
+import {
+  effectiveUserscriptBinding,
+  formatShortcutText,
+  type CommandBindings,
+} from '../shared/shortcuts'
 import { webProvider } from '../shared/catalog'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
 import { normalizeLang } from '../shared/languages'
@@ -100,24 +106,40 @@ export interface PageHooks {
 
 export async function mountPage(hooks: PageHooks = {}) {
   if (!document.body || document.querySelector('[data-open-translate=controls]')) return
-  const config = await rpc('config')
+  const [config, initialCommands] = await Promise.all([
+    rpc('config'),
+    isUserscript ? Promise.resolve<CommandBindings>({}) : rpc('commands').catch(() => ({})),
+  ])
   // The extension and the userscript may both have been injected while we waited.
   if (document.querySelector('[data-open-translate=controls]')) return
   let active = effective(config)
+  let commands: CommandBindings = initialCommands
+  const activeShortcut = (name: 'toggle' | 'full') =>
+    formatShortcutText(
+      isUserscript
+        ? effectiveUserscriptBinding(active.settings.shortcuts, name, active.rule?.disableShortcuts)
+        : commands[name],
+    )
   const overlay = new Overlay(active.settings)
   let report = 0
   const reader = new Reader(active.settings, active.rule, (err) => {
     if (
       err === 'noText' &&
       !((pageRequested || captions.enabled || voice) && document.querySelector('video'))
-    )
+    ) {
+      const fullKey = activeShortcut('full')
       overlay.info(
-        t(
-          '未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。',
-          'No matching text. Check the target language or try Alt+W for the whole page.',
-        ),
+        fullKey
+          ? t(
+              `未找到待译正文。请检查目标语言，或用 ${fullKey} 试试整页翻译。`,
+              `No matching text. Check the target language or try ${fullKey} for the whole page.`,
+            )
+          : t(
+              '未找到待译正文。请检查目标语言，或切换为整页翻译重试。',
+              'No matching text. Check the target language or switch to full-page translation.',
+            ),
       )
-    else if (err && err !== 'noText') overlay.error(err)
+    } else if (err && err !== 'noText') overlay.error(err)
     if (hooks.changed && !report)
       report = window.setTimeout(() => {
         report = 0
@@ -181,8 +203,20 @@ export async function mountPage(hooks: PageHooks = {}) {
       () => {
         void action('toggle')
       },
+      activeShortcut('toggle'),
     )
     hooks.changed?.(state())
+  }
+  function refreshCommands() {
+    if (isUserscript) return
+    void rpc('commands')
+      .then((next) => {
+        if (JSON.stringify(next) !== JSON.stringify(commands)) {
+          commands = next
+          update()
+        }
+      })
+      .catch(() => {})
   }
   function stopVoice(error?: string) {
     voice?.stop()
@@ -328,8 +362,23 @@ export async function mountPage(hooks: PageHooks = {}) {
     authorized(() => void overlay.preview(draft.text, draft.rect, draft))
   }
   async function action(name: Action, refresh = false) {
-    if (refresh || name === 'settings') apply(effective(await rpc('config')))
+    if (refresh || name === 'settings' || name === 'mode') {
+      const [nextConfig, nextCommands] = await Promise.all([
+        rpc('config'),
+        isUserscript ? Promise.resolve(commands) : rpc('commands').catch(() => commands),
+      ])
+      commands = nextCommands
+      apply(effective(nextConfig))
+    }
     if (name === 'settings' || name === 'status') return state()
+    if (name === 'mode') {
+      overlay.info(
+        active.settings.mode === 'dual'
+          ? t('已切换为双语对照', 'Switched to bilingual mode')
+          : t('已切换为仅译文', 'Switched to translation-only mode'),
+      )
+      return state()
+    }
     if (name === 'voice' && voice) {
       stopVoice()
       return state()
@@ -483,6 +532,12 @@ export async function mountPage(hooks: PageHooks = {}) {
       write(true)
     }
   })
+  if (!isUserscript) {
+    window.addEventListener('focus', refreshCommands)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshCommands()
+    })
+  }
   apply(active, true)
   return action
 }

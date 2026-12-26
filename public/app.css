@@ -632,6 +632,33 @@ select.control {
   padding-top: 18px;
   border-top: 1px solid var(--line);
 }
+.shortcut-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shortcut-control .primary,
+.shortcut-control .secondary {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.shortcut-empty {
+  font-size: 12px;
+  color: var(--muted);
+}
+.shortcut-recording {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--accent);
+}
 .options > .row > .select-wrap {
   max-width: 58%;
   width: 205px;
