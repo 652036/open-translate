@@ -1,4 +1,17 @@
 import type { Lang } from '../shared/languages'
+import type { OverlayStyle } from './vision'
+export type MutedRows = ReadonlySet<number> | readonly boolean[]
+export function isRowMuted(muted: MutedRows | undefined, index: number) {
+  if (!muted) return false
+  return Array.isArray(muted) ? Boolean(muted[index]) : (muted as ReadonlySet<number>).has(index)
+}
+export type ExportOptions = {
+  rows?: Row[]
+  muted?: MutedRows
+}
+export type LayoutPdfOptions = ExportOptions & {
+  style?: Partial<OverlayStyle>
+}
 export interface Box {
   x: number
   y: number
@@ -28,12 +41,14 @@ export interface DocumentModel {
     progress: (fraction: number) => void,
     signal: AbortSignal,
     searchable: boolean,
+    options?: LayoutPdfOptions,
   ) => Promise<Output>
   serialize: (
     translations: string[],
     mode: Mode,
     lang: Lang,
     signal?: AbortSignal,
+    options?: ExportOptions,
   ) => Output | Promise<Output>
 }
 export const MAX_BYTES = 40 * 1024 * 1024
@@ -67,19 +82,23 @@ export function checkRows(rows: Row[]) {
 export function outputRow(src: string, dst: string, mode: Mode, separator = '\n') {
   return !dst ? src : mode === 'only' ? dst : src + separator + dst
 }
-export function asText(rows: Row[], translations: string[], mode: Mode): Output {
+export function asText(rows: Row[], translations: string[], mode: Mode, muted?: MutedRows): Output {
+  const parts: string[] = []
+  for (let i = 0; i < rows.length; i++) {
+    if (isRowMuted(muted, i)) continue
+    const r = rows[i]
+    parts.push(
+      outputRow(
+        r.display?.(r.source) ?? r.source,
+        r.display?.(translations[i] || '') ?? translations[i],
+        mode,
+      ),
+    )
+  }
   return {
     extension: 'txt',
     mime: 'text/plain;charset=utf-8',
-    content: rows
-      .map((r, i) =>
-        outputRow(
-          r.display?.(r.source) ?? r.source,
-          r.display?.(translations[i] || '') ?? translations[i],
-          mode,
-        ),
-      )
-      .join('\n\n'),
+    content: parts.join('\n\n'),
   }
 }
 export function toBlob(output: Output) {
@@ -91,20 +110,29 @@ export function toBlob(output: Output) {
         : Uint8Array.from(output.content)
   return new Blob([part], { type: output.mime })
 }
-export function htmlExport(title: string, rows: Row[], translations: string[], mode: Mode, lang: Lang) {
+export function htmlExport(
+  title: string,
+  rows: Row[],
+  translations: string[],
+  mode: Mode,
+  lang: Lang,
+  muted?: MutedRows,
+) {
   const escape = (s: string) =>
     s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-  const body = rows
-    .map(({ source, section }, i) => {
+  const entries = rows.map((row, i) => ({ row, i })).filter(({ i }) => !isRowMuted(muted, i))
+  const body = entries
+    .map(({ row, i }, idx) => {
+      const { source, section } = row
       const header =
-        section !== undefined && section !== rows[i - 1]?.section ? `<h2>${section}</h2>` : ''
-      const label = rows[i].label ? `<small dir="ltr">${escape(rows[i].label!)}</small>` : ''
+        section !== undefined && section !== entries[idx - 1]?.row.section ? `<h2>${section}</h2>` : ''
+      const label = row.label ? `<small dir="ltr">${escape(row.label)}</small>` : ''
       const original =
         mode === 'dual' || !translations[i]
-          ? `<p dir="auto">${escape(rows[i].display?.(source) ?? source)}</p>`
+          ? `<p dir="auto">${escape(row.display?.(source) ?? source)}</p>`
           : ''
       const target = translations[i]
-        ? `<p dir="auto" lang="${lang}">${escape(rows[i].display?.(translations[i]) ?? translations[i])}</p>`
+        ? `<p dir="auto" lang="${lang}">${escape(row.display?.(translations[i]) ?? translations[i])}</p>`
         : ''
       return header + `<section>${label}${original}${target}</section>`
     })

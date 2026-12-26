@@ -29,9 +29,14 @@ test('image and PDF overlays respect dark backgrounds and CJK punctuation', () =
   assert.deepEqual(labelPalette({ width: 16, height: 10, data }, 0, 1, 16, 8), {
     background: 'rgb(17,49,55)',
     foreground: 'rgb(255,249,239)',
+    backgroundRgb: [17, 49, 55],
+    foregroundRgb: [255, 249, 239],
   })
   data.set(Array.from({ length: 160 }, () => [235, 235, 235, 255]).flat())
-  assert.equal(labelPalette({ width: 16, height: 10, data }, 1, 1, 11, 8).foreground, '#000')
+  const lightFallback = labelPalette({ width: 16, height: 10, data }, 1, 1, 11, 8)
+  assert.equal(lightFallback.foreground, '#000')
+  assert.deepEqual(lightFallback.foregroundRgb, [0, 0, 0])
+  assert.deepEqual(lightFallback.backgroundRgb, [235, 235, 235])
   for (const text of [
     '风吹起了《自然笔记》，月亮只有一个。',
     '「月」はどこですか？',

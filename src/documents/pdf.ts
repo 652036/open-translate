@@ -3,7 +3,10 @@ import { compact, hasWords } from '../shared/text'
 import {
   asText,
   createRowLimiter,
+  isRowMuted,
   type DocumentModel,
+  type ExportOptions,
+  type LayoutPdfOptions,
   type Row,
   type Box,
   type SearchLine,
@@ -423,12 +426,23 @@ export async function pdfDocument(
             page.cleanup()
           }
         }, abort),
-      layoutPdf: (values, mode, onProgress, abort, searchable) =>
+      layoutPdf: (values, mode, onProgress, abort, searchable, options?: LayoutPdfOptions) =>
         lifecycle.run(
-          (runSignal) => layoutPdf(doc, rows, values, mode, onProgress, runSignal, searchable),
+          (runSignal) =>
+            layoutPdf(
+              doc,
+              options?.rows ?? rows,
+              values,
+              mode,
+              onProgress,
+              runSignal,
+              searchable,
+              options,
+            ),
           abort,
         ),
-      serialize: (values, mode) => asText(rows, values, mode),
+      serialize: (values, mode, _lang, _signal, options?: ExportOptions) =>
+        asText(options?.rows ?? rows, values, mode, options?.muted),
     }
   } catch (e) {
     await destroyTask()
@@ -448,6 +462,7 @@ export async function layoutPdf(
   progress: Progress,
   signal: AbortSignal,
   searchable: boolean,
+  options?: LayoutPdfOptions,
 ): Promise<Output> {
   if (signal.aborted) throw new Error('cancelled')
   const { PDFDocument } = await import('pdf-lib')
@@ -468,8 +483,11 @@ export async function layoutPdf(
     if (signal.aborted) throw new Error('cancelled')
     return output.embedJpg(await jpeg.arrayBuffer())
   }
+  const activeRows = options?.rows ?? rows
+  const muted = options?.muted
   const byPage = new Map<number, number[]>()
-  for (const [i, row] of rows.entries()) {
+  for (const [i, row] of activeRows.entries()) {
+    if (isRowMuted(muted, i)) continue
     const number = row.section ?? 1
     if (!byPage.has(number)) byPage.set(number, [])
     byPage.get(number)!.push(i)
@@ -489,7 +507,7 @@ export async function layoutPdf(
       const dest = output.addPage([dual ? w * 2 : w, h])
       if (dual) dest.drawImage(await embed(canvas), { x: 0, y: 0, width: w, height: h })
       const indices = byPage.get(n) ?? []
-      const pageRows = indices.map((i) => rows[i])
+      const pageRows = indices.map((i) => activeRows[i])
       const translatedLines: SearchLine[] | undefined = search ? [] : undefined
       drawLabels(
         canvas,
@@ -497,6 +515,7 @@ export async function layoutPdf(
         indices.map((i) => values[i]),
         true,
         translatedLines,
+        options?.style ? { style: options.style } : undefined,
       )
       dest.drawImage(await embed(canvas), { x: dual ? w : 0, y: 0, width: w, height: h })
       if (search && translatedLines) {
