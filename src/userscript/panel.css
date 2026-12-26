@@ -478,6 +478,16 @@
 .ot-app .links-grid {
   grid-template-columns: 1fr 1fr;
 }
+.ot-app .text-pair {
+  padding: 10px 14px;
+  gap: 8px 12px;
+}
+.ot-app .text-pair .pair {
+  flex-basis: 260px;
+}
+.ot-app .text-controls {
+  gap: 8px 12px;
+}
 .ot-app .ot-files textarea {
   resize: vertical;
 }

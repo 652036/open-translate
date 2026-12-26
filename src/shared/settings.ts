@@ -59,6 +59,7 @@ export type Settings = {
   skipTarget: boolean
   enhance: boolean
   cache: boolean
+  autoTranslate: boolean
   rules: Rule[]
   glossary: Term[]
 }
@@ -91,6 +92,7 @@ export function defaults(locale = 'zh'): Settings {
     skipTarget: true,
     enhance: true,
     cache: true,
+    autoTranslate: false,
     rules: [],
     glossary: [],
   }
@@ -175,6 +177,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
     'skipTarget',
     'enhance',
     'cache',
+    'autoTranslate',
   ] as const) {
     if (typeof value[key] === 'boolean') result[key] = value[key]
   }
@@ -250,6 +253,7 @@ export function importPreferences(input: unknown, current: Settings): Settings {
   s.subtitles = current.subtitles
   s.pageCaptions = current.pageCaptions
   s.captionPreload = current.captionPreload
+  s.autoTranslate = current.autoTranslate
   s.minuteLimits = current.minuteLimits
   return s
 }
