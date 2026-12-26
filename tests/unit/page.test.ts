@@ -230,3 +230,86 @@ test('mountContentBridge wires chrome.runtime.onMessage and validates sender and
     await dom.restore()
   }
 })
+
+test('mountContentBridge pushes throttled and deduplicated tabState summaries via rpc', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/' })
+  const chromeEnv = installChromeFake({ extensionId: 'ext-123' })
+  try {
+    const sent: Array<{ type: string; data: unknown }> = []
+    chromeEnv.setRuntimeSendHandler((msg) => {
+      sent.push(msg as { type: string; data: unknown })
+      return { ok: true, value: true }
+    })
+
+    const { mountContentBridge } = await import('../../src/content/index')
+    let emitChange: ((state: import('../../src/shared/messages').PageState) => void) | undefined
+    const bridge = await mountContentBridge(async (hooks) => {
+      emitChange = hooks?.changed
+      return async () => ({
+        running: false,
+        total: 0,
+        done: 0,
+        failed: 0,
+        captions: false,
+        blocked: false,
+        scope: 'article',
+        host: 'example.com',
+      })
+    }, 30)
+    assert.ok(bridge)
+    assert.ok(emitChange)
+
+    const base = {
+      running: true,
+      busy: true,
+      total: 4,
+      done: 1,
+      failed: 0,
+      captions: false,
+      blocked: false,
+      scope: 'article' as const,
+      host: 'example.com',
+    }
+    // First emission sends immediately.
+    emitChange!(base)
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].type, 'tabState')
+    assert.deepEqual(sent[0].data, {
+      running: true,
+      busy: true,
+      done: 1,
+      total: 4,
+      failed: 0,
+      lastError: undefined,
+      captions: false,
+      blocked: false,
+    })
+
+    // Rapid intermediate updates are throttled; only latest trailing update is sent.
+    emitChange!({ ...base, done: 2 })
+    emitChange!({ ...base, done: 4, busy: false })
+    assert.equal(sent.length, 1)
+    await new Promise((r) => setTimeout(r, 50))
+    assert.equal(sent.length, 2)
+    assert.deepEqual(sent[1].data, {
+      running: true,
+      busy: false,
+      done: 4,
+      total: 4,
+      failed: 0,
+      lastError: undefined,
+      captions: false,
+      blocked: false,
+    })
+
+    // Identical state is deduplicated.
+    emitChange!({ ...base, done: 4, busy: false })
+    await new Promise((r) => setTimeout(r, 50))
+    assert.equal(sent.length, 2)
+
+    bridge.dispose()
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

@@ -288,7 +288,7 @@ describe('background storage and service worker', () => {
     assert.deepEqual(env.sessionStore.get('other'), { value: 1 })
   })
 
-  test('onInstalled catches chrome.contextMenus.removeAll() rejections without unhandled errors', async () => {
+  test('onInstalled catches chrome.contextMenus.removeAll() rejections without unhandled errors and registers all static menus', async () => {
     const unhandled: unknown[] = []
     const onUnhandled = (err: unknown) => unhandled.push(err)
     process.on('unhandledRejection', onUnhandled)
@@ -301,9 +301,293 @@ describe('background storage and service worker', () => {
       env.setRemoveAllError(null)
       env.emitInstalled()
       await new Promise((r) => setTimeout(r, 20))
-      assert.equal(env.createdMenus.length, 5)
+      assert.equal(env.createdMenus.length, 10)
+      const byId = new Map(env.createdMenus.map((m) => [m.id as string, m]))
+      for (const id of [
+        'toggle',
+        'full',
+        'captions',
+        'dual',
+        'only',
+        'selection',
+        'input',
+        'image',
+        'screenshot',
+        'pdf',
+      ]) {
+        assert.ok(byId.has(id), `expected menu ${id} to be registered`)
+      }
+      assert.deepEqual(byId.get('full')?.contexts, ['page'])
+      assert.deepEqual(byId.get('captions')?.contexts, ['page', 'video'])
+      assert.deepEqual(byId.get('dual')?.contexts, ['page'])
+      assert.deepEqual(byId.get('only')?.contexts, ['page'])
+      assert.deepEqual(byId.get('pdf')?.contexts, ['link'])
+      assert.ok(
+        Array.isArray(byId.get('pdf')?.targetUrlPatterns) &&
+          (byId.get('pdf')?.targetUrlPatterns as string[]).includes('https://*/*.pdf') &&
+          (byId.get('pdf')?.targetUrlPatterns as string[]).includes('http://*/*.pdf'),
+      )
     } finally {
       process.off('unhandledRejection', onUnhandled)
     }
+  })
+
+  test('context menu clicks handle display mode switching, PDF link handoff, and open PDF tab toggle', async () => {
+    env.setTabs([
+      { id: 10, url: 'https://example.com/article', active: true, windowId: 1 },
+      { id: 11, url: 'https://example.com/paper.pdf', active: false, windowId: 1 },
+    ])
+
+    // Display mode switching saves mode through locked storage and notifies tabs.
+    env.emitContextMenuClicked({ menuItemId: 'only' }, { id: 10 })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal((await storage.readState()).settings.mode, 'only')
+    assert.ok(
+      env.tabMessages.some(
+        (m) => m.tabId === 10 && (m.message as { action?: string }).action === 'settings',
+      ),
+    )
+
+    env.emitContextMenuClicked({ menuItemId: 'dual' }, { id: 10 })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal((await storage.readState()).settings.mode, 'dual')
+
+    // PDF link handoff creates a documents tab with a consumable pdf handoff.
+    env.emitContextMenuClicked(
+      { menuItemId: 'pdf', linkUrl: 'https://docs.example.com/guide.pdf?dl=1' },
+      { id: 10 },
+    )
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(env.createdTabs.length, 1)
+    const linkToken = new URL(env.createdTabs[0].url!).hash.split('import=')[1]
+    const linkHandoff = await env.dispatchMessage<{ kind: string; url: string; name: string }>({
+      type: 'consume',
+      data: linkToken,
+    })
+    assert.equal(linkHandoff.ok, true)
+    assert.equal(linkHandoff.value?.kind, 'pdf')
+    assert.equal(linkHandoff.value?.url, 'https://docs.example.com/guide.pdf?dl=1')
+
+    // Toggle on an open HTTP(S) PDF tab invokes PDF handoff instead of pageMessage.
+    const msgCountBefore = env.tabMessages.length
+    env.emitContextMenuClicked(
+      { menuItemId: 'toggle', pageUrl: 'https://example.com/paper.pdf' },
+      { id: 11, url: 'https://example.com/paper.pdf' },
+    )
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(env.tabMessages.length, msgCountBefore)
+    assert.equal(env.createdTabs.length, 2)
+    const tabToken = new URL(env.createdTabs[1].url!).hash.split('import=')[1]
+    const tabHandoff = await env.dispatchMessage<{ kind: string; url: string }>({
+      type: 'consume',
+      data: tabToken,
+    })
+    assert.equal(tabHandoff.ok, true)
+    assert.equal(tabHandoff.value?.kind, 'pdf')
+    assert.equal(tabHandoff.value?.url, 'https://example.com/paper.pdf')
+  })
+
+  test('failed context menu clicks and commands surface a temporary error badge and localized tooltip', async () => {
+    env.setMessages({ title: 'Open Translate' })
+    env.setTabSendHandler(async () => {
+      throw new Error('Receiving end does not exist')
+    })
+
+    // Context menu click on an uninjected/restricted tab sets ! badge and error title.
+    env.emitContextMenuClicked({ menuItemId: 'full' }, { id: 21, url: 'https://example.com/' })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(env.badgeText.get(21), '!')
+    assert.equal(env.badgeColor.get(21), '#d93025')
+    assert.ok(env.actionTitle.get(21)?.includes('Open Translate'))
+    assert.ok(env.actionTitle.get(21)?.includes('reload'))
+
+    // Command failure on active tab also sets ! badge and error title.
+    env.setTabs([{ id: 22, url: 'chrome://settings', active: true, windowId: 1 }])
+    env.emitCommand('captions')
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(env.badgeText.get(22), '!')
+    assert.equal(env.badgeColor.get(22), '#d93025')
+    assert.ok(env.actionTitle.get(22)?.includes('reload'))
+
+    // Non-HTTP(S) PDF link click sets ! badge.
+    env.emitContextMenuClicked({ menuItemId: 'pdf', linkUrl: 'file:///tmp/local.pdf' }, { id: 23 })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(env.badgeText.get(23), '!')
+  })
+
+  test('tabState validates sender and payload, updates toolbar badge transitions, and resets on navigation/removal', async () => {
+    env.setMessages({
+      title: 'Open Translate',
+      badgeBusy: 'Open Translate — Translating...',
+      badgeActive: 'Open Translate — Translation active',
+      badgeCaptions: 'Open Translate — Bilingual captions active',
+      badgeBlocked: 'Open Translate — Disabled on this site',
+    })
+    const validState = {
+      running: true,
+      busy: true,
+      done: 2,
+      total: 5,
+      failed: 0,
+      captions: false,
+      blocked: false,
+    }
+    const topFrame = {
+      url: 'https://example.com/post',
+      frameId: 0,
+      tab: { id: 31 } as chrome.tabs.Tab,
+    }
+
+    // Rejects subframes, missing tab.id, and malformed payloads.
+    const subframe = await env.dispatchMessage(
+      { type: 'tabState', data: validState },
+      { ...topFrame, frameId: 2 },
+    )
+    assert.equal(subframe.ok, false)
+    assert.equal(subframe.error, 'invalid')
+
+    const noTab = await env.dispatchMessage(
+      { type: 'tabState', data: validState },
+      { url: 'https://example.com/post', frameId: 0 },
+    )
+    assert.equal(noTab.ok, false)
+    assert.equal(noTab.error, 'invalid')
+
+    const badPayload = await env.dispatchMessage(
+      { type: 'tabState', data: { ...validState, done: -1 } },
+      topFrame,
+    )
+    assert.equal(badPayload.ok, false)
+    assert.equal(badPayload.error, 'invalid')
+
+    // Busy state
+    const busyRes = await env.dispatchMessage({ type: 'tabState', data: validState }, topFrame)
+    assert.equal(busyRes.ok, true)
+    assert.equal(env.badgeText.get(31), '...')
+    assert.ok((env.badgeText.get(31)?.length ?? 0) <= 4)
+    assert.equal(env.badgeColor.get(31), '#0284c7')
+    assert.equal(env.actionTitle.get(31), 'Open Translate — Translating... (2/5)')
+
+    // Active / completed state
+    await env.dispatchMessage(
+      { type: 'tabState', data: { ...validState, busy: false, done: 5 } },
+      topFrame,
+    )
+    assert.equal(env.badgeText.get(31), 'ON')
+    assert.equal(env.badgeColor.get(31), '#078373')
+    assert.equal(env.actionTitle.get(31), 'Open Translate — Translation active')
+
+    // Failed state with lastError
+    await env.dispatchMessage(
+      {
+        type: 'tabState',
+        data: { ...validState, busy: false, failed: 2, lastError: 'http:429' },
+      },
+      topFrame,
+    )
+    assert.equal(env.badgeText.get(31), '!')
+    assert.equal(env.badgeColor.get(31), '#d93025')
+    assert.ok(env.actionTitle.get(31)?.includes('limiting requests'))
+
+    // Captions-only state
+    await env.dispatchMessage(
+      {
+        type: 'tabState',
+        data: {
+          running: false,
+          busy: false,
+          done: 0,
+          total: 0,
+          failed: 0,
+          captions: true,
+          blocked: false,
+        },
+      },
+      topFrame,
+    )
+    assert.equal(env.badgeText.get(31), 'CC')
+    assert.equal(env.actionTitle.get(31), 'Open Translate — Bilingual captions active')
+
+    // Blocked state
+    await env.dispatchMessage(
+      {
+        type: 'tabState',
+        data: {
+          running: false,
+          busy: false,
+          done: 0,
+          total: 0,
+          failed: 0,
+          captions: false,
+          blocked: true,
+        },
+      },
+      topFrame,
+    )
+    assert.equal(env.badgeText.get(31), 'OFF')
+    assert.equal(env.badgeColor.get(31), '#64748b')
+
+    // Idle state clears badge and restores default title
+    await env.dispatchMessage(
+      {
+        type: 'tabState',
+        data: {
+          running: false,
+          busy: false,
+          done: 0,
+          total: 0,
+          failed: 0,
+          captions: false,
+          blocked: false,
+        },
+      },
+      topFrame,
+    )
+    assert.equal(env.badgeText.get(31), '')
+    assert.equal(env.actionTitle.get(31), 'Open Translate')
+
+    // Reloading/navigating (tabs.onUpdated status='loading') resets badge and title
+    await env.dispatchMessage({ type: 'tabState', data: validState }, topFrame)
+    assert.equal(env.badgeText.get(31), '...')
+    env.emitTabUpdated(31, { status: 'loading' })
+    assert.equal(env.badgeText.get(31), '')
+    assert.equal(env.actionTitle.get(31), 'Open Translate')
+
+    // Tab removal cleans up state without throwing
+    await env.dispatchMessage({ type: 'tabState', data: validState }, topFrame)
+    env.emitTabRemoved(31)
+  })
+
+  test('TabBadgeController reverts temporary error badges after duration', async () => {
+    const { TabBadgeController } = await import('../../src/background/badge')
+    env.setMessages({
+      title: 'Open Translate',
+      badgeActive: 'Open Translate — Translation active',
+    })
+    const controller = new TabBadgeController(30)
+
+    // Tab with no prior state clears back to idle after error duration.
+    controller.showError(41, new Error('unavailable'))
+    assert.equal(env.badgeText.get(41), '!')
+    await new Promise((r) => setTimeout(r, 50))
+    assert.equal(env.badgeText.get(41), '')
+    assert.equal(env.actionTitle.get(41), 'Open Translate')
+
+    // Tab with prior active state reverts back to active badge after error duration.
+    controller.update(42, {
+      running: true,
+      busy: false,
+      done: 3,
+      total: 3,
+      failed: 0,
+      captions: false,
+      blocked: false,
+    })
+    assert.equal(env.badgeText.get(42), 'ON')
+    controller.showError(42, new Error('unavailable'))
+    assert.equal(env.badgeText.get(42), '!')
+    await new Promise((r) => setTimeout(r, 50))
+    assert.equal(env.badgeText.get(42), 'ON')
+    assert.equal(env.actionTitle.get(42), 'Open Translate — Translation active')
   })
 })
