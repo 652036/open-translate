@@ -26,6 +26,7 @@ def generate():
         slide = presentation.slides.add_slide(presentation.slide_layouts[0])
         slide.shapes.title.text = i + " slide"
         slide.placeholders[1].text = "Small details & real examples"
+        slide.notes_slide.notes_text_frame.text = i + " speaker note"
     presentation.save(directory / "notes.pptx")
 
     book = Workbook()
@@ -57,6 +58,7 @@ def verify(dual):
         slide = presentation.slides[i]
         assert slide.shapes.title.text == expected(word + " slide", "\v")
         assert slide.placeholders[1].text == expected("Small details & real examples", "\v")
+        assert slide.notes_slide.notes_text_frame.text == expected(word + " speaker note", "\v")
     book = load_workbook(directory / f"notes{suffix}.xlsx")
     assert book.active["A1"].value == expected("Stock name")
     assert book.active["A1"].font.bold

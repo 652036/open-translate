@@ -191,6 +191,185 @@ describe('books, documents index, and checkRows', async () => {
     )
   })
 
+  test('EPUB adapter strips ruby readings on extraction, cleans them in only mode, and preserves them in dual mode', async () => {
+    const xhtml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <body>
+    <p><ruby>東京<rp>(</rp><rt>とうきょう</rt><rp>)</rp></ruby>に<ruby>行<rp>(</rp><rt>い</rt><rp>)</rp></ruby>く。</p>
+    <p><ruby>漢字<rt>かんじ</rt></ruby>の<ruby>読<rt>よ</rt></ruby>み<ruby>方<rt>かた</rt></ruby>。</p>
+    <p><ruby><rb>東京</rb><rtc><rt>とうきょう</rt></rtc></ruby>タワー</p>
+  </body>
+</html>`
+    const model = await bookDocument(makeEpub(xhtml), 'epub')
+    assert.deepEqual(
+      model.rows.map((r) => r.source),
+      ['東京に行く。', '漢字の読み方。', '東京タワー'],
+    )
+
+    const translations = ['Going to Tokyo.', 'How to read kanji.', 'Tokyo Tower']
+    const dualOut = await model.serialize(translations, 'dual', 'en')
+    const dualChapter = strFromU8(unzipSync(dualOut.content as Uint8Array)['OEBPS/chapter 1.xhtml'])
+    assert.match(dualChapter, /<ruby>東京<rp>\(<\/rp><rt>とうきょう<\/rt><rp>\)<\/rp><\/ruby>/)
+    assert.match(dualChapter, /<ruby>漢字<rt>かんじ<\/rt><\/ruby>/)
+    assert.match(dualChapter, /<rtc><rt>とうきょう<\/rt><\/rtc>/)
+    assert.match(dualChapter, /<span lang="en" dir="auto">Going to Tokyo\.<\/span>/)
+    assert.match(dualChapter, /<span lang="en" dir="auto">How to read kanji\.<\/span>/)
+
+    const onlyOut = await model.serialize(translations, 'only', 'en')
+    const onlyChapter = strFromU8(unzipSync(onlyOut.content as Uint8Array)['OEBPS/chapter 1.xhtml'])
+    assert.match(onlyChapter, /Going to Tokyo\./)
+    assert.match(onlyChapter, /How to read kanji\./)
+    assert.match(onlyChapter, /Tokyo Tower/)
+    assert.doesNotMatch(onlyChapter, /とうきょう|かんじ|<rt>|<rp>|<rtc>|<ruby>/)
+  })
+
+  test('EPUB adapter extracts parent list items, nested lists, and Calibre-style div paragraphs', async () => {
+    const xhtml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <body>
+    <div class="chapter">
+      <div>Calibre standalone paragraph</div>
+      <ul>
+        <li><ruby>親<rt>おや</rt></ruby>項目
+          <ul>
+            <li><ruby>子<rt>こ</rt></ruby>項目</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </body>
+</html>`
+    const model = await bookDocument(makeEpub(xhtml), 'epub')
+    assert.deepEqual(
+      model.rows.map((r) => r.source),
+      ['Calibre standalone paragraph', '親項目', '子項目'],
+    )
+
+    const translations = ['Calibre 独立段落', 'Parent item', 'Child item']
+    const dualOut = await model.serialize(translations, 'dual', 'en')
+    const dualChapter = strFromU8(unzipSync(dualOut.content as Uint8Array)['OEBPS/chapter 1.xhtml'])
+    const parentSpanIdx = dualChapter.indexOf('<span lang="en" dir="auto">Parent item</span>')
+    const nestedUlIdx = dualChapter.indexOf('<ul>', dualChapter.indexOf('<li>'))
+    assert.ok(parentSpanIdx > 0, 'parent translation span should exist')
+    assert.ok(nestedUlIdx > parentSpanIdx, 'parent translation should appear before nested <ul>')
+    assert.match(dualChapter, /<span lang="en" dir="auto">Child item<\/span>/)
+    assert.match(dualChapter, /<span lang="en" dir="auto">Calibre 独立段落<\/span>/)
+
+    const onlyOut = await model.serialize(translations, 'only', 'en')
+    const onlyChapter = strFromU8(unzipSync(onlyOut.content as Uint8Array)['OEBPS/chapter 1.xhtml'])
+    assert.match(onlyChapter, /Calibre 独立段落/)
+    assert.match(onlyChapter, /Parent item/)
+    assert.match(onlyChapter, /Child item/)
+    assert.doesNotMatch(onlyChapter, /おや|こ|<rt>|<ruby>/)
+  })
+
+  test('XLSX adapter excludes rPh phonetic runs, writes dual text into visible t nodes, and strips phonetics in only mode', async () => {
+    const xlsx = makeZip({
+      'xl/sharedStrings.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <si>
+    <t>東京本社</t>
+    <rPh sb="0" eb="2"><t>トウキョウ</t></rPh>
+    <rPh sb="2" eb="4"><t>ホンシャ</t></rPh>
+    <phoneticPr fontId="1"/>
+  </si>
+  <si>
+    <r><rPr><b/></rPr><t>大阪</t></r>
+    <r><t>支店</t></r>
+    <rPh sb="0" eb="4"><t>オオサカシテン</t></rPh>
+    <phoneticPr fontId="1"/>
+  </si>
+</sst>`,
+      'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData>
+    <row r="1">
+      <c r="A1" t="inlineStr">
+        <is>
+          <t>東京本社</t>
+          <rPh sb="0" eb="4"><t>トウキョウホンシャ</t></rPh>
+          <phoneticPr fontId="1"/>
+        </is>
+      </c>
+    </row>
+  </sheetData>
+</worksheet>`,
+    })
+
+    const model = await bookDocument(xlsx, 'xlsx')
+    assert.deepEqual(
+      model.rows.map((r) => r.source),
+      ['東京本社', '大阪支店', '東京本社'],
+    )
+
+    const translations = ['Tokyo Headquarters', 'Osaka Branch', 'Tokyo Headquarters']
+    const dualZip = unzipSync((await model.serialize(translations, 'dual', 'en')).content as Uint8Array)
+    const dualShared = strFromU8(dualZip['xl/sharedStrings.xml'])
+    const dualSheet = strFromU8(dualZip['xl/worksheets/sheet1.xml'])
+    assert.match(dualShared, /<t xml:space="preserve">東京本社\nTokyo Headquarters<\/t>/)
+    assert.match(dualShared, /<r><t xml:space="preserve">支店\nOsaka Branch<\/t><\/r>/)
+    assert.match(dualShared, /<rPh sb="2" eb="4"><t>ホンシャ<\/t><\/rPh>/)
+    assert.doesNotMatch(dualShared, /<rPh[^>]*><t>[^<]*Tokyo Headquarters/)
+    assert.match(dualSheet, /<t xml:space="preserve">東京本社\nTokyo Headquarters<\/t>/)
+    assert.doesNotMatch(dualSheet, /<rPh[^>]*><t>[^<]*Tokyo Headquarters/)
+
+    const onlyZip = unzipSync((await model.serialize(translations, 'only', 'en')).content as Uint8Array)
+    const onlyShared = strFromU8(onlyZip['xl/sharedStrings.xml'])
+    const onlySheet = strFromU8(onlyZip['xl/worksheets/sheet1.xml'])
+    assert.match(onlyShared, /<t>Tokyo Headquarters<\/t>/)
+    assert.match(onlyShared, /<t>Osaka Branch<\/t>/)
+    assert.doesNotMatch(onlyShared, /<rPh|<phoneticPr|トウキョウ|オオサカ/)
+    assert.match(onlySheet, /<t>Tokyo Headquarters<\/t>/)
+    assert.doesNotMatch(onlySheet, /<rPh|<phoneticPr|トウキョウ/)
+  })
+
+  test('PPTX adapter extracts slides followed by speaker notes in deterministic numeric order', async () => {
+    const pptx = makeZip({
+      'ppt/notesSlides/notesSlide2.xml': `<?xml version="1.0"?>
+<p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <a:p><a:r><a:t>Second speaker note</a:t></a:r><a:endParaRPr/></a:p>
+</p:notes>`,
+      'ppt/slides/slide10.xml': `<?xml version="1.0"?>
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <a:p><a:r><a:t>Tenth slide</a:t></a:r><a:endParaRPr/></a:p>
+</p:sld>`,
+      'ppt/slides/slide2.xml': `<?xml version="1.0"?>
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <a:p><a:r><a:t>Second slide</a:t></a:r><a:endParaRPr/></a:p>
+</p:sld>`,
+      'ppt/notesSlides/notesSlide10.xml': `<?xml version="1.0"?>
+<p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <a:p><a:r><a:t>Tenth speaker note</a:t></a:r><a:endParaRPr/></a:p>
+</p:notes>`,
+    })
+
+    const model = await bookDocument(pptx, 'pptx')
+    assert.deepEqual(
+      model.rows.map((r) => r.source),
+      ['Second slide', 'Tenth slide', 'Second speaker note', 'Tenth speaker note'],
+    )
+
+    const translations = ['第二页', '第十页', '第二页备注', '第十页备注']
+    const dualZip = unzipSync(
+      (await model.serialize(translations, 'dual', 'zh-CN')).content as Uint8Array,
+    )
+    assert.match(strFromU8(dualZip['ppt/slides/slide2.xml']), /Second slide.*第二页/)
+    assert.match(
+      strFromU8(dualZip['ppt/notesSlides/notesSlide2.xml']),
+      /Second speaker note.*第二页备注/,
+    )
+    assert.match(
+      strFromU8(dualZip['ppt/notesSlides/notesSlide10.xml']),
+      /Tenth speaker note.*第十页备注/,
+    )
+
+    const onlyZip = unzipSync(
+      (await model.serialize(translations, 'only', 'zh-CN')).content as Uint8Array,
+    )
+    assert.match(strFromU8(onlyZip['ppt/notesSlides/notesSlide2.xml']), /第二页备注/)
+    assert.doesNotMatch(strFromU8(onlyZip['ppt/notesSlides/notesSlide2.xml']), /Second speaker note/)
+  })
+
   test('checkRows enforces empty, MAX_ROWS, per-row length, and total character limits', () => {
     assert.throws(() => checkRows([]), /noText/)
     assert.throws(

@@ -11,6 +11,7 @@ import {
   type Unzipped,
 } from 'fflate'
 import { compact, hasWords } from '../shared/text'
+import { archiveAdapters } from './formats/index'
 import { type DocumentModel, type Row, createRowLimiter } from './model'
 
 const CHUNK_BYTES = 256 * 1024
@@ -371,125 +372,14 @@ function xml(bytes: Uint8Array) {
   if (doc.getElementsByTagName('parsererror').length) throw new Error('invalid')
   return doc
 }
-function tags(doc: Document | Element, name: string) {
-  return Array.from(doc.getElementsByTagNameNS('*', name))
-}
-function chapterPaths(files: Unzipped) {
-  const container = xml(files['META-INF/container.xml'])
-  const path = tags(container, 'rootfile')[0]?.getAttribute('full-path')
-  if (!path) throw new Error('invalid')
-  const packageDoc = xml(files[path])
-  const manifest = new Map(
-    tags(packageDoc, 'item').map((item) => [item.getAttribute('id'), item.getAttribute('href')]),
-  )
-  const chapters: string[] = []
-  for (const ref of tags(packageDoc, 'itemref')) {
-    const href = manifest.get(ref.getAttribute('idref'))
-    if (!href || /^(https?:|data:|\/\/)/i.test(href)) continue
-    const name = decodeURIComponent(new URL(href, 'https://book.invalid/' + path).pathname.slice(1))
-    if (files[name] && !chapters.includes(name)) chapters.push(name)
-  }
-  if (files['META-INF/encryption.xml']) {
-    const paths = tags(xml(files['META-INF/encryption.xml']), 'CipherReference')
-      .map((e) => e.getAttribute('URI'))
-      .filter((uri): uri is string => !!uri)
-      .map((uri) => {
-        try {
-          return decodeURIComponent(new URL(uri, 'https://book.invalid/').pathname.slice(1))
-        } catch {
-          return uri.replace(/^\/+/, '')
-        }
-      })
-    if (chapters.some((name) => paths.includes(name))) throw new Error('encrypted')
-  }
-  if (!chapters.length) throw new Error('invalid')
-  return chapters
-}
-function pathsFor(kind: ArchiveKind, files: Unzipped) {
-  if (kind === 'epub') return chapterPaths(files)
-  const pattern = {
-    docx: /^word\/(document|footnotes|endnotes|header\d+|footer\d+)\.xml$/,
-    pptx: /^ppt\/slides\/slide\d+\.xml$/,
-    xlsx: /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/,
-  }[kind]
-  return Object.keys(files)
-    .filter((name) => pattern.test(name))
-    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-}
-const paragraphs = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption'
-function locations(kind: ArchiveKind, doc: Document) {
-  if (kind === 'epub') {
-    return Array.from(doc.querySelectorAll(paragraphs)).filter(
-      (el) =>
-        !el.querySelector(paragraphs) &&
-        !el.closest('nav,script,style,pre,code,[translate=no],.notranslate,[hidden]'),
-    )
-  }
-  if (kind === 'xlsx') return [...tags(doc, 'si'), ...tags(doc, 'is')]
-  const ns = kind === 'docx' ? 'wordprocessingml' : 'drawingml'
-  return tags(doc, 'p').filter((el) => el.namespaceURI?.includes(ns))
-}
-function ownParagraph(node: Element, target: Element) {
-  for (let cur = node.parentElement; cur && cur !== target; cur = cur.parentElement) {
-    if (cur.localName === 'p' && cur.namespaceURI === target.namespaceURI) return false
-  }
-  return true
-}
-function textNodes(kind: ArchiveKind, el: Element) {
-  if (kind !== 'epub')
-    return tags(el, 't').filter(
-      (n) => n.namespaceURI === el.namespaceURI && (kind === 'xlsx' || ownParagraph(n, el)),
-    )
-  const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-  const nodes: Node[] = []
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.parentElement?.closest('script,style,code,math,[translate=no],.notranslate,[hidden]'))
-      nodes.push(node)
-  }
-  return nodes
-}
-
-function insert(kind: ArchiveKind, el: Element, dst: string, dual: boolean, lang: string) {
-  const doc = el.ownerDocument
-  const make = (name: string) =>
-    doc.createElementNS(el.namespaceURI, el.prefix ? el.prefix + ':' + name : name)
-  const original = textNodes(kind, el)
-  if (!dual) {
-    original.forEach((node, index) => {
-      node.textContent = index === 0 ? dst : ''
-    })
-    return
-  }
-  if (kind === 'epub') {
-    const span = make('span')
-    span.setAttribute('lang', lang)
-    span.setAttribute('dir', 'auto')
-    span.textContent = dst
-    el.append(make('br'), span)
-  } else if (kind === 'xlsx') {
-    const last = original.at(-1)
-    if (last) last.textContent += '\n' + dst
-  } else {
-    const run = make('r'),
-      text = make('t')
-    if (kind === 'docx') run.append(make('br'))
-    text.textContent = dst
-    run.append(text)
-    if (kind === 'pptx') {
-      const end = tags(el, 'endParaRPr')[0] ?? null
-      el.insertBefore(make('br'), end)
-      el.insertBefore(run, end)
-    } else el.append(run)
-  }
-}
-
 export async function bookDocument(
   bytes: Uint8Array,
   kind: ArchiveKind,
   signal?: AbortSignal,
 ): Promise<DocumentModel> {
   const files = await unpack(bytes, signal)
-  const paths = pathsFor(kind, files)
+  const adapter = archiveAdapters[kind]
+  const paths = adapter.paths(files, xml)
   const rows: Row[] = []
   const limit = createRowLimiter()
   const refs = new Map<string, Map<number, number>>()
@@ -497,12 +387,8 @@ export async function bookDocument(
     if (signal?.aborted) throw new Error('cancelled')
     const doc = xml(files[path])
     const at = new Map<number, number>()
-    for (const [n, el] of locations(kind, doc).entries()) {
-      const source = compact(
-        textNodes(kind, el)
-          .map((t) => t.textContent)
-          .join(''),
-      )
+    for (const [n, unit] of adapter.units(doc).entries()) {
+      const source = compact(unit.text)
       if (!hasWords(source)) continue
       limit.add(source)
       at.set(n, rows.push({ source, section: index + 1 }) - 1)
@@ -517,10 +403,10 @@ export async function bookDocument(
       for (const [path, indexes] of refs) {
         if (exportSignal?.aborted) throw new Error('cancelled')
         const doc = xml(files[path])
-        const items = locations(kind, doc)
+        const items = adapter.units(doc)
         for (const [n, index] of indexes) {
           const text = values[index]
-          if (text) insert(kind, items[n], text, mode === 'dual', lang)
+          if (text) items[n]?.write(text, mode === 'dual', lang)
         }
         updated.set(path, strToU8(new XMLSerializer().serializeToString(doc)))
       }
