@@ -595,6 +595,182 @@ test('interleaved two-column PDF prose reads down each column and respects full-
   )
 })
 
+test('PDF extraction keeps inline superscripts and subscripts inside host paragraphs and preserves body lineHeight', () => {
+  const item = (str: string, x: number, y: number, width: number, height = 12, hasEOL = false) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width,
+    height,
+    hasEOL,
+  })
+  const viewport = {
+    width: 612,
+    height: 792,
+    convertToViewportPoint: (x: number, y: number) => [x, 792 - y],
+  }
+
+  // Two-line 12pt paragraph with a 6pt inline superscript (even when hasEOL is set around it).
+  const superscriptItems = [
+    item('Recent climate models show rapid warming', 72, 700, 210, 12, true),
+    item('1', 282, 705, 4, 6, true),
+    item('across polar regions', 289, 700, 105, 12, true),
+    item('over the past three decades of observation.', 72, 685, 220, 12, true),
+  ]
+  assert.deepEqual(pdfParagraphs(superscriptItems), [
+    'Recent climate models show rapid warming1 across polar regions over the past three decades of observation.',
+  ])
+  const supRows = pdfRows(superscriptItems, viewport, 1)
+  assert.equal(supRows.length, 1)
+  assert.ok(supRows[0].box?.lineHeight)
+  assert.ok(
+    Math.abs(supRows[0].box.lineHeight - 12 / 792) < 1e-4,
+    `expected ~${(12 / 792).toFixed(4)} body lineHeight, got ${supRows[0].box.lineHeight}`,
+  )
+
+  // Inline chemical subscript stays attached to its host sentence and keeps 12pt body lineHeight.
+  const subscriptItems = [
+    item('Liquid H', 72, 620, 46, 12, false),
+    item('2', 118, 617, 5, 7, false),
+    item('O absorbs infrared radiation', 123, 620, 145, 12, true),
+    item('throughout the lower atmosphere.', 72, 605, 170, 12, true),
+  ]
+  assert.deepEqual(pdfParagraphs(subscriptItems), [
+    'Liquid H2O absorbs infrared radiation throughout the lower atmosphere.',
+  ])
+  const subRows = pdfRows(subscriptItems, viewport, 1)
+  assert.equal(subRows.length, 1)
+  assert.ok(subRows[0].box?.lineHeight)
+  assert.ok(Math.abs(subRows[0].box.lineHeight - 12 / 792) < 1e-4)
+
+  // Leading footnote superscript before body text adopts the body baseline and font height.
+  const leadingSup = [
+    item('2', 72, 545, 4, 6, false),
+    item('Footnote explanation continues on the body baseline.', 79, 540, 260, 12, true),
+  ]
+  assert.deepEqual(pdfParagraphs(leadingSup), ['2 Footnote explanation continues on the body baseline.'])
+  const leadRows = pdfRows(leadingSup, viewport, 1)
+  assert.equal(leadRows.length, 1)
+  assert.ok(Math.abs(leadRows[0].box!.lineHeight! - 12 / 792) < 1e-4)
+})
+
+test('PDF extraction assembles logical and visual RTL lines and tracks right margins symmetrically', () => {
+  const item = (
+    str: string,
+    x: number,
+    y: number,
+    width: number,
+    height = 12,
+    hasEOL = false,
+    dir?: string,
+  ) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width,
+    height,
+    hasEOL,
+    ...(dir ? { dir } : {}),
+  })
+
+  // Four-word Arabic line emitted in logical RTL order (decreasing x) without explicit dir.
+  const logicalRtl = [
+    item('الذكاء', 450, 700, 48),
+    item('الاصطناعي', 376, 700, 68),
+    item('يغير', 340, 700, 30),
+    item('العالم.', 290, 700, 44, 12, true),
+  ]
+  assert.deepEqual(pdfParagraphs(logicalRtl), ['الذكاء الاصطناعي يغير العالم.'])
+
+  // Same Arabic line emitted with explicit dir: 'rtl'.
+  const explicitRtl = logicalRtl.map((w) => ({ ...w, dir: 'rtl' }))
+  assert.deepEqual(pdfParagraphs(explicitRtl), ['الذكاء الاصطناعي يغير العالم.'])
+
+  // Same Arabic line emitted in visual order (increasing x).
+  const visualRtl = [...logicalRtl].reverse().map((w, i, arr) => ({
+    ...w,
+    hasEOL: i === arr.length - 1,
+  }))
+  assert.deepEqual(pdfParagraphs(visualRtl), ['الذكاء الاصطناعي يغير العالم.'])
+
+  // RTL paragraphs with 1.5em right-edge first-line indents and short last lines.
+  const rtlParagraphs = [
+    // Paragraph 1: line 1 indented 18pt inward from right margin 520 (right = 502)
+    item('تبدأ الفقرة الأولى هنا مع مسافة بادئة', 260, 700, 242, 12, true, 'rtl'),
+    // Line 2 returns to right margin 520 (left = 260, right = 520)
+    item('وتعود السطور التالية إلى الهامش الأيمن', 260, 685, 260, 12, true, 'rtl'),
+    // Short final line aligned to right margin 520 (left = 410, right = 520)
+    item('بشكل طبيعي.', 410, 670, 110, 12, true, 'rtl'),
+    // Paragraph 2: line 1 indented 18pt inward from right margin 520 (right = 502)
+    item('الفقرة الثانية تبدأ أيضا بمسافة بادئة', 260, 655, 242, 12, true, 'rtl'),
+    // Line 2 returns to right margin 520
+    item('وتستمر على الهامش الأيمن الكامل.', 280, 640, 240, 12, true, 'rtl'),
+  ]
+  assert.deepEqual(pdfParagraphs(rtlParagraphs), [
+    'تبدأ الفقرة الأولى هنا مع مسافة بادئة وتعود السطور التالية إلى الهامش الأيمن بشكل طبيعي.',
+    'الفقرة الثانية تبدأ أيضا بمسافة بادئة وتستمر على الهامش الأيمن الكامل.',
+  ])
+})
+
+test('PDF extraction reads three-column, asymmetric 30/70, and RTL multi-column pages cleanly', () => {
+  const line = (str: string, x: number, y: number, width: number, height = 11, dir?: string) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width,
+    height,
+    hasEOL: true,
+    ...(dir ? { dir } : {}),
+  })
+
+  // Three-column page with 9 interleaved lines and a full-width section heading.
+  const threeCol = [
+    line('Quarterly Research Digest', 30, 720, 540, 20),
+    line('First column opens with', 30, 680, 160),
+    line('Second column explains the', 220, 680, 160),
+    line('Third column summarizes key', 410, 680, 160),
+    line('background context about', 30, 665, 155),
+    line('experimental design and', 220, 665, 155),
+    line('findings for practitioners', 410, 665, 155),
+    line('the regional survey.', 30, 650, 120),
+    line('sampling protocol.', 220, 650, 115),
+    line('in the field.', 410, 650, 95),
+    line('Conclusion and outlook', 30, 610, 540, 18),
+  ]
+  assert.deepEqual(pdfParagraphs(threeCol), [
+    'Quarterly Research Digest',
+    'First column opens with background context about the regional survey.',
+    'Second column explains the experimental design and sampling protocol.',
+    'Third column summarizes key findings for practitioners in the field.',
+    'Conclusion and outlook',
+  ])
+
+  // Asymmetric 30/70 two-column page (narrow left sidebar + wide right prose).
+  const asymmetric = [
+    line('Sidebar highlights', 30, 680, 148),
+    line('Main article prose occupies seventy percent of the page', 210, 680, 355),
+    line('summarize key facts', 30, 665, 145),
+    line('width and continues across the midpoint without ever', 210, 665, 350),
+    line('for quick review.', 30, 650, 110),
+    line('colliding with the narrow sidebar on the left.', 210, 650, 290),
+  ]
+  assert.deepEqual(pdfParagraphs(asymmetric), [
+    'Sidebar highlights summarize key facts for quick review.',
+    'Main article prose occupies seventy percent of the page width and continues across the midpoint without ever colliding with the narrow sidebar on the left.',
+  ])
+
+  // RTL two-column page reads right column before left column.
+  const rtlTwoCol = [
+    line('العمود الأيسر يكمل النقاش', 40, 680, 200, 11, 'rtl'),
+    line('العمود الأيمن يبدأ المقال', 320, 680, 200, 11, 'rtl'),
+    line('بتفاصيل إضافية مهمة حول', 40, 665, 200, 11, 'rtl'),
+    line('بمقدمة واضحة تشرح أهداف', 320, 665, 200, 11, 'rtl'),
+    line('النتائج النهائية.', 120, 650, 120, 11, 'rtl'),
+    line('الدراسة الحالية.', 400, 650, 120, 11, 'rtl'),
+  ]
+  assert.deepEqual(pdfParagraphs(rtlTwoCol), [
+    'العمود الأيمن يبدأ المقال بمقدمة واضحة تشرح أهداف الدراسة الحالية.',
+    'العمود الأيسر يكمل النقاش بتفاصيل إضافية مهمة حول النتائج النهائية.',
+  ])
+})
+
 test('createRowLimiter enforces row count, per-row length, total length, and non-empty constraints', () => {
   assert.throws(() => createRowLimiter().finish(), /noText/)
   const single = createRowLimiter()
