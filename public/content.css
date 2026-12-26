@@ -5,4 +5,5 @@
 [data-ot-unclamp='true'] {
   -webkit-line-clamp: unset !important;
   line-clamp: unset !important;
+  max-height: none !important;
 }

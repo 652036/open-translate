@@ -1320,6 +1320,7 @@ test('Reader.restyle executes all restore() calls before getComputedStyle and al
 test('Reader.execute batches up to 4 concurrent completions in one frame with one readingPosition and one resume scroll adjustment', async () => {
   const priorSend = sendMessageImpl
   const priorDocument = globalThis.document
+  const priorWindow = globalThis.window
   const priorRaf = (globalThis as Record<string, unknown>).requestAnimationFrame
   const priorCaf = (globalThis as Record<string, unknown>).cancelAnimationFrame
   const priorInnerWidth = (globalThis as Record<string, unknown>).innerWidth
@@ -1366,6 +1367,11 @@ test('Reader.execute batches up to 4 concurrent completions in one frame with on
 
   Object.assign(globalThis, {
     innerWidth: 1000,
+    window: {
+      ...priorWindow,
+      addEventListener() {},
+      removeEventListener() {},
+    },
     document: {
       ...fakeDocument,
       hidden: false,
@@ -1416,6 +1422,7 @@ test('Reader.execute batches up to 4 concurrent completions in one frame with on
     sendMessageImpl = priorSend
     Object.assign(globalThis, {
       document: priorDocument,
+      window: priorWindow,
       requestAnimationFrame: priorRaf,
       cancelAnimationFrame: priorCaf,
       innerWidth: priorInnerWidth,
