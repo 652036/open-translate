@@ -8563,13 +8563,13 @@
   }
 
   // src/shared/trends.ts
-  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,10}(?:[·/][a-zA-Z]{1,6})?)`, pair2 = new RegExp(
+  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,20}(?:[·/][a-zA-Z]{1,10})?)`, pair2 = new RegExp(
     String.raw`\bfrom[ \t]+([$€£¥]?)(${number})(?:[ \t]*(${unit}))?[ \t]+to[ \t]+([$€£¥]?)(${number})(?![.:,]\d|[\d/])`,
     "gi"
   ), direction = new RegExp(
-    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,10}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
+    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,20}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
     "gu"
-  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
+  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), trailingScale = /^[ \t]*(?:k|m|b|t|thousand|million|billion|trillion)(?![a-zA-Z/·])/i, trailingOrdinal = /^[ \t]*(?:st|nd|rd|th)\b/i, englishClauseBoundary = /[.!?;\n,]/, englishRanking = /\b(?:rank(?:ings?|ed|s)?|leaderboards?|standings|position|seed|place|odds)\b/i, chineseClauseBoundary = /[。！？；，.!?;,\n]/, chineseRanking = /排名|排行|积分榜|積分榜|榜单|榜單|名次|位次|顺位|順位/u, numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
     k: 3,
     thousand: 3,
     m: 6,
@@ -8617,11 +8617,10 @@
       let [phrase, leftCurrency, start, first, rightCurrency, end] = match, a4 = numeric(start), b = numeric(end), key = a4 + ":" + b, seen = changes.has(key);
       if (changes.set(key, void 0), seen || leftCurrency !== rightCurrency || a4 === b || !Number.isFinite(a4) || !Number.isFinite(b))
         continue;
-      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(/[.!?;\n,]/).at(-1);
-      if (/\b(?:rank(?:ing|ed|s)?|leaderboard|standings|position|seed|place|odds)\b/i.test(prefix))
-        continue;
-      let rest = source.slice(match.index + phrase.length, match.index + phrase.length + 24), second = trailingUnit.exec(rest)?.[1];
-      if (!(first && first !== second) && !(!first && second && /^(?:k|m|b|t|thousand|million|billion|trillion)$/i.test(second)) && !(/^[ \t]*(?:st|nd|rd|th)\b/i.test(rest) || /^[ \t]*[a-zA-Z]/.test(rest) && !second)) {
+      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(englishClauseBoundary).at(-1), rest = source.slice(match.index + phrase.length, match.index + phrase.length + 65), suffix = rest.split(englishClauseBoundary)[0];
+      if (englishRanking.test(prefix) || englishRanking.test(suffix)) continue;
+      let second = trailingUnit.exec(rest)?.[1];
+      if (!(first && first !== second) && !(!first && trailingScale.test(rest)) && !trailingOrdinal.test(rest)) {
         if (leftCurrency && (!first || Object.hasOwn(powers, first.toLowerCase()))) {
           let amount = moneyKey(leftCurrency, start, first ?? "", end, first ?? "");
           amounts.set(amount, amounts.has(amount) ? void 0 : a4 > b);
@@ -8641,7 +8640,9 @@
         if (!a4 || !b || a4.name !== b.name) return whole;
         down = amounts.get(moneyKey(a4.currency, start, a4.unit, end, b.unit));
       } else if (/[万萬亿億]/u.test(unitA) || /^[ \t]*[万萬亿億]/u.test(unitB)) return whole;
-      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before)) return whole;
+      let zhBefore = output.slice(Math.max(0, offset - 65), offset).split(chineseClauseBoundary).at(-1), zhAfter = output.slice(offset + whole.length, offset + whole.length + 65).split(chineseClauseBoundary)[0];
+      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before) || /^[ \t]*[名位]/u.test(unitB) || chineseRanking.test(zhBefore) || chineseRanking.test(before) || chineseRanking.test(zhAfter))
+        return whole;
       let corrected = down ? "下降" : "上升";
       return verb.length === 1 ? corrected = down ? "降" : "升" : down && verb === "增加" && (corrected = traditional ? "減少" : "减少"), before + corrected + after;
     })) : output;
