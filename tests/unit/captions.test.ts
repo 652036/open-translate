@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { defaults } from '../../src/shared/settings'
-import { players, xCaptions } from '../../src/content/caption-selectors'
+import { meetingSelector, players, xCaptions } from '../../src/content/caption-selectors'
 
 // Minimal browser/DOM harness so we can import and deterministically drive Captions in Node.
 class FakeRect {
@@ -38,12 +39,18 @@ class FakeText {
 class FakeElement {
   nodeType = 1
   dataset: Record<string, string> = {}
-  style: Record<string, unknown> = { cssText: '', setProperty() {} }
+  style: Record<string, unknown> = {
+    cssText: '',
+    setProperty(k: string, v: string) {
+      ;(this as Record<string, unknown>)[k] = v
+    },
+  }
   translate = true
   dir = ''
   lang = ''
   visible = true
   className = ''
+  rect?: FakeRect
   parentElement: FakeElement | null = null
   children: FakeElement[] = []
   childNodes: Array<FakeElement | FakeText> = []
@@ -92,7 +99,7 @@ class FakeElement {
   }
   getBoundingClientRect() {
     if (!this.visible || this.style.display === 'none') return new FakeRect(0, 0, 0, 0)
-    return new FakeRect(0, 0, 640, 360)
+    return this.rect ?? new FakeRect(0, 0, 640, 360)
   }
   matches(selector: string) {
     for (const raw of selector.split(',')) {
@@ -128,8 +135,18 @@ class FakeElement {
     }
     return null
   }
-  querySelectorAll(selector: string) {
-    if (selector === 'video') return fakeVideo ? [fakeVideo] : []
+  querySelectorAll(selector: string): FakeElement[] {
+    if (selector === 'video') {
+      if (fakeVideos !== null) {
+        const out: FakeElement[] = []
+        for (const child of this.children) {
+          if (child.tagName.toUpperCase() === 'VIDEO') out.push(child)
+          out.push(...child.querySelectorAll(selector))
+        }
+        return out
+      }
+      return fakeVideo ? [fakeVideo] : []
+    }
     return []
   }
 }
@@ -156,6 +173,7 @@ let nextTimerId = 1
 const timers = new Map<number, { at: number; fn: () => void }>()
 let docListeners = new Map<string, Set<(e: Event) => void>>()
 let fakeVideo: FakeVideo | null = null
+let fakeVideos: FakeVideo[] | null = null
 let fakeCaptionEl: FakeElement | null = null
 let fakeCaptionContainer: FakeElement | null = null
 let fakeCaptionSelector = '.ytp-caption-segment'
@@ -239,10 +257,11 @@ Object.assign(globalThis, {
         return null
       },
     }),
-    querySelector: (selector: string) => (selector === 'video' ? fakeVideo : null),
+    querySelector: (selector: string) =>
+      selector === 'video' ? (fakeVideos !== null ? (fakeVideos[0] ?? null) : fakeVideo) : null,
     querySelectorAll: (selector: string) => {
       queriedSelectors.push(selector)
-      if (selector === 'video') return fakeVideo ? [fakeVideo] : []
+      if (selector === 'video') return fakeVideos !== null ? fakeVideos : fakeVideo ? [fakeVideo] : []
       if (selector === fakeCaptionSelector) return fakeCaptionEl ? [fakeCaptionEl] : []
       return []
     },
@@ -273,8 +292,15 @@ Object.assign(globalThis, {
   },
 })
 
-const { Captions, captionText, hasSentenceBoundary, isRollingUpdate } =
-  await import('../../src/content/captions')
+const {
+  Captions,
+  captionText,
+  hasCaptionSource,
+  hasSentenceBoundary,
+  isRollingUpdate,
+  supportsPageCaptions,
+} = await import('../../src/content/captions')
+const { excluded } = await import('../../src/content/segments')
 
 async function flushMicrotasks() {
   for (let i = 0; i < 6; i++) await Promise.resolve()
@@ -742,6 +768,7 @@ function resetStandbyEnv(hostname = 'example.com') {
   fakeDocElement.children = [fakeBody]
   fakeBody.children = []
   fakeVideo = null
+  fakeVideos = null
   fakeCaptionEl = null
   fakeCaptionContainer = null
   fakeCaptionSelector = '.ytp-caption-segment'
@@ -1022,4 +1049,291 @@ test('manual mode remains responsive without a video element, while auto mode cu
   }
 
   captions.setMode('off')
+})
+
+test('two-video Google Meet container resolves unowned cue, records originalTop, and places overlay above native captions', async () => {
+  resetStandbyEnv('meet.google.com')
+  fakeCaptionSelector = '.iOzk7,.ygicle'
+
+  const stage = new FakeElement('DIV')
+  const v1 = new FakeVideo()
+  const v2 = new FakeVideo()
+  const captionBar = new FakeElement('DIV')
+  fakeCaptionEl = new FakeElement('DIV')
+  fakeCaptionEl.textContent = 'Welcome everyone to the call.'
+  fakeCaptionEl.rect = new FakeRect(120, 520, 600, 48)
+  captionBar.append(fakeCaptionEl)
+  stage.append(v1, v2, captionBar)
+  fakeBody.append(stage)
+  fakeVideos = [v1, v2]
+
+  const settings = {
+    ...defaults(),
+    provider: 'google' as const,
+    target: 'zh-CN' as const,
+    subtitles: true,
+  }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const host = (captions as unknown as { host: FakeElement }).host
+  const line = (captions as unknown as { line: FakeElement }).line
+
+  captions.setMode('auto')
+  const cue = (
+    captions as unknown as {
+      current: () => { text: string; video?: unknown; originalTop?: number } | undefined
+    }
+  ).current()
+  assert.equal(cue?.text, 'Welcome everyone to the call.')
+  assert.equal(cue?.video, undefined, 'multi-video meeting cue must resolve as unowned')
+  assert.equal(cue?.originalTop, 520, 'unowned meeting cue must still record originalTop')
+
+  await advanceTo(100)
+  assert.equal(line.textContent, '译:Welcome everyone to the call.')
+  assert.equal(host.style.position, 'fixed', 'unowned meeting cue must use fixed viewport placement')
+  assert.equal(
+    host.style.transform,
+    'translate3d(640px,514px,0) translate(-50%,-100%)',
+    'CaptionAnchor.place must position unowned meeting overlay 6px above originalTop',
+  )
+  captions.setMode('off')
+})
+
+test('two-video custom rule.captionSelector resolves when unlinked and stays strict when linked', async () => {
+  resetStandbyEnv('app.internal.example')
+  fakeCaptionSelector = '.spa-live-caption'
+
+  const appRoot = new FakeElement('DIV')
+  const v1 = new FakeVideo()
+  const v2 = new FakeVideo()
+  const captionWrap = new FakeElement('DIV')
+  fakeCaptionEl = new FakeElement('DIV')
+  fakeCaptionEl.textContent = 'Custom SPA live cue.'
+  fakeCaptionEl.rect = new FakeRect(100, 540, 500, 40)
+  captionWrap.append(fakeCaptionEl)
+  appRoot.append(v1, v2, captionWrap)
+  fakeBody.append(appRoot)
+  fakeVideos = [v1, v2]
+
+  const settings = {
+    ...defaults(),
+    provider: 'google' as const,
+    target: 'zh-CN' as const,
+    subtitles: true,
+  }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  captions.rule = {
+    domain: 'app.internal.example',
+    action: 'manual',
+    captionSelector: '.spa-live-caption',
+  }
+  const line = (captions as unknown as { line: FakeElement }).line
+
+  // Unlinked (auto) mode resolves page-level custom captionSelector across two videos.
+  captions.setMode('auto')
+  const autoCue = (
+    captions as unknown as {
+      current: () => { text: string; video?: unknown; originalTop?: number } | undefined
+    }
+  ).current()
+  assert.equal(autoCue?.text, 'Custom SPA live cue.')
+  assert.equal(autoCue?.video, undefined)
+  assert.equal(autoCue?.originalTop, 540)
+
+  await advanceTo(100)
+  assert.equal(line.textContent, '译:Custom SPA live cue.')
+
+  // Linked (page) mode must NOT allow page-level fallback in a two-video container.
+  captions.setMode('page')
+  const linkedCue = (captions as unknown as { current: () => { text: string } | undefined }).current()
+  assert.equal(linkedCue?.text ?? '', '', 'linked page mode must not bypass multi-video ownership')
+  captions.setMode('off')
+})
+
+test('unified meeting host helper recognizes teams.cloud.microsoft, zoom.us subdomains, and preserves webex.com exclusion', async () => {
+  assert.equal(meetingSelector('meet.google.com'), '.iOzk7,.ygicle')
+  assert.equal(meetingSelector('teams.microsoft.com'), '[data-tid="closed-caption-text"]')
+  assert.equal(meetingSelector('teams.live.com'), '[data-tid="closed-caption-text"]')
+  assert.equal(meetingSelector('teams.cloud.microsoft'), '[data-tid="closed-caption-text"]')
+  assert.equal(meetingSelector('eu.teams.cloud.microsoft'), '[data-tid="closed-caption-text"]')
+  assert.equal(
+    meetingSelector('app.zoom.us'),
+    '.live-transcription-subtitle__item,.closed-caption-subtitle__item',
+  )
+  assert.equal(
+    meetingSelector('us06web.zoom.us'),
+    '.live-transcription-subtitle__item,.closed-caption-subtitle__item',
+  )
+  assert.equal(
+    meetingSelector('zoom.us'),
+    '.live-transcription-subtitle__item,.closed-caption-subtitle__item',
+  )
+  assert.equal(meetingSelector('notzoom.us'), undefined)
+  assert.equal(meetingSelector('webex.com'), undefined)
+
+  // teams.cloud.microsoft without any <video> element
+  resetStandbyEnv('teams.cloud.microsoft')
+  assert.equal(supportsPageCaptions(), false)
+  assert.equal(hasCaptionSource(), true)
+  assert.equal(hasCaptionSource(undefined, true), false)
+  assert.ok(
+    excluded().includes('[data-tid="closed-caption-text"]'),
+    'excluded() must include Teams caption selector on teams.cloud.microsoft',
+  )
+
+  fakeCaptionSelector = '[data-tid="closed-caption-text"]'
+  fakeCaptionEl = new FakeElement('DIV')
+  fakeCaptionEl.textContent = 'Teams cloud meeting caption.'
+  const settings = {
+    ...defaults(),
+    provider: 'google' as const,
+    target: 'zh-CN' as const,
+    subtitles: true,
+  }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const standbyObs = mockObservers[0]
+  const line = (captions as unknown as { line: FakeElement }).line
+  captions.setMode('auto')
+  assert.equal(standbyObs.connected, false, 'teams.cloud.microsoft must bypass standby')
+  await advanceTo(100)
+  assert.equal(line.textContent, '译:Teams cloud meeting caption.')
+  captions.setMode('off')
+
+  // webex.com remains excluded from supportsPageCaptions without a built-in meeting source.
+  resetStandbyEnv('acme.webex.com')
+  assert.equal(supportsPageCaptions(), false)
+  assert.equal(hasCaptionSource(), false)
+})
+
+test('generic players selectors and xCaptions keep strict multi-video and selection isolation', () => {
+  // 1. Generic players selector: two videos in a shared ancestor container must return empty text.
+  resetStandbyEnv('www.youtube.com')
+  fakeCaptionSelector = '.ytp-caption-segment'
+  const shared = new FakeElement('DIV')
+  const v1 = new FakeVideo()
+  const v2 = new FakeVideo()
+  fakeCaptionEl = new FakeElement('SPAN')
+  fakeCaptionEl.textContent = 'Leaked feed caption.'
+  shared.append(v1, v2, fakeCaptionEl)
+  fakeBody.append(shared)
+  fakeVideos = [v1, v2]
+
+  const settings = {
+    ...defaults(),
+    provider: 'google' as const,
+    target: 'zh-CN' as const,
+    subtitles: true,
+  }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  captions.setMode('auto')
+  const sharedCue = (captions as unknown as { current: () => { text: string } | undefined }).current()
+  assert.equal(sharedCue?.text ?? '', '', 'generic player selector must reject multi-video container')
+
+  // 2. Generic players selector: owning video paused while another video is playing must return empty text.
+  const card1 = new FakeElement('DIV')
+  const card2 = new FakeElement('DIV')
+  const pausedVideo = new FakeVideo()
+  pausedVideo.paused = true
+  const playingVideo = new FakeVideo()
+  const pausedCaption = new FakeElement('SPAN')
+  pausedCaption.textContent = 'Paused player caption.'
+  card1.append(pausedVideo, pausedCaption)
+  card2.append(playingVideo)
+  fakeBody.children = [card1, card2]
+  fakeVideos = [pausedVideo, playingVideo]
+  fakeCaptionEl = pausedCaption
+
+  const pausedCue = (captions as unknown as { current: () => { text: string } | undefined }).current()
+  assert.equal(
+    pausedCue?.text ?? '',
+    '',
+    'generic player selector must reject non-selected owning video',
+  )
+  captions.setMode('off')
+
+  // 3. xCaptions with twitter === true in an isolated happy-dom subprocess.
+  const script = `
+    import assert from 'node:assert/strict'
+    import { installHappyDOM } from './tests/unit/helpers/happy-dom.ts'
+    import { defaults } from './src/shared/settings.ts'
+
+    const dom = installHappyDOM({ url: 'https://x.com/home' })
+    try {
+      const { Captions } = await import('./src/content/captions.ts')
+      const makeVisible = (el) => {
+        el.getBoundingClientRect = () => new DOMRect(0, 0, 640, 360)
+        el.checkVisibility = () => true
+      }
+
+      // Case A: two videos share a [data-testid=videoComponent] container
+      const comp = document.createElement('div')
+      comp.setAttribute('data-testid', 'videoComponent')
+      const xv1 = document.createElement('video')
+      const xv2 = document.createElement('video')
+      const xcap = document.createElement('div')
+      xcap.setAttribute('data-testid', 'videoCaptions')
+      xcap.textContent = 'Multi-video X caption'
+      for (const el of [comp, xv1, xv2, xcap]) makeVisible(el)
+      Object.defineProperties(xv1, { paused: { value: false }, ended: { value: false }, muted: { value: false }, volume: { value: 1 }, seeking: { value: false } })
+      Object.defineProperties(xv2, { paused: { value: false }, ended: { value: false }, muted: { value: false }, volume: { value: 1 }, seeking: { value: false } })
+      comp.append(xv1, xv2, xcap)
+      document.body.append(comp)
+
+      const caps = new Captions({ ...defaults(), target: 'zh-CN' }, () => {}, () => undefined, () => {})
+      caps.setMode('auto')
+      assert.equal(caps.current()?.text ?? '', '', 'xCaptions must reject multi-video ancestor')
+
+      // Case B: caption owned by paused video while another tweet video is playing
+      document.body.innerHTML = ''
+      const tweet1 = document.createElement('article')
+      const comp1 = document.createElement('div')
+      comp1.setAttribute('data-testid', 'videoComponent')
+      const paused = document.createElement('video')
+      const pausedCap = document.createElement('div')
+      pausedCap.setAttribute('data-testid', 'videoCaptions')
+      pausedCap.textContent = 'Paused tweet caption'
+      comp1.append(paused, pausedCap)
+      tweet1.append(comp1)
+
+      const tweet2 = document.createElement('article')
+      const comp2 = document.createElement('div')
+      comp2.setAttribute('data-testid', 'videoComponent')
+      const playing = document.createElement('video')
+      comp2.append(playing)
+      tweet2.append(comp2)
+
+      for (const el of [tweet1, comp1, paused, pausedCap, tweet2, comp2, playing]) makeVisible(el)
+      Object.defineProperties(paused, { paused: { value: true }, ended: { value: false }, muted: { value: false }, volume: { value: 1 }, seeking: { value: false } })
+      Object.defineProperties(playing, { paused: { value: false }, ended: { value: false }, muted: { value: false }, volume: { value: 1 }, seeking: { value: false } })
+      document.body.append(tweet1, tweet2)
+
+      assert.equal(caps.current()?.text ?? '', '', 'xCaptions must reject caption owned by paused video')
+      caps.setMode('off')
+    } finally {
+      dom.restore()
+    }
+  `
+  execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+    cwd: process.cwd(),
+    stdio: 'pipe',
+  })
 })

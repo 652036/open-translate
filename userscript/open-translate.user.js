@@ -13176,8 +13176,16 @@
     "meet.google.com": ".iOzk7,.ygicle",
     "teams.microsoft.com": '[data-tid="closed-caption-text"]',
     "teams.live.com": '[data-tid="closed-caption-text"]',
+    "teams.cloud.microsoft": '[data-tid="closed-caption-text"]',
     "app.zoom.us": ".live-transcription-subtitle__item,.closed-caption-subtitle__item"
-  }, xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
+  };
+  function meetingSelector(host) {
+    let normalized = host.toLowerCase();
+    if (Object.hasOwn(meetings, normalized)) return meetings[normalized];
+    if (/(?:^|\.)teams\.cloud\.microsoft$/.test(normalized)) return meetings["teams.cloud.microsoft"];
+    if (/(?:^|\.)zoom\.us$/.test(normalized)) return meetings["app.zoom.us"];
+  }
+  var xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
 
   // src/content/segments.ts
   var own = "[data-open-translate]", modalHidden = "[hidden],[inert],[aria-hidden=true]", persistentForbidden = [
@@ -13249,7 +13257,7 @@
     if (cached !== void 0) return cached;
     let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector, value = [
       base,
-      twitter ? xCaptions : Object.hasOwn(meetings, host) && meetings[host],
+      twitter ? xCaptions : meetingSelector(host),
       literal,
       twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions(),
       rule?.exclude,
@@ -14756,10 +14764,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 
   // src/content/captions.ts
   function supportsPageCaptions(rule) {
-    return !rule?.captionSelector && !Object.hasOwn(meetings, location.hostname) && !/(?:^|\.)(?:zoom\.us|teams\.cloud\.microsoft|webex\.com)$/.test(location.hostname);
+    return !rule?.captionSelector && !meetingSelector(location.hostname) && !/(?:^|\.)webex\.com$/i.test(location.hostname);
   }
   function hasCaptionSource(rule, linked = !1) {
-    return document.querySelector("video") ? !0 : linked ? !1 : Object.hasOwn(meetings, location.hostname) ? !0 : !!(rule?.captionSelector && validSelector(rule.captionSelector));
+    return document.querySelector("video") ? !0 : linked ? !1 : meetingSelector(location.hostname) ? !0 : !!(rule?.captionSelector && validSelector(rule.captionSelector));
   }
   function isOwnElement(node) {
     if (!node || typeof node != "object") return !1;
@@ -14907,7 +14915,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     if (include && !validSelector(include)) return;
     let selectorOverride = rule?.captionSelector;
     if (skip2 && !validSelector(skip2) || selectorOverride && !validSelector(selectorOverride)) return;
-    let rawVideos = Array.from(document.querySelectorAll("video")), meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : void 0;
+    let rawVideos = Array.from(document.querySelectorAll("video")), meeting = meetingSelector(location.hostname);
     if (!rawVideos.length && (linked || !manual && !meeting && !selectorOverride)) return;
     let videos = rawVideos.filter(
       (video2) => (!linked || !video2.srcObject) && (!include || video2.closest(include)) && (!skip2 || !video2.closest(skip2)) && visibleRect(video2)
@@ -14926,13 +14934,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     for (let selector of selectors) {
       let parts = Array.from(document.querySelectorAll(selector)).filter(visibleRect);
       if (!parts.length) continue;
-      let video2, container, originalTop, lines = [];
+      let video2, container, originalTop, lines = [], pageLevel = !linked && (meeting === selector || !!selectorOverride);
       for (let el of meeting === selector ? parts.slice(-1) : parts) {
         if (meeting !== selector && el.parentElement?.closest(selector) || include && !el.closest(include)) continue;
-        let owner = ownerOf(el);
-        if (owner === null || owner && !selected.includes(owner) || !owner && (linked || twitter && !selectorOverride || videos.length > 1 && !selectorOverride && meeting !== selector) || lines.length && owner !== video2) continue;
+        let detected = ownerOf(el), owner = detected === null && pageLevel ? void 0 : detected;
+        if (owner === null || owner && !selected.includes(owner) || !owner && !pageLevel && (linked || twitter || videos.length > 1) || lines.length && owner !== video2) continue;
         let line = captionText(el, skip2);
-        line.trim() && (video2 = owner, owner && (originalTop = Math.min(originalTop ?? 1 / 0, el.getBoundingClientRect().top)), container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el, lines.push(line));
+        line.trim() && (video2 = owner, originalTop = Math.min(originalTop ?? 1 / 0, el.getBoundingClientRect().top), container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el, lines.push(line));
       }
       let text = compact(lines.join(" "));
       if (text)
