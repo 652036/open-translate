@@ -1,7 +1,7 @@
 import type { Rule, Settings } from '../shared/settings'
 import { cancel, newGroup, translate } from '../shared/messages'
 import { own, validSelector } from './segments'
-import { compact } from '../shared/text'
+import { compact, unspacedScript } from '../shared/text'
 import { twitter } from './twitter'
 import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './media'
 import { CaptionBuffer, cueText, translatable } from './caption-buffer'
@@ -307,8 +307,25 @@ function normalizeCaption(text: string) {
     .trim()
 }
 
+let wordSegmenter: Intl.Segmenter | undefined
+
+function getWordSegmenter() {
+  if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') return undefined
+  return (wordSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' }))
+}
+
 function captionWords(text: string) {
-  return normalizeCaption(text).match(/[\p{L}\p{N}]+/gu) ?? []
+  const normalized = normalizeCaption(text)
+  if (!normalized) return []
+  const segmenter = getWordSegmenter()
+  if (segmenter) {
+    const words: string[] = []
+    for (const { segment, isWordLike } of segmenter.segment(normalized)) {
+      if (isWordLike) words.push(segment)
+    }
+    return words
+  }
+  return normalized.match(/[\p{L}\p{N}]+/gu) ?? []
 }
 
 function commonPrefixLength(a: string, b: string) {
@@ -363,10 +380,13 @@ export function isRollingUpdate(previous: string, next: string) {
       if (shared >= 3 && shared / Math.min(wa.length, wb.length) >= 0.6) return true
     }
   }
-  if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a) && /[^\x00-\x7f]/.test(b)) {
-    const minChars = Math.max(4, Math.ceil(a.length * 0.4))
-    for (let k = Math.min(a.length, b.length); k >= minChars; k--) {
-      if (b.startsWith(a.slice(-k))) return true
+  if (unspacedScript.test(a) && unspacedScript.test(b)) {
+    const ca = a.replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
+    const cb = b.replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
+    const shorter = Math.min(ca.length, cb.length)
+    const minChars = Math.max(4, Math.ceil(shorter * 0.4))
+    for (let k = shorter; k >= minChars; k--) {
+      if (cb.startsWith(ca.slice(-k))) return true
     }
   }
   return false

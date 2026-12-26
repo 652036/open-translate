@@ -120,7 +120,7 @@ function compile(glossary: readonly Term[], target: Lang): Dictionary {
 
 const reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu
 const wordChar = /[\p{L}\p{M}\p{N}_]/u
-const unspacedScript =
+export const unspacedScript =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
 const word = (c: string | undefined) => !!c && wordChar.test(c) && !unspacedScript.test(c)
 function codePointAtIndex(text: string, index: number) {

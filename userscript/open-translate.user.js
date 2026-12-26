@@ -15176,8 +15176,22 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   function normalizeCaption(text) {
     return compact(text).toLowerCase().replace(/[.!?,;:…，。！？；：]+$/u, "").trim();
   }
+  var wordSegmenter;
+  function getWordSegmenter() {
+    if (!(typeof Intl > "u" || typeof Intl.Segmenter != "function"))
+      return wordSegmenter ??= new Intl.Segmenter(void 0, { granularity: "word" });
+  }
   function captionWords(text) {
-    return normalizeCaption(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+    let normalized = normalizeCaption(text);
+    if (!normalized) return [];
+    let segmenter = getWordSegmenter();
+    if (segmenter) {
+      let words2 = [];
+      for (let { segment, isWordLike } of segmenter.segment(normalized))
+        isWordLike && words2.push(segment);
+      return words2;
+    }
+    return normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
   }
   function commonPrefixLength(a4, b) {
     let limit = Math.min(a4.length, b.length), i4 = 0;
@@ -15218,10 +15232,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (shared2 >= 3 && shared2 / Math.min(wa.length, wb.length) >= 0.6) return !0;
       }
     }
-    if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a4) && /[^\x00-\x7f]/.test(b)) {
-      let minChars = Math.max(4, Math.ceil(a4.length * 0.4));
-      for (let k3 = Math.min(a4.length, b.length); k3 >= minChars; k3--)
-        if (b.startsWith(a4.slice(-k3))) return !0;
+    if (unspacedScript.test(a4) && unspacedScript.test(b)) {
+      let ca = a4.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), cb = b.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), shorter = Math.min(ca.length, cb.length), minChars = Math.max(4, Math.ceil(shorter * 0.4));
+      for (let k3 = shorter; k3 >= minChars; k3--)
+        if (cb.startsWith(ca.slice(-k3))) return !0;
     }
     return !1;
   }
