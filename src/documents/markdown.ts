@@ -1,5 +1,5 @@
 import type { Lang } from '../shared/languages'
-import { hasWords, marker, stripMarkers } from '../shared/text'
+import { hasWords, marker, stripMarkers } from '../shared/text-utils'
 import {
   type DocumentModel,
   type Mode,

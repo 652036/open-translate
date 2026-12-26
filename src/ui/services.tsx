@@ -19,7 +19,8 @@ import {
   webProvider,
 } from '../shared/catalog'
 import { burstLimit, burstMs } from '../background/rate'
-import { newGroup, serviceSample, testSavedService } from '../shared/messages'
+import { newGroup, serviceSample } from '../shared/messages'
+import { testSavedService } from '../shared/translate'
 import { explain } from '../shared/errors'
 import { supportsNative } from '../shared/native'
 import { isUserscript, scriptBridge, scrollPanelToTop } from '../shared/platform'

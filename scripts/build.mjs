@@ -38,12 +38,12 @@ async function vendors(out) {
     ocr + '/tesseract-core-simd-lstm.wasm.js',
   )
   for (const name of ['pdf.min.mjs', 'pdf.worker.min.mjs']) {
-    await cp('node_modules/pdfjs-dist/legacy/build/' + name, out + '/pdf/' + name)
+    await cp('node_modules/pdfjs-dist/build/' + name, out + '/pdf/' + name)
   }
   for (const name of ['cmaps', 'standard_fonts', 'wasm']) {
     await cp('node_modules/pdfjs-dist/' + name, out + '/pdf/' + name, {
       recursive: true,
-      filter: (src) => !src.includes('quickjs-eval'),
+      filter: (src) => !src.includes('quickjs-eval') && !src.endsWith('_nowasm_fallback.js'),
     })
   }
   const notices = [
@@ -112,7 +112,11 @@ for (const target of ['chromium', 'firefox']) {
       format: 'iife',
     },
     {
-      entryPoints: { popup: 'src/ui/popup.tsx', app: 'src/ui/app.tsx' },
+      entryPoints: { popup: 'src/ui/popup.tsx' },
+      format: 'esm',
+    },
+    {
+      entryPoints: { app: 'src/ui/app.tsx' },
       format: 'esm',
       external: ['./pdf/pdf.min.mjs'],
       splitting: true,

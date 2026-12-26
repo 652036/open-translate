@@ -1,4 +1,4 @@
-import { compact } from '../shared/text'
+import { compact } from '../shared/text-utils'
 
 export type Draft = { text: string; rect: DOMRect; apply: (result: string) => boolean }
 const privateField =

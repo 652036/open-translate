@@ -1,7 +1,7 @@
 import { eachLine } from './lines'
 import { markdownDocument } from './markdown'
 import type { Lang } from '../shared/languages'
-import { compact, hasWords, marker, stripMarkers } from '../shared/text'
+import { compact, hasWords, marker, stripMarkers } from '../shared/text-utils'
 import {
   type DocumentModel,
   type Mode,

@@ -1677,6 +1677,41 @@
     return `${protocol}//${hostname}/*`;
   }
 
+  // src/shared/platform.ts
+  var current;
+  function useScriptBridge(bridge) {
+    current = bridge;
+  }
+  function scriptBridge() {
+    if (!current) throw new Error("unavailable");
+    return current;
+  }
+  function scrollPanelToTop() {
+    scriptBridge().scroll();
+  }
+
+  // src/shared/messages.ts
+  var serviceSample = "Hello, world!";
+  async function rpc(type, ...args) {
+    if (!0)
+      return scriptBridge().send({ type, data: args[0] });
+    {
+      let reply = await (void 0).runtime.sendMessage({ type, data: args[0] });
+      if (!reply?.ok) throw new Error(reply?.error || "failed");
+      return reply.value;
+    }
+  }
+  function confirmProvider({ provider, connectionId }) {
+    return rpc("approve", { provider, connectionId });
+  }
+  function cancel(group) {
+    rpc("cancel", group).catch(() => {
+    });
+  }
+  function newGroup() {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
   // src/shared/languages.ts
   var languages = {
     "zh-CN": "简体中文",
@@ -1870,6 +1905,1678 @@
     let page = normalizeLang(hint), script = dominantScript(text);
     return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" && page !== "zh-TW" ? traditionalHan.test(text) && !simplifiedHan.test(text) : !(target === "zh-CN" && traditionalHan.test(text)) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
   }
+
+  // src/shared/errors.ts
+  var labels = {
+    speechMedia: [
+      "请只播放一个可见的视频或音频，再开启声音翻译。",
+      "Play one visible audio or video element, then try again."
+    ],
+    speechTrack: [
+      "无法读取此音轨。请检查原视频声音、跨域限制或改用播放器字幕。",
+      "Audio unavailable. Check the audio track or site restrictions, or try player captions."
+    ],
+    speechUnavailable: [
+      "当前浏览器或页面不支持本机听译，请尝试双语字幕。",
+      "On-device audio translation is unavailable here. Try bilingual captions."
+    ],
+    speechModel: [
+      "英语识别包下载或校验失败，请检查网络并重试。",
+      "Could not download or verify the English model. Check the connection and retry."
+    ],
+    speechSlow: [
+      "设备暂时跟不上音频，已停止听译。请降低播放速度再试。",
+      "Recognition fell behind and stopped. Try a slower playback speed."
+    ],
+    speechLanguage: [
+      "本机听译目前仅识别英语，请选择英语或自动检测。",
+      "Audio input currently supports English. Select English or Detect language."
+    ],
+    key: ["请先到「翻译服务」填写 API 密钥。", "Add an API key in Translation services."],
+    endpoint: [
+      "请填写不含账号、查询参数和片段的 HTTPS 地址，或使用本机服务。",
+      "Use an HTTPS or loopback URL without credentials, query or fragment."
+    ],
+    permission: [
+      "请先在翻译服务中授权访问此地址。",
+      "Grant access to this endpoint in Translation services."
+    ],
+    networkRetry: ["翻译连接暂时中断，将自动重试。", "Connection interrupted. Retrying automatically."],
+    networkRedirect: [
+      "翻译请求跳转到了其他域名，已停止请求。请检查网络或服务地址。",
+      "Translation stopped after a cross-origin redirect. Check the network or service URL."
+    ],
+    networkSetup: [
+      "脚本管理器未能发起请求，请检查服务地址和域名授权。",
+      "The userscript manager could not start the request. Check the service URL and host permissions."
+    ],
+    network: [
+      "连接失败，请检查网络、服务地址或跨域设置。",
+      "Connection failed. Check your network, service URL and CORS settings."
+    ],
+    model: ["请检查模型名称。", "Check the model name."],
+    modelsPath: [
+      "无法推断模型列表地址。请填写以 /v1 或 /chat/completions 结尾的地址，或手动输入模型。",
+      "Use a URL ending in /v1 or /chat/completions, or enter the model manually."
+    ],
+    modelsEmpty: [
+      "没有找到可选模型。请检查服务权限，或手动输入模型名称。",
+      "No models found. Check your access or enter a model manually."
+    ],
+    source: ["请指定原文语言。", "Choose a source language."],
+    response: [
+      "服务未返回有效译文，请检查模型和语言。",
+      "No valid translation returned. Check the model and languages."
+    ],
+    timeout: ["翻译超时，请稍后重试。", "Translation timed out. Please retry."],
+    empty: ["服务返回了空译文。", "The service returned empty text."],
+    markers: [
+      "译文中的格式标记不完整，已保留原文。",
+      "The translation lost formatting markers. Original preserved."
+    ],
+    length: ["文本过长，请分段翻译。", "Text is too long. Split it into shorter passages."],
+    cancelled: ["已停止翻译。", "Translation stopped."],
+    blocked: ["此站已停用翻译，请先修改站点规则。", "Translation is disabled by a site rule."],
+    capture: [
+      "未能截取当前标签页。请点浏览器工具栏中的扩展图标重新框选，或直接粘贴截图到文件工作台。",
+      "Could not capture this tab. Reopen the toolbar popup or paste a screenshot into Files."
+    ],
+    unavailable: [
+      "此页无法注入扩展。请打开普通网页或刷新后重试。",
+      "Open a normal web page or reload this tab to use the extension."
+    ],
+    consent: ["请在扩展面板确认所选服务。", "Confirm the selected service in the popup."],
+    changed: ["设置已变更，请重新翻译。", "Settings changed. Translate again."],
+    native: [
+      "浏览器不支持本地翻译或当前语言对。请更换服务或指定原文语言。",
+      "On-device translation is unavailable. Change the service or choose another language pair."
+    ],
+    download: [
+      "请在工作台选择原文语言，点击翻译以下载浏览器语言包。",
+      "Choose the source language and click Translate in the workspace to download the language pack."
+    ],
+    invalid: ["格式有误，请检查文件或配置。", "Invalid file or configuration."],
+    large: ["文件超过处理上限，请拆分后重试。", "File exceeds processing limits. Try a smaller file."],
+    encrypted: ["暂不支持加密或受 DRM 保护的文件。", "Encrypted or DRM-protected files are unsupported."],
+    noText: [
+      "未找到可翻译的文字，请检查文件或选择正确的识别语言。",
+      "No text found. Check the file or OCR language."
+    ],
+    ocr: [
+      "本地识别失败，请检查图片或识别语言。",
+      "Local OCR failed. Check the image or recognition language."
+    ],
+    failed: ["处理失败，请重试或检查设置。", "Operation failed. Retry or check settings."],
+    "http:400": [
+      "请求无效，请检查语言和模型设置。",
+      "Invalid request. Check languages and model settings."
+    ],
+    "http:401": ["密钥无效或已过期。", "Invalid or expired API key."],
+    "http:403": ["服务拒绝访问，请检查密钥和权限。", "Access denied. Check API key and permissions."],
+    "http:404": ["未找到服务地址或模型。", "Service endpoint or model not found."],
+    "http:429": [
+      "翻译服务暂时限制了请求，请稍后重试。",
+      "The translation service is limiting requests. Try again later."
+    ],
+    "http:456": ["本月翻译额度已用完。", "Translation quota exhausted."]
+  };
+  function codeOf(err2) {
+    let msg = err2 instanceof Error ? err2.message : typeof err2 == "string" ? err2 : "failed";
+    return Object.hasOwn(labels, msg) || /^http:\d{3}$/.test(msg) ? msg : "failed";
+  }
+  function explain(error, locale) {
+    let code = codeOf(error);
+    return labels[code] ? labels[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
+  }
+
+  // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
+  var f3 = /* @__PURE__ */ Symbol.for("pv"), o3 = 0;
+  function a3(t3, e3, n2, u3, a4, i4) {
+    e3 || (e3 = {});
+    var c3, l3, p3 = e3;
+    if ("ref" in p3 && typeof t3 != "function") for (l3 in p3 = {}, e3) l3 == "ref" ? c3 = e3[l3] : p3[l3] = e3[l3];
+    var s3 = { type: t3, props: p3, key: n2, ref: c3, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: f3, __v: --o3, __i: -1, __u: 0 };
+    return (a4 || i4) && (s3.__source = a4, s3.__self = i4), n.vnode && n.vnode(s3), s3;
+  }
+
+  // src/ui/common.tsx
+  var Session = Q(null);
+  function useSession() {
+    return T2(Session);
+  }
+  function fallbackLocale() {
+    return (typeof document < "u" && document.documentElement?.lang || !1 || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  }
+  var ErrorBoundary = class extends x {
+    static contextType = Session;
+    state = {
+      failed: !1,
+      resetKey: this.props.resetKey
+    };
+    static getDerivedStateFromError() {
+      return { failed: !0 };
+    }
+    static getDerivedStateFromProps(props, state) {
+      return props.resetKey !== state.resetKey ? { failed: !1, resetKey: props.resetKey } : null;
+    }
+    componentDidCatch() {
+    }
+    recover = () => {
+      this.setState({ failed: !1, resetKey: this.props.resetKey }), this.props.onReset ? this.props.onReset() : typeof location < "u" && location.reload();
+    };
+    render() {
+      if (!this.state.failed) return this.props.children;
+      let locale = this.context?.s.locale ?? fallbackLocale(), t3 = (zh2, en) => locale === "zh" ? zh2 : en;
+      return /* @__PURE__ */ a3("div", { class: "card empty", role: "alert", children: [
+        /* @__PURE__ */ a3(CircleExclamationPoint, { size: 28 }),
+        /* @__PURE__ */ a3("b", { children: t3("页面加载出现异常", "Something went wrong") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "当前视图遇到意外错误，你可以重新加载以恢复。",
+          "This view encountered an unexpected error. Reload to recover."
+        ) }),
+        /* @__PURE__ */ a3("button", { type: "button", class: "primary", onClick: this.recover, children: t3("重新加载", "Reload") })
+      ] });
+    }
+  };
+  function Toggle({
+    label,
+    checked,
+    onChange,
+    disabled = !1
+  }) {
+    return /* @__PURE__ */ a3(
+      "button",
+      {
+        role: "switch",
+        type: "button",
+        "aria-label": label,
+        "aria-checked": checked,
+        disabled,
+        class: "switch",
+        onClick: () => onChange(!checked),
+        children: /* @__PURE__ */ a3("span", {})
+      }
+    );
+  }
+  function Tabs({
+    value,
+    items,
+    onSelect,
+    label
+  }) {
+    return /* @__PURE__ */ a3("div", { class: "tabs", role: "group", "aria-label": label, children: items.map(([id, name]) => /* @__PURE__ */ a3("button", { type: "button", "aria-pressed": value === id, onClick: () => onSelect(id), children: name }, id)) });
+  }
+  function Language({
+    value,
+    change,
+    auto = !1,
+    label,
+    disabled = !1
+  }) {
+    let { s: s3 } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+      /* @__PURE__ */ a3(
+        "select",
+        {
+          "aria-label": label,
+          value,
+          disabled,
+          onChange: (event) => change(event.currentTarget.value),
+          children: [
+            auto && /* @__PURE__ */ a3("option", { value: "auto", children: languageName("auto", s3.locale) }),
+            langCodes.map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
+          ]
+        }
+      ),
+      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+    ] });
+  }
+  function Pair({
+    source,
+    target,
+    onChange,
+    detected,
+    disabled = !1
+  }) {
+    let { s: s3, t: t3 } = useSession();
+    function swap() {
+      let to = source === "auto" ? detected : source;
+      onChange(target, to && to !== target ? to : target === "en" ? "zh-CN" : "en");
+    }
+    return /* @__PURE__ */ a3("div", { class: "pair", children: [
+      /* @__PURE__ */ a3(
+        Language,
+        {
+          value: source,
+          auto: !0,
+          change: (v3) => onChange(v3, target),
+          label: t3("原文语言", "Source language"),
+          disabled
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          type: "button",
+          class: "icon-button swap",
+          disabled,
+          "aria-label": t3("交换语言", "Swap languages"),
+          title: t3("交换语言", "Swap languages") + (detected ? " · " + languageName(detected, s3.locale) : ""),
+          onClick: swap,
+          children: /* @__PURE__ */ a3(ArrowLeftRight, { size: 16 })
+        }
+      ),
+      /* @__PURE__ */ a3(
+        Language,
+        {
+          value: target,
+          change: (v3) => onChange(source, v3),
+          label: t3("目标语言", "Target language"),
+          disabled
+        }
+      )
+    ] });
+  }
+  function ProviderSelect({
+    value,
+    change,
+    disabled = !1
+  }) {
+    let { t: t3 } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+      /* @__PURE__ */ a3(
+        "select",
+        {
+          "aria-label": t3("翻译服务", "Translation service"),
+          disabled,
+          value,
+          onChange: (event) => change(event.currentTarget.value),
+          children: engineIds.map((id) => /* @__PURE__ */ a3("option", { value: id, children: [
+            id === "bing" ? t3("微软翻译 · 免密钥", "Microsoft Translator · web") : engine(id).name,
+            id === "native" ? t3(" · 本地", " · local") : ""
+          ] }, id))
+        }
+      ),
+      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+    ] });
+  }
+  function changePage(page, query = "") {
+    if (!0) return scriptBridge().navigate(page, query);
+    location.hash = page + (query ? "?" + query : "");
+  }
+  function ServicePicker({ disabled = !1 }) {
+    let { s: s3, config, save, t: t3, error } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "service-picker", children: [
+      /* @__PURE__ */ a3(
+        ProviderSelect,
+        {
+          value: s3.provider,
+          disabled,
+          change: (id) => {
+            !engine(id).free && !config.configured.includes(id) || engine(id).custom && !s3.profiles[id] ? changePage("services", "engine=" + id) : save({ provider: id }).catch(error);
+          }
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          type: "button",
+          disabled,
+          class: "icon-button",
+          title: t3("配置翻译服务", "Manage services"),
+          onClick: () => changePage("services"),
+          children: /* @__PURE__ */ a3(Settings2, { size: 17 })
+        }
+      )
+    ] });
+  }
+  function Processing({ provider }) {
+    let { t: t3 } = useSession(), name = engine(provider).name;
+    return /* @__PURE__ */ a3("span", { children: provider === "native" ? t3("由浏览器在本机翻译", "Processed on device by your browser") : t3(`点击翻译后，所选文字会发送至 ${name}。`, `Translation sends text to ${name}.`) });
+  }
+  function TextActions({
+    original,
+    result,
+    source,
+    target
+  }) {
+    let { t: t3, toast, error } = useSession(), [saved, setSaved] = s2(!1);
+    y2(() => setSaved(!1), [original, result, target]);
+    async function copy() {
+      try {
+        await navigator.clipboard.writeText(result), toast(t3("译文已复制", "Translation copied"));
+      } catch {
+        toast(t3("请选中译文手动复制", "Select the translation to copy manually."), !0);
+      }
+    }
+    async function remember() {
+      try {
+        await rpc("add", { original, translation: result, source, target }), setSaved(!0), toast(t3("已添加到收藏", "Saved to library"));
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    return /* @__PURE__ */ a3("div", { class: "actions", children: [
+      "speechSynthesis" in window && /* @__PURE__ */ a3(
+        "button",
+        {
+          class: "icon-button",
+          title: t3("朗读译文", "Read translation aloud"),
+          onClick: () => {
+            let u3 = new SpeechSynthesisUtterance(result);
+            u3.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(u3);
+          },
+          children: /* @__PURE__ */ a3(Volume2, { size: 17 })
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          class: "icon-button",
+          title: t3("收藏译文", "Save translation"),
+          disabled: saved,
+          onClick: remember,
+          children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
+        }
+      ),
+      /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
+    ] });
+  }
+  function download(blob, name) {
+    let url = URL.createObjectURL(blob), a4 = document.createElement("a");
+    a4.href = url, a4.download = name.replace(/[\\/:*?"<>|]/g, "_"), !0, a4.click(), a4.remove(), setTimeout(() => URL.revokeObjectURL(url), 3e4);
+  }
+  function downloadJSON(value, name) {
+    download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
+  }
+
+  // src/shared/settings.ts
+  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
+  function defaults(locale = "zh") {
+    let chinese = locale.toLowerCase().startsWith("zh");
+    return {
+      provider: "google",
+      profiles: {},
+      minuteLimits: {},
+      source: "auto",
+      target: chinese ? "zh-CN" : "en",
+      writing: chinese ? "en" : "zh-CN",
+      mode: "dual",
+      scope: "article",
+      style: "line",
+      scale: 100,
+      accent: "#078373",
+      theme: "system",
+      locale: chinese ? "zh" : "en",
+      tone: "natural",
+      floating: !0,
+      selection: !0,
+      hover: !1,
+      hoverKey: "Alt",
+      tripleSpace: !1,
+      subtitles: !1,
+      pageCaptions: !0,
+      captionPreload: !0,
+      captionScale: 100,
+      skipTarget: !0,
+      enhance: !0,
+      cache: !0,
+      rules: [],
+      glossary: []
+    };
+  }
+  function pick(list, value, fallback) {
+    return list.includes(value) ? value : fallback;
+  }
+  function clamp(value, min, max2, fallback = 100) {
+    return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
+  }
+  function record(v3) {
+    return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
+  }
+  function clean(s3, max2 = 300) {
+    return typeof s3 == "string" ? s3.trim().slice(0, max2) : "";
+  }
+  function normalizeDomain(raw) {
+    let input = raw.trim().toLowerCase(), wildcard = input.startsWith("*.");
+    try {
+      let value = wildcard ? input.slice(2) : input, url = new URL(value.includes("://") ? value : "https://" + value);
+      return !/^https?:$/.test(url.protocol) || url.username || url.password || url.hostname.includes("*") || !/^[a-z0-9_.-]+$|^\[[a-f0-9:]+\]$/.test(url.hostname) || wildcard && !url.hostname.includes(".") ? "" : (wildcard ? "*." : "") + url.hostname;
+    } catch {
+      return "";
+    }
+  }
+  function matchingRule(rules, host) {
+    let name = host.toLowerCase();
+    return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
+  }
+  function normalizeSettings(value, locale = "zh") {
+    let result = defaults(locale);
+    if (!record(value)) return result;
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+      for (let id of ["google", "bing"]) {
+        let n2 = value.minuteLimits[id];
+        typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
+      }
+    for (let key of [
+      "floating",
+      "selection",
+      "hover",
+      "tripleSpace",
+      "subtitles",
+      "pageCaptions",
+      "captionPreload",
+      "skipTarget",
+      "enhance",
+      "cache"
+    ])
+      typeof value[key] == "boolean" && (result[key] = value[key]);
+    if (record(value.profiles))
+      for (let id of engineIds) {
+        let p3 = value.profiles[id];
+        if (!record(p3)) continue;
+        let url = clean(p3.url, 1024);
+        result.profiles[id] = {
+          url: engine(id).custom && validEndpoint(url) ? url : void 0,
+          model: clean(p3.model, 128) || void 0,
+          region: clean(p3.region, 64) || void 0,
+          guide: supportsPrompt(id) && clean(p3.guide, 500) || void 0,
+          context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
+          pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
+          selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
+        };
+      }
+    if (Array.isArray(value.rules))
+      for (let raw of value.rules.slice(0, 500)) {
+        if (!record(raw)) continue;
+        let domain = normalizeDomain(clean(raw.domain));
+        !domain || result.rules.some((r3) => r3.domain === domain) || result.rules.push({
+          domain,
+          action: pick(["auto", "never", "manual"], raw.action, "manual"),
+          include: clean(raw.include, 512),
+          exclude: clean(raw.exclude, 512),
+          captionSelector: clean(raw.captionSelector, 256) || void 0,
+          style: translationStyles.find((v3) => v3 === raw.style),
+          target: langCodes.includes(raw.target) ? raw.target : void 0
+        });
+      }
+    if (Array.isArray(value.glossary))
+      for (let raw of value.glossary.slice(0, 2e3)) {
+        if (!record(raw)) continue;
+        let from = clean(raw.from, 100), to = clean(raw.to, 200);
+        from && to && result.glossary.push({
+          from,
+          to,
+          target: langCodes.includes(raw.target) ? raw.target : void 0
+        });
+      }
+    return result;
+  }
+  function portable(settings) {
+    let { profiles, provider, connectionId, ...rest } = settings;
+    return rest;
+  }
+  function importPreferences(input, current3) {
+    if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
+    let s3 = normalizeSettings({
+      ...input.preferences,
+      profiles: current3.profiles,
+      provider: current3.provider
+    });
+    return s3.rules = s3.rules.map((r3) => ({
+      ...r3,
+      action: r3.action === "auto" ? "manual" : r3.action,
+      // A remote settings file cannot convert page text into an automatic caption feed.
+      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
+    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
+  }
+  function choose(s3, zh2, en) {
+    return s3.locale === "zh" ? zh2 : en;
+  }
+
+  // src/ui/preferences.tsx
+  function Option({
+    title,
+    hint,
+    children
+  }) {
+    return /* @__PURE__ */ a3("div", { class: "row", children: [
+      /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h3", { children: title }),
+        hint && /* @__PURE__ */ a3("small", { children: hint })
+      ] }),
+      children
+    ] });
+  }
+  function styleOptions(t3) {
+    return [
+      ["line", t3("侧边线", "Line")],
+      ["tint", t3("浅底色", "Tint")],
+      ["plain", t3("无样式", "Plain")],
+      ["underline", t3("下划线", "Underline")],
+      ["blur", t3("模糊", "Blur")]
+    ];
+  }
+  function SettingsPage() {
+    let { s: s3, t: t3, error, save } = useSession(), set = (patch) => save(patch).catch(error), switches = [
+      [
+        "floating",
+        t3("网页悬浮按钮", "Floating button"),
+        t3(
+          "在网页侧边显示翻译开关，拖动可调整位置。",
+          "Drag the translation button to either edge of a page."
+        )
+      ],
+      [
+        "selection",
+        t3("划词翻译", "Selection shortcut"),
+        t3(
+          "选中文字后显示翻译按钮，点击后才会发送文字。",
+          "Show a button after selection. Only translate when clicked."
+        )
+      ],
+      [
+        "hover",
+        t3("悬停翻译", "Hover translation"),
+        t3(
+          "按住快捷键，悬停翻译一个段落。在仅译文模式下，悬停已译段落可查看原文。",
+          "Hold a key and hover to translate a paragraph. In translation-only mode hover again to see the original."
+        )
+      ],
+      [
+        "tripleSpace",
+        t3("连按三次空格翻译", "Triple-space translation"),
+        t3(
+          "普通输入框中连续按三次空格，预览译文后可手动替换。",
+          "In a regular text field, press space three times to preview a translation."
+        )
+      ],
+      [
+        "pageCaptions",
+        t3("翻译网页时一起翻译视频字幕", "Include video captions with page translation"),
+        t3(
+          "手动翻译网页时，一起翻译可见播放器的字幕。还原网页时停止。不会读取音频。",
+          "Translate visible player captions when you manually translate a page. Restoring stops linked captions. No audio is read."
+        )
+      ],
+      [
+        "captionPreload",
+        t3("预翻译视频字幕", "Translate video captions ahead"),
+        t3(
+          "播放时可提前将当前字幕轨接下来 10 秒内的最多 3 条字幕交给所选服务。可能产生额外用量，尤其是跳过部分视频时。",
+          "While playing, send up to 3 upcoming cues within 10 seconds on the active track to the selected service. Skipping ahead may incur extra usage."
+        )
+      ],
+      [
+        "subtitles",
+        t3("自动翻译字幕", "Automatic captions"),
+        t3(
+          "打开新页面时就翻译可见的视频或会议字幕。会议字幕只翻译当前内容。",
+          "Translate video or meeting captions on new pages. Meeting captions use the current text only."
+        )
+      ],
+      [
+        "enhance",
+        t3("增强翻译", "Translation enhancements"),
+        t3(
+          "保留 @账号、#话题和版本号。英译中时用内置公开词库和上下文识别品牌与型号，原位翻译 X 个人主页上的常见按钮。",
+          "Keep handles, hashtags and versions. For English to Chinese, identify brands and models using offline public data and context, and translate common X profile controls in place."
+        )
+      ],
+      [
+        "skipTarget",
+        t3("跳过目标语言", "Skip target language"),
+        t3(
+          "自动检测时，跳过已是目标语言的网页段落。",
+          "When detecting, skip paragraphs already in the target language."
+        )
+      ]
+    ], styles = styleOptions(t3);
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h1", { children: t3("阅读与交互", "Reading & controls") }),
+        /* @__PURE__ */ a3("p", { children: t3("更改即时保存在本机。", "Changes are saved on this device.") })
+      ] }) }),
+      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("语言与外观", "Language & appearance") }),
+        /* @__PURE__ */ a3(Option, { title: t3("界面语言", "Interface language"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            label: t3("界面语言", "Language"),
+            value: s3.locale,
+            items: [
+              ["zh", "中文"],
+              ["en", "English"]
+            ],
+            onSelect: (locale) => set({ locale })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("主题", "Theme"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: s3.theme,
+            label: t3("主题", "Theme"),
+            onSelect: (theme) => set({ theme }),
+            items: [
+              ["system", t3("跟随系统", "System")],
+              ["light", t3("浅色", "Light")],
+              ["dark", t3("深色", "Dark")]
+            ]
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("翻译方向", "Languages"), children: /* @__PURE__ */ a3(
+          Pair,
+          {
+            source: s3.source,
+            target: s3.target,
+            onChange: (source, target) => set({ source, target })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("输入框译为", "Writing language"), children: /* @__PURE__ */ a3(
+          Language,
+          {
+            value: s3.writing,
+            change: (value) => set({ writing: value }),
+            label: t3("输入框译为", "Writing language")
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("翻译范围", "Page scope"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: s3.scope,
+            label: t3("翻译范围", "Scope"),
+            items: [
+              ["article", t3("智能正文", "Article")],
+              ["full", t3("整个页面", "Full page")]
+            ],
+            onSelect: (scope) => set({ scope })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("网页显示", "Page display"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: s3.mode,
+            label: t3("网页显示", "Display"),
+            items: [
+              ["dual", t3("双语对照", "Bilingual")],
+              ["only", t3("仅译文", "Translation only")]
+            ],
+            onSelect: (mode) => set({ mode })
+          }
+        ) })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("译文样式", "Translation style") }),
+        /* @__PURE__ */ a3("div", { class: "reading-sample", style: { "--sample": s3.accent }, children: [
+          /* @__PURE__ */ a3("p", { children: "Every language opens a different window on the world." }),
+          /* @__PURE__ */ a3("p", { tabIndex: 0, class: "sample " + s3.style, style: { fontSize: s3.scale + "%" }, children: "每种语言都为我们打开了一扇观察世界的新窗。" })
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "chips", children: styles.map(([id, label]) => /* @__PURE__ */ a3("button", { "aria-pressed": s3.style === id, onClick: () => set({ style: id }), children: label }, id)) }),
+        /* @__PURE__ */ a3(Option, { title: t3("强调色", "Accent"), children: /* @__PURE__ */ a3("div", { class: "swatches", children: [
+          ["#078373", "#4062bc", "#8c54b8", "#d57921", "#c7496a"].map((color) => /* @__PURE__ */ a3(
+            "button",
+            {
+              "aria-label": color,
+              "aria-pressed": color === s3.accent,
+              style: { background: color },
+              onClick: () => set({ accent: color })
+            },
+            color
+          )),
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "color",
+              title: t3("自定义颜色", "Custom color"),
+              value: s3.accent,
+              onChange: (e3) => set({ accent: e3.currentTarget.value })
+            }
+          )
+        ] }) }),
+        ["scale", "captionScale"].map((key) => {
+          let label = key === "scale" ? t3("网页译文大小", "Page text size") : t3("字幕大小", "Caption size");
+          return /* @__PURE__ */ a3(Option, { title: label, children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                type: "range",
+                "aria-label": label,
+                min: 70,
+                max: key === "scale" ? 160 : 180,
+                step: 5,
+                value: s3[key],
+                onChange: (e3) => set({ [key]: Number(e3.currentTarget.value) })
+              }
+            ),
+            /* @__PURE__ */ a3("span", { children: [
+              s3[key],
+              "%"
+            ] })
+          ] }) }, key);
+        })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("快捷操作", "Quick actions") }),
+        switches.map(([key, title, hint]) => /* @__PURE__ */ a3(Option, { title, hint, children: /* @__PURE__ */ a3(Toggle, { label: title, checked: s3[key], onChange: (value) => set({ [key]: value }) }) }, key)),
+        s3.hover && /* @__PURE__ */ a3(Option, { title: t3("悬停快捷键", "Hover key"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: s3.hoverKey,
+            label: t3("悬停快捷键", "Hover key"),
+            items: [
+              ["Alt", "Alt"],
+              ["Shift", "Shift"],
+              ["Control", "Ctrl"]
+            ],
+            onSelect: (hoverKey) => set({ hoverKey })
+          }
+        ) })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack shortcuts", children: [
+        /* @__PURE__ */ a3("h2", { children: [
+          /* @__PURE__ */ a3(Keyboard, { size: 20 }),
+          t3("默认快捷键", "Default shortcuts")
+        ] }),
+        ["A", "W", "Q", "I"].map((letter, i4) => /* @__PURE__ */ a3(
+          Option,
+          {
+            title: [
+              t3("翻译 / 显示原文", "Translate / Restore"),
+              t3("翻译整个页面", "Translate full page"),
+              t3("翻译选中内容", "Translate selection"),
+              t3("翻译输入框", "Translate input")
+            ][i4],
+            children: /* @__PURE__ */ a3("div", { children: [
+              /* @__PURE__ */ a3("kbd", { children: "Alt" }),
+              " + ",
+              /* @__PURE__ */ a3("kbd", { children: letter })
+            ] })
+          },
+          letter
+        )),
+        /* @__PURE__ */ a3("small", { children: t3(
+          "油猴版可用 Alt+S 打开翻译面板，快捷键可能与网站冲突。",
+          "Alt+S opens the panel. Sites may override these shortcuts."
+        ) })
+      ] })
+    ] });
+  }
+  var blank = { domain: "", action: "manual", include: "", exclude: "" };
+  function Sites() {
+    let { s: s3, save, toast, t: t3, error, config } = useSession(), [form, set] = s2(blank), [edit, setEdit] = s2(""), [search, filter] = s2(""), actions2 = [
+      ["manual", t3("手动", "Manual")],
+      ["auto", t3("自动翻译", "Automatic")],
+      ["never", t3("禁用", "Disabled")]
+    ];
+    async function submit() {
+      let domain = normalizeDomain(form.domain);
+      if (!domain) {
+        toast(t3("请填写网站域名，例如 example.org", "Enter a domain such as example.org"), !0);
+        return;
+      }
+      try {
+        for (let selector of [form.include, form.exclude, form.captionSelector])
+          selector && document.querySelector(selector);
+      } catch {
+        toast(t3("CSS 选择器无效", "Invalid CSS selector"), !0);
+        return;
+      }
+      if (s3.rules.length >= 500 && !edit && !s3.rules.some((r3) => r3.domain === domain)) {
+        error("large");
+        return;
+      }
+      try {
+        !config.approved && form.action === "auto" && await confirmProvider(s3), await save({
+          rules: [{ ...form, domain }, ...s3.rules.filter((r3) => r3.domain !== domain && r3.domain !== edit)]
+        }), toast(t3("站点规则已保存", "Rule saved")), set(blank), setEdit("");
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h1", { children: t3("站点规则", "Site rules") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "精确域名优先于通配符。通配符仅匹配子域名。",
+          "Exact matches take precedence. Wildcards cover subdomains only."
+        ) })
+      ] }) }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("h2", { children: edit ? t3("编辑规则", "Edit rule") : t3("新增规则", "New rule") }),
+        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("域名", "Domain"),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                value: form.domain,
+                onInput: (e3) => set({ ...form, domain: e3.currentTarget.value }),
+                placeholder: "example.org / *.example.org"
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("目标语言", "Target language"),
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                value: form.target ?? "",
+                onChange: (e3) => set({ ...form, target: e3.currentTarget.value || void 0 }),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
+                  Object.keys(languages).map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
+                ]
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: form.action,
+            label: t3("站点行为", "Rule action"),
+            items: actions2,
+            onSelect: (action) => set({ ...form, action })
+          }
+        ),
+        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("只翻译这些区域（可选）", "Include selector (optional)"),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                placeholder: "article, .content",
+                value: form.include || "",
+                onInput: (e3) => set({ ...form, include: e3.currentTarget.value })
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("忽略这些区域（可选）", "Exclude selector (optional)"),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                placeholder: ".sidebar, .private",
+                value: form.exclude || "",
+                onInput: (e3) => set({ ...form, exclude: e3.currentTarget.value })
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("本站译文样式", "Site translation style"),
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                value: form.style ?? "",
+                onChange: (e3) => set({ ...form, style: e3.currentTarget.value || void 0 }),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
+                  styleOptions(t3).map(([style, label]) => /* @__PURE__ */ a3("option", { value: style, children: label }, style))
+                ]
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("字幕区域（可选）", "Caption selector (optional)"),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                value: form.captionSelector ?? "",
+                placeholder: ".player .active-cue",
+                maxLength: 256,
+                onInput: (e3) => set({ ...form, captionSelector: e3.currentTarget.value })
+              }
+            )
+          ] })
+        ] }),
+        form.captionSelector && /* @__PURE__ */ a3("small", { children: t3(
+          "双语字幕开启时，此选择器匹配的可见文字会交给翻译服务。请只选中当前字幕。",
+          "While captions are on, matching visible text goes to the provider. Limit this to the active cue."
+        ) }),
+        /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+          /* @__PURE__ */ a3("small", { children: form.action === "auto" ? t3(
+            `网页文字将自动交给 ${engine(s3.provider).name} 处理。`,
+            `Page text will be processed automatically by ${engine(s3.provider).name}.`
+          ) : t3("使用 CSS 选择器，多个区域用逗号分隔。", "Separate CSS selectors with commas.") }),
+          /* @__PURE__ */ a3("div", { class: "button-group", children: [
+            edit && /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                onClick: () => {
+                  setEdit(""), set(blank);
+                },
+                children: t3("取消", "Cancel")
+              }
+            ),
+            /* @__PURE__ */ a3("button", { class: "primary", onClick: submit, children: [
+              /* @__PURE__ */ a3(Plus, { size: 16 }),
+              t3("保存规则", "Save rule")
+            ] })
+          ] })
+        ] })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("h2", { children: [
+            t3("我的规则", "My rules"),
+            " · ",
+            s3.rules.length
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "search", children: [
+            /* @__PURE__ */ a3(Search, { size: 16 }),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                "aria-label": t3("搜索", "Search"),
+                value: search,
+                onInput: (e3) => filter(e3.currentTarget.value),
+                placeholder: t3("搜索域名", "Search domains")
+              }
+            )
+          ] })
+        ] }),
+        !s3.rules.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
+          /* @__PURE__ */ a3(Earth, { size: 30 }),
+          /* @__PURE__ */ a3("p", { children: t3("这里会列出你设置过的站点。", "Your site preferences will appear here.") })
+        ] }),
+        s3.rules.filter((r3) => r3.domain.includes(search.toLowerCase())).map((r3) => /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("div", { children: [
+            /* @__PURE__ */ a3("b", { children: r3.domain }),
+            /* @__PURE__ */ a3("small", { children: [
+              actions2.find(([k3]) => k3 === r3.action)?.[1],
+              r3.target ? " · " + languageName(r3.target, s3.locale) : "",
+              r3.style ? " · " + styleOptions(t3).find(([v3]) => v3 === r3.style)?.[1] : "",
+              r3.captionSelector ? " · " + t3("字幕", "Captions") : ""
+            ] })
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "actions", children: [
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("编辑", "Edit"),
+                onClick: () => {
+                  setEdit(r3.domain), set(r3), scrollPanelToTop();
+                },
+                children: /* @__PURE__ */ a3(Pencil, { size: 16 })
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("删除", "Delete"),
+                onClick: () => save({ rules: s3.rules.filter((rule) => rule.domain !== r3.domain) }).catch(error),
+                children: /* @__PURE__ */ a3(Trash, { size: 16 })
+              }
+            )
+          ] })
+        ] }, r3.domain))
+      ] })
+    ] });
+  }
+  function Privacy() {
+    let { s: s3, config, reload, t: t3, save, error, toast } = useSession(), file = _2(null);
+    async function importFile(input) {
+      if (input) {
+        if (input.size > 3e6) return error("large");
+        try {
+          let next = importPreferences(JSON.parse(await input.text()), s3);
+          if (!confirm(
+            t3(
+              "导入会替换偏好、术语和站点规则，自动翻译规则将改为手动。继续？",
+              "Replace preferences, glossary and site rules? Automatic site rules will become manual."
+            )
+          ))
+            return;
+          await save(next), toast(t3("配置已导入", "Preferences imported"));
+        } catch (e3) {
+          error(codeOf(e3) === "large" ? "large" : "invalid");
+        }
+      }
+    }
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h1", { children: t3("隐私与数据", "Privacy & data") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "本地存储，无需注册，未接入分析与广告服务。",
+          "No account, analytics or advertising services."
+        ) })
+      ] }) }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("h2", { children: [
+          /* @__PURE__ */ a3(ShieldCheck, { size: 20 }),
+          t3("数据去向", "Data flow")
+        ] }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "待译文字会发送给所选服务。网页、输入框、字幕和文件可能包含隐私，请仅在可信页面处理非敏感内容。",
+          "Text is sent to your selected service. Only process non-sensitive content on trusted pages."
+        ) }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "文件在当前网页的脚本沙箱内解析。系统朗读可能联网。",
+          "Files are parsed in the userscript sandbox. Speech may use a network connection."
+        ) }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "声音翻译每次都需确认。英语识别在本机完成，不调用麦克风。首次在本站使用会从 ccoreilly.github.io 下载约 41 MB 的模型。识别出的文字由所选服务翻译。",
+          "Audio translation needs confirmation each time. English recognition runs on device without a microphone. First use on a site downloads a 41 MB model from ccoreilly.github.io. Your selected service translates the recognised text."
+        ) }),
+        s3.provider !== "native" && /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("翻译服务授权", "Provider authorization"),
+            hint: config.approved ? t3(
+              "撤回后停止当前任务，清空内存缓存，自动翻译将暂停至下次授权。",
+              "Revoking stops current jobs, clears the memory cache and pauses automatic translation until you allow it again."
+            ) : t3(
+              "尚未授权，下次翻译时需要确认。",
+              "Not authorized. Confirm on your next translation."
+            ),
+            children: /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                disabled: !config.approved,
+                onClick: async () => {
+                  try {
+                    await rpc("revoke"), await reload(), toast(t3("已撤回授权", "Authorization revoked"));
+                  } catch (e3) {
+                    error(e3);
+                  }
+                },
+                children: t3("撤回授权", "Revoke access")
+              }
+            )
+          }
+        ),
+        /* @__PURE__ */ a3("div", { class: "callout", children: [
+          /* @__PURE__ */ a3(Info, { size: 19 }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "密钥和收藏保存在油猴脚本存储中，未额外加密。",
+            "Keys and saved items are stored by the userscript manager without additional encryption."
+          ) })
+        ] })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("缓存与备份", "Cache & backup") }),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("内存缓存", "In-memory cache"),
+            hint: t3(
+              "每个页面最多缓存 400 条，刷新网页后释放。",
+              "Up to 400 entries per page. Refreshing the page clears them."
+            ),
+            children: /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3("内存缓存", "Cache"),
+                checked: s3.cache,
+                onChange: (cache) => save({ cache }).catch(error)
+              }
+            )
+          }
+        ),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("清除翻译缓存", "Clear translations"),
+            hint: t3("不会影响术语、设置和收藏。", "Keeps glossary, settings and saved items."),
+            children: /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                onClick: () => rpc("clear").then(() => toast(t3("缓存已清除", "Cache cleared"))).catch(error),
+                children: [
+                  /* @__PURE__ */ a3(Trash, { size: 15 }),
+                  t3("清除缓存", "Clear cache")
+                ]
+              }
+            )
+          }
+        ),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("导入与导出", "Import & export"),
+            hint: t3(
+              "包含偏好、站点和术语。排除服务地址、密钥与收藏。",
+              "Includes preferences, rules and terms. Excludes providers, keys and saved items."
+            ),
+            children: [
+              /* @__PURE__ */ a3(
+                "input",
+                {
+                  hidden: !0,
+                  ref: file,
+                  type: "file",
+                  accept: ".json",
+                  onChange: (e3) => {
+                    importFile(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
+                  }
+                }
+              ),
+              /* @__PURE__ */ a3("div", { class: "button-group", children: [
+                /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => file.current?.click(), children: [
+                  /* @__PURE__ */ a3(Upload, { size: 15 }),
+                  t3("导入", "Import")
+                ] }),
+                /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    class: "secondary",
+                    onClick: () => downloadJSON({ version: 1, preferences: portable(s3) }, "open-translate-preferences.json"),
+                    children: [
+                      /* @__PURE__ */ a3(Download, { size: 15 }),
+                      t3("导出", "Export")
+                    ]
+                  }
+                )
+              ] })
+            ]
+          }
+        )
+      ] })
+    ] });
+  }
+
+  // src/ui/library.tsx
+  function Query({ value, change }) {
+    let { t: t3 } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "search", children: [
+      /* @__PURE__ */ a3(Search, { size: 16 }),
+      /* @__PURE__ */ a3(
+        "input",
+        {
+          value,
+          placeholder: t3("搜索原文或译文", "Search both languages"),
+          "aria-label": t3("搜索", "Search"),
+          onInput: (e3) => change(e3.currentTarget.value)
+        }
+      )
+    ] });
+  }
+  function fields(term) {
+    return term.from.toLowerCase() + "→" + (term.target ?? "*");
+  }
+  function merge(terms, added) {
+    let merged = /* @__PURE__ */ new Map();
+    for (let term of [...terms, ...added]) merged.set(fields(term), term);
+    if (merged.size > 2e3) throw new Error("large");
+    return [...merged.values()];
+  }
+  function Glossary() {
+    let { s: s3, t: t3, save, toast, error } = useSession(), empty = { from: "", to: "" }, [term, set] = s2(empty), [edit, editKey] = s2(""), [query, filter] = s2(""), [limit, more] = s2(40), input = _2(null), match = s3.glossary.filter(
+      (g3) => (g3.from + " " + g3.to).toLowerCase().includes(query.toLowerCase())
+    );
+    async function submit() {
+      try {
+        let entry = { ...term, from: term.from.trim(), to: term.to.trim() };
+        if (!entry.from || !entry.to) return;
+        await save({
+          glossary: merge(
+            s3.glossary.filter((g3) => fields(g3) !== edit),
+            [entry]
+          )
+        }), editKey(""), set(empty), toast(t3("术语已保存，重新翻译后生效。", "Term saved. Translate again to apply it."));
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    async function load(file) {
+      if (file)
+        try {
+          if (file.size > 2e6) throw new Error("large");
+          let text = await file.text(), data = file.name.endsWith(".json") ? JSON.parse(text) : text.split(/\r?\n/).filter((row) => row.trim()).map((row) => {
+            let [from, to, target] = row.split("	");
+            return { from, to, target: target || void 0 };
+          });
+          if (!Array.isArray(data) || !data.length || data.some(
+            (item) => !item || typeof item.from != "string" || typeof item.to != "string" || !item.from.trim() || !item.to.trim() || item.from.length > 100 || item.to.length > 200 || item.target && !langCodes.includes(item.target)
+          ))
+            throw new Error("invalid");
+          let clean3 = data.map(({ from, to, target }) => ({ from: from.trim(), to: to.trim(), target }));
+          await save({ glossary: merge(s3.glossary, clean3) }), toast(t3("术语已合并", "Glossary merged"));
+        } catch (e3) {
+          error(e3 instanceof Error && e3.message === "large" ? "large" : "invalid");
+        }
+    }
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h1", { children: t3("术语库", "Glossary") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "为名称、缩写或行业术语指定译法。相同词条优先使用目标语言匹配项。",
+          "Set translations for names and terminology. Language-specific entries take precedence."
+        ) })
+      ] }) }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("h2", { children: edit ? t3("修改术语", "Edit term") : t3("添加术语", "New term") }),
+        /* @__PURE__ */ a3(
+          "form",
+          {
+            class: "term-form",
+            onSubmit: (e3) => {
+              e3.preventDefault(), submit();
+            },
+            children: [
+              /* @__PURE__ */ a3("label", { class: "field", children: [
+                t3("原词", "Source term"),
+                /* @__PURE__ */ a3(
+                  "input",
+                  {
+                    value: term.from,
+                    placeholder: "Open Translate",
+                    required: !0,
+                    maxLength: 100,
+                    onInput: (e3) => set({ ...term, from: e3.currentTarget.value })
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ a3("label", { class: "field", children: [
+                t3("指定译法", "Preferred translation"),
+                /* @__PURE__ */ a3(
+                  "input",
+                  {
+                    value: term.to,
+                    placeholder: t3("开译", "Open Translate"),
+                    required: !0,
+                    maxLength: 200,
+                    onInput: (e3) => set({ ...term, to: e3.currentTarget.value })
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ a3("label", { class: "field", children: [
+                t3("应用于", "Apply to"),
+                /* @__PURE__ */ a3(
+                  "select",
+                  {
+                    class: "control",
+                    value: term.target ?? "",
+                    onChange: (e3) => set({ ...term, target: e3.currentTarget.value || void 0 }),
+                    children: [
+                      /* @__PURE__ */ a3("option", { value: "", children: t3("所有语言", "All languages") }),
+                      langCodes.map((lang) => /* @__PURE__ */ a3("option", { value: lang, children: languageName(lang, s3.locale) }, lang))
+                    ]
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ a3("div", { class: "button-group", children: [
+                edit && /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    type: "button",
+                    class: "icon-button",
+                    onClick: () => {
+                      editKey(""), set(empty);
+                    },
+                    title: t3("取消", "Cancel"),
+                    children: /* @__PURE__ */ a3(X, { size: 16 })
+                  }
+                ),
+                /* @__PURE__ */ a3("button", { class: "primary", disabled: !term.from.trim() || !term.to.trim(), type: "submit", children: [
+                  /* @__PURE__ */ a3(Plus, { size: 16 }),
+                  edit ? t3("保存", "Save") : t3("添加", "Add")
+                ] })
+              ] })
+            ]
+          }
+        )
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("h2", { children: [
+            t3("全部术语", "All terms"),
+            " · ",
+            s3.glossary.length
+          ] }),
+          /* @__PURE__ */ a3(Query, { value: query, change: filter })
+        ] }),
+        !match.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
+          /* @__PURE__ */ a3(BookOpen, { size: 32 }),
+          /* @__PURE__ */ a3("b", { children: query ? t3("未找到匹配术语", "No matching terms") : t3("从第一个常用词开始", "Start with a frequently used term") }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "将原词和译法填成相同内容，即可保留原文。",
+            "Use the same text on both sides to keep it unchanged."
+          ) })
+        ] }),
+        match.slice().reverse().slice(0, limit).map((g3) => /* @__PURE__ */ a3("div", { class: "term-item", children: [
+          /* @__PURE__ */ a3("span", { children: g3.from }),
+          /* @__PURE__ */ a3(ArrowRight, { size: 15 }),
+          /* @__PURE__ */ a3("b", { children: g3.to }),
+          /* @__PURE__ */ a3("small", { children: g3.target ? languageName(g3.target, s3.locale) : t3("所有语言", "All languages") }),
+          /* @__PURE__ */ a3("div", { class: "actions", children: [
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("编辑", "Edit"),
+                onClick: () => {
+                  set(g3), editKey(fields(g3)), scrollPanelToTop();
+                },
+                children: /* @__PURE__ */ a3(Pencil, { size: 16 })
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("移除", "Remove"),
+                onClick: () => save({ glossary: s3.glossary.filter((other) => other !== g3) }).catch(error),
+                children: /* @__PURE__ */ a3(Trash, { size: 16 })
+              }
+            )
+          ] })
+        ] }, fields(g3))),
+        match.length > limit && /* @__PURE__ */ a3("button", { class: "link", onClick: () => more(limit + 40), children: t3("显示更多", "Show more") }),
+        /* @__PURE__ */ a3(
+          "input",
+          {
+            ref: input,
+            hidden: !0,
+            type: "file",
+            accept: ".json,.tsv,.txt",
+            onChange: (e3) => {
+              load(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
+            }
+          }
+        ),
+        /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+          /* @__PURE__ */ a3("small", { children: t3(
+            "导入 JSON 或无表头 TSV（原词、译法、可选语言代码），同名词条会更新。",
+            "Import JSON or headerless TSV (term, translation, optional language code). Matching entries are updated."
+          ) }),
+          /* @__PURE__ */ a3("div", { class: "button-group", children: [
+            /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => input.current?.click(), children: [
+              /* @__PURE__ */ a3(Upload, { size: 15 }),
+              t3("导入", "Import")
+            ] }),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                disabled: !s3.glossary.length,
+                onClick: () => downloadJSON(s3.glossary, "glossary.json"),
+                children: [
+                  /* @__PURE__ */ a3(Download, { size: 15 }),
+                  t3("导出", "Export")
+                ]
+              }
+            )
+          ] })
+        ] })
+      ] })
+    ] });
+  }
+  function Library() {
+    let { s: s3, t: t3, error } = useSession(), [items, setItems] = s2([]), [search, query] = s2(""), [review, study] = s2(-1), [show, reveal] = s2(!1), [limit, more] = s2(30);
+    y2(() => {
+      let refresh = () => rpc("items").then(setItems).catch(error);
+      return refresh(), window.addEventListener("focus", refresh), () => window.removeEventListener("focus", refresh);
+    }, []);
+    let filtered = items.filter(
+      (i4) => (i4.original + " " + i4.translation).toLowerCase().includes(search.toLowerCase())
+    );
+    function exportCSV() {
+      let cell = (value) => '"' + (/^\s*[=+\-@]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"', csv = filtered.map(
+        (i4) => [i4.original, i4.translation, i4.source, i4.target, new Date(i4.created).toISOString()].map(cell).join(",")
+      ).join(`\r
+`);
+      download(
+        new Blob([`\uFEFFOriginal,Translation,From,To,Date\r
+` + csv], {
+          type: "text/csv;charset=utf-8"
+        }),
+        "open-translate-saved.csv"
+      );
+    }
+    let card = filtered[review];
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: [
+        /* @__PURE__ */ a3("div", { children: [
+          /* @__PURE__ */ a3("h1", { children: t3("我的收藏", "Saved translations") }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "只有你主动收藏的词句会保存在这里。",
+            "Only translations you explicitly save appear here."
+          ) })
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "button-group", children: [
+          /* @__PURE__ */ a3("button", { class: "secondary", disabled: !filtered.length, onClick: exportCSV, children: [
+            /* @__PURE__ */ a3(Download, { size: 16 }),
+            "CSV"
+          ] }),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              class: "primary",
+              disabled: !filtered.length,
+              onClick: () => {
+                study(card ? -1 : 0), reveal(!1);
+              },
+              children: [
+                /* @__PURE__ */ a3(BookOpen, { size: 16 }),
+                card ? t3("结束复习", "Finish") : t3("卡片复习", "Review")
+              ]
+            }
+          )
+        ] })
+      ] }),
+      card ? /* @__PURE__ */ a3("section", { class: "card study", children: [
+        /* @__PURE__ */ a3("small", { children: [
+          review + 1,
+          " / ",
+          filtered.length
+        ] }),
+        /* @__PURE__ */ a3("h2", { dir: "auto", children: card.original }),
+        show ? /* @__PURE__ */ a3("p", { dir: "auto", children: card.translation }) : /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => reveal(!0), children: t3("显示译文", "Reveal translation") }),
+        /* @__PURE__ */ a3(
+          "button",
+          {
+            class: "link",
+            onClick: () => {
+              study(review + 1 < filtered.length ? review + 1 : -1), reveal(!1);
+            },
+            children: [
+              review + 1 < filtered.length ? t3("下一张", "Next") : t3("完成", "Done"),
+              /* @__PURE__ */ a3(ChevronRight, { size: 16 })
+            ]
+          }
+        )
+      ] }) : /* @__PURE__ */ a3($, { children: [
+        /* @__PURE__ */ a3("div", { class: "row library-search", children: [
+          /* @__PURE__ */ a3("b", { children: [
+            t3("全部收藏", "Saved"),
+            " · ",
+            filtered.length
+          ] }),
+          /* @__PURE__ */ a3(Query, { value: search, change: query })
+        ] }),
+        !filtered.length && /* @__PURE__ */ a3("div", { class: "card empty", children: [
+          /* @__PURE__ */ a3(Star, { size: 32 }),
+          /* @__PURE__ */ a3("b", { children: search ? t3("没有匹配的收藏", "No matches") : t3("把有用的译文留在这里", "Save a useful translation") }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "在网页划词浮窗或文本翻译结果中点击星标。",
+            "Use Save in a selection popup or star a translation in the workspace."
+          ) })
+        ] }),
+        filtered.slice(0, limit).map((item) => /* @__PURE__ */ a3("article", { class: "card saved", children: [
+          /* @__PURE__ */ a3("div", { class: "row", children: [
+            /* @__PURE__ */ a3("small", { children: [
+              languageName(item.source, s3.locale),
+              " → ",
+              languageName(item.target, s3.locale),
+              " ·",
+              " ",
+              new Date(item.created).toLocaleDateString()
+            ] }),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("移除收藏", "Remove"),
+                onClick: () => rpc("forget", item.id).then(setItems).catch(error),
+                children: /* @__PURE__ */ a3(Trash, { size: 16 })
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("p", { dir: "auto", children: item.original }),
+          /* @__PURE__ */ a3("p", { dir: "auto", children: item.translation }),
+          /* @__PURE__ */ a3(
+            TextActions,
+            {
+              original: item.original,
+              result: item.translation,
+              source: item.source,
+              target: item.target
+            }
+          )
+        ] }, item.id)),
+        filtered.length > limit && /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => more(limit + 30), children: t3("显示更多", "Show more") })
+      ] })
+    ] });
+  }
+
+  // src/background/rate.ts
+  var burstMs = { google: 1050, bing: 1250 }, burstLimit = 20, startsKey = (id) => "ot." + id + ".starts.v1", cooldownKey = "ot.cooldowns.v1", maxCooldownMs = 9e5;
+  function validCooldown(deadline, now) {
+    return typeof deadline == "number" && Number.isSafeInteger(deadline) && deadline > now && deadline <= now + maxCooldownMs;
+  }
+  function recentStart(time, now) {
+    return Number.isSafeInteger(time) && time > now - 6e4 && time <= now;
+  }
+  function budget(id, starts, now, limit) {
+    let interval = burstMs[id], recent = 0;
+    for (; recent < starts.length && starts[recent] > now - interval; ) recent++;
+    let burstWait = recent < burstLimit ? 0 : starts[burstLimit - 1] + interval - now, minuteWait = !limit || starts.length < limit ? 0 : starts[limit - 1] + 6e4 - now;
+    return {
+      wait: Math.max(burstWait, minuteWait),
+      available: Math.min(burstLimit - recent, limit ? limit - starts.length : 1 / 0)
+    };
+  }
+  function check(signal) {
+    if (signal?.aborted) throw new Error("cancelled");
+  }
+  function delay(ms, signal) {
+    return check(signal), new Promise((resolve, reject) => {
+      let timer = setTimeout(() => {
+        signal.removeEventListener("abort", cancel2), resolve();
+      }, ms);
+      function cancel2() {
+        clearTimeout(timer), reject(new Error("cancelled"));
+      }
+      signal.addEventListener("abort", cancel2, { once: !0 });
+    });
+  }
+  var Pool = class {
+    constructor(limit) {
+      this.limit = limit;
+    }
+    limit;
+    waiting = /* @__PURE__ */ new Set();
+    urgent = /* @__PURE__ */ new Set();
+    paused = /* @__PURE__ */ new Set();
+    running = 0;
+    get hasUrgent() {
+      return this.urgent.size > 0;
+    }
+    async run(job, signal, urgent = !1, resume = !1) {
+      if (check(signal), this.running >= this.limit) {
+        let queue = urgent ? this.urgent : resume ? this.paused : this.waiting;
+        await new Promise((resolve, reject) => {
+          let ready = () => {
+            signal?.removeEventListener("abort", cancel2), resolve();
+          }, cancel2 = () => {
+            queue.delete(ready), reject(new Error("cancelled"));
+          };
+          queue.add(ready), signal?.addEventListener("abort", cancel2, { once: !0 });
+        });
+      } else this.running++;
+      try {
+        return check(signal), await job();
+      } finally {
+        let queue = this.urgent.size ? this.urgent : this.paused.size ? this.paused : this.waiting, next = queue.values().next().value;
+        next ? (queue.delete(next), next()) : this.running--;
+      }
+    }
+  }, WebWindow = class {
+    constructor(id, log) {
+      this.id = id;
+      this.log = log;
+    }
+    id;
+    log;
+    serial = new Pool(1);
+    active = 0;
+    concurrency = 3;
+    starts = [];
+    limit;
+    waiter;
+    waiterUrgent = !1;
+    wake() {
+      this.waiter?.abort();
+    }
+    setLimit(limit) {
+      limit !== this.limit && (this.limit = limit, this.wake());
+    }
+    async remaining() {
+      let stored = await this.log?.read(), now = Date.now(), recent = (time) => recentStart(time, now);
+      if (this.starts = this.starts.filter(recent), Array.isArray(stored)) {
+        let shared2 = stored.filter(recent).sort((a4, b) => b - a4);
+        for (let i4 = 0; i4 < shared2.length; i4++) this.starts[i4] = Math.max(this.starts[i4] ?? 0, shared2[i4]);
+      }
+      return budget(this.id, this.starts, now, this.limit);
+    }
+    async run(signal, send, urgent = !1, checkReady) {
+      check(signal), checkReady?.(), urgent && !this.waiterUrgent && this.wake();
+      let resume = !1;
+      for (; ; ) {
+        check(signal), checkReady?.();
+        let result = await this.serial.run(
+          async () => {
+            for (; ; ) {
+              check(signal), checkReady?.();
+              let limit = this.limit, { wait, available } = await this.remaining();
+              if (this.limit !== limit) continue;
+              if (check(signal), checkReady?.(), wait > 0 || this.active >= this.concurrency) {
+                if (!urgent && this.serial.hasUrgent) return null;
+                let waiter = this.waiter = new AbortController();
+                this.waiterUrgent = urgent;
+                try {
+                  await delay(Math.min(wait || 2e4, 2e4), AbortSignal.any([signal, waiter.signal]));
+                } catch (err2) {
+                  if (!waiter.signal.aborted) throw err2;
+                } finally {
+                  this.waiter === waiter && (this.waiter = void 0, this.waiterUrgent = !1);
+                }
+                if (check(signal), checkReady?.(), !urgent && this.serial.hasUrgent) return null;
+                continue;
+              }
+              let release = await this.log?.reserve?.(signal, available, limit);
+              if (release !== null)
+                try {
+                  if (release && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
+                  check(signal), checkReady?.();
+                  let response = send().finally(() => {
+                    this.active--, this.active === this.concurrency - 1 && this.wake();
+                  });
+                  return this.active++, this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response };
+                } finally {
+                  release?.();
+                }
+            }
+          },
+          signal,
+          urgent,
+          resume
+        );
+        if (result) return result.response;
+        resume = !0;
+      }
+    }
+  };
 
   // third_party/brands/catalog.json
   var catalog_default = {
@@ -8829,7 +10536,7 @@
   function needsSense(text, source, target) {
     return (source === "en" || source === "auto") && (target === "zh-CN" || target === "zh-TW") && (testWord.test(text) || /\bcooked\b/i.test(text));
   }
-  function clean(input) {
+  function clean2(input) {
     return input.replace(
       /https?:\/\/[^\s⟦⟧<>]+|(?<![\w.+-])[\w.+-]+@[\w.-]+\.\w+|[@#][\w.-]+|⟦\s*\d+\s*⟧/giu,
       " "
@@ -8874,12 +10581,12 @@
         return ["finance"];
     }
     let candidates2 = /* @__PURE__ */ new Set();
-    for (let [word2] of clean(text).matchAll(words))
+    for (let [word2] of clean2(text).matchAll(words))
       for (let topic of optionsFor(word2.toLowerCase())) candidates2.add(topic);
-    let evidence = typeof context == "string" ? context : context.before + " " + context.after, result = topics(clean(evidence.slice(-480)), candidates2);
+    let evidence = typeof context == "string" ? context : context.before + " " + context.after, result = topics(clean2(evidence.slice(-480)), candidates2);
     if (result.length) return result;
     if (typeof context != "string" && context.nearby) {
-      let broader = topics(clean(context.nearby), candidates2);
+      let broader = topics(clean2(context.nearby), candidates2);
       if (broader.length) return broader;
     }
   }
@@ -8967,7 +10674,7 @@
       }
     return names;
   }
-  var device = /\b(?:iPhone|iPad|MacBook|Pixel|Galaxy|Xperia|Surface|AirPods|Apple Watch|Vision Pro|Android|iOS|iPadOS|macOS|watchOS|Windows)(?:[ -](?:[A-Z]?\d+(?:\.\d+){0,2}[a-zA-Z]?|Duo|Fold|Flip|Pro|SE|Air|Plus|Max|Ultra|Mini|mini|Series|Studio|XL)){0,4}(?!\w)/g, software2 = /\b(?:VS Code|Visual Studio Code|GitHub Copilot|GitHub Actions|Apple Vision Pro|WebGPU|WebGL|Three\.js|Node\.js|Next\.js|Vue\.js|React Native|TypeScript|JavaScript|OpenAI|ChatGPT|Docker|GitHub|GitLab|PostgreSQL|PyTorch|TensorFlow|Hugging Face)(?: v?\d+(?:\.\d+){0,3})?(?!\w)/g, apiName = /\b[a-zA-Z]\w{0,63}(?:\.[a-zA-Z_$]\w{0,63}){0,6}\.[a-zA-Z_$]\w{0,63}[A-Z]\w{0,63}\b|\b(?:[a-z]{2,64}[A-Z][a-z]|[A-Z][a-z]{1,64}[A-Z][a-z]{1,64}[A-Z])\w{0,80}\b/g, reference = /\b(?:PR|MR) #\d{1,12}\b/g, labels = new Map(
+  var device = /\b(?:iPhone|iPad|MacBook|Pixel|Galaxy|Xperia|Surface|AirPods|Apple Watch|Vision Pro|Android|iOS|iPadOS|macOS|watchOS|Windows)(?:[ -](?:[A-Z]?\d+(?:\.\d+){0,2}[a-zA-Z]?|Duo|Fold|Flip|Pro|SE|Air|Plus|Max|Ultra|Mini|mini|Series|Studio|XL)){0,4}(?!\w)/g, software2 = /\b(?:VS Code|Visual Studio Code|GitHub Copilot|GitHub Actions|Apple Vision Pro|WebGPU|WebGL|Three\.js|Node\.js|Next\.js|Vue\.js|React Native|TypeScript|JavaScript|OpenAI|ChatGPT|Docker|GitHub|GitLab|PostgreSQL|PyTorch|TensorFlow|Hugging Face)(?: v?\d+(?:\.\d+){0,3})?(?!\w)/g, apiName = /\b[a-zA-Z]\w{0,63}(?:\.[a-zA-Z_$]\w{0,63}){0,6}\.[a-zA-Z_$]\w{0,63}[A-Z]\w{0,63}\b|\b(?:[a-z]{2,64}[A-Z][a-z]|[A-Z][a-z]{1,64}[A-Z][a-z]{1,64}[A-Z])\w{0,80}\b/g, reference = /\b(?:PR|MR) #\d{1,12}\b/g, labels2 = new Map(
     Object.entries({
       "go back": ["返回", "返回"],
       "back to top": ["返回顶部", "返回頂部"],
@@ -9035,7 +10742,7 @@
   function translateLabel(input, source, target) {
     if (target !== "zh-CN" && target !== "zh-TW" || source !== "en" && source !== "auto" || input.length > 64)
       return;
-    let trimmed = input.trim(), result = labels.get(trimmed.toLowerCase())?.[target === "zh-TW" ? 1 : 0];
+    let trimmed = input.trim(), result = labels2.get(trimmed.toLowerCase())?.[target === "zh-TW" ? 1 : 0];
     return result && input.replace(trimmed, result);
   }
   function protectIdentities(input, token) {
@@ -9131,7 +10838,7 @@
     return { prefix, body, suffix };
   }
 
-  // src/shared/text.ts
+  // src/shared/text-utils.ts
   var marker = /⟦\s*(\d+)\s*⟧/gu;
   function stripMarkers(text) {
     return text.replace(marker, "");
@@ -9142,6 +10849,11 @@
   function compact(text) {
     return text.replace(/\s+/gu, " ").trim();
   }
+  function markerList(text) {
+    return [...text.matchAll(marker)].map((m3) => m3[1]).join(",");
+  }
+
+  // src/shared/text.ts
   var utf8 = new TextEncoder();
   function chunks(text, limit) {
     if (limit < 32) throw new RangeError("Chunk limit too small");
@@ -9305,9 +11017,6 @@
         return parts2.join("");
       }
     };
-  }
-  function markerList(text) {
-    return [...text.matchAll(marker)].map((m3) => m3[1]).join(",");
   }
   async function translatePiece(input, translate2, protection, allowSplit = !0) {
     if (!hasWords(input)) return input;
@@ -9474,33 +11183,7 @@
     active.clear();
   }
 
-  // src/shared/platform.ts
-  var current;
-  function useScriptBridge(bridge) {
-    current = bridge;
-  }
-  function scriptBridge() {
-    if (!current) throw new Error("unavailable");
-    return current;
-  }
-  function scrollPanelToTop() {
-    scriptBridge().scroll();
-  }
-
-  // src/shared/messages.ts
-  var serviceSample = "Hello, world!";
-  async function rpc(type, ...args) {
-    if (!0)
-      return scriptBridge().send({ type, data: args[0] });
-    {
-      let reply = await (void 0).runtime.sendMessage({ type, data: args[0] });
-      if (!reply?.ok) throw new Error(reply?.error || "failed");
-      return reply.value;
-    }
-  }
-  function confirmProvider({ provider, connectionId }) {
-    return rpc("approve", { provider, connectionId });
-  }
+  // src/shared/translate.ts
   async function testSavedService(s3, group) {
     let target = s3.target === "en" ? "zh-CN" : s3.target;
     return s3.provider === "native" ? localTranslate({ ...s3, glossary: [], enhance: !1 }, serviceSample, "en", target) : (await rpc("translate", {
@@ -9536,1685 +11219,6 @@
       target
     });
   }
-  function cancel(group) {
-    rpc("cancel", group).catch(() => {
-    });
-  }
-  function newGroup() {
-    return Math.random().toString(36).slice(2) + Date.now().toString(36);
-  }
-
-  // src/shared/errors.ts
-  var labels2 = {
-    speechMedia: [
-      "请只播放一个可见的视频或音频，再开启声音翻译。",
-      "Play one visible audio or video element, then try again."
-    ],
-    speechTrack: [
-      "无法读取此音轨。请检查原视频声音、跨域限制或改用播放器字幕。",
-      "Audio unavailable. Check the audio track or site restrictions, or try player captions."
-    ],
-    speechUnavailable: [
-      "当前浏览器或页面不支持本机听译，请尝试双语字幕。",
-      "On-device audio translation is unavailable here. Try bilingual captions."
-    ],
-    speechModel: [
-      "英语识别包下载或校验失败，请检查网络并重试。",
-      "Could not download or verify the English model. Check the connection and retry."
-    ],
-    speechSlow: [
-      "设备暂时跟不上音频，已停止听译。请降低播放速度再试。",
-      "Recognition fell behind and stopped. Try a slower playback speed."
-    ],
-    speechLanguage: [
-      "本机听译目前仅识别英语，请选择英语或自动检测。",
-      "Audio input currently supports English. Select English or Detect language."
-    ],
-    key: ["请先到「翻译服务」填写 API 密钥。", "Add an API key in Translation services."],
-    endpoint: [
-      "请填写不含账号、查询参数和片段的 HTTPS 地址，或使用本机服务。",
-      "Use an HTTPS or loopback URL without credentials, query or fragment."
-    ],
-    permission: [
-      "请先在翻译服务中授权访问此地址。",
-      "Grant access to this endpoint in Translation services."
-    ],
-    networkRetry: ["翻译连接暂时中断，将自动重试。", "Connection interrupted. Retrying automatically."],
-    networkRedirect: [
-      "翻译请求跳转到了其他域名，已停止请求。请检查网络或服务地址。",
-      "Translation stopped after a cross-origin redirect. Check the network or service URL."
-    ],
-    networkSetup: [
-      "脚本管理器未能发起请求，请检查服务地址和域名授权。",
-      "The userscript manager could not start the request. Check the service URL and host permissions."
-    ],
-    network: [
-      "连接失败，请检查网络、服务地址或跨域设置。",
-      "Connection failed. Check your network, service URL and CORS settings."
-    ],
-    model: ["请检查模型名称。", "Check the model name."],
-    modelsPath: [
-      "无法推断模型列表地址。请填写以 /v1 或 /chat/completions 结尾的地址，或手动输入模型。",
-      "Use a URL ending in /v1 or /chat/completions, or enter the model manually."
-    ],
-    modelsEmpty: [
-      "没有找到可选模型。请检查服务权限，或手动输入模型名称。",
-      "No models found. Check your access or enter a model manually."
-    ],
-    source: ["请指定原文语言。", "Choose a source language."],
-    response: [
-      "服务未返回有效译文，请检查模型和语言。",
-      "No valid translation returned. Check the model and languages."
-    ],
-    timeout: ["翻译超时，请稍后重试。", "Translation timed out. Please retry."],
-    empty: ["服务返回了空译文。", "The service returned empty text."],
-    markers: [
-      "译文中的格式标记不完整，已保留原文。",
-      "The translation lost formatting markers. Original preserved."
-    ],
-    length: ["文本过长，请分段翻译。", "Text is too long. Split it into shorter passages."],
-    cancelled: ["已停止翻译。", "Translation stopped."],
-    blocked: ["此站已停用翻译，请先修改站点规则。", "Translation is disabled by a site rule."],
-    capture: [
-      "未能截取当前标签页。请点浏览器工具栏中的扩展图标重新框选，或直接粘贴截图到文件工作台。",
-      "Could not capture this tab. Reopen the toolbar popup or paste a screenshot into Files."
-    ],
-    unavailable: [
-      "此页无法注入扩展。请打开普通网页或刷新后重试。",
-      "Open a normal web page or reload this tab to use the extension."
-    ],
-    consent: ["请在扩展面板确认所选服务。", "Confirm the selected service in the popup."],
-    changed: ["设置已变更，请重新翻译。", "Settings changed. Translate again."],
-    native: [
-      "浏览器不支持本地翻译或当前语言对。请更换服务或指定原文语言。",
-      "On-device translation is unavailable. Change the service or choose another language pair."
-    ],
-    download: [
-      "请在工作台选择原文语言，点击翻译以下载浏览器语言包。",
-      "Choose the source language and click Translate in the workspace to download the language pack."
-    ],
-    invalid: ["格式有误，请检查文件或配置。", "Invalid file or configuration."],
-    large: ["文件超过处理上限，请拆分后重试。", "File exceeds processing limits. Try a smaller file."],
-    encrypted: ["暂不支持加密或受 DRM 保护的文件。", "Encrypted or DRM-protected files are unsupported."],
-    noText: [
-      "未找到可翻译的文字，请检查文件或选择正确的识别语言。",
-      "No text found. Check the file or OCR language."
-    ],
-    ocr: [
-      "本地识别失败，请检查图片或识别语言。",
-      "Local OCR failed. Check the image or recognition language."
-    ],
-    failed: ["处理失败，请重试或检查设置。", "Operation failed. Retry or check settings."],
-    "http:400": [
-      "请求无效，请检查语言和模型设置。",
-      "Invalid request. Check languages and model settings."
-    ],
-    "http:401": ["密钥无效或已过期。", "Invalid or expired API key."],
-    "http:403": ["服务拒绝访问，请检查密钥和权限。", "Access denied. Check API key and permissions."],
-    "http:404": ["未找到服务地址或模型。", "Service endpoint or model not found."],
-    "http:429": [
-      "翻译服务暂时限制了请求，请稍后重试。",
-      "The translation service is limiting requests. Try again later."
-    ],
-    "http:456": ["本月翻译额度已用完。", "Translation quota exhausted."]
-  };
-  function codeOf(err2) {
-    let msg = err2 instanceof Error ? err2.message : typeof err2 == "string" ? err2 : "failed";
-    return Object.hasOwn(labels2, msg) || /^http:\d{3}$/.test(msg) ? msg : "failed";
-  }
-  function explain(error, locale) {
-    let code = codeOf(error);
-    return labels2[code] ? labels2[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
-  }
-
-  // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
-  var f3 = /* @__PURE__ */ Symbol.for("pv"), o3 = 0;
-  function a3(t3, e3, n2, u3, a4, i4) {
-    e3 || (e3 = {});
-    var c3, l3, p3 = e3;
-    if ("ref" in p3 && typeof t3 != "function") for (l3 in p3 = {}, e3) l3 == "ref" ? c3 = e3[l3] : p3[l3] = e3[l3];
-    var s3 = { type: t3, props: p3, key: n2, ref: c3, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: f3, __v: --o3, __i: -1, __u: 0 };
-    return (a4 || i4) && (s3.__source = a4, s3.__self = i4), n.vnode && n.vnode(s3), s3;
-  }
-
-  // src/ui/common.tsx
-  var Session = Q(null);
-  function useSession() {
-    return T2(Session);
-  }
-  function fallbackLocale() {
-    return (typeof document < "u" && document.documentElement?.lang || !1 || "").toLowerCase().startsWith("zh") ? "zh" : "en";
-  }
-  var ErrorBoundary = class extends x {
-    static contextType = Session;
-    state = {
-      failed: !1,
-      resetKey: this.props.resetKey
-    };
-    static getDerivedStateFromError() {
-      return { failed: !0 };
-    }
-    static getDerivedStateFromProps(props, state) {
-      return props.resetKey !== state.resetKey ? { failed: !1, resetKey: props.resetKey } : null;
-    }
-    componentDidCatch() {
-    }
-    recover = () => {
-      this.setState({ failed: !1, resetKey: this.props.resetKey }), this.props.onReset ? this.props.onReset() : typeof location < "u" && location.reload();
-    };
-    render() {
-      if (!this.state.failed) return this.props.children;
-      let locale = this.context?.s.locale ?? fallbackLocale(), t3 = (zh2, en) => locale === "zh" ? zh2 : en;
-      return /* @__PURE__ */ a3("div", { class: "card empty", role: "alert", children: [
-        /* @__PURE__ */ a3(CircleExclamationPoint, { size: 28 }),
-        /* @__PURE__ */ a3("b", { children: t3("页面加载出现异常", "Something went wrong") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "当前视图遇到意外错误，你可以重新加载以恢复。",
-          "This view encountered an unexpected error. Reload to recover."
-        ) }),
-        /* @__PURE__ */ a3("button", { type: "button", class: "primary", onClick: this.recover, children: t3("重新加载", "Reload") })
-      ] });
-    }
-  };
-  function Toggle({
-    label,
-    checked,
-    onChange,
-    disabled = !1
-  }) {
-    return /* @__PURE__ */ a3(
-      "button",
-      {
-        role: "switch",
-        type: "button",
-        "aria-label": label,
-        "aria-checked": checked,
-        disabled,
-        class: "switch",
-        onClick: () => onChange(!checked),
-        children: /* @__PURE__ */ a3("span", {})
-      }
-    );
-  }
-  function Tabs({
-    value,
-    items,
-    onSelect,
-    label
-  }) {
-    return /* @__PURE__ */ a3("div", { class: "tabs", role: "group", "aria-label": label, children: items.map(([id, name]) => /* @__PURE__ */ a3("button", { type: "button", "aria-pressed": value === id, onClick: () => onSelect(id), children: name }, id)) });
-  }
-  function Language({
-    value,
-    change,
-    auto = !1,
-    label,
-    disabled = !1
-  }) {
-    let { s: s3 } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
-      /* @__PURE__ */ a3(
-        "select",
-        {
-          "aria-label": label,
-          value,
-          disabled,
-          onChange: (event) => change(event.currentTarget.value),
-          children: [
-            auto && /* @__PURE__ */ a3("option", { value: "auto", children: languageName("auto", s3.locale) }),
-            langCodes.map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
-          ]
-        }
-      ),
-      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
-    ] });
-  }
-  function Pair({
-    source,
-    target,
-    onChange,
-    detected,
-    disabled = !1
-  }) {
-    let { s: s3, t: t3 } = useSession();
-    function swap() {
-      let to = source === "auto" ? detected : source;
-      onChange(target, to && to !== target ? to : target === "en" ? "zh-CN" : "en");
-    }
-    return /* @__PURE__ */ a3("div", { class: "pair", children: [
-      /* @__PURE__ */ a3(
-        Language,
-        {
-          value: source,
-          auto: !0,
-          change: (v3) => onChange(v3, target),
-          label: t3("原文语言", "Source language"),
-          disabled
-        }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          type: "button",
-          class: "icon-button swap",
-          disabled,
-          "aria-label": t3("交换语言", "Swap languages"),
-          title: t3("交换语言", "Swap languages") + (detected ? " · " + languageName(detected, s3.locale) : ""),
-          onClick: swap,
-          children: /* @__PURE__ */ a3(ArrowLeftRight, { size: 16 })
-        }
-      ),
-      /* @__PURE__ */ a3(
-        Language,
-        {
-          value: target,
-          change: (v3) => onChange(source, v3),
-          label: t3("目标语言", "Target language"),
-          disabled
-        }
-      )
-    ] });
-  }
-  function ProviderSelect({
-    value,
-    change,
-    disabled = !1
-  }) {
-    let { t: t3 } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
-      /* @__PURE__ */ a3(
-        "select",
-        {
-          "aria-label": t3("翻译服务", "Translation service"),
-          disabled,
-          value,
-          onChange: (event) => change(event.currentTarget.value),
-          children: engineIds.map((id) => /* @__PURE__ */ a3("option", { value: id, children: [
-            id === "bing" ? t3("微软翻译 · 免密钥", "Microsoft Translator · web") : engine(id).name,
-            id === "native" ? t3(" · 本地", " · local") : ""
-          ] }, id))
-        }
-      ),
-      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
-    ] });
-  }
-  function changePage(page, query = "") {
-    if (!0) return scriptBridge().navigate(page, query);
-    location.hash = page + (query ? "?" + query : "");
-  }
-  function ServicePicker({ disabled = !1 }) {
-    let { s: s3, config, save, t: t3, error } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "service-picker", children: [
-      /* @__PURE__ */ a3(
-        ProviderSelect,
-        {
-          value: s3.provider,
-          disabled,
-          change: (id) => {
-            !engine(id).free && !config.configured.includes(id) || engine(id).custom && !s3.profiles[id] ? changePage("services", "engine=" + id) : save({ provider: id }).catch(error);
-          }
-        }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          type: "button",
-          disabled,
-          class: "icon-button",
-          title: t3("配置翻译服务", "Manage services"),
-          onClick: () => changePage("services"),
-          children: /* @__PURE__ */ a3(Settings2, { size: 17 })
-        }
-      )
-    ] });
-  }
-  function Processing({ provider }) {
-    let { t: t3 } = useSession(), name = engine(provider).name;
-    return /* @__PURE__ */ a3("span", { children: provider === "native" ? t3("由浏览器在本机翻译", "Processed on device by your browser") : t3(`点击翻译后，所选文字会发送至 ${name}。`, `Translation sends text to ${name}.`) });
-  }
-  function TextActions({
-    original,
-    result,
-    source,
-    target
-  }) {
-    let { t: t3, toast, error } = useSession(), [saved, setSaved] = s2(!1);
-    y2(() => setSaved(!1), [original, result, target]);
-    async function copy() {
-      try {
-        await navigator.clipboard.writeText(result), toast(t3("译文已复制", "Translation copied"));
-      } catch {
-        toast(t3("请选中译文手动复制", "Select the translation to copy manually."), !0);
-      }
-    }
-    async function remember() {
-      try {
-        await rpc("add", { original, translation: result, source, target }), setSaved(!0), toast(t3("已添加到收藏", "Saved to library"));
-      } catch (e3) {
-        error(e3);
-      }
-    }
-    return /* @__PURE__ */ a3("div", { class: "actions", children: [
-      "speechSynthesis" in window && /* @__PURE__ */ a3(
-        "button",
-        {
-          class: "icon-button",
-          title: t3("朗读译文", "Read translation aloud"),
-          onClick: () => {
-            let u3 = new SpeechSynthesisUtterance(result);
-            u3.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(u3);
-          },
-          children: /* @__PURE__ */ a3(Volume2, { size: 17 })
-        }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          class: "icon-button",
-          title: t3("收藏译文", "Save translation"),
-          disabled: saved,
-          onClick: remember,
-          children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
-        }
-      ),
-      /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
-    ] });
-  }
-  function download(blob, name) {
-    let url = URL.createObjectURL(blob), a4 = document.createElement("a");
-    a4.href = url, a4.download = name.replace(/[\\/:*?"<>|]/g, "_"), !0, a4.click(), a4.remove(), setTimeout(() => URL.revokeObjectURL(url), 3e4);
-  }
-  function downloadJSON(value, name) {
-    download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
-  }
-
-  // src/shared/settings.ts
-  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
-  function defaults(locale = "zh") {
-    let chinese = locale.toLowerCase().startsWith("zh");
-    return {
-      provider: "google",
-      profiles: {},
-      minuteLimits: {},
-      source: "auto",
-      target: chinese ? "zh-CN" : "en",
-      writing: chinese ? "en" : "zh-CN",
-      mode: "dual",
-      scope: "article",
-      style: "line",
-      scale: 100,
-      accent: "#078373",
-      theme: "system",
-      locale: chinese ? "zh" : "en",
-      tone: "natural",
-      floating: !0,
-      selection: !0,
-      hover: !1,
-      hoverKey: "Alt",
-      tripleSpace: !1,
-      subtitles: !1,
-      pageCaptions: !0,
-      captionPreload: !0,
-      captionScale: 100,
-      skipTarget: !0,
-      enhance: !0,
-      cache: !0,
-      rules: [],
-      glossary: []
-    };
-  }
-  function pick(list, value, fallback) {
-    return list.includes(value) ? value : fallback;
-  }
-  function clamp(value, min, max2, fallback = 100) {
-    return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
-  }
-  function record(v3) {
-    return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
-  }
-  function clean2(s3, max2 = 300) {
-    return typeof s3 == "string" ? s3.trim().slice(0, max2) : "";
-  }
-  function normalizeDomain(raw) {
-    let input = raw.trim().toLowerCase(), wildcard = input.startsWith("*.");
-    try {
-      let value = wildcard ? input.slice(2) : input, url = new URL(value.includes("://") ? value : "https://" + value);
-      return !/^https?:$/.test(url.protocol) || url.username || url.password || url.hostname.includes("*") || !/^[a-z0-9_.-]+$|^\[[a-f0-9:]+\]$/.test(url.hostname) || wildcard && !url.hostname.includes(".") ? "" : (wildcard ? "*." : "") + url.hostname;
-    } catch {
-      return "";
-    }
-  }
-  function matchingRule(rules, host) {
-    let name = host.toLowerCase();
-    return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
-  }
-  function normalizeSettings(value, locale = "zh") {
-    let result = defaults(locale);
-    if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
-      for (let id of ["google", "bing"]) {
-        let n2 = value.minuteLimits[id];
-        typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
-      }
-    for (let key of [
-      "floating",
-      "selection",
-      "hover",
-      "tripleSpace",
-      "subtitles",
-      "pageCaptions",
-      "captionPreload",
-      "skipTarget",
-      "enhance",
-      "cache"
-    ])
-      typeof value[key] == "boolean" && (result[key] = value[key]);
-    if (record(value.profiles))
-      for (let id of engineIds) {
-        let p3 = value.profiles[id];
-        if (!record(p3)) continue;
-        let url = clean2(p3.url, 1024);
-        result.profiles[id] = {
-          url: engine(id).custom && validEndpoint(url) ? url : void 0,
-          model: clean2(p3.model, 128) || void 0,
-          region: clean2(p3.region, 64) || void 0,
-          guide: supportsPrompt(id) && clean2(p3.guide, 500) || void 0,
-          context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
-          pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
-          selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
-        };
-      }
-    if (Array.isArray(value.rules))
-      for (let raw of value.rules.slice(0, 500)) {
-        if (!record(raw)) continue;
-        let domain = normalizeDomain(clean2(raw.domain));
-        !domain || result.rules.some((r3) => r3.domain === domain) || result.rules.push({
-          domain,
-          action: pick(["auto", "never", "manual"], raw.action, "manual"),
-          include: clean2(raw.include, 512),
-          exclude: clean2(raw.exclude, 512),
-          captionSelector: clean2(raw.captionSelector, 256) || void 0,
-          style: translationStyles.find((v3) => v3 === raw.style),
-          target: langCodes.includes(raw.target) ? raw.target : void 0
-        });
-      }
-    if (Array.isArray(value.glossary))
-      for (let raw of value.glossary.slice(0, 2e3)) {
-        if (!record(raw)) continue;
-        let from = clean2(raw.from, 100), to = clean2(raw.to, 200);
-        from && to && result.glossary.push({
-          from,
-          to,
-          target: langCodes.includes(raw.target) ? raw.target : void 0
-        });
-      }
-    return result;
-  }
-  function portable(settings) {
-    let { profiles, provider, connectionId, ...rest } = settings;
-    return rest;
-  }
-  function importPreferences(input, current3) {
-    if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
-    let s3 = normalizeSettings({
-      ...input.preferences,
-      profiles: current3.profiles,
-      provider: current3.provider
-    });
-    return s3.rules = s3.rules.map((r3) => ({
-      ...r3,
-      action: r3.action === "auto" ? "manual" : r3.action,
-      // A remote settings file cannot convert page text into an automatic caption feed.
-      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
-  }
-  function choose(s3, zh2, en) {
-    return s3.locale === "zh" ? zh2 : en;
-  }
-
-  // src/ui/preferences.tsx
-  function Option({
-    title,
-    hint,
-    children
-  }) {
-    return /* @__PURE__ */ a3("div", { class: "row", children: [
-      /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h3", { children: title }),
-        hint && /* @__PURE__ */ a3("small", { children: hint })
-      ] }),
-      children
-    ] });
-  }
-  function styleOptions(t3) {
-    return [
-      ["line", t3("侧边线", "Line")],
-      ["tint", t3("浅底色", "Tint")],
-      ["plain", t3("无样式", "Plain")],
-      ["underline", t3("下划线", "Underline")],
-      ["blur", t3("模糊", "Blur")]
-    ];
-  }
-  function SettingsPage() {
-    let { s: s3, t: t3, error, save } = useSession(), set = (patch) => save(patch).catch(error), switches = [
-      [
-        "floating",
-        t3("网页悬浮按钮", "Floating button"),
-        t3(
-          "在网页侧边显示翻译开关，拖动可调整位置。",
-          "Drag the translation button to either edge of a page."
-        )
-      ],
-      [
-        "selection",
-        t3("划词翻译", "Selection shortcut"),
-        t3(
-          "选中文字后显示翻译按钮，点击后才会发送文字。",
-          "Show a button after selection. Only translate when clicked."
-        )
-      ],
-      [
-        "hover",
-        t3("悬停翻译", "Hover translation"),
-        t3(
-          "按住快捷键，悬停翻译一个段落。在仅译文模式下，悬停已译段落可查看原文。",
-          "Hold a key and hover to translate a paragraph. In translation-only mode hover again to see the original."
-        )
-      ],
-      [
-        "tripleSpace",
-        t3("连按三次空格翻译", "Triple-space translation"),
-        t3(
-          "普通输入框中连续按三次空格，预览译文后可手动替换。",
-          "In a regular text field, press space three times to preview a translation."
-        )
-      ],
-      [
-        "pageCaptions",
-        t3("翻译网页时一起翻译视频字幕", "Include video captions with page translation"),
-        t3(
-          "手动翻译网页时，一起翻译可见播放器的字幕。还原网页时停止。不会读取音频。",
-          "Translate visible player captions when you manually translate a page. Restoring stops linked captions. No audio is read."
-        )
-      ],
-      [
-        "captionPreload",
-        t3("预翻译视频字幕", "Translate video captions ahead"),
-        t3(
-          "播放时可提前将当前字幕轨接下来 10 秒内的最多 3 条字幕交给所选服务。可能产生额外用量，尤其是跳过部分视频时。",
-          "While playing, send up to 3 upcoming cues within 10 seconds on the active track to the selected service. Skipping ahead may incur extra usage."
-        )
-      ],
-      [
-        "subtitles",
-        t3("自动翻译字幕", "Automatic captions"),
-        t3(
-          "打开新页面时就翻译可见的视频或会议字幕。会议字幕只翻译当前内容。",
-          "Translate video or meeting captions on new pages. Meeting captions use the current text only."
-        )
-      ],
-      [
-        "enhance",
-        t3("增强翻译", "Translation enhancements"),
-        t3(
-          "保留 @账号、#话题和版本号。英译中时用内置公开词库和上下文识别品牌与型号，原位翻译 X 个人主页上的常见按钮。",
-          "Keep handles, hashtags and versions. For English to Chinese, identify brands and models using offline public data and context, and translate common X profile controls in place."
-        )
-      ],
-      [
-        "skipTarget",
-        t3("跳过目标语言", "Skip target language"),
-        t3(
-          "自动检测时，跳过已是目标语言的网页段落。",
-          "When detecting, skip paragraphs already in the target language."
-        )
-      ]
-    ], styles = styleOptions(t3);
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h1", { children: t3("阅读与交互", "Reading & controls") }),
-        /* @__PURE__ */ a3("p", { children: t3("更改即时保存在本机。", "Changes are saved on this device.") })
-      ] }) }),
-      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("语言与外观", "Language & appearance") }),
-        /* @__PURE__ */ a3(Option, { title: t3("界面语言", "Interface language"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            label: t3("界面语言", "Language"),
-            value: s3.locale,
-            items: [
-              ["zh", "中文"],
-              ["en", "English"]
-            ],
-            onSelect: (locale) => set({ locale })
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("主题", "Theme"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: s3.theme,
-            label: t3("主题", "Theme"),
-            onSelect: (theme) => set({ theme }),
-            items: [
-              ["system", t3("跟随系统", "System")],
-              ["light", t3("浅色", "Light")],
-              ["dark", t3("深色", "Dark")]
-            ]
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("翻译方向", "Languages"), children: /* @__PURE__ */ a3(
-          Pair,
-          {
-            source: s3.source,
-            target: s3.target,
-            onChange: (source, target) => set({ source, target })
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("输入框译为", "Writing language"), children: /* @__PURE__ */ a3(
-          Language,
-          {
-            value: s3.writing,
-            change: (value) => set({ writing: value }),
-            label: t3("输入框译为", "Writing language")
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("翻译范围", "Page scope"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: s3.scope,
-            label: t3("翻译范围", "Scope"),
-            items: [
-              ["article", t3("智能正文", "Article")],
-              ["full", t3("整个页面", "Full page")]
-            ],
-            onSelect: (scope) => set({ scope })
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("网页显示", "Page display"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: s3.mode,
-            label: t3("网页显示", "Display"),
-            items: [
-              ["dual", t3("双语对照", "Bilingual")],
-              ["only", t3("仅译文", "Translation only")]
-            ],
-            onSelect: (mode) => set({ mode })
-          }
-        ) })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("译文样式", "Translation style") }),
-        /* @__PURE__ */ a3("div", { class: "reading-sample", style: { "--sample": s3.accent }, children: [
-          /* @__PURE__ */ a3("p", { children: "Every language opens a different window on the world." }),
-          /* @__PURE__ */ a3("p", { tabIndex: 0, class: "sample " + s3.style, style: { fontSize: s3.scale + "%" }, children: "每种语言都为我们打开了一扇观察世界的新窗。" })
-        ] }),
-        /* @__PURE__ */ a3("div", { class: "chips", children: styles.map(([id, label]) => /* @__PURE__ */ a3("button", { "aria-pressed": s3.style === id, onClick: () => set({ style: id }), children: label }, id)) }),
-        /* @__PURE__ */ a3(Option, { title: t3("强调色", "Accent"), children: /* @__PURE__ */ a3("div", { class: "swatches", children: [
-          ["#078373", "#4062bc", "#8c54b8", "#d57921", "#c7496a"].map((color) => /* @__PURE__ */ a3(
-            "button",
-            {
-              "aria-label": color,
-              "aria-pressed": color === s3.accent,
-              style: { background: color },
-              onClick: () => set({ accent: color })
-            },
-            color
-          )),
-          /* @__PURE__ */ a3(
-            "input",
-            {
-              type: "color",
-              title: t3("自定义颜色", "Custom color"),
-              value: s3.accent,
-              onChange: (e3) => set({ accent: e3.currentTarget.value })
-            }
-          )
-        ] }) }),
-        ["scale", "captionScale"].map((key) => {
-          let label = key === "scale" ? t3("网页译文大小", "Page text size") : t3("字幕大小", "Caption size");
-          return /* @__PURE__ */ a3(Option, { title: label, children: /* @__PURE__ */ a3("div", { class: "slider", children: [
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                type: "range",
-                "aria-label": label,
-                min: 70,
-                max: key === "scale" ? 160 : 180,
-                step: 5,
-                value: s3[key],
-                onChange: (e3) => set({ [key]: Number(e3.currentTarget.value) })
-              }
-            ),
-            /* @__PURE__ */ a3("span", { children: [
-              s3[key],
-              "%"
-            ] })
-          ] }) }, key);
-        })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("快捷操作", "Quick actions") }),
-        switches.map(([key, title, hint]) => /* @__PURE__ */ a3(Option, { title, hint, children: /* @__PURE__ */ a3(Toggle, { label: title, checked: s3[key], onChange: (value) => set({ [key]: value }) }) }, key)),
-        s3.hover && /* @__PURE__ */ a3(Option, { title: t3("悬停快捷键", "Hover key"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: s3.hoverKey,
-            label: t3("悬停快捷键", "Hover key"),
-            items: [
-              ["Alt", "Alt"],
-              ["Shift", "Shift"],
-              ["Control", "Ctrl"]
-            ],
-            onSelect: (hoverKey) => set({ hoverKey })
-          }
-        ) })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack shortcuts", children: [
-        /* @__PURE__ */ a3("h2", { children: [
-          /* @__PURE__ */ a3(Keyboard, { size: 20 }),
-          t3("默认快捷键", "Default shortcuts")
-        ] }),
-        ["A", "W", "Q", "I"].map((letter, i4) => /* @__PURE__ */ a3(
-          Option,
-          {
-            title: [
-              t3("翻译 / 显示原文", "Translate / Restore"),
-              t3("翻译整个页面", "Translate full page"),
-              t3("翻译选中内容", "Translate selection"),
-              t3("翻译输入框", "Translate input")
-            ][i4],
-            children: /* @__PURE__ */ a3("div", { children: [
-              /* @__PURE__ */ a3("kbd", { children: "Alt" }),
-              " + ",
-              /* @__PURE__ */ a3("kbd", { children: letter })
-            ] })
-          },
-          letter
-        )),
-        /* @__PURE__ */ a3("small", { children: t3(
-          "油猴版可用 Alt+S 打开翻译面板，快捷键可能与网站冲突。",
-          "Alt+S opens the panel. Sites may override these shortcuts."
-        ) })
-      ] })
-    ] });
-  }
-  var blank = { domain: "", action: "manual", include: "", exclude: "" };
-  function Sites() {
-    let { s: s3, save, toast, t: t3, error, config } = useSession(), [form, set] = s2(blank), [edit, setEdit] = s2(""), [search, filter] = s2(""), actions2 = [
-      ["manual", t3("手动", "Manual")],
-      ["auto", t3("自动翻译", "Automatic")],
-      ["never", t3("禁用", "Disabled")]
-    ];
-    async function submit() {
-      let domain = normalizeDomain(form.domain);
-      if (!domain) {
-        toast(t3("请填写网站域名，例如 example.org", "Enter a domain such as example.org"), !0);
-        return;
-      }
-      try {
-        for (let selector of [form.include, form.exclude, form.captionSelector])
-          selector && document.querySelector(selector);
-      } catch {
-        toast(t3("CSS 选择器无效", "Invalid CSS selector"), !0);
-        return;
-      }
-      if (s3.rules.length >= 500 && !edit && !s3.rules.some((r3) => r3.domain === domain)) {
-        error("large");
-        return;
-      }
-      try {
-        !config.approved && form.action === "auto" && await confirmProvider(s3), await save({
-          rules: [{ ...form, domain }, ...s3.rules.filter((r3) => r3.domain !== domain && r3.domain !== edit)]
-        }), toast(t3("站点规则已保存", "Rule saved")), set(blank), setEdit("");
-      } catch (e3) {
-        error(e3);
-      }
-    }
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h1", { children: t3("站点规则", "Site rules") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "精确域名优先于通配符。通配符仅匹配子域名。",
-          "Exact matches take precedence. Wildcards cover subdomains only."
-        ) })
-      ] }) }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("h2", { children: edit ? t3("编辑规则", "Edit rule") : t3("新增规则", "New rule") }),
-        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("域名", "Domain"),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                value: form.domain,
-                onInput: (e3) => set({ ...form, domain: e3.currentTarget.value }),
-                placeholder: "example.org / *.example.org"
-              }
-            )
-          ] }),
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("目标语言", "Target language"),
-            /* @__PURE__ */ a3(
-              "select",
-              {
-                class: "control",
-                value: form.target ?? "",
-                onChange: (e3) => set({ ...form, target: e3.currentTarget.value || void 0 }),
-                children: [
-                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
-                  Object.keys(languages).map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
-                ]
-              }
-            )
-          ] })
-        ] }),
-        /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: form.action,
-            label: t3("站点行为", "Rule action"),
-            items: actions2,
-            onSelect: (action) => set({ ...form, action })
-          }
-        ),
-        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("只翻译这些区域（可选）", "Include selector (optional)"),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                placeholder: "article, .content",
-                value: form.include || "",
-                onInput: (e3) => set({ ...form, include: e3.currentTarget.value })
-              }
-            )
-          ] }),
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("忽略这些区域（可选）", "Exclude selector (optional)"),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                placeholder: ".sidebar, .private",
-                value: form.exclude || "",
-                onInput: (e3) => set({ ...form, exclude: e3.currentTarget.value })
-              }
-            )
-          ] })
-        ] }),
-        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("本站译文样式", "Site translation style"),
-            /* @__PURE__ */ a3(
-              "select",
-              {
-                class: "control",
-                value: form.style ?? "",
-                onChange: (e3) => set({ ...form, style: e3.currentTarget.value || void 0 }),
-                children: [
-                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
-                  styleOptions(t3).map(([style, label]) => /* @__PURE__ */ a3("option", { value: style, children: label }, style))
-                ]
-              }
-            )
-          ] }),
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("字幕区域（可选）", "Caption selector (optional)"),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                value: form.captionSelector ?? "",
-                placeholder: ".player .active-cue",
-                maxLength: 256,
-                onInput: (e3) => set({ ...form, captionSelector: e3.currentTarget.value })
-              }
-            )
-          ] })
-        ] }),
-        form.captionSelector && /* @__PURE__ */ a3("small", { children: t3(
-          "双语字幕开启时，此选择器匹配的可见文字会交给翻译服务。请只选中当前字幕。",
-          "While captions are on, matching visible text goes to the provider. Limit this to the active cue."
-        ) }),
-        /* @__PURE__ */ a3("div", { class: "foot-row", children: [
-          /* @__PURE__ */ a3("small", { children: form.action === "auto" ? t3(
-            `网页文字将自动交给 ${engine(s3.provider).name} 处理。`,
-            `Page text will be processed automatically by ${engine(s3.provider).name}.`
-          ) : t3("使用 CSS 选择器，多个区域用逗号分隔。", "Separate CSS selectors with commas.") }),
-          /* @__PURE__ */ a3("div", { class: "button-group", children: [
-            edit && /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "secondary",
-                onClick: () => {
-                  setEdit(""), set(blank);
-                },
-                children: t3("取消", "Cancel")
-              }
-            ),
-            /* @__PURE__ */ a3("button", { class: "primary", onClick: submit, children: [
-              /* @__PURE__ */ a3(Plus, { size: 16 }),
-              t3("保存规则", "Save rule")
-            ] })
-          ] })
-        ] })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("div", { class: "row", children: [
-          /* @__PURE__ */ a3("h2", { children: [
-            t3("我的规则", "My rules"),
-            " · ",
-            s3.rules.length
-          ] }),
-          /* @__PURE__ */ a3("div", { class: "search", children: [
-            /* @__PURE__ */ a3(Search, { size: 16 }),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                "aria-label": t3("搜索", "Search"),
-                value: search,
-                onInput: (e3) => filter(e3.currentTarget.value),
-                placeholder: t3("搜索域名", "Search domains")
-              }
-            )
-          ] })
-        ] }),
-        !s3.rules.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
-          /* @__PURE__ */ a3(Earth, { size: 30 }),
-          /* @__PURE__ */ a3("p", { children: t3("这里会列出你设置过的站点。", "Your site preferences will appear here.") })
-        ] }),
-        s3.rules.filter((r3) => r3.domain.includes(search.toLowerCase())).map((r3) => /* @__PURE__ */ a3("div", { class: "row", children: [
-          /* @__PURE__ */ a3("div", { children: [
-            /* @__PURE__ */ a3("b", { children: r3.domain }),
-            /* @__PURE__ */ a3("small", { children: [
-              actions2.find(([k3]) => k3 === r3.action)?.[1],
-              r3.target ? " · " + languageName(r3.target, s3.locale) : "",
-              r3.style ? " · " + styleOptions(t3).find(([v3]) => v3 === r3.style)?.[1] : "",
-              r3.captionSelector ? " · " + t3("字幕", "Captions") : ""
-            ] })
-          ] }),
-          /* @__PURE__ */ a3("div", { class: "actions", children: [
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("编辑", "Edit"),
-                onClick: () => {
-                  setEdit(r3.domain), set(r3), scrollPanelToTop();
-                },
-                children: /* @__PURE__ */ a3(Pencil, { size: 16 })
-              }
-            ),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("删除", "Delete"),
-                onClick: () => save({ rules: s3.rules.filter((rule) => rule.domain !== r3.domain) }).catch(error),
-                children: /* @__PURE__ */ a3(Trash, { size: 16 })
-              }
-            )
-          ] })
-        ] }, r3.domain))
-      ] })
-    ] });
-  }
-  function Privacy() {
-    let { s: s3, config, reload, t: t3, save, error, toast } = useSession(), file = _2(null);
-    async function importFile(input) {
-      if (input) {
-        if (input.size > 3e6) return error("large");
-        try {
-          let next = importPreferences(JSON.parse(await input.text()), s3);
-          if (!confirm(
-            t3(
-              "导入会替换偏好、术语和站点规则，自动翻译规则将改为手动。继续？",
-              "Replace preferences, glossary and site rules? Automatic site rules will become manual."
-            )
-          ))
-            return;
-          await save(next), toast(t3("配置已导入", "Preferences imported"));
-        } catch (e3) {
-          error(codeOf(e3) === "large" ? "large" : "invalid");
-        }
-      }
-    }
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h1", { children: t3("隐私与数据", "Privacy & data") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "本地存储，无需注册，未接入分析与广告服务。",
-          "No account, analytics or advertising services."
-        ) })
-      ] }) }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("h2", { children: [
-          /* @__PURE__ */ a3(ShieldCheck, { size: 20 }),
-          t3("数据去向", "Data flow")
-        ] }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "待译文字会发送给所选服务。网页、输入框、字幕和文件可能包含隐私，请仅在可信页面处理非敏感内容。",
-          "Text is sent to your selected service. Only process non-sensitive content on trusted pages."
-        ) }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "文件在当前网页的脚本沙箱内解析。系统朗读可能联网。",
-          "Files are parsed in the userscript sandbox. Speech may use a network connection."
-        ) }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "声音翻译每次都需确认。英语识别在本机完成，不调用麦克风。首次在本站使用会从 ccoreilly.github.io 下载约 41 MB 的模型。识别出的文字由所选服务翻译。",
-          "Audio translation needs confirmation each time. English recognition runs on device without a microphone. First use on a site downloads a 41 MB model from ccoreilly.github.io. Your selected service translates the recognised text."
-        ) }),
-        s3.provider !== "native" && /* @__PURE__ */ a3(
-          Option,
-          {
-            title: t3("翻译服务授权", "Provider authorization"),
-            hint: config.approved ? t3(
-              "撤回后停止当前任务，清空内存缓存，自动翻译将暂停至下次授权。",
-              "Revoking stops current jobs, clears the memory cache and pauses automatic translation until you allow it again."
-            ) : t3(
-              "尚未授权，下次翻译时需要确认。",
-              "Not authorized. Confirm on your next translation."
-            ),
-            children: /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "secondary",
-                disabled: !config.approved,
-                onClick: async () => {
-                  try {
-                    await rpc("revoke"), await reload(), toast(t3("已撤回授权", "Authorization revoked"));
-                  } catch (e3) {
-                    error(e3);
-                  }
-                },
-                children: t3("撤回授权", "Revoke access")
-              }
-            )
-          }
-        ),
-        /* @__PURE__ */ a3("div", { class: "callout", children: [
-          /* @__PURE__ */ a3(Info, { size: 19 }),
-          /* @__PURE__ */ a3("p", { children: t3(
-            "密钥和收藏保存在油猴脚本存储中，未额外加密。",
-            "Keys and saved items are stored by the userscript manager without additional encryption."
-          ) })
-        ] })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("缓存与备份", "Cache & backup") }),
-        /* @__PURE__ */ a3(
-          Option,
-          {
-            title: t3("内存缓存", "In-memory cache"),
-            hint: t3(
-              "每个页面最多缓存 400 条，刷新网页后释放。",
-              "Up to 400 entries per page. Refreshing the page clears them."
-            ),
-            children: /* @__PURE__ */ a3(
-              Toggle,
-              {
-                label: t3("内存缓存", "Cache"),
-                checked: s3.cache,
-                onChange: (cache) => save({ cache }).catch(error)
-              }
-            )
-          }
-        ),
-        /* @__PURE__ */ a3(
-          Option,
-          {
-            title: t3("清除翻译缓存", "Clear translations"),
-            hint: t3("不会影响术语、设置和收藏。", "Keeps glossary, settings and saved items."),
-            children: /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "secondary",
-                onClick: () => rpc("clear").then(() => toast(t3("缓存已清除", "Cache cleared"))).catch(error),
-                children: [
-                  /* @__PURE__ */ a3(Trash, { size: 15 }),
-                  t3("清除缓存", "Clear cache")
-                ]
-              }
-            )
-          }
-        ),
-        /* @__PURE__ */ a3(
-          Option,
-          {
-            title: t3("导入与导出", "Import & export"),
-            hint: t3(
-              "包含偏好、站点和术语。排除服务地址、密钥与收藏。",
-              "Includes preferences, rules and terms. Excludes providers, keys and saved items."
-            ),
-            children: [
-              /* @__PURE__ */ a3(
-                "input",
-                {
-                  hidden: !0,
-                  ref: file,
-                  type: "file",
-                  accept: ".json",
-                  onChange: (e3) => {
-                    importFile(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
-                  }
-                }
-              ),
-              /* @__PURE__ */ a3("div", { class: "button-group", children: [
-                /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => file.current?.click(), children: [
-                  /* @__PURE__ */ a3(Upload, { size: 15 }),
-                  t3("导入", "Import")
-                ] }),
-                /* @__PURE__ */ a3(
-                  "button",
-                  {
-                    class: "secondary",
-                    onClick: () => downloadJSON({ version: 1, preferences: portable(s3) }, "open-translate-preferences.json"),
-                    children: [
-                      /* @__PURE__ */ a3(Download, { size: 15 }),
-                      t3("导出", "Export")
-                    ]
-                  }
-                )
-              ] })
-            ]
-          }
-        )
-      ] })
-    ] });
-  }
-
-  // src/ui/library.tsx
-  function Query({ value, change }) {
-    let { t: t3 } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "search", children: [
-      /* @__PURE__ */ a3(Search, { size: 16 }),
-      /* @__PURE__ */ a3(
-        "input",
-        {
-          value,
-          placeholder: t3("搜索原文或译文", "Search both languages"),
-          "aria-label": t3("搜索", "Search"),
-          onInput: (e3) => change(e3.currentTarget.value)
-        }
-      )
-    ] });
-  }
-  function fields(term) {
-    return term.from.toLowerCase() + "→" + (term.target ?? "*");
-  }
-  function merge(terms, added) {
-    let merged = /* @__PURE__ */ new Map();
-    for (let term of [...terms, ...added]) merged.set(fields(term), term);
-    if (merged.size > 2e3) throw new Error("large");
-    return [...merged.values()];
-  }
-  function Glossary() {
-    let { s: s3, t: t3, save, toast, error } = useSession(), empty = { from: "", to: "" }, [term, set] = s2(empty), [edit, editKey] = s2(""), [query, filter] = s2(""), [limit, more] = s2(40), input = _2(null), match = s3.glossary.filter(
-      (g3) => (g3.from + " " + g3.to).toLowerCase().includes(query.toLowerCase())
-    );
-    async function submit() {
-      try {
-        let entry = { ...term, from: term.from.trim(), to: term.to.trim() };
-        if (!entry.from || !entry.to) return;
-        await save({
-          glossary: merge(
-            s3.glossary.filter((g3) => fields(g3) !== edit),
-            [entry]
-          )
-        }), editKey(""), set(empty), toast(t3("术语已保存，重新翻译后生效。", "Term saved. Translate again to apply it."));
-      } catch (e3) {
-        error(e3);
-      }
-    }
-    async function load(file) {
-      if (file)
-        try {
-          if (file.size > 2e6) throw new Error("large");
-          let text = await file.text(), data = file.name.endsWith(".json") ? JSON.parse(text) : text.split(/\r?\n/).filter((row) => row.trim()).map((row) => {
-            let [from, to, target] = row.split("	");
-            return { from, to, target: target || void 0 };
-          });
-          if (!Array.isArray(data) || !data.length || data.some(
-            (item) => !item || typeof item.from != "string" || typeof item.to != "string" || !item.from.trim() || !item.to.trim() || item.from.length > 100 || item.to.length > 200 || item.target && !langCodes.includes(item.target)
-          ))
-            throw new Error("invalid");
-          let clean3 = data.map(({ from, to, target }) => ({ from: from.trim(), to: to.trim(), target }));
-          await save({ glossary: merge(s3.glossary, clean3) }), toast(t3("术语已合并", "Glossary merged"));
-        } catch (e3) {
-          error(e3 instanceof Error && e3.message === "large" ? "large" : "invalid");
-        }
-    }
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h1", { children: t3("术语库", "Glossary") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "为名称、缩写或行业术语指定译法。相同词条优先使用目标语言匹配项。",
-          "Set translations for names and terminology. Language-specific entries take precedence."
-        ) })
-      ] }) }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("h2", { children: edit ? t3("修改术语", "Edit term") : t3("添加术语", "New term") }),
-        /* @__PURE__ */ a3(
-          "form",
-          {
-            class: "term-form",
-            onSubmit: (e3) => {
-              e3.preventDefault(), submit();
-            },
-            children: [
-              /* @__PURE__ */ a3("label", { class: "field", children: [
-                t3("原词", "Source term"),
-                /* @__PURE__ */ a3(
-                  "input",
-                  {
-                    value: term.from,
-                    placeholder: "Open Translate",
-                    required: !0,
-                    maxLength: 100,
-                    onInput: (e3) => set({ ...term, from: e3.currentTarget.value })
-                  }
-                )
-              ] }),
-              /* @__PURE__ */ a3("label", { class: "field", children: [
-                t3("指定译法", "Preferred translation"),
-                /* @__PURE__ */ a3(
-                  "input",
-                  {
-                    value: term.to,
-                    placeholder: t3("开译", "Open Translate"),
-                    required: !0,
-                    maxLength: 200,
-                    onInput: (e3) => set({ ...term, to: e3.currentTarget.value })
-                  }
-                )
-              ] }),
-              /* @__PURE__ */ a3("label", { class: "field", children: [
-                t3("应用于", "Apply to"),
-                /* @__PURE__ */ a3(
-                  "select",
-                  {
-                    class: "control",
-                    value: term.target ?? "",
-                    onChange: (e3) => set({ ...term, target: e3.currentTarget.value || void 0 }),
-                    children: [
-                      /* @__PURE__ */ a3("option", { value: "", children: t3("所有语言", "All languages") }),
-                      langCodes.map((lang) => /* @__PURE__ */ a3("option", { value: lang, children: languageName(lang, s3.locale) }, lang))
-                    ]
-                  }
-                )
-              ] }),
-              /* @__PURE__ */ a3("div", { class: "button-group", children: [
-                edit && /* @__PURE__ */ a3(
-                  "button",
-                  {
-                    type: "button",
-                    class: "icon-button",
-                    onClick: () => {
-                      editKey(""), set(empty);
-                    },
-                    title: t3("取消", "Cancel"),
-                    children: /* @__PURE__ */ a3(X, { size: 16 })
-                  }
-                ),
-                /* @__PURE__ */ a3("button", { class: "primary", disabled: !term.from.trim() || !term.to.trim(), type: "submit", children: [
-                  /* @__PURE__ */ a3(Plus, { size: 16 }),
-                  edit ? t3("保存", "Save") : t3("添加", "Add")
-                ] })
-              ] })
-            ]
-          }
-        )
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("div", { class: "row", children: [
-          /* @__PURE__ */ a3("h2", { children: [
-            t3("全部术语", "All terms"),
-            " · ",
-            s3.glossary.length
-          ] }),
-          /* @__PURE__ */ a3(Query, { value: query, change: filter })
-        ] }),
-        !match.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
-          /* @__PURE__ */ a3(BookOpen, { size: 32 }),
-          /* @__PURE__ */ a3("b", { children: query ? t3("未找到匹配术语", "No matching terms") : t3("从第一个常用词开始", "Start with a frequently used term") }),
-          /* @__PURE__ */ a3("p", { children: t3(
-            "将原词和译法填成相同内容，即可保留原文。",
-            "Use the same text on both sides to keep it unchanged."
-          ) })
-        ] }),
-        match.slice().reverse().slice(0, limit).map((g3) => /* @__PURE__ */ a3("div", { class: "term-item", children: [
-          /* @__PURE__ */ a3("span", { children: g3.from }),
-          /* @__PURE__ */ a3(ArrowRight, { size: 15 }),
-          /* @__PURE__ */ a3("b", { children: g3.to }),
-          /* @__PURE__ */ a3("small", { children: g3.target ? languageName(g3.target, s3.locale) : t3("所有语言", "All languages") }),
-          /* @__PURE__ */ a3("div", { class: "actions", children: [
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("编辑", "Edit"),
-                onClick: () => {
-                  set(g3), editKey(fields(g3)), scrollPanelToTop();
-                },
-                children: /* @__PURE__ */ a3(Pencil, { size: 16 })
-              }
-            ),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("移除", "Remove"),
-                onClick: () => save({ glossary: s3.glossary.filter((other) => other !== g3) }).catch(error),
-                children: /* @__PURE__ */ a3(Trash, { size: 16 })
-              }
-            )
-          ] })
-        ] }, fields(g3))),
-        match.length > limit && /* @__PURE__ */ a3("button", { class: "link", onClick: () => more(limit + 40), children: t3("显示更多", "Show more") }),
-        /* @__PURE__ */ a3(
-          "input",
-          {
-            ref: input,
-            hidden: !0,
-            type: "file",
-            accept: ".json,.tsv,.txt",
-            onChange: (e3) => {
-              load(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
-            }
-          }
-        ),
-        /* @__PURE__ */ a3("div", { class: "foot-row", children: [
-          /* @__PURE__ */ a3("small", { children: t3(
-            "导入 JSON 或无表头 TSV（原词、译法、可选语言代码），同名词条会更新。",
-            "Import JSON or headerless TSV (term, translation, optional language code). Matching entries are updated."
-          ) }),
-          /* @__PURE__ */ a3("div", { class: "button-group", children: [
-            /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => input.current?.click(), children: [
-              /* @__PURE__ */ a3(Upload, { size: 15 }),
-              t3("导入", "Import")
-            ] }),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "secondary",
-                disabled: !s3.glossary.length,
-                onClick: () => downloadJSON(s3.glossary, "glossary.json"),
-                children: [
-                  /* @__PURE__ */ a3(Download, { size: 15 }),
-                  t3("导出", "Export")
-                ]
-              }
-            )
-          ] })
-        ] })
-      ] })
-    ] });
-  }
-  function Library() {
-    let { s: s3, t: t3, error } = useSession(), [items, setItems] = s2([]), [search, query] = s2(""), [review, study] = s2(-1), [show, reveal] = s2(!1), [limit, more] = s2(30);
-    y2(() => {
-      let refresh = () => rpc("items").then(setItems).catch(error);
-      return refresh(), window.addEventListener("focus", refresh), () => window.removeEventListener("focus", refresh);
-    }, []);
-    let filtered = items.filter(
-      (i4) => (i4.original + " " + i4.translation).toLowerCase().includes(search.toLowerCase())
-    );
-    function exportCSV() {
-      let cell = (value) => '"' + (/^\s*[=+\-@]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"', csv = filtered.map(
-        (i4) => [i4.original, i4.translation, i4.source, i4.target, new Date(i4.created).toISOString()].map(cell).join(",")
-      ).join(`\r
-`);
-      download(
-        new Blob([`\uFEFFOriginal,Translation,From,To,Date\r
-` + csv], {
-          type: "text/csv;charset=utf-8"
-        }),
-        "open-translate-saved.csv"
-      );
-    }
-    let card = filtered[review];
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: [
-        /* @__PURE__ */ a3("div", { children: [
-          /* @__PURE__ */ a3("h1", { children: t3("我的收藏", "Saved translations") }),
-          /* @__PURE__ */ a3("p", { children: t3(
-            "只有你主动收藏的词句会保存在这里。",
-            "Only translations you explicitly save appear here."
-          ) })
-        ] }),
-        /* @__PURE__ */ a3("div", { class: "button-group", children: [
-          /* @__PURE__ */ a3("button", { class: "secondary", disabled: !filtered.length, onClick: exportCSV, children: [
-            /* @__PURE__ */ a3(Download, { size: 16 }),
-            "CSV"
-          ] }),
-          /* @__PURE__ */ a3(
-            "button",
-            {
-              class: "primary",
-              disabled: !filtered.length,
-              onClick: () => {
-                study(card ? -1 : 0), reveal(!1);
-              },
-              children: [
-                /* @__PURE__ */ a3(BookOpen, { size: 16 }),
-                card ? t3("结束复习", "Finish") : t3("卡片复习", "Review")
-              ]
-            }
-          )
-        ] })
-      ] }),
-      card ? /* @__PURE__ */ a3("section", { class: "card study", children: [
-        /* @__PURE__ */ a3("small", { children: [
-          review + 1,
-          " / ",
-          filtered.length
-        ] }),
-        /* @__PURE__ */ a3("h2", { dir: "auto", children: card.original }),
-        show ? /* @__PURE__ */ a3("p", { dir: "auto", children: card.translation }) : /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => reveal(!0), children: t3("显示译文", "Reveal translation") }),
-        /* @__PURE__ */ a3(
-          "button",
-          {
-            class: "link",
-            onClick: () => {
-              study(review + 1 < filtered.length ? review + 1 : -1), reveal(!1);
-            },
-            children: [
-              review + 1 < filtered.length ? t3("下一张", "Next") : t3("完成", "Done"),
-              /* @__PURE__ */ a3(ChevronRight, { size: 16 })
-            ]
-          }
-        )
-      ] }) : /* @__PURE__ */ a3($, { children: [
-        /* @__PURE__ */ a3("div", { class: "row library-search", children: [
-          /* @__PURE__ */ a3("b", { children: [
-            t3("全部收藏", "Saved"),
-            " · ",
-            filtered.length
-          ] }),
-          /* @__PURE__ */ a3(Query, { value: search, change: query })
-        ] }),
-        !filtered.length && /* @__PURE__ */ a3("div", { class: "card empty", children: [
-          /* @__PURE__ */ a3(Star, { size: 32 }),
-          /* @__PURE__ */ a3("b", { children: search ? t3("没有匹配的收藏", "No matches") : t3("把有用的译文留在这里", "Save a useful translation") }),
-          /* @__PURE__ */ a3("p", { children: t3(
-            "在网页划词浮窗或文本翻译结果中点击星标。",
-            "Use Save in a selection popup or star a translation in the workspace."
-          ) })
-        ] }),
-        filtered.slice(0, limit).map((item) => /* @__PURE__ */ a3("article", { class: "card saved", children: [
-          /* @__PURE__ */ a3("div", { class: "row", children: [
-            /* @__PURE__ */ a3("small", { children: [
-              languageName(item.source, s3.locale),
-              " → ",
-              languageName(item.target, s3.locale),
-              " ·",
-              " ",
-              new Date(item.created).toLocaleDateString()
-            ] }),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("移除收藏", "Remove"),
-                onClick: () => rpc("forget", item.id).then(setItems).catch(error),
-                children: /* @__PURE__ */ a3(Trash, { size: 16 })
-              }
-            )
-          ] }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: item.original }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: item.translation }),
-          /* @__PURE__ */ a3(
-            TextActions,
-            {
-              original: item.original,
-              result: item.translation,
-              source: item.source,
-              target: item.target
-            }
-          )
-        ] }, item.id)),
-        filtered.length > limit && /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => more(limit + 30), children: t3("显示更多", "Show more") })
-      ] })
-    ] });
-  }
-
-  // src/background/rate.ts
-  var burstMs = { google: 1050, bing: 1250 }, burstLimit = 20, startsKey = (id) => "ot." + id + ".starts.v1", cooldownKey = "ot.cooldowns.v1", maxCooldownMs = 9e5;
-  function validCooldown(deadline, now) {
-    return typeof deadline == "number" && Number.isSafeInteger(deadline) && deadline > now && deadline <= now + maxCooldownMs;
-  }
-  function recentStart(time, now) {
-    return Number.isSafeInteger(time) && time > now - 6e4 && time <= now;
-  }
-  function budget(id, starts, now, limit) {
-    let interval = burstMs[id], recent = 0;
-    for (; recent < starts.length && starts[recent] > now - interval; ) recent++;
-    let burstWait = recent < burstLimit ? 0 : starts[burstLimit - 1] + interval - now, minuteWait = !limit || starts.length < limit ? 0 : starts[limit - 1] + 6e4 - now;
-    return {
-      wait: Math.max(burstWait, minuteWait),
-      available: Math.min(burstLimit - recent, limit ? limit - starts.length : 1 / 0)
-    };
-  }
-  function check(signal) {
-    if (signal?.aborted) throw new Error("cancelled");
-  }
-  function delay(ms, signal) {
-    return check(signal), new Promise((resolve, reject) => {
-      let timer = setTimeout(() => {
-        signal.removeEventListener("abort", cancel2), resolve();
-      }, ms);
-      function cancel2() {
-        clearTimeout(timer), reject(new Error("cancelled"));
-      }
-      signal.addEventListener("abort", cancel2, { once: !0 });
-    });
-  }
-  var Pool = class {
-    constructor(limit) {
-      this.limit = limit;
-    }
-    limit;
-    waiting = /* @__PURE__ */ new Set();
-    urgent = /* @__PURE__ */ new Set();
-    paused = /* @__PURE__ */ new Set();
-    running = 0;
-    get hasUrgent() {
-      return this.urgent.size > 0;
-    }
-    async run(job, signal, urgent = !1, resume = !1) {
-      if (check(signal), this.running >= this.limit) {
-        let queue = urgent ? this.urgent : resume ? this.paused : this.waiting;
-        await new Promise((resolve, reject) => {
-          let ready = () => {
-            signal?.removeEventListener("abort", cancel2), resolve();
-          }, cancel2 = () => {
-            queue.delete(ready), reject(new Error("cancelled"));
-          };
-          queue.add(ready), signal?.addEventListener("abort", cancel2, { once: !0 });
-        });
-      } else this.running++;
-      try {
-        return check(signal), await job();
-      } finally {
-        let queue = this.urgent.size ? this.urgent : this.paused.size ? this.paused : this.waiting, next = queue.values().next().value;
-        next ? (queue.delete(next), next()) : this.running--;
-      }
-    }
-  }, WebWindow = class {
-    constructor(id, log) {
-      this.id = id;
-      this.log = log;
-    }
-    id;
-    log;
-    serial = new Pool(1);
-    active = 0;
-    concurrency = 3;
-    starts = [];
-    limit;
-    waiter;
-    waiterUrgent = !1;
-    wake() {
-      this.waiter?.abort();
-    }
-    setLimit(limit) {
-      limit !== this.limit && (this.limit = limit, this.wake());
-    }
-    async remaining() {
-      let stored = await this.log?.read(), now = Date.now(), recent = (time) => recentStart(time, now);
-      if (this.starts = this.starts.filter(recent), Array.isArray(stored)) {
-        let shared2 = stored.filter(recent).sort((a4, b) => b - a4);
-        for (let i4 = 0; i4 < shared2.length; i4++) this.starts[i4] = Math.max(this.starts[i4] ?? 0, shared2[i4]);
-      }
-      return budget(this.id, this.starts, now, this.limit);
-    }
-    async run(signal, send, urgent = !1, checkReady) {
-      check(signal), checkReady?.(), urgent && !this.waiterUrgent && this.wake();
-      let resume = !1;
-      for (; ; ) {
-        check(signal), checkReady?.();
-        let result = await this.serial.run(
-          async () => {
-            for (; ; ) {
-              check(signal), checkReady?.();
-              let limit = this.limit, { wait, available } = await this.remaining();
-              if (this.limit !== limit) continue;
-              if (check(signal), checkReady?.(), wait > 0 || this.active >= this.concurrency) {
-                if (!urgent && this.serial.hasUrgent) return null;
-                let waiter = this.waiter = new AbortController();
-                this.waiterUrgent = urgent;
-                try {
-                  await delay(Math.min(wait || 2e4, 2e4), AbortSignal.any([signal, waiter.signal]));
-                } catch (err2) {
-                  if (!waiter.signal.aborted) throw err2;
-                } finally {
-                  this.waiter === waiter && (this.waiter = void 0, this.waiterUrgent = !1);
-                }
-                if (check(signal), checkReady?.(), !urgent && this.serial.hasUrgent) return null;
-                continue;
-              }
-              let release = await this.log?.reserve?.(signal, available, limit);
-              if (release !== null)
-                try {
-                  if (release && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
-                  check(signal), checkReady?.();
-                  let response = send().finally(() => {
-                    this.active--, this.active === this.concurrency - 1 && this.wake();
-                  });
-                  return this.active++, this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response };
-                } finally {
-                  release?.();
-                }
-            }
-          },
-          signal,
-          urgent,
-          resume
-        );
-        if (result) return result.response;
-        resume = !0;
-      }
-    }
-  };
 
   // src/shared/state.ts
   function signature(s3) {

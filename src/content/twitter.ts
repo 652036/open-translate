@@ -1,4 +1,4 @@
-import { compact, marker } from '../shared/text'
+import { compact, marker } from '../shared/text-utils'
 import type { Mark, Segment } from './segments'
 import { description } from './twitter-profile'
 

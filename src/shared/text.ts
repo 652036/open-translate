@@ -15,17 +15,9 @@ import {
 } from './quality'
 import type { Term } from './settings'
 import { needsSense, resolveSenses, type SelectionFrame } from './senses'
+import { compact, hasWords, marker, markerList, stripMarkers } from './text-utils'
+export { compact, hasWords, marker, markerList, stripMarkers }
 export type TranslateFn = (text: string) => Promise<string>
-export const marker = /⟦\s*(\d+)\s*⟧/gu
-export function stripMarkers(text: string) {
-  return text.replace(marker, '')
-}
-export function hasWords(text: string) {
-  return /\p{L}/u.test(stripMarkers(text))
-}
-export function compact(text: string) {
-  return text.replace(/\s+/gu, ' ').trim()
-}
 
 const utf8 = new TextEncoder()
 /** Prefer complete paragraphs, sentences and clauses. Keep UTF-8 and markup intact. */
@@ -334,9 +326,6 @@ export function maskTerms(
       return parts.join('')
     },
   }
-}
-export function markerList(text: string) {
-  return [...text.matchAll(marker)].map((m) => m[1]).join(',')
 }
 type Protection = Pick<ReturnType<typeof maskTerms>, 'aliases' | 'fixed'>
 async function translatePiece(

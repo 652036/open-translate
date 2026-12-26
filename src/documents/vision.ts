@@ -1,6 +1,6 @@
 import { createWorker, OEM, type Worker } from 'tesseract.js'
 import { asText, checkRows, type DocumentModel, type Row, type SearchLine } from './model'
-import { compact, hasWords } from '../shared/text'
+import { compact, hasWords } from '../shared/text-utils'
 import { labelPalette } from './palette'
 
 export const ocrLanguages = {
