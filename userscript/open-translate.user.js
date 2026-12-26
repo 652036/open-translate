@@ -19316,18 +19316,73 @@ registerProcessor(
     };
   }
 
+  // src/documents/runner.ts
+  var NON_FATAL_ROW_ERRORS = ["markers", "length", "empty"];
+  function previousRowSource(rows, index2) {
+    return index2 > 0 && rows[index2 - 1].section === rows[index2].section ? rows[index2 - 1].source : void 0;
+  }
+  function startBatchTranslation(options) {
+    let id = (options.createGroup ?? newGroup)(), translateFn = options.translate ?? translate, cancelFn = options.cancel ?? cancel, now = options.now ?? (() => Date.now()), concurrency = Math.max(1, options.concurrency ?? 1), throttleMs = options.throttleMs ?? 130, nonFatal = new Set(options.nonFatalErrors ?? NON_FATAL_ROW_ERRORS), values = Array.from({ length: options.rows.length }, (_3, i4) => options.initialValues?.[i4] ?? ""), errors = { ...options.initialErrors ?? {} }, work = (options.indices ?? options.rows.map((_3, i4) => i4)).filter((i4) => i4 >= 0 && i4 < options.rows.length && !values[i4]), cursor = 0, active2 = !0, stopped = !1, halted = !1, cancelled = !1, fatalError, lastCommit = 0, dirty = !1, snapshot2 = () => ({
+      values: values.slice(),
+      errors: { ...errors }
+    }), commit = () => {
+      dirty = !1, lastCommit = now(), options.onCommit?.(snapshot2());
+    }, cancelOnce = () => {
+      cancelled || (cancelled = !0, cancelFn(id));
+    };
+    function stop({ flush }) {
+      active2 && (flush && dirty && commit(), active2 = !1, stopped = !0, cancelOnce());
+    }
+    let promise = (async () => {
+      try {
+        if (options.prepare && (await options.prepare(), !active2))
+          return { ...snapshot2(), stopped, halted, fatalError };
+        if (work.length > 0) {
+          let workerCount = Math.min(concurrency, work.length);
+          async function worker() {
+            for (; cursor < work.length && active2 && !halted; ) {
+              let i4 = work[cursor++], row = options.rows[i4], previous = previousRowSource(options.rows, i4);
+              try {
+                let text = await translateFn(options.settings, row.source, id, { previous });
+                if (!active2) return;
+                values[i4] = text, delete errors[i4], dirty = !0;
+              } catch (err2) {
+                if (!active2) return;
+                let code = codeOf(err2);
+                if (halted || code === "cancelled") return;
+                if (nonFatal.has(code))
+                  errors[i4] = explain(err2, options.settings.locale), dirty = !0;
+                else {
+                  halted = !0, fatalError = err2, errors[i4] = explain(err2, options.settings.locale), dirty = !0, cancelOnce(), options.onFatal?.(err2, i4);
+                  return;
+                }
+              }
+              active2 && dirty && now() - lastCommit > throttleMs && commit();
+            }
+          }
+          await Promise.all(Array.from({ length: workerCount }, worker));
+        }
+        active2 && (dirty && commit(), active2 = !1);
+      } catch (err2) {
+        active2 && !halted && codeOf(err2) !== "cancelled" && (halted = !0, fatalError = err2, cancelOnce(), options.onFatal?.(err2)), active2 = !1;
+      }
+      return { ...snapshot2(), stopped, halted, fatalError };
+    })();
+    return { id, promise, stop };
+  }
+
   // src/userscript/files.tsx
   var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"];
   function Files() {
-    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), token = _2(""), fileTask = _2(void 0), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
-    function cancelWork() {
-      fileTask.current?.abort(), fileTask.current = void 0, token.current && cancel(token.current), token.current = "";
+    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), runner = _2(null), fileTask = _2(void 0), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
+    function cancelWork(flush = !1) {
+      fileTask.current?.abort(), fileTask.current = void 0, runner.current?.stop({ flush }), runner.current = null;
     }
-    y2(() => cancelWork, []), y2(() => {
-      cancelWork(), working(!1), setValues([]);
+    y2(() => () => cancelWork(!1), []), y2(() => {
+      cancelWork(!1), working(!1), setValues([]);
     }, [s3.source, s3.target, s3.connectionId, s3.enhance, s3.tone]);
     async function withFileTask(task) {
-      if (busy || fileTask.current || token.current) return;
+      if (busy || fileTask.current || runner.current) return;
       let controller = new AbortController();
       fileTask.current = controller, working(!0);
       try {
@@ -19350,22 +19405,30 @@ registerProcessor(
       });
     }
     async function start() {
-      if (!doc || busy || token.current || fileTask.current) return;
-      let id = token.current = newGroup(), next = values.slice(), last = 0;
+      if (!doc || busy || runner.current || fileTask.current) return;
       working(!0);
-      try {
-        config.approved || await confirmProvider(s3);
-        for (let i4 = 0; i4 < doc.rows.length; i4++) {
-          if (token.current !== id) return;
-          if (next[i4]) continue;
-          let entry2 = doc.rows[i4], previous = i4 > 0 && doc.rows[i4 - 1].section === entry2.section ? doc.rows[i4 - 1].source : void 0, result = await translate(s3, entry2.source, id, { previous });
-          if (token.current !== id) return;
-          next[i4] = result, performance.now() - last > 150 && (setValues(next.slice()), last = performance.now());
+      let handle2 = startBatchTranslation({
+        settings: s3,
+        rows: doc.rows,
+        initialValues: values,
+        concurrency: 1,
+        throttleMs: 150,
+        nonFatalErrors: [],
+        prepare: config.approved ? void 0 : async () => {
+          await confirmProvider(s3);
+        },
+        onCommit: (snapshot2) => {
+          setValues(snapshot2.values);
+        },
+        onFatal: (err2) => {
+          error(err2);
         }
-      } catch (err2) {
-        token.current === id && error(err2);
+      });
+      runner.current = handle2;
+      try {
+        await handle2.promise;
       } finally {
-        token.current === id && (token.current = "", setValues(next), working(!1));
+        runner.current === handle2 && (runner.current = null, working(!1));
       }
     }
     async function exportFile() {
@@ -19384,7 +19447,7 @@ registerProcessor(
       {
         class: "secondary",
         onClick: () => {
-          cancelWork(), working(!1);
+          cancelWork(!0), working(!1);
         },
         children: t3("停止", "Stop")
       }

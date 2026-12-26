@@ -4,7 +4,8 @@ import { bookDocument, type ArchiveKind } from '../documents/books'
 import { markdownDocument } from '../documents/markdown'
 import { decode, plainDocument } from '../documents/plain'
 import { MAX_BYTES, type DocumentModel, type Mode, toBlob } from '../documents/model'
-import { cancel, confirmProvider, newGroup, translate } from '../shared/messages'
+import { startBatchTranslation, type BatchTranslationHandle } from '../documents/runner'
+import { confirmProvider } from '../shared/messages'
 import { markerList } from '../shared/text'
 import { engine } from '../shared/catalog'
 import { Pair, Tabs, download, useSession } from '../ui/common'
@@ -20,20 +21,20 @@ export function Files() {
   const [values, setValues] = useState<string[]>([])
   const [cursor, show] = useState(0)
   const [busy, working] = useState(false)
-  const token = useRef('')
+  const runner = useRef<BatchTranslationHandle | null>(null)
   const fileTask = useRef<AbortController | undefined>(undefined)
   const picker = useRef<HTMLInputElement>(null)
   const row = doc?.rows[cursor]
   const count = values.filter(Boolean).length
-  function cancelWork() {
+  function cancelWork(flush = false) {
     fileTask.current?.abort()
     fileTask.current = undefined
-    if (token.current) cancel(token.current)
-    token.current = ''
+    runner.current?.stop({ flush })
+    runner.current = null
   }
-  useEffect(() => cancelWork, [])
+  useEffect(() => () => cancelWork(false), [])
   useEffect(() => {
-    cancelWork()
+    cancelWork(false)
     working(false)
     setValues([])
   }, [s.source, s.target, s.connectionId, s.enhance, s.tone])
@@ -41,7 +42,7 @@ export function Files() {
   // A closed panel or a cancelled import must not update a later document
   // or finish an export in the background.
   async function withFileTask(task: (signal: AbortSignal) => Promise<void>) {
-    if (busy || fileTask.current || token.current) return
+    if (busy || fileTask.current || runner.current) return
     const controller = new AbortController()
     fileTask.current = controller
     working(true)
@@ -79,33 +80,33 @@ export function Files() {
     })
   }
   async function start() {
-    if (!doc || busy || token.current || fileTask.current) return
-    const id = (token.current = newGroup()),
-      next = values.slice()
-    let last = 0
+    if (!doc || busy || runner.current || fileTask.current) return
     working(true)
+    const handle = startBatchTranslation({
+      settings: s,
+      rows: doc.rows,
+      initialValues: values,
+      concurrency: 1,
+      throttleMs: 150,
+      nonFatalErrors: [],
+      prepare: config.approved
+        ? undefined
+        : async () => {
+            await confirmProvider(s)
+          },
+      onCommit: (snapshot) => {
+        setValues(snapshot.values)
+      },
+      onFatal: (err) => {
+        error(err)
+      },
+    })
+    runner.current = handle
     try {
-      if (!config.approved) await confirmProvider(s)
-      for (let i = 0; i < doc.rows.length; i++) {
-        if (token.current !== id) return
-        if (next[i]) continue
-        const entry = doc.rows[i]
-        const previous =
-          i > 0 && doc.rows[i - 1].section === entry.section ? doc.rows[i - 1].source : undefined
-        const result = await translate(s, entry.source, id, { previous })
-        if (token.current !== id) return
-        next[i] = result
-        if (performance.now() - last > 150) {
-          setValues(next.slice())
-          last = performance.now()
-        }
-      }
-    } catch (err) {
-      if (token.current === id) error(err)
+      await handle.promise
     } finally {
-      if (token.current === id) {
-        token.current = ''
-        setValues(next)
+      if (runner.current === handle) {
+        runner.current = null
         working(false)
       }
     }
@@ -131,7 +132,7 @@ export function Files() {
     <button
       class="secondary"
       onClick={() => {
-        cancelWork()
+        cancelWork(true)
         working(false)
       }}
     >

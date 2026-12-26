@@ -22,11 +22,12 @@ import {
   ArrowRight,
   RefreshCw,
 } from 'lucide-preact'
-import { confirmProvider, newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
+import { confirmProvider, rpc, type Handoff } from '../shared/messages'
 import { markerList } from '../shared/text'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
 import { type DocumentModel, type Mode, type Row, asText, htmlExport, toBlob } from '../documents/model'
+import { startBatchTranslation, type BatchTranslationHandle } from '../documents/runner'
 import { ocrLanguages, type OCRLanguage, overlayImage } from '../documents/vision'
 import { download, Pair, Processing, ServicePicker, Tabs, useSession } from './common'
 
@@ -181,7 +182,7 @@ export function Documents({
   const [dragging, drag] = useState(false)
   const [printing, print] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
-  const group = useRef('')
+  const runner = useRef<BatchTranslationHandle | null>(null)
   const parsing = useRef<AbortController>(null)
   const langPair = useRef<[typeof s.source, typeof s.target]>([s.source, s.target])
   const busy = status !== 'idle' || editing !== undefined
@@ -225,10 +226,10 @@ export function Documents({
     'txt',
   ].includes(ext)
 
-  function stop() {
+  function stop(flush = false) {
     parsing.current?.abort()
-    if (group.current) cancel(group.current)
-    group.current = ''
+    runner.current?.stop({ flush })
+    runner.current = null
     setStatus('idle')
   }
   function saveEdit(i: number) {
@@ -245,7 +246,7 @@ export function Documents({
     setDraft('')
   }
   function reset() {
-    stop()
+    stop(false)
     setEditing(undefined)
     setDraft('')
     setFailure('')
@@ -268,7 +269,7 @@ export function Documents({
     langPair.current = [s.source, s.target]
     if (!model || (prevSource === s.source && prevTarget === s.target)) return
     const hasWork = status === 'translate' || done > 0 || editing !== undefined || Boolean(draft.trim())
-    stop()
+    stop(false)
     if (!hasWork) {
       reset()
       return
@@ -284,13 +285,14 @@ export function Documents({
       reset()
   }, [s.source, s.target])
   useEffect(() => {
-    if (group.current) stop()
+    if (runner.current) stop(false)
   }, [s.provider, s.connectionId])
   useEffect(() => () => model?.dispose?.(), [model])
   useEffect(
     () => () => {
       parsing.current?.abort()
-      if (group.current) cancel(group.current)
+      runner.current?.stop({ flush: false })
+      runner.current = null
     },
     [],
   )
@@ -373,54 +375,45 @@ export function Documents({
 
   async function start(onlyPage = false) {
     if (!model || busy) return
-    const id = (group.current = newGroup())
-    const work = (onlyPage ? visible : indexed).filter(({ i }) => !values[i])
-    const results = values.slice()
-    const failed = { ...errors }
-    let next = 0,
-      halt = false,
-      lastRender = 0
-    const refresh = () => {
-      setValues(results.slice())
-      setErrors({ ...failed })
-    }
     setStatus('translate')
     setFailure('')
+    const handle = startBatchTranslation({
+      settings: s,
+      rows,
+      indices: onlyPage ? visible.map(({ i }) => i) : undefined,
+      initialValues: values,
+      initialErrors: errors,
+      concurrency: s.provider === 'native' ? 1 : 3,
+      throttleMs: 130,
+      prepare: config.approved
+        ? undefined
+        : async () => {
+            await confirmProvider(s)
+            await reload()
+          },
+      onCommit: (snapshot) => {
+        setValues(snapshot.values)
+        setErrors(snapshot.errors)
+      },
+      onFatal: (e) => {
+        setFailure(explain(e, s.locale))
+      },
+    })
+    runner.current = handle
     try {
-      if (!config.approved) {
-        await confirmProvider(s)
-        await reload()
-      }
-      async function worker() {
-        while (next < work.length && group.current === id && !halt) {
-          const { r, i } = work[next++]
-          const previous = i > 0 && rows[i - 1].section === r.section ? rows[i - 1].source : undefined
-          try {
-            results[i] = await translate(s, r.source, id, { previous })
-            delete failed[i]
-          } catch (e) {
-            failed[i] = explain(e, s.locale)
-            if (!['markers', 'length', 'empty'].includes(codeOf(e))) {
-              halt = true
-              if (group.current === id) setFailure(failed[i])
-            }
-          }
-          if (group.current === id && Date.now() - lastRender > 130) {
-            refresh()
-            lastRender = Date.now()
-          }
-        }
-      }
-      await Promise.all(Array.from({ length: s.provider === 'native' ? 1 : 3 }, worker))
-      if (group.current !== id) return
-      refresh()
-      if (!Object.keys(failed).length && results.every(Boolean))
+      const result = await handle.promise
+      if (runner.current !== handle) return
+      if (
+        !result.stopped &&
+        !result.halted &&
+        !Object.keys(result.errors).length &&
+        result.values.length > 0 &&
+        result.values.every(Boolean)
+      )
         toast(t('翻译完成，可以导出了。', 'Translation complete. Ready to export.'))
-    } catch (e) {
-      if (group.current === id) setFailure(explain(e, s.locale))
     } finally {
-      if (group.current === id) {
-        group.current = ''
+      if (runner.current === handle) {
+        runner.current = null
         setStatus('idle')
       }
     }
@@ -702,7 +695,7 @@ export function Documents({
               />
               <div class="button-group">
                 {status === 'translate' || status === 'export' ? (
-                  <button class="secondary" onClick={stop}>
+                  <button class="secondary" onClick={() => stop(true)}>
                     <Square size={15} />
                     {t('停止', 'Stop')}
                   </button>
@@ -910,7 +903,7 @@ export function Documents({
                 <option value="print">{t('打印 / PDF', 'Print / PDF')}</option>
               </select>
               {status === 'export' ? (
-                <button class="secondary" onClick={stop}>
+                <button class="secondary" onClick={() => stop(false)}>
                   <Square size={15} />
                   {t('取消', 'Cancel')}
                 </button>
