@@ -18189,11 +18189,12 @@ registerProcessor(
   }
 
   // src/documents/model.ts
+  var MAX_BYTES = 40 * 1024 * 1024, MAX_ROWS = 16e3, MAX_ROW_CHARS = 3e4, MAX_TOTAL_CHARS = 2e6;
   function createRowLimiter() {
     let count = 0, total = 0;
     return {
       add(source) {
-        if (count++, total += source.length, count > 16e3 || source.length > 3e4 || total > 2e6)
+        if (count++, total += source.length, count > MAX_ROWS || source.length > MAX_ROW_CHARS || total > MAX_TOTAL_CHARS)
           throw new Error("large");
       },
       finish() {
@@ -18838,7 +18839,7 @@ registerProcessor(
   }
   function parseTableRow(line) {
     if (!line.includes("|")) return null;
-    if (line.length > 3e4) throw new Error("large");
+    if (line.length > MAX_ROW_CHARS) throw new Error("large");
     let pipes = [], i4 = 0;
     for (; i4 < line.length; ) {
       let ch = line[i4];
@@ -18943,7 +18944,7 @@ registerProcessor(
         continue;
       }
       if (/^ {0,3}<!--/.test(line) || isLinkRefDef(line)) continue;
-      if (line.length > 3e4) throw new Error("large");
+      if (line.length > MAX_ROW_CHARS) throw new Error("large");
       if (line.includes("|") && !isBlockStarter(line)) {
         let next = stream.peek(), divider = next && !isIndentedCode(next.text) ? parseTableRow(next.text) : null;
         if (isDelimiterRow(divider)) {
@@ -19128,7 +19129,7 @@ registerProcessor(
       file && await withFileTask(async (signal) => {
         let dot = file.name.lastIndexOf("."), ext = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
         if (!types.includes(ext) || !file.size) throw new Error("invalid");
-        if (file.size > 41943040) throw new Error("large");
+        if (file.size > MAX_BYTES) throw new Error("large");
         let bytes = new Uint8Array(await file.arrayBuffer());
         if (signal.aborted) return;
         let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? markdownDocument(decode(bytes), ext) : plainDocument(decode(bytes), ext);

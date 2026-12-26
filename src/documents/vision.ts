@@ -1,7 +1,70 @@
 import { createWorker, OEM, type Worker } from 'tesseract.js'
-import { asText, checkRows, type DocumentModel, type Row, type SearchLine } from './model'
+import {
+  asText,
+  checkRows,
+  isRowMuted,
+  type DocumentModel,
+  type ExportOptions,
+  type MutedRows,
+  type Row,
+  type SearchLine,
+} from './model'
 import { compact, hasWords } from '../shared/text'
-import { labelPalette } from './palette'
+import { labelPalette, type RGB } from './palette'
+
+export type OverlayBackgroundMode = 'opaque' | 'translucent' | 'halo'
+export type OverlayFontFamily = 'sans-serif' | 'serif' | 'monospace'
+export type OverlayPadding = 'tight' | 'normal' | 'loose'
+export type OverlayAlign = 'auto' | 'start' | 'center'
+
+export interface OverlayStyle {
+  background: OverlayBackgroundMode
+  opacity: number
+  fontFamily: OverlayFontFamily
+  fontScale: number
+  padding: OverlayPadding
+  align: OverlayAlign
+  backgroundColor?: string
+  textColor?: string
+}
+
+export const DEFAULT_OVERLAY_STYLE: OverlayStyle = {
+  background: 'opaque',
+  opacity: 0.85,
+  fontFamily: 'sans-serif',
+  fontScale: 1,
+  padding: 'normal',
+  align: 'auto',
+}
+
+export interface OverlayOptions {
+  style?: Partial<OverlayStyle>
+  muted?: MutedRows
+}
+
+function resolveStyle(style?: Partial<OverlayStyle>): OverlayStyle {
+  if (!style) return DEFAULT_OVERLAY_STYLE
+  return {
+    background: style.background ?? DEFAULT_OVERLAY_STYLE.background,
+    opacity:
+      typeof style.opacity === 'number' && Number.isFinite(style.opacity)
+        ? Math.max(0, Math.min(1, style.opacity))
+        : DEFAULT_OVERLAY_STYLE.opacity,
+    fontFamily: style.fontFamily ?? DEFAULT_OVERLAY_STYLE.fontFamily,
+    fontScale:
+      typeof style.fontScale === 'number' && Number.isFinite(style.fontScale)
+        ? Math.max(0.5, Math.min(2, style.fontScale))
+        : DEFAULT_OVERLAY_STYLE.fontScale,
+    padding: style.padding ?? DEFAULT_OVERLAY_STYLE.padding,
+    align: style.align ?? DEFAULT_OVERLAY_STYLE.align,
+    backgroundColor: style.backgroundColor?.trim() || undefined,
+    textColor: style.textColor?.trim() || undefined,
+  }
+}
+
+function rgba([r, g, b]: RGB, alpha: number) {
+  return `rgba(${r},${g},${b},${Math.round(alpha * 1000) / 1000})`
+}
 
 export const ocrLanguages = {
   eng: 'English',
@@ -196,7 +259,8 @@ export async function imageDocument(
       rows,
       pages: 1,
       image: async () => url,
-      serialize: (values, mode) => asText(rows, values, mode),
+      serialize: (values, mode, _lang, _signal, options?: ExportOptions) =>
+        asText(options?.rows ?? rows, values, mode, options?.muted),
     }
   } finally {
     await ocr.close()
@@ -237,10 +301,12 @@ function fitText(
   width: number,
   height: number,
   maxSize: number,
+  fontFamily: OverlayFontFamily = 'sans-serif',
+  fontScale = 1,
 ) {
   const words = labelWords(text)
   function wrap(size: number, limit = width) {
-    ctx.font = `500 ${size}px sans-serif`
+    ctx.font = `500 ${size}px ${fontFamily}`
     const lines: string[] = []
     let line = '',
       used = 0
@@ -263,13 +329,15 @@ function fitText(
     flush()
     return lines
   }
+  const scaledMax = fontScale === 1 ? maxSize : maxSize * fontScale
   let low = 1,
-    high = Math.max(low, Math.floor(Math.min(128, maxSize, height)))
+    high = Math.max(low, Math.floor(Math.min(128, scaledMax, height)))
   while (low < high) {
     const size = Math.ceil((low + high) / 2)
     if (wrap(size).length * size * 1.12 <= height) low = size
     else high = size - 1
   }
+  if (fontScale < 1) low = Math.max(1, Math.floor(low * fontScale))
   let lines = wrap(low)
   if (
     lines.length > 1 &&
@@ -299,10 +367,14 @@ export function drawLabels(
   values: string[],
   pdf = false,
   index?: SearchLine[],
+  options?: OverlayOptions,
 ) {
   const context = canvas.getContext('2d')!
   const original = context.getImageData(0, 0, canvas.width, canvas.height)
+  const style = resolveStyle(options?.style)
+  const muted = options?.muted
   rows.forEach((row, i) => {
+    if (isRowMuted(muted, i)) return
     const text = values[i]?.trim()
     const box = row.box
     if (!box) return
@@ -316,10 +388,23 @@ export function drawLabels(
       h = box.height * canvas.height
     if (w < 1 || h < 1) return
     context.save()
-    const pad = pdf ? 1 : 3
+    const pad = style.padding === 'tight' ? 0 : style.padding === 'loose' ? (pdf ? 4 : 7) : pdf ? 1 : 3
     const palette = labelPalette(original, x, y, w, h)
-    context.fillStyle = palette.background
-    context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
+    if (style.background === 'opaque') {
+      context.fillStyle = style.backgroundColor ?? palette.background
+      context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
+    } else if (style.background === 'translucent') {
+      if (style.backgroundColor) {
+        context.save()
+        context.globalAlpha = style.opacity
+        context.fillStyle = style.backgroundColor
+        context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
+        context.restore()
+      } else {
+        context.fillStyle = rgba(palette.backgroundRgb, style.opacity)
+        context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
+      }
+    }
     context.beginPath()
     context.rect(x - pad, y - pad, w + pad * 2, h + pad * 2)
     context.clip()
@@ -329,22 +414,44 @@ export function drawLabels(
       w,
       h,
       box.lineHeight ? box.lineHeight * canvas.height : h,
+      style.fontFamily,
+      style.fontScale,
     )
-    context.fillStyle = palette.foreground
+    context.fillStyle = style.textColor ?? palette.foreground
     context.textBaseline = 'middle'
     const rtl = /^[\s\p{P}\d]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)
     context.direction = rtl ? 'rtl' : 'ltr'
-    context.textAlign = pdf ? 'start' : 'center'
+    const align: 'start' | 'center' = style.align === 'auto' ? (pdf ? 'start' : 'center') : style.align
+    context.textAlign = align
+    const drawX = align === 'start' ? (rtl ? x + w : x) : x + w / 2
     const spacing = Math.min((h - size) / Math.max(1, lines.length - 1), size * 1.45)
+    if (style.background === 'halo') {
+      context.lineJoin = 'round'
+      context.lineWidth = Math.max(2, size * 0.22)
+      context.strokeStyle = style.backgroundColor
+        ? style.backgroundColor
+        : rgba(palette.backgroundRgb, style.opacity)
+    }
     lines.forEach((line, n) => {
       const center = y + h / 2 + (n - (lines.length - 1) / 2) * spacing
-      context.fillText(line, pdf ? (rtl ? x + w : x) : x + w / 2, center, w)
+      if (style.background === 'halo') {
+        if (style.backgroundColor) {
+          context.save()
+          context.globalAlpha = style.opacity
+          context.strokeText?.(line, drawX, center, w)
+          context.restore()
+        } else {
+          context.strokeText?.(line, drawX, center, w)
+        }
+      }
+      context.fillText(line, drawX, center, w)
       if (index) {
         const width = Math.min(w, context.measureText(line).width)
+        const left = align === 'center' ? x + (w - width) / 2 : rtl ? x + w - width : x
         index.push({
           text: line,
           box: {
-            x: (rtl ? x + w - width : x) / canvas.width,
+            x: left / canvas.width,
             y: (center - size / 2) / canvas.height,
             width: width / canvas.width,
             height: size / canvas.height,
@@ -356,7 +463,13 @@ export function drawLabels(
   })
 }
 
-export async function overlayImage(src: string, rows: Row[], values: string[], pdf = false) {
+export async function overlayImage(
+  src: string,
+  rows: Row[],
+  values: string[],
+  pdf = false,
+  options?: OverlayOptions,
+) {
   const image = new Image()
   image.src = src
   await image.decode()
@@ -367,7 +480,7 @@ export async function overlayImage(src: string, rows: Row[], values: string[], p
     const context = canvas.getContext('2d')
     if (!context) throw new Error('invalid')
     context.drawImage(image, 0, 0)
-    drawLabels(canvas, rows, values, pdf)
+    drawLabels(canvas, rows, values, pdf, undefined, options)
     return canvas.toDataURL('image/png')
   } finally {
     canvas.width = 0
