@@ -9966,6 +9966,11 @@
   function pick(list, value, fallback) {
     return list.includes(value) ? value : fallback;
   }
+  var CAPTION_OFFSET_MIN = 0.12, CAPTION_OFFSET_MAX = 0.98;
+  function clampCaptionOffset(value) {
+    if (!(typeof value != "number" || !Number.isFinite(value)))
+      return Math.round(Math.max(CAPTION_OFFSET_MIN, Math.min(CAPTION_OFFSET_MAX, value)) * 1e3) / 1e3;
+  }
   function clamp(value, min, max2, fallback = 100) {
     return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
   }
@@ -9991,7 +9996,9 @@
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
     if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+    result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180);
+    let captionOffset = clampCaptionOffset(value.captionOffset);
+    if (captionOffset !== void 0 && (result.captionOffset = captionOffset), record(value.minuteLimits))
       for (let id of ["google", "bing"]) {
         let n2 = value.minuteLimits[id];
         typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
@@ -14792,7 +14799,42 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   };
 
   // src/content/media.ts
-  var captionRow = "display:block;box-sizing:border-box;width:fit-content;max-width:100%;margin-inline:auto;text-align:center;white-space:pre-line;overflow-wrap:anywhere;text-wrap:balance;";
+  var DEFAULT_CAPTION_RATIO = 0.78, DEFAULT_VOICE_RATIO = 0.84, CAPTION_OFFSET_KEY = "open-translate:caption-offset", captionRow = "display:block;box-sizing:border-box;width:fit-content;max-width:100%;margin-inline:auto;text-align:center;white-space:pre-line;overflow-wrap:anywhere;text-wrap:balance;";
+  function isMediaFullscreen(node) {
+    if (!node) return !1;
+    if (typeof HTMLMediaElement < "u" && node instanceof HTMLMediaElement || typeof HTMLVideoElement < "u" && node instanceof HTMLVideoElement || typeof HTMLAudioElement < "u" && node instanceof HTMLAudioElement) return !0;
+    let tag = node.tagName?.toUpperCase();
+    return tag === "VIDEO" || tag === "AUDIO";
+  }
+  function captionStorage() {
+    try {
+      if (typeof window < "u" && window.localStorage) return window.localStorage;
+      if (typeof localStorage < "u") return localStorage;
+    } catch {
+    }
+  }
+  function readStoredCaptionOffset() {
+    try {
+      let storage = captionStorage();
+      if (!storage) return;
+      let raw = storage.getItem(CAPTION_OFFSET_KEY);
+      return raw === null ? void 0 : clampCaptionOffset(Number(raw));
+    } catch {
+      return;
+    }
+  }
+  function writeStoredCaptionOffset(ratio) {
+    try {
+      let storage = captionStorage();
+      if (!storage) return;
+      if (ratio === void 0) storage.removeItem(CAPTION_OFFSET_KEY);
+      else {
+        let clamped = clampCaptionOffset(ratio);
+        clamped !== void 0 && storage.setItem(CAPTION_OFFSET_KEY, String(clamped));
+      }
+    } catch {
+    }
+  }
   function visibleRect(node) {
     if (document.fullscreenElement && !document.fullscreenElement.contains(node) || twitter && (/^\/(?:i\/)?(?:messages|chat|compose)(?:\/|$)/i.test(location.pathname) || node.closest(
       '[data-testid^="dm" i],[data-testid=conversation],[data-testid=tweetText],[data-testid=UserDescription]'
@@ -14818,13 +14860,17 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       };
     }
   }
-  function captionBox(rect, scale, control, mode, inline, originalTop) {
-    let audio = mode === "audio", y3 = audio ? rect.top >= 148 ? rect.top - 6 : rect.bottom + 136 : rect.top + rect.height * (mode === "voice" ? 0.84 : 0.78), top = inline ? y3 : Math.min(innerHeight - 12, Math.max(82, y3));
-    originalTop !== void 0 && originalTop > rect.top + rect.height * 0.35 && originalTop < rect.bottom && (top = Math.min(top, inline ? originalTop - 6 : Math.max(82, originalTop - 6)));
+  function captionBox(rect, scale, control, mode, inline, originalTop, verticalRatio, hostHeight = 0) {
+    let audio = mode === "audio", customRatio = audio ? void 0 : clampCaptionOffset(verticalRatio), ratio = customRatio ?? (mode === "voice" ? DEFAULT_VOICE_RATIO : DEFAULT_CAPTION_RATIO), y3 = audio ? rect.top >= 148 ? rect.top - 6 : rect.bottom + 136 : rect.top + rect.height * ratio, top;
+    if (customRatio !== void 0) {
+      let visibleTop = inline ? rect.top : Math.max(0, rect.top), visibleBottom = inline ? rect.bottom : Math.min(innerHeight, rect.bottom), minTop = Math.min(visibleBottom, visibleTop + Math.min(rect.height, Math.max(24, hostHeight))), maxTop = Math.max(minTop, visibleBottom - 4);
+      top = Math.min(maxTop, Math.max(minTop, y3));
+    } else
+      top = inline ? y3 : Math.min(innerHeight - 12, Math.max(82, y3)), originalTop !== void 0 && originalTop > rect.top + rect.height * 0.35 && originalTop < rect.bottom && (top = Math.min(top, inline ? originalTop - 6 : Math.max(82, originalTop - 6)));
     let x4 = (Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2, half = Math.min(x4, innerWidth - x4) - 8, ball = control();
     if (ball?.width && ball.height) {
       let overlaps = ball.top < top + 6 && ball.bottom > top - 170 * scale / 100, space = Math.max(ball.left - x4, x4 - ball.right) - 12;
-      space >= 70 ? (inline || overlaps) && (half = Math.min(half, space)) : overlaps && ball.top >= 90 && (!inline || ball.top >= rect.top + 70) && (top = Math.min(top, ball.top - 8));
+      space >= 70 ? (inline || overlaps) && (half = Math.min(half, space)) : customRatio === void 0 && overlaps && ball.top >= 90 && (!inline || ball.top >= rect.top + 70) && (top = Math.min(top, ball.top - 8));
     }
     let width = Math.max(1, Math.min(half * 2, audio ? 560 : Math.max(140, rect.width * 0.94), 1120)), font = Math.max(14, Math.min(30, (audio ? width : rect.width) / 42)) * scale / 100;
     return { x: x4, top, width, font };
@@ -14833,10 +14879,149 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     constructor(host, line) {
       this.host = host;
       this.line = line;
+      this.bindDrag();
     }
     host;
     line;
     fallback;
+    topLayer = !1;
+    topLayerFullscreen = null;
+    topLayerBound = !1;
+    suppressClick = !1;
+    drag;
+    last;
+    storedRatio;
+    resetDefault = !1;
+    loadedStorage = !1;
+    effectiveRatio(settingsOffset) {
+      if (this.loadedStorage || (this.loadedStorage = !0, this.storedRatio = readStoredCaptionOffset()), this.storedRatio !== void 0) return this.storedRatio;
+      if (!this.resetDefault)
+        return clampCaptionOffset(settingsOffset);
+    }
+    hitLine(x4, y3) {
+      let r3 = this.line.getBoundingClientRect?.();
+      return !!r3 && r3.width > 0 && r3.height > 0 && x4 >= r3.left && x4 <= r3.right && y3 >= r3.top && y3 <= r3.bottom;
+    }
+    bindDrag() {
+      typeof this.line.addEventListener == "function" && (this.line.addEventListener("pointerdown", this.onPointerDown), this.line.addEventListener("pointermove", this.onPointerMove), this.line.addEventListener("pointerup", this.onPointerUp), this.line.addEventListener("pointercancel", this.onPointerCancel), this.line.addEventListener("click", this.onClick), this.line.addEventListener("dblclick", this.onDoubleClick));
+    }
+    bindTopLayerInput() {
+      this.topLayerBound || typeof window > "u" || typeof window.addEventListener != "function" || (this.topLayerBound = !0, window.addEventListener("pointerdown", this.onTopPointerDown, !0), window.addEventListener("pointermove", this.onTopPointerMove, !0), window.addEventListener("pointerup", this.onTopPointerUp, !0), window.addEventListener("pointercancel", this.onTopPointerCancel, !0), window.addEventListener("click", this.onTopClick, !0), window.addEventListener("dblclick", this.onTopDoubleClick, !0));
+    }
+    unbindTopLayerInput() {
+      this.topLayerBound && (this.topLayerBound = !1, this.suppressClick = !1, !(typeof window > "u" || typeof window.removeEventListener != "function") && (window.removeEventListener("pointerdown", this.onTopPointerDown, !0), window.removeEventListener("pointermove", this.onTopPointerMove, !0), window.removeEventListener("pointerup", this.onTopPointerUp, !0), window.removeEventListener("pointercancel", this.onTopPointerCancel, !0), window.removeEventListener("click", this.onTopClick, !0), window.removeEventListener("dblclick", this.onTopDoubleClick, !0)));
+    }
+    onTopPointerDown = (event) => {
+      event.target !== this.host && this.hitLine(event.clientX, event.clientY) && (event.stopImmediatePropagation(), this.onPointerDown(event));
+    };
+    onTopPointerMove = (event) => {
+      event.target === this.host || !this.drag || this.drag.pointerId !== event.pointerId || (event.stopImmediatePropagation(), this.onPointerMove(event));
+    };
+    onTopPointerUp = (event) => {
+      event.target === this.host || !this.drag || this.drag.pointerId !== event.pointerId || (this.drag.moved && (this.suppressClick = !0), event.stopImmediatePropagation(), this.onPointerUp(event));
+    };
+    onTopPointerCancel = (event) => {
+      event.target === this.host || !this.drag || this.drag.pointerId !== event.pointerId || this.onPointerCancel(event);
+    };
+    onTopClick = (event) => {
+      event.target !== this.host && (this.suppressClick || this.hitLine(event.clientX, event.clientY)) && (this.suppressClick = !1, event.preventDefault(), event.stopPropagation(), event.stopImmediatePropagation());
+    };
+    onTopDoubleClick = (event) => {
+      event.target !== this.host && this.hitLine(event.clientX, event.clientY) && (event.stopImmediatePropagation(), this.onDoubleClick(event));
+    };
+    onClick = (event) => {
+      event.stopPropagation();
+    };
+    onDoubleClick = (event) => {
+      event.preventDefault(), event.stopPropagation(), this.cancelDrag(), this.loadedStorage = !0, this.storedRatio = void 0, this.resetDefault = !0, writeStoredCaptionOffset(void 0), this.reposition();
+    };
+    onPointerDown = (event) => {
+      if (!(event.button !== 0 || event.isPrimary === !1) && !(!this.last || this.last.mode === "audio")) {
+        event.preventDefault(), event.stopPropagation(), this.drag = {
+          pointerId: event.pointerId,
+          startY: event.clientY,
+          startTop: this.last.top,
+          moved: !1
+        };
+        try {
+          this.line.setPointerCapture?.(event.pointerId);
+        } catch {
+        }
+      }
+    };
+    onPointerMove = (event) => {
+      let drag = this.drag;
+      if (!drag || drag.pointerId !== event.pointerId || !this.last) return;
+      let dy = event.clientY - drag.startY;
+      if (!drag.moved && Math.abs(dy) < 3) return;
+      drag.moved = !0, event.preventDefault(), event.stopPropagation();
+      let rect = this.last.media?.getBoundingClientRect() ?? this.last.rect;
+      if (!rect.height) return;
+      let nextRatio = clampCaptionOffset((drag.startTop + dy - rect.top) / rect.height);
+      nextRatio !== void 0 && (this.loadedStorage = !0, this.resetDefault = !1, this.storedRatio = nextRatio, this.reposition(rect));
+    };
+    onPointerUp = (event) => {
+      let drag = this.drag;
+      !drag || drag.pointerId !== event.pointerId || (event.stopPropagation(), this.releaseCapture(event.pointerId), this.drag = void 0, drag.moved && this.storedRatio !== void 0 && writeStoredCaptionOffset(this.storedRatio));
+    };
+    onPointerCancel = (event) => {
+      !this.drag || this.drag.pointerId !== event.pointerId || (this.releaseCapture(event.pointerId), this.drag = void 0);
+    };
+    releaseCapture(pointerId) {
+      try {
+        this.line.releasePointerCapture?.(pointerId);
+      } catch {
+      }
+    }
+    cancelDrag() {
+      this.drag && (this.releaseCapture(this.drag.pointerId), this.drag = void 0);
+    }
+    reposition(rectOverride) {
+      let last = this.last;
+      if (!last) return;
+      let rect = rectOverride ?? last.media?.getBoundingClientRect() ?? last.rect;
+      this.place(
+        last.media,
+        rect,
+        last.scale,
+        last.control,
+        last.mode,
+        last.originalTop,
+        last.settingsOffset
+      );
+    }
+    isPopoverOpen() {
+      let open = this.topLayer;
+      try {
+        typeof this.host.matches == "function" && (open = this.host.matches(":popover-open"));
+      } catch {
+      }
+      return open;
+    }
+    showTopLayer(fullscreen) {
+      this.host.getAttribute?.("popover") !== "manual" && this.host.setAttribute?.("popover", "manual"), this.bindTopLayerInput();
+      let el = this.host;
+      if (typeof el.showPopover != "function") {
+        this.topLayer = !0, this.topLayerFullscreen = fullscreen;
+        return;
+      }
+      let open = this.isPopoverOpen();
+      if (!(open && this.topLayerFullscreen === fullscreen))
+        try {
+          open && typeof el.hidePopover == "function" && el.hidePopover(), el.showPopover(), this.topLayer = !0, this.topLayerFullscreen = fullscreen;
+        } catch {
+        }
+    }
+    hideTopLayer() {
+      this.unbindTopLayerInput();
+      let el = this.host;
+      if ((this.topLayer || this.isPopoverOpen()) && typeof el.hidePopover == "function")
+        try {
+          el.hidePopover();
+        } catch {
+        }
+      this.topLayer = !1, this.topLayerFullscreen = null, this.host.hasAttribute?.("popover") && this.host.removeAttribute?.("popover");
+    }
     // No suitable wrapper (for example a static container or a scaled player).
     // Only read the selected video and move the layer. Scrolling must not run
     // caption discovery, touch the cue buffer or schedule translation requests.
@@ -14858,11 +15043,20 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.fallback && (window.removeEventListener("scroll", this.onScroll, !0), this.fallback = void 0);
     }
     remove() {
-      this.unbind(), this.host.remove();
+      this.cancelDrag(), this.unbind(), this.hideTopLayer(), this.last = void 0, this.host.remove();
     }
-    place(media2, rect, scale, control, mode, originalTop) {
-      let fullscreen = document.fullscreenElement, video = !fullscreen && mode !== "audio" ? media2 : void 0, local = video && playerBox(video, rect), { x: x4, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop), parent = local?.parent ?? fullscreen ?? document.documentElement;
-      video && !local ? (this.fallback || window.addEventListener("scroll", this.onScroll, { passive: !0, capture: !0 }), this.fallback = { media: video, x: x4 - rect.left, y: top - rect.top }) : this.unbind(), this.host.style.setProperty("position", local ? "absolute" : "fixed", "important"), this.host.style.setProperty("width", width + "px", "important"), this.line.style.fontSize = font + "px", this.move(x4 - (local?.left ?? 0), top - (local?.top ?? 0)), this.host.parentElement !== parent && parent.append(this.host);
+    place(media2, rect, scale, control, mode, originalTop, settingsOffset) {
+      let fullscreen = document.fullscreenElement, mediaFullscreen = isMediaFullscreen(fullscreen), video = !fullscreen && mode !== "audio" ? media2 : void 0, local = video && playerBox(video, rect), hostHeight = this.host.getBoundingClientRect?.().height ?? 0, verticalRatio = this.effectiveRatio(settingsOffset), { x: x4, top, width, font } = captionBox(
+        rect,
+        scale,
+        control,
+        mode,
+        !!video,
+        originalTop,
+        verticalRatio,
+        hostHeight
+      ), parent = local?.parent ?? (mediaFullscreen ? document.documentElement : fullscreen ?? document.documentElement);
+      mediaFullscreen || this.hideTopLayer(), video && !local ? (this.fallback || window.addEventListener("scroll", this.onScroll, { passive: !0, capture: !0 }), this.fallback = { media: video, x: x4 - rect.left, y: top - rect.top }) : this.unbind(), this.host.style.setProperty("position", local ? "absolute" : "fixed", "important"), this.host.style.setProperty("width", width + "px", "important"), this.line.style.fontSize = font + "px", this.move(x4 - (local?.left ?? 0), top - (local?.top ?? 0)), this.host.parentElement !== parent && parent.append(this.host), mediaFullscreen && fullscreen && this.showTopLayer(fullscreen), this.last = { media: media2, rect, scale, control, mode, originalTop, settingsOffset, top };
     }
   };
 
@@ -15231,7 +15425,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.error = error;
       this.control = control;
       this.missing = missing;
-      this.host.dataset.openTranslate = "captions", this.host.translate = !1, this.host.style.cssText = "all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;text-wrap:balance!important", this.line.dir = "auto", this.line.style.cssText = captionRow + "background:#091b18e6;border-radius:5px;color:#fff;font:550 21px/1.6 system-ui,sans-serif;padding:.08em .36em;text-shadow:0 1px 1px #000", this.host.attachShadow({ mode: "open" }).append(this.line);
+      this.host.dataset.openTranslate = "captions", this.host.translate = !1, this.host.style.cssText = "all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;text-wrap:balance!important", this.line.dir = "auto", this.line.style.cssText = captionRow + "background:#091b18e6;border-radius:5px;color:#fff;font:550 21px/1.6 system-ui,sans-serif;padding:.08em .36em;text-shadow:0 1px 1px #000;pointer-events:auto;touch-action:none;cursor:ns-resize;user-select:none", this.host.attachShadow({ mode: "open" }).append(this.line);
     }
     settings;
     error;
@@ -15359,7 +15553,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         this.settings.captionScale,
         this.control,
         "captions",
-        cue.originalTop
+        cue.originalTop,
+        this.settings.captionOffset
       );
     }
     update() {
@@ -15576,7 +15771,7 @@ registerProcessor(
       let host = this.host;
       host.dataset.openTranslate = "voice", host.translate = !1, host.style.cssText = "all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important";
       let root = host.attachShadow({ mode: "closed" });
-      this.line.dir = "auto", this.line.style.cssText = "color:#fff;line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none", this.status.type = "button", this.status.style.cssText = "display:block;margin:0 auto 4px;border:1px solid #fff3;color:white;background:#0a2724ed;pointer-events:auto;padding:3px 9px;cursor:pointer;border-radius:15px;font:12px/1.5 system-ui,sans-serif", this.status.setAttribute("aria-label", this.t("停止声音翻译", "Stop audio translation")), this.status.onclick = (e3) => {
+      this.line.dir = "auto", this.line.style.cssText = "width:fit-content;max-width:100%;margin-inline:auto;color:#fff;line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none;pointer-events:auto;touch-action:none;cursor:ns-resize;user-select:none", this.status.type = "button", this.status.style.cssText = "display:block;margin:0 auto 4px;border:1px solid #fff3;color:white;background:#0a2724ed;pointer-events:auto;padding:3px 9px;cursor:pointer;border-radius:15px;font:12px/1.5 system-ui,sans-serif", this.status.setAttribute("aria-label", this.t("停止声音翻译", "Stop audio translation")), this.status.onclick = (e3) => {
         e3.isTrusted && this.close();
       }, root.append(this.status, this.line);
     }
@@ -15647,12 +15842,20 @@ registerProcessor(
     position() {
       if (!this.valid()) return this.close();
       let rect = this.player.getBoundingClientRect(), audio = this.player instanceof HTMLAudioElement || rect.height < 108;
-      this.anchor.place(this.player, rect, this.s.captionScale, this.control, audio ? "audio" : "voice");
+      this.anchor.place(
+        this.player,
+        rect,
+        this.s.captionScale,
+        this.control,
+        audio ? "audio" : "voice",
+        void 0,
+        this.s.captionOffset
+      );
     }
     async start() {
       if (!this.valid()) return this.close("speechMedia");
       let media2 = this.player, signal = this.ctrl.signal, stop = () => this.close();
-      window.addEventListener("pagehide", stop, { signal }), document.addEventListener(
+      window.addEventListener("pagehide", stop, { signal }), window.addEventListener("resize", () => this.position(), { signal }), document.addEventListener("fullscreenchange", () => this.position(), { signal }), document.addEventListener(
         "visibilitychange",
         () => {
           document.hidden && stop();

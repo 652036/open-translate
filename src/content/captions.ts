@@ -448,7 +448,7 @@ export class Captions {
     this.line.dir = 'auto'
     this.line.style.cssText =
       captionRow +
-      'background:#091b18e6;border-radius:5px;color:#fff;font:550 21px/1.6 system-ui,sans-serif;padding:.08em .36em;text-shadow:0 1px 1px #000'
+      'background:#091b18e6;border-radius:5px;color:#fff;font:550 21px/1.6 system-ui,sans-serif;padding:.08em .36em;text-shadow:0 1px 1px #000;pointer-events:auto;touch-action:none;cursor:ns-resize;user-select:none'
     this.host.attachShadow({ mode: 'open' }).append(this.line)
   }
   get enabled() {
@@ -575,6 +575,7 @@ export class Captions {
       this.control,
       'captions',
       cue.originalTop,
+      this.settings.captionOffset,
     )
   }
   private update() {

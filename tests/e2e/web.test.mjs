@@ -371,6 +371,102 @@ test('native HTML5 subtitle tracks translate only showing cues and clear on trac
   await overlay.waitFor({ state: 'detached' })
   await command('captions')
 })
+test('native HTML5 video fullscreen uses top-layer popover and supports vertical caption dragging with dblclick reset', async (t) => {
+  const { site, save } = await setup(t)
+  await save()
+  const { page, command } = await site(
+    '<div style="position:relative;width:720px;height:400px;margin:40px auto"><video id="video" muted width="720" height="400" style="display:block;width:720px;height:400px"></video></div><button id="fs" type="button">Fullscreen</button>',
+  )
+  await page.evaluate(async () => {
+    window.videoClicks = 0
+    const video = document.querySelector('video')
+    video.addEventListener('click', () => {
+      window.videoClicks++
+    })
+    document.querySelector('#fs').addEventListener('click', () => {
+      void video.requestFullscreen()
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = 720
+    canvas.height = 400
+    const ctx = canvas.getContext('2d')
+    video.srcObject = canvas.captureStream(3)
+    ctx.fillStyle = '#182430'
+    ctx.fillRect(0, 0, 720, 400)
+    const track = video.addTextTrack('subtitles', 'English', 'en')
+    track.mode = 'showing'
+    track.addCue(new VTTCue(0, 60, 'Fullscreen draggable caption'))
+    await video.play()
+  })
+  await command('captions')
+  const host = page.locator('[data-open-translate=captions]')
+  const overlay = page.locator('[data-open-translate=captions] div')
+  await overlay.filter({ hasText: 'Fullscreen draggable caption' }).waitFor()
+
+  // Enter native <video> fullscreen via user gesture
+  await page.locator('#fs').click()
+  await eventually(() =>
+    page.evaluate(() => document.fullscreenElement === document.querySelector('video')),
+  )
+  await eventually(() =>
+    host.evaluate(
+      (el) =>
+        el.parentElement === document.documentElement &&
+        el.getAttribute('popover') === 'manual' &&
+        el.matches(':popover-open'),
+    ),
+  )
+  const fsBoxBefore = await overlay.boundingBox()
+  assert.ok(fsBoxBefore && fsBoxBefore.width > 0 && fsBoxBefore.height > 0)
+
+  // Drag the caption box upward in fullscreen
+  const startX = fsBoxBefore.x + fsBoxBefore.width / 2
+  const startY = fsBoxBefore.y + fsBoxBefore.height / 2
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(startX, startY - 220, { steps: 6 })
+  await page.mouse.up()
+
+  const fsBoxAfter = await overlay.boundingBox()
+  assert.ok(fsBoxAfter && fsBoxAfter.y < fsBoxBefore.y - 180)
+  assert.equal(await page.evaluate(() => window.videoClicks), 0)
+
+  // Clicking the video outside the caption text still reaches the video element
+  await page.mouse.click(40, 40)
+  assert.equal(await page.evaluate(() => window.videoClicks), 1)
+
+  // Cue update in fullscreen preserves dragged height
+  await page.locator('video').evaluate((video) => {
+    const track = video.textTracks[0]
+    for (const cue of Array.from(track.cues ?? [])) track.removeCue(cue)
+    track.addCue(new VTTCue(0, 60, 'Second fullscreen cue'))
+  })
+  await overlay.filter({ hasText: 'Second fullscreen cue' }).waitFor()
+  const fsBoxSecondCue = await overlay.boundingBox()
+  assert.ok(fsBoxSecondCue && Math.abs(fsBoxSecondCue.y - fsBoxAfter.y) < 12)
+
+  // Exit fullscreen -> popover removed, windowed playerBox restored, dragged ratio preserved
+  await page.evaluate(() => document.exitFullscreen())
+  await eventually(() => page.evaluate(() => document.fullscreenElement === null))
+  await eventually(() => host.evaluate((el) => !el.hasAttribute('popover')))
+  const windowedVideoBox = await page.locator('video').boundingBox()
+  const windowedDraggedBox = await overlay.boundingBox()
+  assert.ok(
+    windowedDraggedBox &&
+      windowedDraggedBox.y + windowedDraggedBox.height <
+        windowedVideoBox.y + windowedVideoBox.height * 0.65,
+  )
+
+  // Double-click caption box -> resets to default 0.78 ratio
+  await overlay.dblclick()
+  await eventually(async () => {
+    const resetBox = await overlay.boundingBox()
+    if (!resetBox) return false
+    const bottomRatio = (resetBox.y + resetBox.height - windowedVideoBox.y) / windowedVideoBox.height
+    return Math.abs(bottomRatio - 0.78) < 0.05
+  })
+  await command('captions')
+})
 test('site-specific reading style and custom caption rules respect excluded regions and invisible text', async (t) => {
   const { site, save, calls } = await setup(t)
   await save({
