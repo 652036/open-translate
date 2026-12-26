@@ -22,6 +22,7 @@ import { engine, endpoint, originPattern } from '../shared/catalog'
 import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
+import { isValidPage, toggleNativePanel } from '../shared/panel'
 import { TranslatorQueue } from './queue'
 import { cooldownKey, startsKey, type CooldownStore, type StartLog } from './rate'
 
@@ -68,12 +69,14 @@ const extension = chrome.runtime.getURL('')
 const access = chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })
 access?.catch(() => {})
 
-function pageURL(page: Page, token?: string) {
+function pageURL(page: Page, token?: string, query?: string) {
+  const safePage: Page = isValidPage(page) ? page : 'text'
+  const cleanQuery = query ? new URLSearchParams(query.replace(/^\?/, '')).toString() : ''
   return (
     chrome.runtime.getURL('app.html') +
     '#' +
-    encodeURIComponent(page) +
-    (token ? '?import=' + token : '')
+    encodeURIComponent(safePage) +
+    (token ? '?import=' + token : cleanQuery ? '?' + cleanQuery : '')
   )
 }
 const handoffIndexKey = 'ot.handoffs.v1'
@@ -325,9 +328,11 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       if (type !== 'approve') notifyTabs().catch(() => {})
       return type === 'approve' ? true : config
     }
-    case 'open':
-      await chrome.tabs.create({ url: pageURL((data as Protocol['open'][0]).page) })
+    case 'open': {
+      const target = data as Protocol['open'][0]
+      await chrome.tabs.create({ url: pageURL(target.page, undefined, target.query) })
       return true
+    }
     case 'add':
       return locked(() => remember(data as Protocol['add'][0]))
     case 'items':
@@ -423,7 +428,13 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   }
   if (tab?.id) pageMessage(tab.id, info.menuItemId as Action).catch(() => {})
 })
-chrome.commands.onCommand.addListener(async (name, tab) => {
-  const active = tab?.id ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
-  if (active !== undefined) pageMessage(active, name as Action).catch(() => {})
+chrome.commands.onCommand.addListener((name, tab) => {
+  if (name === 'sidePanel') {
+    void toggleNativePanel({ windowId: tab?.windowId, tabId: tab?.id })
+    return
+  }
+  void (async () => {
+    const active = tab?.id ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
+    if (active !== undefined) pageMessage(active, name as Action).catch(() => {})
+  })()
 })

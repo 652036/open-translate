@@ -120,7 +120,7 @@ test('all workspace routes fit narrow, tablet and desktop viewports', async (t) 
   for (const locale of ['zh', 'en']) {
     await save({ locale }, false)
     await app.reload()
-    for (const width of [360, 768, 1024, 1440]) {
+    for (const width of [320, 360, 480, 768, 1024, 1440]) {
       await app.setViewportSize({ width, height: 800 })
       for (const page of [
         'text',

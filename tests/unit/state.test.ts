@@ -155,3 +155,10 @@ test('withBookmark deduplicates, validates length, and enforces collection limit
     /large/,
   )
 })
+
+test('workspaceTarget defaults to sidePanel and normalizes valid and invalid values', () => {
+  assert.equal(normalizeSettings(undefined, 'en-US').workspaceTarget, 'sidePanel')
+  assert.equal(normalizeSettings({ workspaceTarget: 'tab' }, 'en-US').workspaceTarget, 'tab')
+  assert.equal(normalizeSettings({ workspaceTarget: 'sidePanel' }, 'en-US').workspaceTarget, 'sidePanel')
+  assert.equal(normalizeSettings({ workspaceTarget: 'invalid' }, 'en-US').workspaceTarget, 'sidePanel')
+})

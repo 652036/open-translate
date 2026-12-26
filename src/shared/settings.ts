@@ -59,6 +59,7 @@ export type Settings = {
   skipTarget: boolean
   enhance: boolean
   cache: boolean
+  workspaceTarget: 'sidePanel' | 'tab'
   rules: Rule[]
   glossary: Term[]
 }
@@ -91,6 +92,7 @@ export function defaults(locale = 'zh'): Settings {
     skipTarget: true,
     enhance: true,
     cache: true,
+    workspaceTarget: 'sidePanel',
     rules: [],
     glossary: [],
   }
@@ -152,6 +154,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   result.theme = pick(['system', 'light', 'dark'], value.theme, result.theme)
   result.locale = pick(['zh', 'en'], value.locale, result.locale)
   result.tone = pick(['natural', 'academic', 'concise', 'literal'], value.tone, result.tone)
+  result.workspaceTarget = pick(['sidePanel', 'tab'], value.workspaceTarget, result.workspaceTarget)
   result.accent =
     typeof value.accent === 'string' && /^#[0-9a-f]{6}$/i.test(value.accent)
       ? value.accent

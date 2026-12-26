@@ -7,6 +7,7 @@ import {
   ScanLine,
   Star,
   PanelTop,
+  PanelRight,
   Globe2,
   ChevronRight,
   RotateCcw,
@@ -28,6 +29,7 @@ import {
   type Action,
 } from '../shared/messages'
 import { matchingRule } from '../shared/settings'
+import { openNativePanel, publishPanelRoute, supportsNativePanel } from '../shared/panel'
 import { engine } from '../shared/catalog'
 import { explain } from '../shared/errors'
 
@@ -54,10 +56,20 @@ export function Popup() {
   const blocked = rule?.action === 'never'
   const running = !!state?.running
   const service = engine(s.provider)
-  const open = (page: Page) =>
-    rpc('open', { page })
+  const useSidePanel = s.workspaceTarget === 'sidePanel' && supportsNativePanel()
+  const open = (page: Page, query = '', forceTab = false) => {
+    if (!forceTab && useSidePanel) {
+      const opening = openNativePanel({ windowId: tab?.windowId, tabId: tab?.id })
+      const routing = publishPanelRoute(page, query)
+      return Promise.all([opening, routing])
+        .then(([opened]) => (opened ? true : rpc('open', { page, query: query || undefined })))
+        .then(() => window.close())
+        .catch(error)
+    }
+    return rpc('open', { page, query: query || undefined })
       .then(() => window.close())
       .catch(error)
+  }
   useEffect(() => {
     let closed = false
     let interval = 0
@@ -93,7 +105,7 @@ export function Popup() {
     setError('')
     try {
       if (pdf && action === 'toggle') {
-        if (page?.protocol === 'file:') await open('documents')
+        if (page?.protocol === 'file:') await open('documents', '', true)
         else await rpc('pdf', tab.id)
         window.close()
         return
@@ -256,10 +268,7 @@ export function Popup() {
                 (!engine(id).free && !config.configured.includes(id)) ||
                 (engine(id).custom && !s.profiles[id])
               ) {
-                await chrome.tabs.create({
-                  url: chrome.runtime.getURL('app.html#services?engine=' + id),
-                })
-                window.close()
+                await open('services', 'engine=' + id)
               } else save({ provider: id }).catch(error)
             }}
           />
@@ -306,8 +315,8 @@ export function Popup() {
         ))}
       </nav>
       <button class="open-app" onClick={() => open('text')}>
-        <ArrowUpRight size={15} />
-        {t('打开翻译工作台', 'Open workspace')}
+        {useSidePanel ? <PanelRight size={15} /> : <ArrowUpRight size={15} />}
+        {useSidePanel ? t('打开侧边工作台', 'Open side panel') : t('打开翻译工作台', 'Open workspace')}
         <ChevronRight size={14} />
       </button>
     </main>

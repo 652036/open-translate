@@ -204,6 +204,25 @@ export function SettingsPage() {
             onSelect={(mode) => set({ mode })}
           />
         </Option>
+        {!isUserscript && (
+          <Option
+            title={t('工作台打开方式', 'Open workspace in')}
+            hint={t(
+              '从扩展弹窗打开文本、文件、收藏或设置时的默认位置。',
+              'Where workspace links in the popup open by default.',
+            )}
+          >
+            <Tabs
+              value={s.workspaceTarget}
+              label={t('工作台打开方式', 'Open workspace in')}
+              items={[
+                ['sidePanel', t('侧边栏', 'Side panel')],
+                ['tab', t('新标签页', 'New tab')],
+              ]}
+              onSelect={(workspaceTarget) => set({ workspaceTarget })}
+            />
+          </Option>
+        )}
       </section>
       <section class="card stack options">
         <h2>{t('译文样式', 'Translation style')}</h2>

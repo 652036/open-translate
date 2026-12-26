@@ -43,12 +43,30 @@ for (const browser of ['chromium', 'firefox']) {
   assert.equal(manifest.version, version)
   assert.equal(manifest.manifest_version, 3)
   assert.equal(!!manifest.browser_specific_settings, browser === 'firefox')
+  assert.equal(manifest.action.default_popup, 'popup.html')
+  assert.equal(manifest.options_ui?.open_in_tab, true)
+  assert.ok(manifest.commands?.sidePanel, 'Missing sidePanel command')
+  if (browser === 'chromium') {
+    assert.equal(manifest.side_panel?.default_path, 'app.html#text')
+    assert.ok(manifest.permissions.includes('sidePanel'), 'Missing sidePanel permission')
+    assert.equal(manifest.sidebar_action, undefined)
+  } else {
+    assert.equal(manifest.sidebar_action?.default_panel, 'app.html#text')
+    assert.ok(manifest.sidebar_action?.default_title)
+    assert.ok(manifest.sidebar_action?.default_icon)
+    assert.equal(manifest.side_panel, undefined)
+    assert.ok(!manifest.permissions.includes('sidePanel'), 'Firefox must not declare sidePanel')
+  }
+  const panelFile = (
+    browser === 'chromium' ? manifest.side_panel.default_path : manifest.sidebar_action.default_panel
+  ).split('#')[0]
   assert.ok(contents['content.js'].length < 650000, 'The optional speech engine must load on demand')
   for (const path of [
     'speech-worker.js',
     'LICENSE',
     'THIRD_PARTY_NOTICES.txt',
     'app.html',
+    panelFile,
     'app.js',
     'popup.js',
     manifest.action.default_popup,

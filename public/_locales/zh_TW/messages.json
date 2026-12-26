@@ -25,5 +25,8 @@
   },
   "toggleCaptions": {
     "message": "開關雙語字幕"
+  },
+  "toggleSidePanel": {
+    "message": "開啟 / 切換側邊欄"
   }
 }
