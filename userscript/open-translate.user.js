@@ -809,8 +809,17 @@
   __iconData12.node;
   var ChevronRight = createLucideIcon(__iconData12);
 
-  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  // node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
   var __iconData13 = {
+    name: "chevron-up",
+    size: 24,
+    node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
+  };
+  __iconData13.node;
+  var ChevronUp = createLucideIcon(__iconData13);
+
+  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  var __iconData14 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -818,11 +827,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData13.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData13);
+  __iconData14.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData14);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData14 = {
+  var __iconData15 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -831,11 +840,11 @@
     ],
     aliases: ["check-circle-2"]
   };
-  __iconData14.node;
-  var CircleCheck = createLucideIcon(__iconData14);
+  __iconData15.node;
+  var CircleCheck = createLucideIcon(__iconData15);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
-  var __iconData15 = {
+  var __iconData16 = {
     name: "circle-exclamation-point",
     size: 24,
     node: [
@@ -845,11 +854,11 @@
     ],
     aliases: ["alert-circle", "circle-alert"]
   };
-  __iconData15.node;
-  var CircleExclamationPoint = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var CircleExclamationPoint = createLucideIcon(__iconData16);
 
   // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
-  var __iconData16 = {
+  var __iconData17 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -863,11 +872,11 @@
       ]
     ]
   };
-  __iconData16.node;
-  var Clipboard = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var Clipboard = createLucideIcon(__iconData17);
 
   // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData17 = {
+  var __iconData18 = {
     name: "copy",
     size: 24,
     node: [
@@ -875,11 +884,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData17.node;
-  var Copy = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var Copy = createLucideIcon(__iconData18);
 
   // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData18 = {
+  var __iconData19 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -887,11 +896,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData18.node;
-  var CornerDownLeft = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var CornerDownLeft = createLucideIcon(__iconData19);
 
   // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData19 = {
+  var __iconData20 = {
     name: "download",
     size: 24,
     node: [
@@ -900,11 +909,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData19.node;
-  var Download = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var Download = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData20 = {
+  var __iconData21 = {
     name: "earth",
     size: 24,
     node: [
@@ -924,11 +933,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData20.node;
-  var Earth = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var Earth = createLucideIcon(__iconData21);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData21 = {
+  var __iconData22 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -950,11 +959,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData21.node;
-  var EyeOff = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var EyeOff = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData22 = {
+  var __iconData23 = {
     name: "file-text",
     size: 24,
     node: [
@@ -971,11 +980,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData22.node;
-  var FileText = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var FileText = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -990,11 +999,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData23.node;
-  var FlaskConical = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var FlaskConical = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "info",
     size: 24,
     node: [
@@ -1003,11 +1012,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData24.node;
-  var Info = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var Info = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1021,11 +1030,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData25.node;
-  var KeyRound = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var KeyRound = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1040,11 +1049,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData26.node;
-  var Keyboard = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Keyboard = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "languages",
     size: 24,
     node: [
@@ -1056,11 +1065,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData27.node;
-  var Languages = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var Languages = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1069,21 +1078,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData28.node;
-  var ListFilter = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var ListFilter = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData29.node;
-  var LoaderCircle = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var LoaderCircle = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1092,11 +1101,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData30.node;
-  var Monitor = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var Monitor = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1109,11 +1118,11 @@
       ]
     ]
   };
-  __iconData31.node;
-  var MousePointer2 = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var MousePointer2 = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1127,11 +1136,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData32.node;
-  var Pencil = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var Pencil = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1147,11 +1156,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var PinOff = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var PinOff = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "pin",
     size: 24,
     node: [
@@ -1165,11 +1174,11 @@
       ]
     ]
   };
-  __iconData34.node;
-  var Pin = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pin = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "plus",
     size: 24,
     node: [
@@ -1177,11 +1186,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData35.node;
-  var Plus = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var Plus = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1191,11 +1200,25 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData36.node;
-  var RefreshCw = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var RefreshCw = createLucideIcon(__iconData37);
+
+  // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
+  var __iconData38 = {
+    name: "rotate-ccw-clock",
+    size: 24,
+    node: [
+      ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }],
+      ["path", { d: "M3 3v5h5", key: "1xhq8a" }],
+      ["path", { d: "M12 7v5l4 2", key: "1fdv2h" }]
+    ],
+    aliases: ["history"]
+  };
+  __iconData38.node;
+  var RotateCcwClock = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData37 = {
+  var __iconData39 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1203,11 +1226,23 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData37.node;
-  var RotateCcw = createLucideIcon(__iconData37);
+  __iconData39.node;
+  var RotateCcw = createLucideIcon(__iconData39);
+
+  // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
+  var __iconData40 = {
+    name: "rotate-cw",
+    size: 24,
+    node: [
+      ["path", { d: "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8", key: "1p45f6" }],
+      ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
+    ]
+  };
+  __iconData40.node;
+  var RotateCw = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData38 = {
+  var __iconData41 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1218,11 +1253,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData38.node;
-  var ScanLine = createLucideIcon(__iconData38);
+  __iconData41.node;
+  var ScanLine = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData39 = {
+  var __iconData42 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1235,11 +1270,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData39.node;
-  var ScanText = createLucideIcon(__iconData39);
+  __iconData42.node;
+  var ScanText = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData40 = {
+  var __iconData43 = {
     name: "search",
     size: 24,
     node: [
@@ -1247,11 +1282,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData40.node;
-  var Search = createLucideIcon(__iconData40);
+  __iconData43.node;
+  var Search = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData41 = {
+  var __iconData44 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1261,11 +1296,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData41.node;
-  var Settings2 = createLucideIcon(__iconData41);
+  __iconData44.node;
+  var Settings2 = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData42 = {
+  var __iconData45 = {
     name: "settings",
     size: 24,
     node: [
@@ -1279,11 +1314,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData42.node;
-  var Settings = createLucideIcon(__iconData42);
+  __iconData45.node;
+  var Settings = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData43 = {
+  var __iconData46 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1297,11 +1332,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData43.node;
-  var ShieldCheck = createLucideIcon(__iconData43);
+  __iconData46.node;
+  var ShieldCheck = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData44 = {
+  var __iconData47 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1316,20 +1351,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData44.node;
-  var SlidersHorizontal = createLucideIcon(__iconData44);
+  __iconData47.node;
+  var SlidersHorizontal = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData45 = {
+  var __iconData48 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData45.node;
-  var Square = createLucideIcon(__iconData45);
+  __iconData48.node;
+  var Square = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData46 = {
+  var __iconData49 = {
     name: "star",
     size: 24,
     node: [
@@ -1342,11 +1377,11 @@
       ]
     ]
   };
-  __iconData46.node;
-  var Star = createLucideIcon(__iconData46);
+  __iconData49.node;
+  var Star = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData47 = {
+  var __iconData50 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1357,11 +1392,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData47.node;
-  var TextCursorInput = createLucideIcon(__iconData47);
+  __iconData50.node;
+  var TextCursorInput = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData48 = {
+  var __iconData51 = {
     name: "trash",
     size: 24,
     node: [
@@ -1373,11 +1408,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData48.node;
-  var Trash = createLucideIcon(__iconData48);
+  __iconData51.node;
+  var Trash = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData49 = {
+  var __iconData52 = {
     name: "upload",
     size: 24,
     node: [
@@ -1386,11 +1421,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData49.node;
-  var Upload = createLucideIcon(__iconData49);
+  __iconData52.node;
+  var Upload = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData50 = {
+  var __iconData53 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1405,11 +1440,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData50.node;
-  var Volume2 = createLucideIcon(__iconData50);
+  __iconData53.node;
+  var Volume2 = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData51 = {
+  var __iconData54 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1430,11 +1465,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData51.node;
-  var WandSparkles = createLucideIcon(__iconData51);
+  __iconData54.node;
+  var WandSparkles = createLucideIcon(__iconData54);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData52 = {
+  var __iconData55 = {
     name: "x",
     size: 24,
     node: [
@@ -1442,8 +1477,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData52.node;
-  var X = createLucideIcon(__iconData52);
+  __iconData55.node;
+  var X = createLucideIcon(__iconData55);
 
   // src/shared/catalog.ts
   var engines = {
@@ -9773,13 +9808,14 @@
     source,
     target,
     onChange,
+    onSwap,
     detected,
     disabled = !1
   }) {
     let { s: s3, t: t3 } = useSession();
     function swap() {
-      let to = source === "auto" ? detected : source;
-      onChange(target, to && to !== target ? to : target === "en" ? "zh-CN" : "en");
+      let to = source === "auto" ? detected : source, nextTarget = to && to !== target ? to : target === "en" ? "zh-CN" : "en";
+      onSwap ? onSwap(target, nextTarget) : onChange(target, nextTarget);
     }
     return /* @__PURE__ */ a3("div", { class: "pair", children: [
       /* @__PURE__ */ a3(
@@ -9959,6 +9995,7 @@
       skipTarget: !0,
       enhance: !0,
       cache: !0,
+      autoTranslate: !1,
       rules: [],
       glossary: []
     };
@@ -10006,7 +10043,8 @@
       "captionPreload",
       "skipTarget",
       "enhance",
-      "cache"
+      "cache",
+      "autoTranslate"
     ])
       typeof value[key] == "boolean" && (result[key] = value[key]);
     if (record(value.profiles))
@@ -10066,7 +10104,7 @@
       action: r3.action === "auto" ? "manual" : r3.action,
       // A remote settings file cannot convert page text into an automatic caption feed.
       captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
+    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.autoTranslate = current3.autoTranslate, s3.minuteLimits = current3.minuteLimits, s3;
   }
   function choose(s3, zh2, en) {
     return s3.locale === "zh" ? zh2 : en;
@@ -12234,14 +12272,91 @@
   }
 
   // src/ui/text.tsx
-  function TextPage() {
-    let { s: s3, config, t: t3, error, save, reload } = useSession(), [input, setInput] = s2(""), [result, setResult] = s2(""), [failure, setFailure] = s2(""), [busy, setBusy] = s2(!1), [detected, setDetected] = s2(), token = _2(""), editor = _2(null);
-    function reset() {
-      token.current && cancel(token.current), token.current = "", setFailure(""), setBusy(!1), setResult("");
+  var HISTORY_LIMIT = 20, AUTO_TRANSLATE_DELAY_MS = 700;
+  function splitSegments(text) {
+    let pieces = text.split(/(\n+)/), segments2 = [], id = 0;
+    for (let i4 = 0; i4 < pieces.length; i4 += 2) {
+      let source = pieces[i4] ?? "", delimiter = pieces[i4 + 1] ?? "";
+      if (!source && !delimiter) continue;
+      let blank2 = !source.trim();
+      segments2.push({
+        id: id++,
+        source,
+        delimiter,
+        translated: blank2 ? source : "",
+        error: "",
+        status: blank2 ? "done" : "idle"
+      });
     }
-    y2(() => (reset(), () => {
-      token.current && cancel(token.current);
-    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => {
+    return segments2;
+  }
+  function joinedTranslation(segments2) {
+    let parts = [];
+    for (let i4 = 0; i4 < segments2.length; i4++) {
+      let seg = segments2[i4];
+      seg.translated && (parts.push(seg.translated), seg.delimiter && segments2.slice(i4 + 1).some((next) => next.translated) && parts.push(seg.delimiter));
+    }
+    return parts.join("");
+  }
+  function isMacPlatform(nav) {
+    let target = nav ?? (typeof navigator < "u" ? navigator : void 0);
+    return target ? /mac/i.test(`${target.platform ?? ""} ${target.userAgent ?? ""}`) : !1;
+  }
+  function pushHistory(list, entry, max2 = HISTORY_LIMIT) {
+    let filtered = list.filter(
+      (item) => !(item.input === entry.input && item.source === entry.source && item.target === entry.target && item.translation === entry.translation)
+    );
+    return [entry, ...filtered].slice(0, max2);
+  }
+  function translationKey(text, settings) {
+    return JSON.stringify([
+      text.trim(),
+      settings.source,
+      settings.target,
+      settings.provider,
+      settings.connectionId ?? "",
+      settings.enhance,
+      settings.tone
+    ]);
+  }
+  function TextPage() {
+    let { s: s3, config, t: t3, error, save, reload } = useSession(), [input, setInput] = s2(""), [segments2, setSegments] = s2([]), [stale, setStale] = s2(!1), [busy, setBusy] = s2(!1), [detected, setDetected] = s2(), [history, setHistory] = s2([]), [historyOpen, setHistoryOpen] = s2(!1), token = _2(""), editor = _2(null), mounted = _2(!1), suppressStale = _2(!1), segmentsRef = _2([]);
+    segmentsRef.current = segments2;
+    let autoTimer = _2(void 0), lastTranslatedKey = _2(""), historySeq = _2(0), startRef = _2(async () => {
+    }), translatedText = joinedTranslation(segments2), hasOutput = segments2.some((seg) => seg.translated.trim() || seg.error), supportsTone = !!(engine(s3.provider).model && s3.provider !== "qwenMt"), mac = isMacPlatform();
+    function stop() {
+      clearTimeout(autoTimer.current), autoTimer.current = void 0, token.current && cancel(token.current), token.current = "", setBusy(!1), setSegments(
+        (prev) => prev.some((seg) => seg.status === "pending") ? prev.map((seg) => seg.status === "pending" ? { ...seg, status: "idle" } : seg) : prev
+      );
+    }
+    function recordHistory(sourceText, finalSegments) {
+      if (!finalSegments.length || finalSegments.some((seg) => seg.status !== "done")) return;
+      let translation = joinedTranslation(finalSegments);
+      if (!translation.trim()) return;
+      let entry = {
+        id: ++historySeq.current,
+        source: s3.source,
+        target: s3.target,
+        input: sourceText,
+        translation,
+        segments: finalSegments.map((seg) => ({ ...seg })),
+        provider: s3.provider
+      };
+      setHistory((prev) => pushHistory(prev, entry));
+    }
+    y2(() => {
+      if (!mounted.current) {
+        mounted.current = !0;
+        return;
+      }
+      if (stop(), suppressStale.current) {
+        suppressStale.current = !1;
+        return;
+      }
+      segmentsRef.current.some((seg) => seg.translated.trim() || seg.error) && setStale(!0);
+    }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => () => {
+      clearTimeout(autoTimer.current), token.current && cancel(token.current);
+    }, []), y2(() => {
       let cancelled = !1;
       if (!input.trim()) {
         setDetected(void 0);
@@ -12257,25 +12372,103 @@
       };
     }, [input]);
     function edit(value) {
-      reset(), setInput(value);
+      stop(), setInput(value), value.trim() ? segmentsRef.current.some((seg) => seg.translated.trim() || seg.error) && setStale(!0) : (setSegments([]), setStale(!1), lastTranslatedKey.current = "");
     }
     async function start() {
       let text = input.trim();
       if (!text || busy) return;
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
       let group = token.current = newGroup();
-      setBusy(!0), setResult(""), setFailure("");
+      lastTranslatedKey.current = translationKey(text, s3);
+      let next = splitSegments(text);
+      setBusy(!0), setStale(!1), setSegments(next);
       try {
         config.approved || (await confirmProvider(s3), await reload());
-        let pieces = text.split(/(\n+)/), output = [], previous;
-        for (let piece of pieces) {
+        let previous;
+        for (let i4 = 0; i4 < next.length; i4++) {
           if (token.current !== group) return;
-          output.push(piece.trim() ? await translate(s3, piece, group, { previous }) : piece), piece.trim() && (previous = piece), token.current === group && setResult(output.join(""));
+          let seg = next[i4];
+          if (seg.source.trim()) {
+            next[i4] = { ...seg, status: "pending", error: "" }, setSegments([...next]);
+            try {
+              let translated = await translate(s3, seg.source, group, { previous });
+              if (token.current !== group) return;
+              previous = seg.source, next[i4] = { ...seg, translated, error: "", status: "done" }, setSegments([...next]);
+            } catch (e3) {
+              if (token.current !== group) return;
+              previous = seg.source, next[i4] = { ...seg, error: explain(e3, s3.locale), status: "error" }, setSegments([...next]);
+            }
+          }
         }
+        token.current === group && recordHistory(text, next);
       } catch (e3) {
-        token.current === group && setFailure(explain(e3, s3.locale));
+        if (token.current === group) {
+          lastTranslatedKey.current = "";
+          let message = explain(e3, s3.locale);
+          next.length && (next[0] = { ...next[0], error: message, status: "error" }, setSegments([...next]));
+        }
       } finally {
         token.current === group && (token.current = "", setBusy(!1));
       }
+    }
+    startRef.current = start, y2(() => {
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
+      let text = input.trim();
+      if (!(!s3.autoTranslate || !config.approved || !text || translationKey(text, s3) === lastTranslatedKey.current))
+        return autoTimer.current = setTimeout(() => {
+          autoTimer.current = void 0, startRef.current();
+        }, AUTO_TRANSLATE_DELAY_MS), () => {
+          clearTimeout(autoTimer.current), autoTimer.current = void 0;
+        };
+    }, [
+      input,
+      s3.source,
+      s3.target,
+      s3.provider,
+      s3.connectionId,
+      s3.enhance,
+      s3.tone,
+      s3.autoTranslate,
+      config.approved
+    ]);
+    async function retrySegment(index2) {
+      if (busy) return;
+      let current3 = segmentsRef.current, targetSeg = current3[index2];
+      if (!targetSeg || !targetSeg.source.trim()) return;
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
+      let group = token.current = newGroup(), next = current3.map(
+        (seg, i4) => i4 === index2 ? { ...seg, error: "", status: "pending" } : seg
+      );
+      setBusy(!0), setSegments(next);
+      try {
+        config.approved || (await confirmProvider(s3), await reload());
+        let previous = next.slice(0, index2).reverse().find((seg) => seg.source.trim())?.source, translated = await translate(s3, targetSeg.source, group, { previous });
+        if (token.current !== group) return;
+        let updated = next.map(
+          (seg, i4) => i4 === index2 ? { ...seg, translated, error: "", status: "done" } : seg
+        );
+        setSegments(updated), stale || recordHistory(input.trim(), updated);
+      } catch (e3) {
+        if (token.current !== group) return;
+        let message = explain(e3, s3.locale);
+        setSegments(
+          next.map((seg, i4) => i4 === index2 ? { ...seg, error: message, status: "error" } : seg)
+        );
+      } finally {
+        token.current === group && (token.current = "", setBusy(!1));
+      }
+    }
+    function handleSwap(nextSource, nextTarget) {
+      translatedText.trim() && (stop(), setInput(translatedText.slice(0, 3e4)), setSegments([]), setStale(!1), lastTranslatedKey.current = ""), save({ source: nextSource, target: nextTarget }).catch(error);
+    }
+    function restoreHistory(entry) {
+      stop();
+      let cloned = entry.segments.map((seg) => ({ ...seg }));
+      setInput(entry.input), setSegments(cloned), setStale(!1), lastTranslatedKey.current = translationKey(entry.input, {
+        ...s3,
+        source: entry.source,
+        target: entry.target
+      }), (entry.source !== s3.source || entry.target !== s3.target) && (suppressStale.current = !0, save({ source: entry.source, target: entry.target }).catch(error));
     }
     async function paste() {
       try {
@@ -12319,21 +12512,68 @@
         /* @__PURE__ */ a3(ServicePicker, { disabled: busy })
       ] }),
       /* @__PURE__ */ a3("section", { class: "card text-editor", children: [
-        /* @__PURE__ */ a3("div", { class: "text-pair", children: /* @__PURE__ */ a3(
-          Pair,
-          {
-            source: s3.source,
-            target: s3.target,
-            detected,
-            onChange: (source, target) => save({ source, target }).catch(error),
-            disabled: busy
-          }
-        ) }),
+        /* @__PURE__ */ a3("div", { class: "text-pair", children: [
+          /* @__PURE__ */ a3(
+            Pair,
+            {
+              source: s3.source,
+              target: s3.target,
+              detected,
+              onChange: (source, target) => save({ source, target }).catch(error),
+              onSwap: handleSwap,
+              disabled: busy
+            }
+          ),
+          /* @__PURE__ */ a3("div", { class: "text-controls", children: [
+            supportsTone ? /* @__PURE__ */ a3("div", { class: "text-control-item", children: [
+              /* @__PURE__ */ a3("span", { class: "text-control-label", children: t3("风格", "Tone") }),
+              /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+                /* @__PURE__ */ a3(
+                  "select",
+                  {
+                    class: "tone-select",
+                    "aria-label": t3("译文风格", "Tone"),
+                    value: s3.tone,
+                    disabled: busy,
+                    onChange: (e3) => save({ tone: e3.currentTarget.value }).catch(error),
+                    children: [
+                      /* @__PURE__ */ a3("option", { value: "natural", children: t3("自然流畅", "Natural") }),
+                      /* @__PURE__ */ a3("option", { value: "academic", children: t3("学术严谨", "Academic") }),
+                      /* @__PURE__ */ a3("option", { value: "concise", children: t3("简洁", "Concise") }),
+                      /* @__PURE__ */ a3("option", { value: "literal", children: t3("直译", "Literal") })
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ a3(ChevronDown, { size: 14 })
+              ] })
+            ] }) : null,
+            /* @__PURE__ */ a3("div", { class: "text-control-item", children: [
+              /* @__PURE__ */ a3("span", { class: "text-control-label", children: t3("自动翻译", "Auto-translate") }),
+              /* @__PURE__ */ a3(
+                Toggle,
+                {
+                  label: t3("自动翻译", "Auto-translate"),
+                  checked: s3.autoTranslate,
+                  onChange: (autoTranslate) => save({ autoTranslate }).catch(error)
+                }
+              )
+            ] })
+          ] })
+        ] }),
         /* @__PURE__ */ a3("div", { class: "panes", children: [
           /* @__PURE__ */ a3("div", { class: "pane", children: [
             /* @__PURE__ */ a3("div", { class: "pane-label", children: [
               /* @__PURE__ */ a3("span", { children: s3.source === "auto" && detected ? t3("检测为", "Detected") + " " + languageName(detected, s3.locale) : t3("原文", "Original") }),
-              input && /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("清空", "Clear"), onClick: () => edit(""), children: /* @__PURE__ */ a3(X, { size: 17 }) })
+              input ? /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("清空", "Clear"),
+                  onClick: () => edit(""),
+                  children: /* @__PURE__ */ a3(X, { size: 17 })
+                }
+              ) : null
             ] }),
             /* @__PURE__ */ a3(
               "textarea",
@@ -12357,6 +12597,7 @@
               input && "speechSynthesis" in window ? /* @__PURE__ */ a3(
                 "button",
                 {
+                  type: "button",
                   class: "icon-button",
                   title: t3("朗读原文", "Listen to original"),
                   onClick: () => {
@@ -12365,11 +12606,12 @@
                   },
                   children: /* @__PURE__ */ a3(Volume2, { size: 18 })
                 }
-              ) : /* @__PURE__ */ a3("button", { class: "link", onClick: paste, children: [
+              ) : null,
+              /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: paste, children: [
                 /* @__PURE__ */ a3(Clipboard, { size: 15 }),
                 t3("粘贴", "Paste")
               ] }),
-              !input && /* @__PURE__ */ a3("button", { class: "link", onClick: example, children: [
+              input ? null : /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: example, children: [
                 t3("试试例句", "Try an example"),
                 /* @__PURE__ */ a3(ArrowRight, { size: 13 })
               ] }),
@@ -12382,41 +12624,140 @@
           /* @__PURE__ */ a3("div", { class: "pane output", children: [
             /* @__PURE__ */ a3("div", { class: "pane-label", children: [
               /* @__PURE__ */ a3("span", { children: t3("译文", "Translation") }),
-              busy && /* @__PURE__ */ a3(LoaderCircle, { size: 18, class: "spin" })
+              busy ? /* @__PURE__ */ a3(LoaderCircle, { size: 18, class: "spin" }) : stale && hasOutput ? /* @__PURE__ */ a3("span", { class: "stale-bar", children: [
+                /* @__PURE__ */ a3("span", { class: "stale-badge", children: t3("已过期", "Outdated") }),
+                /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    type: "button",
+                    class: "link",
+                    disabled: !input.trim(),
+                    onClick: () => {
+                      start();
+                    },
+                    children: [
+                      /* @__PURE__ */ a3(RotateCw, { size: 13 }),
+                      t3("重新翻译", "Re-translate")
+                    ]
+                  }
+                )
+              ] }) : null
             ] }),
-            failure ? /* @__PURE__ */ a3("p", { class: "warning", children: [
-              failure,
-              " ",
-              /* @__PURE__ */ a3("button", { class: "link", onClick: () => changePage("services"), children: t3("检查设置", "Check settings") })
-            ] }) : /* @__PURE__ */ a3(
+            /* @__PURE__ */ a3(
               "div",
               {
-                class: "translation" + (result ? "" : " placeholder"),
+                class: "translation" + (hasOutput || busy ? "" : " placeholder"),
                 dir: "auto",
                 lang: s3.target,
                 "aria-live": "polite",
-                children: result || (busy ? t3("正在翻译…", "Translating…") : t3("译文将在这里显示", "Your translation will appear here"))
+                children: segments2.length ? segments2.map((seg, i4) => seg.status === "error" ? /* @__PURE__ */ a3("div", { class: "segment-error warning", role: "alert", children: [
+                  /* @__PURE__ */ a3("span", { children: seg.error }),
+                  /* @__PURE__ */ a3("span", { class: "segment-error-actions", children: [
+                    /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "link",
+                        disabled: busy,
+                        onClick: () => {
+                          retrySegment(i4);
+                        },
+                        children: [
+                          /* @__PURE__ */ a3(RotateCw, { size: 13 }),
+                          t3("重试", "Retry")
+                        ]
+                      }
+                    ),
+                    /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: () => changePage("services"), children: t3("检查设置", "Check settings") })
+                  ] })
+                ] }, seg.id) : seg.status === "done" ? /* @__PURE__ */ a3("span", { class: "segment-text", children: [
+                  seg.translated,
+                  seg.delimiter
+                ] }, seg.id) : seg.status === "pending" && busy ? /* @__PURE__ */ a3("span", { class: "segment-pending", children: [
+                  t3("正在翻译…", "Translating…"),
+                  seg.delimiter
+                ] }, seg.id) : null) : busy ? t3("正在翻译…", "Translating…") : t3("译文将在这里显示", "Your translation will appear here")
               }
             ),
-            /* @__PURE__ */ a3("div", { class: "pane-footer", children: result && !busy && /* @__PURE__ */ a3(TextActions, { original: input, result, source: s3.source, target: s3.target }) })
+            /* @__PURE__ */ a3("div", { class: "pane-footer", children: translatedText.trim() && !busy ? /* @__PURE__ */ a3(
+              TextActions,
+              {
+                original: input,
+                result: translatedText,
+                source: s3.source,
+                target: s3.target
+              }
+            ) : null })
           ] })
         ] }),
         /* @__PURE__ */ a3("footer", { class: "tool-footer", children: [
           /* @__PURE__ */ a3("small", { children: /* @__PURE__ */ a3(Processing, { provider: s3.provider }) }),
-          busy ? /* @__PURE__ */ a3("button", { class: "secondary", onClick: reset, children: [
+          busy ? /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: stop, children: [
             /* @__PURE__ */ a3(Square, { size: 15 }),
             t3("停止", "Stop")
-          ] }) : /* @__PURE__ */ a3("button", { class: "primary", disabled: !input.trim(), onClick: start, children: [
+          ] }) : /* @__PURE__ */ a3("button", { type: "button", class: "primary", disabled: !input.trim(), onClick: start, children: [
             /* @__PURE__ */ a3(Languages, { size: 18 }),
             t3("翻译", "Translate"),
             /* @__PURE__ */ a3("kbd", { children: [
-              "Ctrl ",
+              mac ? "⌘" : "Ctrl",
+              " ",
               /* @__PURE__ */ a3(CornerDownLeft, { size: 11 })
             ] })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ a3("div", { class: "links-grid", children: buttons.filter((item) => !!0 || item.icon !== ScanLine).map(({ icon: Icon2, title, sub, action }) => /* @__PURE__ */ a3("button", { class: "card tool-link", onClick: action, children: [
+      history.length > 0 ? /* @__PURE__ */ a3("section", { class: "card history-panel", children: [
+        /* @__PURE__ */ a3("div", { class: "history-header", children: [
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "history-toggle",
+              "aria-expanded": historyOpen,
+              onClick: () => setHistoryOpen((open) => !open),
+              children: [
+                /* @__PURE__ */ a3(RotateCcwClock, { size: 15 }),
+                /* @__PURE__ */ a3("span", { children: t3("最近翻译", "Recent translations") }),
+                /* @__PURE__ */ a3("span", { class: "history-count", children: history.length }),
+                historyOpen ? /* @__PURE__ */ a3(ChevronUp, { size: 15 }) : /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+              ]
+            }
+          ),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "link",
+              onClick: () => {
+                setHistory([]), setHistoryOpen(!1);
+              },
+              children: [
+                /* @__PURE__ */ a3(Trash, { size: 13 }),
+                t3("清空", "Clear")
+              ]
+            }
+          )
+        ] }),
+        historyOpen ? /* @__PURE__ */ a3("div", { class: "history-list", children: history.map((entry) => /* @__PURE__ */ a3(
+          "button",
+          {
+            type: "button",
+            class: "history-item",
+            onClick: () => restoreHistory(entry),
+            children: [
+              /* @__PURE__ */ a3("span", { class: "history-langs", children: [
+                languageName(entry.source, s3.locale),
+                " → ",
+                languageName(entry.target, s3.locale)
+              ] }),
+              /* @__PURE__ */ a3("span", { class: "history-source", children: entry.input }),
+              /* @__PURE__ */ a3("span", { class: "history-translation", children: entry.translation })
+            ]
+          },
+          entry.id
+        )) }) : null
+      ] }) : null,
+      /* @__PURE__ */ a3("div", { class: "links-grid", children: buttons.filter((item) => !!0 || item.icon !== ScanLine).map(({ icon: Icon2, title, sub, action }) => /* @__PURE__ */ a3("button", { type: "button", class: "card tool-link", onClick: action, children: [
         /* @__PURE__ */ a3("span", { class: "tile", children: /* @__PURE__ */ a3(Icon2, { size: 20 }) }),
         /* @__PURE__ */ a3("div", { children: [
           /* @__PURE__ */ a3("b", { children: title }),
@@ -20215,19 +20556,152 @@ a.link {
 .text-pair {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--line);
 }
 .text-pair .pair {
+  flex: 1 1 320px;
   width: 100%;
   grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
 }
-.text-pair .select-wrap {
+.text-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-left: auto;
+}
+.text-control-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.text-control-item .select-wrap {
+  width: auto;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.text-control-item select.tone-select {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 5px 26px 5px 9px;
+}
+.stale-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stale-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--mint);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.segment-pending {
+  color: var(--faint);
+}
+.segment-error {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.segment-error-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.history-panel {
+  margin-top: 14px;
+  overflow: hidden;
+}
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+}
+.history-toggle {
+  color: var(--body);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 6px;
+  margin-left: -6px;
+}
+.history-toggle:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+.history-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--soft);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.history-list {
+  border-top: 1px solid var(--line);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.history-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+  padding: 10px 18px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.history-item:last-child {
+  border-bottom: 0;
+}
+.history-item:hover {
+  background: var(--soft);
+}
+.history-langs {
+  font-size: 11px;
+  color: var(--muted);
+}
+.history-source,
+.history-translation {
+  width: 100%;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-source {
+  color: var(--ink);
+}
+.history-translation {
+  color: var(--accent);
+}
+.text-pair .pair .select-wrap {
   width: min(100%, 230px);
   margin: auto;
 }
-.text-pair select {
+.text-pair .pair select {
   font-size: 15px;
 }
 .text-pair .swap {
@@ -20763,7 +21237,21 @@ select.control {
     flex: 1;
   }
   .text-pair {
-    padding: 8px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .text-pair .pair {
+    flex-basis: 100%;
+  }
+  .text-controls {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+    gap: 8px 12px;
+  }
+  .history-header,
+  .history-item {
+    padding-inline: 14px;
   }
   .panes,
   .split-view,
@@ -21377,6 +21865,16 @@ select.control {
 .ot-app .links-grid {
   grid-template-columns: 1fr 1fr;
 }
+.ot-app .text-pair {
+  padding: 10px 14px;
+  gap: 8px 12px;
+}
+.ot-app .text-pair .pair {
+  flex-basis: 260px;
+}
+.ot-app .text-controls {
+  gap: 8px 12px;
+}
 .ot-app .ot-files textarea {
   resize: vertical;
 }
@@ -21695,6 +22193,7 @@ lucide-preact/dist/esm/icons/check.mjs:
 lucide-preact/dist/esm/icons/chevron-down.mjs:
 lucide-preact/dist/esm/icons/chevron-left.mjs:
 lucide-preact/dist/esm/icons/chevron-right.mjs:
+lucide-preact/dist/esm/icons/chevron-up.mjs:
 lucide-preact/dist/esm/icons/chevrons-left-right.mjs:
 lucide-preact/dist/esm/icons/circle-check.mjs:
 lucide-preact/dist/esm/icons/circle-exclamation-point.mjs:
@@ -21719,7 +22218,9 @@ lucide-preact/dist/esm/icons/pin-off.mjs:
 lucide-preact/dist/esm/icons/pin.mjs:
 lucide-preact/dist/esm/icons/plus.mjs:
 lucide-preact/dist/esm/icons/refresh-cw.mjs:
+lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs:
 lucide-preact/dist/esm/icons/rotate-ccw.mjs:
+lucide-preact/dist/esm/icons/rotate-cw.mjs:
 lucide-preact/dist/esm/icons/scan-line.mjs:
 lucide-preact/dist/esm/icons/scan-text.mjs:
 lucide-preact/dist/esm/icons/search.mjs:

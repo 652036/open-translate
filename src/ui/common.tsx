@@ -257,19 +257,23 @@ export function Pair({
   source,
   target,
   onChange,
+  onSwap,
   detected,
   disabled = false,
 }: {
   source: Source
   target: Lang
   onChange: (source: Source, target: Lang) => void
+  onSwap?: (source: Source, target: Lang) => void
   detected?: Lang
   disabled?: boolean
 }) {
   const { s, t } = useSession()
   function swap() {
     const to = source === 'auto' ? detected : source
-    onChange(target, to && to !== target ? to : target === 'en' ? 'zh-CN' : 'en')
+    const nextTarget: Lang = to && to !== target ? to : target === 'en' ? 'zh-CN' : 'en'
+    if (onSwap) onSwap(target, nextTarget)
+    else onChange(target, nextTarget)
   }
   return (
     <div class="pair">
