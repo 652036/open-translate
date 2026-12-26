@@ -223,7 +223,7 @@
     font-size: 12px;
   }
   .term-item {
-    grid-template-columns: 1fr 14px 1fr auto;
+    grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr) auto;
     gap: 9px;
   }
   .term-item small {
@@ -272,5 +272,78 @@
   }
   .stack h2 {
     font-size: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .mobile-header {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .mobile-header .brand {
+    min-width: 0;
+    font-size: 16px;
+  }
+  .workspace {
+    padding: 18px 12px 48px;
+  }
+  .stack {
+    padding: 14px;
+  }
+  .row:has(> .search) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .search {
+    width: 100%;
+    max-width: 100%;
+  }
+  .row > .tabs {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .row > .tabs button {
+    flex: 1 1 auto;
+  }
+  .row:has(> .slider) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .row > .slider {
+    width: 100%;
+  }
+  .slider input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+  }
+  .swatches {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tool-footer {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .text-pair .pair {
+    grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+  }
+  .text-pair .swap {
+    width: 32px;
+    height: 32px;
+  }
+  .text-pair select {
+    font-size: 14px;
+  }
+  .saved {
+    padding: 14px 16px;
+  }
+  .study {
+    padding: 24px 16px;
+    min-height: 300px;
+  }
+}
+@media (max-width: 380px) {
+  .formats {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

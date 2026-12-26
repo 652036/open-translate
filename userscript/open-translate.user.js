@@ -9959,6 +9959,7 @@
       skipTarget: !0,
       enhance: !0,
       cache: !0,
+      workspaceTarget: "sidePanel",
       rules: [],
       glossary: []
     };
@@ -9991,7 +9992,7 @@
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
     if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.workspaceTarget = pick(["sidePanel", "tab"], value.workspaceTarget, result.workspaceTarget), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
       for (let id of ["google", "bing"]) {
         let n2 = value.minuteLimits[id];
         typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
@@ -10241,7 +10242,29 @@
             ],
             onSelect: (mode) => set({ mode })
           }
-        ) })
+        ) }),
+        !!0 && /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("工作台打开方式", "Open workspace in"),
+            hint: t3(
+              "从扩展弹窗打开文本、文件、收藏或设置时的默认位置。",
+              "Where workspace links in the popup open by default."
+            ),
+            children: /* @__PURE__ */ a3(
+              Tabs,
+              {
+                value: s3.workspaceTarget,
+                label: t3("工作台打开方式", "Open workspace in"),
+                items: [
+                  ["sidePanel", t3("侧边栏", "Side panel")],
+                  ["tab", t3("新标签页", "New tab")]
+                ],
+                onSelect: (workspaceTarget) => set({ workspaceTarget })
+              }
+            )
+          }
+        )
       ] }),
       /* @__PURE__ */ a3("section", { class: "card stack options", children: [
         /* @__PURE__ */ a3("h2", { children: t3("译文样式", "Translation style") }),
@@ -19652,6 +19675,12 @@ kbd {
 .scrim {
   display: none;
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
 aside {
   position: fixed;
   inset: 0 auto 0 0;
@@ -20629,7 +20658,7 @@ select.control {
     font-size: 12px;
   }
   .term-item {
-    grid-template-columns: 1fr 14px 1fr auto;
+    grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr) auto;
     gap: 9px;
   }
   .term-item small {
@@ -20678,6 +20707,79 @@ select.control {
   }
   .stack h2 {
     font-size: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .mobile-header {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .mobile-header .brand {
+    min-width: 0;
+    font-size: 16px;
+  }
+  .workspace {
+    padding: 18px 12px 48px;
+  }
+  .stack {
+    padding: 14px;
+  }
+  .row:has(> .search) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .search {
+    width: 100%;
+    max-width: 100%;
+  }
+  .row > .tabs {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .row > .tabs button {
+    flex: 1 1 auto;
+  }
+  .row:has(> .slider) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .row > .slider {
+    width: 100%;
+  }
+  .slider input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+  }
+  .swatches {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tool-footer {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .text-pair .pair {
+    grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+  }
+  .text-pair .swap {
+    width: 32px;
+    height: 32px;
+  }
+  .text-pair select {
+    font-size: 14px;
+  }
+  .saved {
+    padding: 14px 16px;
+  }
+  .study {
+    padding: 24px 16px;
+    min-height: 300px;
+  }
+}
+@media (max-width: 380px) {
+  .formats {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 `;

@@ -9,6 +9,12 @@ body {
 .scrim {
   display: none;
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
 aside {
   position: fixed;
   inset: 0 auto 0 0;

@@ -49,6 +49,10 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
   const createdTabs: Array<{ url?: string }> = []
   const tabMessages: Array<{ tabId: number; message: unknown }> = []
   const createdMenus: Array<Record<string, unknown>> = []
+  const sidePanelOpens: Array<{ windowId?: number; tabId?: number }> = []
+  const sidebarEvents: Array<'open' | 'toggle'> = []
+  let sidePanelOpenError: Error | null = null
+  let currentTab: Partial<chrome.tabs.Tab> | undefined = { id: 1, active: true, windowId: 1 }
   let grantedOrigins = new Set<string>()
   let allowPermissionRequest = true
   let tabsList: Array<Partial<chrome.tabs.Tab>> = []
@@ -187,6 +191,9 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
         if (!found) throw new Error('No tab with id')
         return found
       },
+      async getCurrent() {
+        return currentTab
+      },
       async sendMessage(tabId: number, message: unknown) {
         tabMessages.push({ tabId, message })
         if (tabSendHandler) return await tabSendHandler(tabId, message)
@@ -246,6 +253,9 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
         return messagesMap[key] ?? key
       },
     },
+    sidePanel: undefined as
+      { open: (opts: { windowId?: number; tabId?: number }) => Promise<void> } | undefined,
+    sidebarAction: undefined as { open: () => Promise<void>; toggle: () => Promise<void> } | undefined,
   }
 
   return {
@@ -256,6 +266,38 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     createdTabs,
     tabMessages,
     createdMenus,
+    sidePanelOpens,
+    sidebarEvents,
+    enableSidePanel(enabled = true) {
+      fakeChrome.sidePanel = enabled
+        ? {
+            async open(opts: { windowId?: number; tabId?: number }) {
+              if (sidePanelOpenError) throw sidePanelOpenError
+              sidePanelOpens.push(opts)
+            },
+          }
+        : undefined
+    },
+    enableSidebarAction(enabled = true) {
+      fakeChrome.sidebarAction = enabled
+        ? {
+            async open() {
+              if (sidePanelOpenError) throw sidePanelOpenError
+              sidebarEvents.push('open')
+            },
+            async toggle() {
+              if (sidePanelOpenError) throw sidePanelOpenError
+              sidebarEvents.push('toggle')
+            },
+          }
+        : undefined
+    },
+    setSidePanelOpenError(err: Error | null) {
+      sidePanelOpenError = err
+    },
+    setCurrentTab(tab: Partial<chrome.tabs.Tab> | undefined) {
+      currentTab = tab
+    },
     setUILanguage(lang: string) {
       uiLanguage = lang
     },
@@ -323,7 +365,7 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     emitContextMenuClicked(info: { menuItemId: string; srcUrl?: string }, tab?: { id?: number }) {
       for (const listener of contextMenuClickListeners) listener(info, tab)
     },
-    emitCommand(name: string, tab?: { id?: number }) {
+    emitCommand(name: string, tab?: { id?: number; windowId?: number }) {
       for (const listener of commandListeners) listener(name, tab)
     },
     resetData() {
@@ -336,6 +378,12 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
       createdTabs.length = 0
       tabMessages.length = 0
       createdMenus.length = 0
+      sidePanelOpens.length = 0
+      sidebarEvents.length = 0
+      sidePanelOpenError = null
+      fakeChrome.sidePanel = undefined
+      fakeChrome.sidebarAction = undefined
+      currentTab = { id: 1, active: true, windowId: 1 }
       grantedOrigins = new Set()
       allowPermissionRequest = true
       tabsList = []

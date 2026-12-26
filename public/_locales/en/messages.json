@@ -25,5 +25,8 @@
   },
   "toggleCaptions": {
     "message": "Toggle bilingual captions"
+  },
+  "toggleSidePanel": {
+    "message": "Open / toggle side panel"
   }
 }

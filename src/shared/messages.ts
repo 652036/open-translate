@@ -63,7 +63,7 @@ export interface Protocol {
   revoke: [undefined, Config]
   translate: [Batch, Translation]
   cancel: [string, boolean]
-  open: [{ page: Page }, boolean]
+  open: [{ page: Page; query?: string }, boolean]
   add: [Omit<Bookmark, 'id' | 'created'>, boolean]
   items: [undefined, Bookmark[]]
   forget: [string, Bookmark[]]

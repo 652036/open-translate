@@ -10,6 +10,7 @@ import {
   Server,
   ShieldCheck,
   ChevronRight,
+  ExternalLink,
   Menu,
   X,
 } from 'lucide-preact'
@@ -20,7 +21,14 @@ import { SettingsPage, Sites, Privacy } from './preferences'
 import { Glossary, Library } from './library'
 import { Documents } from './documents'
 import { engine } from '../shared/catalog'
-import type { Page } from '../shared/messages'
+import { rpc, type Page } from '../shared/messages'
+import {
+  consumePanelRoute,
+  isSidePanelContext,
+  normalizePanelRoute,
+  panelRouteKey,
+  routeHash,
+} from '../shared/panel'
 
 export type AppPanels = {
   text?: typeof TextPage
@@ -42,9 +50,10 @@ export function App({ panels }: { panels?: AppPanels } = {}) {
   const PrivacyView = panels?.privacy ?? Privacy
   const GlossaryView = panels?.glossary ?? Glossary
   const LibraryView = panels?.library ?? Library
-  const { s, t } = useSession()
+  const { s, t, error } = useSession()
   const [hash, update] = useState(location.hash)
   const [open, toggle] = useState(false)
+  const [inSidePanel, setInSidePanel] = useState(false)
   const [keepDocuments, setKeepDocuments] = useState(false)
   const [name, query] = hash.slice(1).split('?')
   const params = new URLSearchParams(query)
@@ -72,15 +81,62 @@ export function App({ panels }: { panels?: AppPanels } = {}) {
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
   useEffect(() => {
+    let active = true
+    const applyRoute = (targetPage: Page, targetQuery?: string) => {
+      const next = routeHash(targetPage, targetQuery)
+      if (location.hash !== next) location.hash = next
+      update(next)
+      toggle(false)
+      window.scrollTo(0, 0)
+    }
+    const onStorageChange = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+      if (area !== 'session' || !Object.hasOwn(changes, panelRouteKey)) return
+      const route = normalizePanelRoute(changes[panelRouteKey]?.newValue)
+      if (!route) return
+      applyRoute(route.page, route.query)
+      void chrome.storage?.session?.remove(panelRouteKey).catch(() => {})
+    }
+    void isSidePanelContext().then(async (sidePanel) => {
+      if (!active || !sidePanel) return
+      setInSidePanel(true)
+      chrome.storage?.onChanged?.addListener(onStorageChange)
+      const pending = await consumePanelRoute()
+      if (active && pending) applyRoute(pending.page, pending.query)
+    })
+    return () => {
+      active = false
+      chrome.storage?.onChanged?.removeListener(onStorageChange)
+    }
+  }, [])
+  useEffect(() => {
     document.title = current.title + ' · Open Translate'
   }, [current.title])
   return (
     <div class={'shell' + (open ? ' mobile-open' : '')}>
       <header class="mobile-header">
         <Brand />
-        <button class="icon-button" title={t('导航', 'Navigation')} onClick={() => toggle(!open)}>
-          {open ? <X /> : <Menu />}
-        </button>
+        <div class="header-actions">
+          {inSidePanel && (
+            <button
+              type="button"
+              class="icon-button"
+              title={t('在新标签页打开', 'Open in full tab')}
+              aria-label={t('在新标签页打开', 'Open in full tab')}
+              onClick={() => void rpc('open', { page, query: query || undefined }).catch(error)}
+            >
+              <ExternalLink size={18} />
+            </button>
+          )}
+          <button
+            type="button"
+            class="icon-button"
+            title={t('导航', 'Navigation')}
+            aria-label={t('导航', 'Navigation')}
+            onClick={() => toggle(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
       </header>
       {open && (
         <button class="scrim" aria-label={t('关闭导航', 'Close menu')} onClick={() => toggle(false)} />

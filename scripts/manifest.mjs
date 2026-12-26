@@ -22,12 +22,22 @@ export function manifest(version, firefox) {
               },
             },
           },
+          sidebar_action: {
+            default_panel: 'app.html#text',
+            default_title: 'Open Translate',
+            default_icon: icons,
+          },
         }
-      : { minimum_chrome_version: '128' }),
+      : {
+          minimum_chrome_version: '128',
+          side_panel: { default_path: 'app.html#text' },
+        }),
     action: { default_popup: 'popup.html', default_icon: icons, default_title: 'Open Translate' },
     options_ui: { page: 'app.html#settings', open_in_tab: true },
     background: firefox ? { scripts: ['background.js'] } : { service_worker: 'background.js' },
-    permissions: ['activeTab', 'storage', 'contextMenus'],
+    permissions: firefox
+      ? ['activeTab', 'storage', 'contextMenus']
+      : ['activeTab', 'storage', 'contextMenus', 'sidePanel'],
     host_permissions: [
       'https://translate.googleapis.com/*',
       'https://edge.microsoft.com/*',
@@ -66,6 +76,7 @@ export function manifest(version, firefox) {
       selection: command('Alt+Q', 'translateSelection'),
       captions: { description: '__MSG_toggleCaptions__' },
       screenshot: { description: '__MSG_translateScreenshot__' },
+      sidePanel: { description: '__MSG_toggleSidePanel__' },
     },
   }
 }

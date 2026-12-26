@@ -306,4 +306,30 @@ describe('background storage and service worker', () => {
       process.off('unhandledRejection', onUnhandled)
     }
   })
+
+  test('open RPC preserves query parameters and sidePanel command opens/toggles native panel', async () => {
+    const res = await env.dispatchMessage({
+      type: 'open',
+      data: { page: 'services', query: 'engine=openai' },
+    })
+    assert.equal(res.ok, true)
+    assert.equal(env.createdTabs.length, 1)
+    assert.equal(
+      env.createdTabs[0].url,
+      'chrome-extension://test-extension-id/app.html#services?engine=openai',
+    )
+
+    // Chromium: sidePanel command opens side panel for active window
+    env.enableSidePanel(true)
+    env.emitCommand('sidePanel', { id: 12, windowId: 5 })
+    await new Promise((r) => setTimeout(r, 10))
+    assert.deepEqual(env.sidePanelOpens, [{ windowId: 5 }])
+
+    // Firefox: sidePanel command toggles sidebarAction
+    env.enableSidePanel(false)
+    env.enableSidebarAction(true)
+    env.emitCommand('sidePanel', { id: 12, windowId: 5 })
+    await new Promise((r) => setTimeout(r, 10))
+    assert.deepEqual(env.sidebarEvents, ['toggle'])
+  })
 })

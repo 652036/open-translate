@@ -359,3 +359,157 @@ test('Popup handles active tab state, translation toggle, site rules, captions, 
     await dom.restore()
   }
 })
+
+test('Popup opens native side panel with route handoff, falls back to tab, and honors workspaceTarget setting', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/popup.html' })
+  const chromeEnv = installChromeFake()
+  try {
+    const rpcState = setupUIRPC(chromeEnv, { approved: true })
+    chromeEnv.setTabs([{ id: 11, windowId: 3, url: 'https://example.com/article', active: true }])
+    chromeEnv.enableSidePanel(true)
+
+    const { Provider } = await import('../../src/ui/common')
+    const { Popup } = await import('../../src/ui/popup')
+    const { panelRouteKey } = await import('../../src/shared/panel')
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    render(
+      <Provider>
+        <Popup />
+      </Provider>,
+      container,
+    )
+    await flush(30)
+    await flush(20)
+
+    // Bottom launch button shows side panel label when supported and enabled
+    const launchBtn = container.querySelector('button.open-app') as HTMLButtonElement
+    assert.match(launchBtn.textContent ?? '', /Open side panel/)
+
+    // Clicking Saved opens Chromium side panel for active window and publishes route
+    const savedBtn = [...container.querySelectorAll('nav button')].find((b) =>
+      b.textContent?.includes('Saved'),
+    ) as HTMLButtonElement
+    assert.ok(savedBtn)
+    savedBtn.click()
+    await flush(20)
+
+    assert.deepEqual(chromeEnv.sidePanelOpens, [{ windowId: 3 }])
+    const storedRoute = chromeEnv.sessionStore.get(panelRouteKey) as { page: string }
+    assert.equal(storedRoute?.page, 'library')
+    assert.equal(
+      rpcState.calls.some((c) => c.type === 'open'),
+      false,
+    )
+    assert.equal(dom.windowClosed, true)
+
+    // If native side panel open fails, falls back to rpc('open') tab creation
+    dom.setWindowClosed(false)
+    chromeEnv.setSidePanelOpenError(new Error('gesture expired'))
+    const textBtn = [...container.querySelectorAll('nav button')].find((b) =>
+      b.textContent?.includes('Text'),
+    ) as HTMLButtonElement
+    textBtn.click()
+    await flush(20)
+    assert.ok(rpcState.calls.some((c) => c.type === 'open'))
+    assert.equal(dom.windowClosed, true)
+
+    // When workspaceTarget is 'tab', skips native side panel and opens tab directly
+    render(null, container)
+    await flush(10)
+    chromeEnv.setSidePanelOpenError(null)
+    chromeEnv.sidePanelOpens.length = 0
+    rpcState.calls.length = 0
+    dom.setWindowClosed(false)
+    setupUIRPC(chromeEnv, {
+      approved: true,
+      settings: { ...defaults('en-US'), workspaceTarget: 'tab' },
+    })
+    render(
+      <Provider>
+        <Popup />
+      </Provider>,
+      container,
+    )
+    await flush(30)
+    await flush(20)
+    const tabLaunch = container.querySelector('button.open-app') as HTMLButtonElement
+    assert.match(tabLaunch.textContent ?? '', /Open workspace/)
+    tabLaunch.click()
+    await flush(20)
+    assert.equal(chromeEnv.sidePanelOpens.length, 0)
+    assert.equal(dom.windowClosed, true)
+
+    render(null, container)
+    await flush(10)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})
+
+test('App in side panel routes in-place without losing state and pops out current route to full tab', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#text' })
+  const chromeEnv = installChromeFake()
+  try {
+    const rpcState = setupUIRPC(chromeEnv)
+    // Undefined current tab indicates native side panel / sidebar context
+    chromeEnv.setCurrentTab(undefined)
+
+    const { Provider } = await import('../../src/ui/common')
+    const { App } = await import('../../src/ui/app')
+    const { publishPanelRoute } = await import('../../src/shared/panel')
+
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    render(
+      <Provider>
+        <App />
+      </Provider>,
+      container,
+    )
+    await flush(30)
+    await flush(20)
+
+    // Enter text in TextPage to verify state is preserved across route switches
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    assert.ok(textarea)
+    textarea.value = 'Unsaved draft in side panel'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(15)
+
+    // Pop-out button is present in compact header when inside side panel
+    const popOutBtn = container.querySelector(
+      '.mobile-header button[title="Open in full tab"]',
+    ) as HTMLButtonElement
+    assert.ok(popOutBtn)
+
+    // Publishing a route switches view in-place without unmounting TextPage
+    await publishPanelRoute('library')
+    await flush(20)
+    assert.equal(container.querySelector('a[aria-current="page"]')?.getAttribute('href'), '#library')
+
+    // Click pop-out button -> opens current route (#library) in a full tab
+    popOutBtn.click()
+    await flush(20)
+    const openCall = rpcState.calls.find((c) => c.type === 'open')
+    assert.deepEqual(openCall?.data, { page: 'library', query: undefined })
+
+    // Switch back to Text -> draft text is still preserved
+    await publishPanelRoute('text')
+    await flush(20)
+    assert.equal(container.querySelector('a[aria-current="page"]')?.getAttribute('href'), '#text')
+    assert.equal(
+      (container.querySelector('textarea') as HTMLTextAreaElement).value,
+      'Unsaved draft in side panel',
+    )
+
+    render(null, container)
+    await flush(10)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})
