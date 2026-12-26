@@ -4,7 +4,9 @@ import assert from 'node:assert/strict'
 import { Resvg } from '@resvg/resvg-js'
 import { engines } from '../src/shared/catalog.ts'
 import { siteNotices } from './site-notices.mjs'
-import { speechBundle, audioWorklet } from './speech-worker.mjs'
+import { buildSpeechBundle, buildAudioWorklet } from './speech-worker.mjs'
+
+const [speechBundle, audioWorklet] = await Promise.all([buildSpeechBundle(), buildAudioWorklet()])
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const repo = 'https://github.com/652036/open-translate'

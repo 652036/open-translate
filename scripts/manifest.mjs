@@ -1,3 +1,15 @@
+import { engines, originPattern } from '../src/shared/catalog.ts'
+
+export function hostPermissions(catalog = engines) {
+  return [
+    ...new Set(
+      Object.values(catalog)
+        .filter((e) => e.url && !e.optional && !e.custom)
+        .map((e) => originPattern(e.url)),
+    ),
+  ]
+}
+
 export function manifest(version, firefox) {
   const icons = Object.fromEntries([16, 32, 48, 128].map((size) => [size, `icons/${size}.png`]))
   const command = (key, description) => ({
@@ -28,24 +40,7 @@ export function manifest(version, firefox) {
     options_ui: { page: 'app.html#settings', open_in_tab: true },
     background: firefox ? { scripts: ['background.js'] } : { service_worker: 'background.js' },
     permissions: ['activeTab', 'storage', 'contextMenus'],
-    host_permissions: [
-      'https://translate.googleapis.com/*',
-      'https://edge.microsoft.com/*',
-      'https://api.mymemory.translated.net/*',
-      'https://translation.googleapis.com/*',
-      'https://api.cognitive.microsofttranslator.com/*',
-      'https://api-free.deepl.com/*',
-      'https://api.deepl.com/*',
-      'https://api.openai.com/*',
-      'https://api.deepseek.com/*',
-      'https://generativelanguage.googleapis.com/*',
-      'https://api.anthropic.com/*',
-      'https://dashscope.aliyuncs.com/*',
-      'https://api.siliconflow.cn/*',
-      'https://api.mistral.ai/*',
-      'https://api.groq.com/*',
-      'https://openrouter.ai/*',
-    ],
+    host_permissions: hostPermissions(),
     optional_host_permissions: ['https://*/*', 'http://*/*'],
     content_scripts: [
       {
