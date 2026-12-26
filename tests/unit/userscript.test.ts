@@ -242,6 +242,53 @@ describe('userscript transport, storage, and runtime', () => {
     })) as { text: string }
     assert.equal(result.text, '你好')
 
+    // Inactive named custom profile can be saved, queried with keyFor, and tested without switching provider
+    const initialConn = runtime.config.settings.connectionId
+    const customId = '33333333-3333-4333-8333-333333333333'
+    const customSaved = runtime.save({
+      patch: {
+        profiles: {
+          [customId]: {
+            engineId: 'custom',
+            name: 'Local Relay',
+            url: 'http://localhost:1234/v1',
+            model: 'local-m',
+          },
+        },
+      },
+      secret: 'sk-local-userscript',
+      targetProfileId: customId,
+      activate: false,
+    })
+    assert.equal(customSaved.settings.provider, 'google')
+    assert.equal(customSaved.settings.connectionId, initialConn)
+    assert.equal(runtime.keyFor(customId, 'http://localhost:1234/v1'), 'sk-local-userscript')
+    gm.setRequestHandler((req) => {
+      assert.equal(req.url, 'http://localhost:1234/v1/chat/completions')
+      assert.equal(req.headers?.Authorization, 'Bearer sk-local-userscript')
+      queueMicrotask(() =>
+        req.onload({
+          status: 200,
+          finalUrl: req.url,
+          responseText: JSON.stringify({ choices: [{ message: { content: '你好，世界！' } }] }),
+        }),
+      )
+    })
+    const tested = (await runtime.send({
+      type: 'translate',
+      data: {
+        provider: customId,
+        connectionId: initialConn,
+        text: 'Hello, world!',
+        source: 'en',
+        target: 'zh-CN',
+        group: 'service-test',
+        serviceTest: true,
+      },
+    })) as { text: string }
+    assert.equal(tested.text, '你好，世界！')
+    assert.equal(runtime.config.settings.provider, 'google')
+
     // Bookmarks add / items / forget
     await runtime.send({
       type: 'add',

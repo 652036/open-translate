@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { LoaderCircle, RefreshCw } from 'lucide-preact'
-import { engine, originPattern, validEndpoint, type EngineId } from '../shared/catalog'
+import { engine, originPattern, validEndpoint, type EngineId, type ProfileId } from '../shared/catalog'
 import { modelIds, modelRequest } from '../background/models'
 import { requestJSON } from '../background/provider'
 import { managerJSON } from '../userscript/transport'
@@ -27,9 +27,10 @@ export function serviceError(error: unknown, id: EngineId, locale: 'zh' | 'en') 
 
 type Props = {
   id: EngineId
+  profileId?: ProfileId
   url: string
   draft?: string
-  credential: () => string | undefined
+  credential: () => string | undefined | Promise<string | undefined>
   model: string
   change: (value: string) => void
   disabled: boolean
@@ -39,6 +40,7 @@ type Props = {
 
 export function ModelPicker({
   id,
+  profileId = id,
   url,
   draft,
   credential,
@@ -65,7 +67,7 @@ export function ModelPicker({
       request.current = null
       loading(false)
     }
-  }, [id, url, draft, s.connectionId, loading])
+  }, [id, profileId, url, draft, s.connectionId, loading])
 
   async function load() {
     if (request.current || disabled) return
@@ -76,7 +78,8 @@ export function ModelPicker({
     loading(true)
     try {
       if (!validEndpoint(url)) throw new Error('endpoint')
-      const key = credential()
+      const key = await credential()
+      if (signal.aborted) return
       const spec = modelRequest(id, url, key)
       await grantService(id, url)
       if (signal.aborted) return
@@ -86,7 +89,7 @@ export function ModelPicker({
       setModels(list)
       setFilter('')
       setManual(false)
-      const preset = model === engine(id).model && !s.profiles[id]?.model
+      const preset = model === engine(id).model && !s.profiles[profileId]?.model
       if (!model || ((preset || model === 'local-model') && !list.includes(model))) {
         change(list.length === 1 ? list[0] : '')
       }

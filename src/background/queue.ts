@@ -1,4 +1,11 @@
-import { engine, engines, webProvider, type EngineId, type WebProvider } from '../shared/catalog'
+import {
+  engine,
+  engineOf,
+  engines,
+  webProvider,
+  type EngineId,
+  type WebProvider,
+} from '../shared/catalog'
 import { identify, type Lang } from '../shared/languages'
 import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
@@ -105,11 +112,12 @@ export class TranslatorQueue {
     this.cache.clear()
   }
   private async fetch(job: Job, signal: AbortSignal) {
-    const provider = webProvider(job.provider) ? job.provider : undefined
+    const baseEngine = engineOf(job.provider, job.profile ? { [job.provider]: job.profile } : undefined)
+    const provider = webProvider(baseEngine) ? baseEngine : undefined
     const gate = provider ? this.windows[provider] : undefined
     const checkReady = () => {
       if (signal.aborted) throw new Error('cancelled')
-      if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429)
+      if ((this.cooldown.get(baseEngine) ?? 0) > Date.now()) throw new HttpError(429)
     }
     const send = () => {
       checkReady()
@@ -117,8 +125,8 @@ export class TranslatorQueue {
         if (err instanceof HttpError && err.status === 429) {
           const now = Date.now()
           const waitMs = Math.min(maxCooldownMs, 1000 * Math.max(5, err.retryAfter || 0))
-          const until = Math.max(now + waitMs, this.cooldown.get(job.provider) ?? 0)
-          this.cooldown.set(job.provider, until)
+          const until = Math.max(now + waitMs, this.cooldown.get(baseEngine) ?? 0)
+          this.cooldown.set(baseEngine, until)
           this.persistCooldowns(now)
           gate?.wake()
         }
@@ -163,17 +171,18 @@ export class TranslatorQueue {
     const { senses, frame: rawFrame, webBio, ...base } = job
     const remote: Job = base
     const { text, provider, profile, source, target, tone } = remote
-    if (webProvider(provider)) this.windows[provider].setLimit(s.minuteLimits[provider])
+    const baseEngine = engineOf(provider, profile ? { [provider]: profile } : s.profiles)
+    if (webProvider(baseEngine)) this.windows[baseEngine].setLimit(s.minuteLimits[baseEngine])
     // A connection check must reach the current provider even after a previous
     // success. Keep the same quota, cancellation and server cooldown handling.
     if (serviceTest) {
       const response = await this.fetch(job, signal)
       return typeof response === 'string' ? { text: response } : response
     }
-    const frame = s.profiles[provider]?.selectionContext
+    const frame = (profile ?? s.profiles[provider])?.selectionContext
       ? selectionFrame(rawFrame, text, s.glossary, target)
       : undefined
-    if (frame && !webProvider(provider)) remote.frame = frame
+    if (frame && !webProvider(baseEngine)) remote.frame = frame
     const key = JSON.stringify([
       rev,
       provider,
@@ -198,7 +207,7 @@ export class TranslatorQueue {
       const promise = (async () => {
         const { signal } = controller
         if (signal.aborted) throw new Error('cancelled')
-        const kind = engine(provider).kind
+        const kind = engine(baseEngine).kind
         const src = kind === 'memory' && source === 'auto' ? await identify(text, hint) : source
         const limit =
           kind === 'memory'

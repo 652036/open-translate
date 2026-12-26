@@ -953,8 +953,26 @@
   __iconData21.node;
   var EyeOff = createLucideIcon(__iconData21);
 
-  // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
+  // node_modules/lucide-preact/dist/esm/icons/eye.mjs
   var __iconData22 = {
+    name: "eye",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+          key: "1nclc0"
+        }
+      ],
+      ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
+    ]
+  };
+  __iconData22.node;
+  var Eye = createLucideIcon(__iconData22);
+
+  // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
+  var __iconData23 = {
     name: "file-text",
     size: 24,
     node: [
@@ -971,11 +989,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData22.node;
-  var FileText = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var FileText = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -990,11 +1008,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData23.node;
-  var FlaskConical = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var FlaskConical = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "info",
     size: 24,
     node: [
@@ -1003,11 +1021,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData24.node;
-  var Info = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var Info = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1021,11 +1039,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData25.node;
-  var KeyRound = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var KeyRound = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1040,11 +1058,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData26.node;
-  var Keyboard = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Keyboard = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "languages",
     size: 24,
     node: [
@@ -1056,11 +1074,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData27.node;
-  var Languages = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var Languages = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1069,21 +1087,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData28.node;
-  var ListFilter = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var ListFilter = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData29.node;
-  var LoaderCircle = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var LoaderCircle = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1092,11 +1110,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData30.node;
-  var Monitor = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var Monitor = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1109,11 +1127,11 @@
       ]
     ]
   };
-  __iconData31.node;
-  var MousePointer2 = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var MousePointer2 = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1127,11 +1145,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData32.node;
-  var Pencil = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var Pencil = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1147,11 +1165,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var PinOff = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var PinOff = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "pin",
     size: 24,
     node: [
@@ -1165,11 +1183,11 @@
       ]
     ]
   };
-  __iconData34.node;
-  var Pin = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pin = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "plus",
     size: 24,
     node: [
@@ -1177,11 +1195,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData35.node;
-  var Plus = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var Plus = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1191,11 +1209,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData36.node;
-  var RefreshCw = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var RefreshCw = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData37 = {
+  var __iconData38 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1203,11 +1221,30 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData37.node;
-  var RotateCcw = createLucideIcon(__iconData37);
+  __iconData38.node;
+  var RotateCcw = createLucideIcon(__iconData38);
+
+  // node_modules/lucide-preact/dist/esm/icons/save.mjs
+  var __iconData39 = {
+    name: "save",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+          key: "1c8476"
+        }
+      ],
+      ["path", { d: "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7", key: "1ydtos" }],
+      ["path", { d: "M7 3v4a1 1 0 0 0 1 1h7", key: "t51u73" }]
+    ]
+  };
+  __iconData39.node;
+  var Save = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData38 = {
+  var __iconData40 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1218,11 +1255,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData38.node;
-  var ScanLine = createLucideIcon(__iconData38);
+  __iconData40.node;
+  var ScanLine = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData39 = {
+  var __iconData41 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1235,11 +1272,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData39.node;
-  var ScanText = createLucideIcon(__iconData39);
+  __iconData41.node;
+  var ScanText = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData40 = {
+  var __iconData42 = {
     name: "search",
     size: 24,
     node: [
@@ -1247,11 +1284,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData40.node;
-  var Search = createLucideIcon(__iconData40);
+  __iconData42.node;
+  var Search = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData41 = {
+  var __iconData43 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1261,11 +1298,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData41.node;
-  var Settings2 = createLucideIcon(__iconData41);
+  __iconData43.node;
+  var Settings2 = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData42 = {
+  var __iconData44 = {
     name: "settings",
     size: 24,
     node: [
@@ -1279,11 +1316,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData42.node;
-  var Settings = createLucideIcon(__iconData42);
+  __iconData44.node;
+  var Settings = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData43 = {
+  var __iconData45 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1297,11 +1334,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData43.node;
-  var ShieldCheck = createLucideIcon(__iconData43);
+  __iconData45.node;
+  var ShieldCheck = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData44 = {
+  var __iconData46 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1316,20 +1353,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData44.node;
-  var SlidersHorizontal = createLucideIcon(__iconData44);
+  __iconData46.node;
+  var SlidersHorizontal = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData45 = {
+  var __iconData47 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData45.node;
-  var Square = createLucideIcon(__iconData45);
+  __iconData47.node;
+  var Square = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData46 = {
+  var __iconData48 = {
     name: "star",
     size: 24,
     node: [
@@ -1342,11 +1379,11 @@
       ]
     ]
   };
-  __iconData46.node;
-  var Star = createLucideIcon(__iconData46);
+  __iconData48.node;
+  var Star = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData47 = {
+  var __iconData49 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1357,11 +1394,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData47.node;
-  var TextCursorInput = createLucideIcon(__iconData47);
+  __iconData49.node;
+  var TextCursorInput = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData48 = {
+  var __iconData50 = {
     name: "trash",
     size: 24,
     node: [
@@ -1373,11 +1410,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData48.node;
-  var Trash = createLucideIcon(__iconData48);
+  __iconData50.node;
+  var Trash = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData49 = {
+  var __iconData51 = {
     name: "upload",
     size: 24,
     node: [
@@ -1386,11 +1423,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData49.node;
-  var Upload = createLucideIcon(__iconData49);
+  __iconData51.node;
+  var Upload = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData50 = {
+  var __iconData52 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1405,11 +1442,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData50.node;
-  var Volume2 = createLucideIcon(__iconData50);
+  __iconData52.node;
+  var Volume2 = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData51 = {
+  var __iconData53 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1430,11 +1467,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData51.node;
-  var WandSparkles = createLucideIcon(__iconData51);
+  __iconData53.node;
+  var WandSparkles = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData52 = {
+  var __iconData54 = {
     name: "x",
     size: 24,
     node: [
@@ -1442,8 +1479,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData52.node;
-  var X = createLucideIcon(__iconData52);
+  __iconData54.node;
+  var X = createLucideIcon(__iconData54);
 
   // src/shared/catalog.ts
   var engines = {
@@ -1636,8 +1673,41 @@
     return id === "google" || id === "bing";
   }
   var engineIds = Object.keys(engines);
+  function isEngineId(id) {
+    return Object.hasOwn(engines, id);
+  }
+  function isCustomEngineId(id) {
+    return id === "libre" || id === "ollama" || id === "custom";
+  }
+  function isValidProfileId(id) {
+    return isEngineId(id) ? !0 : id === "__proto__" || id === "constructor" || id === "prototype" ? !1 : /^[a-zA-Z0-9_-]{1,64}$/.test(id);
+  }
   function engine(id) {
     return engines[id];
+  }
+  function resolveEngineId(id, profiles) {
+    if (isEngineId(id)) return id;
+    let base = profiles?.[id]?.engineId;
+    return base && isCustomEngineId(base) ? base : void 0;
+  }
+  function engineOf(id, profiles) {
+    return resolveEngineId(id, profiles) ?? "google";
+  }
+  function profileName(id, profiles) {
+    let named = profiles?.[id]?.name?.trim();
+    if (named) return named;
+    let base = resolveEngineId(id, profiles);
+    return base ? engine(base).name : id;
+  }
+  function customProfileIds(profiles) {
+    return profiles ? Object.keys(profiles).filter((id) => {
+      if (isEngineId(id) || !isValidProfileId(id)) return !1;
+      let base = profiles[id]?.engineId;
+      return !!base && isCustomEngineId(base);
+    }) : [];
+  }
+  function profileIds(profiles) {
+    return [...engineIds, ...customProfileIds(profiles)];
   }
   function supportsPrompt(id) {
     return ["chat", "claude", "gemini"].includes(engine(id).kind);
@@ -1651,6 +1721,10 @@
   function endpoint(id, profile) {
     let e3 = engine(id);
     return e3.custom && profile?.url ? profile.url : e3.url;
+  }
+  function profileEndpoint(id, profiles) {
+    let base = resolveEngineId(id, profiles);
+    return base ? endpoint(base, profiles?.[id]) : "";
   }
   function validEndpoint(input) {
     try {
@@ -9501,10 +9575,10 @@
   function confirmProvider({ provider, connectionId }) {
     return rpc("approve", { provider, connectionId });
   }
-  async function testSavedService(s3, group) {
+  async function testSavedService(s3, group, targetProfileId = s3.provider) {
     let target = s3.target === "en" ? "zh-CN" : s3.target;
-    return s3.provider === "native" ? localTranslate({ ...s3, glossary: [], enhance: !1 }, serviceSample, "en", target) : (await rpc("translate", {
-      provider: s3.provider,
+    return targetProfileId === "native" ? localTranslate({ ...s3, glossary: [], enhance: !1 }, serviceSample, "en", target) : (await rpc("translate", {
+      provider: targetProfileId,
       connectionId: s3.connectionId,
       source: "en",
       target,
@@ -9820,7 +9894,20 @@
     change,
     disabled = !1
   }) {
-    let { t: t3 } = useSession();
+    let { s: s3, config, t: t3 } = useSession(), configuredSet = new Set(config.configured), optionLabel = (id, markConfigured = !1) => {
+      let base = id === "bing" ? t3("微软翻译 · 免密钥", "Microsoft Translator · web") : profileName(id, s3.profiles) + (id === "native" ? t3(" · 本地", " · local") : "");
+      return markConfigured ? `${base} · ${t3("已配置", "Configured")}` : base;
+    }, configuredBuiltIns = engineIds.filter((id) => configuredSet.has(id)), customNamed = customProfileIds(s3.profiles), freeServices = engineIds.filter((id) => engine(id).free && !configuredSet.has(id)), translationApis = engineIds.filter(
+      (id) => !engine(id).free && (!engine(id).model || id === "qwenMt") && !configuredSet.has(id)
+    ), aiServices = engineIds.filter(
+      (id) => !engine(id).free && engine(id).model && id !== "qwenMt" && !configuredSet.has(id)
+    ), groups = [
+      { label: t3("已配置", "Configured"), ids: configuredBuiltIns, markConfigured: !0 },
+      { label: t3("自定义配置", "Custom profiles"), ids: customNamed },
+      { label: t3("免密钥与本地服务", "No key & local services"), ids: freeServices },
+      { label: t3("专业翻译", "Translation APIs"), ids: translationApis },
+      { label: t3("AI 翻译", "AI translation"), ids: aiServices }
+    ];
     return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
       /* @__PURE__ */ a3(
         "select",
@@ -9828,11 +9915,13 @@
           "aria-label": t3("翻译服务", "Translation service"),
           disabled,
           value,
-          onChange: (event) => change(event.currentTarget.value),
-          children: engineIds.map((id) => /* @__PURE__ */ a3("option", { value: id, children: [
-            id === "bing" ? t3("微软翻译 · 免密钥", "Microsoft Translator · web") : engine(id).name,
-            id === "native" ? t3(" · 本地", " · local") : ""
-          ] }, id))
+          onChange: (event) => {
+            let next = event.currentTarget.value;
+            event.currentTarget.value = value, change(next);
+          },
+          children: groups.map(
+            (group) => group.ids.length > 0 && /* @__PURE__ */ a3("optgroup", { label: group.label, children: group.ids.map((id) => /* @__PURE__ */ a3("option", { value: id, children: optionLabel(id, group.markConfigured || configuredSet.has(id)) }, id)) }, group.label)
+          )
         }
       ),
       /* @__PURE__ */ a3(ChevronDown, { size: 15 })
@@ -9851,7 +9940,8 @@
           value: s3.provider,
           disabled,
           change: (id) => {
-            !engine(id).free && !config.configured.includes(id) || engine(id).custom && !s3.profiles[id] ? changePage("services", "engine=" + id) : save({ provider: id }).catch(error);
+            let base = resolveEngineId(id, s3.profiles);
+            base && (!engine(base).free && !config.configured.includes(id) || engine(base).custom && !s3.profiles[id] ? changePage("services", "engine=" + encodeURIComponent(id)) : save({ provider: id }).catch(error));
           }
         }
       ),
@@ -9869,7 +9959,7 @@
     ] });
   }
   function Processing({ provider }) {
-    let { t: t3 } = useSession(), name = engine(provider).name;
+    let { s: s3, t: t3 } = useSession(), name = profileName(provider, s3.profiles);
     return /* @__PURE__ */ a3("span", { children: provider === "native" ? t3("由浏览器在本机翻译", "Processed on device by your browser") : t3(`点击翻译后，所选文字会发送至 ${name}。`, `Translation sends text to ${name}.`) });
   }
   function TextActions({
@@ -9991,7 +10081,7 @@
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
     if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+    if (result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
       for (let id of ["google", "bing"]) {
         let n2 = value.minuteLimits[id];
         typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
@@ -10009,22 +10099,38 @@
       "cache"
     ])
       typeof value[key] == "boolean" && (result[key] = value[key]);
-    if (record(value.profiles))
-      for (let id of engineIds) {
-        let p3 = value.profiles[id];
-        if (!record(p3)) continue;
-        let url = clean2(p3.url, 1024);
-        result.profiles[id] = {
-          url: engine(id).custom && validEndpoint(url) ? url : void 0,
-          model: clean2(p3.model, 128) || void 0,
-          region: clean2(p3.region, 64) || void 0,
-          guide: supportsPrompt(id) && clean2(p3.guide, 500) || void 0,
-          context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
-          pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
-          selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
-        };
-      }
-    if (Array.isArray(value.rules))
+    if (record(value.profiles)) {
+      let customCount = 0;
+      for (let [id, p3] of Object.entries(value.profiles))
+        if (!(!record(p3) || !isValidProfileId(id))) {
+          if (isEngineId(id)) {
+            let url = clean2(p3.url, 1024), name = engine(id).custom && clean2(p3.name, 80) || void 0;
+            result.profiles[id] = {
+              ...name ? { name } : {},
+              url: engine(id).custom && validEndpoint(url) ? url : void 0,
+              model: clean2(p3.model, 128) || void 0,
+              region: clean2(p3.region, 64) || void 0,
+              guide: supportsPrompt(id) && clean2(p3.guide, 500) || void 0,
+              context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
+              pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
+              selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
+            };
+          } else if (typeof p3.engineId == "string" && isCustomEngineId(p3.engineId) && customCount < 100) {
+            let base = p3.engineId, url = clean2(p3.url, 1024);
+            result.profiles[id] = {
+              engineId: base,
+              name: clean2(p3.name, 80) || engine(base).name,
+              url: validEndpoint(url) ? url : void 0,
+              model: clean2(p3.model, 128) || void 0,
+              guide: supportsPrompt(base) && clean2(p3.guide, 500) || void 0,
+              context: supportsContext(base) && p3.context === !0 ? !0 : void 0,
+              pageContext: supportsContext(base) && p3.pageContext === !0 ? !0 : void 0,
+              selectionContext: supportsSelectionContext(base) && p3.selectionContext === !0 ? !0 : void 0
+            }, customCount++;
+          }
+        }
+    }
+    if (typeof value.provider == "string" && (isEngineId(value.provider) || Object.hasOwn(result.profiles, value.provider)) && (result.provider = value.provider), Array.isArray(value.rules))
       for (let raw of value.rules.slice(0, 500)) {
         if (!record(raw)) continue;
         let domain = normalizeDomain(clean2(raw.domain));
@@ -10477,8 +10583,8 @@
         ) }),
         /* @__PURE__ */ a3("div", { class: "foot-row", children: [
           /* @__PURE__ */ a3("small", { children: form.action === "auto" ? t3(
-            `网页文字将自动交给 ${engine(s3.provider).name} 处理。`,
-            `Page text will be processed automatically by ${engine(s3.provider).name}.`
+            `网页文字将自动交给 ${profileName(s3.provider, s3.profiles)} 处理。`,
+            `Page text will be processed automatically by ${profileName(s3.provider, s3.profiles)}.`
           ) : t3("使用 CSS 选择器，多个区域用逗号分隔。", "Separate CSS selectors with commas.") }),
           /* @__PURE__ */ a3("div", { class: "button-group", children: [
             edit && /* @__PURE__ */ a3(
@@ -11217,11 +11323,21 @@
   };
 
   // src/shared/state.ts
+  function normalizeVault(raw) {
+    let vault = {};
+    if (!raw || typeof raw != "object" || Array.isArray(raw)) return vault;
+    for (let [id, entry] of Object.entries(raw)) {
+      if (!isValidProfileId(id) || !entry || typeof entry != "object" || Array.isArray(entry)) continue;
+      let { url, key } = entry;
+      typeof url == "string" && typeof key == "string" && (vault[id] = { url, key });
+    }
+    return vault;
+  }
   function signature(s3) {
-    return JSON.stringify([s3.provider, endpoint(s3.provider, s3.profiles[s3.provider])]);
+    return JSON.stringify([s3.provider, profileEndpoint(s3.provider, s3.profiles)]);
   }
   function secret(state, id) {
-    return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]));
+    return boundKey(state.vault, id, profileEndpoint(id, state.settings.profiles));
   }
   function boundKey(vault, id, url) {
     let entry = vault?.[id];
@@ -11234,7 +11350,7 @@
     return {
       settings: { ...state.settings, connectionId: state.connectionId },
       approved: approved(state),
-      configured: engineIds.filter((id) => !!secret(state, id))
+      configured: profileIds(state.settings.profiles).filter((id) => !!secret(state, id))
     };
   }
   function uniqueId() {
@@ -11242,21 +11358,28 @@
       ""
     );
   }
-  function withSettings(state, { patch, secret: key, approve }, revoke = !1) {
-    let settings = normalizeSettings({ ...state.settings, ...patch }), id = settings.provider, url = endpoint(id, settings.profiles[id]), vault = { ...state.vault };
-    for (let engineId of engineIds)
-      endpoint(engineId, settings.profiles[engineId]) !== vault[engineId]?.url && delete vault[engineId];
+  function withSettings(state, { patch, secret: key, approve, targetProfileId, activate }, revoke = !1) {
+    let merged = {
+      ...state.settings,
+      ...patch,
+      ...activate === !0 && targetProfileId && patch.provider === void 0 ? { provider: targetProfileId } : {}
+    }, settings = normalizeSettings(merged), activeId = settings.provider, targetId = targetProfileId ?? activeId, targetEngine = resolveEngineId(targetId, settings.profiles), vault = normalizeVault(state.vault);
+    for (let profileId of Object.keys(vault))
+      (!resolveEngineId(profileId, settings.profiles) || profileEndpoint(profileId, settings.profiles) !== vault[profileId]?.url) && delete vault[profileId];
     if (key !== void 0) {
+      if (!targetEngine) throw new Error("invalid");
       if (typeof key != "string" || key.length > 4096 || /[\r\n]/.test(key)) throw new Error("key");
-      key.trim() ? vault[id] = { key: key.trim(), url } : delete vault[id];
+      let url = profileEndpoint(targetId, settings.profiles);
+      key.trim() ? vault[targetId] = { key: key.trim(), url } : delete vault[targetId];
     }
-    let changed = revoke || key !== void 0 || signature(state.settings) !== signature(settings) || JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id]), next = {
+    let activeSecretBefore = secret(state, state.settings.provider), activeSecretAfter = boundKey(vault, activeId, profileEndpoint(activeId, settings.profiles)), activeChanged = revoke || signature(state.settings) !== signature(settings) || JSON.stringify(settings.profiles[activeId]) !== JSON.stringify(state.settings.profiles[activeId]) || activeSecretBefore !== activeSecretAfter || key !== void 0 && targetId === activeId, next = {
       settings,
       vault,
-      approved: approve ? signature(settings) : changed ? "" : state.approved,
-      connectionId: changed ? uniqueId() : state.connectionId
-    };
-    if (approve && !engine(id).free && !secret(next, id)) throw new Error("key");
+      approved: approve ? signature(settings) : activeChanged ? "" : state.approved,
+      connectionId: activeChanged ? uniqueId() : state.connectionId
+    }, activeEngine = resolveEngineId(activeId, settings.profiles);
+    if (approve && activeEngine && !engine(activeEngine).free && !secret(next, activeId))
+      throw new Error("key");
     return next;
   }
   function withBookmark(bookmarks, data) {
@@ -11388,7 +11511,7 @@
     return /⟦\s*\d{1,12}\s*⟧/u.test(input) && !/OTM\s*\d+\s*Q/i.test(input);
   }
   function buildRequest(job) {
-    let { provider, profile, key, text, source, target } = job, e3 = engine(provider), url = translationURL(provider, profile);
+    let { profile, key, text, source, target } = job, provider = engineOf(job.provider, profile ? { [job.provider]: profile } : void 0), e3 = engine(provider), url = translationURL(provider, profile);
     if (!key && !e3.free) throw new Error("key");
     let headers = {
       "Content-Type": "application/json",
@@ -11534,8 +11657,8 @@
     return provider === "mymemory" || provider === "googleCloud" ? unescapeHtml(result) : result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, "");
   }
   function extractTranslation(job, raw) {
-    let text = extract(job.provider, raw, job.text), data = raw, code;
-    switch (engine(job.provider).kind) {
+    let provider = engineOf(job.provider, job.profile ? { [job.provider]: job.profile } : void 0), text = extract(provider, raw, job.text), data = raw, code;
+    switch (engine(provider).kind) {
       case "gtx":
         code = data?.[2];
         break;
@@ -11594,7 +11717,7 @@
     }
   }
   async function requestWithSource(job, signal) {
-    let raw = await requestJSON(buildRequest(job), engine(job.provider).model ? 45e3 : 18e3, signal);
+    let provider = engineOf(job.provider, job.profile ? { [job.provider]: job.profile } : void 0), raw = await requestJSON(buildRequest(job), engine(provider).model ? 45e3 : 18e3, signal);
     return extractTranslation(job, raw);
   }
   async function requestJSON({ url, init }, timeoutMs, signal) {
@@ -11624,7 +11747,7 @@
 
   // src/userscript/transport.ts
   async function requestViaManager(job, signal) {
-    let timeout = engine(job.provider).model ? 45e3 : 18e3;
+    let provider = engineOf(job.provider, job.profile ? { [job.provider]: job.profile } : void 0), timeout = engine(provider).model ? 45e3 : 18e3;
     return extractTranslation(job, await managerJSON(buildRequest(job), timeout, signal));
   }
   function managerJSON({ url, init }, timeout, signal) {
@@ -11692,6 +11815,7 @@
   }
   function ModelPicker({
     id,
+    profileId = id,
     url,
     draft,
     credential,
@@ -11704,20 +11828,22 @@
     let { s: s3, t: t3 } = useSession(), request = _2(null), [models, setModels] = s2([]), [error, setError] = s2(""), [filter, setFilter] = s2(""), [manual, setManual] = s2(!0);
     d2(() => (setModels([]), setFilter(""), setError(""), setManual(!0), () => {
       request.current && (request.current.abort(), request.current = null, loading(!1));
-    }), [id, url, draft, s3.connectionId, loading]);
+    }), [id, profileId, url, draft, s3.connectionId, loading]);
     async function load() {
       if (request.current || disabled) return;
       let controller = new AbortController(), { signal } = controller;
       request.current = controller, setError(""), loading(!0);
       try {
         if (!validEndpoint(url)) throw new Error("endpoint");
-        let key = credential(), spec = modelRequest(id, url, key);
+        let key = await credential();
+        if (signal.aborted) return;
+        let spec = modelRequest(id, url, key);
         if (await grantService(id, url), signal.aborted) return;
         let json = await managerJSON(spec, 45e3, signal);
         if (signal.aborted) return;
         let list = modelIds(id, json, key);
         setModels(list), setFilter(""), setManual(!1);
-        let preset = model2 === engine(id).model && !s3.profiles[id]?.model;
+        let preset = model2 === engine(id).model && !s3.profiles[profileId]?.model;
         (!model2 || (preset || model2 === "local-model") && !list.includes(model2)) && change(list.length === 1 ? list[0] : "");
       } catch (e3) {
         if (signal.aborted) return;
@@ -11819,129 +11945,225 @@
   }
 
   // src/ui/services.tsx
+  function makeProfileId() {
+    return crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(
+      ""
+    );
+  }
   function Services({ requested }) {
-    let { s: s3, config, t: t3, save, toast, error } = useSession(), initial = engineIds.find((id2) => id2 === requested) ?? s3.provider, [id, select] = s2(initial), def = engine(id), profile = s3.profiles[id], [url, setURL] = s2(endpoint(id, profile)), [model2, setModel] = s2(profile?.model ?? def.model ?? ""), [region2, setRegion] = s2(profile?.region ?? ""), [guide, setGuide] = s2(profile?.guide ?? ""), [context, setContextual] = s2(!!profile?.context), [pageContext, setPageContext] = s2(!!profile?.pageContext), [selectionContext, setSelectionContext] = s2(!!profile?.selectionContext), [minuteLimit, setMinuteLimit] = s2(webProvider(id) ? String(s3.minuteLimits[id] ?? "") : ""), [token, setToken] = s2(), [savedKey, setSavedKey] = s2(""), [failure, setFailure] = s2(""), [result, setResult] = s2(""), [busy, setBusy] = s2(!1), [loadingModels, setLoadingModels] = s2(!1), address2 = url.trim(), known = config.configured.includes(id) && address2 === endpoint(id, profile), credential = () => token?.trim() ?? (known ? scriptBridge().keyFor(id, address2) : void 0), native = id === "native", credentials = !["native", "google", "bing", "mymemory"].includes(id);
+    let { s: s3, config, t: t3, save, toast, error } = useSession(), initial = requested && resolveEngineId(requested, s3.profiles) ? requested : s3.provider, [id, select] = s2(initial), [draftProfile, setDraftProfile] = s2(), isNewDraft = draftProfile?.id === id, baseEngine = isNewDraft ? draftProfile.engineId : engineOf(id, s3.profiles), isCustomNamed = !isEngineId(id), def = engine(baseEngine), profile = isNewDraft ? void 0 : s3.profiles[id], [name, setName] = s2(profile?.name ?? ""), [url, setURL] = s2(endpoint(baseEngine, profile)), [model2, setModel] = s2(profile?.model ?? def.model ?? ""), [region2, setRegion] = s2(profile?.region ?? ""), [guide, setGuide] = s2(profile?.guide ?? ""), [context, setContextual] = s2(!!profile?.context), [pageContext, setPageContext] = s2(!!profile?.pageContext), [selectionContext, setSelectionContext] = s2(!!profile?.selectionContext), [minuteLimit, setMinuteLimit] = s2(webProvider(id) ? String(s3.minuteLimits[id] ?? "") : ""), [token, setToken] = s2(), [savedKey, setSavedKey] = s2(""), [savedKeyLoaded, setSavedKeyLoaded] = s2(!1), [revealed, setRevealed] = s2(!1), [failure, setFailure] = s2(""), [result, setResult] = s2(""), [action, setAction] = s2(), [loadingModels, setLoadingModels] = s2(!1), [search, setSearch] = s2(""), busy = action !== void 0, address2 = url.trim(), known = !isNewDraft && config.configured.includes(id) && address2 === endpoint(baseEngine, profile), native = baseEngine === "native", credentials = !["native", "google", "bing", "mymemory"].includes(baseEngine), isDefault = id === s3.provider, savedName = profile?.name ?? "", savedUrl = endpoint(baseEngine, profile), savedModel = profile?.model ?? def.model ?? "", savedRegion = profile?.region ?? "", savedGuide = profile?.guide ?? "", savedMinute = webProvider(id) ? String(s3.minuteLimits[id] ?? "") : "", dirty = isNewDraft || isCustomNamed && name.trim() !== savedName || !!def.custom && address2 !== savedUrl || !!def.model && model2.trim() !== savedModel || baseEngine === "microsoft" && region2.trim() !== savedRegion || supportsPrompt(baseEngine) && guide !== savedGuide || supportsContext(baseEngine) && (context !== !!profile?.context || pageContext !== !!profile?.pageContext) || supportsSelectionContext(baseEngine) && selectionContext !== !!profile?.selectionContext || webProvider(id) && minuteLimit !== savedMinute || token !== void 0 && (token !== "" || known);
     y2(() => {
       setMinuteLimit(webProvider(id) ? String(s3.minuteLimits[id] ?? "") : "");
     }, [id, s3.minuteLimits.google, s3.minuteLimits.bing]), d2(() => {
-      setURL(endpoint(id, profile)), setModel(profile?.model ?? def.model ?? ""), setRegion(profile?.region ?? ""), setGuide(profile?.guide ?? ""), setContextual(!!profile?.context), setPageContext(!!profile?.pageContext), setSelectionContext(!!profile?.selectionContext), setToken(void 0), setFailure(""), setResult("");
+      setName(profile?.name ?? ""), setURL(endpoint(baseEngine, profile)), setModel(profile?.model ?? def.model ?? ""), setRegion(profile?.region ?? ""), setGuide(profile?.guide ?? ""), setContextual(!!profile?.context), setPageContext(!!profile?.pageContext), setSelectionContext(!!profile?.selectionContext), setToken(void 0), setSavedKey(""), setSavedKeyLoaded(!1), setRevealed(!1), setFailure(""), setResult("");
     }, [id]), d2(() => {
-      if (setSavedKey(""), !0) return;
-      let current3 = !0;
-      return (void 0).storage.local.get("vault").then(
-        ({ vault }) => {
-          current3 && setSavedKey(boundKey(vault, id, address2) ?? "");
-        },
-        () => {
-          current3 && setFailure(explain("failed", s3.locale));
+      setSavedKey(""), setSavedKeyLoaded(!1), setRevealed(!1);
+    }, [address2, known, s3.connectionId]);
+    async function loadSavedKey() {
+      if (!0) return "";
+      if (savedKeyLoaded) return savedKey;
+      let { vault } = await (void 0).storage.local.get("vault"), found = boundKey(vault, id, address2) ?? "";
+      return setSavedKey(found), setSavedKeyLoaded(!0), found;
+    }
+    let credential = () => {
+      if (token !== void 0) return token.trim() || void 0;
+      if (known)
+        return scriptBridge().keyFor(id, address2);
+    };
+    async function toggleReveal() {
+      if (!busy) {
+        if (revealed) {
+          setRevealed(!1);
+          return;
         }
-      ), () => {
-        current3 = !1;
-      };
-    }, [id, address2, known, s3.connectionId]);
+        if (token === void 0 && known && !savedKeyLoaded)
+          try {
+            await loadSavedKey();
+          } catch {
+            setFailure(explain("failed", s3.locale));
+            return;
+          }
+        setRevealed(!0);
+      }
+    }
+    function confirmDiscard() {
+      return dirty ? window.confirm(
+        t3(
+          "当前有未保存的更改，切换将丢失这些修改。确定继续？",
+          "You have unsaved changes. Switch anyway and discard them?"
+        )
+      ) : !0;
+    }
+    function selectProfile(nextId) {
+      nextId !== id && confirmDiscard() && (setDraftProfile(void 0), select(nextId));
+    }
+    function createCustomProfile(base) {
+      if (busy || !confirmDiscard()) return;
+      let nextId = makeProfileId();
+      setDraftProfile({ id: nextId, engineId: base }), select(nextId), scrollPanelToTop();
+    }
     let explanation = () => native ? supportsNative() ? t3(
       "翻译在本机运行。首次使用某个语言对时，浏览器可能需要下载语言包。",
       "Translation runs on this device. The browser may download a language pack on first use."
     ) : t3(
       "当前浏览器不支持 Translator API，请使用支持此功能的 Chrome 或其他翻译服务。",
       "This browser does not support the Translator API. Choose a supported version of Chrome or another service."
-    ) : id === "google" ? t3(
+    ) : baseEngine === "google" ? t3(
       "无需密钥。Google 网页接口可能限流、变更或无法访问。",
       "No key needed. Google may limit, change or disable this unofficial web endpoint."
-    ) : id === "bing" ? t3(
+    ) : baseEngine === "bing" ? t3(
       "微软翻译使用 Edge 网页接口，无需 Azure 密钥。微软可能限流、变更或停止提供该接口。",
       "Uses the Edge web endpoint without an Azure key. Microsoft may limit, change or disable it."
-    ) : id === "mymemory" ? t3(
+    ) : baseEngine === "mymemory" ? t3(
       "免密钥，有每日免费额度。每次请求最多 500 字节，扩展会自动分段。建议明确选择原文语言。",
       "Free daily quota without a key. Requests are split below 500 bytes. Choose an explicit source language for best results."
     ) : def.custom && def.kind === "chat" ? t3(
       "可填 HTTPS 根地址、以 /v1 结尾的基础地址或完整的 /chat/completions 接口。本机可用 HTTP。更改地址后请重新填写密钥。",
       "Use an HTTPS root URL, a /v1 base URL or a full /chat/completions endpoint. HTTP works on loopback. Re-enter the key after changing the URL."
     ) : def.custom ? t3(
-      "请填写完整接口路径。仅支持 HTTPS 或本机回环地址。修改地址会清除本服务保存的旧密钥。",
-      "Enter a complete HTTPS or loopback endpoint. Changing the URL removes the previously saved key for this service."
-    ) : id === "qwenMt" ? t3(
+      "请填写完整接口路径。仅支持 HTTPS 或本机回环地址。修改地址会清除本配置保存的旧密钥。",
+      "Enter a complete HTTPS or loopback endpoint. Changing the URL removes the previously saved key for this profile."
+    ) : baseEngine === "qwenMt" ? t3(
       "使用千问翻译专用模型。支持自动检测源语言，语言范围以所选模型为准。",
       "Uses the dedicated Qwen-MT API. Language coverage depends on the selected model."
-    ) : id === "doubao" ? t3(
+    ) : baseEngine === "doubao" ? t3(
       "可填写已开通的模型 ID 或火山方舟推理接入点 ID。",
       "Enter an enabled model ID or an Ark inference endpoint ID."
-    ) : id === "github" ? t3(
+    ) : baseEngine === "github" ? t3(
       "请使用仅授予 Models 读取权限的令牌，无需代码仓库权限。",
       "Use a token with Models read access only. Repository permissions are unnecessary."
-    ) : id === "microsoft" ? t3(
+    ) : baseEngine === "microsoft" ? t3(
       "区域需与 Azure 资源所在区域一致。全局资源可留空。",
       "Match the region of your Azure resource. Leave it blank for global resources."
     ) : t3(
       "使用自己的 API 密钥。价格、额度和语言支持以服务商为准。",
       "Bring your own API key. Rates, quotas and supported languages depend on the provider."
     );
-    async function saveAndTest() {
-      if (busy || loadingModels) return;
-      if (setResult(""), webProvider(id) && minuteLimit && (!/^[1-9]\d*$/.test(minuteLimit) || !Number.isSafeInteger(Number(minuteLimit)))) {
-        setFailure(
-          t3(
-            "每分钟请求上限请填正整数，或留空使用默认值。",
-            "Enter a positive whole number or leave the minute limit blank."
-          )
-        );
-        return;
+    function validateForm() {
+      return webProvider(id) && minuteLimit && (!/^[1-9]\d*$/.test(minuteLimit) || !Number.isSafeInteger(Number(minuteLimit))) ? (setFailure(
+        t3(
+          "每分钟请求上限请填正整数，或留空使用默认值。",
+          "Enter a positive whole number or leave the minute limit blank."
+        )
+      ), !1) : !0;
+    }
+    async function persist(activate) {
+      if (def.model && !model2.trim()) throw new Error("model");
+      await grantService(baseEngine, address2);
+      let displayName = isCustomNamed ? name.trim() || def.name : void 0, newProfile = {
+        ...isCustomNamed ? { engineId: baseEngine, name: displayName } : {},
+        url: def.custom ? address2 : void 0,
+        model: model2.trim(),
+        region: region2.trim(),
+        context,
+        pageContext,
+        selectionContext,
+        guide
+      }, limits = webProvider(id) ? { minuteLimits: { ...s3.minuteLimits, [id]: minuteLimit ? Number(minuteLimit) : void 0 } } : {}, profiles = webProvider(id) && !profile && !selectionContext ? s3.profiles : { ...s3.profiles, [id]: newProfile }, shouldApprove = activate || id === s3.provider && config.approved, saved = await save(
+        { ...activate ? { provider: id } : {}, profiles, ...limits },
+        {
+          secret: token?.trim(),
+          targetProfileId: id,
+          activate,
+          ...shouldApprove ? { approve: !0 } : {}
+        }
+      );
+      return setDraftProfile(void 0), displayName && setName(displayName), setToken(void 0), setSavedKey(""), setSavedKeyLoaded(!1), setRevealed(!1), saved;
+    }
+    async function handleSave() {
+      if (!(busy || loadingModels) && (setResult(""), !!validateForm())) {
+        setFailure(""), setAction("save");
+        try {
+          await persist(!1), toast(t3("配置已保存", "Saved"));
+        } catch (e3) {
+          setFailure(serviceError(e3, baseEngine, s3.locale));
+        } finally {
+          setAction(void 0);
+        }
       }
-      setFailure(""), setBusy(!0);
-      let applied = !1;
-      try {
-        if (def.model && !model2.trim()) throw new Error("model");
-        await grantService(id, address2);
-        let newProfile = {
-          url: def.custom ? address2 : void 0,
-          model: model2.trim(),
-          region: region2.trim(),
-          context,
-          pageContext,
-          selectionContext,
-          guide
-        }, limits = webProvider(id) ? { minuteLimits: { ...s3.minuteLimits, [id]: minuteLimit ? Number(minuteLimit) : void 0 } } : {}, profiles = webProvider(id) && !profile && !selectionContext ? s3.profiles : { ...s3.profiles, [id]: newProfile }, saved = await save(
-          { provider: id, profiles, ...limits },
-          { secret: token?.trim(), approve: !0 }
-        );
-        applied = !0, setToken(void 0), setResult(await testSavedService(saved.settings, newGroup()));
-      } catch (e3) {
-        let detail = serviceError(e3, id, s3.locale);
-        setFailure(
-          applied ? t3("已保存并设为默认服务，测试失败。", "Saved as the default service. Test failed. ") + detail : detail
-        );
-      } finally {
-        setBusy(!1);
+    }
+    async function handleTest() {
+      if (!(busy || loadingModels) && (setResult(""), !!validateForm())) {
+        setFailure(""), setAction("test");
+        try {
+          let currentSettings = s3;
+          dirty || isNewDraft ? currentSettings = (await persist(!1)).settings : await grantService(baseEngine, address2), setResult(await testSavedService(currentSettings, newGroup(), id));
+        } catch (e3) {
+          setFailure(serviceError(e3, baseEngine, s3.locale));
+        } finally {
+          setAction(void 0);
+        }
+      }
+    }
+    async function handleActivate() {
+      if (!(busy || loadingModels) && (setResult(""), !!validateForm())) {
+        setFailure(""), setAction("activate");
+        try {
+          await persist(!0), toast(t3("已设为默认服务", "Set as default service"));
+        } catch (e3) {
+          setFailure(serviceError(e3, baseEngine, s3.locale));
+        } finally {
+          setAction(void 0);
+        }
       }
     }
     async function forget() {
       if (confirm(t3("清除此服务保存在本机的密钥？", "Remove the saved key for this service?")))
         try {
-          await save({ provider: id }, { secret: "" }), setToken(void 0), setSavedKey(""), setResult(""), toast(t3("密钥已移除", "Key removed"));
+          await save({}, { secret: "", targetProfileId: id, activate: !1 }), setToken(void 0), setSavedKey(""), setSavedKeyLoaded(!1), setRevealed(!1), setResult(""), toast(t3("密钥已移除", "Key removed"));
         } catch (e3) {
           error(e3);
         }
     }
-    let groups = [
+    async function removeProfile() {
+      if (isCustomNamed) {
+        if (isNewDraft) {
+          setDraftProfile(void 0), select(baseEngine);
+          return;
+        }
+        if (confirm(t3("删除此自定义配置及其保存的密钥？", "Delete this custom profile and its saved key?")))
+          try {
+            let rest = { ...s3.profiles };
+            delete rest[id], await save(
+              { ...s3.provider === id ? { provider: "google" } : {}, profiles: rest },
+              { targetProfileId: id, activate: !1 }
+            ), setDraftProfile(void 0), select(baseEngine), toast(t3("配置已删除", "Profile deleted"));
+          } catch (e3) {
+            error(e3);
+          }
+      }
+    }
+    let query = search.trim().toLowerCase(), matches = (k3) => {
+      if (!query) return !0;
+      let base = engineOf(k3, s3.profiles);
+      return profileName(k3, s3.profiles).toLowerCase().includes(query) || engine(base).name.toLowerCase().includes(query) || k3.toLowerCase().includes(query);
+    }, customIds = customProfileIds(s3.profiles), groups = [
+      {
+        title: t3("自定义配置", "Custom profiles"),
+        ids: customIds.filter(matches),
+        isCustomGroup: !0
+      },
       {
         title: t3("免密钥与本地服务", "No key & local services"),
-        ids: engineIds.filter((id2) => engine(id2).free)
+        ids: engineIds.filter((k3) => engine(k3).free && matches(k3))
       },
       {
         title: t3("专业翻译", "Translation APIs"),
-        ids: engineIds.filter((id2) => !engine(id2).free && (!engine(id2).model || id2 === "qwenMt"))
+        ids: engineIds.filter(
+          (k3) => !engine(k3).free && (!engine(k3).model || k3 === "qwenMt") && matches(k3)
+        )
       },
       {
         title: t3("AI 翻译", "AI translation"),
-        ids: engineIds.filter((id2) => !engine(id2).free && engine(id2).model && id2 !== "qwenMt")
+        ids: engineIds.filter((k3) => !engine(k3).free && engine(k3).model && k3 !== "qwenMt" && matches(k3))
       }
-    ];
+    ], currentTitle = isCustomNamed && name.trim() || def.name;
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
         /* @__PURE__ */ a3("h1", { children: t3("翻译服务", "Translation services") }),
         /* @__PURE__ */ a3("p", { children: t3(
-          "选择文字的处理方式。切换服务后，已翻译的网页会还原。",
-          "Choose how text is processed. Switching providers restores translated pages."
+          "可独立保存、测试或删除任意服务配置；仅在设为默认或切换服务时才会还原已翻译网页。",
+          "Save, test, or remove credentials for any service without switching your default provider."
         ) })
       ] }) }),
       /* @__PURE__ */ a3("section", { class: "card stack", children: [
@@ -11949,17 +12171,38 @@
           /* @__PURE__ */ a3("div", { children: [
             /* @__PURE__ */ a3("h2", { children: t3("配置服务", "Service configuration") }),
             /* @__PURE__ */ a3("small", { children: [
-              t3("当前使用", "Active"),
+              t3("当前默认", "Active default"),
               " · ",
-              engine(s3.provider).name
+              profileName(s3.provider, s3.profiles)
             ] })
           ] }),
-          /* @__PURE__ */ a3(ProviderSelect, { value: id, change: select, disabled: busy })
+          /* @__PURE__ */ a3(ProviderSelect, { value: isNewDraft ? baseEngine : id, change: selectProfile, disabled: busy })
         ] }),
         /* @__PURE__ */ a3("div", { class: "callout", children: [
           native ? /* @__PURE__ */ a3(Monitor, { size: 19 }) : /* @__PURE__ */ a3(Earth, { size: 19 }),
-          /* @__PURE__ */ a3("div", { children: [
-            /* @__PURE__ */ a3("b", { children: def.name }),
+          /* @__PURE__ */ a3("div", { class: "service-callout-body", children: [
+            /* @__PURE__ */ a3("div", { class: "service-callout-head", children: [
+              /* @__PURE__ */ a3("b", { children: currentTitle }),
+              /* @__PURE__ */ a3("div", { class: "button-group", children: [
+                isCustomEngineId(baseEngine) && /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    type: "button",
+                    class: "link",
+                    disabled: busy,
+                    onClick: () => createCustomProfile(baseEngine),
+                    children: [
+                      /* @__PURE__ */ a3(Plus, { size: 14 }),
+                      t3("新建配置", "New profile")
+                    ]
+                  }
+                ),
+                isCustomNamed && /* @__PURE__ */ a3("button", { type: "button", class: "link danger-link", disabled: busy, onClick: removeProfile, children: [
+                  /* @__PURE__ */ a3(Trash, { size: 14 }),
+                  isNewDraft ? t3("取消新建", "Cancel") : t3("删除配置", "Delete profile")
+                ] })
+              ] })
+            ] }),
             /* @__PURE__ */ a3("p", { children: explanation() }),
             def.custom && /* @__PURE__ */ a3("small", { children: t3(
               "Tampermonkey 首次访问新域名时，请核对地址并选「总是允许此域名」。其他管理器可能直接允许所有域名。",
@@ -11967,6 +12210,23 @@
             ) }),
             !native && !def.custom && /* @__PURE__ */ a3("small", { children: new URL(def.url).hostname })
           ] })
+        ] }),
+        isCustomNamed && /* @__PURE__ */ a3("label", { class: "field", children: [
+          t3("配置名称", "Profile name"),
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "text",
+              disabled: busy,
+              maxLength: 80,
+              autoComplete: "off",
+              value: name,
+              placeholder: def.name,
+              onInput: (e3) => {
+                setName(e3.currentTarget.value), setFailure("");
+              }
+            }
+          )
         ] }),
         webProvider(id) && /* @__PURE__ */ a3("div", { class: "field", children: [
           /* @__PURE__ */ a3("label", { for: "minute-limit", children: t3("每分钟请求上限", "Requests per minute") }),
@@ -12001,12 +12261,12 @@
               spellcheck: !1,
               value: url,
               onInput: (e3) => {
-                setToken(void 0), setFailure(""), setResult(""), setURL(e3.currentTarget.value);
+                setToken(void 0), setSavedKey(""), setSavedKeyLoaded(!1), setRevealed(!1), setFailure(""), setResult(""), setURL(e3.currentTarget.value);
               }
             }
           )
         ] }),
-        id === "microsoft" && /* @__PURE__ */ a3("label", { class: "field", children: [
+        baseEngine === "microsoft" && /* @__PURE__ */ a3("label", { class: "field", children: [
           t3("区域", "Region"),
           /* @__PURE__ */ a3(
             "input",
@@ -12033,12 +12293,12 @@
                 disabled: busy,
                 onClick: (event) => {
                   if (!event.isTrusted) return;
-                  let current3 = credential() ?? "", input = window.prompt(
+                  let current3 = (token?.trim() ?? (known ? scriptBridge().keyFor(id, address2) : "")) || "", input = window.prompt(
                     t3(
                       "仅在可信网页操作。此处会显示完整密钥，可直接查看或修改。",
                       "Use a trusted page. View or edit the full API key here."
                     ) + `
-` + def.name + " · " + address2,
+` + currentTitle + " · " + address2,
                     current3
                   );
                   input !== null && input.trim() !== current3 && (setToken(input.trim()), setFailure(""), setResult(""));
@@ -12046,12 +12306,14 @@
                 children: token ? t3("已填写，保存后生效", "Entered. Save to apply") : known && token === "" ? t3("保存后移除密钥", "Save to remove key") : known ? t3("查看或修改密钥", "View or edit key") : t3("填写密钥", "Set API key")
               }
             ),
-            known && s3.provider === id && /* @__PURE__ */ a3(
+            known && /* @__PURE__ */ a3(
               "button",
               {
+                type: "button",
                 disabled: busy,
                 class: "icon-button",
                 title: t3("删除密钥", "Remove API key"),
+                "aria-label": t3("删除密钥", "Remove API key"),
                 onClick: forget,
                 children: /* @__PURE__ */ a3(Trash, { size: 17 })
               }
@@ -12065,7 +12327,8 @@
         def.model && /* @__PURE__ */ a3(
           ModelPicker,
           {
-            id,
+            id: baseEngine,
+            profileId: id,
             url: address2,
             draft: token,
             credential,
@@ -12078,10 +12341,13 @@
             disabled: busy
           }
         ),
-        def.model && id !== "qwenMt" && /* @__PURE__ */ a3("div", { class: "row", children: [
+        def.model && baseEngine !== "qwenMt" && /* @__PURE__ */ a3("div", { class: "row", children: [
           /* @__PURE__ */ a3("div", { children: [
-            /* @__PURE__ */ a3("h3", { children: t3("译文风格", "Tone") }),
-            /* @__PURE__ */ a3("small", { children: t3("应用于大语言模型的提示词。", "Used in model translation prompts.") })
+            /* @__PURE__ */ a3("h3", { children: t3("译文风格（全局设置）", "Tone (global setting)") }),
+            /* @__PURE__ */ a3("small", { children: t3(
+              "全局设置，修改后立即生效。应用于所有大语言模型的提示词。",
+              "Global setting saved immediately. Used in prompts for all language models."
+            ) })
           ] }),
           /* @__PURE__ */ a3(
             "select",
@@ -12099,7 +12365,7 @@
             }
           )
         ] }),
-        supportsPrompt(id) && /* @__PURE__ */ a3("label", { class: "field", children: [
+        supportsPrompt(baseEngine) && /* @__PURE__ */ a3("label", { class: "field", children: [
           t3("额外翻译要求（可选）", "Translation instructions (optional)"),
           /* @__PURE__ */ a3(
             "input",
@@ -12118,7 +12384,7 @@
             "Saved locally. Every request to this model includes these instructions. Avoid private details."
           ) })
         ] }),
-        supportsContext(id) && /* @__PURE__ */ a3($, { children: [
+        supportsContext(baseEngine) && /* @__PURE__ */ a3($, { children: [
           /* @__PURE__ */ a3("div", { class: "row", children: [
             /* @__PURE__ */ a3("div", { children: [
               /* @__PURE__ */ a3("h3", { children: t3("参考上一段", "Previous paragraph context") }),
@@ -12154,7 +12420,7 @@
             )
           ] })
         ] }),
-        supportsSelectionContext(id) && /* @__PURE__ */ a3("div", { class: "row", children: [
+        supportsSelectionContext(baseEngine) && /* @__PURE__ */ a3("div", { class: "row", children: [
           /* @__PURE__ */ a3("div", { children: [
             /* @__PURE__ */ a3("h3", { children: t3("划词参考原句", "Selection context") }),
             /* @__PURE__ */ a3("small", { children: t3(
@@ -12174,7 +12440,7 @@
         result && /* @__PURE__ */ a3("div", { class: "callout", role: "status", children: [
           /* @__PURE__ */ a3(CircleCheck, { size: 18 }),
           /* @__PURE__ */ a3("div", { children: [
-            /* @__PURE__ */ a3("b", { children: t3("已保存并设为默认服务", "Saved as the default service") }),
+            /* @__PURE__ */ a3("b", { children: t3("测试成功", "Test succeeded") }),
             /* @__PURE__ */ a3("p", { children: [
               serviceSample,
               " → ",
@@ -12185,49 +12451,129 @@
         failure && /* @__PURE__ */ a3("div", { role: "alert", class: "warning", children: failure }),
         /* @__PURE__ */ a3("div", { class: "foot-row service-submit", children: [
           /* @__PURE__ */ a3("small", { children: native ? t3(
-            "保存即设为默认服务，并用浏览器语言包测试。",
-            "Save as default and test using the browser language pack."
+            "保存不会切换默认服务。测试会使用浏览器语言包。",
+            "Saving keeps your current default. Test uses the browser language pack."
           ) : t3(
-            "保存即设为默认翻译服务，并发送 “Hello, world!” 测试。测试可能消耗额度。",
-            "Save as the default translation service and send “Hello, world!” to test it. This may use quota."
+            "保存不会切换默认服务；测试会向当前所选服务发送 “Hello, world!” 并可能消耗额度。",
+            "Save keeps your current default. Test sends “Hello, world!” to this service only and may use quota."
           ) }),
-          /* @__PURE__ */ a3(
-            "button",
-            {
-              type: "button",
-              class: "primary",
-              "aria-busy": busy,
-              disabled: busy || loadingModels || native && !supportsNative(),
-              onClick: (event) => {
-                event.isTrusted && saveAndTest();
-              },
-              children: [
-                busy ? /* @__PURE__ */ a3(LoaderCircle, { class: "spin", size: 16 }) : /* @__PURE__ */ a3(FlaskConical, { size: 16 }),
-                t3("保存并测试", "Save & test")
-              ]
-            }
-          )
+          /* @__PURE__ */ a3("div", { class: "button-group", children: [
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "secondary",
+                "aria-busy": action === "save",
+                disabled: busy || loadingModels,
+                onClick: (event) => {
+                  event.isTrusted && handleSave();
+                },
+                children: [
+                  action === "save" ? /* @__PURE__ */ a3(LoaderCircle, { class: "spin", size: 16 }) : /* @__PURE__ */ a3(Save, { size: 16 }),
+                  t3("保存", "Save")
+                ]
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "secondary",
+                "aria-busy": action === "test",
+                disabled: busy || loadingModels || native && !supportsNative(),
+                onClick: (event) => {
+                  event.isTrusted && handleTest();
+                },
+                children: [
+                  action === "test" ? /* @__PURE__ */ a3(LoaderCircle, { class: "spin", size: 16 }) : /* @__PURE__ */ a3(FlaskConical, { size: 16 }),
+                  t3("测试", "Test")
+                ]
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "primary",
+                "aria-busy": action === "activate",
+                disabled: busy || loadingModels || native && !supportsNative() || isDefault && !dirty && config.approved,
+                onClick: (event) => {
+                  event.isTrusted && handleActivate();
+                },
+                children: [
+                  action === "activate" ? /* @__PURE__ */ a3(LoaderCircle, { class: "spin", size: 16 }) : /* @__PURE__ */ a3(Check, { size: 16 }),
+                  isDefault && !dirty && config.approved ? t3("当前默认", "Default") : t3("设为默认", "Set as default")
+                ]
+              }
+            )
+          ] })
         ] })
       ] }),
       /* @__PURE__ */ a3("section", { class: "card stack catalog", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("全部服务", "All services") }),
-        groups.map((g3) => /* @__PURE__ */ a3("div", { children: [
-          /* @__PURE__ */ a3("small", { children: g3.title }),
-          /* @__PURE__ */ a3("div", { class: "chips", children: g3.ids.map((k3) => /* @__PURE__ */ a3(
-            "button",
-            {
-              "aria-pressed": id === k3,
-              disabled: busy,
-              onClick: () => {
-                select(k3), scrollPanelToTop();
+        /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("h2", { children: t3("全部服务", "All services") }),
+          /* @__PURE__ */ a3("div", { class: "search", children: [
+            /* @__PURE__ */ a3(Search, { size: 15 }),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                type: "search",
+                value: search,
+                "aria-label": t3("搜索服务或配置", "Search services or profiles"),
+                placeholder: t3("搜索服务或配置", "Search services or profiles"),
+                onInput: (e3) => setSearch(e3.currentTarget.value)
+              }
+            )
+          ] })
+        ] }),
+        groups.map((g3) => !g3.ids.length && !g3.isCustomGroup ? null : /* @__PURE__ */ a3("div", { children: [
+          /* @__PURE__ */ a3("div", { class: "catalog-group-head", children: [
+            /* @__PURE__ */ a3("small", { children: g3.title }),
+            g3.isCustomGroup && /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "link",
+                disabled: busy,
+                onClick: () => createCustomProfile("custom"),
+                children: [
+                  /* @__PURE__ */ a3(Plus, { size: 14 }),
+                  t3("新建自定义配置", "New custom profile")
+                ]
+              }
+            )
+          ] }),
+          g3.ids.length > 0 ? /* @__PURE__ */ a3("div", { class: "chips", children: g3.ids.map((k3) => {
+            let isConfigured = config.configured.includes(k3);
+            return /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                "aria-pressed": id === k3,
+                disabled: busy,
+                onClick: () => {
+                  selectProfile(k3), scrollPanelToTop();
+                },
+                children: [
+                  profileName(k3, s3.profiles),
+                  isConfigured && /* @__PURE__ */ a3(
+                    "span",
+                    {
+                      class: "chip-badge",
+                      title: t3("已配置密钥", "Key configured"),
+                      "aria-label": t3("已配置", "Configured"),
+                      children: /* @__PURE__ */ a3(KeyRound, { size: 11 })
+                    }
+                  ),
+                  k3 === s3.provider && /* @__PURE__ */ a3(CircleCheck, { size: 14 })
+                ]
               },
-              children: [
-                engine(k3).name,
-                k3 === s3.provider && /* @__PURE__ */ a3(CircleCheck, { size: 14 })
-              ]
-            },
-            k3
-          )) })
+              k3
+            );
+          }) }) : /* @__PURE__ */ a3("small", { children: query ? t3("没有匹配的自定义配置", "No matching custom profiles") : t3(
+            "可为 OpenAI 兼容接口、Ollama 或 LibreTranslate 创建多个命名配置。",
+            "Create multiple named profiles for OpenAI-compatible relays, Ollama, or LibreTranslate."
+          ) })
         ] }, g3.title))
       ] })
     ] });
@@ -14405,7 +14751,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       return close.setAttribute("aria-label", this.t("关闭", "Close")), heading2.append(element("span", "", title), close), panel.append(heading2), this.wrap.append(panel), this.panel = panel, panel;
     }
     voicePrompt(accept) {
-      let panel = this.card(this.t("英语声音翻译", "Translate English audio")), provider = engine(this.s.provider).name, destination = this.s.target === "en" || this.s.provider === "native" ? this.t("文字仅在本机处理。", "Text stays on this device.") : this.t("识别出的文字会发送给 " + provider + "。", "Recognised text goes to " + provider + ".");
+      let panel = this.card(this.t("英语声音翻译", "Translate English audio")), provider = profileName(this.s.provider, this.s.profiles), destination = this.s.target === "en" || this.s.provider === "native" ? this.t("文字仅在本机处理。", "Text stays on this device.") : this.t("识别出的文字会发送给 " + provider + "。", "Recognised text goes to " + provider + ".");
       panel.append(
         element(
           "p",
@@ -14429,7 +14775,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       ), panel.append(controls), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0));
     }
     consent(accept) {
-      let panel = this.card("Open Translate"), provider = engine(this.s.provider).name;
+      let panel = this.card("Open Translate"), provider = profileName(this.s.provider, this.s.profiles);
       panel.append(
         element(
           "p",
@@ -14455,7 +14801,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       ), panel.append(buttons), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0));
     }
     async preview(text, rect, draft, context) {
-      let s3 = this.s, target = draft ? s3.writing : s3.target, source = draft ? "auto" : s3.source, panel = this.card(`${engine(s3.provider).name}   ·   ${target}`), group = this.group = newGroup(), value = element("div", "result", this.t("正在翻译…", "Translating…"));
+      let s3 = this.s, target = draft ? s3.writing : s3.target, source = draft ? "auto" : s3.source, panel = this.card(`${profileName(s3.provider, s3.profiles)}   ·   ${target}`), group = this.group = newGroup(), value = element("div", "result", this.t("正在翻译…", "Translating…"));
       value.setAttribute("role", "status"), value.dir = "auto";
       let buttons = element("div", "buttons");
       panel.append(element("div", "source", text), value, buttons), position(panel, rect);
@@ -16004,13 +16350,13 @@ registerProcessor(
       this.revision++, this.cache.clear();
     }
     async fetch(job, signal) {
-      let provider = webProvider(job.provider) ? job.provider : void 0, gate = provider ? this.windows[provider] : void 0, checkReady = () => {
+      let baseEngine = engineOf(job.provider, job.profile ? { [job.provider]: job.profile } : void 0), provider = webProvider(baseEngine) ? baseEngine : void 0, gate = provider ? this.windows[provider] : void 0, checkReady = () => {
         if (signal.aborted) throw new Error("cancelled");
-        if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429);
+        if ((this.cooldown.get(baseEngine) ?? 0) > Date.now()) throw new HttpError(429);
       }, send = () => (checkReady(), this.fetcher(job, signal).catch((err2) => {
         if (err2 instanceof HttpError && err2.status === 429) {
-          let now = Date.now(), waitMs = Math.min(maxCooldownMs, 1e3 * Math.max(5, err2.retryAfter || 0)), until = Math.max(now + waitMs, this.cooldown.get(job.provider) ?? 0);
-          this.cooldown.set(job.provider, until), this.persistCooldowns(now), gate?.wake();
+          let now = Date.now(), waitMs = Math.min(maxCooldownMs, 1e3 * Math.max(5, err2.retryAfter || 0)), until = Math.max(now + waitMs, this.cooldown.get(baseEngine) ?? 0);
+          this.cooldown.set(baseEngine, until), this.persistCooldowns(now), gate?.wake();
         }
         throw err2;
       }));
@@ -16031,13 +16377,13 @@ registerProcessor(
     }
     async translateWithSource(job, hint, s3, signal, serviceTest = !1) {
       if (signal.aborted) throw new Error("cancelled");
-      let rev2 = this.revision, { senses: senses2, frame: rawFrame, webBio, ...base } = job, remote = base, { text, provider, profile, source, target, tone } = remote;
-      if (webProvider(provider) && this.windows[provider].setLimit(s3.minuteLimits[provider]), serviceTest) {
+      let rev2 = this.revision, { senses: senses2, frame: rawFrame, webBio, ...base } = job, remote = base, { text, provider, profile, source, target, tone } = remote, baseEngine = engineOf(provider, profile ? { [provider]: profile } : s3.profiles);
+      if (webProvider(baseEngine) && this.windows[baseEngine].setLimit(s3.minuteLimits[baseEngine]), serviceTest) {
         let response = await this.fetch(job, signal);
         return typeof response == "string" ? { text: response } : response;
       }
-      let frame = s3.profiles[provider]?.selectionContext ? selectionFrame(rawFrame, text, s3.glossary, target) : void 0;
-      frame && !webProvider(provider) && (remote.frame = frame);
+      let frame = (profile ?? s3.profiles[provider])?.selectionContext ? selectionFrame(rawFrame, text, s3.glossary, target) : void 0;
+      frame && !webProvider(baseEngine) && (remote.frame = frame);
       let key = JSON.stringify([
         rev2,
         provider,
@@ -16060,7 +16406,7 @@ registerProcessor(
         let controller = new AbortController(), promise = (async () => {
           let { signal: signal2 } = controller;
           if (signal2.aborted) throw new Error("cancelled");
-          let kind = engine(provider).kind, src = kind === "memory" && source === "auto" ? await identify(text, hint) : source, limit = kind === "memory" ? 480 : kind === "gtx" || kind === "edge" ? 1700 : kind === "chat" || kind === "claude" || kind === "gemini" ? 3600 : 5e3, languages2 = /* @__PURE__ */ new Set(), translated = await translateText(
+          let kind = engine(baseEngine).kind, src = kind === "memory" && source === "auto" ? await identify(text, hint) : source, limit = kind === "memory" ? 480 : kind === "gtx" || kind === "edge" ? 1700 : kind === "chat" || kind === "claude" || kind === "gemini" ? 3600 : 5e3, languages2 = /* @__PURE__ */ new Set(), translated = await translateText(
             text,
             async (chunk) => {
               let part = await this.fetch({ ...remote, text: chunk, source: src }, signal2);
@@ -16271,7 +16617,7 @@ registerProcessor(
     let raw = read(preferencesKey);
     return {
       settings: normalizeSettings(raw?.settings, navigator.language),
-      vault: raw?.vault && typeof raw.vault == "object" ? raw.vault : {},
+      vault: normalizeVault(raw?.vault),
       approved: typeof raw?.approved == "string" ? raw.approved : "",
       connectionId: typeof raw?.connectionId == "string" ? raw.connectionId : void 0
     };
@@ -16321,12 +16667,18 @@ registerProcessor(
       return write(preferencesKey, next), this.apply(next, !1);
     }
     async remote(data) {
-      let { provider, connectionId, text, source, target, hint, group } = data, state = this.state, s3 = state.settings;
-      if (state.connectionId !== connectionId || s3.provider !== provider) throw new Error("changed");
-      if (!approved(state)) throw new Error("consent");
-      if (matchingRule(s3.rules, location.hostname)?.action === "never") throw new Error("blocked");
+      let { provider, connectionId, text, source, target, hint, group } = data, state = this.state, s3 = state.settings, isServiceTest = data.serviceTest === !0;
+      if (isServiceTest && text !== serviceSample) throw new Error("invalid");
+      let baseEngine = resolveEngineId(provider, s3.profiles);
+      if (!baseEngine) throw new Error(isServiceTest ? "invalid" : "changed");
+      if (isServiceTest) {
+        if (state.connectionId !== connectionId) throw new Error("changed");
+      } else {
+        if (state.connectionId !== connectionId || s3.provider !== provider) throw new Error("changed");
+        if (!approved(state)) throw new Error("consent");
+        if (matchingRule(s3.rules, location.hostname)?.action === "never") throw new Error("blocked");
+      }
       if (!text.trim() || text.length > 3e4) throw new Error("length");
-      if (data.serviceTest && text !== serviceSample) throw new Error("invalid");
       let profile = s3.profiles[provider], prior = contextExcerpt(
         profile?.pageContext && data.webPrevious || profile?.context && data.previous,
         s3.glossary,
@@ -16336,7 +16688,7 @@ registerProcessor(
       try {
         return await this.queue.translateWithSource(
           {
-            provider,
+            provider: baseEngine,
             profile,
             key: secret(state, provider),
             source,
@@ -16353,7 +16705,7 @@ registerProcessor(
           hint,
           s3,
           record3.controller.signal,
-          data.serviceTest === !0
+          isServiceTest
         );
       } finally {
         --record3.users === 0 && this.groups.get(group) === record3 && this.groups.delete(group);
@@ -16411,7 +16763,7 @@ registerProcessor(
     };
   }
   function Dock({ options, update, page, toggle, panel, close, opened, height, center }) {
-    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, target = matchingRule(s3.rules, location.hostname)?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = options.click === "panel" ? "Alt+S" : "Alt+A", disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(s3.provider).name : void 0, delayHide = () => {
+    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, target = matchingRule(s3.rules, location.hostname)?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = options.click === "panel" ? "Alt+S" : "Alt+A", disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + profileName(s3.provider, s3.profiles) : void 0, delayHide = () => {
       clearTimeout(hide.current), hide.current = window.setTimeout(() => show(!1), 170);
     };
     function reveal() {
@@ -16981,7 +17333,7 @@ registerProcessor(
     }
     async function enableAuto(enabled) {
       if (enabled && !config.approved) {
-        let name = engine(s3.provider).name;
+        let name = profileName(s3.provider, s3.profiles);
         if (!window.confirm(
           t3("后续访问本网站时，自动将待译文字发送至 ", "Automatically send text from this site to ") + name + "?"
         ))
@@ -17059,7 +17411,7 @@ registerProcessor(
         ] }),
         !config.approved && !disabled && /* @__PURE__ */ a3("p", { class: "ot-note", children: [
           s3.pageCaptions ? t3("点击翻译会发送正文和视频字幕至 ", "Translating sends text and video captions to ") : t3("点击翻译即同意发送待译文字至 ", "Translating sends text to "),
-          engine(s3.provider).name
+          profileName(s3.provider, s3.profiles)
         ] }),
         page.failed > 0 && /* @__PURE__ */ a3("div", { class: "ot-warning", children: [
           explain(page.lastError, s3.locale),
@@ -17079,9 +17431,11 @@ registerProcessor(
             {
               value: s3.provider,
               change: (provider) => {
-                let def = engine(provider);
+                let base = resolveEngineId(provider, s3.profiles);
+                if (!base) return;
+                let def = engine(base);
                 if (!def.free && !config.configured.includes(provider) || def.custom && !s3.profiles[provider])
-                  return open("services", "engine=" + provider);
+                  return open("services", "engine=" + encodeURIComponent(provider));
                 save({ provider }).catch(error);
               }
             }
@@ -19219,7 +19573,7 @@ registerProcessor(
               count ? t3("继续翻译", "Continue") : t3("翻译", "Translate")
             ] }),
             /* @__PURE__ */ a3("small", { children: [
-              engine(s3.provider).name,
+              profileName(s3.provider, s3.profiles),
               " · ",
               count,
               "/",
@@ -19888,10 +20242,40 @@ input[type='color'] {
   flex: none;
 }
 @media (max-width: 540px) {
-  .service-submit > button {
+  .service-submit .button-group {
     width: 100%;
+  }
+  .service-submit .button-group > button {
+    flex: 1 1 auto;
     min-height: 44px;
   }
+}
+.service-callout-body {
+  flex: 1;
+  min-width: 0;
+}
+.service-callout-head,
+.catalog-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.service-callout-head .link,
+.catalog-group-head .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.danger-link {
+  color: var(--danger);
+}
+.chip-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
 }
 .button-group {
   display: flex;
@@ -21373,7 +21757,7 @@ select.control {
                 screen === "allow" && /* @__PURE__ */ a3("div", { class: "ot-consent", children: [
                   /* @__PURE__ */ a3("p", { children: [
                     t3("待译文字将发送到 ", "Text for translation will be sent to "),
-                    /* @__PURE__ */ a3("strong", { children: engine(c3.s.provider).name }),
+                    /* @__PURE__ */ a3("strong", { children: profileName(c3.s.provider, c3.s.profiles) }),
                     t3("，请勿提交敏感信息。", ". Avoid sensitive text.")
                   ] }),
                   /* @__PURE__ */ a3("button", { class: "primary", onClick: allow, children: [
@@ -21489,6 +21873,7 @@ lucide-preact/dist/esm/icons/corner-down-left.mjs:
 lucide-preact/dist/esm/icons/download.mjs:
 lucide-preact/dist/esm/icons/earth.mjs:
 lucide-preact/dist/esm/icons/eye-off.mjs:
+lucide-preact/dist/esm/icons/eye.mjs:
 lucide-preact/dist/esm/icons/file-text.mjs:
 lucide-preact/dist/esm/icons/flask-conical.mjs:
 lucide-preact/dist/esm/icons/info.mjs:
@@ -21505,6 +21890,7 @@ lucide-preact/dist/esm/icons/pin.mjs:
 lucide-preact/dist/esm/icons/plus.mjs:
 lucide-preact/dist/esm/icons/refresh-cw.mjs:
 lucide-preact/dist/esm/icons/rotate-ccw.mjs:
+lucide-preact/dist/esm/icons/save.mjs:
 lucide-preact/dist/esm/icons/scan-line.mjs:
 lucide-preact/dist/esm/icons/scan-text.mjs:
 lucide-preact/dist/esm/icons/search.mjs:

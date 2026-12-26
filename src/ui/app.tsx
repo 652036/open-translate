@@ -19,7 +19,7 @@ import { Services } from './services'
 import { SettingsPage, Sites, Privacy } from './preferences'
 import { Glossary, Library } from './library'
 import { Documents } from './documents'
-import { engine } from '../shared/catalog'
+import { profileName } from '../shared/catalog'
 import type { Page } from '../shared/messages'
 
 export type AppPanels = {
@@ -108,7 +108,7 @@ export function App({ panels }: { panels?: AppPanels } = {}) {
             <span class="status-dot" />
             <div>
               <small>{t('当前服务', 'Current provider')}</small>
-              <b>{engine(s.provider).name}</b>
+              <b>{profileName(s.provider, s.profiles)}</b>
             </div>
             <ChevronRight size={14} />
           </a>

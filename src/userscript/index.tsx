@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ChevronLeft, Languages, Settings, X, ArrowRight, Pin, PinOff } from 'lucide-preact'
-import { engine } from '../shared/catalog'
+import { profileName } from '../shared/catalog'
 import { ErrorBoundary, Session } from '../ui/common'
 import { SettingsPage, Sites, Privacy } from '../ui/preferences'
 import { Glossary, Library } from '../ui/library'
@@ -119,7 +119,7 @@ export function Popup({ c, screen }: { c: Controller; screen: Screen }) {
             <div class="ot-consent">
               <p>
                 {t('待译文字将发送到 ', 'Text for translation will be sent to ')}
-                <strong>{engine(c.s.provider).name}</strong>
+                <strong>{profileName(c.s.provider, c.s.profiles)}</strong>
                 {t('，请勿提交敏感信息。', '. Avoid sensitive text.')}
               </p>
               <button class="primary" onClick={allow}>

@@ -6,7 +6,7 @@ import { decode, plainDocument } from '../documents/plain'
 import { MAX_BYTES, type DocumentModel, type Mode, toBlob } from '../documents/model'
 import { cancel, confirmProvider, newGroup, translate } from '../shared/messages'
 import { markerList } from '../shared/text'
-import { engine } from '../shared/catalog'
+import { profileName } from '../shared/catalog'
 import { Pair, Tabs, download, useSession } from '../ui/common'
 
 const archives = ['epub', 'xlsx', 'pptx', 'docx']
@@ -187,7 +187,7 @@ export function Files() {
                 </button>
               )}
               <small>
-                {engine(s.provider).name} · {count}/{doc.rows.length}
+                {profileName(s.provider, s.profiles)} · {count}/{doc.rows.length}
               </small>
             </div>
             <div class="row">

@@ -137,10 +137,22 @@ test('TextPage translates multi-paragraph text, handles example, clear, and erro
   }
 })
 
-test('Services validates minute limits, saves provider config, tests translation, and forgets keys', async () => {
+test('Services validates minute limits, decouples save/test/default, masks keys lazily, guards unsaved edits, and manages named profiles', async () => {
   const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#services' })
   const chromeEnv = installChromeFake()
   try {
+    await chromeEnv.chrome.storage.local.set({
+      vault: {
+        deepl: { url: 'https://api-free.deepl.com/v2/translate', key: 'secret-deepl-key' },
+      },
+    })
+    let vaultReads = 0
+    const origGet = chromeEnv.chrome.storage.local.get.bind(chromeEnv.chrome.storage.local)
+    chromeEnv.chrome.storage.local.get = (async (keys?: unknown) => {
+      if (keys === 'vault' || (Array.isArray(keys) && keys.includes('vault'))) vaultReads++
+      return origGet(keys as never)
+    }) as typeof chromeEnv.chrome.storage.local.get
+
     const rpcState = mountWorkspaceRPC(chromeEnv)
     const { Provider } = await import('../../src/ui/common')
     const { Services } = await import('../../src/ui/services')
@@ -155,22 +167,33 @@ test('Services validates minute limits, saves provider config, tests translation
     )
     await flush(20)
 
+    // ProviderSelect renders grouped optgroups with configured markers.
+    const optgroups = [...container.querySelectorAll('select optgroup')] as HTMLOptGroupElement[]
+    assert.ok(optgroups.some((g) => /Configured|已配置/i.test(g.label)))
+    assert.ok(optgroups.some((g) => /No key|免密钥/i.test(g.label)))
+
     const minuteInput = container.querySelector<HTMLInputElement>('#minute-limit')
     assert.ok(minuteInput)
-    const saveButton = () => {
-      const current = container.querySelector<HTMLButtonElement>('button.primary[aria-busy]')
-      assert.ok(current)
-      return current
+    const submitBtn = (pattern: RegExp) => {
+      const btn = [...container.querySelectorAll<HTMLButtonElement>('.service-submit button')].find(
+        (b) => pattern.test(b.textContent ?? ''),
+      )
+      assert.ok(btn, `Expected button matching ${pattern}`)
+      return btn
     }
-    const clickSave = () =>
-      saveButton().dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
-    saveButton().click()
+    const clickTrusted = (btn: HTMLButtonElement) =>
+      btn.dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+
+    // Untrusted click is ignored.
+    submitBtn(/^(Save|保存)$/).click()
     await flush()
     assert.ok(!rpcState.calls.some((c) => c.type === 'save' || c.type === 'translate'))
+
+    // Invalid minute limit is rejected.
     minuteInput.value = '0'
     minuteInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
     await flush()
-    clickSave()
+    clickTrusted(submitBtn(/^(Save|保存)$/))
     await flush()
     assert.ok(
       container.textContent?.includes('positive whole number') ||
@@ -178,27 +201,52 @@ test('Services validates minute limits, saves provider config, tests translation
     )
     assert.ok(!rpcState.calls.some((c) => c.type === 'save' || c.type === 'translate'))
 
+    // Valid Save persists without firing translate.
     minuteInput.value = '30'
     minuteInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
     await flush()
-    clickSave()
+    clickTrusted(submitBtn(/^(Save|保存)$/))
     await flush()
     assert.equal(rpcState.getConfig().settings.minuteLimits.google, 30)
+    assert.deepEqual(
+      rpcState.calls.filter((c) => c.type === 'save' || c.type === 'translate').map((c) => c.type),
+      ['save'],
+    )
+
+    // Test runs translate without changing provider.
+    clickTrusted(submitBtn(/^(Test|测试)$/))
+    await flush()
     assert.deepEqual(
       rpcState.calls.filter((c) => c.type === 'save' || c.type === 'translate').map((c) => c.type),
       ['save', 'translate'],
     )
 
-    const deeplBtn = [...container.querySelectorAll<HTMLButtonElement>('.catalog button')].find((b) =>
-      /DeepL/i.test(b.textContent ?? ''),
+    // Switching to inactive configured DeepL: key is masked, vault is NOT read until Show is clicked,
+    // and Remove API key button IS available even though google is still active.
+    const deeplBtn = [...container.querySelectorAll<HTMLButtonElement>('.catalog .chips button')].find(
+      (b) => /DeepL API Free/i.test(b.textContent ?? ''),
     )
     assert.ok(deeplBtn)
     deeplBtn.click()
     await flush()
-    assert.ok(!container.querySelector('button[title="Remove API key"],button[title="删除密钥"]'))
-    clickSave()
+    const keyInput = container.querySelector<HTMLInputElement>('#api-key')
+    assert.ok(keyInput)
+    assert.equal(keyInput.type, 'password')
+    assert.equal(keyInput.value, '')
+    assert.equal(vaultReads, 0)
+
+    // Clicking Show lazily reads vault and reveals the key.
+    const showBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Show API key"],button[aria-label="显示密钥"]',
+    )
+    assert.ok(showBtn)
+    showBtn.click()
     await flush()
-    assert.equal(rpcState.getConfig().settings.provider, 'deepl')
+    assert.equal(vaultReads, 1)
+    assert.equal(keyInput.type, 'text')
+    assert.equal(keyInput.value, 'secret-deepl-key')
+
+    // Remove API key on inactive DeepL sends targetProfileId: 'deepl', activate: false without switching provider.
     const removeBtn = container.querySelector<HTMLButtonElement>(
       'button[title="Remove API key"],button[title="删除密钥"]',
     )
@@ -206,9 +254,42 @@ test('Services validates minute limits, saves provider config, tests translation
     removeBtn.click()
     await flush()
     assert.deepEqual(rpcState.calls.filter((c) => c.type === 'save').at(-1)?.data, {
-      patch: { provider: 'deepl' },
+      patch: {},
       secret: '',
+      targetProfileId: 'deepl',
+      activate: false,
     })
+    assert.equal(rpcState.getConfig().settings.provider, 'google')
+
+    // Unsaved changes guard blocks switching when confirm returns false.
+    keyInput.value = 'unsaved-draft-key'
+    keyInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await flush()
+    const origConfirm = window.confirm
+    let confirmCount = 0
+    window.confirm = () => {
+      confirmCount++
+      return false
+    }
+    const openaiBtn = [...container.querySelectorAll<HTMLButtonElement>('.catalog .chips button')].find(
+      (b) => /^OpenAI$/i.test((b.textContent ?? '').trim()),
+    )
+    assert.ok(openaiBtn)
+    openaiBtn.click()
+    await flush()
+    assert.equal(confirmCount, 1)
+    assert.equal(keyInput.value, 'unsaved-draft-key')
+    window.confirm = origConfirm
+
+    // Catalog search filters services.
+    const searchInput = container.querySelector<HTMLInputElement>('.catalog input[type="search"]')
+    assert.ok(searchInput)
+    searchInput.value = 'Ollama'
+    searchInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await flush()
+    const filteredChips = [...container.querySelectorAll<HTMLButtonElement>('.catalog .chips button')]
+    assert.equal(filteredChips.length, 1)
+    assert.match(filteredChips[0].textContent ?? '', /Ollama/)
 
     render(null, container)
     await flush(15)

@@ -139,6 +139,104 @@ describe('background storage and service worker', () => {
     assert.equal(untrustedConfig.value?.settings.profiles.google?.selectionContext, true)
   })
 
+  test('trusted serviceTest tests inactive built-in and named custom profiles without switching provider', async () => {
+    const setup = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: { patch: { provider: 'google' }, approve: true },
+    })
+    assert.equal(setup.ok, true)
+    const initialConn = setup.value!.settings.connectionId!
+
+    const customId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const savedCustom = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: {
+        patch: {
+          profiles: {
+            [customId]: {
+              engineId: 'custom',
+              name: 'Work Relay',
+              url: 'https://relay.work.example/v1',
+              model: 'relay-model',
+              guide: 'Secret internal prompt',
+            },
+          },
+        },
+        secret: 'sk-relay-secret',
+        targetProfileId: customId,
+        activate: false,
+      },
+    })
+    assert.equal(savedCustom.ok, true)
+    assert.equal(savedCustom.value!.settings.provider, 'google')
+    assert.equal(savedCustom.value!.settings.connectionId, initialConn)
+
+    const seenUrls: string[] = []
+    setMockFetch(async (input, init) => {
+      seenUrls.push(String(input))
+      const headers = init?.headers as Record<string, string>
+      assert.equal(headers.Authorization, 'Bearer sk-relay-secret')
+      return new Response(JSON.stringify({ choices: [{ message: { content: '你好，世界！' } }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    })
+
+    // Without host permission for the target custom profile origin, serviceTest is denied.
+    const denied = await env.dispatchMessage<{ text: string }>({
+      type: 'translate',
+      data: {
+        provider: customId,
+        connectionId: initialConn,
+        source: 'en',
+        target: 'zh-CN',
+        text: 'Hello, world!',
+        group: 'test-0',
+        serviceTest: true,
+      },
+    })
+    assert.equal(denied.ok, false)
+    assert.equal(denied.error, 'permission')
+
+    await env.chrome.permissions.request({ origins: ['https://relay.work.example/*'] })
+
+    const tested = await env.dispatchMessage<{ text: string }>({
+      type: 'translate',
+      data: {
+        provider: customId,
+        connectionId: initialConn,
+        source: 'en',
+        target: 'zh-CN',
+        text: 'Hello, world!',
+        group: 'test-1',
+        serviceTest: true,
+      },
+    })
+    assert.equal(tested.ok, true)
+    assert.equal(tested.value?.text, '你好，世界！')
+    assert.deepEqual(seenUrls, ['https://relay.work.example/v1/chat/completions'])
+
+    // Active provider and connectionId remain unchanged after testing the inactive custom profile.
+    const after = await env.dispatchMessage<Config>({ type: 'config' })
+    assert.equal(after.value!.settings.provider, 'google')
+    assert.equal(after.value!.settings.connectionId, initialConn)
+
+    // Activating the custom profile exposes only safe display metadata to untrusted content scripts.
+    await env.dispatchMessage<Config>({
+      type: 'save',
+      data: { patch: {}, targetProfileId: customId, activate: true, approve: true },
+    })
+    const untrusted = await env.dispatchMessage<Config>(
+      { type: 'config' },
+      { url: 'https://example.com/page' },
+    )
+    assert.equal(untrusted.value?.settings.provider, customId)
+    assert.deepEqual(untrusted.value?.settings.profiles[customId], {
+      engineId: 'custom',
+      name: 'Work Relay',
+    })
+  })
+
   test('cancel, cancelTab, and connectionId changes remove aborted controllers from groups so new requests succeed', async () => {
     const setup = await env.dispatchMessage<Config>({
       type: 'save',

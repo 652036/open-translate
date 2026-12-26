@@ -13,7 +13,14 @@ import {
 } from 'lucide-preact'
 import { type Config, type Page, rpc, type Protocol } from '../shared/messages'
 import type { Settings } from '../shared/settings'
-import { engine, engineIds, type EngineId } from '../shared/catalog'
+import {
+  customProfileIds,
+  engine,
+  engineIds,
+  profileName,
+  resolveEngineId,
+  type ProfileId,
+} from '../shared/catalog'
 import { langCodes, languageName, type Lang, type Source } from '../shared/languages'
 export { languageName } from '../shared/languages'
 import { explain } from '../shared/errors'
@@ -306,25 +313,60 @@ export function ProviderSelect({
   change,
   disabled = false,
 }: {
-  value: EngineId
-  change: (v: EngineId) => void
+  value: ProfileId
+  change: (v: ProfileId) => void
   disabled?: boolean
 }) {
-  const { t } = useSession()
+  const { s, config, t } = useSession()
+  const configuredSet = new Set(config.configured)
+  const optionLabel = (id: ProfileId, markConfigured = false) => {
+    const base =
+      id === 'bing'
+        ? t('微软翻译 · 免密钥', 'Microsoft Translator · web')
+        : profileName(id, s.profiles) + (id === 'native' ? t(' · 本地', ' · local') : '')
+    return markConfigured ? `${base} · ${t('已配置', 'Configured')}` : base
+  }
+  const configuredBuiltIns = engineIds.filter((id) => configuredSet.has(id))
+  const customNamed = customProfileIds(s.profiles)
+  const freeServices = engineIds.filter((id) => engine(id).free && !configuredSet.has(id))
+  const translationApis = engineIds.filter(
+    (id) => !engine(id).free && (!engine(id).model || id === 'qwenMt') && !configuredSet.has(id),
+  )
+  const aiServices = engineIds.filter(
+    (id) => !engine(id).free && engine(id).model && id !== 'qwenMt' && !configuredSet.has(id),
+  )
+  const groups: Array<{ label: string; ids: ProfileId[]; markConfigured?: boolean }> = [
+    { label: t('已配置', 'Configured'), ids: configuredBuiltIns, markConfigured: true },
+    { label: t('自定义配置', 'Custom profiles'), ids: customNamed },
+    { label: t('免密钥与本地服务', 'No key & local services'), ids: freeServices },
+    { label: t('专业翻译', 'Translation APIs'), ids: translationApis },
+    { label: t('AI 翻译', 'AI translation'), ids: aiServices },
+  ]
   return (
     <div class="select-wrap">
       <select
         aria-label={t('翻译服务', 'Translation service')}
         disabled={disabled}
         value={value}
-        onChange={(event) => change(event.currentTarget.value as EngineId)}
+        onChange={(event) => {
+          const next = event.currentTarget.value as ProfileId
+          // Snap back if a dirty-form guard declines the switch.
+          event.currentTarget.value = value
+          change(next)
+        }}
       >
-        {engineIds.map((id) => (
-          <option key={id} value={id}>
-            {id === 'bing' ? t('微软翻译 · 免密钥', 'Microsoft Translator · web') : engine(id).name}
-            {id === 'native' ? t(' · 本地', ' · local') : ''}
-          </option>
-        ))}
+        {groups.map(
+          (group) =>
+            group.ids.length > 0 && (
+              <optgroup key={group.label} label={group.label}>
+                {group.ids.map((id) => (
+                  <option key={id} value={id}>
+                    {optionLabel(id, group.markConfigured || configuredSet.has(id))}
+                  </option>
+                ))}
+              </optgroup>
+            ),
+        )}
       </select>
       <ChevronDown size={15} />
     </div>
@@ -342,11 +384,13 @@ export function ServicePicker({ disabled = false }: { disabled?: boolean }) {
         value={s.provider}
         disabled={disabled}
         change={(id) => {
+          const base = resolveEngineId(id, s.profiles)
+          if (!base) return
           if (
-            (!engine(id).free && !config.configured.includes(id)) ||
-            (engine(id).custom && !s.profiles[id])
+            (!engine(base).free && !config.configured.includes(id)) ||
+            (engine(base).custom && !s.profiles[id])
           ) {
-            changePage('services', 'engine=' + id)
+            changePage('services', 'engine=' + encodeURIComponent(id))
           } else save({ provider: id }).catch(error)
         }}
       />
@@ -362,9 +406,9 @@ export function ServicePicker({ disabled = false }: { disabled?: boolean }) {
     </div>
   )
 }
-export function Processing({ provider }: { provider: EngineId }) {
-  const { t } = useSession()
-  const name = engine(provider).name
+export function Processing({ provider }: { provider: ProfileId }) {
+  const { s, t } = useSession()
+  const name = profileName(provider, s.profiles)
   return (
     <span>
       {provider === 'native'

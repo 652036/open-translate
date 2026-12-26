@@ -206,15 +206,30 @@ export const engines = {
   },
 } as const satisfies Record<string, Engine>
 export type EngineId = keyof typeof engines
+export type CustomEngineId = 'libre' | 'ollama' | 'custom'
+export type ProfileId = string
 export type WebProvider = 'google' | 'bing'
-export function webProvider(id: EngineId): id is WebProvider {
+export function webProvider(id: ProfileId): id is WebProvider {
   return id === 'google' || id === 'bing'
 }
 export const engineIds = Object.keys(engines) as EngineId[]
+export function isEngineId(id: string): id is EngineId {
+  return Object.hasOwn(engines, id)
+}
+export function isCustomEngineId(id: string): id is CustomEngineId {
+  return id === 'libre' || id === 'ollama' || id === 'custom'
+}
+export function isValidProfileId(id: string): boolean {
+  if (isEngineId(id)) return true
+  if (id === '__proto__' || id === 'constructor' || id === 'prototype') return false
+  return /^[a-zA-Z0-9_-]{1,64}$/.test(id)
+}
 export function engine(id: EngineId): Engine {
   return engines[id]
 }
 export type Profile = {
+  engineId?: CustomEngineId
+  name?: string
   url?: string
   model?: string
   region?: string
@@ -222,6 +237,34 @@ export type Profile = {
   context?: boolean
   pageContext?: boolean
   selectionContext?: boolean
+}
+export function resolveEngineId(
+  id: ProfileId,
+  profiles?: Partial<Record<ProfileId, Profile>>,
+): EngineId | undefined {
+  if (isEngineId(id)) return id
+  const base = profiles?.[id]?.engineId
+  return base && isCustomEngineId(base) ? base : undefined
+}
+export function engineOf(id: ProfileId, profiles?: Partial<Record<ProfileId, Profile>>): EngineId {
+  return resolveEngineId(id, profiles) ?? 'google'
+}
+export function profileName(id: ProfileId, profiles?: Partial<Record<ProfileId, Profile>>): string {
+  const named = profiles?.[id]?.name?.trim()
+  if (named) return named
+  const base = resolveEngineId(id, profiles)
+  return base ? engine(base).name : id
+}
+export function customProfileIds(profiles?: Partial<Record<ProfileId, Profile>>): ProfileId[] {
+  if (!profiles) return []
+  return Object.keys(profiles).filter((id) => {
+    if (isEngineId(id) || !isValidProfileId(id)) return false
+    const base = profiles[id]?.engineId
+    return !!base && isCustomEngineId(base)
+  })
+}
+export function profileIds(profiles?: Partial<Record<ProfileId, Profile>>): ProfileId[] {
+  return [...engineIds, ...customProfileIds(profiles)]
 }
 export function supportsPrompt(id: EngineId) {
   return ['chat', 'claude', 'gemini'].includes(engine(id).kind)
@@ -235,6 +278,10 @@ export function supportsSelectionContext(id: EngineId) {
 export function endpoint(id: EngineId, profile?: Profile) {
   const e = engine(id)
   return e.custom && profile?.url ? profile.url : e.url
+}
+export function profileEndpoint(id: ProfileId, profiles?: Partial<Record<ProfileId, Profile>>) {
+  const base = resolveEngineId(id, profiles)
+  return base ? endpoint(base, profiles?.[id]) : ''
 }
 export function validEndpoint(input: string) {
   try {
