@@ -14758,30 +14758,6 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   function supportsPageCaptions(rule) {
     return !rule?.captionSelector && !Object.hasOwn(meetings, location.hostname) && !/(?:^|\.)(?:zoom\.us|teams\.cloud\.microsoft|webex\.com)$/.test(location.hostname);
   }
-  function hasCaptionSource(rule, linked = !1) {
-    return document.querySelector("video") ? !0 : linked ? !1 : Object.hasOwn(meetings, location.hostname) ? !0 : !!(rule?.captionSelector && validSelector(rule.captionSelector));
-  }
-  function isOwnElement(node) {
-    if (!node || typeof node != "object") return !1;
-    let el = node;
-    return !!(el.dataset?.openTranslate !== void 0 || typeof el.hasAttribute == "function" && el.hasAttribute("data-open-translate") || typeof el.closest == "function" && el.closest(own));
-  }
-  function containsVideo(node) {
-    if (!node || typeof node != "object") return !1;
-    let el = node;
-    return typeof el.tagName != "string" || isOwnElement(el) ? !1 : el.tagName.toUpperCase() === "VIDEO" ? !0 : typeof el.querySelector == "function" && !!el.querySelector("video");
-  }
-  function hasAddedVideo(records) {
-    for (let record3 of records) {
-      if (record3.type && record3.type !== "childList" || isOwnElement(record3.target)) continue;
-      let added = record3.addedNodes;
-      if (added?.length) {
-        for (let node of Array.from(added))
-          if (containsVideo(node)) return !0;
-      }
-    }
-    return !1;
-  }
   function activeText(video) {
     let gap;
     for (let track of Array.from(video.textTracks)) {
@@ -14898,19 +14874,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       if (p3 === scope) return null;
     }
   }
-  var captionSubtrees = ".ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]";
+  var PLAYER_CONTAINERS = "[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr,.bpx-player-container,.bilibili-player-video-wrap,.dplayer", captionSubtrees = ".ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]";
   function currentRoute() {
     return location.pathname + location.search;
   }
-  function currentCue(rule, linked = !1, manual = !1) {
+  function currentCue(rule, linked = !1, manual = !1, allowPaused = !1, observed) {
     let skip2 = rule?.exclude, include = linked && rule?.include;
     if (include && !validSelector(include)) return;
     let selectorOverride = rule?.captionSelector;
     if (skip2 && !validSelector(skip2) || selectorOverride && !validSelector(selectorOverride)) return;
-    let rawVideos = Array.from(document.querySelectorAll("video")), meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : void 0;
-    if (!rawVideos.length && (linked || !manual && !meeting && !selectorOverride)) return;
-    let videos = rawVideos.filter(
-      (video2) => (!linked || !video2.srcObject) && (!include || video2.closest(include)) && (!skip2 || !video2.closest(skip2)) && visibleRect(video2)
+    let rawVideos = Array.from(document.querySelectorAll("video")), meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : void 0, alwaysScan = manual || !!meeting || !!selectorOverride;
+    if (!rawVideos.length && (linked || !alwaysScan)) return;
+    let needPlayingOnly = !alwaysScan && !allowPaused, videos = rawVideos.filter(
+      (video2) => (!needPlayingOnly || !video2.paused && !video2.ended) && (!linked || !video2.srcObject) && (!include || video2.closest(include)) && (!skip2 || !video2.closest(skip2)) && visibleRect(video2)
     ), playing = videos.filter((v3) => !v3.paused && !v3.ended), audible = playing.filter((v3) => !v3.muted && v3.volume > 0), selected = (audible.length ? audible : playing.length ? playing : videos).filter(
       (v3) => !v3.seeking
     );
@@ -14922,10 +14898,23 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (cue?.text) return cue;
         gap ??= cue;
       }
-    let selectors = selectorOverride ? [selectorOverride] : twitter ? [xCaptions, ...players] : meeting ? [meeting, ...players] : players;
-    for (let selector of selectors) {
-      let parts = Array.from(document.querySelectorAll(selector)).filter(visibleRect);
-      if (!parts.length) continue;
+    let canScanPlayers = manual || allowPaused || playing.length > 0, selectors = selectorOverride ? [selectorOverride] : twitter ? canScanPlayers ? [xCaptions, ...players] : [] : meeting ? canScanPlayers ? [meeting, ...players] : [meeting] : canScanPlayers ? players : [], scopedRoots = [];
+    observed && observed.isConnected !== !1 && selected.length && scopedRoots.push(observed);
+    for (let video2 of selected) {
+      let player = video2.closest(PLAYER_CONTAINERS);
+      player && !scopedRoots.includes(player) && scopedRoots.push(player);
+    }
+    let collectCue = (selector, roots) => {
+      let seen = /* @__PURE__ */ new Set(), parts = [];
+      for (let root of roots) {
+        if (root !== document && typeof root.matches == "function" && root.matches(selector)) {
+          let self = root;
+          seen.has(self) || (seen.add(self), visibleRect(self) && parts.push(self));
+        }
+        for (let el of Array.from(root.querySelectorAll(selector)))
+          seen.has(el) || (seen.add(el), visibleRect(el) && parts.push(el));
+      }
+      if (!parts.length) return;
       let video2, container, originalTop, lines = [];
       for (let el of meeting === selector ? parts.slice(-1) : parts) {
         if (meeting !== selector && el.parentElement?.closest(selector) || include && !el.closest(include)) continue;
@@ -14943,13 +14932,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           originalTop,
           rect: video2?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight)
         };
+    };
+    for (let selector of selectors) {
+      if (selector !== meeting && selector !== selectorOverride && scopedRoots.length > 0) {
+        let scoped = collectCue(selector, scopedRoots);
+        if (scoped) return scoped;
+      }
+      let found = collectCue(selector, [document]);
+      if (found) return found;
     }
     if (gap) return gap;
     let video = selected[0];
     if (video) {
-      let player = video.closest(
-        "[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr"
-      );
+      let player = video.closest(PLAYER_CONTAINERS);
       return {
         text: "",
         video,
@@ -14958,7 +14953,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       };
     }
   }
-  var DISCRETE_SETTLE_MS = 40, ROLLING_CADENCE_MS = 300, STABILIZE_PAUSE_MS = 1200;
+  var ACTIVE_POLL_MS = 180, SAFETY_POLL_MS = 1e3, DISCOVERY_FAST_CHECKS = 5, DISCRETE_SETTLE_MS = 40, ROLLING_CADENCE_MS = 300, STABILIZE_PAUSE_MS = 1200;
   function normalizeCaption(text) {
     return compact(text).toLowerCase().replace(/[.!?,;:…，。！？；：]+$/u, "").trim();
   }
@@ -15026,10 +15021,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     mode = "off";
     timer = 0;
     timerDue = 0;
-    standbyObserver = new MutationObserver((records) => {
-      hasAddedVideo(records) && this.scheduleCoalesced(0);
-    });
-    standingBy = !1;
+    discoveryMisses = 0;
     // Coalesce idle player churn, but process changes to an active cue immediately.
     observer = new MutationObserver(() => this.scheduleCoalesced(this.source ? 0 : 60));
     observed;
@@ -15054,17 +15046,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     wake = (event) => {
       if (this.enabled) {
         if (document.hidden) {
-          this.cancelTimer(), this.stopStandby(), this.reset();
+          this.cancelTimer(), this.reset();
           return;
         }
-        event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type) && this.reset(), this.schedule(0);
+        event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type) && this.reset(), this.discoveryMisses = 0, this.schedule(0);
       }
     };
     events = [
-      "seeking",
-      "seeked",
+      "play",
       "playing",
       "pause",
+      "ended",
+      "seeking",
+      "seeked",
       "emptied",
       "loadstart",
       "loadedmetadata",
@@ -15081,7 +15075,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     setMode(mode, restart = !1) {
       if (mode === this.mode && !restart) return;
       let before = this.enabled;
-      if (this.mode = mode, this.stopStandby(), this.reset(), this.cancelTimer(), before !== this.enabled) {
+      if (this.mode = mode, this.discoveryMisses = 0, this.reset(), this.cancelTimer(), before !== this.enabled) {
         this.enabled ? window.addEventListener("resize", this.wake) : window.removeEventListener("resize", this.wake);
         for (let event of this.events)
           this.enabled ? document.addEventListener(event, this.wake, !0) : document.removeEventListener(event, this.wake, !0);
@@ -15089,17 +15083,14 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       }
       this.enabled && !document.hidden && this.update();
     }
-    shouldStandby() {
-      return (this.mode === "auto" || this.mode === "page") && !hasCaptionSource(this.rule, this.linked);
+    alwaysActive() {
+      return this.mode === "manual" ? !0 : this.linked ? !1 : Object.hasOwn(meetings, location.hostname) ? !0 : !!(this.rule?.captionSelector && validSelector(this.rule.captionSelector));
+    }
+    hasActiveOverlay() {
+      return !!(this.line.textContent || this.group);
     }
     enterStandby() {
-      this.cancelTimer(), this.reset(), !this.standingBy && document.documentElement && (this.standbyObserver.observe(document.documentElement, {
-        childList: !0,
-        subtree: !0
-      }), this.standingBy = !0);
-    }
-    stopStandby() {
-      this.standingBy && (this.standbyObserver.disconnect(), this.standingBy = !1);
+      this.cancelTimer(), this.reset();
     }
     cancelTimer() {
       clearTimeout(this.timer), this.timer = 0, this.timerDue = 0;
@@ -15133,10 +15124,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.cancelPending(), clearTimeout(this.staleTimer), this.source = "", this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = performance.now(), this.line.textContent = "", this.anchor.remove();
     }
     reset() {
-      this.watch(), this.focus = void 0, this.missingSince = 0, this.buffer.clear(), this.clear();
+      this.watch(), this.focus = void 0, this.missingSince = 0, this.discoveryMisses = 0, this.buffer.clear(), this.clear();
     }
     current() {
-      return document.hidden ? void 0 : currentCue(this.rule, this.linked, this.mode === "manual");
+      return document.hidden ? void 0 : currentCue(
+        this.rule,
+        this.linked,
+        this.mode === "manual",
+        this.mode === "manual" || this.hasActiveOverlay(),
+        this.observed
+      );
+    }
+    nextPollDelay(cue) {
+      return this.boundTrack || this.observed ? (this.discoveryMisses = 0, SAFETY_POLL_MS) : cue?.text ? (this.discoveryMisses = 0, ACTIVE_POLL_MS) : this.alwaysActive() ? (this.discoveryMisses = 0, ACTIVE_POLL_MS) : cue?.video && (cue.video.paused || cue.video.ended) ? SAFETY_POLL_MS : (this.discoveryMisses++, this.discoveryMisses <= DISCOVERY_FAST_CHECKS ? ACTIVE_POLL_MS : SAFETY_POLL_MS);
     }
     position(cue) {
       this.anchor.place(
@@ -15151,20 +15151,29 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     update() {
       if (!this.enabled) return;
       if (document.hidden) {
-        this.cancelTimer(), this.stopStandby(), this.reset();
+        this.cancelTimer(), this.reset();
         return;
       }
-      if (this.shouldStandby()) {
+      let persistent = this.alwaysActive();
+      if (!persistent && !document.querySelector("video")) {
         this.enterStandby();
         return;
       }
-      this.stopStandby(), this.schedule(180);
-      let cue = this.current(), video = cue?.video, now = performance.now(), route = currentRoute(), focus = this.focus;
+      let cue = this.current(), video = cue?.video;
+      if (!persistent && !cue) {
+        this.enterStandby();
+        return;
+      }
+      let now = performance.now(), route = currentRoute(), focus = this.focus;
       focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== route || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue);
       let nextText = cue?.text ?? "";
       if (this.source !== nextText && (nextText ? !cue?.track && this.source && isRollingUpdate(this.source, nextText) ? (this.source = nextText, this.changed = now, this.rolling = !0, this.pendingSince || (this.pendingSince = now)) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.cancelPending(), clearTimeout(this.staleTimer), cue?.track ? (this.line.textContent = "", this.anchor.remove()) : this.line.textContent && (this.staleTimer = window.setTimeout(() => {
         this.line.textContent = "", this.anchor.remove();
-      }, 500)), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), !cue) return;
+      }, 500)), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), !persistent && (!video || video.paused || video.ended) && !this.hasActiveOverlay()) {
+        this.enterStandby();
+        return;
+      }
+      if (this.schedule(this.nextPollDelay(cue)), !cue) return;
       video && (this.focus ??= {
         video,
         track: cue.track,
@@ -15177,17 +15186,23 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       let { text, hint, track, unit: unit2 } = cue, s3 = this.settings, eligible = translatable(text, s3, hint);
       if (text && !eligible)
         this.clear(), this.source = text;
-      else if (eligible && (this.line.textContent && this.position(cue), this.focus && (this.focus.last = now), !track && this.focus && !this.group && this.source === this.dispatchedSource && now - this.changed >= STABILIZE_PAUSE_MS && (this.focus.text = text.slice(-240)), !this.group && text !== this.dispatchedSource)) {
-        if (!track) {
-          let wait = this.rolling ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed)) : DISCRETE_SETTLE_MS - (now - this.changed);
-          if (wait > 0) return this.schedule(Math.ceil(wait));
+      else if (eligible) {
+        if (this.line.textContent && this.position(cue), this.focus && (this.focus.last = now), !track && this.focus && !this.group && this.source === this.dispatchedSource) {
+          let elapsed = now - this.changed, snapshotText = text.slice(-240);
+          elapsed >= STABILIZE_PAUSE_MS ? this.focus.text = snapshotText : this.focus.text !== snapshotText && this.scheduleCoalesced(Math.ceil(STABILIZE_PAUSE_MS - elapsed));
         }
-        let previous = this.focus?.text ?? "", preview = unit2 && this.buffer.take(unit2, text, hint ?? "", previous);
-        this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
-        let group = this.group = preview?.group ?? newGroup();
-        this.dispatchedSource = text, this.pendingSince = 0;
-        let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
-        this.display(cue, group, result);
+        if (!this.group && text !== this.dispatchedSource) {
+          if (!track) {
+            let wait = this.rolling ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed)) : DISCRETE_SETTLE_MS - (now - this.changed);
+            if (wait > 0) return this.schedule(Math.ceil(wait));
+          }
+          let previous = this.focus?.text ?? "", preview = unit2 && this.buffer.take(unit2, text, hint ?? "", previous);
+          this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
+          let group = this.group = preview?.group ?? newGroup();
+          this.dispatchedSource = text, this.pendingSince = 0;
+          let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
+          this.display(cue, group, result);
+        }
       }
       video && track && this.mode !== "auto" && supportsPageCaptions(this.rule) ? this.buffer.fill(video, track, s3, this.focus?.text ?? "") : this.buffer.clear();
     }

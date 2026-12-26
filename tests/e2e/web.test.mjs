@@ -670,8 +670,32 @@ test('Microsoft web translation shares its cap between article and video and res
   await save({ provider: 'bing', minuteLimits: { bing: 1, google: 1 } })
   await app.evaluate(() => chrome.storage.session.set({ 'ot.google.starts.v1': [Date.now()] }))
   const { command, page } = await site(
-    '<main lang=en><p>This is a public paragraph.</p><div><video></video><span class="dplayer-subtitle">Translate this subtitle.</span></div></main>',
+    '<main lang=en><p>This is a public paragraph.</p><div><video muted playsinline width="320" height="180"></video><span class="dplayer-subtitle">Translate this subtitle.</span></div></main>',
   )
+  await page.evaluate(async () => {
+    const video = document.querySelector('video')
+    const canvas = document.createElement('canvas')
+    canvas.width = 16
+    canvas.height = 16
+    const ctx = canvas.getContext('2d')
+    const stream = canvas.captureStream(10)
+    const rec = new MediaRecorder(stream)
+    const chunks = []
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+    const done = new Promise((resolve) => (rec.onstop = resolve))
+    rec.start()
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 ? '#111' : '#000'
+      ctx.fillRect(0, 0, 16, 16)
+      await new Promise((r) => setTimeout(r, 80))
+    }
+    rec.stop()
+    await done
+    stream.getTracks().forEach((t) => t.stop())
+    video.src = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || 'video/webm' }))
+    video.playbackRate = 0.0625
+    await video.play()
+  })
   await command('start')
   await eventually(() => sent.length === 1)
   await delay(340)

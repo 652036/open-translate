@@ -1,6 +1,6 @@
 import type { Rule, Settings } from '../shared/settings'
 import { cancel, newGroup, translate } from '../shared/messages'
-import { own, validSelector } from './segments'
+import { validSelector } from './segments'
 import { compact } from '../shared/text'
 import { twitter } from './twitter'
 import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './media'
@@ -19,34 +19,6 @@ export function hasCaptionSource(rule?: Rule, linked = false) {
   if (linked) return false
   if (Object.hasOwn(meetings, location.hostname)) return true
   return !!(rule?.captionSelector && validSelector(rule.captionSelector))
-}
-function isOwnElement(node: unknown) {
-  if (!node || typeof node !== 'object') return false
-  const el = node as Partial<HTMLElement>
-  if (el.dataset?.openTranslate !== undefined) return true
-  if (typeof el.hasAttribute === 'function' && el.hasAttribute('data-open-translate')) return true
-  if (typeof el.closest === 'function' && el.closest(own)) return true
-  return false
-}
-function containsVideo(node: unknown) {
-  if (!node || typeof node !== 'object') return false
-  const el = node as Partial<HTMLElement>
-  if (typeof el.tagName !== 'string') return false
-  if (isOwnElement(el)) return false
-  if (el.tagName.toUpperCase() === 'VIDEO') return true
-  return typeof el.querySelector === 'function' && !!el.querySelector('video')
-}
-function hasAddedVideo(records: MutationRecord[]) {
-  for (const record of records) {
-    if (record.type && record.type !== 'childList') continue
-    if (isOwnElement(record.target)) continue
-    const added = record.addedNodes
-    if (!added?.length) continue
-    for (const node of Array.from(added)) {
-      if (containsVideo(node)) return true
-    }
-  }
-  return false
 }
 function activeText(video: HTMLVideoElement): Cue | undefined {
   let gap: Cue | undefined
@@ -200,6 +172,9 @@ function ownerOf(el: Element) {
     if (p === scope) return null
   }
 }
+const PLAYER_CONTAINERS =
+  '[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr,.bpx-player-container,.bilibili-player-video-wrap,.dplayer'
+
 const captionSubtrees =
   '.ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]'
 
@@ -207,7 +182,13 @@ function currentRoute() {
   return location.pathname + location.search
 }
 
-function currentCue(rule?: Rule, linked = false, manual = false): Cue | undefined {
+function currentCue(
+  rule?: Rule,
+  linked = false,
+  manual = false,
+  allowPaused = false,
+  observed?: Element,
+): Cue | undefined {
   const skip = rule?.exclude
   const include = linked && rule?.include
   if (include && !validSelector(include)) return
@@ -215,9 +196,12 @@ function currentCue(rule?: Rule, linked = false, manual = false): Cue | undefine
   if ((skip && !validSelector(skip)) || (selectorOverride && !validSelector(selectorOverride))) return
   const rawVideos = Array.from(document.querySelectorAll('video'))
   const meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : undefined
-  if (!rawVideos.length && (linked || (!manual && !meeting && !selectorOverride))) return
+  const alwaysScan = manual || !!meeting || !!selectorOverride
+  if (!rawVideos.length && (linked || !alwaysScan)) return
+  const needPlayingOnly = !alwaysScan && !allowPaused
   const videos = rawVideos.filter(
     (video) =>
+      (!needPlayingOnly || (!video.paused && !video.ended)) &&
       (!linked || !video.srcObject) &&
       (!include || video.closest(include)) &&
       (!skip || !video.closest(skip)) &&
@@ -237,16 +221,50 @@ function currentCue(rule?: Rule, linked = false, manual = false): Cue | undefine
       gap ??= cue
     }
   }
+  const canScanPlayers = manual || allowPaused || playing.length > 0
   const selectors = selectorOverride
     ? [selectorOverride]
     : twitter
-      ? [xCaptions, ...players]
+      ? canScanPlayers
+        ? [xCaptions, ...players]
+        : []
       : meeting
-        ? [meeting, ...players]
-        : players
-  for (const selector of selectors) {
-    const parts = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(visibleRect)
-    if (!parts.length) continue
+        ? canScanPlayers
+          ? [meeting, ...players]
+          : [meeting]
+        : canScanPlayers
+          ? players
+          : []
+  const scopedRoots: Element[] = []
+  if (observed && observed.isConnected !== false && selected.length) {
+    scopedRoots.push(observed)
+  }
+  for (const video of selected) {
+    const player = video.closest(PLAYER_CONTAINERS)
+    if (player && !scopedRoots.includes(player)) scopedRoots.push(player)
+  }
+  const collectCue = (selector: string, roots: Array<ParentNode>): Cue | undefined => {
+    const seen = new Set<HTMLElement>()
+    const parts: HTMLElement[] = []
+    for (const root of roots) {
+      if (
+        root !== document &&
+        typeof (root as Element).matches === 'function' &&
+        (root as Element).matches(selector)
+      ) {
+        const self = root as HTMLElement
+        if (!seen.has(self)) {
+          seen.add(self)
+          if (visibleRect(self)) parts.push(self)
+        }
+      }
+      for (const el of Array.from(root.querySelectorAll<HTMLElement>(selector))) {
+        if (seen.has(el)) continue
+        seen.add(el)
+        if (visibleRect(el)) parts.push(el)
+      }
+    }
+    if (!parts.length) return
     let video: HTMLVideoElement | undefined
     let container: Element | undefined
     let originalTop: number | undefined
@@ -281,12 +299,19 @@ function currentCue(rule?: Rule, linked = false, manual = false): Cue | undefine
         rect: video?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight),
       }
   }
+  for (const selector of selectors) {
+    const useScoped = selector !== meeting && selector !== selectorOverride && scopedRoots.length > 0
+    if (useScoped) {
+      const scoped = collectCue(selector, scopedRoots)
+      if (scoped) return scoped
+    }
+    const found = collectCue(selector, [document])
+    if (found) return found
+  }
   if (gap) return gap
   const video = selected[0]
   if (video) {
-    const player = video.closest(
-      '[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr',
-    )
+    const player = video.closest(PLAYER_CONTAINERS)
     return {
       text: '',
       video,
@@ -296,6 +321,9 @@ function currentCue(rule?: Rule, linked = false, manual = false): Cue | undefine
   }
 }
 
+const ACTIVE_POLL_MS = 180
+const SAFETY_POLL_MS = 1000
+const DISCOVERY_FAST_CHECKS = 5
 const DISCRETE_SETTLE_MS = 40
 const ROLLING_CADENCE_MS = 300
 const STABILIZE_PAUSE_MS = 1200
@@ -378,10 +406,7 @@ export class Captions {
   private mode: CaptionMode = 'off'
   private timer = 0
   private timerDue = 0
-  private standbyObserver = new MutationObserver((records) => {
-    if (hasAddedVideo(records)) this.scheduleCoalesced(0)
-  })
-  private standingBy = false
+  private discoveryMisses = 0
   // Coalesce idle player churn, but process changes to an active cue immediately.
   private observer = new MutationObserver(() => this.scheduleCoalesced(this.source ? 0 : 60))
   private observed?: Element
@@ -415,19 +440,21 @@ export class Captions {
     if (!this.enabled) return
     if (document.hidden) {
       this.cancelTimer()
-      this.stopStandby()
       this.reset()
       return
     }
     if (event.target === this.focus?.video && ['seeking', 'emptied', 'loadstart'].includes(event.type))
       this.reset()
+    this.discoveryMisses = 0
     this.schedule(0)
   }
   private events = [
-    'seeking',
-    'seeked',
+    'play',
     'playing',
     'pause',
+    'ended',
+    'seeking',
+    'seeked',
     'emptied',
     'loadstart',
     'loadedmetadata',
@@ -461,7 +488,7 @@ export class Captions {
     if (mode === this.mode && !restart) return
     const before = this.enabled
     this.mode = mode
-    this.stopStandby()
+    this.discoveryMisses = 0
     this.reset()
     this.cancelTimer()
     if (before !== this.enabled) {
@@ -475,24 +502,18 @@ export class Captions {
     }
     if (this.enabled && !document.hidden) this.update()
   }
-  private shouldStandby() {
-    return (this.mode === 'auto' || this.mode === 'page') && !hasCaptionSource(this.rule, this.linked)
+  private alwaysActive() {
+    if (this.mode === 'manual') return true
+    if (this.linked) return false
+    if (Object.hasOwn(meetings, location.hostname)) return true
+    return !!(this.rule?.captionSelector && validSelector(this.rule.captionSelector))
+  }
+  private hasActiveOverlay() {
+    return Boolean(this.line.textContent || this.group)
   }
   private enterStandby() {
     this.cancelTimer()
     this.reset()
-    if (!this.standingBy && document.documentElement) {
-      this.standbyObserver.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-      })
-      this.standingBy = true
-    }
-  }
-  private stopStandby() {
-    if (!this.standingBy) return
-    this.standbyObserver.disconnect()
-    this.standingBy = false
   }
   private cancelTimer() {
     clearTimeout(this.timer)
@@ -561,11 +582,39 @@ export class Captions {
     this.watch()
     this.focus = undefined
     this.missingSince = 0
+    this.discoveryMisses = 0
     this.buffer.clear()
     this.clear()
   }
   private current() {
-    return document.hidden ? undefined : currentCue(this.rule, this.linked, this.mode === 'manual')
+    return document.hidden
+      ? undefined
+      : currentCue(
+          this.rule,
+          this.linked,
+          this.mode === 'manual',
+          this.mode === 'manual' || this.hasActiveOverlay(),
+          this.observed,
+        )
+  }
+  private nextPollDelay(cue?: Cue) {
+    if (this.boundTrack || this.observed) {
+      this.discoveryMisses = 0
+      return SAFETY_POLL_MS
+    }
+    if (cue?.text) {
+      this.discoveryMisses = 0
+      return ACTIVE_POLL_MS
+    }
+    if (this.alwaysActive()) {
+      this.discoveryMisses = 0
+      return ACTIVE_POLL_MS
+    }
+    if (cue?.video && (cue.video.paused || cue.video.ended)) {
+      return SAFETY_POLL_MS
+    }
+    this.discoveryMisses++
+    return this.discoveryMisses <= DISCOVERY_FAST_CHECKS ? ACTIVE_POLL_MS : SAFETY_POLL_MS
   }
   private position(cue: Cue) {
     this.anchor.place(
@@ -581,20 +630,20 @@ export class Captions {
     if (!this.enabled) return
     if (document.hidden) {
       this.cancelTimer()
-      this.stopStandby()
       this.reset()
       return
     }
-    if (this.shouldStandby()) {
+    const persistent = this.alwaysActive()
+    if (!persistent && !document.querySelector('video')) {
       this.enterStandby()
       return
     }
-    this.stopStandby()
-    // Events handle timed cues and DOM edits. The timer is a fallback for
-    // newly mounted players, scroll, layout and sites replacing their controls.
-    this.schedule(180)
     const cue = this.current()
     const video = cue?.video
+    if (!persistent && !cue) {
+      this.enterStandby()
+      return
+    }
     const now = performance.now()
     const route = currentRoute()
     const focus = this.focus
@@ -641,6 +690,13 @@ export class Captions {
         this.changed = now
       }
     }
+    if (!persistent && (!video || video.paused || video.ended) && !this.hasActiveOverlay()) {
+      this.enterStandby()
+      return
+    }
+    // Events handle timed cues and DOM edits. The fallback timer uses a slow
+    // safety interval when event-driven or after initial discovery misses.
+    this.schedule(this.nextPollDelay(cue))
     if (!cue) return
     if (video) {
       this.focus ??= {
@@ -678,14 +734,14 @@ export class Captions {
     } else if (eligible) {
       if (this.line.textContent) this.position(cue)
       if (this.focus) this.focus.last = now
-      if (
-        !track &&
-        this.focus &&
-        !this.group &&
-        this.source === this.dispatchedSource &&
-        now - this.changed >= STABILIZE_PAUSE_MS
-      ) {
-        this.focus.text = text.slice(-240)
+      if (!track && this.focus && !this.group && this.source === this.dispatchedSource) {
+        const elapsed = now - this.changed
+        const snapshotText = text.slice(-240)
+        if (elapsed >= STABILIZE_PAUSE_MS) {
+          this.focus.text = snapshotText
+        } else if (this.focus.text !== snapshotText) {
+          this.scheduleCoalesced(Math.ceil(STABILIZE_PAUSE_MS - elapsed))
+        }
       }
       if (!this.group && text !== this.dispatchedSource) {
         // Live regions may assemble a single sentence in several DOM writes.

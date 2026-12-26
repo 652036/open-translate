@@ -3084,6 +3084,7 @@ test('Centered subtitles follow the player on either dock side, rotation and ful
   })
   await page.evaluate(() => {
     window.fixture.answer = () => '请在下一站下车换乘开往市中心方向的下一班列车。'
+    Object.defineProperty(document.querySelector('video'), 'paused', { value: false })
   })
   const source = page.locator('[data-testid=videoCaptions]')
   const original = await source.evaluate((el) => el.outerHTML)
@@ -3159,6 +3160,9 @@ test('X inline captions scroll with the video without translating again or chang
       </div></section></article></main></html>`,
   })
   const original = await page.locator('article').innerHTML()
+  await page.evaluate(() => {
+    Object.defineProperty(document.querySelector('video'), 'paused', { value: false })
+  })
   await ball.tap()
   const host = page.locator('[data-open-translate=captions]')
   await host.locator('div').filter({ hasText: 'Keep watching' }).waitFor()
