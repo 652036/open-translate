@@ -19087,27 +19087,81 @@ registerProcessor(
   function isDelimiterRow(parsed) {
     return parsed !== null && parsed.cells.length > 0 && parsed.cells.every((cell) => /^:?-{1,}:?$/.test(cell.trim()));
   }
-  function matchOpeningFence(line) {
-    let match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+  function matchOpeningFence(rest) {
+    let match = rest.match(/^(`{3,}|~{3,})(.*)$/);
     if (!match) return null;
     let fence = match[1], info = match[2];
     return fence[0] === "`" && info.includes("`") ? null : { char: fence[0], len: fence.length };
   }
-  function isClosingFence(line, fence) {
+  function isTopLevelClosingFence(line, fence) {
     let match = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
     return !!match && match[1][0] === fence.char && match[1].length >= fence.len;
   }
-  function isIndentedCode(line) {
-    return /^(?:    |\t)/.test(line);
+  function measureIndent(line, startIdx = 0, startCol = 0) {
+    let idx = startIdx, col = startCol;
+    for (; idx < line.length; ) {
+      let ch = line.charCodeAt(idx);
+      if (ch === 32)
+        col++, idx++;
+      else if (ch === 9)
+        col += 4 - (col & 3), idx++;
+      else
+        break;
+    }
+    return { idx, col };
   }
-  function isLinkRefDef(line) {
-    return /^ {0,3}\[(?:[^\]\\]|\\.)+\]:/.test(line);
+  function isClosingFence(line, fence) {
+    if (fence.quotes === 0 && fence.maxIndent === 3) return isTopLevelClosingFence(line, fence);
+    let idx = 0, col = 0;
+    for (let q2 = 0; q2 < fence.quotes; q2++) {
+      let m4 = measureIndent(line, idx, col);
+      if (m4.col >= 4 || line[m4.idx] !== ">") return !1;
+      idx = m4.idx + 1, col = m4.col + 1, line[idx] === " " ? (idx++, col = 0) : line[idx] === "	" ? (col = 4 - (col & 3) - 1, idx++) : col = 0;
+    }
+    let m3 = measureIndent(line, idx, col);
+    if (m3.col > fence.maxIndent) return !1;
+    let match = line.slice(m3.idx).match(/^(`{3,}|~{3,})[ \t]*$/);
+    return !!match && match[1][0] === fence.char && match[1].length >= fence.len;
   }
-  function isAtxHeading(line) {
-    return /^ {0,3}(?:>[ \t]?)*#{1,6}(?:[ \t]|$)/.test(line);
+  function isLinkRefDef(rest) {
+    return /^\[(?!\^[^\s\]]+\]:)(?:[^\]\\]|\\.)+\]:/.test(rest);
   }
-  function isBlockStarter(line) {
-    return !line.trim() || isIndentedCode(line) || matchOpeningFence(line) !== null || /^ {0,3}<!--/.test(line) || isLinkRefDef(line) || isAtxHeading(line) || /^ {0,3}>/.test(line) || /^ {0,3}(?:[-+*] |\d+[.)] )/.test(line) || /^ {0,3}(?:[-*_][ \t]*){3,}$/.test(line);
+  function matchFootnoteDef(rest) {
+    let match = rest.match(/^(\[\^[^\s\]]+\]:)([ \t]*)/);
+    return match ? { label: match[1], spaces: match[2] } : null;
+  }
+  function isThematicBreak(rest) {
+    return /^(?:-[ \t]*){3,}$|^(?:\*[ \t]*){3,}$|^(?:_[ \t]*){3,}$/.test(rest);
+  }
+  function isAtxHeading(rest) {
+    return /^#{1,6}(?:[ \t]|$)/.test(rest);
+  }
+  function matchListMarker(rest, startCol) {
+    let match = rest.match(/^([-+*]|\d{1,9}[.)])(?:([ \t]+)|$)/);
+    if (!match) return null;
+    let marker2 = match[1], ws = match[2] ?? "", afterMarkerCol = startCol + marker2.length, wsCol = afterMarkerCol;
+    for (let i4 = 0; i4 < ws.length; i4++)
+      wsCol += ws.charCodeAt(i4) === 9 ? 4 - (wsCol & 3) : 1;
+    let wsWidth = wsCol - afterMarkerCol, contentCol = !rest.slice(marker2.length + ws.length) || wsWidth >= 5 ? afterMarkerCol + 1 : afterMarkerCol + wsWidth, markerLen = marker2.length + (wsWidth >= 5 ? 1 : ws.length), taskMatch = rest.slice(markerLen).match(/^\[[ xX]\] /), taskLen = taskMatch ? taskMatch[0].length : 0;
+    return { markerLen, contentCol, taskLen, taskCols: taskLen };
+  }
+  function isRestBlockStarter(rest) {
+    return !rest.trim() || matchOpeningFence(rest) !== null || rest.startsWith("<!--") || isLinkRefDef(rest) || matchFootnoteDef(rest) !== null || isAtxHeading(rest) || rest[0] === ">" || isThematicBreak(rest) || matchListMarker(rest, 0) !== null;
+  }
+  function stripHardBreak(body) {
+    let spaceMatch = body.match(/( {2,})$/);
+    if (spaceMatch)
+      return {
+        text: body.slice(0, -spaceMatch[1].length),
+        hardBreak: !0,
+        trimLen: spaceMatch[1].length
+      };
+    let slashMatch = body.match(/(\\+)$/);
+    return slashMatch && slashMatch[1].length % 2 === 1 ? {
+      text: body.slice(0, -1),
+      hardBreak: !0,
+      trimLen: 1
+    } : { text: body, hardBreak: !1, trimLen: 0 };
   }
   function sanitizeTableCellTranslation(raw) {
     return raw.replace(
@@ -19120,10 +19174,13 @@ registerProcessor(
 `) ? `\r
 ` : `
 `, rows = [], limit = createRowLimiter(), spans = [];
-    function add(start, body, separator, cell = !1) {
+    function addSpan(start, end, body, separator, cell = !1) {
       if (!body) return;
       let mask = protectMarkdown(body, cell);
-      hasWords(mask.source) && (limit.add(mask.source), spans.push({ start, end: start + body.length, separator, cell }), rows.push({ source: mask.source, display: mask.restore }));
+      hasWords(mask.source) && (limit.add(mask.source), spans.push({ start, end, separator, cell }), rows.push({ source: mask.source, display: mask.restore }));
+    }
+    function add(start, body, separator, cell = !1) {
+      addSpan(start, start + body.length, body, separator, cell);
     }
     function addTableRow(parsed, start) {
       let pos = start + parsed.offset;
@@ -19131,6 +19188,65 @@ registerProcessor(
         let lead = cell.length - cell.trimStart().length;
         add(pos + lead, cell.trim(), "<br>", !0), pos += cell.length + 1;
       }
+    }
+    let activeParagraph = null, containers = [];
+    function flushParagraph() {
+      if (!activeParagraph) return;
+      let p3 = activeParagraph;
+      activeParagraph = null;
+      let joined = p3.lines.length === 1 ? p3.lines[0] : p3.lines.join(" "), lineSep = p3.eol || docNewline;
+      addSpan(p3.start, p3.end, joined, "  " + lineSep + p3.dualPrefix);
+    }
+    function appendParagraphLine(lineStart, rawBody, eol, dualPrefix) {
+      let { text: cleanBody, hardBreak, trimLen } = stripHardBreak(rawBody), bodyEnd = lineStart + rawBody.length - trimLen;
+      if (!activeParagraph)
+        activeParagraph = {
+          start: lineStart,
+          end: bodyEnd,
+          eol,
+          dualPrefix,
+          lines: [cleanBody],
+          chars: cleanBody.length
+        };
+      else {
+        let prev = activeParagraph.lines[activeParagraph.lines.length - 1];
+        (prev.endsWith(" ") || prev.endsWith("	")) && (activeParagraph.lines[activeParagraph.lines.length - 1] = prev.trimEnd());
+        let nextText = cleanBody.trimStart();
+        if (activeParagraph.chars += nextText.length + 1, activeParagraph.chars > 3e4 * 2) throw new Error("large");
+        activeParagraph.lines.push(nextText), activeParagraph.end = bodyEnd, activeParagraph.eol = eol;
+      }
+      hardBreak && flushParagraph();
+    }
+    function matchContainers(line) {
+      let idx = 0, col = 0, activeIndent = 0, matched = 0, quoteCount = 0;
+      for (let i4 = 0; i4 < containers.length; i4++) {
+        let c3 = containers[i4], m3 = measureIndent(line, idx, col);
+        if (c3.kind === "blockquote") {
+          if (m3.col - activeIndent >= 4 || line[m3.idx] !== ">") break;
+          idx = m3.idx + 1, col = m3.col + 1, line[idx] === " " ? (idx++, col = 0) : line[idx] === "	" ? (col = 4 - (col & 3) - 1, idx++) : col = 0, activeIndent = 0, quoteCount++, matched++;
+        } else {
+          if (m3.col < c3.indent) break;
+          activeIndent = c3.indent, matched++;
+        }
+      }
+      let after = measureIndent(line, idx, col);
+      return {
+        matched,
+        idx: after.idx,
+        col: after.col,
+        activeIndent,
+        quoteCount
+      };
+    }
+    function stripContainerPrefixForTable(line, targetQuotes, targetIndent) {
+      let idx = 0, col = 0;
+      for (let q2 = 0; q2 < targetQuotes; q2++) {
+        let m4 = measureIndent(line, idx, col);
+        if (m4.col >= 4 || line[m4.idx] !== ">") return null;
+        idx = m4.idx + 1, col = m4.col + 1, line[idx] === " " ? (idx++, col = 0) : line[idx] === "	" ? (col = 4 - (col & 3) - 1, idx++) : col = 0;
+      }
+      let m3 = measureIndent(line, idx, col);
+      return m3.col < targetIndent || m3.col - targetIndent >= 4 ? null : { offset: m3.idx, rest: line.slice(m3.idx) };
     }
     let stream = new LineStream(text), inFrontMatter = !1, fence = null, inHtmlComment = !1;
     for (let entry2 = stream.next(); entry2; entry2 = stream.next()) {
@@ -19151,39 +19267,111 @@ registerProcessor(
         line.includes("-->") && (inHtmlComment = !1);
         continue;
       }
-      if (!line.trim() || isIndentedCode(line) || (fence = matchOpeningFence(line), fence)) continue;
-      if (line.lastIndexOf("<!--") > line.lastIndexOf("-->")) {
-        inHtmlComment = !0;
+      if (!line.trim()) {
+        flushParagraph();
+        let firstQuote = containers.findIndex((c3) => c3.kind === "blockquote");
+        firstQuote >= 0 && (containers.length = firstQuote);
         continue;
       }
-      if (/^ {0,3}<!--/.test(line) || isLinkRefDef(line)) continue;
+      if (line.lastIndexOf("<!--") > line.lastIndexOf("-->")) {
+        flushParagraph(), inHtmlComment = !0;
+        continue;
+      }
+      let { matched, idx, col, activeIndent, quoteCount } = matchContainers(line), rest = line.slice(idx);
+      if (!rest) {
+        flushParagraph(), containers.length = matched;
+        continue;
+      }
+      if (!(matched === containers.length)) {
+        if (activeParagraph !== null && col - activeIndent < 4 && !isRestBlockStarter(rest) && !(rest.includes("|") && (() => {
+          let next = stream.peek(), stripped = next ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent) : null;
+          return stripped ? isDelimiterRow(parseTableRow(stripped.rest)) : !1;
+        })())) {
+          if (line.length > 3e4) throw new Error("large");
+          appendParagraphLine(start + idx, rest, eol, activeParagraph.dualPrefix);
+          continue;
+        }
+        flushParagraph(), containers.length = matched;
+      }
+      let openedContainer = !1, dualPrefix = line.slice(0, idx);
+      for (; col - activeIndent < 4 && rest; ) {
+        if (rest[0] === ">") {
+          flushParagraph(), openedContainer = !0, containers.push({ kind: "blockquote" }), quoteCount++, idx++, col++, line[idx] === " " ? (idx++, col = 0) : line[idx] === "	" ? (col = 4 - (col & 3) - 1, idx++) : col = 0, activeIndent = 0;
+          let after = measureIndent(line, idx, col);
+          idx = after.idx, col = after.col, rest = line.slice(idx), dualPrefix = line.slice(0, idx);
+          continue;
+        }
+        if (isThematicBreak(rest)) break;
+        let listMatch = matchListMarker(rest, col);
+        if (listMatch) {
+          flushParagraph(), openedContainer = !0, containers.push({ kind: "list", indent: listMatch.contentCol });
+          let rawBeforeMarker = line.slice(0, idx);
+          idx += listMatch.markerLen + listMatch.taskLen, activeIndent = listMatch.contentCol;
+          let afterMarker = measureIndent(line, idx, listMatch.contentCol), extraSpaces = afterMarker.idx - idx;
+          idx = afterMarker.idx, col = afterMarker.col, rest = line.slice(idx), dualPrefix = rawBeforeMarker + " ".repeat(listMatch.markerLen + listMatch.taskLen + extraSpaces);
+          continue;
+        }
+        let fnMatch = matchFootnoteDef(rest);
+        if (fnMatch) {
+          flushParagraph(), openedContainer = !0;
+          let fnIndent = col + 4;
+          containers.push({ kind: "footnote", indent: fnIndent });
+          let rawBeforeFn = line.slice(0, idx);
+          idx += fnMatch.label.length + fnMatch.spaces.length, activeIndent = fnIndent, col = fnIndent, rest = line.slice(idx), dualPrefix = rawBeforeFn + "    ";
+          continue;
+        }
+        break;
+      }
+      if (!rest || col - activeIndent >= 4 && !activeParagraph) continue;
+      let openingFence = col - activeIndent < 4 ? matchOpeningFence(rest) : null;
+      if (openingFence) {
+        flushParagraph(), fence = {
+          char: openingFence.char,
+          len: openingFence.len,
+          quotes: quoteCount,
+          maxIndent: activeIndent + 3
+        };
+        continue;
+      }
+      if (col - activeIndent < 4 && (rest.startsWith("<!--") || isLinkRefDef(rest) || isThematicBreak(rest))) {
+        flushParagraph();
+        continue;
+      }
       if (line.length > 3e4) throw new Error("large");
-      if (line.includes("|") && !isBlockStarter(line)) {
-        let next = stream.peek(), divider = next && !isIndentedCode(next.text) ? parseTableRow(next.text) : null;
+      if (col - activeIndent < 4 && rest.includes("|") && !isRestBlockStarter(rest)) {
+        let next = stream.peek(), nextStripped = next ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent) : null, divider = nextStripped ? parseTableRow(nextStripped.rest) : null;
         if (isDelimiterRow(divider)) {
-          let header = parseTableRow(line);
+          let header = parseTableRow(rest);
           if (header && header.cells.length === divider.cells.length) {
-            for (addTableRow(header, start), stream.next(); ; ) {
+            for (flushParagraph(), addTableRow(header, start + idx), stream.next(); ; ) {
               let body = stream.peek();
-              if (!body || isBlockStarter(body.text) || body.text.includes("<!--")) break;
-              let parsed = parseTableRow(body.text);
+              if (!body || body.text.includes("<!--")) break;
+              let bodyStripped = stripContainerPrefixForTable(body.text, quoteCount, activeIndent);
+              if (!bodyStripped || isRestBlockStarter(bodyStripped.rest)) break;
+              let parsed = parseTableRow(bodyStripped.rest);
               if (!parsed) break;
-              stream.next(), addTableRow(parsed, body.start);
+              stream.next(), addTableRow(parsed, body.start + bodyStripped.offset);
             }
             continue;
           }
         }
       }
-      let heading2 = line.match(/^( {0,3}(?:>[ \t]?)*#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/), lineSep = eol || docNewline;
-      if (heading2) {
-        let [, prefix2, body, suffix = ""] = heading2;
-        add(start + prefix2.length, body, suffix + lineSep + prefix2);
-        continue;
+      if (col - activeIndent < 4) {
+        let heading2 = rest.match(/^(#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/);
+        if (heading2) {
+          flushParagraph();
+          let [, hashes, body, suffix = ""] = heading2, lineSep = eol || docNewline, headingPrefix = (openedContainer ? dualPrefix : line.slice(0, idx)) + hashes;
+          add(start + idx + hashes.length, body, suffix + lineSep + headingPrefix);
+          continue;
+        }
+        if (isAtxHeading(rest)) {
+          flushParagraph();
+          continue;
+        }
       }
-      let prefix = line.match(/^([ \t]*(?:>[ \t]?)*)((?:[-+*] |\d+[.)] )(?:\[[ xX]\] )?)?/), quote2 = prefix?.[1] ?? "", list = prefix?.[2] ?? "", offset2 = quote2.length + list.length;
-      add(start + offset2, line.slice(offset2), "  " + lineSep + quote2 + " ".repeat(list.length));
+      appendParagraphLine(start + idx, rest, eol, dualPrefix);
     }
-    return limit.finish(), {
+    return flushParagraph(), limit.finish(), {
       rows,
       serialize(values, mode) {
         let out = [], pos = 0;

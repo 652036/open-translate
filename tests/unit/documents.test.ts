@@ -266,8 +266,11 @@ test('Markdown keeps pipeless GFM table delimiters immediately after the header 
 test('Markdown inline scanner protects reference links, balanced parenthesized URLs, multi-backtick code, HTML tags and markers', () => {
   const source = [
     'Read [the guide][arch-doc] and ![diagram][arch-img].',
+    '',
     'See [Wiki](https://example.org/Foo_(bar)) and [Nested](https://example.org/a_(b_(c)) "Title (1)").',
+    '',
     'Run ``outer `inner` code`` and ```triple ``double`` end``` here.',
+    '',
     'Keep <span title="a > b">HTML</span>, <!-- note -->, <https://example.org>, and ⟦0⟧ intact.',
     '',
     '[arch-doc]: https://example.org/arch',
@@ -298,8 +301,11 @@ test('Markdown inline scanner protects reference links, balanced parenthesized U
     out.content,
     [
       '阅读[指南][arch-doc]和![图表][arch-img]。',
+      '',
       '参见[维基](https://example.org/Foo_(bar))和[嵌套](https://example.org/a_(b_(c)) "Title (1)")。',
+      '',
       '在这里运行 ``outer `inner` code`` 和 ```triple ``double`` end```。',
+      '',
       '保持 <span title="a > b">HTML</span>、<!-- note -->、<https://example.org> 和 ⟦0⟧ 完整。',
       '',
       '[arch-doc]: https://example.org/arch',
@@ -1260,5 +1266,224 @@ test('Markdown omits multiline comments even after prose, keeps mixed newlines a
   assert.equal(
     doc.serialize(['前', '', '', '', '世界|你好'], 'only', 'zh-CN').content,
     source.replace('Before', '前').replace('World', '世界\\|你好'),
+  )
+})
+
+test('Markdown extracts nested lists, tab-indented items, continuations, wrapped paragraphs, and footnotes without interleaving', () => {
+  const source = [
+    '- Top-level list item',
+    '    - Four-space nested item',
+    '\t- Tab-indented nested item',
+    '',
+    '    Continuation paragraph for the list item.',
+    '',
+    'First line of a wrapped',
+    'paragraph sentence.',
+    '',
+    '[^1]: Footnote definition text',
+    '    with a wrapped continuation line.',
+    '',
+    '[ref]: https://example.org/ref',
+    '',
+    '    standaloneIndentedCode()',
+    '',
+  ].join('\n')
+
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Top-level list item',
+      'Four-space nested item',
+      'Tab-indented nested item',
+      'Continuation paragraph for the list item.',
+      'First line of a wrapped paragraph sentence.',
+      'Footnote definition text with a wrapped continuation line.',
+    ],
+  )
+
+  const translations = [
+    '顶层列表项',
+    '四空格嵌套项',
+    '制表符嵌套项',
+    '列表项的续行段落。',
+    '换行段落句子的第一行和第二行。',
+    '带有换行续行的脚注定义文本。',
+  ]
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN')
+  assert.equal(
+    dual.content,
+    [
+      '- Top-level list item  ',
+      '  顶层列表项',
+      '    - Four-space nested item  ',
+      '      四空格嵌套项',
+      '\t- Tab-indented nested item  ',
+      '\t  制表符嵌套项',
+      '',
+      '    Continuation paragraph for the list item.  ',
+      '    列表项的续行段落。',
+      '',
+      'First line of a wrapped',
+      'paragraph sentence.  ',
+      '换行段落句子的第一行和第二行。',
+      '',
+      '[^1]: Footnote definition text',
+      '    with a wrapped continuation line.  ',
+      '    带有换行续行的脚注定义文本。',
+      '',
+      '[ref]: https://example.org/ref',
+      '',
+      '    standaloneIndentedCode()',
+      '',
+    ].join('\n'),
+  )
+
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    [
+      '- 顶层列表项',
+      '    - 四空格嵌套项',
+      '\t- 制表符嵌套项',
+      '',
+      '    列表项的续行段落。',
+      '',
+      '换行段落句子的第一行和第二行。',
+      '',
+      '[^1]: 带有换行续行的脚注定义文本。',
+      '',
+      '[ref]: https://example.org/ref',
+      '',
+      '    standaloneIndentedCode()',
+      '',
+    ].join('\n'),
+  )
+})
+
+test('Markdown handles multi-paragraph footnotes, long labels, task lists, hard line breaks, blockquotes, and indented code', () => {
+  const source = [
+    '- [x] Completed task item',
+    '  with a wrapped line.',
+    '',
+    '      codeInsideListItem()',
+    '',
+    '> Quoted first line',
+    '> quoted second line.',
+    '>',
+    '> Second quoted paragraph.',
+    '',
+    'Line with trailing spaces  ',
+    'Next hard-broken line\\',
+    'Final line.',
+    '',
+    '[^long-footnote-label]: First footnote paragraph.',
+    '',
+    '    Second footnote paragraph.',
+    '',
+    '        codeInsideFootnote()',
+    '',
+    'Normal closing paragraph.',
+    '',
+    '    standaloneCodeAtEnd()',
+    '',
+  ].join('\r\n')
+
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Completed task item with a wrapped line.',
+      'Quoted first line quoted second line.',
+      'Second quoted paragraph.',
+      'Line with trailing spaces',
+      'Next hard-broken line',
+      'Final line.',
+      'First footnote paragraph.',
+      'Second footnote paragraph.',
+      'Normal closing paragraph.',
+    ],
+  )
+
+  const translations = [
+    '已完成的任务项及换行内容。',
+    '引用第一行和第二行。',
+    '第二段引用。',
+    '带尾随空格的行',
+    '下一个硬换行',
+    '最后一行。',
+    '第一段脚注。',
+    '第二段脚注。',
+    '正常结尾段落。',
+  ]
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN')
+  assert.equal(
+    dual.content,
+    [
+      '- [x] Completed task item',
+      '  with a wrapped line.  ',
+      '      已完成的任务项及换行内容。',
+      '',
+      '      codeInsideListItem()',
+      '',
+      '> Quoted first line',
+      '> quoted second line.  ',
+      '> 引用第一行和第二行。',
+      '>',
+      '> Second quoted paragraph.  ',
+      '> 第二段引用。',
+      '',
+      'Line with trailing spaces  ',
+      '带尾随空格的行  ',
+      'Next hard-broken line  ',
+      '下一个硬换行\\',
+      'Final line.  ',
+      '最后一行。',
+      '',
+      '[^long-footnote-label]: First footnote paragraph.  ',
+      '    第一段脚注。',
+      '',
+      '    Second footnote paragraph.  ',
+      '    第二段脚注。',
+      '',
+      '        codeInsideFootnote()',
+      '',
+      'Normal closing paragraph.  ',
+      '正常结尾段落。',
+      '',
+      '    standaloneCodeAtEnd()',
+      '',
+    ].join('\r\n'),
+  )
+
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    [
+      '- [x] 已完成的任务项及换行内容。',
+      '',
+      '      codeInsideListItem()',
+      '',
+      '> 引用第一行和第二行。',
+      '>',
+      '> 第二段引用。',
+      '',
+      '带尾随空格的行  ',
+      '下一个硬换行\\',
+      '最后一行。',
+      '',
+      '[^long-footnote-label]: 第一段脚注。',
+      '',
+      '    第二段脚注。',
+      '',
+      '        codeInsideFootnote()',
+      '',
+      '正常结尾段落。',
+      '',
+      '    standaloneCodeAtEnd()',
+      '',
+    ].join('\r\n'),
   )
 })
