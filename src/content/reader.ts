@@ -9,6 +9,7 @@ import {
   blockAt,
   composedClosest,
   excluded,
+  hidden,
   shadowHost,
   discover,
   fitsRequest,
@@ -282,7 +283,10 @@ export class Reader {
       )
     )
       return
-    const sibling = (previous: Element | null, following = false) => {
+    const sibling = (start: Element | null, following = false) => {
+      let previous = start
+      while (previous?.matches(own))
+        previous = following ? previous.nextElementSibling : previous.previousElementSibling
       if (
         !(previous instanceof HTMLElement) ||
         !previous.matches(following ? 'p' : 'p,h1,h2,h3,h4,h5,h6') ||
@@ -299,16 +303,19 @@ export class Reader {
       )
         return
       // Translation-only mode may have wrapped or changed the source text.
-      // A prior verified snapshot is usable locally while its nodes are current.
-      if (
-        local &&
-        this.s.mode === 'only' &&
-        task.rendered &&
-        !previous.isContentEditable &&
-        previous.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
-        task.item.nodes.every((n) => previous.contains(n))
-      )
-        return task.item.text
+      // A prior verified snapshot is usable while the element stays eligible and intact.
+      if (this.s.mode === 'only' && task.rendered) {
+        if (
+          previous.isConnected &&
+          !composedClosest(previous, excluded(this.rule, false, task.item.bio)) &&
+          !previous.isContentEditable &&
+          !hidden(previous) &&
+          task.item.nodes.every((n) => n.parentNode === previous) &&
+          task.rendered.intact?.()
+        )
+          return task.item.text
+        return
+      }
       // Re-validate the actual source, never read adjacent textContent. A page
       // can change a previously eligible element to hidden or editable at any time.
       const check = snapshot(task.item, this.s, this.rule)
