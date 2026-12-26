@@ -56,6 +56,7 @@ export type Settings = {
   pageCaptions: boolean
   captionPreload: boolean
   captionScale: number
+  captionOffset?: number
   skipTarget: boolean
   enhance: boolean
   cache: boolean
@@ -97,6 +98,12 @@ export function defaults(locale = 'zh'): Settings {
 }
 function pick<T extends string>(list: readonly T[], value: unknown, fallback: T): T {
   return list.includes(value as T) ? (value as T) : fallback
+}
+export const CAPTION_OFFSET_MIN = 0.12
+export const CAPTION_OFFSET_MAX = 0.98
+export function clampCaptionOffset(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  return Math.round(Math.max(CAPTION_OFFSET_MIN, Math.min(CAPTION_OFFSET_MAX, value)) * 1000) / 1000
 }
 function clamp(value: unknown, min: number, max: number, fallback = 100) {
   return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value as number))) : fallback
@@ -158,6 +165,8 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
       : result.accent
   result.scale = clamp(value.scale, 70, 160)
   result.captionScale = clamp(value.captionScale, 70, 180)
+  const captionOffset = clampCaptionOffset(value.captionOffset)
+  if (captionOffset !== undefined) result.captionOffset = captionOffset
   if (record(value.minuteLimits)) {
     for (const id of ['google', 'bing'] as const) {
       const n = value.minuteLimits[id]
