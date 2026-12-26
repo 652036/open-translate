@@ -13605,41 +13605,39 @@
     }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlex = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
+    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
     if (!twitter && !only) {
       let layout = parentLayouts.get(parent);
       if (!layout) {
-        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flex = parentDisplay === "flex" || parentDisplay === "inline-flex", flexRow = flex && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
+        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flexRow = (parentDisplay === "flex" || parentDisplay === "inline-flex") && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
         layout = {
           isGrid: grid,
-          isFlex: flex,
           isFlexRow: flexRow,
           isFlexNowrap: flexNowrap,
           placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
           count: 0
         }, parentLayouts.set(parent, layout);
       }
-      ({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
+      ({ isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
       let trackedLayout = layout;
       undo.push(() => {
         parentLayouts.get(parent) === trackedLayout && (trackedLayout.count--, trackedLayout.count <= 0 && (trackedLayout.restoreWrap?.(), parentLayouts.delete(parent)));
       });
     }
-    let layoutStyle = "flex-basis:100%;";
-    if (placeAfter || isFlex && !isFlexRow)
-      layoutStyle = "";
-    else if (isGrid)
-      layoutStyle = "grid-column:1 / -1!important;";
-    else if (isFlexNowrap) {
-      layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
-      let trackedLayout = parentLayouts.get(parent);
-      if (trackedLayout && !trackedLayout.restoreWrap) {
-        let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
-        parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
-          parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
-        };
-      }
-    }
+    let layoutStyle = "";
+    if (!placeAfter)
+      if (isGrid)
+        layoutStyle = "grid-column:1 / -1!important;";
+      else if (isFlexNowrap) {
+        layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
+        let trackedLayout = parentLayouts.get(parent);
+        if (trackedLayout && !trackedLayout.restoreWrap) {
+          let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
+          parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
+            parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
+          };
+        }
+      } else isFlexRow && (layoutStyle = "flex-basis:100%;");
     if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter) {
       host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.scale !== 100 && host.style.setProperty(
         "line-height",
