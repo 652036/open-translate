@@ -584,3 +584,73 @@ test('identify only short-circuits chrome.i18n.detectLanguage on dominant single
     else (globalThis as { chrome?: unknown }).chrome = prevChrome
   }
 })
+
+test('mixed CJK technical prose with English terms is detected as CJK and ambiguous text respects hints', async () => {
+  const zhTechSentences = [
+    '使用 TypeScript 和 OpenAI API 搭建 MCP Server',
+    '通过 React Server Components 和 Tailwind CSS 优化前端性能',
+  ]
+  for (const text of zhTechSentences) {
+    assert.equal(scriptLang(text), 'zh-CN', text)
+    assert.equal(isTargetText(text, 'zh-CN'), true, text)
+    assert.equal(isTargetText(text, 'zh-CN', 'zh-CN'), true, text)
+    assert.equal(await identify(text), 'zh-CN', text)
+    assert.equal(await identify(text, 'zh-CN'), 'zh-CN', text)
+    assert.equal(await identify(text, 'en'), 'zh-CN', text)
+  }
+
+  const jaTech = 'TypeScriptとOpenAI APIでMCP Serverを構築する'
+  assert.equal(scriptLang(jaTech), 'ja')
+  assert.equal(isTargetText(jaTech, 'ja'), true)
+  assert.equal(isTargetText(jaTech, 'ja', 'ja'), true)
+  assert.equal(isTargetText(jaTech, 'ja', 'en'), true)
+  assert.equal(await identify(jaTech), 'ja')
+  assert.equal(await identify(jaTech, 'ja'), 'ja')
+  assert.equal(await identify(jaTech, 'en'), 'ja')
+
+  // Ambiguous middle range (fewer CJK characters than Latin words, but not 2:1 Latin majority)
+  // returns undefined from dominantScript so identify can use browser detection or page hints.
+  const ambiguousZh = 'OpenAI API 和 TypeScript SDK 指南'
+  const ambiguousJa = 'Next.js App Router の解説'
+  assert.equal(scriptLang(ambiguousZh), undefined)
+  assert.equal(scriptLang(ambiguousJa), undefined)
+  assert.equal(await identify(ambiguousZh, 'zh-CN'), 'zh-CN')
+  assert.equal(await identify(ambiguousJa, 'ja'), 'ja')
+  assert.equal(await identify(ambiguousZh, 'en'), 'en')
+
+  const prevChrome = (globalThis as { chrome?: unknown }).chrome
+  let calls = 0
+  ;(globalThis as { chrome?: unknown }).chrome = {
+    i18n: {
+      detectLanguage: async () => {
+        calls++
+        return { isReliable: true, languages: [{ language: 'zh-CN', percentage: 90 }] }
+      },
+    },
+  }
+  try {
+    assert.equal(await identify(ambiguousZh, 'en'), 'zh-CN')
+    assert.equal(calls, 1)
+  } finally {
+    if (prevChrome === undefined) delete (globalThis as { chrome?: unknown }).chrome
+    else (globalThis as { chrome?: unknown }).chrome = prevChrome
+  }
+})
+
+test('Simplified Chinese and mixed-script Chinese on zh-TW pages are not skipped for target zh-TW', () => {
+  for (const hint of ['zh-TW', 'zh-Hant', 'en', undefined]) {
+    assert.equal(
+      isTargetText('这是简体中文评论，需要翻译成繁体。', 'zh-TW', hint),
+      false,
+      `Simplified Chinese should not skip for zh-TW (hint=${String(hint)})`,
+    )
+    assert.equal(
+      isTargetText('繁體中文和简体中文', 'zh-TW', hint),
+      false,
+      `Mixed-script Chinese should not skip for zh-TW (hint=${String(hint)})`,
+    )
+  }
+  assert.equal(isTargetText('你好', 'zh-TW', 'zh-TW'), true)
+  assert.equal(isTargetText('你好', 'zh-TW', 'en'), false)
+  assert.equal(isTargetText('這是繁體中文評論，應該直接跳過翻譯。', 'zh-TW', 'zh-TW'), true)
+})
