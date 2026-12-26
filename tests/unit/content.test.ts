@@ -125,6 +125,36 @@ describe('content segments, render, input, and twitter', () => {
     assert.equal(segmentsMod.isWebLabel(found[0]), false)
   })
 
+  test('originalText on snapshot strips inline markers and preserves code for selection context', async () => {
+    const { selectionWindow, senseHints, sourceSentence } = await import('../../src/shared/senses')
+    const s = baseSettings()
+
+    const pCode = dom.document.createElement('p')
+    const code = dom.document.createElement('code')
+    code.textContent = 'renderSegment'
+    pCode.append('Call ', code, ' now.')
+    dom.document.body.append(pCode)
+    const [codeSeg] = segmentsMod.segments(pCode as unknown as HTMLElement, s, '', undefined, {
+      manual: true,
+    })
+    const codePlain = segmentsMod.originalText(segmentsMod.snapshot(codeSeg, s)!)
+    assert.equal(codePlain, 'Call renderSegment now.')
+    assert.equal(codePlain.indexOf('Call renderSegment now'), 0)
+
+    const pVerb = dom.document.createElement('p')
+    const em = dom.document.createElement('em')
+    em.textContent = 'bank'
+    pVerb.append('You can ', em, ' on it.')
+    dom.document.body.append(pVerb)
+    const [verbSeg] = segmentsMod.segments(pVerb as unknown as HTMLElement, s, '', undefined, {
+      manual: true,
+    })
+    const verbPlain = segmentsMod.originalText(segmentsMod.snapshot(verbSeg, s)!)
+    const pos = verbPlain.indexOf('bank')
+    assert.deepEqual(senseHints('bank', selectionWindow(verbPlain, pos, pos + 4)), ['verb'])
+    assert.deepEqual(sourceSentence(verbPlain, pos, pos + 4), { before: 'You can ', after: ' on it' })
+  })
+
   test('renderSegment renders dual and translation-only modes with shadow styles and clean restore()', () => {
     const main = dom.document.createElement('main')
     const p = dom.document.createElement('p')

@@ -8841,37 +8841,43 @@
   function topics(input, options) {
     return Array.from(options).filter((topic) => clues[topic].test(input));
   }
+  function stripMarkerTokens(input) {
+    return input.replace(/⟦\s*\d+\s*⟧/gu, "");
+  }
   function verbSense(word2, { before, after }) {
-    let hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
-      before
+    let left = stripMarkerTokens(before), right = stripMarkerTokens(after), hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
+      left
     );
     switch (word2.toLowerCase()) {
       case "bank":
-        return hasModal && /^\s+on\b/i.test(after);
+        return hasModal && /^\s+on\b/i.test(right);
       case "thread":
-        return (hasModal || !before.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(right);
       case "bug":
-        return (hasModal || !before.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(right);
       case "port":
         return hasModal && /^\s+(?:(?:a|the|this|that|my|your|our)\s+)?(?:software|app|library|code|game|project)\b/i.test(
-          after
+          right
         );
       case "taste":
-        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(before) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(after);
+        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(left) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(right);
       default:
         return !1;
     }
   }
   function senseHints(text, context) {
     if (!context || !testWord.test(text)) return;
-    if (typeof context != "string" && verbSense(text, context)) return ["verb"];
-    if (typeof context != "string" && text.toLowerCase() === "bank") {
-      if (/\b(?:river|creek|canal)\s*$/i.test(context.before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(context.after))
-        return ["river"];
-      if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
-        context.after
-      ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(context.before))
-        return ["finance"];
+    if (typeof context != "string") {
+      let before = stripMarkerTokens(context.before), after = stripMarkerTokens(context.after);
+      if (verbSense(text, { before, after })) return ["verb"];
+      if (text.toLowerCase() === "bank") {
+        if (/\b(?:river|creek|canal)\s*$/i.test(before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(after))
+          return ["river"];
+        if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
+          after
+        ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(before))
+          return ["finance"];
+      }
     }
     let candidates2 = /* @__PURE__ */ new Set();
     for (let [word2] of clean(text).matchAll(words))
@@ -15930,16 +15936,16 @@ registerProcessor(
       if (parent && (!rule?.include || parent.closest(rule.include)) && !parent.matches("main,article,section,body")) {
         let node = range.startContainer, segment = segments(parent, s3, "", rule, { manual: !0 }).find(
           (part) => part.nodes.some((n2) => n2.contains(node)) || node === parent && part.nodes.some((n2) => range.intersectsNode(n2))
-        ), source = segment && snapshot(segment, s3, rule)?.text;
+        ), snapped = segment && snapshot(segment, s3, rule), source = snapped && originalText(snapped);
         if (source) {
-          let position2 = source.indexOf(text);
-          if (position2 !== source.lastIndexOf(text)) {
+          let needle = compact(text), position2 = source.indexOf(needle), length = needle.length;
+          if (position2 !== source.lastIndexOf(needle)) {
             if (!(node instanceof Text) || node !== range.endContainer || !source.includes(compact(node.data)))
               return { text, rect };
-            if (source = node.data, position2 = source.indexOf(text, range.startOffset), position2 + text.length > range.endOffset) return { text, rect };
+            if (source = node.data, position2 = source.indexOf(text, range.startOffset), length = text.length, position2 < 0 || position2 + length > range.endOffset) return { text, rect };
           }
           if (position2 >= 0) {
-            let end = position2 + text.length;
+            let end = position2 + length;
             return {
               text,
               rect,

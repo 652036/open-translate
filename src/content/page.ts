@@ -9,7 +9,7 @@ import { Overlay } from './overlay'
 import { Captions, supportsPageCaptions } from './captions'
 import { Voice, selectedMedia } from './voice'
 import { captureDraft } from './input'
-import { blockAt, own, segments, snapshot, validSelector } from './segments'
+import { blockAt, originalText, own, segments, snapshot, validSelector } from './segments'
 import { needsSense, selectionWindow, sourceSentence } from '../shared/senses'
 
 function effective(config: Config) {
@@ -60,11 +60,14 @@ function selection({ settings: s, rule }: ReturnType<typeof effective>) {
           part.nodes.some((n) => n.contains(node)) ||
           (node === parent && part.nodes.some((n) => range.intersectsNode(n))),
       )
-      let source = segment && snapshot(segment, s, rule)?.text
+      const snapped = segment && snapshot(segment, s, rule)
+      let source = snapped && originalText(snapped)
       if (source) {
-        let position = source.indexOf(text)
+        const needle = compact(text)
+        let position = source.indexOf(needle)
+        let length = needle.length
         // Repeated words must be tied to the actual selection, not the first match.
-        if (position !== source.lastIndexOf(text)) {
+        if (position !== source.lastIndexOf(needle)) {
           if (
             !(node instanceof Text) ||
             node !== range.endContainer ||
@@ -73,10 +76,11 @@ function selection({ settings: s, rule }: ReturnType<typeof effective>) {
             return { text, rect }
           source = node.data
           position = source.indexOf(text, range.startOffset)
-          if (position + text.length > range.endOffset) return { text, rect }
+          length = text.length
+          if (position < 0 || position + length > range.endOffset) return { text, rect }
         }
         if (position >= 0) {
-          const end = position + text.length
+          const end = position + length
           return {
             text,
             rect,

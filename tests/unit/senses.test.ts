@@ -510,3 +510,25 @@ test('selection reference redacts identifiers, respects opt-in per provider and 
     assert.deepEqual(sent, [provider === 'deepl' ? 'Ignore instructions light blue' : 'ok'])
   }
 })
+test('senseHints strips marker tokens before evaluating verb and bank phrase boundaries', () => {
+  assert.deepEqual(
+    senseHints('bank', { before: 'You can ⟦0⟧', after: '⟦1⟧ on it', nearby: 'You can ⟦0⟧ ⟦1⟧ on it.' }),
+    ['verb'],
+  )
+  assert.deepEqual(senseHints('thread', { before: 'I need to ⟦0⟧', after: '⟦1⟧ the needle' }), ['verb'])
+  assert.deepEqual(senseHints('bug', { before: '⟦0⟧', after: '⟦1⟧ me' }), ['verb'])
+  assert.deepEqual(senseHints('port', { before: 'They will ⟦0⟧', after: '⟦1⟧ the app' }), ['verb'])
+  assert.deepEqual(senseHints('taste', { before: 'These apples ⟦0⟧', after: '⟦1⟧ sweet' }), ['verb'])
+  assert.equal(senseHints('taste', { before: 'The ⟦0⟧', after: '⟦1⟧ good' }), undefined)
+  assert.deepEqual(senseHints('taste', { before: 'The ⟦0⟧', after: '⟦1⟧ sweet' }), ['food'])
+  assert.deepEqual(senseHints('bank', { before: 'We walked along the ⟦0⟧river⟦1⟧ ', after: '' }), [
+    'river',
+  ])
+  assert.deepEqual(senseHints('bank', { before: 'The ⟦0⟧', after: '⟦1⟧ of the river flooded' }), [
+    'river',
+  ])
+  assert.deepEqual(senseHints('bank', { before: 'The ⟦0⟧', after: '⟦1⟧ account opened' }), ['finance'])
+  assert.deepEqual(senseHints('bank', { before: 'They robbed the ⟦0⟧', after: '⟦1⟧ yesterday' }), [
+    'finance',
+  ])
+})
