@@ -1,6 +1,7 @@
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { unzipSync, strFromU8 } from 'fflate'
 import { launch, setup, script } from './userscript-harness.mjs'
 
 let browser
@@ -3552,4 +3553,53 @@ test('Rolling DOM captions keep overlay mounted with zero cancellations and clea
     el.textContent = ''
   })
   await subtitle.waitFor({ state: 'detached' })
+})
+
+test('Userscript file panel queues multiple files, shows character counts, and exports a ZIP archive', async (t) => {
+  const f = await fixture(t)
+  const { page, ball, popup, button, screen } = f
+  await ball.click({ button: 'right' })
+  await button('文件').click()
+  await screen('documents')
+
+  const batch = [
+    { name: 'one.txt', text: 'First file sentence.' },
+    { name: 'two.txt', text: 'Second file sentence.' },
+    { name: 'three.txt', text: 'Third file sentence.' },
+    { name: 'four.txt', text: 'Fourth file sentence.' },
+    { name: 'five.txt', text: 'Fifth file sentence.' },
+  ]
+  const totalChars = batch.reduce((n, item) => n + item.text.length, 0)
+
+  await popup.locator('input[type=file]').setInputFiles(
+    batch.map(({ name, text }) => ({
+      name,
+      mimeType: 'text/plain',
+      buffer: Buffer.from(text + '\n'),
+    })),
+  )
+
+  await popup.locator('.ot-batch-item').nth(4).waitFor()
+  assert.equal(await popup.locator('.ot-batch-item').count(), 5)
+  await popup
+    .locator('.ot-workload')
+    .filter({ hasText: String(totalChars) })
+    .waitFor()
+  await checkFit(f)
+
+  await button('翻译').click()
+  await popup.getByText('队列 5/5 已完成').waitFor({ timeout: 10000 })
+
+  const downloading = page.waitForEvent('download')
+  await button(/导出 ZIP/).click()
+  const out = await downloading
+  assert.equal(out.suggestedFilename(), 'open-translate-batch.zip')
+  const archive = unzipSync(await readFile(await out.path()))
+  assert.deepEqual(
+    Object.keys(archive).sort(),
+    batch.map(({ name }) => name.replace('.txt', '.bilingual.txt')).sort(),
+  )
+  for (const { name, text } of batch) {
+    assert.match(strFromU8(archive[name.replace('.txt', '.bilingual.txt')]), new RegExp('译文 ' + text))
+  }
 })

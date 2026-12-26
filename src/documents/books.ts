@@ -2,9 +2,6 @@ import {
   Unzip,
   UnzipInflate,
   UnzipPassThrough,
-  Zip,
-  ZipDeflate,
-  ZipPassThrough,
   strFromU8,
   strToU8,
   unzipSync,
@@ -12,6 +9,7 @@ import {
 } from 'fflate'
 import { compact, hasWords } from '../shared/text'
 import { type DocumentModel, type Row, createRowLimiter } from './model'
+import { pack } from './zip'
 
 const CHUNK_BYTES = 256 * 1024
 // Limit the peak output of a single synchronous inflater call for highly
@@ -143,77 +141,6 @@ async function unpack(bytes: Uint8Array, signal?: AbortSignal): Promise<Unzipped
   if (failure) throw failure
   if (pending > 0 || expected.size) throw new Error('invalid')
   return files
-}
-async function pack(
-  entries: Array<{ name: string; data: Uint8Array; store?: boolean }>,
-  signal?: AbortSignal,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const chunks: Uint8Array<ArrayBuffer>[] = []
-  let total = 0
-  let failure: Error | undefined
-  const zip = new Zip((err, chunk) => {
-    if (err) {
-      failure ??= new Error('invalid')
-      return
-    }
-    if (chunk.byteLength) {
-      chunks.push(chunk)
-      total += chunk.byteLength
-    }
-  })
-  let sinceYield = 0
-  for (const { name, data, store } of entries) {
-    if (signal?.aborted) {
-      zip.terminate()
-      throw new Error('cancelled')
-    }
-    const stream = store ? new ZipPassThrough(name) : new ZipDeflate(name, { level: 4 })
-    zip.add(stream)
-    if (!data.byteLength) {
-      stream.push(data, true)
-    } else {
-      for (let offset = 0; offset < data.byteLength; offset += CHUNK_BYTES) {
-        if (signal?.aborted) {
-          zip.terminate()
-          throw new Error('cancelled')
-        }
-        const end = Math.min(offset + CHUNK_BYTES, data.byteLength)
-        stream.push(data.subarray(offset, end), end >= data.byteLength)
-        if (failure) {
-          zip.terminate()
-          throw failure
-        }
-        sinceYield += end - offset
-        if (sinceYield >= CHUNK_BYTES) {
-          sinceYield = 0
-          await tick()
-        }
-      }
-    }
-    if (failure) {
-      zip.terminate()
-      throw failure
-    }
-    sinceYield += 1024
-    if (sinceYield >= CHUNK_BYTES) {
-      sinceYield = 0
-      await tick()
-    }
-  }
-  if (signal?.aborted) {
-    zip.terminate()
-    throw new Error('cancelled')
-  }
-  zip.end()
-  if (failure) throw failure
-  if (chunks.length === 1) return chunks[0]
-  const out = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    out.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return out
 }
 
 const xhtmlEntities: Record<string, number> = {

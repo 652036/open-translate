@@ -663,8 +663,21 @@
     return iconData.name && (Component.displayName = toPascalCase(iconData.name)), Component;
   }
 
-  // node_modules/lucide-preact/dist/esm/icons/arrow-down-to-line.mjs
+  // node_modules/lucide-preact/dist/esm/icons/archive.mjs
   var __iconData = {
+    name: "archive",
+    size: 24,
+    node: [
+      ["rect", { width: "20", height: "5", x: "2", y: "3", rx: "1", key: "1wp1u1" }],
+      ["path", { d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8", key: "1s80jp" }],
+      ["path", { d: "M10 12h4", key: "a56b0p" }]
+    ]
+  };
+  __iconData.node;
+  var Archive = createLucideIcon(__iconData);
+
+  // node_modules/lucide-preact/dist/esm/icons/arrow-down-to-line.mjs
+  var __iconData2 = {
     name: "arrow-down-to-line",
     size: 24,
     node: [
@@ -673,11 +686,11 @@
       ["path", { d: "M19 21H5", key: "150jfl" }]
     ]
   };
-  __iconData.node;
-  var ArrowDownToLine = createLucideIcon(__iconData);
+  __iconData2.node;
+  var ArrowDownToLine = createLucideIcon(__iconData2);
 
   // node_modules/lucide-preact/dist/esm/icons/arrow-left-right.mjs
-  var __iconData2 = {
+  var __iconData3 = {
     name: "arrow-left-right",
     size: 24,
     node: [
@@ -687,11 +700,11 @@
       ["path", { d: "M20 17H4", key: "h6l3hr" }]
     ]
   };
-  __iconData2.node;
-  var ArrowLeftRight = createLucideIcon(__iconData2);
+  __iconData3.node;
+  var ArrowLeftRight = createLucideIcon(__iconData3);
 
   // node_modules/lucide-preact/dist/esm/icons/arrow-left.mjs
-  var __iconData3 = {
+  var __iconData4 = {
     name: "arrow-left",
     size: 24,
     node: [
@@ -699,11 +712,11 @@
       ["path", { d: "M19 12H5", key: "x3x0zl" }]
     ]
   };
-  __iconData3.node;
-  var ArrowLeft = createLucideIcon(__iconData3);
+  __iconData4.node;
+  var ArrowLeft = createLucideIcon(__iconData4);
 
   // node_modules/lucide-preact/dist/esm/icons/arrow-right.mjs
-  var __iconData4 = {
+  var __iconData5 = {
     name: "arrow-right",
     size: 24,
     node: [
@@ -711,11 +724,11 @@
       ["path", { d: "m12 5 7 7-7 7", key: "xquz4c" }]
     ]
   };
-  __iconData4.node;
-  var ArrowRight = createLucideIcon(__iconData4);
+  __iconData5.node;
+  var ArrowRight = createLucideIcon(__iconData5);
 
   // node_modules/lucide-preact/dist/esm/icons/arrow-up-right.mjs
-  var __iconData5 = {
+  var __iconData6 = {
     name: "arrow-up-right",
     size: 24,
     node: [
@@ -723,11 +736,11 @@
       ["path", { d: "M7 17 17 7", key: "1vkiza" }]
     ]
   };
-  __iconData5.node;
-  var ArrowUpRight = createLucideIcon(__iconData5);
+  __iconData6.node;
+  var ArrowUpRight = createLucideIcon(__iconData6);
 
   // node_modules/lucide-preact/dist/esm/icons/audio-lines.mjs
-  var __iconData6 = {
+  var __iconData7 = {
     name: "audio-lines",
     size: 24,
     node: [
@@ -739,11 +752,11 @@
       ["path", { d: "M22 10v3", key: "154ddg" }]
     ]
   };
-  __iconData6.node;
-  var AudioLines = createLucideIcon(__iconData6);
+  __iconData7.node;
+  var AudioLines = createLucideIcon(__iconData7);
 
   // node_modules/lucide-preact/dist/esm/icons/book-open.mjs
-  var __iconData7 = {
+  var __iconData8 = {
     name: "book-open",
     size: 24,
     node: [
@@ -757,11 +770,11 @@
       ]
     ]
   };
-  __iconData7.node;
-  var BookOpen = createLucideIcon(__iconData7);
+  __iconData8.node;
+  var BookOpen = createLucideIcon(__iconData8);
 
   // node_modules/lucide-preact/dist/esm/icons/captions.mjs
-  var __iconData8 = {
+  var __iconData9 = {
     name: "captions",
     size: 24,
     node: [
@@ -770,47 +783,56 @@
     ],
     aliases: ["subtitles"]
   };
-  __iconData8.node;
-  var Captions = createLucideIcon(__iconData8);
+  __iconData9.node;
+  var Captions = createLucideIcon(__iconData9);
 
   // node_modules/lucide-preact/dist/esm/icons/check.mjs
-  var __iconData9 = {
+  var __iconData10 = {
     name: "check",
     size: 24,
     node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
   };
-  __iconData9.node;
-  var Check = createLucideIcon(__iconData9);
+  __iconData10.node;
+  var Check = createLucideIcon(__iconData10);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-down.mjs
-  var __iconData10 = {
+  var __iconData11 = {
     name: "chevron-down",
     size: 24,
     node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
   };
-  __iconData10.node;
-  var ChevronDown = createLucideIcon(__iconData10);
+  __iconData11.node;
+  var ChevronDown = createLucideIcon(__iconData11);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-left.mjs
-  var __iconData11 = {
+  var __iconData12 = {
     name: "chevron-left",
     size: 24,
     node: [["path", { d: "m15 18-6-6 6-6", key: "1wnfg3" }]]
   };
-  __iconData11.node;
-  var ChevronLeft = createLucideIcon(__iconData11);
+  __iconData12.node;
+  var ChevronLeft = createLucideIcon(__iconData12);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-right.mjs
-  var __iconData12 = {
+  var __iconData13 = {
     name: "chevron-right",
     size: 24,
     node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
   };
-  __iconData12.node;
-  var ChevronRight = createLucideIcon(__iconData12);
+  __iconData13.node;
+  var ChevronRight = createLucideIcon(__iconData13);
+
+  // node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
+  var __iconData14 = {
+    name: "chevron-up",
+    size: 24,
+    node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
+  };
+  __iconData14.node;
+  var ChevronUp = createLucideIcon(__iconData14);
 
   // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
-  var __iconData13 = {
+  var __iconData15 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -818,11 +840,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData13.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData13);
+  __iconData15.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData15);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData14 = {
+  var __iconData16 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -831,11 +853,11 @@
     ],
     aliases: ["check-circle-2"]
   };
-  __iconData14.node;
-  var CircleCheck = createLucideIcon(__iconData14);
+  __iconData16.node;
+  var CircleCheck = createLucideIcon(__iconData16);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
-  var __iconData15 = {
+  var __iconData17 = {
     name: "circle-exclamation-point",
     size: 24,
     node: [
@@ -845,11 +867,11 @@
     ],
     aliases: ["alert-circle", "circle-alert"]
   };
-  __iconData15.node;
-  var CircleExclamationPoint = createLucideIcon(__iconData15);
+  __iconData17.node;
+  var CircleExclamationPoint = createLucideIcon(__iconData17);
 
   // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
-  var __iconData16 = {
+  var __iconData18 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -863,11 +885,11 @@
       ]
     ]
   };
-  __iconData16.node;
-  var Clipboard = createLucideIcon(__iconData16);
+  __iconData18.node;
+  var Clipboard = createLucideIcon(__iconData18);
 
   // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData17 = {
+  var __iconData19 = {
     name: "copy",
     size: 24,
     node: [
@@ -875,11 +897,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData17.node;
-  var Copy = createLucideIcon(__iconData17);
+  __iconData19.node;
+  var Copy = createLucideIcon(__iconData19);
 
   // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData18 = {
+  var __iconData20 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -887,11 +909,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData18.node;
-  var CornerDownLeft = createLucideIcon(__iconData18);
+  __iconData20.node;
+  var CornerDownLeft = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData19 = {
+  var __iconData21 = {
     name: "download",
     size: 24,
     node: [
@@ -900,11 +922,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData19.node;
-  var Download = createLucideIcon(__iconData19);
+  __iconData21.node;
+  var Download = createLucideIcon(__iconData21);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData20 = {
+  var __iconData22 = {
     name: "earth",
     size: 24,
     node: [
@@ -924,11 +946,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData20.node;
-  var Earth = createLucideIcon(__iconData20);
+  __iconData22.node;
+  var Earth = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData21 = {
+  var __iconData23 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -950,11 +972,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData21.node;
-  var EyeOff = createLucideIcon(__iconData21);
+  __iconData23.node;
+  var EyeOff = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData22 = {
+  var __iconData24 = {
     name: "file-text",
     size: 24,
     node: [
@@ -971,11 +993,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData22.node;
-  var FileText = createLucideIcon(__iconData22);
+  __iconData24.node;
+  var FileText = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData23 = {
+  var __iconData25 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -990,11 +1012,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData23.node;
-  var FlaskConical = createLucideIcon(__iconData23);
+  __iconData25.node;
+  var FlaskConical = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData24 = {
+  var __iconData26 = {
     name: "info",
     size: 24,
     node: [
@@ -1003,11 +1025,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData24.node;
-  var Info = createLucideIcon(__iconData24);
+  __iconData26.node;
+  var Info = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData25 = {
+  var __iconData27 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1021,11 +1043,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData25.node;
-  var KeyRound = createLucideIcon(__iconData25);
+  __iconData27.node;
+  var KeyRound = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData26 = {
+  var __iconData28 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1040,11 +1062,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData26.node;
-  var Keyboard = createLucideIcon(__iconData26);
+  __iconData28.node;
+  var Keyboard = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData27 = {
+  var __iconData29 = {
     name: "languages",
     size: 24,
     node: [
@@ -1056,11 +1078,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData27.node;
-  var Languages = createLucideIcon(__iconData27);
+  __iconData29.node;
+  var Languages = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData28 = {
+  var __iconData30 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1069,21 +1091,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData28.node;
-  var ListFilter = createLucideIcon(__iconData28);
+  __iconData30.node;
+  var ListFilter = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData29 = {
+  var __iconData31 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData29.node;
-  var LoaderCircle = createLucideIcon(__iconData29);
+  __iconData31.node;
+  var LoaderCircle = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData30 = {
+  var __iconData32 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1092,11 +1114,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData30.node;
-  var Monitor = createLucideIcon(__iconData30);
+  __iconData32.node;
+  var Monitor = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData31 = {
+  var __iconData33 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1109,11 +1131,11 @@
       ]
     ]
   };
-  __iconData31.node;
-  var MousePointer2 = createLucideIcon(__iconData31);
+  __iconData33.node;
+  var MousePointer2 = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData32 = {
+  var __iconData34 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1127,11 +1149,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData32.node;
-  var Pencil = createLucideIcon(__iconData32);
+  __iconData34.node;
+  var Pencil = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData33 = {
+  var __iconData35 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1147,11 +1169,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var PinOff = createLucideIcon(__iconData33);
+  __iconData35.node;
+  var PinOff = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData34 = {
+  var __iconData36 = {
     name: "pin",
     size: 24,
     node: [
@@ -1165,11 +1187,11 @@
       ]
     ]
   };
-  __iconData34.node;
-  var Pin = createLucideIcon(__iconData34);
+  __iconData36.node;
+  var Pin = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData35 = {
+  var __iconData37 = {
     name: "plus",
     size: 24,
     node: [
@@ -1177,11 +1199,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData35.node;
-  var Plus = createLucideIcon(__iconData35);
+  __iconData37.node;
+  var Plus = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData36 = {
+  var __iconData38 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1191,11 +1213,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData36.node;
-  var RefreshCw = createLucideIcon(__iconData36);
+  __iconData38.node;
+  var RefreshCw = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData37 = {
+  var __iconData39 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1203,11 +1225,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData37.node;
-  var RotateCcw = createLucideIcon(__iconData37);
+  __iconData39.node;
+  var RotateCcw = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData38 = {
+  var __iconData40 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1218,11 +1240,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData38.node;
-  var ScanLine = createLucideIcon(__iconData38);
+  __iconData40.node;
+  var ScanLine = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData39 = {
+  var __iconData41 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1235,11 +1257,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData39.node;
-  var ScanText = createLucideIcon(__iconData39);
+  __iconData41.node;
+  var ScanText = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData40 = {
+  var __iconData42 = {
     name: "search",
     size: 24,
     node: [
@@ -1247,11 +1269,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData40.node;
-  var Search = createLucideIcon(__iconData40);
+  __iconData42.node;
+  var Search = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData41 = {
+  var __iconData43 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1261,11 +1283,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData41.node;
-  var Settings2 = createLucideIcon(__iconData41);
+  __iconData43.node;
+  var Settings2 = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData42 = {
+  var __iconData44 = {
     name: "settings",
     size: 24,
     node: [
@@ -1279,11 +1301,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData42.node;
-  var Settings = createLucideIcon(__iconData42);
+  __iconData44.node;
+  var Settings = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData43 = {
+  var __iconData45 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1297,11 +1319,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData43.node;
-  var ShieldCheck = createLucideIcon(__iconData43);
+  __iconData45.node;
+  var ShieldCheck = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData44 = {
+  var __iconData46 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1316,20 +1338,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData44.node;
-  var SlidersHorizontal = createLucideIcon(__iconData44);
+  __iconData46.node;
+  var SlidersHorizontal = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData45 = {
+  var __iconData47 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData45.node;
-  var Square = createLucideIcon(__iconData45);
+  __iconData47.node;
+  var Square = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData46 = {
+  var __iconData48 = {
     name: "star",
     size: 24,
     node: [
@@ -1342,11 +1364,11 @@
       ]
     ]
   };
-  __iconData46.node;
-  var Star = createLucideIcon(__iconData46);
+  __iconData48.node;
+  var Star = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData47 = {
+  var __iconData49 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1357,11 +1379,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData47.node;
-  var TextCursorInput = createLucideIcon(__iconData47);
+  __iconData49.node;
+  var TextCursorInput = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData48 = {
+  var __iconData50 = {
     name: "trash",
     size: 24,
     node: [
@@ -1373,11 +1395,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData48.node;
-  var Trash = createLucideIcon(__iconData48);
+  __iconData50.node;
+  var Trash = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData49 = {
+  var __iconData51 = {
     name: "upload",
     size: 24,
     node: [
@@ -1386,11 +1408,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData49.node;
-  var Upload = createLucideIcon(__iconData49);
+  __iconData51.node;
+  var Upload = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData50 = {
+  var __iconData52 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1405,11 +1427,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData50.node;
-  var Volume2 = createLucideIcon(__iconData50);
+  __iconData52.node;
+  var Volume2 = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData51 = {
+  var __iconData53 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1430,11 +1452,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData51.node;
-  var WandSparkles = createLucideIcon(__iconData51);
+  __iconData53.node;
+  var WandSparkles = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData52 = {
+  var __iconData54 = {
     name: "x",
     size: 24,
     node: [
@@ -1442,8 +1464,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData52.node;
-  var X = createLucideIcon(__iconData52);
+  __iconData54.node;
+  var X = createLucideIcon(__iconData54);
 
   // src/shared/catalog.ts
   var engines = {
@@ -18210,8 +18232,59 @@ registerProcessor(
     return new Blob([part], { type: output.mime });
   }
 
+  // src/documents/zip.ts
+  var CHUNK_BYTES = 256 * 1024, tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  async function pack(entries, signal) {
+    let chunks2 = [], total = 0, failure, zip = new Zip((err2, chunk) => {
+      if (err2) {
+        failure ??= new Error("invalid");
+        return;
+      }
+      chunk.byteLength && (chunks2.push(chunk), total += chunk.byteLength);
+    }), sinceYield = 0;
+    for (let { name, data, store } of entries) {
+      if (signal?.aborted)
+        throw zip.terminate(), new Error("cancelled");
+      let stream = store ? new ZipPassThrough(name) : new ZipDeflate(name, { level: 4 });
+      if (zip.add(stream), !data.byteLength)
+        stream.push(data, !0);
+      else
+        for (let offset2 = 0; offset2 < data.byteLength; offset2 += CHUNK_BYTES) {
+          if (signal?.aborted)
+            throw zip.terminate(), new Error("cancelled");
+          let end = Math.min(offset2 + CHUNK_BYTES, data.byteLength);
+          if (stream.push(data.subarray(offset2, end), end >= data.byteLength), failure)
+            throw zip.terminate(), failure;
+          sinceYield += end - offset2, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
+        }
+      if (failure)
+        throw zip.terminate(), failure;
+      sinceYield += 1024, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
+    }
+    if (signal?.aborted)
+      throw zip.terminate(), new Error("cancelled");
+    if (zip.end(), failure) throw failure;
+    if (chunks2.length === 1) return chunks2[0];
+    let out = new Uint8Array(total), offset = 0;
+    for (let chunk of chunks2)
+      out.set(chunk, offset), offset += chunk.byteLength;
+    return out;
+  }
+  function outputToBytes(output) {
+    return typeof output.content == "string" ? strToU8(output.content) : output.content;
+  }
+  function sanitizeZipName(name) {
+    return name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/^\.+/, "").trim() || "file";
+  }
+  function uniqueEntryName(used, base, ext) {
+    let cleanBase = sanitizeZipName(base), cleanExt = ext.replace(/^\.+/, "").replace(/[^a-zA-Z0-9._-]/g, "") || "txt", candidate = `${cleanBase}.${cleanExt}`, n2 = 2;
+    for (; used.has(candidate.toLowerCase()); )
+      candidate = `${cleanBase} (${n2++}).${cleanExt}`;
+    return used.add(candidate.toLowerCase()), candidate;
+  }
+
   // src/documents/books.ts
-  var CHUNK_BYTES = 256 * 1024, INFLATE_BYTES = 16 * 1024, tick = () => new Promise((resolve) => setTimeout(resolve, 0)), media = {
+  var CHUNK_BYTES2 = 256 * 1024, INFLATE_BYTES = 16 * 1024, tick2 = () => new Promise((resolve) => setTimeout(resolve, 0)), media = {
     epub: "application/epub+zip",
     docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -18289,48 +18362,12 @@ registerProcessor(
         throw failure ?? new Error("invalid");
       }
       if (failure) throw failure;
-      end < bytes.byteLength && end % CHUNK_BYTES === 0 && await tick();
+      end < bytes.byteLength && end % CHUNK_BYTES2 === 0 && await tick2();
     }
     if (signal?.aborted) throw new Error("cancelled");
     if (failure) throw failure;
     if (pending > 0 || expected.size) throw new Error("invalid");
     return files;
-  }
-  async function pack(entries, signal) {
-    let chunks2 = [], total = 0, failure, zip = new Zip((err2, chunk) => {
-      if (err2) {
-        failure ??= new Error("invalid");
-        return;
-      }
-      chunk.byteLength && (chunks2.push(chunk), total += chunk.byteLength);
-    }), sinceYield = 0;
-    for (let { name, data, store } of entries) {
-      if (signal?.aborted)
-        throw zip.terminate(), new Error("cancelled");
-      let stream = store ? new ZipPassThrough(name) : new ZipDeflate(name, { level: 4 });
-      if (zip.add(stream), !data.byteLength)
-        stream.push(data, !0);
-      else
-        for (let offset2 = 0; offset2 < data.byteLength; offset2 += CHUNK_BYTES) {
-          if (signal?.aborted)
-            throw zip.terminate(), new Error("cancelled");
-          let end = Math.min(offset2 + CHUNK_BYTES, data.byteLength);
-          if (stream.push(data.subarray(offset2, end), end >= data.byteLength), failure)
-            throw zip.terminate(), failure;
-          sinceYield += end - offset2, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
-        }
-      if (failure)
-        throw zip.terminate(), failure;
-      sinceYield += 1024, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
-    }
-    if (signal?.aborted)
-      throw zip.terminate(), new Error("cancelled");
-    if (zip.end(), failure) throw failure;
-    if (chunks2.length === 1) return chunks2[0];
-    let out = new Uint8Array(total), offset = 0;
-    for (let chunk of chunks2)
-      out.set(chunk, offset), offset += chunk.byteLength;
-    return out;
   }
   var xhtmlEntities = {
     nbsp: 160,
@@ -19102,15 +19139,237 @@ registerProcessor(
     };
   }
 
-  // src/userscript/files.tsx
-  var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"];
-  function Files() {
-    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), token = _2(""), fileTask = _2(void 0), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
-    function cancelWork() {
-      fileTask.current?.abort(), fileTask.current = void 0, token.current && cancel(token.current), token.current = "";
+  // src/documents/batch.ts
+  var HEAVY_EXTS = /* @__PURE__ */ new Set(["pdf", "png", "jpg", "jpeg", "webp", "bmp"]);
+  var LLM_KINDS = /* @__PURE__ */ new Set(["chat", "gemini", "claude", "qwen-mt"]), CJK_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/gu, seq = 1;
+  function nextBatchId() {
+    return `batch-${Date.now().toString(36)}-${seq++}`;
+  }
+  function fileExt(name) {
+    let dot = name.lastIndexOf(".");
+    return dot < 0 ? "" : name.slice(dot + 1).toLowerCase();
+  }
+  function isHeavyExt(ext) {
+    return HEAVY_EXTS.has(ext.toLowerCase());
+  }
+  function isLlmKind(kind) {
+    return LLM_KINDS.has(kind);
+  }
+  function isLlmProvider(id) {
+    return isLlmKind(engine(id).kind);
+  }
+  function isMeteredProvider(id) {
+    return !engine(id).free;
+  }
+  function countChars(rows) {
+    let total = 0;
+    for (let i4 = 0; i4 < rows.length; i4++) total += rows[i4].source.length;
+    return total;
+  }
+  function estimateTextTokens(text) {
+    if (!text) return 0;
+    let cjkMatches = text.match(CJK_RE), cjk = cjkMatches ? cjkMatches.length : 0, other = text.length - cjk;
+    return Math.max(1, Math.ceil(cjk + other / 4));
+  }
+  function estimateTokens(rows) {
+    let total = 0;
+    for (let i4 = 0; i4 < rows.length; i4++) total += estimateTextTokens(rows[i4].source);
+    return total;
+  }
+  function createBatchItem(file) {
+    let ext = fileExt(file.name);
+    return {
+      id: nextBatchId(),
+      file,
+      name: file.name,
+      ext,
+      size: file.size,
+      heavy: isHeavyExt(ext),
+      status: "queued",
+      segmentCount: 0,
+      charCount: 0,
+      tokenCount: 0,
+      translations: [],
+      errors: {},
+      dirty: !1
+    };
+  }
+  function enqueueFiles(items, files) {
+    let added = [];
+    for (let file of files) added.push(createBatchItem(file));
+    return added.length ? [...items, ...added] : [...items];
+  }
+  function removeQueueItem(items, id) {
+    return items.filter((item) => item.id !== id);
+  }
+  function moveQueueItem(items, id, delta) {
+    let index2 = items.findIndex((item) => item.id === id);
+    if (index2 < 0) return [...items];
+    let target = index2 + delta;
+    if (target < 0 || target >= items.length) return [...items];
+    let copy = items.slice(), [moved] = copy.splice(index2, 1);
+    return copy.splice(target, 0, moved), copy;
+  }
+  function updateQueueItem(items, id, updater) {
+    let changed = !1, next = items.map((item) => item.id !== id ? item : (changed = !0, updater(item)));
+    return changed ? next : [...items];
+  }
+  function completedSegments(item) {
+    let count = 0;
+    for (let i4 = 0; i4 < item.translations.length; i4++)
+      item.translations[i4] && count++;
+    return count;
+  }
+  function itemHasWork(item) {
+    return item.dirty || completedSegments(item) > 0;
+  }
+  function isItemPending(item) {
+    return item.status === "queued" || item.status === "ready" || item.status === "error";
+  }
+  function summarizeQueue(items, providerId, unitRatePerMillion) {
+    let isLlm = isLlmProvider(providerId), metered = isMeteredProvider(providerId), parsedFiles = 0, pendingParseFiles = 0, doneFiles = 0, errorFiles = 0, totalSegments = 0, doneSegments = 0, totalChars = 0, doneChars = 0, totalTokens = 0, doneTokens = 0;
+    for (let item of items)
+      if (item.status === "done" ? doneFiles++ : item.status === "error" && errorFiles++, item.segmentCount > 0 || item.rows) {
+        parsedFiles++, totalSegments += item.segmentCount, totalChars += item.charCount, totalTokens += item.tokenCount;
+        let itemDone = completedSegments(item);
+        if (doneSegments += itemDone, item.rows)
+          for (let i4 = 0; i4 < item.rows.length; i4++)
+            item.translations[i4] && (doneChars += item.rows[i4].source.length, doneTokens += estimateTextTokens(item.rows[i4].source));
+        else if (item.segmentCount > 0 && itemDone > 0) {
+          let ratio = Math.min(1, itemDone / item.segmentCount);
+          doneChars += Math.round(item.charCount * ratio), doneTokens += Math.round(item.tokenCount * ratio);
+        }
+      } else (item.status === "queued" || item.status === "parsing") && pendingParseFiles++;
+    let remainingChars = Math.max(0, totalChars - doneChars), remainingTokens = Math.max(0, totalTokens - doneTokens), unit2 = isLlm ? "tokens" : "chars", billableUnits = isLlm ? totalTokens : totalChars, estimatedCost = metered && typeof unitRatePerMillion == "number" && Number.isFinite(unitRatePerMillion) && unitRatePerMillion > 0 ? billableUnits / 1e6 * unitRatePerMillion : null;
+    return {
+      fileCount: items.length,
+      parsedFiles,
+      pendingParseFiles,
+      doneFiles,
+      errorFiles,
+      totalSegments,
+      doneSegments,
+      totalChars,
+      doneChars,
+      remainingChars,
+      totalTokens,
+      remainingTokens,
+      isLlm,
+      metered,
+      unit: unit2,
+      estimatedCost
+    };
+  }
+  function formatCost(amount) {
+    return !Number.isFinite(amount) || amount <= 0 ? "$0.00" : amount < 0.01 ? `$${amount.toFixed(4)}` : `$${amount.toFixed(2)}`;
+  }
+  function parseRateInput(raw) {
+    let trimmed = raw.trim();
+    if (!trimmed) return;
+    let value = Number(trimmed);
+    return Number.isFinite(value) && value > 0 ? value : void 0;
+  }
+  var ThroughputTracker = class {
+    constructor(windowMs = 3e4) {
+      this.windowMs = windowMs;
     }
-    y2(() => cancelWork, []), y2(() => {
-      cancelWork(), working(!1), setValues([]);
+    windowMs;
+    startedAt = 0;
+    samples = [];
+    totalChars = 0;
+    start(now = Date.now()) {
+      this.startedAt = now, this.samples = [], this.totalChars = 0;
+    }
+    record(chars, now = Date.now()) {
+      this.startedAt || (this.startedAt = now), !(chars <= 0) && (this.totalChars += chars, this.samples.push({ at: now, chars }), this.prune(now));
+    }
+    prune(now) {
+      let cutoff = now - this.windowMs;
+      for (; this.samples.length > 1 && this.samples[0].at < cutoff; )
+        this.samples.shift();
+    }
+    elapsedMs(now = Date.now()) {
+      return this.startedAt ? Math.max(0, now - this.startedAt) : 0;
+    }
+    charsPerSecond(now = Date.now()) {
+      if (!this.startedAt || this.totalChars <= 0) return 0;
+      this.prune(now);
+      let elapsedSec = Math.max(0.25, (now - this.startedAt) / 1e3);
+      if (this.samples.length >= 2) {
+        let spanSec = (now - this.samples[0].at) / 1e3;
+        if (spanSec >= 0.5) {
+          let windowChars = 0;
+          for (let i4 = 0; i4 < this.samples.length; i4++) windowChars += this.samples[i4].chars;
+          return windowChars / spanSec;
+        }
+      }
+      return this.totalChars / elapsedSec;
+    }
+    etaSeconds(remainingChars, now = Date.now()) {
+      if (remainingChars <= 0) return 0;
+      let rate = this.charsPerSecond(now);
+      return rate <= 0 ? null : remainingChars / rate;
+    }
+  };
+  function formatEta(seconds, locale) {
+    if (seconds === null || !Number.isFinite(seconds)) return locale === "zh" ? "计算中…" : "Estimating…";
+    if (seconds <= 0) return locale === "zh" ? "0 秒" : "0s";
+    if (seconds < 1) return locale === "zh" ? "< 1 秒" : "< 1s";
+    let rounded = Math.ceil(seconds), h3 = Math.floor(rounded / 3600), m3 = Math.floor(rounded % 3600 / 60), s3 = rounded % 60;
+    return h3 > 0 ? locale === "zh" ? `${h3} 小时 ${m3} 分` : `${h3}h ${m3}m` : m3 > 0 ? locale === "zh" ? `${m3} 分 ${s3} 秒` : `${m3}m ${s3}s` : locale === "zh" ? `${s3} 秒` : `${s3}s`;
+  }
+  function formatCount(n2) {
+    return n2.toLocaleString("en-US");
+  }
+
+  // src/userscript/files.tsx
+  var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"], stopBatchCodes = /* @__PURE__ */ new Set(["key", "permission", "consent", "http:401", "http:403", "http:456"]), emptyValues = [];
+  async function parseUserscriptFile(file, signal) {
+    let dot = file.name.lastIndexOf("."), ext = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
+    if (!types.includes(ext) || !file.size) throw new Error("invalid");
+    if (file.size > 41943040) throw new Error("large");
+    let bytes = new Uint8Array(await file.arrayBuffer());
+    if (signal.aborted) throw new Error("cancelled");
+    return archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? markdownDocument(decode(bytes), ext) : plainDocument(decode(bytes), ext);
+  }
+  function Files() {
+    let { config, s: s3, save, error, toast, t: t3 } = useSession(), [queue, setQueueState] = s2([]), [activeId, setActiveIdState] = s2(), [doc, setDoc] = s2(), [mode, display] = s2("dual"), [cursor, show] = s2(0), [busy, working] = s2(!1), [rateInput, setRateInput] = s2(""), [eta, setEta] = s2(null), token = _2(""), fileTask = _2(void 0), picker = _2(null), queueRef = _2([]), activeIdRef = _2(void 0), docRef = _2(void 0), tracker = _2(new ThroughputTracker());
+    function setQueue(updater) {
+      let next = typeof updater == "function" ? updater(queueRef.current) : updater;
+      queueRef.current = next, setQueueState(next);
+    }
+    function setActiveId(id) {
+      activeIdRef.current = id, setActiveIdState(id);
+    }
+    function setActiveDoc(next) {
+      docRef.current = next, setDoc(next);
+    }
+    let activeItem = A2(() => queue.find((item) => item.id === activeId), [queue, activeId]), values = activeItem?.translations ?? emptyValues, row = doc?.rows[cursor], count = A2(() => values.filter(Boolean).length, [values]), unitRate = A2(() => parseRateInput(rateInput), [rateInput]), summary = A2(
+      () => summarizeQueue(queue, s3.provider, unitRate),
+      [queue, s3.provider, unitRate]
+    ), completedCount = A2(
+      () => queue.filter((item) => completedSegments(item) > 0 && (item.rows?.length ?? 0) > 0).length,
+      [queue]
+    ), pendingQueueCount = A2(
+      () => queue.filter(
+        (item) => item.status === "queued" || item.status === "ready" || item.status === "done" && completedSegments(item) < item.segmentCount
+      ).length,
+      [queue]
+    ), anyWork = A2(() => queue.some(itemHasWork), [queue]);
+    function cancelWork() {
+      fileTask.current?.abort(), fileTask.current = void 0, token.current && cancel(token.current), token.current = "", setEta(null);
+    }
+    y2(() => () => doc?.dispose?.(), [doc]), y2(() => cancelWork, []), y2(() => {
+      cancelWork(), working(!1), setQueue(
+        (items) => items.map((item) => ({
+          ...item,
+          translations: item.segmentCount ? Array(item.segmentCount).fill("") : [],
+          errors: {},
+          error: void 0,
+          dirty: !1,
+          status: item.rows ? "ready" : item.status === "error" ? "error" : "queued"
+        }))
+      );
     }, [s3.source, s3.target, s3.connectionId, s3.enhance, s3.tone]);
     async function withFileTask(task) {
       if (busy || fileTask.current || token.current) return;
@@ -19124,48 +19383,294 @@ registerProcessor(
         fileTask.current === controller && (fileTask.current = void 0, working(!1));
       }
     }
-    async function load(file) {
-      file && await withFileTask(async (signal) => {
-        let dot = file.name.lastIndexOf("."), ext = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
-        if (!types.includes(ext) || !file.size) throw new Error("invalid");
-        if (file.size > 41943040) throw new Error("large");
-        let bytes = new Uint8Array(await file.arrayBuffer());
-        if (signal.aborted) return;
-        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? markdownDocument(decode(bytes), ext) : plainDocument(decode(bytes), ext);
-        signal.aborted || (setDoc(model2), setName(file.name), setValues([]), show(0));
+    async function activateItem(id, signal) {
+      let target = queueRef.current.find((item) => item.id === id);
+      if (target && (setActiveId(id), setActiveDoc(void 0), show(0), !(target.status === "error" && !target.rows))) {
+        setQueue(
+          (items) => updateQueueItem(items, id, (item) => ({ ...item, status: "parsing", error: void 0 }))
+        );
+        try {
+          let model2 = await parseUserscriptFile(target.file, signal);
+          if (signal.aborted) {
+            model2.dispose?.();
+            return;
+          }
+          let chars = countChars(model2.rows), tokens = estimateTokens(model2.rows);
+          setQueue(
+            (items) => updateQueueItem(items, id, (item) => {
+              let keep = item.translations.length === model2.rows.length, nextValues = keep ? item.translations : Array(model2.rows.length).fill(""), doneNow = nextValues.filter(Boolean).length;
+              return {
+                ...item,
+                rows: model2.rows,
+                segmentCount: model2.rows.length,
+                charCount: chars,
+                tokenCount: tokens,
+                translations: nextValues,
+                errors: keep ? item.errors : {},
+                error: void 0,
+                status: doneNow === model2.rows.length ? "done" : "ready"
+              };
+            })
+          ), setActiveDoc(model2), show(0);
+        } catch (err2) {
+          if (signal.aborted) return;
+          let msg = explain(codeOf(err2) === "failed" ? "invalid" : err2, s3.locale);
+          if (setQueue(
+            (items) => updateQueueItem(items, id, (item) => ({ ...item, status: "error", error: msg }))
+          ), queueRef.current.length === 1) throw err2;
+        }
+      }
+    }
+    async function addFiles(list) {
+      list.length && await withFileTask(async (signal) => {
+        let hadActive = !!(activeIdRef.current && queueRef.current.length), nextQueue = enqueueFiles(queueRef.current, list), added = nextQueue.slice(queueRef.current.length);
+        setQueue(nextQueue);
+        let firstId = !hadActive && added.length ? added[0].id : void 0;
+        firstId && await activateItem(firstId, signal);
+        for (let item of added) {
+          if (signal.aborted) return;
+          if (item.id !== firstId)
+            try {
+              let parsed = await parseUserscriptFile(item.file, signal), rowsCopy = parsed.rows;
+              if (parsed.dispose?.(), signal.aborted) return;
+              let chars = countChars(rowsCopy), tokens = estimateTokens(rowsCopy);
+              setQueue(
+                (items) => updateQueueItem(items, item.id, (entry) => ({
+                  ...entry,
+                  rows: rowsCopy,
+                  segmentCount: rowsCopy.length,
+                  charCount: chars,
+                  tokenCount: tokens,
+                  translations: Array(rowsCopy.length).fill(""),
+                  errors: {},
+                  error: void 0,
+                  status: "ready"
+                }))
+              );
+            } catch (err2) {
+              if (signal.aborted) return;
+              let msg = explain(codeOf(err2) === "failed" ? "invalid" : err2, s3.locale);
+              setQueue(
+                (items) => updateQueueItem(items, item.id, (entry) => ({
+                  ...entry,
+                  status: "error",
+                  error: msg
+                }))
+              );
+            }
+        }
       });
     }
-    async function start() {
-      if (!doc || busy || token.current || fileTask.current) return;
-      let id = token.current = newGroup(), next = values.slice(), last = 0;
-      working(!0);
+    async function selectItem(id) {
+      busy || id === activeIdRef.current || await withFileTask(async (signal) => {
+        await activateItem(id, signal);
+      });
+    }
+    async function removeItem(id) {
+      if (busy) return;
+      let target = queueRef.current.find((item) => item.id === id);
+      if (!target || target.dirty && !confirm(
+        t3("移除该文件会丢失已校对内容，继续吗？", "Removing this file discards manual edits. Continue?")
+      ))
+        return;
+      let next = removeQueueItem(queueRef.current, id);
+      setQueue(next), activeIdRef.current === id && (next.length ? await withFileTask(async (signal) => {
+        await activateItem(next[0].id, signal);
+      }) : (setActiveId(void 0), setActiveDoc(void 0), show(0)));
+    }
+    function clearQueue() {
+      busy || anyWork && !confirm(
+        t3(
+          "清空队列会移除当前译文和校对内容，继续吗？",
+          "Clearing the queue removes current translations and edits. Continue?"
+        )
+      ) || (cancelWork(), setQueue([]), setActiveId(void 0), setActiveDoc(void 0), show(0));
+    }
+    function reorderItem(id, delta) {
+      busy || setQueue((items) => moveQueueItem(items, id, delta));
+    }
+    async function start(retryId) {
+      if (!queueRef.current.length || busy || token.current || fileTask.current) return;
+      let runItems = retryId ? queueRef.current.filter((item) => item.id === retryId) : queueRef.current.filter(
+        (item) => item.status === "queued" || item.status === "ready" || item.id === activeIdRef.current && item.rows && completedSegments(item) < item.rows.length
+      );
+      if (!runItems.length) return;
+      let runIds = new Set(runItems.map((item) => item.id)), id = token.current = newGroup();
+      tracker.current.start(), working(!0), setEta({ active: null, queue: null });
+      let fatalStop = !1, updateEta = (currentId, currentRows, nextValues) => {
+        let activeRem = 0;
+        for (let i4 = 0; i4 < currentRows.length; i4++)
+          nextValues[i4] || (activeRem += currentRows[i4].source.length);
+        let queueRem = activeRem;
+        for (let item of queueRef.current)
+          if (!(item.id === currentId || !runIds.has(item.id)) && item.rows)
+            for (let i4 = 0; i4 < item.rows.length; i4++)
+              item.translations[i4] || (queueRem += item.rows[i4].source.length);
+        setEta({
+          active: tracker.current.etaSeconds(activeRem),
+          queue: tracker.current.etaSeconds(queueRem)
+        });
+      };
       try {
         config.approved || await confirmProvider(s3);
-        for (let i4 = 0; i4 < doc.rows.length; i4++) {
-          if (token.current !== id) return;
-          if (next[i4]) continue;
-          let entry = doc.rows[i4], previous = i4 > 0 && doc.rows[i4 - 1].section === entry.section ? doc.rows[i4 - 1].source : void 0, result = await translate(s3, entry.source, id, { previous });
-          if (token.current !== id) return;
-          next[i4] = result, performance.now() - last > 150 && (setValues(next.slice()), last = performance.now());
+        for (let target of runItems) {
+          if (token.current !== id || fatalStop) break;
+          let latest = queueRef.current.find((item) => item.id === target.id);
+          if (!latest) continue;
+          let itemRows = latest.rows;
+          if (!itemRows) {
+            let controller = new AbortController();
+            fileTask.current = controller, setQueue(
+              (items) => updateQueueItem(items, latest.id, (item) => ({
+                ...item,
+                status: "parsing",
+                error: void 0
+              }))
+            );
+            try {
+              let parsed = await parseUserscriptFile(latest.file, controller.signal);
+              itemRows = parsed.rows, activeIdRef.current === latest.id ? setActiveDoc(parsed) : parsed.dispose?.();
+              let chars = countChars(itemRows), tokens = estimateTokens(itemRows);
+              setQueue(
+                (items) => updateQueueItem(items, latest.id, (item) => ({
+                  ...item,
+                  rows: itemRows,
+                  segmentCount: itemRows.length,
+                  charCount: chars,
+                  tokenCount: tokens,
+                  translations: Array(itemRows.length).fill(""),
+                  errors: {},
+                  error: void 0,
+                  status: "translating"
+                }))
+              );
+            } catch (err2) {
+              if (token.current !== id) break;
+              let msg = explain(codeOf(err2) === "failed" ? "invalid" : err2, s3.locale);
+              setQueue(
+                (items) => updateQueueItem(items, latest.id, (item) => ({
+                  ...item,
+                  status: "error",
+                  error: msg
+                }))
+              );
+              continue;
+            } finally {
+              fileTask.current === controller && (fileTask.current = void 0);
+            }
+          }
+          let current3 = queueRef.current.find((item) => item.id === latest.id);
+          if (!current3 || !itemRows) continue;
+          let next = current3.translations.length === itemRows.length ? current3.translations.slice() : Array(itemRows.length).fill("");
+          setQueue(
+            (items) => updateQueueItem(items, current3.id, (item) => ({
+              ...item,
+              status: "translating",
+              error: void 0
+            }))
+          );
+          let last = 0, itemError = "";
+          try {
+            for (let i4 = 0; i4 < itemRows.length; i4++) {
+              if (token.current !== id) return;
+              if (next[i4]) continue;
+              let entry = itemRows[i4], previous = i4 > 0 && itemRows[i4 - 1].section === entry.section ? itemRows[i4 - 1].source : void 0, result = await translate(s3, entry.source, id, { previous });
+              if (token.current !== id) return;
+              if (next[i4] = result, tracker.current.record(entry.source.length), performance.now() - last > 150) {
+                let snap2 = next.slice();
+                setQueue(
+                  (items) => updateQueueItem(items, current3.id, (item) => ({ ...item, translations: snap2 }))
+                ), updateEta(current3.id, itemRows, snap2), last = performance.now();
+              }
+            }
+          } catch (err2) {
+            if (token.current !== id) return;
+            let code = codeOf(err2);
+            itemError = explain(err2, s3.locale), stopBatchCodes.has(code) && (fatalStop = !0), queueRef.current.length === 1 && error(err2);
+          }
+          let snap = next.slice(), allDone = !itemError && snap.length > 0 && snap.every(Boolean);
+          setQueue(
+            (items) => updateQueueItem(items, current3.id, (item) => ({
+              ...item,
+              translations: snap,
+              error: itemError || void 0,
+              status: itemError ? "error" : allDone ? "done" : "ready"
+            }))
+          ), updateEta(current3.id, itemRows, snap);
+        }
+        if (token.current === id) {
+          let errored = queueRef.current.filter((item) => item.status === "error").length;
+          errored > 0 && queueRef.current.length > 1 && toast(
+            t3(
+              `队列已完成，${errored} 个文件出错，可单独重试。`,
+              `Queue finished with ${errored} failed file(s). Retry individually.`
+            ),
+            !0
+          );
         }
       } catch (err2) {
         token.current === id && error(err2);
       } finally {
-        token.current === id && (token.current = "", setValues(next), working(!1));
+        token.current === id && (token.current = "", setEta(null), working(!1));
       }
     }
     async function exportFile() {
-      doc && await withFileTask(async (signal) => {
+      !doc || !activeItem || await withFileTask(async (signal) => {
         if (doc.rows.some((r3, i4) => values[i4] && markerList(r3.source) !== markerList(values[i4])))
           throw new Error("markers");
         let result = await doc.serialize(values, mode, s3.target, signal);
         signal.aborted || download(
           toBlob(result),
-          name.replace(/\.[^.]+$/, "") + "." + (mode === "dual" ? "bilingual" : s3.target) + "." + result.extension
+          activeItem.name.replace(/\.[^.]+$/, "") + "." + (mode === "dual" ? "bilingual" : s3.target) + "." + result.extension
         );
       });
     }
-    let stop = /* @__PURE__ */ a3(
+    async function exportZip() {
+      let exportable = queueRef.current.filter(
+        (item) => completedSegments(item) > 0 && (item.rows?.length ?? 0) > 0
+      );
+      exportable.length && await withFileTask(async (signal) => {
+        let used = /* @__PURE__ */ new Set(), entries = [], suffix = mode === "dual" ? "bilingual" : s3.target;
+        for (let item of exportable) {
+          if (signal.aborted) return;
+          if (item.rows.some(
+            (r3, i4) => item.translations[i4] && markerList(r3.source) !== markerList(item.translations[i4])
+          ))
+            throw new Error("markers");
+          let transient;
+          try {
+            let output = await (item.id === activeIdRef.current && docRef.current ? docRef.current : transient = await parseUserscriptFile(item.file, signal)).serialize(item.translations, mode, s3.target, signal);
+            if (signal.aborted) return;
+            let itemBase = `${item.name.replace(/\.[^.]+$/, "")}.${suffix}`;
+            entries.push({
+              name: uniqueEntryName(used, itemBase, output.extension),
+              data: outputToBytes(output),
+              store: archives.includes(output.extension)
+            });
+          } finally {
+            transient?.dispose?.();
+          }
+        }
+        let archive = await pack(entries, signal);
+        signal.aborted || download(new Blob([archive], { type: "application/zip" }), "open-translate-batch.zip");
+      });
+    }
+    let statusLabel = (item) => {
+      switch (item.status) {
+        case "queued":
+          return t3("排队中", "Queued");
+        case "parsing":
+          return t3("解析中", "Parsing");
+        case "ready":
+          return t3("就绪", "Ready");
+        case "translating":
+          return t3("翻译中", "Translating");
+        case "done":
+          return t3("已完成", "Done");
+        case "error":
+          return t3("失败", "Error");
+      }
+    }, stop = /* @__PURE__ */ a3(
       "button",
       {
         class: "secondary",
@@ -19179,8 +19684,8 @@ registerProcessor(
       /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
         /* @__PURE__ */ a3("h1", { children: t3("文件翻译", "Files") }),
         /* @__PURE__ */ a3("p", { children: t3(
-          "本机解析，点击翻译后发送文字。关闭面板前请先导出。",
-          "Parsed locally. Translate to send text. Export before closing."
+          "本机解析，支持批量队列与 ZIP 导出。关闭面板前请先导出。",
+          "Parsed locally with batch queue and ZIP export. Export before closing."
         ) })
       ] }) }),
       /* @__PURE__ */ a3("section", { class: "card stack", children: [
@@ -19188,44 +19693,178 @@ registerProcessor(
           "input",
           {
             hidden: !0,
+            multiple: !0,
             type: "file",
             ref: picker,
             accept: types.map((e3) => "." + e3).join(","),
             onChange: (e3) => {
-              load(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
+              let picked = Array.from(e3.currentTarget.files ?? []);
+              picked.length && addFiles(picked), e3.currentTarget.value = "";
             }
           }
         ),
-        /* @__PURE__ */ a3("button", { class: "secondary", disabled: busy, onClick: () => picker.current?.click(), children: [
-          /* @__PURE__ */ a3(Upload, { size: 16 }),
-          t3("选择文件", "Choose file")
+        /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("button", { class: "secondary", disabled: busy, onClick: () => picker.current?.click(), children: [
+            /* @__PURE__ */ a3(Upload, { size: 16 }),
+            queue.length ? t3("添加文件", "Add files") : t3("选择文件", "Choose files")
+          ] }),
+          queue.length > 0 ? /* @__PURE__ */ a3("button", { type: "button", class: "link", disabled: busy, onClick: clearQueue, children: [
+            /* @__PURE__ */ a3(Trash, { size: 14 }),
+            t3("清空", "Clear")
+          ] }) : null
         ] }),
-        !doc && busy && stop,
+        !doc && busy ? stop : null,
         /* @__PURE__ */ a3("small", { children: "DOCX · PPTX · XLSX · EPUB · TXT · MD · SRT · VTT · ASS · SSA · LRC" }),
         /* @__PURE__ */ a3(
           Pair,
           {
-            disabled: busy || count > 0,
+            disabled: busy || anyWork,
             source: s3.source,
             target: s3.target,
             onChange: (source, target) => save({ source, target }).catch(error)
           }
         ),
-        doc && row && /* @__PURE__ */ a3($, { children: [
-          /* @__PURE__ */ a3("strong", { children: name }),
+        queue.length > 1 ? /* @__PURE__ */ a3("div", { class: "ot-batch-queue", children: [
+          /* @__PURE__ */ a3("small", { children: t3(
+            `队列 ${summary.doneFiles}/${summary.fileCount} 已完成`,
+            `Queue ${summary.doneFiles}/${summary.fileCount} done`
+          ) }),
+          /* @__PURE__ */ a3("ul", { class: "ot-batch-list", children: queue.map((item, idx) => {
+            let itemDone = completedSegments(item), pending = isItemPending(item);
+            return /* @__PURE__ */ a3(
+              "li",
+              {
+                class: "ot-batch-item" + (item.id === activeId ? " active" : "") + (item.status === "error" ? " has-error" : ""),
+                children: [
+                  /* @__PURE__ */ a3(
+                    "button",
+                    {
+                      type: "button",
+                      class: "ot-batch-select",
+                      disabled: busy,
+                      onClick: () => {
+                        selectItem(item.id);
+                      },
+                      children: [
+                        /* @__PURE__ */ a3("span", { class: "ot-batch-name", title: item.name, children: item.name }),
+                        /* @__PURE__ */ a3("small", { children: [
+                          statusLabel(item),
+                          item.segmentCount > 0 ? ` · ${itemDone}/${item.segmentCount} · ${formatCount(item.charCount)} ${t3("字", "chars")}` : item.error ? ` · ${item.error}` : ""
+                        ] })
+                      ]
+                    }
+                  ),
+                  /* @__PURE__ */ a3("div", { class: "ot-batch-actions", children: [
+                    item.status === "error" ? /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "link",
+                        disabled: busy,
+                        onClick: () => {
+                          start(item.id);
+                        },
+                        children: [
+                          /* @__PURE__ */ a3(RefreshCw, { size: 13 }),
+                          t3("重试", "Retry")
+                        ]
+                      }
+                    ) : null,
+                    pending && idx > 0 ? /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "icon-button",
+                        title: t3("上移", "Move up"),
+                        disabled: busy,
+                        onClick: () => reorderItem(item.id, -1),
+                        children: /* @__PURE__ */ a3(ChevronUp, { size: 14 })
+                      }
+                    ) : null,
+                    pending && idx < queue.length - 1 ? /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "icon-button",
+                        title: t3("下移", "Move down"),
+                        disabled: busy,
+                        onClick: () => reorderItem(item.id, 1),
+                        children: /* @__PURE__ */ a3(ChevronDown, { size: 14 })
+                      }
+                    ) : null,
+                    /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "icon-button",
+                        title: t3("移除文件", "Remove file"),
+                        disabled: busy,
+                        onClick: () => {
+                          removeItem(item.id);
+                        },
+                        children: /* @__PURE__ */ a3(X, { size: 14 })
+                      }
+                    )
+                  ] })
+                ]
+              },
+              item.id
+            );
+          }) })
+        ] }) : null,
+        queue.length > 0 ? /* @__PURE__ */ a3("div", { class: "ot-workload", children: [
           /* @__PURE__ */ a3("div", { class: "row", children: [
-            busy ? stop : /* @__PURE__ */ a3("button", { class: "primary", disabled: count === doc.rows.length, onClick: start, children: [
+            busy ? stop : /* @__PURE__ */ a3("button", { class: "primary", disabled: pendingQueueCount === 0, onClick: () => {
+              start();
+            }, children: [
               /* @__PURE__ */ a3(Languages, { size: 16 }),
-              count ? t3("继续翻译", "Continue") : t3("翻译", "Translate")
+              summary.doneSegments > 0 ? t3("继续翻译", "Continue") : t3("翻译", "Translate")
             ] }),
             /* @__PURE__ */ a3("small", { children: [
               engine(s3.provider).name,
-              " · ",
-              count,
-              "/",
-              doc.rows.length
+              " ·",
+              " ",
+              queue.length > 1 ? `${summary.doneSegments}/${summary.totalSegments}` : `${count}/${doc?.rows.length ?? 0}`
             ] })
           ] }),
+          /* @__PURE__ */ a3("div", { class: "row ot-workload-meta", children: [
+            /* @__PURE__ */ a3("small", { children: [
+              formatCount(summary.totalChars),
+              " ",
+              t3("字符", "chars"),
+              summary.isLlm ? ` · ~${formatCount(summary.totalTokens)} tokens` : ""
+            ] }),
+            /* @__PURE__ */ a3("span", { class: "ot-meter" + (summary.metered ? " metered" : " free"), children: summary.metered ? t3("计费接口", "Metered") : t3("免费 / 本地", "Free") })
+          ] }),
+          summary.metered ? /* @__PURE__ */ a3("label", { class: "ot-rate-field", children: [
+            /* @__PURE__ */ a3("span", { children: summary.unit === "tokens" ? t3("单价 ($/1M tokens)", "Rate ($/1M tokens)") : t3("单价 ($/1M 字符)", "Rate ($/1M chars)") }),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                type: "number",
+                min: "0",
+                step: "any",
+                class: "control ot-rate-input",
+                placeholder: "0.00",
+                "aria-label": summary.unit === "tokens" ? t3("每百万 tokens 费用", "Cost per 1M tokens") : t3("每百万字符费用", "Cost per 1M characters"),
+                value: rateInput,
+                onInput: (e3) => setRateInput(e3.currentTarget.value)
+              },
+              "us-unit-rate"
+            ),
+            summary.estimatedCost !== null ? /* @__PURE__ */ a3("strong", { children: [
+              t3("预估 ", "Est. "),
+              formatCost(summary.estimatedCost)
+            ] }) : null
+          ] }) : null,
+          busy && eta ? /* @__PURE__ */ a3("small", { children: [
+            t3("剩余 ", "ETA "),
+            formatEta(eta.active, s3.locale),
+            queue.length > 1 ? t3(" · 队列 ", " · Queue ") + formatEta(eta.queue, s3.locale) : ""
+          ] }) : null
+        ] }) : null,
+        doc && row && activeItem ? /* @__PURE__ */ a3($, { children: [
+          /* @__PURE__ */ a3("strong", { children: activeItem.name }),
           /* @__PURE__ */ a3("div", { class: "row", children: [
             /* @__PURE__ */ a3(
               "button",
@@ -19260,8 +19899,15 @@ registerProcessor(
               "aria-label": t3("校对译文", "Edit translation"),
               value: values[cursor] || "",
               onInput: (e3) => {
-                let copy = [...values];
-                copy[cursor] = e3.currentTarget.value, setValues(copy);
+                let copy = values.slice();
+                copy[cursor] = e3.currentTarget.value, setQueue(
+                  (items) => updateQueueItem(items, activeItem.id, (item) => ({
+                    ...item,
+                    translations: copy,
+                    dirty: !0,
+                    status: item.segmentCount > 0 && copy.filter(Boolean).length === item.segmentCount ? "done" : "ready"
+                  }))
+                );
               }
             }
           ),
@@ -19277,12 +19923,29 @@ registerProcessor(
               onSelect: display
             }
           ),
-          /* @__PURE__ */ a3("button", { class: "primary", disabled: !count || busy, onClick: exportFile, children: [
-            /* @__PURE__ */ a3(Download, { size: 16 }),
-            t3("导出", "Export")
+          /* @__PURE__ */ a3("div", { class: "row", children: [
+            /* @__PURE__ */ a3("button", { class: "primary", disabled: !count || busy, onClick: exportFile, children: [
+              /* @__PURE__ */ a3(Download, { size: 16 }),
+              t3("导出", "Export")
+            ] }),
+            queue.length > 1 ? /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "secondary",
+                disabled: !completedCount || busy,
+                onClick: () => {
+                  exportZip();
+                },
+                children: [
+                  /* @__PURE__ */ a3(Archive, { size: 16 }),
+                  t3(`导出 ZIP (${completedCount})`, `Export ZIP (${completedCount})`)
+                ]
+              }
+            ) : null
           ] })
-        ] }),
-        !doc && /* @__PURE__ */ a3("p", { class: "ot-note", children: t3(
+        ] }) : null,
+        queue.length ? null : /* @__PURE__ */ a3("p", { class: "ot-note", children: t3(
           "PDF 和图片 OCR 请使用浏览器扩展版。",
           "Use the browser extension for PDF and image OCR."
         ) })
@@ -21172,6 +21835,102 @@ select.control {
 .ot-app .ot-files .row {
   justify-content: space-between;
 }
+.ot-app .ot-batch-queue {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--shade);
+}
+.ot-app .ot-batch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 160px;
+  overflow: auto;
+}
+.ot-app .ot-batch-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: var(--paper);
+  border: 1px solid transparent;
+  min-width: 0;
+}
+.ot-app .ot-batch-item.active {
+  border-color: var(--accent);
+  background: var(--mint);
+}
+.ot-app .ot-batch-item.has-error {
+  border-color: #c9581a80;
+}
+.ot-app .ot-batch-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 2px;
+  color: inherit;
+}
+.ot-app .ot-batch-name {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ot-app .ot-batch-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.ot-app .ot-workload {
+  display: grid;
+  gap: 6px;
+}
+.ot-app .ot-workload-meta {
+  align-items: center;
+  gap: 8px;
+}
+.ot-app .ot-meter {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 550;
+}
+.ot-app .ot-meter.free {
+  background: var(--mint);
+  color: var(--accent);
+}
+.ot-app .ot-meter.metered {
+  background: #c9581a24;
+  color: #a6410f;
+}
+.ot-app .ot-rate-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ot-app .ot-rate-input {
+  width: 78px;
+  padding: 4px 7px;
+  min-height: 28px;
+  font-size: 12px;
+}
 .ot-app .key-input {
   padding: 9px 12px;
   min-height: 42px;
@@ -21468,6 +22227,7 @@ lucide-preact/dist/esm/shared/src/utils/hasA11yProp.mjs:
 lucide-preact/dist/esm/context.mjs:
 lucide-preact/dist/esm/Icon.mjs:
 lucide-preact/dist/esm/createLucideIcon.mjs:
+lucide-preact/dist/esm/icons/archive.mjs:
 lucide-preact/dist/esm/icons/arrow-down-to-line.mjs:
 lucide-preact/dist/esm/icons/arrow-left-right.mjs:
 lucide-preact/dist/esm/icons/arrow-left.mjs:
@@ -21480,6 +22240,7 @@ lucide-preact/dist/esm/icons/check.mjs:
 lucide-preact/dist/esm/icons/chevron-down.mjs:
 lucide-preact/dist/esm/icons/chevron-left.mjs:
 lucide-preact/dist/esm/icons/chevron-right.mjs:
+lucide-preact/dist/esm/icons/chevron-up.mjs:
 lucide-preact/dist/esm/icons/chevrons-left-right.mjs:
 lucide-preact/dist/esm/icons/circle-check.mjs:
 lucide-preact/dist/esm/icons/circle-exclamation-point.mjs:

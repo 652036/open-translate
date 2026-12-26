@@ -297,3 +297,97 @@ test('popup capture uses the selected rectangle and one-time local OCR handoff',
   assert.match(await result.locator('.extracted').innerText(), /Hello World/i)
   assert.equal(calls.length, 0)
 })
+
+test('multi-file batch queue tracks exact characters, metered cost, partial failure retry, and ZIP export', async (t) => {
+  const { app, stub, save, rpc } = await fileUI(t)
+  const inputs = [
+    { name: 'ep1.srt', text: 'Morning coffee on the terrace.' },
+    { name: 'ep2.srt', text: 'Clouds gather over the harbor.' },
+    { name: 'ep3.srt', text: 'A ferry sounds its low horn.' },
+    { name: 'ep4.srt', text: 'Lanterns glow along the pier.' },
+    { name: 'ep5.srt', text: 'Quiet waves lap the stone steps.' },
+  ]
+  const totalChars = inputs.reduce((n, item) => n + item.text.length, 0)
+
+  await app
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(
+      inputs.map(({ name, text }) => ({
+        name,
+        mimeType: 'application/x-subrip',
+        buffer: Buffer.from(`1\n00:00:01,000 --> 00:00:03,000\n${text}\n\n`),
+      })),
+    )
+
+  await app.locator('.batch-item').nth(4).waitFor()
+  assert.equal(await app.locator('.batch-item').count(), 5)
+  await app.waitForFunction(
+    (expected) => document.querySelector('.workload-stats')?.textContent?.includes(expected),
+    totalChars.toLocaleString('en-US'),
+  )
+
+  // Metered LLM provider shows metered badge, token estimate, and computes cost from user rate
+  await rpc('save', { patch: { provider: 'openai' }, secret: 'test-key-only', approve: true })
+  await app.locator('.meter-badge.metered').waitFor()
+  await app.locator('.rate-input').fill('200')
+  await app.locator('.cost-estimate').waitFor()
+  assert.match(await app.locator('.cost-estimate').innerText(), /\$0\.\d+/)
+
+  // Switch back to stubbed free provider, fail ep3 once, verify partial completion + retry + ZIP export
+  await save({ provider: 'google' })
+  await app.locator('.meter-badge.free').waitFor()
+  let failThird = true
+  stub((text) => {
+    if (failThird && text.includes('ferry')) {
+      failThird = false
+      return 400
+    }
+    return '译文 ' + text
+  })
+
+  await app.locator('.doc-run .primary').click()
+  await app.locator('.batch-item.has-error').waitFor({ timeout: 10000 })
+  await app.waitForFunction(() => document.querySelectorAll('.batch-badge.status-done').length === 4)
+
+  // Retry only the failed item
+  await app.locator('.batch-item.has-error .batch-actions .link').click()
+  await app.waitForFunction(() => document.querySelectorAll('.batch-badge.status-done').length === 5)
+
+  const [zipOut] = await Promise.all([app.waitForEvent('download'), app.locator('.zip-export').click()])
+  assert.equal(zipOut.suggestedFilename(), 'open-translate-batch.zip')
+  const archive = unzipSync(await readFile(await zipOut.path()))
+  assert.deepEqual(
+    Object.keys(archive).sort(),
+    inputs.map(({ name }) => name.replace('.srt', '.bilingual.srt')),
+  )
+  for (const { name, text } of inputs) {
+    const content = strFromU8(archive[name.replace('.srt', '.bilingual.srt')])
+    assert.ok(content.includes('译文 ' + text), content)
+  }
+})
+
+test('batch image queue translates multiple PNGs and exports rendered PNG overlays as one ZIP', async (t) => {
+  const { app } = await fileUI(t)
+  const png = pngFile()
+  await app
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles([
+      { name: 'page-01.png', mimeType: 'image/png', buffer: png },
+      { name: 'page-02.png', mimeType: 'image/png', buffer: png },
+    ])
+  await app.locator('.batch-item').nth(1).waitFor()
+  await app.locator('.extracted').waitFor({ timeout: 20000 })
+  await app.locator('.doc-run .primary').click()
+  await app.waitForFunction(() => document.querySelectorAll('.batch-badge.status-done').length === 2, {
+    timeout: 26000,
+  })
+  const [zipOut] = await Promise.all([app.waitForEvent('download'), app.locator('.zip-export').click()])
+  assert.equal(zipOut.suggestedFilename(), 'open-translate-batch.zip')
+  const archive = unzipSync(await readFile(await zipOut.path()))
+  assert.deepEqual(Object.keys(archive).sort(), ['page-01.bilingual.png', 'page-02.bilingual.png'])
+  for (const key of Object.keys(archive)) {
+    assert.equal(Buffer.from(archive[key].subarray(1, 4)).toString(), 'PNG')
+  }
+})
