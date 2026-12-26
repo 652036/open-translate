@@ -25,5 +25,29 @@
   },
   "toggleCaptions": {
     "message": "Toggle bilingual captions"
+  },
+  "modeDual": {
+    "message": "Display: Bilingual"
+  },
+  "modeOnly": {
+    "message": "Display: Translation only"
+  },
+  "translatePdf": {
+    "message": "Translate PDF link"
+  },
+  "badgeBusy": {
+    "message": "Open Translate — Translating..."
+  },
+  "badgeActive": {
+    "message": "Open Translate — Translation active"
+  },
+  "badgeCaptions": {
+    "message": "Open Translate — Bilingual captions active"
+  },
+  "badgeBlocked": {
+    "message": "Open Translate — Disabled on this site"
+  },
+  "badgeError": {
+    "message": "Open Translate — Translation error"
   }
 }

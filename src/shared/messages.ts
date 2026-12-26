@@ -54,6 +54,10 @@ export type Batch = Connection & {
   frame?: SelectionFrame
   group: string
 }
+export type TabState = Pick<
+  PageState,
+  'running' | 'busy' | 'done' | 'total' | 'failed' | 'lastError' | 'captions' | 'blocked'
+>
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
 export interface Protocol {
   speechWorker: [undefined, string]
@@ -73,6 +77,7 @@ export interface Protocol {
   capture: [undefined, string]
   sendImage: [string, boolean]
   pdf: [number, boolean]
+  tabState: [TabState, boolean]
 }
 export type Message<K extends keyof Protocol = keyof Protocol> = { type: K; data: Protocol[K][0] }
 export type ResponseEnvelope<T> = { ok: true; value: T } | { ok: false; error: string }
