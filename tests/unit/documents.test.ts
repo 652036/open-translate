@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decode, plainDocument } from '../../src/documents/plain'
-import { markdownDocument } from '../../src/documents/markdown'
+import { decode, plainDocument, plainDocumentAsync } from '../../src/documents/plain'
+import { markdownDocument, markdownDocumentAsync, protectMarkdown } from '../../src/documents/markdown'
 import {
   createRowLimiter,
   htmlExport,
@@ -11,7 +11,7 @@ import {
   toBlob,
 } from '../../src/documents/model'
 import { bookDocument } from '../../src/documents/books'
-import { fileType, transferredFile } from '../../src/documents/index'
+import { fileType, parseFile, transferredFile } from '../../src/documents/index'
 import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
 import { addTextLayer } from '../../src/documents/pdf-layer'
 import { PDFDocument } from 'pdf-lib'
@@ -1261,4 +1261,173 @@ test('Markdown omits multiline comments even after prose, keeps mixed newlines a
     doc.serialize(['前', '', '', '', '世界|你好'], 'only', 'zh-CN').content,
     source.replace('Before', '前').replace('World', '世界\\|你好'),
   )
+})
+
+test('protectMarkdown and parseTableRow stay linear on repeated unclosed ]( tokens and distinct backtick runs', () => {
+  // 28,998 chars of repeated unclosed `](a` sequences
+  const unclosedLinks = '](a'.repeat(9666)
+  assert.equal(unclosedLinks.length, 28998)
+  const linkStart = performance.now()
+  const maskedLinks = protectMarkdown(unclosedLinks)
+  const linkElapsedMs = performance.now() - linkStart
+  assert.equal(maskedLinks.source, unclosedLinks)
+  assert.ok(
+    linkElapsedMs < 20,
+    `expected unclosed ]( scan under 20ms, took ${linkElapsedMs.toFixed(2)}ms`,
+  )
+
+  // Unclosed `](a` chain with a single closing `)` at the end: only the final `](a)` is valid
+  const trailingClosed = '](a'.repeat(5000) + ')'
+  const trailingStart = performance.now()
+  const maskedTrailing = protectMarkdown(trailingClosed)
+  const trailingElapsedMs = performance.now() - trailingStart
+  assert.equal(maskedTrailing.source, '](a'.repeat(4999) + '⟦0⟧')
+  assert.equal(maskedTrailing.restore(maskedTrailing.source), trailingClosed)
+  assert.ok(
+    trailingElapsedMs < 20,
+    `expected trailing-closed ]( scan under 20ms, took ${trailingElapsedMs.toFixed(2)}ms`,
+  )
+
+  // Unclosed parenthesized titles `](a (` with a single trailing `)` stay linear
+  const unclosedTitles = '](a ('.repeat(4000) + ')'
+  const titleStart = performance.now()
+  const maskedTitles = protectMarkdown(unclosedTitles)
+  const titleElapsedMs = performance.now() - titleStart
+  assert.equal(maskedTitles.source, unclosedTitles)
+  assert.ok(
+    titleElapsedMs < 20,
+    `expected unclosed title scan under 20ms, took ${titleElapsedMs.toFixed(2)}ms`,
+  )
+
+  // ~28,919 chars of distinct unclosed backtick runs (` a `` a ``` a ...)
+  const parts: string[] = []
+  let totalLen = 0
+  for (let n = 1; totalLen + n + 2 <= 28919; n++) {
+    const chunk = '`'.repeat(n) + ' a'
+    parts.push(chunk)
+    totalLen += chunk.length
+  }
+  const distinctTicks = parts.join('')
+  assert.ok(distinctTicks.length >= 28500 && distinctTicks.length <= 28919)
+
+  const tickStart = performance.now()
+  const maskedTicks = protectMarkdown(distinctTicks)
+  const tickElapsedMs = performance.now() - tickStart
+  assert.equal(maskedTicks.source, distinctTicks)
+  assert.ok(
+    tickElapsedMs < 10,
+    `expected distinct backtick scan under 10ms, took ${tickElapsedMs.toFixed(2)}ms`,
+  )
+
+  // Exercise parseTableRow with distinct unclosed backtick runs in a GFM table cell
+  const tableMd = `| Col A | Col B |\n| --- | --- |\n| Hello | ${distinctTicks} |\n`
+  const tableStart = performance.now()
+  const tableDoc = markdownDocument(tableMd, 'md')
+  const tableElapsedMs = performance.now() - tableStart
+  assert.equal(tableDoc.rows.length, 4)
+  assert.equal(tableDoc.rows[3].source, distinctTicks)
+  assert.ok(
+    tableElapsedMs < 10,
+    `expected table distinct backtick scan under 10ms, took ${tableElapsedMs.toFixed(2)}ms`,
+  )
+})
+
+test('plainDocument rejects oversized single-line txt/ass/lrc and blank-line-free srt/vtt early while preserving borderline lines', () => {
+  // 19 MiB single-line .txt (flat string as produced by decode())
+  const hugeTxt = Buffer.from('Hello world '.repeat(1_661_000)).toString('utf8')
+  assert.ok(hugeTxt.length > 19 * 1024 * 1024)
+  const txtStart = performance.now()
+  assert.throws(() => plainDocument(hugeTxt, 'txt'), /large/)
+  const txtElapsedMs = performance.now() - txtStart
+  assert.ok(
+    txtElapsedMs < 50,
+    `expected 19 MiB single-line .txt rejection under 50ms, took ${txtElapsedMs.toFixed(2)}ms`,
+  )
+
+  // 20 MiB blank-line-free .srt
+  const srtLine = 'Hello world from a very long subtitle line.\n'
+  const hugeSrt = Buffer.from('1\n00:00:01,000 --> 00:00:02,000\n' + srtLine.repeat(480_000)).toString(
+    'utf8',
+  )
+  assert.ok(hugeSrt.length > 20 * 1024 * 1024)
+  const srtStart = performance.now()
+  assert.throws(() => plainDocument(hugeSrt, 'srt'), /large/)
+  const srtElapsedMs = performance.now() - srtStart
+  assert.ok(
+    srtElapsedMs < 50,
+    `expected 20 MiB blank-line-free .srt rejection under 50ms, took ${srtElapsedMs.toFixed(2)}ms`,
+  )
+
+  // Oversized blank-line-free .vtt, single-line .ass, and single-line .lrc
+  const hugeVtt = Buffer.from(
+    'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n' + srtLine.repeat(480_000),
+  ).toString('utf8')
+  const vttStart = performance.now()
+  assert.throws(() => plainDocument(hugeVtt, 'vtt'), /large/)
+  assert.ok(performance.now() - vttStart < 50, 'expected oversized .vtt rejection under 50ms')
+
+  const hugeAss = '[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,' + 'a'.repeat(1_000_000)
+  const assStart = performance.now()
+  assert.throws(() => plainDocument(hugeAss, 'ass'), /large/)
+  assert.ok(performance.now() - assStart < 50, 'expected oversized .ass rejection under 50ms')
+
+  const hugeLrc = '[00:01.00]' + 'a'.repeat(1_000_000)
+  const lrcStart = performance.now()
+  assert.throws(() => plainDocument(hugeLrc, 'lrc'), /large/)
+  assert.ok(performance.now() - lrcStart < 50, 'expected oversized .lrc rejection under 50ms')
+
+  // Borderline line: raw length > MAX_ROW_CHARS, but whitespace trimming or tag masking brings it below MAX_ROW_CHARS
+  const paddedTxt = ' '.repeat(MAX_ROW_CHARS + 500) + 'Hello world'
+  const paddedDoc = plainDocument(paddedTxt, 'txt')
+  assert.deepEqual(
+    paddedDoc.rows.map((r) => r.source),
+    ['Hello world'],
+  )
+
+  const taggedTxt = `<span data="${'x'.repeat(MAX_ROW_CHARS + 500)}">Hello</span>`
+  const taggedDoc = plainDocument(taggedTxt, 'txt')
+  assert.deepEqual(
+    taggedDoc.rows.map((r) => r.source),
+    ['⟦0⟧Hello⟦1⟧'],
+  )
+  assert.equal(
+    taggedDoc.serialize(['⟦0⟧你好⟦1⟧'], 'only', 'zh-CN').content,
+    taggedTxt.replace('Hello', '你好'),
+  )
+})
+
+test('markdownDocumentAsync, plainDocumentAsync, and parseFile yield cooperatively and honor AbortSignal', async () => {
+  const bigFencedMd = 'Intro\n```\n' + 'code line\n'.repeat(200_000) + '```\nOutro\n'
+
+  // Pre-aborted signal rejects immediately
+  const preAborted = new AbortController()
+  preAborted.abort()
+  await assert.rejects(() => markdownDocumentAsync(bigFencedMd, 'md', preAborted.signal), /cancelled/)
+  await assert.rejects(() => plainDocumentAsync('Hello\n', 'txt', preAborted.signal), /cancelled/)
+
+  // Cooperative yielding allows a queued timer to fire during large Markdown scan
+  let timerFired = false
+  const timer = setTimeout(() => {
+    timerFired = true
+  }, 0)
+  const mdDoc = await markdownDocumentAsync(bigFencedMd, 'md')
+  clearTimeout(timer)
+  assert.equal(timerFired, true, 'expected large Markdown scan to yield to the event loop')
+  assert.deepEqual(
+    mdDoc.rows.map((r) => r.source),
+    ['Intro', 'Outro'],
+  )
+
+  // Mid-scan cancellation aborts large Markdown parseFile cleanly
+  const midAbort = new AbortController()
+  const file = new File([bigFencedMd], 'large.md', { type: 'text/markdown' })
+  setTimeout(() => midAbort.abort(), 0)
+  await assert.rejects(() => parseFile(file, 'eng', () => {}, midAbort.signal), /cancelled/)
+
+  // Mid-scan cancellation aborts large plain-text blank-line flood cleanly
+  const bigBlankTxt = 'First\n' + '\n'.repeat(300_000) + 'Last\n'
+  const txtAbort = new AbortController()
+  const txtFile = new File([bigBlankTxt], 'large.txt', { type: 'text/plain' })
+  setTimeout(() => txtAbort.abort(), 0)
+  await assert.rejects(() => parseFile(txtFile, 'eng', () => {}, txtAbort.signal), /cancelled/)
 })
