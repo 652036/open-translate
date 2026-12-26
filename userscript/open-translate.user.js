@@ -20877,6 +20877,12 @@ select.control {
   .preview {
     max-height: 48vh;
   }
+  .split-handle {
+    display: none;
+  }
+  .preview-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .extracted {
     padding: 0 16px;
   }

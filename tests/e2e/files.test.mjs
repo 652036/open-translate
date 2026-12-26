@@ -297,3 +297,105 @@ test('popup capture uses the selected rectangle and one-time local OCR handoff',
   assert.match(await result.locator('.extracted').innerText(), /Hello World/i)
   assert.equal(calls.length, 0)
 })
+
+test('inline preview supports zoom, side-by-side compare scroll sync, split resize, box sync, and copy actions', async (t) => {
+  const { app, choose, start } = await fileUI(t)
+  await choose('FieldNotes.pdf', await fieldNotes())
+  await app.locator('.preview-canvas img').waitFor()
+  await app.locator('.preview-box').first().waitFor()
+  await start()
+
+  // Widen preview pane beyond 50%
+  await app.getByTitle('加宽预览栏').click()
+  const widths = await app.evaluate(() => {
+    const split = document.querySelector('.split-view').getBoundingClientRect().width
+    const preview = document.querySelector('.preview').getBoundingClientRect().width
+    return { split, preview }
+  })
+  assert.ok(
+    widths.preview / widths.split > 0.55,
+    `Expected preview > 55% width, got ${JSON.stringify(widths)}`,
+  )
+
+  // Zoom to 150% and confirm canvas grows wider than viewport while boxes stay inside canvas
+  await app.getByRole('button', { name: '150%' }).click()
+  const zoomMetrics = await app.evaluate(() => {
+    const vp = document.querySelector('.preview-viewport').getBoundingClientRect()
+    const canvas = document.querySelector('.preview-canvas').getBoundingClientRect()
+    const img = document.querySelector('.preview-canvas img').getBoundingClientRect()
+    return { vpW: vp.width, canvasW: canvas.width, imgW: img.width }
+  })
+  assert.ok(
+    zoomMetrics.canvasW > zoomMetrics.vpW,
+    `Expected zoomed canvas wider than viewport: ${JSON.stringify(zoomMetrics)}`,
+  )
+  assert.ok(Math.abs(zoomMetrics.canvasW - zoomMetrics.imgW) < 2)
+
+  // Click bounding box #6 (index 5) -> highlights matching .doc-row
+  await app.locator('.preview-box[data-row-index="5"]').click()
+  assert.ok(
+    await app
+      .locator('.doc-row[data-row-index="5"]')
+      .evaluate((el) => el.classList.contains('is-active')),
+  )
+
+  // Hover .doc-row #0 -> highlights matching .preview-box
+  await app.locator('.doc-row[data-row-index="0"]').hover()
+  assert.ok(
+    await app
+      .locator('.preview-box[data-row-index="0"]')
+      .evaluate((el) => el.classList.contains('is-hovered')),
+  )
+
+  // Switch to Compare mode and verify side-by-side images + synchronized scroll
+  await app.getByRole('button', { name: '对比' }).click()
+  await app.locator('.preview-compare img').nth(1).waitFor()
+  assert.equal(await app.locator('.preview-compare img').count(), 2)
+  const synced = await app.evaluate(async () => {
+    const src = document.querySelector('[data-compare-pane="source"]')
+    const dst = document.querySelector('[data-compare-pane="overlay"]')
+    src.scrollLeft = 140
+    src.scrollTop = 180
+    src.dispatchEvent(new Event('scroll'))
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    return {
+      srcLeft: src.scrollLeft,
+      srcTop: src.scrollTop,
+      dstLeft: dst.scrollLeft,
+      dstTop: dst.scrollTop,
+    }
+  })
+  assert.equal(synced.dstLeft, synced.srcLeft)
+  assert.equal(synced.dstTop, synced.srcTop)
+
+  // Stub clipboard in page and verify row copy, page copy, and copy PNG toast feedback
+  await app.evaluate(() => {
+    window.__copiedText = []
+    window.__copiedItems = 0
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.__copiedText.push(text)
+        },
+        write: async (items) => {
+          window.__copiedItems += items.length
+        },
+      },
+    })
+  })
+  await app.locator('.doc-row[data-row-index="0"] button[title="复制译文"]').click()
+  await app.locator('.notice').filter({ hasText: '译文已复制' }).waitFor()
+  await app.locator('.copy-page-btn').click()
+  await app.locator('.notice').filter({ hasText: '本页内容已复制' }).waitFor()
+  await app.getByRole('button', { name: '复制 PNG' }).click()
+  await app.locator('.notice').filter({ hasText: '译图已复制' }).waitFor()
+  const clipboardResult = await app.evaluate(() => ({
+    texts: window.__copiedText,
+    items: window.__copiedItems,
+  }))
+  assert.equal(clipboardResult.texts.length, 2)
+  assert.match(clipboardResult.texts[0], /^译文 /)
+  assert.match(clipboardResult.texts[1], /Field Notes\n译文 Field Notes/)
+  assert.equal(clipboardResult.items, 1)
+})
