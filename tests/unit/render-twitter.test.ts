@@ -193,3 +193,92 @@ test('renderSegment covers simple text replacement, grid/flex layout placement, 
     await dom.restore()
   }
 })
+
+test('renderSegment shares one constructed CSSStyleSheet across 60 segments and addSheet falls back to inline style', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/' })
+  const OriginalSheet = globalThis.CSSStyleSheet
+  let constructed = 0
+  let replaced = 0
+  class CountingCSSStyleSheet extends OriginalSheet {
+    constructor() {
+      super()
+      constructed++
+    }
+    override replaceSync(text: string) {
+      replaced++
+      return super.replaceSync(text)
+    }
+  }
+  Object.defineProperty(globalThis, 'CSSStyleSheet', {
+    value: CountingCSSStyleSheet,
+    configurable: true,
+    writable: true,
+  })
+  try {
+    const { renderSegment } = await import('../../src/content/render')
+    const { addSheet } = await import('../../src/content/style')
+    const baseSettings = defaults('en-US')
+    const styles = ['plain', 'line', 'tint', 'underline', 'blur'] as const
+    const accents = ['#066f62', '#2563eb', '#dc2626', '#7c3aed']
+    const rendered = []
+    for (let i = 0; i < 60; i++) {
+      const p = document.createElement('p')
+      const span = document.createElement('span')
+      span.textContent = `Segment ${i}`
+      p.append(span)
+      document.body.append(p)
+      const mode = i % 2 === 0 ? 'dual' : 'only'
+      const style = styles[i % styles.length]
+      const accent = accents[i % accents.length]
+      const r = renderSegment(
+        { parent: p, nodes: [span], text: `Segment ${i}`, marks: [], hint: 'en' },
+        { text: `译文 ${i}` },
+        { ...baseSettings, mode, style, scale: mode === 'only' ? 110 : 100, accent },
+      )
+      rendered.push({ r, mode, style, accent })
+    }
+
+    assert.equal(constructed, 1, 'must allocate only one CSSStyleSheet across 60 segments')
+    assert.equal(replaced, 1, 'must call replaceSync only once across 60 segments')
+
+    const sharedSheet = rendered[0].r.host!.shadowRoot!.adoptedStyleSheets[0]
+    assert.ok(sharedSheet instanceof CountingCSSStyleSheet)
+    for (const { r, mode, style, accent } of rendered) {
+      const shadow = r.host!.shadowRoot!
+      assert.equal(shadow.adoptedStyleSheets.length, 1)
+      assert.equal(shadow.adoptedStyleSheets[0], sharedSheet)
+      const textEl = shadow.querySelector('.text') as HTMLElement
+      assert.equal(textEl.style.getPropertyValue('--accent'), accent)
+      if (mode === 'only') {
+        assert.ok(textEl.classList.contains('only'))
+        assert.ok(textEl.classList.contains('plain'))
+      } else {
+        assert.ok(!textEl.classList.contains('only'))
+        assert.ok(textEl.classList.contains(style))
+      }
+      r.restore()
+    }
+
+    // Fallback path: when adoptedStyleSheets throws, addSheet appends an inline <style> element.
+    const fallbackHost = document.createElement('div')
+    document.body.append(fallbackHost)
+    const fallbackShadow = fallbackHost.attachShadow({ mode: 'open' })
+    Object.defineProperty(fallbackShadow, 'adoptedStyleSheets', {
+      get() {
+        throw new Error('adoptedStyleSheets unsupported')
+      },
+      configurable: true,
+    })
+    addSheet(fallbackShadow, '.fallback { color: red }')
+    const inlineStyle = fallbackShadow.querySelector('style')
+    assert.ok(inlineStyle, 'must fall back to inline <style> element when adoptedStyleSheets throws')
+    assert.equal(inlineStyle.textContent, '.fallback { color: red }')
+  } finally {
+    Object.defineProperty(globalThis, 'CSSStyleSheet', {
+      value: OriginalSheet,
+      configurable: true,
+      writable: true,
+    })
+    await dom.restore()
+  }
+})
