@@ -1,22 +1,39 @@
-import { endpoint, engineIds, engine, type EngineId } from './catalog'
+import {
+  engine,
+  isValidProfileId,
+  profileEndpoint,
+  profileIds,
+  resolveEngineId,
+  type ProfileId,
+} from './catalog'
 import { type Bookmark, type Settings, normalizeSettings } from './settings'
 import type { Config, Protocol } from './messages'
 
 type KeyEntry = { url: string; key: string }
-type Vault = Partial<Record<EngineId, KeyEntry>>
+type Vault = Partial<Record<ProfileId, KeyEntry>>
 export interface State {
   settings: Settings
   vault: Vault
   approved?: string
   connectionId?: string
 }
+export function normalizeVault(raw: unknown): Vault {
+  const vault: Vault = {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return vault
+  for (const [id, entry] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isValidProfileId(id) || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const { url, key } = entry as Record<string, unknown>
+    if (typeof url === 'string' && typeof key === 'string') vault[id] = { url, key }
+  }
+  return vault
+}
 export function signature(s: Settings) {
-  return JSON.stringify([s.provider, endpoint(s.provider, s.profiles[s.provider])])
+  return JSON.stringify([s.provider, profileEndpoint(s.provider, s.profiles)])
 }
-export function secret(state: State, id: EngineId) {
-  return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]))
+export function secret(state: State, id: ProfileId) {
+  return boundKey(state.vault, id, profileEndpoint(id, state.settings.profiles))
 }
-export function boundKey(vault: Vault | undefined, id: EngineId, url: string) {
+export function boundKey(vault: Vault | undefined, id: ProfileId, url: string) {
   const entry = vault?.[id]
   return entry && entry.url === url && typeof entry.key === 'string' ? entry.key : undefined
 }
@@ -27,7 +44,7 @@ export function publicConfig(state: State): Config {
   return {
     settings: { ...state.settings, connectionId: state.connectionId },
     approved: approved(state),
-    configured: engineIds.filter((id) => !!secret(state, id)),
+    configured: profileIds(state.settings.profiles).filter((id) => !!secret(state, id)),
   }
 }
 
@@ -42,34 +59,51 @@ function uniqueId() {
 }
 export function withSettings(
   state: State,
-  { patch, secret: key, approve }: Protocol['save'][0],
+  { patch, secret: key, approve, targetProfileId, activate }: Protocol['save'][0],
   revoke = false,
 ) {
-  const settings = normalizeSettings({ ...state.settings, ...patch })
-  const id = settings.provider
-  const url = endpoint(id, settings.profiles[id])
-  const vault = { ...state.vault }
-  // A credential is valid for exactly one endpoint, including its path.
-  for (const engineId of engineIds) {
-    if (endpoint(engineId, settings.profiles[engineId]) !== vault[engineId]?.url) delete vault[engineId]
+  const merged = {
+    ...state.settings,
+    ...patch,
+    ...(activate === true && targetProfileId && patch.provider === undefined
+      ? { provider: targetProfileId }
+      : {}),
+  }
+  const settings = normalizeSettings(merged)
+  const activeId = settings.provider
+  const targetId = targetProfileId ?? activeId
+  const targetEngine = resolveEngineId(targetId, settings.profiles)
+  const vault = normalizeVault(state.vault)
+  // A credential is valid for exactly one profile and endpoint, including its path.
+  for (const profileId of Object.keys(vault)) {
+    const base = resolveEngineId(profileId, settings.profiles)
+    if (!base || profileEndpoint(profileId, settings.profiles) !== vault[profileId]?.url)
+      delete vault[profileId]
   }
   if (key !== undefined) {
+    if (!targetEngine) throw new Error('invalid')
     if (typeof key !== 'string' || key.length > 4096 || /[\r\n]/.test(key)) throw new Error('key')
-    if (key.trim()) vault[id] = { key: key.trim(), url }
-    else delete vault[id]
+    const url = profileEndpoint(targetId, settings.profiles)
+    if (key.trim()) vault[targetId] = { key: key.trim(), url }
+    else delete vault[targetId]
   }
-  const changed =
+  const activeSecretBefore = secret(state, state.settings.provider)
+  const activeSecretAfter = boundKey(vault, activeId, profileEndpoint(activeId, settings.profiles))
+  const activeChanged =
     revoke ||
-    key !== undefined ||
     signature(state.settings) !== signature(settings) ||
-    JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id])
+    JSON.stringify(settings.profiles[activeId]) !== JSON.stringify(state.settings.profiles[activeId]) ||
+    activeSecretBefore !== activeSecretAfter ||
+    (key !== undefined && targetId === activeId)
   const next = {
     settings,
     vault,
-    approved: approve ? signature(settings) : changed ? '' : state.approved,
-    connectionId: changed ? uniqueId() : state.connectionId,
+    approved: approve ? signature(settings) : activeChanged ? '' : state.approved,
+    connectionId: activeChanged ? uniqueId() : state.connectionId,
   }
-  if (approve && !engine(id).free && !secret(next, id)) throw new Error('key')
+  const activeEngine = resolveEngineId(activeId, settings.profiles)
+  if (approve && activeEngine && !engine(activeEngine).free && !secret(next, activeId))
+    throw new Error('key')
   return next
 }
 

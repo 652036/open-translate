@@ -22,7 +22,7 @@ import {
 } from '../shared/settings'
 import { confirmProvider, rpc } from '../shared/messages'
 import { codeOf } from '../shared/errors'
-import { engine } from '../shared/catalog'
+import { profileName } from '../shared/catalog'
 import { languages as languageList, type Lang } from '../shared/languages'
 import { Language, Pair, Tabs, Toggle, downloadJSON, useSession, languageName } from './common'
 
@@ -463,8 +463,8 @@ export function Sites() {
           <small>
             {form.action === 'auto'
               ? t(
-                  `网页文字将自动交给 ${engine(s.provider).name} 处理。`,
-                  `Page text will be processed automatically by ${engine(s.provider).name}.`,
+                  `网页文字将自动交给 ${profileName(s.provider, s.profiles)} 处理。`,
+                  `Page text will be processed automatically by ${profileName(s.provider, s.profiles)}.`,
                 )
               : t('使用 CSS 选择器，多个区域用逗号分隔。', 'Separate CSS selectors with commas.')}
           </small>

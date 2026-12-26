@@ -1,5 +1,5 @@
 import type { Bookmark, Settings, Rule } from './settings'
-import { webProvider, type EngineId } from './catalog'
+import { webProvider, type ProfileId } from './catalog'
 import type { Lang, Source } from './languages'
 import { localTranslate } from './native'
 import { needsSense, senseHints, type SelectionFrame, type LocalWindow } from './senses'
@@ -35,7 +35,7 @@ export type Action =
   | 'retry'
   | 'screenshot'
 export type PageMessage = { action: Action; approved?: boolean }
-export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
+export type Config = { settings: Settings; approved: boolean; configured: ProfileId[] }
 export type Translation = { text: string; detected?: Lang }
 export const serviceSample = 'Hello, world!'
 type Connection = Pick<Settings, 'provider' | 'connectionId'>
@@ -58,7 +58,16 @@ export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?
 export interface Protocol {
   speechWorker: [undefined, string]
   config: [undefined, Config]
-  save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
+  save: [
+    {
+      patch: Partial<Settings>
+      secret?: string
+      approve?: boolean
+      targetProfileId?: ProfileId
+      activate?: boolean
+    },
+    Config,
+  ]
   approve: [Connection, boolean]
   revoke: [undefined, Config]
   translate: [Batch, Translation]
@@ -93,12 +102,16 @@ export async function rpc<K extends keyof Protocol>(
 export function confirmProvider({ provider, connectionId }: Settings) {
   return rpc('approve', { provider, connectionId })
 }
-export async function testSavedService(s: Settings, group: string) {
+export async function testSavedService(
+  s: Settings,
+  group: string,
+  targetProfileId: ProfileId = s.provider,
+) {
   const target = s.target === 'en' ? 'zh-CN' : s.target
-  if (s.provider === 'native')
+  if (targetProfileId === 'native')
     return localTranslate({ ...s, glossary: [], enhance: false }, serviceSample, 'en', target)
   const result = await rpc('translate', {
-    provider: s.provider,
+    provider: targetProfileId,
     connectionId: s.connectionId,
     source: 'en',
     target,

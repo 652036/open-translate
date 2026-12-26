@@ -24,7 +24,7 @@ import {
   RefreshCw,
   WandSparkles,
 } from 'lucide-preact'
-import { engine } from '../shared/catalog'
+import { engine, profileName, resolveEngineId } from '../shared/catalog'
 import { matchingRule, type Rule } from '../shared/settings'
 import type { Page, PageState, Action } from '../shared/messages'
 import { Pair, Tabs, ProviderSelect, Toggle, useSession } from '../ui/common'
@@ -59,7 +59,7 @@ export function Quick({
   }
   async function enableAuto(enabled: boolean) {
     if (enabled && !config.approved) {
-      const name = engine(s.provider).name
+      const name = profileName(s.provider, s.profiles)
       if (
         !window.confirm(
           t('后续访问本网站时，自动将待译文字发送至 ', 'Automatically send text from this site to ') +
@@ -144,7 +144,7 @@ export function Quick({
             {s.pageCaptions
               ? t('点击翻译会发送正文和视频字幕至 ', 'Translating sends text and video captions to ')
               : t('点击翻译即同意发送待译文字至 ', 'Translating sends text to ')}
-            {engine(s.provider).name}
+            {profileName(s.provider, s.profiles)}
           </p>
         )}
         {page.failed > 0 && (
@@ -164,12 +164,14 @@ export function Quick({
           <ProviderSelect
             value={s.provider}
             change={(provider) => {
-              const def = engine(provider)
+              const base = resolveEngineId(provider, s.profiles)
+              if (!base) return
+              const def = engine(base)
               if (
                 (!def.free && !config.configured.includes(provider)) ||
                 (def.custom && !s.profiles[provider])
               )
-                return open('services', 'engine=' + provider)
+                return open('services', 'engine=' + encodeURIComponent(provider))
               save({ provider }).catch(error)
             }}
           />

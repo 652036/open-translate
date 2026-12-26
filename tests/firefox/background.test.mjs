@@ -92,6 +92,13 @@ test('synthetic API key is sent to OpenAI via BiDi intercept and isolated from c
   assert.equal((await rpc('config')).approved, false)
   assert.equal(openaiCalls.length, 0)
   await keys(app, '\ue007')
+  await until(app, '(document.querySelector("main")?.textContent ?? "").includes("已设为默认服务")')
+  await callFunction(app, () => {
+    const buttons = Array.from(document.querySelectorAll('.service-submit button'))
+    const testBtn = buttons.find((b) => b.textContent?.trim() === '测试')
+    testBtn?.focus()
+  })
+  await keys(app, '\ue007')
 
   await until(
     app,

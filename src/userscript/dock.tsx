@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Languages, RotateCcw, Settings2, Star, X } from 'lucide-preact'
 import type { PageState } from '../shared/messages'
-import { engine } from '../shared/catalog'
+import { profileName } from '../shared/catalog'
 import { matchingRule } from '../shared/settings'
 import { languageName, useSession } from '../ui/common'
 import { dockKey, read } from './runtime'
@@ -81,7 +81,8 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
     !config.approved && options.click === 'translate' && !enabled
       ? (s.pageCaptions
           ? t('点击发送正文和视频字幕至 ', 'Click to send text and video captions to ')
-          : t('点击即同意发送待译文字至 ', 'Click to send text to ')) + engine(s.provider).name
+          : t('点击即同意发送待译文字至 ', 'Click to send text to ')) +
+        profileName(s.provider, s.profiles)
       : undefined
   const delayHide = () => {
     clearTimeout(hide.current)

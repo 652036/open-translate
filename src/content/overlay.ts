@@ -1,6 +1,6 @@
 import type { SelectionFrame, LocalWindow } from '../shared/senses'
 import { addSheet } from './style'
-import { engine } from '../shared/catalog'
+import { profileName } from '../shared/catalog'
 import { choose, type Settings } from '../shared/settings'
 import { explain } from '../shared/errors'
 import { rpc, translate, newGroup, cancel } from '../shared/messages'
@@ -186,7 +186,7 @@ export class Overlay {
   }
   voicePrompt(accept: () => void) {
     const panel = this.card(this.t('英语声音翻译', 'Translate English audio'))
-    const provider = engine(this.s.provider).name
+    const provider = profileName(this.s.provider, this.s.profiles)
     const destination =
       this.s.target === 'en' || this.s.provider === 'native'
         ? this.t('文字仅在本机处理。', 'Text stays on this device.')
@@ -218,7 +218,7 @@ export class Overlay {
   }
   consent(accept: () => void) {
     const panel = this.card('Open Translate')
-    const provider = engine(this.s.provider).name
+    const provider = profileName(this.s.provider, this.s.profiles)
     panel.append(
       element(
         'p',
@@ -256,7 +256,7 @@ export class Overlay {
     const s = this.s
     const target = draft ? s.writing : s.target
     const source = draft ? 'auto' : s.source
-    const panel = this.card(`${engine(s.provider).name}   ·   ${target}`)
+    const panel = this.card(`${profileName(s.provider, s.profiles)}   ·   ${target}`)
     const group = (this.group = newGroup())
     const value = element('div', 'result', this.t('正在翻译…', 'Translating…'))
     value.setAttribute('role', 'status')

@@ -1,5 +1,12 @@
 import { maxCooldownMs } from './rate'
-import { engine, translationURL, type EngineId, type Profile } from '../shared/catalog'
+import {
+  engine,
+  engineOf,
+  translationURL,
+  type EngineId,
+  type Profile,
+  type ProfileId,
+} from '../shared/catalog'
 import { modelHeaders } from './models'
 import { languages, normalizeLang, type Source, type Lang } from '../shared/languages'
 import type { Translation } from '../shared/messages'
@@ -7,7 +14,7 @@ import type { Settings } from '../shared/settings'
 import type { SelectionFrame } from '../shared/senses'
 
 export type Job = {
-  provider: EngineId
+  provider: ProfileId
   profile?: Profile
   key?: string
   source: Source
@@ -116,7 +123,8 @@ function useMicrosoftMarkers(input: string) {
   return /⟦\s*\d{1,12}\s*⟧/u.test(input) && !/OTM\s*\d+\s*Q/i.test(input)
 }
 export function buildRequest(job: Job) {
-  const { provider, profile, key, text, source, target } = job
+  const { profile, key, text, source, target } = job
+  const provider = engineOf(job.provider, profile ? { [job.provider]: profile } : undefined)
   const e = engine(provider)
   const url = translationURL(provider, profile)
   if (!key && !e.free) throw new Error('key')
@@ -304,10 +312,11 @@ export function extract(provider: EngineId, raw: unknown, original = '') {
 // Use only the language field accompanying the translation. Never expose
 // arbitrary response strings to a page or make a second request to detect it.
 export function extractTranslation(job: Job, raw: unknown): Translation {
-  const text = extract(job.provider, raw, job.text)
+  const provider = engineOf(job.provider, job.profile ? { [job.provider]: job.profile } : undefined)
+  const text = extract(provider, raw, job.text)
   const data = raw as any
   let code: unknown
-  switch (engine(job.provider).kind) {
+  switch (engine(provider).kind) {
     case 'gtx':
       code = data?.[2]
       break
@@ -382,7 +391,8 @@ async function readBoundedText(response: Response, signal: AbortSignal): Promise
 }
 
 export async function requestWithSource(job: Job, signal?: AbortSignal): Promise<Translation> {
-  const raw = await requestJSON(buildRequest(job), engine(job.provider).model ? 45000 : 18000, signal)
+  const provider = engineOf(job.provider, job.profile ? { [job.provider]: job.profile } : undefined)
+  const raw = await requestJSON(buildRequest(job), engine(provider).model ? 45000 : 18000, signal)
   return extractTranslation(job, raw)
 }
 

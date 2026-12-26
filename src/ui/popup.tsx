@@ -28,7 +28,7 @@ import {
   type Action,
 } from '../shared/messages'
 import { matchingRule } from '../shared/settings'
-import { engine } from '../shared/catalog'
+import { engine, engineOf, profileName, resolveEngineId } from '../shared/catalog'
 import { explain } from '../shared/errors'
 
 export function parseTabUrl(url?: string) {
@@ -53,7 +53,8 @@ export function Popup() {
   const rule = matchingRule(s.rules, domain)
   const blocked = rule?.action === 'never'
   const running = !!state?.running
-  const service = engine(s.provider)
+  const service = engine(engineOf(s.provider, s.profiles))
+  const serviceName = profileName(s.provider, s.profiles)
   const open = (page: Page) =>
     rpc('open', { page })
       .then(() => window.close())
@@ -225,12 +226,12 @@ export function Popup() {
             <div class="fine">
               {s.pageCaptions
                 ? t(
-                    `翻译时，正文和视频字幕将发送到 ${service.name}。`,
-                    `Text and video captions will go to ${service.name}.`,
+                    `翻译时，正文和视频字幕将发送到 ${serviceName}。`,
+                    `Text and video captions will go to ${serviceName}.`,
                   )
                 : t(
-                    `翻译时，文字将发送到 ${service.name}。`,
-                    `Translating sends text to ${service.name}.`,
+                    `翻译时，文字将发送到 ${serviceName}。`,
+                    `Translating sends text to ${serviceName}.`,
                   )}
             </div>
           )
@@ -252,12 +253,14 @@ export function Popup() {
           <ProviderSelect
             value={s.provider}
             change={async (id) => {
+              const base = resolveEngineId(id, s.profiles)
+              if (!base) return
               if (
-                (!engine(id).free && !config.configured.includes(id)) ||
-                (engine(id).custom && !s.profiles[id])
+                (!engine(base).free && !config.configured.includes(id)) ||
+                (engine(base).custom && !s.profiles[id])
               ) {
                 await chrome.tabs.create({
-                  url: chrome.runtime.getURL('app.html#services?engine=' + id),
+                  url: chrome.runtime.getURL('app.html#services?engine=' + encodeURIComponent(id)),
                 })
                 window.close()
               } else save({ provider: id }).catch(error)

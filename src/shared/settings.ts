@@ -1,10 +1,12 @@
 import { type Lang, type Source, langCodes } from './languages'
 import {
-  type EngineId,
+  type ProfileId,
   type WebProvider,
   type Profile,
-  engineIds,
   engine,
+  isEngineId,
+  isCustomEngineId,
+  isValidProfileId,
   validEndpoint,
   supportsPrompt,
   supportsContext,
@@ -33,8 +35,8 @@ export type Bookmark = {
 export type Settings = {
   /** Runtime version for rejecting requests from tabs with stale service settings. */
   connectionId?: string
-  provider: EngineId
-  profiles: Partial<Record<EngineId, Profile>>
+  provider: ProfileId
+  profiles: Partial<Record<ProfileId, Profile>>
   minuteLimits: Partial<Record<WebProvider, number>>
   source: Source
   target: Lang
@@ -141,7 +143,6 @@ export function matchingRule(rules: Rule[], host: string): Rule | undefined {
 export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   const result = defaults(locale)
   if (!record(value)) return result
-  result.provider = pick(engineIds, value.provider, result.provider)
   result.source = pick(['auto', ...langCodes], value.source, result.source)
   result.target = pick(langCodes, value.target, result.target)
   result.writing = pick(langCodes, value.writing, result.writing)
@@ -179,20 +180,46 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
     if (typeof value[key] === 'boolean') result[key] = value[key]
   }
   if (record(value.profiles)) {
-    for (const id of engineIds) {
-      const p = value.profiles[id]
-      if (!record(p)) continue
-      const url = clean(p.url, 1024)
-      result.profiles[id] = {
-        url: engine(id).custom && validEndpoint(url) ? url : undefined,
-        model: clean(p.model, 128) || undefined,
-        region: clean(p.region, 64) || undefined,
-        guide: supportsPrompt(id) ? clean(p.guide, 500) || undefined : undefined,
-        context: supportsContext(id) && p.context === true ? true : undefined,
-        pageContext: supportsContext(id) && p.pageContext === true ? true : undefined,
-        selectionContext: supportsSelectionContext(id) && p.selectionContext === true ? true : undefined,
+    let customCount = 0
+    for (const [id, p] of Object.entries(value.profiles)) {
+      if (!record(p) || !isValidProfileId(id)) continue
+      if (isEngineId(id)) {
+        const url = clean(p.url, 1024)
+        const name = engine(id).custom ? clean(p.name, 80) || undefined : undefined
+        result.profiles[id] = {
+          ...(name ? { name } : {}),
+          url: engine(id).custom && validEndpoint(url) ? url : undefined,
+          model: clean(p.model, 128) || undefined,
+          region: clean(p.region, 64) || undefined,
+          guide: supportsPrompt(id) ? clean(p.guide, 500) || undefined : undefined,
+          context: supportsContext(id) && p.context === true ? true : undefined,
+          pageContext: supportsContext(id) && p.pageContext === true ? true : undefined,
+          selectionContext:
+            supportsSelectionContext(id) && p.selectionContext === true ? true : undefined,
+        }
+      } else if (typeof p.engineId === 'string' && isCustomEngineId(p.engineId) && customCount < 100) {
+        const base = p.engineId
+        const url = clean(p.url, 1024)
+        result.profiles[id] = {
+          engineId: base,
+          name: clean(p.name, 80) || engine(base).name,
+          url: validEndpoint(url) ? url : undefined,
+          model: clean(p.model, 128) || undefined,
+          guide: supportsPrompt(base) ? clean(p.guide, 500) || undefined : undefined,
+          context: supportsContext(base) && p.context === true ? true : undefined,
+          pageContext: supportsContext(base) && p.pageContext === true ? true : undefined,
+          selectionContext:
+            supportsSelectionContext(base) && p.selectionContext === true ? true : undefined,
+        }
+        customCount++
       }
     }
+  }
+  if (
+    typeof value.provider === 'string' &&
+    (isEngineId(value.provider) || Object.hasOwn(result.profiles, value.provider))
+  ) {
+    result.provider = value.provider
   }
   if (Array.isArray(value.rules)) {
     for (const raw of value.rules.slice(0, 500)) {

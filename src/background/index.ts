@@ -18,7 +18,7 @@ import {
   serviceSample,
 } from '../shared/messages'
 import { codeOf } from '../shared/errors'
-import { engine, endpoint, originPattern } from '../shared/catalog'
+import { engine, endpoint, isEngineId, originPattern, resolveEngineId } from '../shared/catalog'
 import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
@@ -163,7 +163,8 @@ async function notifyTabs() {
 }
 async function remote(data: Protocol['translate'][0], sender: chrome.runtime.MessageSender) {
   const { text, provider, source, target, hint, group } = data
-  if (data.serviceTest && (!sender.url?.startsWith(extension) || text !== serviceSample))
+  const isServiceTest = data.serviceTest === true
+  if (isServiceTest && (!sender.url?.startsWith(extension) || text !== serviceSample))
     throw new Error('invalid')
   const start = generation
   if (typeof text !== 'string' || text.length > 30000 || !text.trim()) throw new Error('length')
@@ -171,16 +172,22 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
     throw new Error('invalid')
   const state = await readState()
   const s = state.settings
-  if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
-  if (!approved(state)) throw new Error('consent')
+  const baseEngine = resolveEngineId(provider, s.profiles)
+  if (!baseEngine) throw new Error(isServiceTest ? 'invalid' : 'changed')
+  if (isServiceTest) {
+    if (data.connectionId !== state.connectionId) throw new Error('changed')
+  } else {
+    if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
+    if (!approved(state)) throw new Error('consent')
+  }
   if (sender.url && !sender.url.startsWith(extension)) {
     const rule = matchingRule(s.rules, new URL(sender.url).hostname)
     if (rule?.action === 'never') throw new Error('blocked')
   }
   const profile = s.profiles[provider]
   if (
-    (engine(provider).custom || engine(provider).optional) &&
-    !(await chrome.permissions.contains({ origins: [originPattern(endpoint(provider, profile))] }))
+    (engine(baseEngine).custom || engine(baseEngine).optional) &&
+    !(await chrome.permissions.contains({ origins: [originPattern(endpoint(baseEngine, profile))] }))
   )
     throw new Error('permission')
   if (start !== generation) throw new Error('changed')
@@ -197,7 +204,7 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
   try {
     return await queue.translateWithSource(
       {
-        provider,
+        provider: baseEngine,
         profile,
         key: secret(state, provider),
         source,
@@ -217,7 +224,7 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
       hint,
       s,
       record.controller.signal,
-      data.serviceTest === true,
+      isServiceTest,
     )
   } finally {
     if (--record.users === 0 && groups.get(name) === record) groups.delete(name)
@@ -260,12 +267,14 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         s.rules = r ? [r] : []
         if (s.provider !== 'native') s.glossary = []
         const profile = s.profiles[s.provider]
+        const customActive = !isEngineId(s.provider) && !!profile?.engineId
         s.profiles =
-          profile?.pageContext || profile?.selectionContext
+          customActive || profile?.pageContext || profile?.selectionContext
             ? {
                 [s.provider]: {
-                  pageContext: profile.pageContext,
-                  selectionContext: profile.selectionContext,
+                  ...(customActive ? { engineId: profile!.engineId, name: profile!.name } : {}),
+                  ...(profile?.pageContext ? { pageContext: profile.pageContext } : {}),
+                  ...(profile?.selectionContext ? { selectionContext: profile.selectionContext } : {}),
                 },
               }
             : {}
@@ -314,10 +323,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
           queue.clear()
         } else if (
           type === 'save' &&
-          (change.secret !== undefined ||
-            ['provider', 'profiles', 'glossary', 'tone', 'cache', 'enhance'].some((k) =>
-              Object.hasOwn(change.patch, k),
-            ))
+          ['glossary', 'tone', 'cache', 'enhance'].some((k) => Object.hasOwn(change.patch, k))
         )
           queue.clear()
         return publicConfig(next)
