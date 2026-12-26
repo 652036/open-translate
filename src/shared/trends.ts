@@ -2,17 +2,23 @@
 // in a list. Match each numeric pair independently, before restoring any
 // opaque strings. Never infer a trend from arbitrary neighbouring numbers.
 const number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`
-const unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,10}(?:[·/][a-zA-Z]{1,6})?)`
+const unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,20}(?:[·/][a-zA-Z]{1,10})?)`
 const pair = new RegExp(
   String.raw`\bfrom[ \t]+([$€£¥]?)(${number})(?:[ \t]*(${unit}))?[ \t]+to[ \t]+([$€£¥]?)(${number})(?![.:,]\d|[\d/])`,
   'gi',
 )
 const direction = new RegExp(
-  String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,10}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
+  String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,20}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
   'gu',
 )
 const descending = /^(?:减|減|降|跌|下)/
 const trailingUnit = new RegExp('^[ \\t]*(' + unit + ')(?![a-zA-Z/·])')
+const trailingScale = /^[ \t]*(?:k|m|b|t|thousand|million|billion|trillion)(?![a-zA-Z/·])/i
+const trailingOrdinal = /^[ \t]*(?:st|nd|rd|th)\b/i
+const englishClauseBoundary = /[.!?;\n,]/
+const englishRanking = /\b(?:rank(?:ings?|ed|s)?|leaderboards?|standings|position|seed|place|odds)\b/i
+const chineseClauseBoundary = /[。！？；，.!?;,\n]/
+const chineseRanking = /排名|排行|积分榜|積分榜|榜单|榜單|名次|位次|顺位|順位/u
 const numeric = (s: string) => Number(s.replaceAll(',', '').replace('−', '-'))
 
 // Check equivalent monetary amounts after localisation ($1.5M → 150 万美元).
@@ -83,16 +89,16 @@ export function repairTrends(source: string, output: string, traditional: boolea
       continue
     const prefix = source
       .slice(Math.max(0, match.index - 65), match.index)
-      .split(/[.!?;\n,]/)
+      .split(englishClauseBoundary)
       .at(-1)!
-    if (/\b(?:rank(?:ing|ed|s)?|leaderboard|standings|position|seed|place|odds)\b/i.test(prefix))
-      continue
-    const rest = source.slice(match.index + phrase.length, match.index + phrase.length + 24)
+    const rest = source.slice(match.index + phrase.length, match.index + phrase.length + 65)
+    const suffix = rest.split(englishClauseBoundary)[0]
+    if (englishRanking.test(prefix) || englishRanking.test(suffix)) continue
     const second = trailingUnit.exec(rest)?.[1]
     // "12 to 5 ms" shares a unit. "12 ms to 5 s" requires conversion.
     if (first && first !== second) continue
-    if (!first && second && /^(?:k|m|b|t|thousand|million|billion|trillion)$/i.test(second)) continue
-    if (/^[ \t]*(?:st|nd|rd|th)\b/i.test(rest) || (/^[ \t]*[a-zA-Z]/.test(rest) && !second)) continue
+    if (!first && trailingScale.test(rest)) continue
+    if (trailingOrdinal.test(rest)) continue
     if (leftCurrency && (!first || Object.hasOwn(powers, first.toLowerCase()))) {
       const amount = moneyKey(leftCurrency, start, first ?? '', end, first ?? '')
       amounts.set(amount, amounts.has(amount) ? undefined : a > b)
@@ -124,7 +130,23 @@ export function repairTrends(source: string, output: string, traditional: boolea
       if (!a || !b || a.name !== b.name) return whole
       down = amounts.get(moneyKey(a.currency, start, a.unit, end, b.unit))
     } else if (/[万萬亿億]/u.test(unitA) || /^[ \t]*[万萬亿億]/u.test(unitB)) return whole
-    if (down === undefined || down === descending.test(verb) || /[名位第]/u.test(before)) return whole
+    const zhBefore = output
+      .slice(Math.max(0, offset - 65), offset)
+      .split(chineseClauseBoundary)
+      .at(-1)!
+    const zhAfter = output
+      .slice(offset + whole.length, offset + whole.length + 65)
+      .split(chineseClauseBoundary)[0]
+    if (
+      down === undefined ||
+      down === descending.test(verb) ||
+      /[名位第]/u.test(before) ||
+      /^[ \t]*[名位]/u.test(unitB) ||
+      chineseRanking.test(zhBefore) ||
+      chineseRanking.test(before) ||
+      chineseRanking.test(zhAfter)
+    )
+      return whole
     let corrected = down ? '下降' : '上升'
     if (verb.length === 1) corrected = down ? '降' : '升'
     else if (down && verb === '增加') corrected = traditional ? '減少' : '减少'

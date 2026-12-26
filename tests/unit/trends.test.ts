@@ -129,3 +129,95 @@ test('Direction repairs stay inside enhanced web English-to-Chinese and outside 
     response,
   )
 })
+
+test('Bidirectional English and Chinese ranking guards stop at clause boundaries', () => {
+  for (const [source, output] of [
+    ['We moved from 5 to 1 in the rankings.', '我们在排名中从 5 上升到 1。'],
+    ['Our app climbed from 12 to 3 on the leaderboard.', '我们的应用在排行榜上从 12 上升到 3。'],
+    ['The team rose from 8 to 2 in the standings.', '球队在积分榜上从 8 上升到 2。'],
+    ['We moved from 5 to 1 in the rankings.', '我们从 5 上升到 1。'],
+    ['Our app climbed from 12 to 3 on the leaderboard.', '我们的应用从 12 上升到 3。'],
+    ['The team rose from 8 to 2 in the standings.', '球队从 8 上升到 2。'],
+  ]) {
+    assert.equal(repairTrends(source, output, false), output, source)
+  }
+
+  for (const output of [
+    '我们在排名中从 5 上升到 1。',
+    '我们在排行中从 5 上升到 1。',
+    '积分榜从 5 上升到 1。',
+    '積分榜從 5 上升到 1。',
+    '榜单从 5 上升到 1。',
+    '榜單從 5 上升到 1。',
+    '名次从 5 上升到 1。',
+    '位次从 5 上升到 1。',
+    '顺位从 5 上升到 1。',
+    '順位從 5 上升到 1。',
+    '我们从 5 上升到 1（排名）。',
+    '球队从 5 上升到 1 的积分榜位置。',
+    '我们从 5 上升到 1 名。',
+  ]) {
+    assert.equal(repairTrends('We moved from 5 to 1.', output, false), output, output)
+  }
+
+  assert.equal(
+    repairTrends(
+      'We moved from 5 to 1 in the rankings, and errors dropped from 100 to 20.',
+      '我们在排名中从 5 上升到 1，错误数从 100 增加到 20。',
+      false,
+    ),
+    '我们在排名中从 5 上升到 1，错误数从 100 减少到 20。',
+  )
+  assert.equal(
+    repairTrends(
+      'Errors dropped from 100 to 20. We moved from 5 to 1 in the rankings.',
+      '错误数从 100 增加到 20。我们在排名中从 5 上升到 1。',
+      false,
+    ),
+    '错误数从 100 减少到 20。我们在排名中从 5 上升到 1。',
+  )
+})
+
+test('Unitless pairs before long words and explicit >10-letter units are repaired without loosening unit guards', () => {
+  assert.equal(
+    repairTrends('Errors dropped from 100 to 20 immediately.', '错误数立即从 100 增加到 20。', false),
+    '错误数立即从 100 减少到 20。',
+  )
+  assert.equal(
+    repairTrends('Errors dropped from 100 to 20 immediately.', '錯誤數立即從 100 增加到 20。', true),
+    '錯誤數立即從 100 減少到 20。',
+  )
+  assert.equal(
+    repairTrends('Latency fell from 500 to 120 significantly.', '延迟显著从 500 增加到 120。', false),
+    '延迟显著从 500 减少到 120。',
+  )
+  assert.equal(
+    repairTrends('Latency fell from 500 to 120 significantly.', '延遲顯著從 500 增加到 120。', true),
+    '延遲顯著從 500 減少到 120。',
+  )
+  assert.equal(
+    repairTrends(
+      'Latency dropped from 500 milliseconds to 120 milliseconds.',
+      '延迟从 500 毫秒增加到 120 毫秒。',
+      false,
+    ),
+    '延迟从 500 毫秒减少到 120 毫秒。',
+  )
+  assert.equal(
+    repairTrends(
+      'Jitter fell from 500 microseconds to 120 microseconds.',
+      '抖动从 500 microseconds 增加到 120 microseconds。',
+      false,
+    ),
+    '抖动从 500 microseconds 减少到 120 microseconds。',
+  )
+  for (const source of [
+    'Latency dropped from 500 milliseconds to 120 seconds.',
+    'Latency dropped from 500 ms to 120 milliseconds.',
+    'From 500 to 120 million immediately.',
+    'It moved from 500 to 120th immediately.',
+  ]) {
+    const text = '从 500 增加到 120。'
+    assert.equal(repairTrends(source, text, false), text, source)
+  }
+})
