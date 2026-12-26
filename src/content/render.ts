@@ -11,7 +11,7 @@ import {
   tweetControls,
   twitter,
 } from './twitter'
-import { compact } from '../shared/text'
+import { compact } from '../shared/text-utils'
 
 export interface Rendered {
   host?: HTMLElement

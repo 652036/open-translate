@@ -3,7 +3,8 @@ import { addSheet } from './style'
 import { engine } from '../shared/catalog'
 import { choose, type Settings } from '../shared/settings'
 import { explain } from '../shared/errors'
-import { rpc, translate, newGroup, cancel } from '../shared/messages'
+import { rpc, newGroup, cancel } from '../shared/messages'
+import { translate } from '../shared/translate'
 import type { Draft } from './input'
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') {

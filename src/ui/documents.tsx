@@ -22,8 +22,9 @@ import {
   ArrowRight,
   RefreshCw,
 } from 'lucide-preact'
-import { confirmProvider, newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
-import { markerList } from '../shared/text'
+import { confirmProvider, newGroup, cancel, rpc, type Handoff } from '../shared/messages'
+import { translate } from '../shared/translate'
+import { markerList } from '../shared/text-utils'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
 import { type DocumentModel, type Mode, type Row, asText, htmlExport, toBlob } from '../documents/model'

@@ -10,7 +10,7 @@ import {
   unzipSync,
   type Unzipped,
 } from 'fflate'
-import { compact, hasWords } from '../shared/text'
+import { compact, hasWords } from '../shared/text-utils'
 import { type DocumentModel, type Row, createRowLimiter } from './model'
 
 const CHUNK_BYTES = 256 * 1024

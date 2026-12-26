@@ -1,7 +1,8 @@
 import { type Rule, type Settings } from '../shared/settings'
 import { webProvider } from '../shared/catalog'
 import { codeOf } from '../shared/errors'
-import { cancel, newGroup, translateWithSource, type Translation } from '../shared/messages'
+import { cancel, newGroup, type Translation } from '../shared/messages'
+import { translateWithSource } from '../shared/translate'
 import { releaseTranslators } from '../shared/native'
 import { chunks, hasWords, maskTerms } from '../shared/text'
 import {

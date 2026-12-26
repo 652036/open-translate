@@ -1,5 +1,5 @@
 import type { PDFPageProxy, PDFDocumentProxy } from 'pdfjs-dist'
-import { compact, hasWords } from '../shared/text'
+import { compact, hasWords } from '../shared/text-utils'
 import {
   asText,
   createRowLimiter,
