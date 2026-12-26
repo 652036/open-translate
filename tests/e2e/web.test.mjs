@@ -72,6 +72,63 @@ test('action popup, smart extraction, consent, formatting, deduplication, switch
   assert.equal(await page.locator('body').innerHTML(), source)
   assert.equal(await app.evaluate(() => typeof chrome.runtime.id), 'string')
 })
+test('Back and forward keep separate translated paragraphs even when two entries share a URL', async (t) => {
+  const { site, save } = await setup(t)
+  await save({ mode: 'dual', scope: 'full' })
+  const { page, command } = await site(`<!doctype html><html lang=en>
+  <style>html{overflow-anchor:none}p{margin:0;height:160px}</style>
+  <main></main></html>`)
+  await page.evaluate(() => {
+    history.replaceState({ chapter: 1 }, '', location.href)
+    history.scrollRestoration = 'manual'
+    window.chapter = (chapter, pad = 0) => {
+      const main = document.querySelector('main')
+      main.style.paddingTop = pad + 'px'
+      main.innerHTML = Array.from(
+        { length: 18 },
+        (_, i) => '<p id="row' + i + '">We arrived at station ' + i + ' in chapter ' + chapter + '.</p>',
+      ).join('')
+      scrollTo(0, 0)
+    }
+    window.chapter(1)
+    addEventListener('popstate', (event) => window.chapter(event.state.chapter, 140))
+  })
+  await command('start')
+  const place = async (id, y) => {
+    await page.locator('#row' + id + ' ' + tr).waitFor()
+    await page.evaluate(
+      ([id, y]) => scrollBy(0, document.querySelector('#row' + id).getBoundingClientRect().top - y),
+      [id, y],
+    )
+  }
+  const verify = async (id, y) => {
+    await page.locator('#row' + id + ' ' + tr).waitFor()
+    await eventually(
+      async () =>
+        Math.abs(
+          (await page.locator('#row' + id).evaluate((el) => el.getBoundingClientRect().top)) - y,
+        ) < 2,
+    )
+  }
+  await place(4, 208)
+  await page.evaluate(() => {
+    history.pushState({ chapter: 2 }, '', location.href)
+    window.chapter(2)
+  })
+  await page.locator('#row0 ' + tr).waitFor()
+  assert.equal(await page.evaluate(() => scrollY), 0)
+  await place(7, 238)
+  await page.goBack()
+  await verify(4, 208)
+  await page.goForward()
+  await verify(7, 238)
+  await command('stop')
+  await page.goBack()
+  await page.waitForFunction(() => history.state.chapter === 1)
+  await delay(240)
+  assert.equal(await page.evaluate(() => scrollY), 0)
+})
+
 test('changes, lazy loading and provider output rendered as inert text', async (t) => {
   const { site, save, stub, calls } = await setup(t)
   await save({ glossary: [{ from: 'morning', to: '清晨', target: 'zh-CN' }] })
