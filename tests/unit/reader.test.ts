@@ -1235,3 +1235,303 @@ test('Reader probes one paragraph and stops after three network retries', async 
     Object.assign(globalThis, { window: priorWindow, document: priorDocument })
   }
 })
+
+test('Reader.restyle executes all restore() calls before getComputedStyle and all getComputedStyle calls before inserting hosts', async () => {
+  const priorSend = sendMessageImpl
+  const priorGetComputedStyle = globalThis.getComputedStyle
+  const origInsertBefore = FakeNode.prototype.insertBefore
+  const origAppendChild = FakeNode.prototype.appendChild
+  const origRemoveChild = FakeNode.prototype.removeChild
+
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+
+  const paragraphs = Array.from({ length: 5 }, (_, i) => el('p', {}, [`Restyle paragraph ${i}.`]))
+  resetBody(...paragraphs)
+
+  const reader = new Reader(makeSettings({ mode: 'dual', style: 'plain' }), undefined, () => {})
+  const io = intersectionObservers.at(-1)!
+  try {
+    reader.start('full')
+    for (const p of paragraphs) io.intersect(p)
+    await new Promise((r) => setTimeout(r, 30))
+    assert.equal(reader.stats.done, 5)
+
+    const phases: Array<'restore' | 'style' | 'insert'> = []
+    const isTranslationHost = (node: FakeNode) =>
+      node instanceof FakeHTMLElement && node.dataset.openTranslate === 'translation'
+
+    FakeNode.prototype.removeChild = function <T extends FakeNode>(this: FakeNode, child: T): T {
+      if (isTranslationHost(child)) phases.push('restore')
+      return origRemoveChild.call(this, child) as T
+    }
+    FakeNode.prototype.insertBefore = function <T extends FakeNode>(
+      this: FakeNode,
+      child: T,
+      ref: FakeNode | null,
+    ): T {
+      if (ref && isTranslationHost(child)) phases.push('insert')
+      return origInsertBefore.call(this, child, ref) as T
+    }
+    FakeNode.prototype.appendChild = function <T extends FakeNode>(this: FakeNode, child: T): T {
+      if (isTranslationHost(child)) phases.push('insert')
+      return origAppendChild.call(this, child) as T
+    }
+    Object.assign(globalThis, {
+      getComputedStyle(el: FakeElement) {
+        phases.push('style')
+        return priorGetComputedStyle(el as unknown as Element)
+      },
+    })
+
+    reader.restyle(makeSettings({ mode: 'dual', style: 'tint', accent: '#2563eb' }))
+
+    const restoreCount = phases.filter((p) => p === 'restore').length
+    const styleCount = phases.filter((p) => p === 'style').length
+    const insertCount = phases.filter((p) => p === 'insert').length
+    assert.equal(restoreCount, 5)
+    assert.ok(styleCount >= 5)
+    assert.equal(insertCount, 5)
+
+    const lastRestore = phases.lastIndexOf('restore')
+    const firstStyle = phases.indexOf('style')
+    const lastStyle = phases.lastIndexOf('style')
+    const firstInsert = phases.indexOf('insert')
+    assert.ok(
+      lastRestore < firstStyle,
+      `all restores must precede getComputedStyle: ${phases.join(',')}`,
+    )
+    assert.ok(lastStyle < firstInsert, `all getComputedStyle must precede inserts: ${phases.join(',')}`)
+  } finally {
+    FakeNode.prototype.insertBefore = origInsertBefore
+    FakeNode.prototype.appendChild = origAppendChild
+    FakeNode.prototype.removeChild = origRemoveChild
+    Object.assign(globalThis, { getComputedStyle: priorGetComputedStyle })
+    sendMessageImpl = priorSend
+    reader.stop()
+  }
+})
+
+test('Reader.execute batches up to 4 concurrent completions in one frame with one readingPosition and one resume scroll adjustment', async () => {
+  const priorSend = sendMessageImpl
+  const priorDocument = globalThis.document
+  const priorWindow = globalThis.window
+  const priorRaf = (globalThis as Record<string, unknown>).requestAnimationFrame
+  const priorCaf = (globalThis as Record<string, unknown>).cancelAnimationFrame
+  const priorInnerWidth = (globalThis as Record<string, unknown>).innerWidth
+
+  const rafQueue: Array<{ id: number; cb: FrameRequestCallback }> = []
+  let rafSeq = 0
+  let elementFromPointCalls = 0
+  const scrollByCalls: Array<{ top: number; behavior?: string }> = []
+
+  const paragraphs = Array.from({ length: 4 }, (_, i) => el('p', {}, [`Batch paragraph ${i}.`]))
+  resetBody(...paragraphs)
+
+  // Make each paragraph's bounding rect shift down by 20px once a translation host is inserted.
+  for (const p of paragraphs) {
+    p.getBoundingClientRect = () => {
+      const hasHost = p.childNodes.some(
+        (n) => n instanceof FakeHTMLElement && n.dataset.openTranslate === 'translation',
+      )
+      const top = hasHost ? 220 : 200
+      return { top, bottom: top + 40, left: 0, right: 400, width: 400, height: 40 }
+    }
+  }
+
+  const scroller = {
+    isConnected: true,
+    scrollTop: 500,
+    scrollHeight: 2000,
+    clientHeight: 900,
+    scrollBy(opts: { top: number; behavior?: string }) {
+      scrollByCalls.push(opts)
+    },
+  }
+
+  const resolvers = new Map<string, (value: unknown) => void>()
+  sendMessageImpl = (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return new Promise((resolve) => {
+        resolvers.set(text, resolve)
+      })
+    }
+    return Promise.resolve({ ok: true, value: undefined })
+  }
+
+  Object.assign(globalThis, {
+    innerWidth: 1000,
+    window: {
+      ...priorWindow,
+      addEventListener() {},
+      removeEventListener() {},
+    },
+    document: {
+      ...fakeDocument,
+      hidden: false,
+      scrollingElement: scroller,
+      elementFromPoint() {
+        elementFromPointCalls++
+        return paragraphs[0]
+      },
+    },
+    requestAnimationFrame(cb: FrameRequestCallback) {
+      const id = ++rafSeq
+      rafQueue.push({ id, cb })
+      return id
+    },
+    cancelAnimationFrame(id: number) {
+      const idx = rafQueue.findIndex((item) => item.id === id)
+      if (idx >= 0) rafQueue.splice(idx, 1)
+    },
+  })
+
+  const reader = new Reader(makeSettings({ mode: 'dual' }), undefined, () => {})
+  const io = intersectionObservers.at(-1)!
+  try {
+    reader.start('full')
+    for (const p of paragraphs) io.intersect(p)
+    await Promise.resolve()
+    assert.equal(resolvers.size, 4)
+
+    // Complete all 4 concurrent translations within the same frame.
+    for (const [text, resolve] of resolvers) {
+      resolve({ ok: true, value: { text: `ZH:${text}`, detected: 'en' } })
+    }
+    await new Promise((r) => setTimeout(r, 0))
+
+    assert.equal(rafQueue.length, 1, 'all 4 completions must coalesce into a single animation frame')
+    assert.equal(reader.stats.done, 0, 'commits must wait for the batched frame flush')
+
+    const frame = rafQueue.shift()!
+    frame.cb(16)
+    await new Promise((r) => setTimeout(r, 0))
+
+    assert.equal(reader.stats.done, 4)
+    assert.equal(elementFromPointCalls, 1, 'readingPosition must measure once for the entire batch')
+    assert.equal(scrollByCalls.length, 1, 'resume must adjust scroll once for the entire batch')
+    assert.equal(scrollByCalls[0].top, 20)
+  } finally {
+    reader.stop()
+    sendMessageImpl = priorSend
+    Object.assign(globalThis, {
+      document: priorDocument,
+      window: priorWindow,
+      requestAnimationFrame: priorRaf,
+      cancelAnimationFrame: priorCaf,
+      innerWidth: priorInnerWidth,
+    })
+  }
+})
+
+test('Reader.execute batch flush skips disconnected or changed segments and falls back to microtask when document is hidden', async () => {
+  const priorSend = sendMessageImpl
+  const priorDocument = globalThis.document
+  const priorRaf = (globalThis as Record<string, unknown>).requestAnimationFrame
+  const priorCaf = (globalThis as Record<string, unknown>).cancelAnimationFrame
+
+  const rafQueue: Array<{ id: number; cb: FrameRequestCallback }> = []
+  let rafSeq = 0
+
+  const pDisconnected = el('p', {}, ['Will disconnect while queued.'])
+  const pChanged = el('p', {}, ['Will mutate while queued.'])
+  const pValid = el('p', {}, ['Will render normally.'])
+  resetBody(pDisconnected, pChanged, pValid)
+
+  const resolvers = new Map<string, (value: unknown) => void>()
+  sendMessageImpl = (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return new Promise((resolve) => {
+        resolvers.set(text, resolve)
+      })
+    }
+    return Promise.resolve({ ok: true, value: undefined })
+  }
+
+  let hidden = false
+  Object.assign(globalThis, {
+    document: {
+      ...fakeDocument,
+      get hidden() {
+        return hidden
+      },
+    },
+    requestAnimationFrame(cb: FrameRequestCallback) {
+      const id = ++rafSeq
+      rafQueue.push({ id, cb })
+      return id
+    },
+    cancelAnimationFrame(id: number) {
+      const idx = rafQueue.findIndex((item) => item.id === id)
+      if (idx >= 0) rafQueue.splice(idx, 1)
+    },
+  })
+
+  const reader = new Reader(makeSettings({ mode: 'dual' }), undefined, () => {})
+  const obs = observers.at(-1)!
+  const io = intersectionObservers.at(-1)!
+  try {
+    reader.start('full')
+    io.intersect(pDisconnected)
+    io.intersect(pChanged)
+    io.intersect(pValid)
+    await Promise.resolve()
+
+    for (const [text, resolve] of resolvers) {
+      resolve({ ok: true, value: { text: `ZH:${text}`, detected: 'en' } })
+    }
+    await new Promise((r) => setTimeout(r, 0))
+    assert.equal(rafQueue.length, 1)
+
+    // Mutate state while queued in the render batch:
+    pDisconnected.remove()
+    obs.pending.push({
+      type: 'characterData',
+      target: pChanged.firstChild as unknown as Node,
+      addedNodes: [] as unknown as NodeList,
+      removedNodes: [] as unknown as NodeList,
+    } as MutationRecord)
+
+    rafQueue.shift()!.cb(16)
+    await new Promise((r) => setTimeout(r, 0))
+
+    assert.equal(pDisconnected.querySelector('[data-open-translate]'), null)
+    assert.equal(pChanged.querySelector('[data-open-translate]'), null)
+    assert.ok(pValid.querySelector('[data-open-translate="translation"]'))
+    assert.equal(reader.stats.done, 1)
+
+    // Hidden tab fallback: uses microtask instead of requestAnimationFrame.
+    reader.stop()
+    hidden = true
+    const pHidden = el('p', {}, ['Hidden tab paragraph.'])
+    resetBody(pHidden)
+    sendMessageImpl = async (msg) => {
+      if (msg.type === 'translate') {
+        const text = (msg.data as { text: string }).text
+        return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+      }
+      return { ok: true, value: undefined }
+    }
+    reader.start('full')
+    io.intersect(pHidden)
+    await new Promise((r) => setTimeout(r, 0))
+    assert.equal(rafQueue.length, 0, 'hidden tab must not wait on requestAnimationFrame')
+    assert.equal(reader.stats.done, 1)
+    assert.ok(pHidden.querySelector('[data-open-translate="translation"]'))
+  } finally {
+    reader.stop()
+    sendMessageImpl = priorSend
+    Object.assign(globalThis, {
+      document: priorDocument,
+      requestAnimationFrame: priorRaf,
+      cancelAnimationFrame: priorCaf,
+    })
+  }
+})
