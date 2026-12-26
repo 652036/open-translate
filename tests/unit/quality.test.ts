@@ -442,8 +442,19 @@ test('all 60 target languages protect proper names, models, software and API ide
       assert.ok(!protection.masked.includes(entity), `${target} should mask ${entity}`)
     }
     assert.equal(protection.restore(protection.masked), sample, target)
+    assert.equal(protection.aliases.size, entities.length, `${target} should emit OTX aliases`)
+    assert.equal(
+      maskTerms(sample, [], target, { source: 'en' }).aliases.size,
+      0,
+      `${target} should not emit OTX aliases without webMT`,
+    )
+    assert.equal(
+      maskTerms(`OTX0Q ${sample}`, [], target, google).aliases.size,
+      0,
+      `${target} should skip OTX aliases on collision`,
+    )
     if (target !== 'zh-CN' && target !== 'zh-TW') {
-      assert.equal(protection.aliases.size, 0, `${target} should not emit OTX aliases`)
+      assert.doesNotMatch(protection.restore(protection.masked), /[\p{Script=Han}]/u, target)
       const mobile = maskTerms('mobile safari and desktop chrome', [], target, google)
       assert.doesNotMatch(mobile.restore(mobile.masked), /[\p{Script=Han}]/u, target)
       assert.equal(mobile.restore(mobile.masked), 'mobile safari and desktop chrome', target)
@@ -451,14 +462,26 @@ test('all 60 target languages protect proper names, models, software and API ide
   }
 })
 
-test('non-Chinese targets across scripts track passage-scoped model aliases, respect glossary priority and preserve inline markup', async () => {
+test('non-Chinese targets across scripts emit OTX aliases, deduplicate repeated names, respect glossary priority, preserve inline markup and retry full sentences', async () => {
   const targets: readonly Lang[] = ['ja', 'ko', 'de', 'fr', 'es', 'ru', 'ar']
   const aliasPassage =
     'We compared Gemini Helium and Claude 3.5 Sonnet. Helium is fast, and Sonnet is accurate.'
+  const repeatedPassage =
+    'OpenAI released Claude 3.5 Sonnet. OpenAI also supports Claude 3.5 Sonnet in VS Code.'
   for (const target of targets) {
     const masked = maskTerms(aliasPassage, [], target, google)
     assert.doesNotMatch(masked.masked, /\b(?:Gemini|Helium|Claude|Sonnet)\b/, target)
+    assert.ok(masked.aliases.size > 0, `${target} should emit OTX aliases`)
     assert.equal(masked.restore(masked.masked), aliasPassage, target)
+
+    const repeated = maskTerms(repeatedPassage, [], target, google)
+    assert.equal(repeated.aliases.size, 3, `${target} should deduplicate repeated names`)
+    assert.equal(
+      repeated.masked.replace(/⟦\d+⟧/gu, (key) => repeated.aliases.get(key) ?? key),
+      'OTX0Q released OTX1Q. OTX0Q also supports OTX1Q in OTX2Q.',
+      target,
+    )
+    assert.equal(repeated.restore(repeated.masked), repeatedPassage, target)
 
     const chemical = maskTerms('Helium is a gas.', [], target, google)
     assert.equal(chemical.masked, 'Helium is a gas.', target)
@@ -493,8 +516,7 @@ test('non-Chinese targets across scripts track passage-scoped model aliases, res
     'Open ⟦0⟧VS Code⟦1⟧ for TypeScript and ⟦2⟧GitHub Copilot⟦3⟧.',
     async (sent) => {
       calls.push(sent)
-      assert.doesNotMatch(sent, /OTX\d+Q/)
-      assert.doesNotMatch(sent, /VS Code|TypeScript|GitHub Copilot/)
+      assert.equal(sent, 'Open OTX0Q for OTX1Q and OTX2Q.')
       return sent.replace('Open', 'Öffne').replace('for', 'für').replace('and', 'und')
     },
     [],
@@ -505,13 +527,49 @@ test('non-Chinese targets across scripts track passage-scoped model aliases, res
   assert.equal(calls.length, 1)
   assert.equal(output, 'Öffne ⟦0⟧VS Code⟦1⟧ für TypeScript und ⟦2⟧GitHub Copilot⟦3⟧.')
 
+  // Existing inline markup wrapping translatable text stays as raw ⟦n⟧ markers alongside OTX aliases.
+  const markupCalls: string[] = []
+  const markupOutput = await translateText(
+    'Get TypeScript from ⟦0⟧the release page⟦1⟧.',
+    async (sent) => {
+      markupCalls.push(sent)
+      assert.equal(sent, 'Get OTX0Q from ⟦0⟧the release page⟦1⟧.')
+      return 'Holen Sie sich OTX0Q von ⟦0⟧der Release-Seite⟦1⟧.'
+    },
+    [],
+    'de',
+    1700,
+    google,
+  )
+  assert.deepEqual(markupCalls, ['Get OTX0Q from ⟦0⟧the release page⟦1⟧.'])
+  assert.equal(markupOutput, 'Holen Sie sich TypeScript von ⟦0⟧der Release-Seite⟦1⟧.')
+
+  // Corrupted OTX alias on a non-Chinese target retries the complete sentence with ⟦n⟧ markers before splitting.
+  const wholeRetryCalls: string[] = []
+  const wholeRetry = await translateText(
+    'OpenAI released Claude 3.5 Sonnet for VS Code.',
+    async (sent) => {
+      wholeRetryCalls.push(sent)
+      if (sent.includes('OTX')) return 'OpenAI hat OTX9Q für OTX2Q veröffentlicht.'
+      return sent.replace('released', 'veröffentlichte').replace('for', 'für')
+    },
+    [],
+    'de',
+    1700,
+    google,
+  )
+  assert.deepEqual(wholeRetryCalls, ['OTX0Q released OTX1Q for OTX2Q.', '⟦1⟧ released ⟦0⟧ for ⟦2⟧.'])
+  assert.equal(wholeRetry, 'OpenAI veröffentlichte Claude 3.5 Sonnet für VS Code.')
+
   const retryCalls: string[] = []
   const reordered = await translateText(
     'First: Gemini Helium ⟦0⟧\nSecond: Claude 3.5 Sonnet',
     async (sent) => {
       retryCalls.push(sent)
       if (sent.includes('First:') && sent.includes('Second:')) {
-        return 'Erstens: ⟦1⟧ ⟦0⟧\nZweitens: ⟦2⟧'
+        return sent.includes('OTX')
+          ? 'Erstens: OTX1Q ⟦0⟧\nZweitens: OTX0Q'
+          : 'Erstens: ⟦1⟧ ⟦0⟧\nZweitens: ⟦2⟧'
       }
       return sent.replace('First:', 'Erstens:').replace('Second:', 'Zweitens:')
     },
@@ -520,6 +578,8 @@ test('non-Chinese targets across scripts track passage-scoped model aliases, res
     1700,
     google,
   )
-  assert.ok(retryCalls.length > 1)
+  assert.equal(retryCalls[0], 'First: OTX0Q ⟦0⟧\nSecond: OTX1Q')
+  assert.equal(retryCalls[1], 'First: ⟦2⟧ ⟦0⟧\nSecond: ⟦1⟧')
+  assert.ok(retryCalls.length > 2)
   assert.equal(reordered, 'Erstens: Gemini Helium ⟦0⟧\nZweitens: Claude 3.5 Sonnet')
 })

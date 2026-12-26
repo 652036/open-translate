@@ -321,20 +321,20 @@ for (const provider of ['google', 'bing'] as const)
         assert.deepEqual(calls, [item.expectedPayload], item.text)
       }
 
-      // Non-Chinese target keeps raw inner markers without OTX aliases.
+      // Non-Chinese target substitutes OTX aliases for protected inner terms inside selection frames.
       const nonZhCalls: string[] = []
       const nonZhQueue = new TranslatorQueue(async (job) => {
         nonZhCalls.push(job.text)
         if (provider === 'bing') {
           const sent = JSON.parse(buildRequest(job).init.body as string)[0] as string
-          assert.equal(sent, 'Checkout the {{OTM1Q}}{{OTM0Q}} branch{{OTM2Q}} now')
+          assert.equal(sent, 'Checkout the {{OTM1Q}}OTX0Q branch{{OTM2Q}} now')
           return extract(
             'bing',
-            [{ translations: [{ text: 'Vérifiez la {{OTM1Q}}branche {{OTM0Q}}{{OTM2Q}} maintenant' }] }],
+            [{ translations: [{ text: 'Vérifiez la {{OTM1Q}}branche OTX0Q{{OTM2Q}} maintenant' }] }],
             job.text,
           )
         }
-        return 'Vérifiez la ⟦ 1 ⟧branche ⟦ 0 ⟧⟦ 2 ⟧ maintenant'
+        return 'Vérifiez la ⟦ 1 ⟧branche OTX0Q⟦ 2 ⟧ maintenant'
       })
       assert.equal(
         await nonZhQueue.translate(
@@ -351,7 +351,7 @@ for (const provider of ['google', 'bing'] as const)
         ),
         'branche v2.0',
       )
-      assert.deepEqual(nonZhCalls, ['Checkout the ⟦1⟧⟦0⟧ branch⟦2⟧ now'])
+      assert.deepEqual(nonZhCalls, ['Checkout the ⟦1⟧OTX0Q branch⟦2⟧ now'])
 
       // Reordered inner markers inside a framed span are accepted and restored.
       const reorderedCalls: string[] = []
@@ -426,6 +426,22 @@ test('web selection frames skip alias substitution on OTX collisions and resolve
   )
   assert.equal(result, 'API 速率限制')
   assert.deepEqual(calls, ['See OTX0Q for ⟦1⟧⟦0⟧ rate limit⟦2⟧ settings'])
+
+  const frCalls: string[] = []
+  const frResult = await translateText(
+    'v2.0 branch',
+    async (chunk) => {
+      frCalls.push(chunk)
+      return 'Voir OTX0Q pour ⟦1⟧branche ⟦ 0 ⟧⟦2⟧ maintenant'
+    },
+    [],
+    'fr',
+    1700,
+    en,
+    { before: 'See OTX0Q for', after: 'now' },
+  )
+  assert.equal(frResult, 'branche v2.0')
+  assert.deepEqual(frCalls, ['See OTX0Q for ⟦1⟧⟦0⟧ branch⟦2⟧ now'])
 
   // Fully masked selection has no translatable words outside markers and resolves locally.
   assert.equal(
