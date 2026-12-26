@@ -8,6 +8,7 @@ import { Reader } from './reader'
 import { Overlay } from './overlay'
 import { Captions, supportsPageCaptions } from './captions'
 import { Voice, selectedMedia } from './voice'
+import { TranscriptLog } from './transcript'
 import { captureDraft } from './input'
 import { blockAt, own, segments, snapshot, validSelector } from './segments'
 import { needsSense, selectionWindow, sourceSentence } from '../shared/senses'
@@ -125,6 +126,9 @@ export async function mountPage(hooks: PageHooks = {}) {
       }, 150)
   })
   const floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect())
+  const drawerRect = () => overlay.drawerRect()
+  const transcript = new TranscriptLog()
+  let transcriptReport = 0
   const captions = new Captions(
     active.settings,
     (err) => overlay.error(err),
@@ -136,12 +140,26 @@ export async function mountPage(hooks: PageHooks = {}) {
           'No captions detected yet. Enable CC, or try English audio translation for burned-in text.',
         ),
       ),
+    transcript,
+    drawerRect,
   )
   // Manual captions outlive a page restore. A manual off switch also takes
   // precedence over subsequent taps for the remainder of the document.
   let manualCaptions: boolean | undefined
   let pageRequested = false
   let voice: Voice | undefined
+  overlay.setTranscript(transcript, () => {
+    captions.reposition()
+    voice?.reposition()
+    update()
+  })
+  transcript.subscribe(() => {
+    if (transcriptReport) return
+    transcriptReport = window.setTimeout(() => {
+      transcriptReport = 0
+      update()
+    }, 120)
+  })
   const t = (zh: string, en: string) => choose(active.settings, zh, en)
   function syncCaptions(restart = false) {
     const { settings: s, rule, blocked, approved } = active
@@ -167,6 +185,8 @@ export async function mountPage(hooks: PageHooks = {}) {
       host: location.hostname,
       captions: captionsOn(),
       voice: voice ? true : document.querySelector('video,audio') ? false : undefined,
+      transcript: transcript.count,
+      transcriptOpen: overlay.transcriptOpen,
       blocked: active.blocked,
       detected: normalizeLang(document.documentElement.lang),
     }
@@ -180,6 +200,14 @@ export async function mountPage(hooks: PageHooks = {}) {
       reader.running,
       () => {
         void action('toggle')
+      },
+      {
+        show: transcript.count > 0 || captionsOn() || !!voice,
+        open: overlay.transcriptOpen,
+        count: transcript.count,
+        toggle: () => {
+          void action('transcript')
+        },
       },
     )
     hooks.changed?.(state())
@@ -219,8 +247,15 @@ export async function mountPage(hooks: PageHooks = {}) {
       manualCaptions = false
       captions.setMode('off')
       voice?.stop()
-      voice = new Voice(media, active.settings, active.rule, stopVoice, floatingRect, (err) =>
-        overlay.error(err),
+      voice = new Voice(
+        media,
+        active.settings,
+        active.rule,
+        stopVoice,
+        floatingRect,
+        (err) => overlay.error(err),
+        transcript,
+        drawerRect,
       )
       void voice.start()
       update()
@@ -336,6 +371,10 @@ export async function mountPage(hooks: PageHooks = {}) {
     }
     if (name === 'screenshot') {
       overlay.screenshot()
+      return state()
+    }
+    if (name === 'transcript') {
+      overlay.toggleTranscript()
       return state()
     }
     if (name === 'input') {

@@ -1238,8 +1238,28 @@
   __iconData39.node;
   var ScanText = createLucideIcon(__iconData39);
 
-  // node_modules/lucide-preact/dist/esm/icons/search.mjs
+  // node_modules/lucide-preact/dist/esm/icons/scroll-text.mjs
   var __iconData40 = {
+    name: "scroll-text",
+    size: 24,
+    node: [
+      ["path", { d: "M15 12h-5", key: "r7krc0" }],
+      ["path", { d: "M15 8h-5", key: "1khuty" }],
+      ["path", { d: "M19 17V5a2 2 0 0 0-2-2H4", key: "zz82l3" }],
+      [
+        "path",
+        {
+          d: "M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3",
+          key: "1ph1d7"
+        }
+      ]
+    ]
+  };
+  __iconData40.node;
+  var ScrollText = createLucideIcon(__iconData40);
+
+  // node_modules/lucide-preact/dist/esm/icons/search.mjs
+  var __iconData41 = {
     name: "search",
     size: 24,
     node: [
@@ -1247,11 +1267,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData40.node;
-  var Search = createLucideIcon(__iconData40);
+  __iconData41.node;
+  var Search = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData41 = {
+  var __iconData42 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1261,11 +1281,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData41.node;
-  var Settings2 = createLucideIcon(__iconData41);
+  __iconData42.node;
+  var Settings2 = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData42 = {
+  var __iconData43 = {
     name: "settings",
     size: 24,
     node: [
@@ -1279,11 +1299,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData42.node;
-  var Settings = createLucideIcon(__iconData42);
+  __iconData43.node;
+  var Settings = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData43 = {
+  var __iconData44 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1297,11 +1317,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData43.node;
-  var ShieldCheck = createLucideIcon(__iconData43);
+  __iconData44.node;
+  var ShieldCheck = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData44 = {
+  var __iconData45 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1316,20 +1336,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData44.node;
-  var SlidersHorizontal = createLucideIcon(__iconData44);
+  __iconData45.node;
+  var SlidersHorizontal = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData45 = {
+  var __iconData46 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData45.node;
-  var Square = createLucideIcon(__iconData45);
+  __iconData46.node;
+  var Square = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData46 = {
+  var __iconData47 = {
     name: "star",
     size: 24,
     node: [
@@ -1342,11 +1362,11 @@
       ]
     ]
   };
-  __iconData46.node;
-  var Star = createLucideIcon(__iconData46);
+  __iconData47.node;
+  var Star = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData47 = {
+  var __iconData48 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1357,11 +1377,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData47.node;
-  var TextCursorInput = createLucideIcon(__iconData47);
+  __iconData48.node;
+  var TextCursorInput = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData48 = {
+  var __iconData49 = {
     name: "trash",
     size: 24,
     node: [
@@ -1373,11 +1393,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData48.node;
-  var Trash = createLucideIcon(__iconData48);
+  __iconData49.node;
+  var Trash = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData49 = {
+  var __iconData50 = {
     name: "upload",
     size: 24,
     node: [
@@ -1386,11 +1406,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData49.node;
-  var Upload = createLucideIcon(__iconData49);
+  __iconData50.node;
+  var Upload = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData50 = {
+  var __iconData51 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1405,11 +1425,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData50.node;
-  var Volume2 = createLucideIcon(__iconData50);
+  __iconData51.node;
+  var Volume2 = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData51 = {
+  var __iconData52 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1430,11 +1450,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData51.node;
-  var WandSparkles = createLucideIcon(__iconData51);
+  __iconData52.node;
+  var WandSparkles = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData52 = {
+  var __iconData53 = {
     name: "x",
     size: 24,
     node: [
@@ -1442,8 +1462,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData52.node;
-  var X = createLucideIcon(__iconData52);
+  __iconData53.node;
+  var X = createLucideIcon(__iconData53);
 
   // src/shared/catalog.ts
   var engines = {
@@ -14275,6 +14295,174 @@
     }
   };
 
+  // src/content/transcript.ts
+  var TranscriptLog = class {
+    constructor(limit = 2e3) {
+      this.limit = limit;
+    }
+    limit;
+    items = [];
+    listeners = /* @__PURE__ */ new Set();
+    seq = 0;
+    get count() {
+      return this.items.length;
+    }
+    entries() {
+      return this.items;
+    }
+    subscribe(listener) {
+      return this.listeners.add(listener), () => {
+        this.listeners.delete(listener);
+      };
+    }
+    notify() {
+      for (let listener of this.listeners) listener();
+    }
+    record(input) {
+      let source = input.source.trim(), translation = input.translation.trim();
+      if (!source && !translation) return;
+      let mediaTime = typeof input.mediaTime == "number" && Number.isFinite(input.mediaTime) && input.mediaTime >= 0 ? input.mediaTime : void 0, mediaEnd = typeof input.mediaEnd == "number" && Number.isFinite(input.mediaEnd) && mediaTime !== void 0 && input.mediaEnd > mediaTime ? input.mediaEnd : void 0;
+      for (let i4 = this.items.length - 1; i4 >= 0; i4--) {
+        let existing = this.items[i4];
+        if (existing.key !== input.key) continue;
+        let sameText = existing.source === source && existing.translation === translation, sameEnd = mediaEnd === void 0 || existing.mediaEnd === mediaEnd;
+        return sameText && sameEnd || (existing.source = source, existing.translation = translation, mediaEnd !== void 0 && (existing.mediaEnd = mediaEnd), input.media && (existing.media = new WeakRef(input.media)), this.notify()), existing;
+      }
+      let entry = {
+        id: `tr-${++this.seq}`,
+        key: input.key,
+        source,
+        translation,
+        origin: input.origin,
+        mediaTime,
+        mediaEnd,
+        wallTime: input.wallTime ?? Date.now(),
+        media: input.media ? new WeakRef(input.media) : void 0
+      };
+      return this.items.push(entry), this.items.length > this.limit && this.items.splice(0, this.items.length - this.limit), this.notify(), entry;
+    }
+    filter(query) {
+      let needle = query.trim().toLowerCase();
+      return needle ? this.items.filter(
+        (entry) => entry.source.toLowerCase().includes(needle) || entry.translation.toLowerCase().includes(needle)
+      ) : this.items.slice();
+    }
+    clear() {
+      this.items.length && (this.items.length = 0, this.notify());
+    }
+  };
+  function canSeekEntry(entry) {
+    if (entry.mediaTime === void 0) return !1;
+    let media2 = entry.media?.deref();
+    return !!media2 && media2.isConnected;
+  }
+  function seekEntry(entry) {
+    if (entry.mediaTime === void 0) return !1;
+    let media2 = entry.media?.deref();
+    if (!media2 || !media2.isConnected) return !1;
+    let max2 = Number.isFinite(media2.duration) && media2.duration > 0 ? media2.duration : 1 / 0;
+    return media2.currentTime = Math.max(0, Math.min(entry.mediaTime, max2)), !0;
+  }
+  function pad2(n2) {
+    return String(n2).padStart(2, "0");
+  }
+  function pad3(n2) {
+    return String(n2).padStart(3, "0");
+  }
+  function formatSubtitleTime(seconds, decimalSep) {
+    let clamped = Math.max(0, Number.isFinite(seconds) ? seconds : 0), totalMs = Math.round(clamped * 1e3), ms = totalMs % 1e3, totalSeconds = Math.floor(totalMs / 1e3), sec = totalSeconds % 60, totalMinutes = Math.floor(totalSeconds / 60), min = totalMinutes % 60, hr = Math.floor(totalMinutes / 60);
+    return `${pad2(hr)}:${pad2(min)}:${pad2(sec)}${decimalSep}${pad3(ms)}`;
+  }
+  function formatSrtTimestamp(seconds) {
+    return formatSubtitleTime(seconds, ",");
+  }
+  function formatVttTimestamp(seconds) {
+    return formatSubtitleTime(seconds, ".");
+  }
+  function formatDisplayTimestamp(entry) {
+    if (entry.mediaTime !== void 0) {
+      let totalSeconds = Math.max(0, Math.floor(entry.mediaTime)), sec = totalSeconds % 60, totalMinutes = Math.floor(totalSeconds / 60), min = totalMinutes % 60, hr = Math.floor(totalMinutes / 60);
+      return hr > 0 ? `${pad2(hr)}:${pad2(min)}:${pad2(sec)}` : `${pad2(min)}:${pad2(sec)}`;
+    }
+    let date = new Date(entry.wallTime);
+    return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+  }
+  function cleanSubtitleLine(text) {
+    return text.replace(/\r?\n/g, " ").replace(/-->/g, "→").trim();
+  }
+  function entryLines(entry, mode, subtitle) {
+    let source = subtitle ? cleanSubtitleLine(entry.source) : entry.source.trim(), translation = subtitle ? cleanSubtitleLine(entry.translation) : entry.translation.trim();
+    if (mode === "only") {
+      let value2 = translation || source;
+      return value2 ? [value2] : [];
+    }
+    if (source && translation && source !== translation) return [source, translation];
+    let value = translation || source;
+    return value ? [value] : [];
+  }
+  function resolveStartSeconds(entry, baseWallTime) {
+    return entry.mediaTime !== void 0 ? Math.max(0, entry.mediaTime) : Math.max(0, (entry.wallTime - baseWallTime) / 1e3);
+  }
+  function serializeTranscript(entries, format, mode) {
+    if (format === "txt") {
+      let blocks2 = [];
+      for (let entry of entries) {
+        let lines = entryLines(entry, mode, !1);
+        if (!lines.length) continue;
+        let ts = formatDisplayTimestamp(entry);
+        lines.length === 1 ? blocks2.push(`[${ts}] ${lines[0]}`) : blocks2.push(`[${ts}] ${lines[0]}
+${lines[1]}`);
+      }
+      let separator = mode === "dual" ? `
+
+` : `
+`;
+      return {
+        content: blocks2.length ? blocks2.join(separator) + `
+` : "",
+        mime: "text/plain;charset=utf-8",
+        extension: "txt"
+      };
+    }
+    let baseWallTime = entries[0]?.wallTime ?? 0, starts = entries.map((entry) => resolveStartSeconds(entry, baseWallTime)), isSrt = format === "srt", formatTime = isSrt ? formatSrtTimestamp : formatVttTimestamp, blocks = [], index2 = 1;
+    for (let i4 = 0; i4 < entries.length; i4++) {
+      let entry = entries[i4], lines = entryLines(entry, mode, !0);
+      if (!lines.length) continue;
+      let start = starts[i4], end;
+      entry.mediaEnd !== void 0 && entry.mediaEnd > start ? end = entry.mediaEnd : i4 + 1 < entries.length && starts[i4 + 1] > start ? end = Math.min(starts[i4 + 1], start + 5) : end = start + 3, end <= start && (end = start + 1);
+      let cueHeader = `${formatTime(start)} --> ${formatTime(end)}`;
+      blocks.push(
+        isSrt ? `${index2++}
+${cueHeader}
+${lines.join(`
+`)}` : `${cueHeader}
+${lines.join(`
+`)}`
+      );
+    }
+    return isSrt ? {
+      content: blocks.length ? blocks.join(`
+
+`) + `
+` : "",
+      mime: "application/x-subrip;charset=utf-8",
+      extension: "srt"
+    } : {
+      content: blocks.length ? `WEBVTT
+
+${blocks.join(`
+
+`)}
+` : `WEBVTT
+`,
+      mime: "text/vtt;charset=utf-8",
+      extension: "vtt"
+    };
+  }
+  function formatClipboardText(entries, mode) {
+    return serializeTranscript(entries, "txt", mode).content.trim();
+  }
+
   // src/content/overlay.ts
   function element(tag, cls = "", text = "") {
     let node = document.createElement(tag);
@@ -14299,9 +14487,9 @@
   }
   var sheet = `
 :host{all:initial!important;position:fixed!important;inset:0!important;z-index:2147483646!important;pointer-events:none!important;display:block!important;direction:ltr!important;color-scheme:light dark!important}
-.wrap{--paper:#fff;--fg:#192825;--muted:#61706e;--surface:#f1f6f4;--line:#dbe4df;--accent:#066f62;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);text-align:left;letter-spacing:normal;word-break:normal}
-@media(prefers-color-scheme:dark){.system{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62}}
-.dark{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62}
+.wrap{--paper:#fff;--fg:#192825;--muted:#61706e;--surface:#f1f6f4;--line:#dbe4df;--accent:#066f62;--accent-fg:#066f62;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);text-align:left;letter-spacing:normal;word-break:normal}
+@media(prefers-color-scheme:dark){.system{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62;--accent-fg:#52d1bd}}
+.dark{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62;--accent-fg:#52d1bd}
 .wrap>*{pointer-events:auto;position:fixed;box-sizing:border-box}
 button{cursor:pointer;border:none;background:var(--surface);color:var(--fg);font:inherit;font-weight:550;border-radius:9px;padding:7px 11px;white-space:nowrap}
 button:hover{filter:brightness(.94)}
@@ -14324,7 +14512,45 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
 .capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
-`, Overlay = class {
+.float-transcript{right:9px;top:clamp(54px,calc(58svh + 48px),100dvh - 46px);border-radius:13px;width:40px;height:40px;color:var(--fg);font-size:12px;box-shadow:0 2px 6px #002d2312,0 5px 22px #002d231a;border:1px solid var(--line);background:var(--paper);padding:0;transition:transform .16s}
+.float-transcript:hover{transform:translateX(-3px)}
+.float-transcript.on{background:var(--accent);color:#fff;border-color:transparent}
+.drawer{top:8px;bottom:8px;right:8px;width:min(380px,calc(100vw - 16px));background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 42px #09261c26,0 2px 10px #09261c12;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain}
+.drawer.left{right:auto;left:8px}
+.drawer-head{display:flex;align-items:center;gap:6px;padding:11px 14px 10px;border-bottom:1px solid var(--line);flex:none}
+.drawer-title{font-size:14px;font-weight:650}
+.drawer-badge{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--surface);color:var(--muted);font-variant-numeric:tabular-nums}
+.drawer-spacer{margin-right:auto}
+.drawer-icon{padding:2px 7px;font-size:14px;background:transparent;color:var(--muted)}
+.drawer-controls{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex:none}
+.drawer-search{width:100%;box-sizing:border-box;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:13px;outline:none}
+.drawer-search:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px #066f6224}
+.drawer-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.drawer-bar button{font-size:12px;padding:5px 8px;border-radius:8px}
+.drawer-seg{display:inline-flex;background:var(--surface);border-radius:8px;padding:2px;gap:2px;margin-right:auto}
+.drawer-seg button{background:transparent;color:var(--muted);padding:4px 7px;border-radius:6px;font-size:12px}
+.drawer-seg button.active{background:var(--accent);color:#fff}
+.drawer-export{position:relative}
+.drawer-menu{position:absolute;top:calc(100% + 4px);right:0;min-width:116px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #09261c24;padding:4px;display:flex;flex-direction:column;gap:2px;z-index:2}
+.drawer-menu[hidden]{display:none}
+.drawer-menu button{width:100%;text-align:left;background:transparent;padding:6px 10px;border-radius:7px;font-size:12px}
+.drawer-menu button:hover{background:var(--surface);filter:none}
+.drawer-list{flex:1;overflow-y:auto;padding:8px 10px 12px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+.drawer-item{padding:9px 10px;border-radius:10px;background:var(--surface);border:1px solid transparent;display:flex;flex-direction:column;gap:4px;transition:border-color .14s}
+.drawer-item.seekable{cursor:pointer}
+.drawer-item.seekable:hover{border-color:var(--accent-fg)}
+.drawer-meta{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.drawer-time{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent-fg);background:transparent;padding:0;border-radius:4px;font-size:11px}
+span.drawer-time{color:var(--muted);font-weight:500}
+.drawer-origin{font-size:10px;padding:0 5px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.drawer-src{font-size:12px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.drawer-dst{font-size:13.5px;color:var(--fg);line-height:1.5;font-weight:500;overflow-wrap:anywhere}
+.drawer-empty{margin:auto;padding:28px 16px;text-align:center;color:var(--muted);font-size:13px}
+`;
+  function downloadName(extension) {
+    return `${(document.title || location.hostname || "transcript").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "transcript"}-transcript.${extension}`;
+  }
+  var Overlay = class {
     constructor(s3) {
       this.s = s3;
       this.host.dataset.openTranslate = "controls", this.host.translate = !1;
@@ -14338,7 +14564,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       ), document.addEventListener(
         "keydown",
         (e3) => {
-          e3.key === "Escape" && this.dismiss();
+          e3.key === "Escape" && (this.panel || this.quick || this.capture || this.originalTip ? this.dismiss() : this.drawer && (this.drawerMenu && !this.drawerMenu.hidden ? this.setExportMenu(!1) : e3.target === this.host && this.toggleTranscript(!1)));
         },
         !0
       ), window.addEventListener(
@@ -14353,8 +14579,30 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     host = element("div");
     wrap = element("div", "wrap");
     float;
+    transcriptFloat;
+    drawer;
+    drawerList;
+    drawerCount;
+    drawerSearch;
+    drawerMenu;
+    drawerExportBtn;
+    drawerCopyBtn;
+    drawerModeDual;
+    drawerModeOnly;
+    drawerSide = "right";
+    drawerQuery = "";
+    drawerMode = "dual";
+    transcript;
+    unsubscribeTranscript;
+    onDrawerChange;
     floatingRect() {
       return this.float?.getBoundingClientRect();
+    }
+    drawerRect() {
+      return this.drawer?.getBoundingClientRect();
+    }
+    get transcriptOpen() {
+      return !!this.drawer;
     }
     panel;
     quick;
@@ -14372,10 +14620,168 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     t(zh2, en) {
       return choose(this.s, zh2, en);
     }
-    update(s3, running, toggle) {
-      if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.clearSlot("float"), !s3.floating) return;
+    setTranscript(log, onChange) {
+      this.unsubscribeTranscript?.(), this.transcript = log, this.onDrawerChange = onChange, this.drawerMode = this.s.mode === "only" ? "only" : "dual", this.unsubscribeTranscript = log.subscribe(() => {
+        this.drawer && this.renderTranscriptList(!0);
+      });
+    }
+    toggleTranscript(open) {
+      let next = open ?? !this.drawer;
+      return next === !!this.drawer || (next ? this.openDrawer() : this.closeDrawer(), this.onDrawerChange?.()), next;
+    }
+    setExportMenu(open) {
+      !this.drawerMenu || !this.drawerExportBtn || (this.drawerMenu.hidden = !open, this.drawerExportBtn.setAttribute("aria-expanded", String(open)));
+    }
+    closeDrawer() {
+      this.drawer?.remove(), this.drawer = void 0, this.drawerList = void 0, this.drawerCount = void 0, this.drawerSearch = void 0, this.drawerMenu = void 0, this.drawerExportBtn = void 0, this.drawerCopyBtn = void 0, this.drawerModeDual = void 0, this.drawerModeOnly = void 0;
+    }
+    openDrawer() {
+      this.closeDrawer();
+      let drawer = element("aside", "drawer" + (this.drawerSide === "left" ? " left" : ""));
+      drawer.setAttribute("role", "region"), drawer.setAttribute("aria-label", this.t("字幕记录", "Transcript")), drawer.dataset.openTranslateDrawer = "transcript", drawer.addEventListener("pointerdown", (e3) => {
+        this.drawerMenu && !this.drawerMenu.hidden && e3.target instanceof Node && !this.drawerMenu.contains(e3.target) && e3.target !== this.drawerExportBtn && this.setExportMenu(!1);
+      });
+      let head = element("div", "drawer-head"), title = element("span", "drawer-title", this.t("字幕记录", "Transcript")), badge = element("span", "drawer-badge", "0"), spacer = element("span", "drawer-spacer"), dockToggle = button(
+        this.drawerSide === "right" ? "⇤" : "⇥",
+        () => {
+          this.drawerSide = this.drawerSide === "right" ? "left" : "right", drawer.className = "drawer" + (this.drawerSide === "left" ? " left" : ""), dockToggle.textContent = this.drawerSide === "right" ? "⇤" : "⇥", dockToggle.title = this.t("切换停靠边", "Switch dock side"), dockToggle.setAttribute("aria-label", dockToggle.title), this.onDrawerChange?.();
+        },
+        "drawer-icon"
+      );
+      dockToggle.title = this.t("切换停靠边", "Switch dock side"), dockToggle.setAttribute("aria-label", dockToggle.title);
+      let close = button("×", () => this.toggleTranscript(!1), "close");
+      close.setAttribute("aria-label", this.t("关闭", "Close")), head.append(title, badge, spacer, dockToggle, close);
+      let controls = element("div", "drawer-controls"), search = document.createElement("input");
+      search.type = "search", search.className = "drawer-search", search.value = this.drawerQuery, search.placeholder = this.t("搜索原文或译文…", "Search source or translation…"), search.setAttribute("aria-label", this.t("搜索字幕记录", "Search transcript")), search.addEventListener("input", () => {
+        this.drawerQuery = search.value, this.renderTranscriptList(!1);
+      });
+      for (let type of ["keydown", "keyup", "keypress"])
+        search.addEventListener(type, (e3) => {
+          if (type === "keydown" && e3.key === "Escape") {
+            search.value && (e3.stopPropagation(), search.value = "", this.drawerQuery = "", this.renderTranscriptList(!1));
+            return;
+          }
+          e3.stopPropagation();
+        });
+      let bar = element("div", "drawer-bar"), seg = element("div", "drawer-seg");
+      seg.setAttribute("role", "group"), seg.setAttribute("aria-label", this.t("显示模式", "Display mode"));
+      let dualBtn = button(this.t("双语", "Bilingual"), () => {
+        this.drawerMode = "dual", this.syncDrawerModeButtons(), this.renderTranscriptList(!1);
+      }), onlyBtn = button(this.t("仅译文", "Translation"), () => {
+        this.drawerMode = "only", this.syncDrawerModeButtons(), this.renderTranscriptList(!1);
+      });
+      seg.append(dualBtn, onlyBtn);
+      let copyBtn = button(this.t("复制", "Copy"), async () => {
+        let visible = this.visibleTranscriptEntries(), text = formatClipboardText(visible, this.drawerMode);
+        if (text)
+          try {
+            await navigator.clipboard.writeText(text), copyBtn.textContent = this.t("已复制", "Copied"), window.setTimeout(() => {
+              this.drawerCopyBtn === copyBtn && (copyBtn.textContent = this.t("复制", "Copy"));
+            }, 1600);
+          } catch {
+            this.info(
+              this.t(
+                "无法写入剪贴板，请使用导出功能。",
+                "Could not write to clipboard. Use Export instead."
+              )
+            );
+          }
+      }), exportWrap = element("div", "drawer-export"), exportBtn = button(this.t("导出 ▾", "Export ▾"), () => {
+        this.setExportMenu(!!menu.hidden);
+      });
+      exportBtn.setAttribute("aria-haspopup", "menu"), exportBtn.setAttribute("aria-expanded", "false");
+      let menu = element("div", "drawer-menu");
+      menu.setAttribute("role", "menu"), menu.hidden = !0;
+      for (let fmt of ["srt", "vtt", "txt"]) {
+        let item = button(`.${fmt}`, () => {
+          this.setExportMenu(!1), this.exportTranscript(fmt);
+        });
+        item.setAttribute("role", "menuitem"), item.dataset.format = fmt, menu.append(item);
+      }
+      exportWrap.append(exportBtn, menu);
+      let clearBtn = button(this.t("清空", "Clear"), () => {
+        this.transcript?.clear(), this.drawerQuery = "", this.drawerSearch && (this.drawerSearch.value = ""), this.renderTranscriptList(!1);
+      });
+      bar.append(seg, copyBtn, exportWrap, clearBtn), controls.append(search, bar);
+      let list = element("div", "drawer-list");
+      drawer.append(head, controls, list), this.wrap.append(drawer), this.drawer = drawer, this.drawerList = list, this.drawerCount = badge, this.drawerSearch = search, this.drawerMenu = menu, this.drawerExportBtn = exportBtn, this.drawerCopyBtn = copyBtn, this.drawerModeDual = dualBtn, this.drawerModeOnly = onlyBtn, this.syncDrawerModeButtons(), this.renderTranscriptList(!1);
+    }
+    syncDrawerModeButtons() {
+      if (!this.drawerModeDual || !this.drawerModeOnly) return;
+      let dual = this.drawerMode === "dual";
+      this.drawerModeDual.className = dual ? "active" : "", this.drawerModeDual.setAttribute("aria-pressed", String(dual)), this.drawerModeOnly.className = dual ? "" : "active", this.drawerModeOnly.setAttribute("aria-pressed", String(!dual));
+    }
+    visibleTranscriptEntries() {
+      return this.transcript ? this.transcript.filter(this.drawerQuery) : [];
+    }
+    exportTranscript(format) {
+      let entries = this.visibleTranscriptEntries();
+      if (!entries.length) {
+        this.info(this.t("暂无可导出的字幕记录。", "No transcript entries to export yet."));
+        return;
+      }
+      let output = serializeTranscript(entries, format, this.drawerMode), blob = new Blob([output.content], { type: output.mime }), url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url, link.download = downloadName(output.extension), link.click(), window.setTimeout(() => URL.revokeObjectURL(url), 1e3);
+    }
+    renderTranscriptList(autoScroll) {
+      let list = this.drawerList;
+      if (!list || !this.drawerCount) return;
+      let total = this.transcript?.count ?? 0, entries = this.visibleTranscriptEntries();
+      this.drawerCount.textContent = this.drawerQuery.trim() && entries.length !== total ? `${entries.length}/${total}` : String(total);
+      let nearBottom = autoScroll && !this.drawerQuery.trim() && list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+      if (list.replaceChildren(), !entries.length) {
+        let empty = element(
+          "div",
+          "drawer-empty",
+          total > 0 ? this.t("没有匹配的字幕记录。", "No matching transcript entries.") : this.t(
+            "开启双语字幕或声音翻译后，记录会实时显示在这里。",
+            "Captured captions and voice utterances will appear here."
+          )
+        );
+        list.append(empty);
+        return;
+      }
+      let frag = document.createDocumentFragment();
+      for (let entry of entries) {
+        let seekable = canSeekEntry(entry), card = element("div", "drawer-item" + (seekable ? " seekable" : ""));
+        card.dataset.entryId = entry.id;
+        let meta = element("div", "drawer-meta"), timeLabel = formatDisplayTimestamp(entry), triggerSeek = () => {
+          seekEntry(entry) || this.info(this.t("原媒体播放器已不可用。", "Original media player is no longer connected."));
+        };
+        if (seekable) {
+          let timeBtn = button(timeLabel, triggerSeek, "drawer-time");
+          timeBtn.title = this.t("跳转到此时间", "Jump to timestamp"), meta.append(timeBtn), card.addEventListener("click", (e3) => {
+            e3.isTrusted && (e3.target instanceof Element && e3.target.closest("button") || triggerSeek());
+          });
+        } else
+          meta.append(element("span", "drawer-time", timeLabel));
+        if (meta.append(
+          element("span", "drawer-origin", entry.origin === "voice" ? this.t("声音", "Voice") : "CC")
+        ), card.append(meta), this.drawerMode === "dual" && entry.source && entry.source !== entry.translation) {
+          let src = element("div", "drawer-src", entry.source);
+          src.dir = "auto", card.append(src);
+        }
+        let primaryText = entry.translation || entry.source;
+        if (primaryText) {
+          let dst = element("div", "drawer-dst", primaryText);
+          dst.dir = "auto", card.append(dst);
+        }
+        frag.append(card);
+      }
+      list.append(frag), nearBottom && (list.scrollTop = list.scrollHeight);
+    }
+    update(s3, running, toggle, transcript) {
+      let localeChanged = this.s.locale !== s3.locale;
+      if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.clearSlot("float"), this.clearSlot("transcriptFloat"), localeChanged && this.drawer && this.openDrawer(), !s3.floating) return;
       let title = running ? this.t("显示原文", "Show original") : this.t("翻译网页", "Translate page");
-      this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = title + " · Alt+A", this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
+      if (this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = title + " · Alt+A", this.float.setAttribute("aria-label", title), this.wrap.append(this.float), transcript?.show) {
+        let label = transcript.open ? this.t("关闭字幕记录", "Close transcript") : this.t("打开字幕记录", "Open transcript");
+        this.transcriptFloat = button(
+          this.t("记", "CC"),
+          transcript.toggle,
+          "float-transcript" + (transcript.open ? " on" : "")
+        ), this.transcriptFloat.title = transcript.count > 0 ? `${label} (${transcript.count})` : label, this.transcriptFloat.setAttribute("aria-label", this.transcriptFloat.title), this.transcriptFloat.setAttribute("aria-pressed", String(transcript.open)), this.wrap.append(this.transcriptFloat);
+      }
     }
     info(message) {
       this.clearToast(), this.toast = element("div", "toast", message), this.toast.setAttribute("role", "status"), this.wrap.append(this.toast), this.timer = window.setTimeout(() => this.clearToast(), 3800);
@@ -14604,10 +15010,12 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       };
     }
   }
-  function captionBox(rect, scale, control, mode, inline, originalTop) {
+  function captionBox(rect, scale, control, mode, inline, originalTop, avoid) {
     let audio = mode === "audio", y3 = audio ? rect.top >= 148 ? rect.top - 6 : rect.bottom + 136 : rect.top + rect.height * (mode === "voice" ? 0.84 : 0.78), top = inline ? y3 : Math.min(innerHeight - 12, Math.max(82, y3));
     originalTop !== void 0 && originalTop > rect.top + rect.height * 0.35 && originalTop < rect.bottom && (top = Math.min(top, inline ? originalTop - 6 : Math.max(82, originalTop - 6)));
-    let x4 = (Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2, half = Math.min(x4, innerWidth - x4) - 8, ball = control();
+    let leftBound = 0, rightBound = innerWidth, drawer = avoid?.();
+    drawer?.width && drawer.height && drawer.top < top + 6 && drawer.bottom > top - 170 * scale / 100 && (drawer.left > innerWidth / 2 ? rightBound = Math.max(leftBound + 160, Math.min(rightBound, drawer.left - 8)) : drawer.right < innerWidth / 2 && (leftBound = Math.min(rightBound - 160, Math.max(leftBound, drawer.right + 8))));
+    let visLeft = Math.max(leftBound, rect.left), visRight = Math.min(rightBound, rect.right), x4 = visRight > visLeft ? (visLeft + visRight) / 2 : (leftBound + rightBound) / 2, half = Math.max(0, Math.min(x4 - leftBound, rightBound - x4) - 8), ball = control();
     if (ball?.width && ball.height) {
       let overlaps = ball.top < top + 6 && ball.bottom > top - 170 * scale / 100, space = Math.max(ball.left - x4, x4 - ball.right) - 12;
       space >= 70 ? (inline || overlaps) && (half = Math.min(half, space)) : overlaps && ball.top >= 90 && (!inline || ball.top >= rect.top + 70) && (top = Math.min(top, ball.top - 8));
@@ -14646,8 +15054,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     remove() {
       this.unbind(), this.host.remove();
     }
-    place(media2, rect, scale, control, mode, originalTop) {
-      let fullscreen = document.fullscreenElement, video = !fullscreen && mode !== "audio" ? media2 : void 0, local = video && playerBox(video, rect), { x: x4, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop), parent = local?.parent ?? fullscreen ?? document.documentElement;
+    place(media2, rect, scale, control, mode, originalTop, avoid) {
+      let fullscreen = document.fullscreenElement, video = !fullscreen && mode !== "audio" ? media2 : void 0, local = video && playerBox(video, rect), { x: x4, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop, avoid), parent = local?.parent ?? fullscreen ?? document.documentElement;
       video && !local ? (this.fallback || window.addEventListener("scroll", this.onScroll, { passive: !0, capture: !0 }), this.fallback = { media: video, x: x4 - rect.left, y: top - rect.top }) : this.unbind(), this.host.style.setProperty("position", local ? "absolute" : "fixed", "important"), this.host.style.setProperty("width", width + "px", "important"), this.line.style.fontSize = font + "px", this.move(x4 - (local?.left ?? 0), top - (local?.top ?? 0)), this.host.parentElement !== parent && parent.append(this.host);
     }
   };
@@ -15012,17 +15420,21 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     return !1;
   }
   var Captions2 = class {
-    constructor(settings, error, control, missing) {
+    constructor(settings, error, control, missing, transcript, avoid) {
       this.settings = settings;
       this.error = error;
       this.control = control;
       this.missing = missing;
+      this.transcript = transcript;
+      this.avoid = avoid;
       this.host.dataset.openTranslate = "captions", this.host.translate = !1, this.host.style.cssText = "all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important;text-wrap:balance!important", this.line.dir = "auto", this.line.style.cssText = captionRow + "background:#091b18e6;border-radius:5px;color:#fff;font:550 21px/1.6 system-ui,sans-serif;padding:.08em .36em;text-shadow:0 1px 1px #000", this.host.attachShadow({ mode: "open" }).append(this.line);
     }
     settings;
     error;
     control;
     missing;
+    transcript;
+    avoid;
     mode = "off";
     timer = 0;
     timerDue = 0;
@@ -15050,6 +15462,9 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     lastError = 0;
     missingSince = 0;
     hinted = !1;
+    cueSeq = 0;
+    activeCueKey = "";
+    activeMediaTime;
     focus;
     wake = (event) => {
       if (this.enabled) {
@@ -15130,7 +15545,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.group && cancel(this.group), this.group = "", this.revision++;
     }
     clear() {
-      this.cancelPending(), clearTimeout(this.staleTimer), this.source = "", this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = performance.now(), this.line.textContent = "", this.anchor.remove();
+      this.cancelPending(), clearTimeout(this.staleTimer), this.source = "", this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.activeCueKey = "", this.activeMediaTime = void 0, this.changed = performance.now(), this.line.textContent = "", this.anchor.remove();
     }
     reset() {
       this.watch(), this.focus = void 0, this.missingSince = 0, this.buffer.clear(), this.clear();
@@ -15145,8 +15560,14 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         this.settings.captionScale,
         this.control,
         "captions",
-        cue.originalTop
+        cue.originalTop,
+        this.avoid
       );
+    }
+    reposition() {
+      if (!this.enabled || !this.line.textContent) return;
+      let cue = this.current();
+      cue && this.position(cue);
     }
     update() {
       if (!this.enabled) return;
@@ -15162,9 +15583,9 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       let cue = this.current(), video = cue?.video, now = performance.now(), route = currentRoute(), focus = this.focus;
       focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== route || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue);
       let nextText = cue?.text ?? "";
-      if (this.source !== nextText && (nextText ? !cue?.track && this.source && isRollingUpdate(this.source, nextText) ? (this.source = nextText, this.changed = now, this.rolling = !0, this.pendingSince || (this.pendingSince = now)) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.cancelPending(), clearTimeout(this.staleTimer), cue?.track ? (this.line.textContent = "", this.anchor.remove()) : this.line.textContent && (this.staleTimer = window.setTimeout(() => {
+      if (this.source !== nextText && (nextText ? !cue?.track && this.source && isRollingUpdate(this.source, nextText) ? (this.source = nextText, this.changed = now, this.rolling = !0, this.activeCueKey || (this.activeCueKey = "cap-" + ++this.cueSeq), this.pendingSince || (this.pendingSince = now)) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.cancelPending(), clearTimeout(this.staleTimer), cue?.track ? (this.line.textContent = "", this.anchor.remove()) : this.line.textContent && (this.staleTimer = window.setTimeout(() => {
         this.line.textContent = "", this.anchor.remove();
-      }, 500)), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), !cue) return;
+      }, 500)), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.activeCueKey = "cap-" + ++this.cueSeq, this.activeMediaTime = cue?.unit && Number.isFinite(cue.unit.startTime) ? cue.unit.startTime : cue?.video && Number.isFinite(cue.video.currentTime) ? cue.video.currentTime : void 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), !cue) return;
       video && (this.focus ??= {
         video,
         track: cue.track,
@@ -15186,12 +15607,12 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
         let group = this.group = preview?.group ?? newGroup();
         this.dispatchedSource = text, this.pendingSince = 0;
-        let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
-        this.display(cue, group, result);
+        let cueKey = this.activeCueKey || (this.activeCueKey = "cap-" + ++this.cueSeq), mediaTime = cue.unit && Number.isFinite(cue.unit.startTime) ? cue.unit.startTime : this.activeMediaTime ?? (cue.video && Number.isFinite(cue.video.currentTime) ? cue.video.currentTime : void 0), result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
+        this.display(cue, group, result, cueKey, mediaTime);
       }
       video && track && this.mode !== "auto" && supportsPageCaptions(this.rule) ? this.buffer.fill(video, track, s3, this.focus?.text ?? "") : this.buffer.clear();
     }
-    async display(cue, group, response) {
+    async display(cue, group, response, cueKey, mediaTime) {
       let rev2 = this.revision;
       try {
         let result = await response;
@@ -15203,7 +15624,17 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         }
         if (live.video && (this.focus?.src !== live.video.currentSrc || this.focus.page !== currentRoute()))
           return;
-        clearTimeout(this.staleTimer), this.line.textContent = result, this.line.lang = this.settings.target, this.position(live), !cue.track && (this.source && this.source !== this.dispatchedSource || live.text && live.text !== this.dispatchedSource) && this.schedule(0);
+        clearTimeout(this.staleTimer), this.line.textContent = result, this.line.lang = this.settings.target, this.position(live);
+        let mediaEnd = cue.unit && Number.isFinite(cue.unit.endTime) ? cue.unit.endTime : void 0;
+        this.transcript?.record({
+          key: cueKey,
+          source: cue.text,
+          translation: result,
+          origin: "captions",
+          media: cue.video,
+          mediaTime,
+          mediaEnd
+        }), !cue.track && (this.source && this.source !== this.dispatchedSource || live.text && live.text !== this.dispatchedSource) && this.schedule(0);
       } catch (err2) {
         this.group === group && (this.group = ""), rev2 === this.revision && Date.now() - this.lastError > 15e3 && (this.error(err2), this.lastError = Date.now()), this.enabled && rev2 === this.revision && !cue.track && this.source && this.source !== this.dispatchedSource && this.schedule(0);
       }
@@ -15352,12 +15783,14 @@ registerProcessor(
   }
   var captionLifetime = 6500, maxPendingPhrases = 2, Voice = class {
     constructor(media2, s3, rule, close, control, onError = () => {
-    }) {
+    }, transcript, avoid) {
       this.s = s3;
       this.rule = rule;
       this.close = close;
       this.control = control;
       this.onError = onError;
+      this.transcript = transcript;
+      this.avoid = avoid;
       this.player = media2, this.src = media2.currentSrc;
       let host = this.host;
       host.dataset.openTranslate = "voice", host.translate = !1, host.style.cssText = "all:initial!important;left:0!important;top:0!important;pointer-events:none!important;z-index:2147483645!important;text-align:center!important";
@@ -15371,6 +15804,8 @@ registerProcessor(
     close;
     control;
     onError;
+    transcript;
+    avoid;
     ctrl = new AbortController();
     player;
     src;
@@ -15408,6 +15843,8 @@ registerProcessor(
     ready = !1;
     finished = !1;
     previousAt = 0;
+    sessionId = newGroup();
+    recordedUtterances = /* @__PURE__ */ new Set();
     t(zh2, en) {
       return choose(this.s, zh2, en);
     }
@@ -15433,7 +15870,31 @@ registerProcessor(
     position() {
       if (!this.valid()) return this.close();
       let rect = this.player.getBoundingClientRect(), audio = this.player instanceof HTMLAudioElement || rect.height < 108;
-      this.anchor.place(this.player, rect, this.s.captionScale, this.control, audio ? "audio" : "voice");
+      this.anchor.place(
+        this.player,
+        rect,
+        this.s.captionScale,
+        this.control,
+        audio ? "audio" : "voice",
+        void 0,
+        this.avoid
+      );
+    }
+    reposition() {
+      this.stopped || this.position();
+    }
+    currentMediaTime() {
+      return Number.isFinite(this.player.currentTime) ? this.player.currentTime : void 0;
+    }
+    recordUtterance(utterance, source, translation, mediaTime) {
+      this.transcript && (this.recordedUtterances.add(utterance), this.transcript.record({
+        key: `voice:${this.sessionId}:${utterance}`,
+        source,
+        translation,
+        origin: "voice",
+        media: this.player,
+        mediaTime
+      }));
     }
     async start() {
       if (!this.valid()) return this.close("speechMedia");
@@ -15553,18 +16014,32 @@ registerProcessor(
       let raw = compact(data.text ?? ""), remaining = (raw ? raw.split(" ") : []).slice(this.cursor), cut = commitWordCount(remaining);
       for (; cut > 0; ) {
         let chunk = remaining.slice(0, cut).join(" "), utterance2 = this.utterance, context2 = this.localContext();
-        this.cursor += cut, remaining = remaining.slice(cut), this.latest?.utterance === utterance2 && (this.latest = void 0), hasWords(chunk) && chunk !== this.dispatched && this.translate({ text: chunk, context: context2, utterance: utterance2, committed: !0 }), this.previous = chunk.slice(-240), this.previousAt = performance.now(), this.utterance++, this.phrases.reset(), cut = commitWordCount(remaining);
+        this.cursor += cut, remaining = remaining.slice(cut), this.latest?.utterance === utterance2 && (this.latest = void 0), hasWords(chunk) && chunk !== this.dispatched ? this.translate({ text: chunk, context: context2, utterance: utterance2, committed: !0 }) : hasWords(chunk) && !this.recordedUtterances.has(utterance2) && (this.s.target === "en" || this.renderedUtterance === utterance2) && this.recordUtterance(
+          utterance2,
+          chunk,
+          this.s.target === "en" ? "" : this.renderedTranslation,
+          this.currentMediaTime()
+        ), this.previous = chunk.slice(-240), this.previousAt = performance.now(), this.utterance++, this.phrases.reset(), cut = commitWordCount(remaining);
       }
       let text = remaining.join(" "), final = !!data.final;
       if (final && (this.cursor = 0), !this.phrases.accept(text, final, this.outstanding) || !hasWords(text)) return;
       let utterance = this.utterance, context = this.localContext();
-      (text !== this.dispatched || this.queued.length > 0 || this.latest && this.latest.text !== text) && this.translate({ text, context, utterance, committed: final }), final && (this.previous = text.slice(-240), this.previousAt = performance.now(), this.utterance++);
+      text !== this.dispatched || this.queued.length > 0 || this.latest && this.latest.text !== text ? this.translate({ text, context, utterance, committed: final }) : final && !this.recordedUtterances.has(utterance) && (this.s.target === "en" || this.renderedUtterance === utterance) && this.recordUtterance(
+        utterance,
+        text,
+        this.s.target === "en" ? "" : this.renderedTranslation,
+        this.currentMediaTime()
+      ), final && (this.previous = text.slice(-240), this.previousAt = performance.now(), this.utterance++);
     }
     translate(phrase) {
       if (!this.valid()) return;
-      let req = { ...phrase, receivedAt: Date.now() }, revision = this.revision;
+      let req = {
+        ...phrase,
+        receivedAt: Date.now(),
+        mediaTime: phrase.mediaTime ?? this.currentMediaTime()
+      }, revision = this.revision;
       if (this.activeText = req.text, this.activeUtterance = req.utterance, this.s.target === "en")
-        clearTimeout(this.staleTimer), this.staleTimer = 0, this.renderedTranslation = "", this.renderedUtterance = 0, this.dispatched = req.text, this.show(req.text);
+        clearTimeout(this.staleTimer), this.staleTimer = 0, this.renderedTranslation = "", this.renderedUtterance = 0, this.dispatched = req.text, this.show(req.text), req.committed && this.recordUtterance(req.utterance, req.text, "", req.mediaTime);
       else {
         this.armStaleTimer(req.utterance, revision);
         let english = this.s.mode === "dual" ? req.text : "";
@@ -15594,7 +16069,7 @@ registerProcessor(
           if (this.obsolete(req)) return this.pump();
           clearTimeout(this.staleTimer), this.staleTimer = 0, this.renderedTranslation = result, this.renderedUtterance = req.utterance;
           let source = req.utterance === this.activeUtterance ? this.activeText : req.text;
-          this.show(this.s.mode === "dual" && result !== source ? source : "", result), this.pump();
+          this.show(this.s.mode === "dual" && result !== source ? source : "", result), req.committed && this.recordUtterance(req.utterance, req.text, result, req.mediaTime), this.pump();
         },
         (err2) => {
           this.inFlight === group && (this.inFlight = ""), !(this.revision !== revision || this.stopped) && (this.dispatched === req.text && (this.dispatched = ""), Date.now() - this.lastError > 15e3 && (this.onError(err2), this.lastError = Date.now()), this.pump());
@@ -15751,7 +16226,7 @@ registerProcessor(
       ) : err2 && err2 !== "noText" && overlay.error(err2), hooks.changed && !report && (report = window.setTimeout(() => {
         report = 0, hooks.changed?.(state());
       }, 150));
-    }), floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect()), captions = new Captions2(
+    }), floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect()), drawerRect = () => overlay.drawerRect(), transcript = new TranscriptLog(), transcriptReport = 0, captions = new Captions2(
       active2.settings,
       (err2) => overlay.error(err2),
       floatingRect,
@@ -15760,8 +16235,18 @@ registerProcessor(
           "暂未读到字幕，请打开播放器 CC。若英文已嵌入画面，可试「声音翻译 · 英语」。",
           "No captions detected yet. Enable CC, or try English audio translation for burned-in text."
         )
-      )
-    ), manualCaptions, pageRequested = !1, voice, t3 = (zh2, en) => choose(active2.settings, zh2, en);
+      ),
+      transcript,
+      drawerRect
+    ), manualCaptions, pageRequested = !1, voice;
+    overlay.setTranscript(transcript, () => {
+      captions.reposition(), voice?.reposition(), update();
+    }), transcript.subscribe(() => {
+      transcriptReport || (transcriptReport = window.setTimeout(() => {
+        transcriptReport = 0, update();
+      }, 120));
+    });
+    let t3 = (zh2, en) => choose(active2.settings, zh2, en);
     function syncCaptions(restart = !1) {
       let { settings: s3, rule, blocked, approved: approved2 } = active2, linked = pageRequested && reader.running && s3.pageCaptions && supportsPageCaptions(rule), mode = !approved2 || blocked || voice || manualCaptions === !1 ? "off" : manualCaptions || s3.subtitles && linked ? "manual" : s3.subtitles ? "auto" : linked ? "page" : "off";
       captions.setMode(mode, restart);
@@ -15775,6 +16260,8 @@ registerProcessor(
         host: location.hostname,
         captions: captionsOn(),
         voice: voice ? !0 : document.querySelector("video,audio") ? !1 : void 0,
+        transcript: transcript.count,
+        transcriptOpen: overlay.transcriptOpen,
         blocked: active2.blocked,
         detected: normalizeLang(document.documentElement.lang)
       };
@@ -15788,6 +16275,14 @@ registerProcessor(
         reader.running,
         () => {
           action("toggle");
+        },
+        {
+          show: transcript.count > 0 || captionsOn() || !!voice,
+          open: overlay.transcriptOpen,
+          count: transcript.count,
+          toggle: () => {
+            action("transcript");
+          }
         }
       ), hooks.changed?.(state());
     }
@@ -15811,7 +16306,9 @@ registerProcessor(
           active2.rule,
           stopVoice,
           floatingRect,
-          (err2) => overlay.error(err2)
+          (err2) => overlay.error(err2),
+          transcript,
+          drawerRect
         ), voice.start(), update();
       });
     }
@@ -15862,6 +16359,8 @@ registerProcessor(
         return stopVoice(), state();
       if (name === "screenshot")
         return overlay.screenshot(), state();
+      if (name === "transcript")
+        return overlay.toggleTranscript(), state();
       if (name === "input")
         return write2(), state();
       if (name === "selection") {
@@ -16410,7 +16909,18 @@ registerProcessor(
       hidden: Array.isArray(raw?.hidden) ? raw.hidden.filter((x4) => typeof x4 == "string").slice(-500) : []
     };
   }
-  function Dock({ options, update, page, toggle, panel, close, opened, height, center }) {
+  function Dock({
+    options,
+    update,
+    page,
+    toggle,
+    onTranscript,
+    panel,
+    close,
+    opened,
+    height,
+    center
+  }) {
     let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, target = matchingRule(s3.rules, location.hostname)?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = options.click === "panel" ? "Alt+S" : "Alt+A", disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(s3.provider).name : void 0, delayHide = () => {
       clearTimeout(hide.current), hide.current = window.setTimeout(() => show(!1), 170);
     };
@@ -16528,6 +17038,19 @@ registerProcessor(
                 },
                 children: /* @__PURE__ */ a3(Settings2, { size: 17 })
               }
+            ),
+            onTranscript && ((page.transcript ?? 0) > 0 || page.captions || page.voice) && /* @__PURE__ */ a3(
+              "button",
+              {
+                tabIndex: hot ? 0 : -1,
+                title: t3("字幕记录", "Transcript") + ((page.transcript ?? 0) > 0 ? ` (${page.transcript})` : ""),
+                "aria-label": t3("字幕记录", "Transcript"),
+                onClick: (e3) => {
+                  e3.isTrusted && (show(!1), onTranscript());
+                },
+                children: /* @__PURE__ */ a3(ScrollText, { size: 16 })
+              },
+              "transcript"
             ),
             /* @__PURE__ */ a3(
               "button",
@@ -16888,12 +17411,12 @@ registerProcessor(
         let selected = getSelection();
         selected?.removeAllRanges(), selected?.addRange(range);
       }
-      action === "full" && this.page.running && this.page.scope === "full" && (action = "stop"), !this.pinned || action === "input" || action === "selection" ? this.close() : this.screen === "more" && this.open("quick"), this.execute(action, direct).catch(this.error);
+      action === "full" && this.page.running && this.page.scope === "full" && (action = "stop"), !this.pinned || action === "input" || action === "selection" || action === "transcript" ? this.close() : this.screen === "more" && this.open("quick"), this.execute(action, direct).catch(this.error);
     };
     async execute(action, direct) {
       if (!this.action) return;
-      let current3 = this.config, stop = action === "stop" || action === "toggle" && this.page.running;
-      direct && !stop && !this.page.blocked && !current3.approved && await confirmProvider(current3.settings), this.observeState(await this.action(action, !0));
+      let current3 = this.config, noConsent = action === "stop" || action === "transcript" || action === "toggle" && this.page.running;
+      direct && !noConsent && !this.page.blocked && !current3.approved && await confirmProvider(current3.settings), this.observeState(await this.action(action, !0));
     }
     shortcuts = (e3) => {
       if (!e3.isTrusted || e3.defaultPrevented || e3.isComposing || e3.repeat) return;
@@ -17151,7 +17674,15 @@ registerProcessor(
               onChange: () => run("voice")
             }
           )
-        ] })
+        ] }, "voice"),
+        ((page.transcript ?? 0) > 0 || page.captions || page.voice) && /* @__PURE__ */ a3("div", { class: "pref", children: [
+          /* @__PURE__ */ a3(ScrollText, { size: 16 }),
+          /* @__PURE__ */ a3("span", { children: [
+            t3("字幕记录", "Transcript"),
+            (page.transcript ?? 0) > 0 ? ` (${page.transcript})` : ""
+          ] }),
+          /* @__PURE__ */ a3("button", { type: "button", class: "tiny", onClick: () => run("transcript"), children: page.transcriptOpen ? t3("关闭", "Close") : t3("打开", "Open") })
+        ] }, "transcript")
       ] }),
       /* @__PURE__ */ a3("nav", { children: actions2.map(([Icon2, text, key]) => /* @__PURE__ */ a3("button", { onClick: () => open(key), children: [
         /* @__PURE__ */ a3(Icon2, { size: 19 }),
@@ -21423,6 +21954,7 @@ select.control {
           close: c3.close,
           panel: c3.open,
           toggle: () => c3.run("toggle", !0),
+          onTranscript: () => c3.run("transcript", !0),
           height: c3.height,
           center: c3.dockCenter,
           opened: !!c3.screen
@@ -21507,6 +22039,7 @@ lucide-preact/dist/esm/icons/refresh-cw.mjs:
 lucide-preact/dist/esm/icons/rotate-ccw.mjs:
 lucide-preact/dist/esm/icons/scan-line.mjs:
 lucide-preact/dist/esm/icons/scan-text.mjs:
+lucide-preact/dist/esm/icons/scroll-text.mjs:
 lucide-preact/dist/esm/icons/search.mjs:
 lucide-preact/dist/esm/icons/settings-2.mjs:
 lucide-preact/dist/esm/icons/settings.mjs:

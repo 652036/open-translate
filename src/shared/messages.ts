@@ -15,6 +15,8 @@ export type PageState = {
   failed: number
   captions: boolean
   voice?: boolean
+  transcript?: number
+  transcriptOpen?: boolean
   lastError?: string
   blocked: boolean
   scope: Settings['scope']
@@ -30,6 +32,7 @@ export type Action =
   | 'input'
   | 'captions'
   | 'voice'
+  | 'transcript'
   | 'status'
   | 'settings'
   | 'retry'

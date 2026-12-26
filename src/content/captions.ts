@@ -6,6 +6,7 @@ import { twitter } from './twitter'
 import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './media'
 import { CaptionBuffer, cueText, translatable } from './caption-buffer'
 import { players, meetings, xCaptions } from './caption-selectors'
+import type { TranscriptLog } from './transcript'
 
 export function supportsPageCaptions(rule?: Rule) {
   return (
@@ -402,6 +403,9 @@ export class Captions {
   private lastError = 0
   private missingSince = 0
   private hinted = false
+  private cueSeq = 0
+  private activeCueKey = ''
+  private activeMediaTime?: number
   private focus?: {
     video: HTMLVideoElement
     track?: TextTrack
@@ -440,6 +444,8 @@ export class Captions {
     private error: (err: unknown) => void,
     private control: ControlRect,
     private missing: () => void,
+    private transcript?: TranscriptLog,
+    private avoid?: ControlRect,
   ) {
     this.host.dataset.openTranslate = 'captions'
     this.host.translate = false
@@ -553,6 +559,8 @@ export class Captions {
     this.dispatchedSource = ''
     this.rolling = false
     this.pendingSince = 0
+    this.activeCueKey = ''
+    this.activeMediaTime = undefined
     this.changed = performance.now()
     this.line.textContent = ''
     this.anchor.remove()
@@ -575,7 +583,13 @@ export class Captions {
       this.control,
       'captions',
       cue.originalTop,
+      this.avoid,
     )
+  }
+  reposition() {
+    if (!this.enabled || !this.line.textContent) return
+    const cue = this.current()
+    if (cue) this.position(cue)
   }
   private update() {
     if (!this.enabled) return
@@ -618,6 +632,7 @@ export class Captions {
         this.source = nextText
         this.changed = now
         this.rolling = true
+        if (!this.activeCueKey) this.activeCueKey = 'cap-' + ++this.cueSeq
         if (!this.pendingSince) this.pendingSince = now
       } else {
         if (!cue?.track && this.source && this.focus) this.focus.text = this.source.slice(-240)
@@ -638,6 +653,13 @@ export class Captions {
         this.dispatchedSource = ''
         this.rolling = false
         this.pendingSince = 0
+        this.activeCueKey = 'cap-' + ++this.cueSeq
+        this.activeMediaTime =
+          cue?.unit && Number.isFinite(cue.unit.startTime)
+            ? cue.unit.startTime
+            : cue?.video && Number.isFinite(cue.video.currentTime)
+              ? cue.video.currentTime
+              : undefined
         this.changed = now
       }
     }
@@ -702,16 +724,28 @@ export class Captions {
         const group = (this.group = preview?.group ?? newGroup())
         this.dispatchedSource = text
         this.pendingSince = 0
+        const cueKey = this.activeCueKey || (this.activeCueKey = 'cap-' + ++this.cueSeq)
+        const mediaTime =
+          cue.unit && Number.isFinite(cue.unit.startTime)
+            ? cue.unit.startTime
+            : (this.activeMediaTime ??
+              (cue.video && Number.isFinite(cue.video.currentTime) ? cue.video.currentTime : undefined))
         const result =
           preview?.result ?? translate(s, text, group, { hint, localContext: previous, realtime: true })
-        this.display(cue, group, result)
+        this.display(cue, group, result, cueKey, mediaTime)
       }
     }
     if (video && track && this.mode !== 'auto' && supportsPageCaptions(this.rule)) {
       this.buffer.fill(video, track, s, this.focus?.text ?? '')
     } else this.buffer.clear()
   }
-  private async display(cue: Cue, group: string, response: Promise<string>) {
+  private async display(
+    cue: Cue,
+    group: string,
+    response: Promise<string>,
+    cueKey: string,
+    mediaTime?: number,
+  ) {
     const rev = this.revision
     try {
       const result = await response
@@ -742,6 +776,16 @@ export class Captions {
       this.line.textContent = result
       this.line.lang = this.settings.target
       this.position(live)
+      const mediaEnd = cue.unit && Number.isFinite(cue.unit.endTime) ? cue.unit.endTime : undefined
+      this.transcript?.record({
+        key: cueKey,
+        source: cue.text,
+        translation: result,
+        origin: 'captions',
+        media: cue.video,
+        mediaTime,
+        mediaEnd,
+      })
       if (
         !cue.track &&
         ((this.source && this.source !== this.dispatchedSource) ||

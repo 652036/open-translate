@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { Languages, RotateCcw, Settings2, Star, X } from 'lucide-preact'
+import { Languages, RotateCcw, ScrollText, Settings2, Star, X } from 'lucide-preact'
 import type { PageState } from '../shared/messages'
 import { engine } from '../shared/catalog'
 import { matchingRule } from '../shared/settings'
@@ -42,6 +42,7 @@ type Props = {
   update: (value: Partial<DockOptions>) => void
   page: PageState
   toggle: () => void
+  onTranscript?: () => void
   panel: (page: DockPanel) => void
   close: () => void
   opened: boolean
@@ -58,7 +59,18 @@ interface Gesture {
   moved: boolean
   held: boolean
 }
-export function Dock({ options, update, page, toggle, panel, close, opened, height, center }: Props) {
+export function Dock({
+  options,
+  update,
+  page,
+  toggle,
+  onTranscript,
+  panel,
+  close,
+  opened,
+  height,
+  center,
+}: Props) {
   const { s, t, config } = useSession()
   const gesture = useRef<Gesture | null>(null)
   const hold = useRef(0)
@@ -252,6 +264,24 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
           >
             <Settings2 size={17} />
           </button>
+          {onTranscript && ((page.transcript ?? 0) > 0 || page.captions || page.voice) && (
+            <button
+              key="transcript"
+              tabIndex={hot ? 0 : -1}
+              title={
+                t('字幕记录', 'Transcript') + ((page.transcript ?? 0) > 0 ? ` (${page.transcript})` : '')
+              }
+              aria-label={t('字幕记录', 'Transcript')}
+              onClick={(e) => {
+                if (e.isTrusted) {
+                  show(false)
+                  onTranscript()
+                }
+              }}
+            >
+              <ScrollText size={16} />
+            </button>
+          )}
           <button
             tabIndex={hot ? 0 : -1}
             title={t('我的收藏', 'Saved translations')}
