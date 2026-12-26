@@ -22,6 +22,7 @@ import {
   ScanText,
   SlidersHorizontal,
   RefreshCw,
+  ScrollText,
   WandSparkles,
 } from 'lucide-preact'
 import { engine } from '../shared/catalog'
@@ -214,7 +215,7 @@ export function Quick({
           />
         </div>
         {page.voice !== undefined && (
-          <div class="pref">
+          <div class="pref" key="voice">
             <AudioLines size={16} />
             <span>{t('声音翻译 · 英语', 'Audio translation · EN')}</span>
             <Toggle
@@ -223,6 +224,18 @@ export function Quick({
               checked={page.voice}
               onChange={() => run('voice')}
             />
+          </div>
+        )}
+        {((page.transcript ?? 0) > 0 || page.captions || page.voice) && (
+          <div class="pref" key="transcript">
+            <ScrollText size={16} />
+            <span>
+              {t('字幕记录', 'Transcript')}
+              {(page.transcript ?? 0) > 0 ? ` (${page.transcript})` : ''}
+            </span>
+            <button type="button" class="tiny" onClick={() => run('transcript')}>
+              {page.transcriptOpen ? t('关闭', 'Close') : t('打开', 'Open')}
+            </button>
           </div>
         )}
       </div>

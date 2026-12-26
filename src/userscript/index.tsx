@@ -176,6 +176,7 @@ export function App({ c }: { c: Controller }) {
               close={c.close}
               panel={c.open}
               toggle={() => c.run('toggle', true)}
+              onTranscript={() => c.run('transcript', true)}
               height={c.height}
               center={c.dockCenter}
               opened={!!c.screen}

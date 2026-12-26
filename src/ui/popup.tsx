@@ -17,6 +17,7 @@ import {
   ArrowUpRight,
   LoaderCircle,
   RefreshCw,
+  ScrollText,
 } from 'lucide-preact'
 import { Brand, ErrorBoundary, Provider, Pair, Tabs, Toggle, ProviderSelect, useSession } from './common'
 import {
@@ -98,7 +99,12 @@ export function Popup() {
         window.close()
         return
       }
-      if (action !== 'screenshot' && !(running && action === 'toggle') && !config.approved) {
+      if (
+        action !== 'screenshot' &&
+        action !== 'transcript' &&
+        !(running && action === 'toggle') &&
+        !config.approved
+      ) {
         if (!service.free && !config.configured.includes(s.provider)) {
           await open('services')
           return
@@ -109,7 +115,7 @@ export function Popup() {
       const result = await pageMessage(tab.id, action, true)
       setState(result)
       if (action === 'voice' && !state?.voice) window.close()
-      if (action === 'screenshot') window.close()
+      if (action === 'screenshot' || action === 'transcript') window.close()
     } catch (e) {
       setError(explain(e, s.locale))
     } finally {
@@ -285,7 +291,7 @@ export function Popup() {
           />
         </div>
         {state?.voice !== undefined && (
-          <div class="pref">
+          <div class="pref" key="voice">
             <AudioLines size={17} />
             <span>{t('声音翻译 · 英语', 'Audio translation · EN')}</span>
             <Toggle
@@ -294,6 +300,23 @@ export function Popup() {
               disabled={blocked || busy}
               onChange={() => run('voice')}
             />
+          </div>
+        )}
+        {((state?.transcript ?? 0) > 0 || state?.captions || state?.voice) && (
+          <div class="pref" key="transcript">
+            <ScrollText size={17} />
+            <span>
+              {t('字幕记录', 'Transcript')}
+              {(state?.transcript ?? 0) > 0 ? ` (${state!.transcript})` : ''}
+            </span>
+            <button
+              type="button"
+              class="tiny"
+              disabled={!state || busy}
+              onClick={() => run('transcript')}
+            >
+              {state?.transcriptOpen ? t('关闭', 'Close') : t('打开', 'Open')}
+            </button>
           </div>
         )}
       </div>

@@ -180,15 +180,17 @@ export class Controller {
       selected?.addRange(range)
     }
     if (action === 'full' && this.page.running && this.page.scope === 'full') action = 'stop'
-    if (!this.pinned || action === 'input' || action === 'selection') this.close()
+    if (!this.pinned || action === 'input' || action === 'selection' || action === 'transcript')
+      this.close()
     else if (this.screen === 'more') this.open('quick')
     void this.execute(action, direct).catch(this.error)
   }
   private async execute(action: Action, direct: boolean) {
     if (!this.action) return
     const current = this.config
-    const stop = action === 'stop' || (action === 'toggle' && this.page.running)
-    if (direct && !stop && !this.page.blocked && !current.approved) {
+    const noConsent =
+      action === 'stop' || action === 'transcript' || (action === 'toggle' && this.page.running)
+    if (direct && !noConsent && !this.page.blocked && !current.approved) {
       // Only a trusted, explicitly labelled translation control can opt in.
       await confirmProvider(current.settings)
     }

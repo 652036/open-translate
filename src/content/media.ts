@@ -70,6 +70,7 @@ function captionBox(
   mode: 'captions' | 'audio' | 'voice',
   inline: boolean,
   originalTop?: number,
+  avoid?: ControlRect,
 ) {
   const audio = mode === 'audio'
   const y = audio
@@ -86,8 +87,22 @@ function captionBox(
     originalTop < rect.bottom
   )
     top = Math.min(top, inline ? originalTop - 6 : Math.max(82, originalTop - 6))
-  const x = (Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2
-  let half = Math.min(x, innerWidth - x) - 8
+  let leftBound = 0
+  let rightBound = innerWidth
+  const drawer = avoid?.()
+  if (drawer?.width && drawer.height) {
+    const overlapsY = drawer.top < top + 6 && drawer.bottom > top - (170 * scale) / 100
+    if (overlapsY) {
+      if (drawer.left > innerWidth / 2)
+        rightBound = Math.max(leftBound + 160, Math.min(rightBound, drawer.left - 8))
+      else if (drawer.right < innerWidth / 2)
+        leftBound = Math.min(rightBound - 160, Math.max(leftBound, drawer.right + 8))
+    }
+  }
+  const visLeft = Math.max(leftBound, rect.left)
+  const visRight = Math.min(rightBound, rect.right)
+  const x = visRight > visLeft ? (visLeft + visRight) / 2 : (leftBound + rightBound) / 2
+  let half = Math.max(0, Math.min(x - leftBound, rightBound - x) - 8)
   const ball = control()
   if (ball?.width && ball.height) {
     const overlaps = ball.top < top + 6 && ball.bottom > top - (170 * scale) / 100
@@ -146,11 +161,12 @@ export class CaptionAnchor {
     control: ControlRect,
     mode: 'captions' | 'audio' | 'voice',
     originalTop?: number,
+    avoid?: ControlRect,
   ) {
     const fullscreen = document.fullscreenElement
     const video = !fullscreen && mode !== 'audio' ? media : undefined
     const local = video && playerBox(video, rect)
-    const { x, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop)
+    const { x, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop, avoid)
     const parent = local?.parent ?? fullscreen ?? document.documentElement
     if (video && !local) {
       if (!this.fallback)

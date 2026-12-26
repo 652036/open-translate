@@ -5,6 +5,7 @@ import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './medi
 import { validSelector } from './segments'
 import { englishModel, recognitionWorker, prepareWorklet } from './speech-engine'
 import { SpeechPhrases, commitWordCount } from './speech-phrases'
+import type { TranscriptLog } from './transcript'
 
 type Player = HTMLMediaElement & {
   captureStream?: () => MediaStream
@@ -48,6 +49,7 @@ type Request = {
   context?: string
   utterance: number
   committed?: boolean
+  mediaTime?: number
 }
 
 // One explicitly selected media element per session. No device capture, no
@@ -90,6 +92,8 @@ export class Voice {
   private ready = false
   private finished = false
   private previousAt = 0
+  private sessionId = newGroup()
+  private recordedUtterances = new Set<number>()
 
   constructor(
     media: Player,
@@ -98,6 +102,8 @@ export class Voice {
     private close: (error?: string) => void,
     private control: ControlRect,
     private onError: (error: unknown) => void = () => {},
+    private transcript?: TranscriptLog,
+    private avoid?: ControlRect,
   ) {
     this.player = media
     this.src = media.currentSrc
@@ -164,7 +170,33 @@ export class Voice {
     if (!this.valid()) return this.close()
     const rect = this.player.getBoundingClientRect()
     const audio = this.player instanceof HTMLAudioElement || rect.height < 108
-    this.anchor.place(this.player, rect, this.s.captionScale, this.control, audio ? 'audio' : 'voice')
+    this.anchor.place(
+      this.player,
+      rect,
+      this.s.captionScale,
+      this.control,
+      audio ? 'audio' : 'voice',
+      undefined,
+      this.avoid,
+    )
+  }
+  reposition() {
+    if (!this.stopped) this.position()
+  }
+  private currentMediaTime() {
+    return Number.isFinite(this.player.currentTime) ? this.player.currentTime : undefined
+  }
+  private recordUtterance(utterance: number, source: string, translation: string, mediaTime?: number) {
+    if (!this.transcript) return
+    this.recordedUtterances.add(utterance)
+    this.transcript.record({
+      key: `voice:${this.sessionId}:${utterance}`,
+      source,
+      translation,
+      origin: 'voice',
+      media: this.player,
+      mediaTime,
+    })
   }
   async start() {
     if (!this.valid()) return this.close('speechMedia')
@@ -359,6 +391,17 @@ export class Voice {
       if (this.latest?.utterance === utterance) this.latest = undefined
       if (hasWords(chunk) && chunk !== this.dispatched) {
         this.translate({ text: chunk, context, utterance, committed: true })
+      } else if (
+        hasWords(chunk) &&
+        !this.recordedUtterances.has(utterance) &&
+        (this.s.target === 'en' || this.renderedUtterance === utterance)
+      ) {
+        this.recordUtterance(
+          utterance,
+          chunk,
+          this.s.target === 'en' ? '' : this.renderedTranslation,
+          this.currentMediaTime(),
+        )
       }
       this.previous = chunk.slice(-240)
       this.previousAt = performance.now()
@@ -378,6 +421,17 @@ export class Voice {
       (this.latest && this.latest.text !== text)
     ) {
       this.translate({ text, context, utterance, committed: final })
+    } else if (
+      final &&
+      !this.recordedUtterances.has(utterance) &&
+      (this.s.target === 'en' || this.renderedUtterance === utterance)
+    ) {
+      this.recordUtterance(
+        utterance,
+        text,
+        this.s.target === 'en' ? '' : this.renderedTranslation,
+        this.currentMediaTime(),
+      )
     }
     if (final) {
       this.previous = text.slice(-240)
@@ -387,7 +441,11 @@ export class Voice {
   }
   private translate(phrase: Omit<Request, 'receivedAt'>) {
     if (!this.valid()) return
-    const req = { ...phrase, receivedAt: Date.now() }
+    const req: Request = {
+      ...phrase,
+      receivedAt: Date.now(),
+      mediaTime: phrase.mediaTime ?? this.currentMediaTime(),
+    }
     const revision = this.revision
     this.activeText = req.text
     this.activeUtterance = req.utterance
@@ -398,6 +456,7 @@ export class Voice {
       this.renderedUtterance = 0
       this.dispatched = req.text
       this.show(req.text)
+      if (req.committed) this.recordUtterance(req.utterance, req.text, '', req.mediaTime)
     } else {
       this.armStaleTimer(req.utterance, revision)
       const english = this.s.mode === 'dual' ? req.text : ''
@@ -442,6 +501,7 @@ export class Voice {
         this.renderedUtterance = req.utterance
         const source = req.utterance === this.activeUtterance ? this.activeText : req.text
         this.show(this.s.mode === 'dual' && result !== source ? source : '', result)
+        if (req.committed) this.recordUtterance(req.utterance, req.text, result, req.mediaTime)
         this.pump()
       },
       (err) => {
