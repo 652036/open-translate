@@ -12,13 +12,34 @@ import {
 } from './model'
 import { drawLabels, Recognizer, type OCRLanguage, type Progress } from './vision'
 
-type Word = { str: string; transform: number[]; width: number; height: number; hasEOL: boolean }
+type Word = {
+  str: string
+  transform: number[]
+  width: number
+  height: number
+  hasEOL: boolean
+  dir?: string
+}
+type Direction = 'ltr' | 'rtl'
+interface Segment {
+  text: string
+  left: number
+  right: number
+  y: number
+  height: number
+  dir?: string
+  index: number
+}
 interface Line {
   text: string
   left: number
   right: number
   y: number
   height: number
+  dir: Direction
+}
+interface MutableLine extends Line {
+  segments: Segment[]
 }
 interface Bounds {
   left: number
@@ -29,58 +50,320 @@ interface Bounds {
 interface TextBlock extends Bounds {
   source: string
   fontHeight: number
+  dir: Direction
   lines: Line[]
 }
-/** Some producers alternate the left and right column on every baseline. Keep
- * full-width headings as separators and only regroup substantial parallel prose. */
-function columnOrder(lines: Line[]) {
+
+const rtlLetterRe = /[\p{Script=Arabic}\p{Script=Hebrew}]/gu
+const ltrLetterRe = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/gu
+
+function countMatches(text: string, re: RegExp) {
+  let count = 0
+  re.lastIndex = 0
+  while (re.exec(text)) count++
+  return count
+}
+
+function isStrictLtrSegment(seg: Segment) {
+  if (seg.dir === 'rtl') return false
+  const ltr = countMatches(seg.text, ltrLetterRe)
+  const rtl = countMatches(seg.text, rtlLetterRe)
+  return ltr > 0 && rtl === 0
+}
+
+function resolveLineDirection(segments: Segment[], height: number): Direction {
+  let explicitRtl = 0
+  let explicitLtr = 0
+  let rtlLetters = 0
+  let ltrLetters = 0
+  for (const seg of segments) {
+    if (seg.dir === 'rtl') explicitRtl++
+    else if (seg.dir === 'ltr') explicitLtr++
+    rtlLetters += countMatches(seg.text, rtlLetterRe)
+    ltrLetters += countMatches(seg.text, ltrLetterRe)
+  }
+  if (explicitRtl > 0 && explicitRtl >= explicitLtr) return 'rtl'
+  if (rtlLetters > 0 && rtlLetters >= ltrLetters) return 'rtl'
+  if (explicitLtr === 0 && segments.length >= 2) {
+    let decreasing = 0
+    let increasing = 0
+    for (let i = 1; i < segments.length; i++) {
+      const prev = segments[i - 1]
+      const curr = segments[i]
+      if (curr.left < prev.left && curr.right <= prev.left + height * 0.5) decreasing++
+      else if (curr.left > prev.left && curr.left >= prev.right - height * 0.5) increasing++
+    }
+    if (decreasing > increasing) return 'rtl'
+  }
+  return 'ltr'
+}
+
+function assembleLineText(segments: Segment[], dir: Direction, height: number): string {
+  if (segments.length === 1) return segments[0].text
+  const ordered =
+    dir === 'rtl'
+      ? [...segments].sort((a, b) => b.right - a.right || a.index - b.index)
+      : [...segments].sort((a, b) => a.left - b.left || a.index - b.index)
+
+  // Inside an RTL line, keep contiguous runs of strictly LTR-letter segments in left-to-right order.
+  const ltrRun = new Uint8Array(ordered.length)
+  if (dir === 'rtl') {
+    let start = 0
+    while (start < ordered.length) {
+      if (!isStrictLtrSegment(ordered[start])) {
+        start++
+        continue
+      }
+      let end = start + 1
+      while (end < ordered.length && isStrictLtrSegment(ordered[end])) end++
+      if (end - start >= 2) {
+        const sub = ordered.slice(start, end).reverse()
+        for (let i = start; i < end; i++) {
+          ordered[i] = sub[i - start]
+          ltrRun[i] = 1
+        }
+      }
+      start = end
+    }
+  }
+
+  let text = ordered[0].text
+  for (let i = 1; i < ordered.length; i++) {
+    const prev = ordered[i - 1]
+    const curr = ordered[i]
+    const gap =
+      dir === 'rtl' && !(ltrRun[i - 1] && ltrRun[i]) ? prev.left - curr.right : curr.left - prev.right
+    const needsSpace = gap > height * 0.16 && !/\s$/.test(text) && !/^\s/.test(curr.text)
+    text += (needsSpace ? ' ' : '') + curr.text
+  }
+  return text
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
+
+function dominantLineHeight(lines: Line[]): number {
+  if (lines.length === 1) return lines[0].height
+  const weighted = lines
+    .map((l) => ({ height: l.height, weight: Math.max(1, compact(l.text).length) }))
+    .sort((a, b) => a.height - b.height)
+  const total = weighted.reduce((sum, item) => sum + item.weight, 0)
+  let acc = 0
+  for (const item of weighted) {
+    acc += item.weight
+    if (acc >= total / 2) return item.height
+  }
+  return weighted[weighted.length - 1].height
+}
+
+function buildLines(items: Word[]): Line[] {
+  const lines: MutableLine[] = []
+  let index = 0
+  for (const item of items) {
+    if (!item.str.trim()) continue
+    const x = item.transform[4]
+    const y = item.transform[5]
+    const width = Math.max(0, item.width)
+    const height = Math.max(1, Math.abs(item.height))
+    const right = x + width
+    const seg: Segment = { text: item.str, left: x, right, y, height, dir: item.dir, index: index++ }
+
+    let target: MutableLine | undefined
+    let promoteHost = false
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const candidate = lines[i]
+      const refHeight = Math.max(candidate.height, height)
+      if (x > candidate.right + refHeight * 1.8 || right < candidate.left - refHeight * 1.8) continue
+
+      const sameBaseline = Math.abs(y - candidate.y) <= refHeight * 0.46
+      const isInlineScript =
+        height < candidate.height * 0.85 &&
+        y >= candidate.y - candidate.height * 0.45 &&
+        y <= candidate.y + candidate.height * 0.88
+      const isHostAfterLeadingScript =
+        candidate.height < height * 0.85 &&
+        candidate.right - candidate.left <= height * 4 &&
+        candidate.y >= y - height * 0.45 &&
+        candidate.y <= y + height * 0.88
+
+      if (sameBaseline || isInlineScript || isHostAfterLeadingScript) {
+        target = candidate
+        promoteHost = isHostAfterLeadingScript
+        break
+      }
+    }
+
+    if (!target) {
+      lines.push({
+        text: item.str,
+        left: x,
+        right,
+        y,
+        height,
+        dir: 'ltr',
+        segments: [seg],
+      })
+    } else {
+      target.segments.push(seg)
+      target.left = Math.min(target.left, x)
+      target.right = Math.max(target.right, right)
+      if (promoteHost) {
+        target.y = y
+        target.height = height
+      }
+    }
+  }
+
+  return lines.map((line) => {
+    const dir = resolveLineDirection(line.segments, line.height)
+    return {
+      text: assembleLineText(line.segments, dir, line.height),
+      left: line.left,
+      right: line.right,
+      y: line.y,
+      height: line.height,
+      dir,
+    }
+  })
+}
+
+/** Partition a page into vertical bands around full-width spanning lines and detect
+ * vertical whitespace gutters via horizontal projections to support 2, 3, or asymmetric
+ * columns while keeping short multi-column tables in row order. */
+function columnOrder(lines: Line[]): Line[] {
   if (lines.length < 6) return lines
-  const start = lines.reduce((a, l) => Math.min(a, l.left), Infinity)
-  const end = lines.reduce((a, l) => Math.max(a, l.right), -Infinity)
-  const span = end - start
-  if (!Number.isFinite(span) || span <= 0) return lines
-  const middle = start + span / 2
+  const pageStart = lines.reduce((a, l) => Math.min(a, l.left), Infinity)
+  const pageEnd = lines.reduce((a, l) => Math.max(a, l.right), -Infinity)
+  const pageSpan = pageEnd - pageStart
+  if (!Number.isFinite(pageSpan) || pageSpan <= 0) return lines
+
+  const pageMedianHeight = median(lines.map((l) => l.height))
+
+  function hasParallelSibling(target: Line, idx: number): boolean {
+    for (let i = 0; i < lines.length; i++) {
+      if (i === idx) continue
+      const other = lines[i]
+      if (
+        Math.abs(other.y - target.y) < Math.max(target.height, other.height) * 0.8 &&
+        (other.right <= target.left || other.left >= target.right)
+      )
+        return true
+    }
+    return false
+  }
+
+  function isSpanningSeparator(row: Line, idx: number): boolean {
+    if (row.right - row.left > pageSpan * 0.78) return true
+    if (row.height > pageMedianHeight * 1.2 && !hasParallelSibling(row, idx)) return true
+    return false
+  }
+
+  function detectGutters(group: Line[]): number[] {
+    const start = group.reduce((a, l) => Math.min(a, l.left), Infinity)
+    const end = group.reduce((a, l) => Math.max(a, l.right), -Infinity)
+    const span = end - start
+    if (!Number.isFinite(span) || span <= 0) return []
+    const bandHeight = median(group.map((l) => l.height))
+    const minGutter = Math.max(bandHeight * 0.8, span * 0.015)
+
+    const intervals = group
+      .map((l) => ({ left: l.left, right: l.right }))
+      .sort((a, b) => a.left - b.left || a.right - b.right)
+
+    const merged: { left: number; right: number }[] = []
+    for (const iv of intervals) {
+      const prev = merged.at(-1)
+      if (!prev || iv.left - prev.right >= minGutter) merged.push({ ...iv })
+      else prev.right = Math.max(prev.right, iv.right)
+    }
+
+    if (merged.length < 2) return []
+    const cuts: number[] = []
+    for (let i = 1; i < merged.length; i++) {
+      cuts.push((merged[i - 1].right + merged[i].left) / 2)
+    }
+    return cuts
+  }
+
+  function prose(column: Line[], rtl: boolean): boolean {
+    if (column.length < 3) return false
+    const colStart = column.reduce((a, l) => Math.min(a, l.left), Infinity)
+    const colEnd = column.reduce((a, l) => Math.max(a, l.right), -Infinity)
+    const colSpan = colEnd - colStart
+    let pairs = 0
+    for (let i = 1; i < column.length; i++) {
+      const prev = column[i - 1]
+      const row = column[i]
+      const distance = (prev.y - row.y) / row.height
+      const marginDelta = rtl ? Math.abs(prev.right - row.right) : Math.abs(prev.left - row.left)
+      const prevWidth = prev.right - prev.left
+      if (
+        distance > 0.75 &&
+        distance <= 1.75 &&
+        marginDelta < row.height * 2.4 &&
+        prevWidth >= colSpan * 0.55 &&
+        prevWidth > row.height * 6 &&
+        prev.text.trim().length >= 12 &&
+        hasWords(prev.text)
+      )
+        pairs++
+    }
+    return pairs >= 2
+  }
+
   const result: Line[] = []
   let pending: Line[] = []
+
   function flush() {
     const group = pending
     pending = []
-    const left = group.filter((l) => l.left < middle)
-    const right = group.filter((l) => l.left >= middle)
-    function prose(column: Line[]) {
-      let pairs = 0
-      for (let i = 1; i < column.length; i++) {
-        const prev = column[i - 1],
-          row = column[i]
-        const distance = (prev.y - row.y) / row.height
-        if (
-          distance > 0.75 &&
-          distance <= 1.75 &&
-          Math.abs(prev.left - row.left) < row.height * 2.4 &&
-          prev.right - prev.left > span * 0.28 &&
-          prev.text.trim().length >= 12 &&
-          hasWords(prev.text)
-        )
-          pairs++
-      }
-      return pairs >= 2
-    }
-    const overlap =
-      left.length &&
-      right.length &&
-      Math.min(left[0].y, right[0].y) > Math.max(left.at(-1)!.y, right.at(-1)!.y)
-    if (!overlap || !prose(left) || !prose(right)) {
+    if (group.length < 6) {
       for (const row of group) result.push(row)
       return
     }
-    const rtl = /^[\s\p{P}\d]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(left[0].text)
-    for (const column of rtl ? [right, left] : [left, right]) for (const row of column) result.push(row)
+    const cuts = detectGutters(group)
+    if (!cuts.length) {
+      for (const row of group) result.push(row)
+      return
+    }
+
+    const columns: Line[][] = Array.from({ length: cuts.length + 1 }, () => [])
+    for (const row of group) {
+      let colIdx = 0
+      while (colIdx < cuts.length && row.left >= cuts[colIdx]) colIdx++
+      columns[colIdx].push(row)
+    }
+
+    if (columns.some((col) => col.length === 0)) {
+      for (const row of group) result.push(row)
+      return
+    }
+
+    const minTop = Math.min(...columns.map((c) => c[0].y))
+    const maxBottom = Math.max(...columns.map((c) => c.at(-1)!.y))
+    const rtlCount = group.filter((l) => l.dir === 'rtl').length
+    const rtl = rtlCount > group.length / 2
+
+    if (!(minTop > maxBottom) || !columns.every((col) => prose(col, rtl))) {
+      for (const row of group) result.push(row)
+      return
+    }
+
+    const orderedColumns = rtl ? [...columns].reverse() : columns
+    for (const column of orderedColumns) for (const row of column) result.push(row)
   }
-  for (const row of lines) {
-    if (row.left < middle && row.right > middle - span * 0.01) {
+
+  for (let i = 0; i < lines.length; i++) {
+    const row = lines[i]
+    if (isSpanningSeparator(row, i)) {
       flush()
       result.push(row)
-    } else pending.push(row)
+    } else {
+      pending.push(row)
+    }
   }
   flush()
   return result
@@ -94,37 +377,17 @@ const cjkNoSpaceBefore =
   /^[\p{Script=Han}\u3040-\u30ff\u3001-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]/u
 
 function pdfBlocks(items: Word[]) {
-  const lines: Line[] = []
-  let line: Line | undefined
-  for (const item of items) {
-    const x = item.transform[4],
-      y = item.transform[5],
-      height = Math.max(1, Math.abs(item.height))
-    if (item.str.trim()) {
-      if (
-        !line ||
-        Math.abs(y - line.y) > height * 0.46 ||
-        x - line.right > height * 4 ||
-        x < line.left - height
-      ) {
-        line = { text: item.str, left: x, right: x + item.width, y, height }
-        lines.push(line)
-      } else {
-        const gap = x - line.right
-        line.text += (gap > height * 0.16 ? ' ' : '') + item.str
-        line.right = Math.max(line.right, x + item.width)
-      }
-    }
-    if (item.hasEOL) line = undefined
-  }
+  const lines = buildLines(items)
   const paragraphs: TextBlock[] = []
   let last: Line | undefined
-  let bodyLeft: number | undefined
+  let bodyMargin: number | undefined
   for (const row of columnOrder(lines)) {
     const text = compact(row.text)
     if (!text) continue
     const prior = paragraphs.at(-1)
-    const shift = bodyLeft !== undefined ? row.left - bodyLeft : 0
+    const rtl = (prior?.dir ?? row.dir) === 'rtl'
+    const rowMargin = rtl ? row.right : row.left
+    const shift = bodyMargin !== undefined ? (rtl ? bodyMargin - rowMargin : rowMargin - bodyMargin) : 0
     const indentedStart = shift >= row.height * 0.5 && shift <= row.height * 3.5
     const returnedToBody = !!prior && prior.lines.length === 1 && shift < 0 && -shift <= row.height * 3.5
     const abruptShift = !returnedToBody && Math.abs(shift) > row.height * 2.4
@@ -149,12 +412,14 @@ function pdfBlocks(items: Word[]) {
         top,
         bottom,
         fontHeight: row.height,
+        dir: row.dir,
         lines: [row],
       })
-      bodyLeft = row.left
+      bodyMargin = row.dir === 'rtl' ? row.right : row.left
     } else {
       prior.lines.push(row)
-      if (returnedToBody) bodyLeft = row.left
+      prior.fontHeight = dominantLineHeight(prior.lines)
+      if (returnedToBody) bodyMargin = rowMargin
       if (
         (hyphenatedEnd.test(prior.source) && /^\p{Ll}/u.test(text)) ||
         (softHyphenEnd.test(prior.source) && /^\p{L}/u.test(text))
