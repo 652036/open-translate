@@ -168,7 +168,7 @@ export function isWebLabel(item: Segment) {
 function blockSelector(include: string) {
   return include ? structural + ',' + include : structural
 }
-function hidden(element: HTMLElement) {
+export function hidden(element: HTMLElement) {
   const style = getComputedStyle(element)
   if (
     style.display === 'none' ||

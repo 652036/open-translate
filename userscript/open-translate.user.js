@@ -13555,8 +13555,17 @@
     let text = node, before = originalTexts.get(text) ?? text.data;
     originalTexts.set(text, before);
     let after = before.slice(0, before.length - before.trimStart().length) + result.trim() + before.slice(before.trimEnd().length);
-    return text.data = after, {
+    text.data = after;
+    let restored = !1;
+    return {
+      intact() {
+        if (restored || !text.isConnected || text.data !== after) return !1;
+        let cur = item.nodes[0];
+        for (; cur instanceof HTMLElement && cur.childNodes.length === 1; ) cur = cur.firstChild;
+        return cur === text;
+      },
       restore() {
+        restored = !0;
         let stored = originalTexts.get(text);
         originalTexts.delete(text), stored !== void 0 && text.data === after && (text.data = stored);
       }
@@ -13670,7 +13679,10 @@
     let content = document.createElement("span");
     twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
     let controls = twitter && parent.querySelector(tweetControls);
-    if (placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling), only) {
+    placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
+    let checks = [];
+    if (only) {
+      checks.push(() => host.isConnected && host.parentNode === parent);
       let shadow = parent.getRootNode() instanceof ShadowRoot, conceal = (node) => {
         if (node instanceof HTMLElement) {
           if (controls) {
@@ -13681,18 +13693,22 @@
             }
           }
           let previous = node.getAttribute("data-ot-concealed");
-          if (node.dataset.otConcealed = "true", shadow) {
+          node.dataset.otConcealed = "true";
+          let expectedText = node.textContent;
+          if (shadow) {
             let hadStyle = node.hasAttribute("style"), display2 = node.style.getPropertyValue("display"), priority = node.style.getPropertyPriority("display");
             node.style.setProperty("display", "none", "important"), undo.push(() => {
               node.style.display === "none" && (display2 ? node.style.setProperty("display", display2, priority) : node.style.removeProperty("display"), !hadStyle && !node.getAttribute("style") && node.removeAttribute("style"));
             });
           }
-          undo.push(() => {
+          checks.push(
+            () => node.isConnected && node.dataset.otConcealed === "true" && (!shadow || node.style.display === "none") && node.textContent === expectedText
+          ), undo.push(() => {
             previous === null ? delete node.dataset.otConcealed : node.setAttribute("data-ot-concealed", previous);
           });
         } else if (node.nodeType === Node.TEXT_NODE) {
           let text = node, before = originalTexts.get(text) ?? text.data;
-          originalTexts.set(text, before), text.data = "", undo.push(() => {
+          originalTexts.set(text, before), text.data = "", checks.push(() => text.isConnected && text.data === ""), undo.push(() => {
             let stored = originalTexts.get(text);
             originalTexts.delete(text), stored !== void 0 && text.data === "" && (text.data = stored);
           });
@@ -13705,6 +13721,7 @@
     let restored = !1;
     return {
       host,
+      ...only ? { intact: () => !restored && checks.every((check2) => check2()) } : {},
       restore() {
         if (!restored) {
           restored = !0, host.remove();
@@ -14039,7 +14056,10 @@
         "form,nav,aside,[role=feed],[data-testid=tweetText],.comment,.comments,.reply,.status__content__text,.tweet-content,.quote-text"
       ))
         return;
-      let sibling = (previous, following = !1) => {
+      let sibling = (start, following = !1) => {
+        let previous = start;
+        for (; previous?.matches(own); )
+          previous = following ? previous.nextElementSibling : previous.previousElementSibling;
         if (!(previous instanceof HTMLElement) || !previous.matches(following ? "p" : "p,h1,h2,h3,h4,h5,h6") || this.changes.has(previous))
           return;
         let list = this.tasks.get(previous);
@@ -14047,8 +14067,8 @@
         let task = list[0];
         if (task.removed || !local && task.state !== "working" && task.state !== "done" || task.item.hint !== item.hint)
           return;
-        if (local && this.s.mode === "only" && task.rendered && !previous.isContentEditable && previous.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) && task.item.nodes.every((n2) => previous.contains(n2)))
-          return task.item.text;
+        if (this.s.mode === "only" && task.rendered)
+          return previous.isConnected && !composedClosest(previous, excluded(this.rule, !1, task.item.bio)) && !previous.isContentEditable && !hidden(previous) && task.item.nodes.every((n2) => n2.parentNode === previous) && task.rendered.intact?.() ? task.item.text : void 0;
         let check2 = snapshot(task.item, this.s, this.rule);
         if (check2 && check2.text === task.item.text) return check2.text;
       }, before = sibling(parent.previousElementSibling);
