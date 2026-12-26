@@ -13883,7 +13883,7 @@
   }
 
   // src/content/reader.ts
-  var recoveryDelays = [2e3, 6e3, 15e3], attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
+  var recoveryDelays = [2e3, 6e3, 15e3], revealDelays = [150, 300, 600, 1200], maxDeferredParents = 100, attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
   function hasAncestorIn(el, set, includeSelf = !1) {
     for (let cur = includeSelf ? el : el.parentElement ?? shadowHost(el); cur; cur = cur.parentElement ?? shadowHost(cur))
       if (set.has(cur)) return !0;
@@ -13909,8 +13909,12 @@
     attempts = 0;
     probing = !1;
     nearby = /* @__PURE__ */ new WeakSet();
+    deferred = /* @__PURE__ */ new Map();
+    revealTimer = 0;
     include = "";
     path = "";
+    routePending = !1;
+    listeners;
     profile = twitter ? new ProfileLabels() : void 0;
     bio;
     roots = /* @__PURE__ */ new Set();
@@ -13924,7 +13928,7 @@
       (records) => {
         for (let record3 of records) {
           let parent = record3.target;
-          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : this.nearby.delete(parent);
+          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : (this.nearby.delete(parent), this.deferred.delete(parent));
         }
       },
       { rootMargin: "450px 0px" }
@@ -13944,12 +13948,96 @@
         scope: this.s.scope
       };
     }
+    routeKey() {
+      return (location.pathname ?? "") + (location.search ?? "") + (location.hash ?? "");
+    }
+    scheduleFlush() {
+      this.timer || (this.timer = window.setTimeout(() => this.flush(), 120));
+    }
+    onRoute = () => {
+      if (!this.running || !document.body) return;
+      let route = this.routeKey();
+      if (route !== this.path) {
+        if (this.path = route, this.routePending = !0, twitter) {
+          for (let parent of this.tasks.keys()) this.changes.add(parent);
+          for (let parent of this.changes) this.untrack(parent);
+          this.observer.takeRecords(), this.added.add(document.body);
+        }
+        this.scheduleFlush();
+      }
+    };
+    onReveal = () => {
+      !this.running || !this.deferred.size || this.checkDeferred(!1);
+    };
+    defer(parent) {
+      if (!(!this.running || !this.nearby.has(parent) || !parent.isConnected || !this.tasks.has(parent))) {
+        if (!this.deferred.has(parent)) {
+          if (this.deferred.size >= maxDeferredParents) return;
+          this.deferred.set(parent, 0);
+        }
+        this.scheduleReveal();
+      }
+    }
+    scheduleReveal() {
+      if (this.revealTimer || !this.running || !this.deferred.size) return;
+      let minAttempt = 1 / 0;
+      for (let attempts of this.deferred.values())
+        attempts < minAttempt && (minAttempt = attempts);
+      let delay2 = revealDelays[Math.min(minAttempt, revealDelays.length - 1)];
+      this.revealTimer = window.setTimeout(() => {
+        this.revealTimer = 0, this.checkDeferred(!0);
+      }, delay2);
+    }
+    checkDeferred(fromTimer = !1) {
+      if (!this.running || !this.deferred.size) {
+        this.deferred.clear();
+        return;
+      }
+      if (!this.paused) {
+        for (let [parent, attempts] of [...this.deferred]) {
+          let tasks = this.tasks.get(parent);
+          if (!tasks || !parent.isConnected || !this.nearby.has(parent)) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          let waiting = tasks.filter((t3) => !t3.removed && t3.state === "waiting");
+          if (!waiting.length) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          if (!this.changes.has(parent) && waiting.some((t3) => !!snapshot(t3.item, this.s, this.rule))) {
+            this.deferred.delete(parent), this.enqueue(parent);
+            continue;
+          }
+          fromTimer && (attempts + 1 >= revealDelays.length ? this.deferred.delete(parent) : this.deferred.set(parent, attempts + 1));
+        }
+        this.deferred.size && this.scheduleReveal();
+      }
+    }
+    applyInclude(next, added) {
+      if (next === this.include || next && !validSelector(next)) return !1;
+      if (this.include = next, next)
+        for (let parent of this.tasks.keys())
+          parent !== this.bio && (composedClosest(parent, next) || this.untrack(parent));
+      return document.body && added.add(document.body), !0;
+    }
+    refreshRegion(routePending, added) {
+      if (!this.running || twitter || (routePending && document.body && added.add(document.body), this.s.scope !== "article" || this.rule?.include)) return;
+      let fixed = siteRegion();
+      if (fixed) {
+        routePending && this.applyInclude(fixed, added);
+        return;
+      }
+      (routePending || !this.include && document.querySelector("main,[role=main],article") || this.include && !document.querySelector(this.include)) && this.applyInclude(region(this.s, this.rule), added);
+    }
     start(scope = this.s.scope) {
-      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname + location.search, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
+      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = this.routeKey(), this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
+      this.running = !0;
+      let controller = this.listeners = new AbortController(), { signal } = controller;
+      typeof window.addEventListener == "function" && (window.addEventListener("hashchange", this.onRoute, { signal }), window.addEventListener("popstate", this.onRoute, { signal })), typeof document.addEventListener == "function" && (document.addEventListener("transitionend", this.onReveal, { capture: !0, signal }), document.addEventListener("animationend", this.onReveal, { capture: !0, signal })), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
     }
     syncProfile() {
       if (!this.profile) return;
@@ -14059,7 +14147,7 @@
     async execute(task) {
       let item = snapshot(task.item, this.s, this.rule);
       if (!item || this.changes.has(item.parent)) {
-        task.state = "waiting";
+        task.state = "waiting", !item && !task.removed && !this.changes.has(task.item.parent) && this.defer(task.item.parent);
         return;
       }
       task.item = item, task.state = "working";
@@ -14071,7 +14159,15 @@
           webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item),
           webBio: twitter && (item.bio || item.parent.matches(description))
         });
-        if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return;
+        if (task.removed) return;
+        if (!item.parent.isConnected || item.bio && profileBio() !== item.parent) {
+          task.state = "waiting", this.untrack(item.parent);
+          return;
+        }
+        if (item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent)) {
+          task.state = "waiting";
+          return;
+        }
         if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
           task.state = "done", this.feedback();
           return;
@@ -14084,7 +14180,10 @@
           }
           let resume = readingPosition(this.tasks, item.parent);
           task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.();
-        }), stale) return;
+        }), stale) {
+          task.removed || (task.state = "waiting", (!item.parent.isConnected || item.bio && profileBio() !== item.parent) && this.untrack(item.parent));
+          return;
+        }
         task.state = "done", this.feedback();
       } catch (e3) {
         if (task.removed) return;
@@ -14180,20 +14279,17 @@
       tree instanceof ShadowRoot && this.observeShadow(tree);
     }
     untrack(parent) {
-      this.nearby.delete(parent), this.viewport.unobserve(parent);
+      this.nearby.delete(parent), this.deferred.delete(parent), this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
         task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
     }
     onMutation(records) {
       if (!records.length) return;
-      let route = location.pathname + location.search;
-      if (this.running && this.path !== route && document.body) {
-        this.path = route;
-        let include = twitter ? this.include : region(this.s, this.rule);
-        if (twitter)
-          for (let parent of this.tasks.keys()) this.changes.add(parent);
-        (twitter || include !== this.include) && (this.include = include, this.added.add(document.body));
+      let route = this.routeKey();
+      if (this.running && this.path !== route && document.body && (this.path = route, this.routePending = !0, twitter)) {
+        for (let parent of this.tasks.keys()) this.changes.add(parent);
+        this.added.add(document.body);
       }
       let removed = !1;
       for (let record3 of records) {
@@ -14223,10 +14319,12 @@
         for (let parent of this.changes) this.untrack(parent);
         this.observer.takeRecords();
       }
-      !this.timer && (this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && (this.timer = window.setTimeout(() => this.flush(), 120));
+      !this.timer && (this.routePending || this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && this.scheduleFlush();
     }
     flush() {
       this.timer = 0;
+      let routePending = this.routePending;
+      this.routePending = !1;
       let changes = this.changes, added = this.added, attrs = this.attrs;
       this.changes = /* @__PURE__ */ new Set(), this.added = /* @__PURE__ */ new Set(), this.attrs = /* @__PURE__ */ new Set(), this.mutate(() => {
         for (let parent of this.tasks.keys())
@@ -14248,7 +14346,7 @@
               root.isConnected ? this.observe(root) : this.roots.delete(root);
           } else
             this.roots.clear();
-        this.running && this.syncProfile();
+        this.running && (this.syncProfile(), this.refreshRegion(routePending, added));
         for (let parent of changes)
           parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule)));
         if (this.running) {
@@ -14264,12 +14362,12 @@
               hasAncestorIn(el, eligibleAttrs) || this.collect(el);
           }
         }
-        !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
-      });
+        !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear(), this.bio = void 0);
+      }), this.running && this.checkDeferred(!1);
     }
     stop() {
-      let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
-      this.clearRecovery(), this.attempts = 0, this.running = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      let resume = this.path === this.routeKey() || !this.running ? readingPosition(this.tasks) : void 0;
+      this.clearRecovery(), this.listeners?.abort(), this.listeners = void 0, this.attempts = 0, this.running = !1, this.routePending = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, clearTimeout(this.revealTimer), this.revealTimer = 0, this.deferred.clear(), this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
