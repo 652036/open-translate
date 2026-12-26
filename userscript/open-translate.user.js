@@ -18859,11 +18859,29 @@ registerProcessor(
       let current3 = this.iter.next();
       return current3.done ? void 0 : current3.value;
     }
-  }, ASCII_PUNCT = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
-  function scanCodeSpan(text, start) {
+  }, ASCII_PUNCT = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/, AUTOLINK_RE = /(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/y, EXISTING_MARKER_RE = /⟦\d+⟧/y, YIELD_LINES = 4096, YIELD_CHARS = 256 * 1024, tick2 = () => new Promise((resolve) => setTimeout(resolve, 0));
+  function buildBacktickIndex(text, from) {
+    let runs2 = /* @__PURE__ */ new Map(), i4 = text.indexOf("`", from);
+    for (; i4 >= 0; ) {
+      let end = i4 + 1;
+      for (; end < text.length && text.charCodeAt(end) === 96; ) end++;
+      let len = end - i4, list = runs2.get(len);
+      list || (list = [], runs2.set(len, list)), list.push(i4), i4 = text.indexOf("`", end);
+    }
+    return { runs: runs2, cursors: /* @__PURE__ */ new Map() };
+  }
+  function scanCodeSpan(text, start, index2) {
     let tickEnd = start;
     for (; tickEnd < text.length && text.charCodeAt(tickEnd) === 96; ) tickEnd++;
-    let tickLen = tickEnd - start, i4 = tickEnd;
+    let tickLen = tickEnd - start;
+    if (index2) {
+      let list = index2.runs.get(tickLen);
+      if (!list) return -1;
+      let cursor = index2.cursors.get(tickLen) ?? 0;
+      for (; cursor < list.length && list[cursor] < tickEnd; ) cursor++;
+      return index2.cursors.set(tickLen, cursor), cursor < list.length ? list[cursor] + tickLen : -1;
+    }
+    let i4 = tickEnd;
     for (; i4 < text.length; )
       if (text.charCodeAt(i4) === 96) {
         let runEnd = i4;
@@ -18897,8 +18915,7 @@ registerProcessor(
       return -1;
     }
     if (!/[A-Za-z/]/.test(next) || next === "/" && !/[A-Za-z]/.test(text[start + 2] ?? "")) return -1;
-    let autolinkMatch = text.slice(start).match(/^(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/);
-    if (autolinkMatch) return start + autolinkMatch[0].length;
+    if (AUTOLINK_RE.lastIndex = start, AUTOLINK_RE.exec(text)) return AUTOLINK_RE.lastIndex;
     let quote2 = "";
     for (let i4 = start + 1; i4 < text.length; i4++) {
       let ch = text[i4];
@@ -18915,9 +18932,49 @@ registerProcessor(
     }
     return -1;
   }
-  function scanInlineDestination(text, start) {
+  function buildParenRunCache(text, runStart) {
+    let matchParen = /* @__PURE__ */ new Map(), stack = [], k3 = runStart;
+    for (; k3 < text.length; ) {
+      let ch = text[k3];
+      if (ch === " " || ch === "	") break;
+      if (ch === "\\" && k3 + 1 < text.length) {
+        k3 += 2;
+        continue;
+      }
+      ch === "(" ? stack.push(k3) : ch === ")" && stack.length > 0 && matchParen.set(stack.pop(), k3), k3++;
+    }
+    return {
+      start: runStart,
+      end: k3,
+      matchParen,
+      topAtEnd: stack.length > 0 ? stack[stack.length - 1] : -1
+    };
+  }
+  function findUnescapedDelim(text, delim, from, state) {
+    let cached = state?.titleClose?.[delim];
+    if (cached && from >= cached.from && (cached.pos < 0 || from <= cached.pos))
+      return cached.pos;
+    let j2 = from, found = -1;
+    for (; j2 < text.length; ) {
+      let ch = text[j2];
+      if (ch === "\\" && j2 + 1 < text.length) {
+        j2 += 2;
+        continue;
+      }
+      if (ch === delim) {
+        found = j2;
+        break;
+      }
+      j2++;
+    }
+    return state && (state.titleClose ??= /* @__PURE__ */ Object.create(null), state.titleClose[delim] = { from, pos: found }), found;
+  }
+  function scanInlineDestination(text, start, state) {
+    if (state && (state.lastCloseParen === void 0 && (state.lastCloseParen = text.lastIndexOf(")")), start + 2 > state.lastCloseParen))
+      return -1;
     let j2 = start + 2;
     for (; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
+    let normalStart = -1;
     if (j2 < text.length && text[j2] === "<") {
       j2++;
       let closed = !1;
@@ -18936,48 +18993,47 @@ registerProcessor(
       }
       if (!closed) return -1;
     } else {
-      let parenDepth = 0;
-      for (; j2 < text.length; ) {
-        let ch = text[j2];
-        if (ch === "\\" && j2 + 1 < text.length) {
-          j2 += 2;
-          continue;
+      let openPos = start + 1, run = state?.parenRun;
+      if (run && j2 === start + 2 && openPos >= run.start && openPos < run.end) {
+        let closePos = run.matchParen.get(openPos);
+        if (closePos !== void 0)
+          j2 = closePos;
+        else if (run.topAtEnd === openPos)
+          j2 = run.end;
+        else
+          return -1;
+      } else {
+        normalStart = j2;
+        let parenDepth = 0;
+        for (; j2 < text.length; ) {
+          let ch = text[j2];
+          if (ch === "\\" && j2 + 1 < text.length) {
+            j2 += 2;
+            continue;
+          }
+          if (ch === "(") {
+            parenDepth++, j2++;
+            continue;
+          }
+          if (ch === ")") {
+            if (parenDepth === 0) break;
+            parenDepth--, j2++;
+            continue;
+          }
+          if (ch === " " || ch === "	") break;
+          j2++;
         }
-        if (ch === "(") {
-          parenDepth++, j2++;
-          continue;
-        }
-        if (ch === ")") {
-          if (parenDepth === 0) break;
-          parenDepth--, j2++;
-          continue;
-        }
-        if (ch === " " || ch === "	") break;
-        j2++;
+        if (parenDepth !== 0)
+          return state && (state.parenRun = buildParenRunCache(text, normalStart === start + 2 ? openPos : normalStart)), -1;
       }
-      if (parenDepth !== 0) return -1;
     }
     for (; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
     if (j2 < text.length && (text[j2] === '"' || text[j2] === "'" || text[j2] === "(")) {
-      let closeDelim = text[j2] === "(" ? ")" : text[j2];
-      j2++;
-      let closedTitle = !1;
-      for (; j2 < text.length; ) {
-        let ch = text[j2];
-        if (ch === "\\" && j2 + 1 < text.length) {
-          j2 += 2;
-          continue;
-        }
-        if (ch === closeDelim) {
-          j2++, closedTitle = !0;
-          break;
-        }
-        j2++;
-      }
-      if (!closedTitle) return -1;
-      for (; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
+      let closeDelim = text[j2] === "(" ? ")" : text[j2], closePos = findUnescapedDelim(text, closeDelim, j2 + 1, state);
+      if (closePos < 0) return -1;
+      for (j2 = closePos + 1; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
     }
-    return j2 < text.length && text[j2] === ")" ? j2 + 1 : -1;
+    return j2 < text.length && text[j2] === ")" ? j2 + 1 : (state && normalStart >= 0 && j2 - normalStart > 32 && (state.parenRun = buildParenRunCache(text, normalStart === start + 2 ? start + 1 : normalStart)), -1);
   }
   function scanReferenceLabel(text, start) {
     let j2 = start + 2;
@@ -18995,13 +19051,14 @@ registerProcessor(
   }
   function protectMarkdown(text, inTableCell = !1) {
     if (!/[⟦`<\\\]]/u.test(text)) return { source: text, restore: stripMarkers };
-    let literals = [], mask = (value) => `⟦${literals.push(value) - 1}⟧`, source = "", i4 = 0;
+    let literals = [], mask = (value) => `⟦${literals.push(value) - 1}⟧`, backtickIndex, scanState = {}, source = "", i4 = 0;
     for (; i4 < text.length; ) {
       let ch = text[i4];
       if (ch === "⟦") {
-        let existing = text.slice(i4).match(/^⟦\d+⟧/);
+        EXISTING_MARKER_RE.lastIndex = i4;
+        let existing = EXISTING_MARKER_RE.exec(text);
         if (existing) {
-          source += mask(existing[0]), i4 += existing[0].length;
+          source += mask(existing[0]), i4 = EXISTING_MARKER_RE.lastIndex;
           continue;
         }
       }
@@ -19011,7 +19068,8 @@ registerProcessor(
         continue;
       }
       if (ch === "`") {
-        let end = scanCodeSpan(text, i4);
+        backtickIndex ??= buildBacktickIndex(text, i4);
+        let end = scanCodeSpan(text, i4, backtickIndex);
         if (end > 0) {
           source += mask(text.slice(i4, end)), i4 = end;
           continue;
@@ -19030,7 +19088,7 @@ registerProcessor(
       }
       if (ch === "]") {
         if (text[i4 + 1] === "(") {
-          let end = scanInlineDestination(text, i4);
+          let end = scanInlineDestination(text, i4, scanState);
           if (end > 0) {
             source += mask(text.slice(i4, end)), i4 = end;
             continue;
@@ -19053,7 +19111,7 @@ registerProcessor(
   function parseTableRow(line) {
     if (!line.includes("|")) return null;
     if (line.length > 3e4) throw new Error("large");
-    let pipes = [], i4 = 0;
+    let pipes = [], backtickIndex, i4 = 0;
     for (; i4 < line.length; ) {
       let ch = line[i4];
       if (ch === "\\" && i4 + 1 < line.length) {
@@ -19061,7 +19119,8 @@ registerProcessor(
         continue;
       }
       if (ch === "`") {
-        let end = scanCodeSpan(line, i4);
+        backtickIndex ??= buildBacktickIndex(line, i4);
+        let end = scanCodeSpan(line, i4, backtickIndex);
         if (end > 0) {
           i4 = end;
           continue;
@@ -19088,10 +19147,10 @@ registerProcessor(
     return parsed !== null && parsed.cells.length > 0 && parsed.cells.every((cell) => /^:?-{1,}:?$/.test(cell.trim()));
   }
   function matchOpeningFence(line) {
-    let match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    let match = line.match(/^ {0,3}(`{3,}|~{3,})/);
     if (!match) return null;
-    let fence = match[1], info = match[2];
-    return fence[0] === "`" && info.includes("`") ? null : { char: fence[0], len: fence.length };
+    let fence = match[1];
+    return fence[0] === "`" && line.indexOf("`", match[0].length) >= 0 ? null : { char: fence[0], len: fence.length };
   }
   function isClosingFence(line, fence) {
     let match = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
@@ -19115,7 +19174,7 @@ registerProcessor(
       (_3, slashes, pipe) => slashes.length % 2 === 0 ? slashes + "\\" + pipe : slashes + pipe
     ).replace(/\r?\n/g, "<br>");
   }
-  function markdownDocument(text, extension = "md") {
+  function* markdownDocumentSteps(text, extension = "md") {
     let docNewline = text.includes(`\r
 `) ? `\r
 ` : `
@@ -19132,8 +19191,9 @@ registerProcessor(
         add(pos + lead, cell.trim(), "<br>", !0), pos += cell.length + 1;
       }
     }
-    let stream = new LineStream(text), inFrontMatter = !1, fence = null, inHtmlComment = !1;
+    let stream = new LineStream(text), inFrontMatter = !1, fence = null, inHtmlComment = !1, sinceYieldLines = 0, sinceYieldChars = 0;
     for (let entry2 = stream.next(); entry2; entry2 = stream.next()) {
+      sinceYieldLines++, sinceYieldChars += entry2.end - entry2.start + 1, (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
       let { index: index2, text: line, eol, start } = entry2;
       if (index2 === 0 && /^---[ \t]*$/.test(line)) {
         inFrontMatter = !0;
@@ -19168,7 +19228,7 @@ registerProcessor(
               if (!body || isBlockStarter(body.text) || body.text.includes("<!--")) break;
               let parsed = parseTableRow(body.text);
               if (!parsed) break;
-              stream.next(), addTableRow(parsed, body.start);
+              stream.next(), addTableRow(parsed, body.start), sinceYieldLines++, sinceYieldChars += body.end - body.start + 1, (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
             }
             continue;
           }
@@ -19197,8 +19257,18 @@ registerProcessor(
       }
     };
   }
+  async function markdownDocumentAsync(text, extension = "md", signal) {
+    if (signal?.aborted) throw new Error("cancelled");
+    let gen = markdownDocumentSteps(text, extension), step = gen.next();
+    for (; !step.done; ) {
+      if (await tick2(), signal?.aborted) throw new Error("cancelled");
+      step = gen.next();
+    }
+    return step.value;
+  }
 
   // src/documents/plain.ts
+  var MAX_RAW_ROW_CHARS = 3e4 * 4, YIELD_LINES2 = 4096, YIELD_CHARS2 = 256 * 1024, tick3 = () => new Promise((resolve) => setTimeout(resolve, 0));
   function isHorizontalBlank(text, start, end) {
     for (let i4 = start; i4 < end; i4++) {
       let code = text.charCodeAt(i4);
@@ -19206,7 +19276,28 @@ registerProcessor(
     }
     return !0;
   }
-  var cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/, vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/;
+  function isWhitespaceCode(code) {
+    return code <= 32 ? code === 32 || code >= 9 && code <= 13 : code < 160 ? !1 : code === 160 || code === 5760 || code >= 8192 && code <= 8202 || code === 8232 || code === 8233 || code === 8239 || code === 8287 || code === 12288 || code === 65279;
+  }
+  function trimmedBounds(text, from = 0) {
+    let start = from, end = text.length;
+    for (; start < end && isWhitespaceCode(text.charCodeAt(start)); ) start++;
+    for (; end > start && isWhitespaceCode(text.charCodeAt(end - 1)); ) end--;
+    return [start, end];
+  }
+  function findAssDialoguePrefixEnd(line) {
+    if (line.length < 10) return -1;
+    let first = line.charCodeAt(0);
+    if (first !== 68 && first !== 100 || line.slice(0, 9).toLowerCase() !== "dialogue:") return -1;
+    let pos = 9;
+    for (let i4 = 0; i4 < 9; i4++) {
+      let comma = line.indexOf(",", pos);
+      if (comma < 0) return -1;
+      pos = comma + 1;
+    }
+    return pos;
+  }
+  var cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/, vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/, lrcTimestampPrefix = /^(?:\[\d+:\d+(?:[.:]\d+)?\])+/;
   function decode(bytes) {
     if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder("utf-16le").decode(bytes);
     if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder("utf-16be").decode(bytes);
@@ -19232,29 +19323,28 @@ registerProcessor(
     vtt: "text/vtt",
     ass: "text/x-ssa"
   };
-  function plainDocument(text, extension) {
-    if (extension === "md" || extension === "markdown") return markdownDocument(text, extension);
-    let newline = text.includes(`\r
-`) ? `\r
-` : `
-`, rows = [], spans = [], limit = createRowLimiter();
-    function segment(start, end, body, prefix = "", sep = newline, kind = "text", label) {
+  function* plainDocumentSteps(text, extension) {
+    let hasCrlf = !1, rows = [], spans = [], limit = createRowLimiter();
+    function segment(start, end, body, prefix = "", sep = "", kind = "text", label) {
+      if (body.length > MAX_RAW_ROW_CHARS) throw new Error("large");
       let masked = protect(body);
       if (!hasWords(masked.source)) return;
       limit.add(masked.source);
       let row = rows.length;
       rows.push({ source: masked.source, display: masked.restore, label }), spans.push({ start, end, row, prefix, sep, kind });
     }
+    let sinceYieldLines = 0, sinceYieldChars = 0;
     if (extension === "srt" || extension === "vtt") {
-      let inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spoken = [], flushBlock = () => {
+      let inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spokenChars = 0, spoken = [], flushBlock = () => {
         if (inBlock && !skipBlock && timestampFound && spokenStart >= 0) {
           let joined = spoken.length === 1 ? spoken[0] : spoken.join(" ");
-          segment(spokenStart, spokenEnd, compact(joined), "", newline, "subtitle", label);
+          segment(spokenStart, spokenEnd, compact(joined), "", "", "subtitle", label);
         }
-        inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spoken.length = 0;
+        inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spokenChars = 0, spoken.length = 0;
       };
-      for (let { text: line, start, end } of eachLine(text)) {
-        if (isHorizontalBlank(text, start, end)) {
+      for (let { text: line, start, end, eol } of eachLine(text)) {
+        if (eol === `\r
+` && (hasCrlf = !0), sinceYieldLines++, sinceYieldChars += end - start + 1, (sinceYieldLines >= YIELD_LINES2 || sinceYieldChars >= YIELD_CHARS2) && (sinceYieldLines = 0, sinceYieldChars = 0, yield), isHorizontalBlank(text, start, end)) {
           inBlock && flushBlock();
           continue;
         }
@@ -19270,32 +19360,57 @@ registerProcessor(
           }
         }
         if (!timestampFound) {
-          if (line.includes("-->")) {
+          if (line.length <= 3e4 && line.includes("-->")) {
             let match = cueTimestamp.exec(line.trim());
             match && (timestampFound = !0, label = match[1] + " → " + match[2]);
           }
           continue;
         }
+        let [trimStart, trimEnd] = trimmedBounds(line), trimmedLen = trimEnd - trimStart;
+        if (trimmedLen > 0 && (spokenChars += (spokenChars > 0 ? 1 : 0) + trimmedLen, spokenChars > MAX_RAW_ROW_CHARS))
+          throw new Error("large");
         spokenStart < 0 && (spokenStart = start), spokenEnd = end, spoken.push(line);
       }
       inBlock && flushBlock();
     } else
-      for (let { text: line, start, end } of eachLine(text))
-        if (line.trim())
+      for (let { text: line, start, end, eol } of eachLine(text)) {
+        eol === `\r
+` && (hasCrlf = !0), sinceYieldLines++, sinceYieldChars += end - start + 1, (sinceYieldLines >= YIELD_LINES2 || sinceYieldChars >= YIELD_CHARS2) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
+        let [trimStart, trimEnd] = trimmedBounds(line);
+        if (!(trimStart >= trimEnd))
           if (extension === "ass" || extension === "ssa") {
-            let match = line.match(/^(Dialogue:\s*(?:[^,]*,){9})(.*)$/i);
-            if (!match) continue;
-            let label = match[1].split(",").slice(1, 3).map((v3) => v3.trim()).join(" → ");
-            segment(start + match[1].length, end, match[2].replace(/\\[Nn]/g, " "), "", "\\N", "ass", label);
+            let prefixEnd = findAssDialoguePrefixEnd(line);
+            if (prefixEnd < 0) continue;
+            let [bodyStart, bodyEnd] = trimmedBounds(line, prefixEnd);
+            if (bodyEnd - bodyStart > MAX_RAW_ROW_CHARS) throw new Error("large");
+            let label = line.slice(0, prefixEnd).split(",").slice(1, 3).map((v3) => v3.trim()).join(" → ");
+            segment(
+              start + prefixEnd,
+              end,
+              line.slice(prefixEnd).replace(/\\[Nn]/g, " "),
+              "",
+              "\\N",
+              "ass",
+              label
+            );
           } else if (extension === "lrc") {
-            let match = line.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)(.+)$/);
-            if (!match) continue;
-            segment(start + match[1].length, end, match[2], "", " / ", "lrc", match[1]);
+            if (line.charCodeAt(0) !== 91) continue;
+            let match = lrcTimestampPrefix.exec(line);
+            if (!match || match[0].length === line.length) continue;
+            let prefixLen = match[0].length, [bodyStart, bodyEnd] = trimmedBounds(line, prefixLen);
+            if (bodyEnd - bodyStart > MAX_RAW_ROW_CHARS) throw new Error("large");
+            segment(start + prefixLen, end, line.slice(prefixLen), "", " / ", "lrc", match[0]);
           } else {
-            let prefix = line.match(/^\s*/)?.[0] ?? "";
-            segment(start, end, line.trim(), prefix);
+            if (trimEnd - trimStart > MAX_RAW_ROW_CHARS) throw new Error("large");
+            let prefix = line.slice(0, trimStart);
+            segment(start, end, line.slice(trimStart, trimEnd), prefix);
           }
-    return limit.finish(), {
+      }
+    limit.finish();
+    let newline = hasCrlf ? `\r
+` : `
+`;
+    return {
       rows,
       serialize(values, mode) {
         let dual = mode === "dual", out = [], cursor = 0;
@@ -19304,7 +19419,12 @@ registerProcessor(
           if (!value) continue;
           let restore2 = rows[span.row].display, dst = restore2(value).trim();
           (span.kind === "subtitle" || span.kind === "ass" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
-          let original = text.slice(span.start, span.end), replacement = outputRow(original, span.prefix + dst, dual ? "dual" : "only", span.sep);
+          let original = text.slice(span.start, span.end), replacement = outputRow(
+            original,
+            span.prefix + dst,
+            dual ? "dual" : "only",
+            span.sep || newline
+          );
           span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
         }
         return cursor < text.length && out.push(text.slice(cursor)), {
@@ -19314,6 +19434,17 @@ registerProcessor(
         };
       }
     };
+  }
+  async function plainDocumentAsync(text, extension, signal) {
+    if (extension === "md" || extension === "markdown")
+      return markdownDocumentAsync(text, extension, signal);
+    if (signal?.aborted) throw new Error("cancelled");
+    let gen = plainDocumentSteps(text, extension), step = gen.next();
+    for (; !step.done; ) {
+      if (await tick3(), signal?.aborted) throw new Error("cancelled");
+      step = gen.next();
+    }
+    return step.value;
   }
 
   // src/userscript/files.tsx
@@ -19345,7 +19476,7 @@ registerProcessor(
         if (file.size > 41943040) throw new Error("large");
         let bytes = new Uint8Array(await file.arrayBuffer());
         if (signal.aborted) return;
-        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? markdownDocument(decode(bytes), ext) : plainDocument(decode(bytes), ext);
+        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? await markdownDocumentAsync(decode(bytes), ext, signal) : await plainDocumentAsync(decode(bytes), ext, signal);
         signal.aborted || (setDoc(model2), setName(file.name), setValues([]), show(0));
       });
     }
