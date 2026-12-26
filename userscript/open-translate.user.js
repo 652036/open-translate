@@ -9309,13 +9309,15 @@
   function markerList(text) {
     return [...text.matchAll(marker)].map((m3) => m3[1]).join(",");
   }
-  async function translatePiece(input, translate2, protection, allowSplit = !0) {
+  async function translatePiece(input, translate2, protection, allowSplit = !0, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
     if (!hasWords(input)) return input;
     let core = input.trim(), { aliases, fixed } = protection, sent = /* @__PURE__ */ new Map(), payload = core.replace(marker, (key) => {
       let word2 = aliases.get(key);
       return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
     }), output = "", markerError = !1;
     try {
+      if (signal?.aborted) throw new Error("cancelled");
       output = (await translate2(payload)).trim();
     } catch (err2) {
       if (err2 instanceof Error && err2.message === "markers") markerError = !0;
@@ -9351,15 +9353,19 @@
       let runs2 = input.split(/(⟦\s*\d+\s*⟧)/gu);
       if (runs2.length > 121) throw new Error("markers");
       if (sent.size && (runs2.length >= 5 || runs2.filter(hasWords).length > 1))
-        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() });
+        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() }, !0, signal);
       let translated = [];
-      for (let run of runs2) translated.push(await translatePiece(run, translate2, protection, !1));
+      for (let run of runs2) {
+        if (signal?.aborted) throw new Error("cancelled");
+        translated.push(await translatePiece(run, translate2, protection, !1, signal));
+      }
       return translated.join("");
     }
     let start = input.length - input.trimStart().length;
     return input.slice(0, start) + output.replace(marker, "⟦$1⟧") + input.slice(start + core.length);
   }
-  async function translateText(text, translate2, glossary, target, limit, options, webFrame) {
+  async function translateText(text, translate2, glossary, target, limit, options, webFrame, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
     let protection = maskTerms(text, glossary, target, options), { masked, restore: restore2, parts } = protection;
     if (options?.webMT && (options.source === "auto" || options.source === "en") && (target === "zh-CN" || target === "zh-TW") && masked.includes("⟦")) {
       let headline = companyHeadline(masked, (key) => stripMarkers(restore2(key)));
@@ -9375,12 +9381,14 @@
         return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
       }) : masked, input = [webFrame.before, `⟦${startId}⟧${payload}⟦${endId}⟧`, webFrame.after].filter(Boolean).join(" ");
       if (utf8.encode(input).length <= limit) {
+        if (signal?.aborted) throw new Error("cancelled");
         let output2;
         try {
           output2 = await translate2(input);
         } catch (err2) {
           if (!(err2 instanceof Error && err2.message === "markers")) throw err2;
         }
+        if (signal?.aborted) throw new Error("cancelled");
         if (output2 !== void 0) {
           let selected = new RegExp(
             `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
@@ -9397,8 +9405,10 @@
       }
     }
     let translated = [];
-    for (let chunk of chunks(parts.body, limit))
-      translated.push(await translatePiece(chunk, translate2, protection));
+    for (let chunk of chunks(parts.body, limit)) {
+      if (signal?.aborted) throw new Error("cancelled");
+      translated.push(await translatePiece(chunk, translate2, protection, !0, signal));
+    }
     let output = translated.join(""), body = parts.line ? connectChinese(output, parts.line) : output;
     return restore2(parts.prefix + body + parts.suffix);
   }
@@ -9417,61 +9427,135 @@
   }
 
   // src/shared/native.ts
-  var active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers"]);
+  var NATIVE_IDLE_MS = 5 * 6e4, active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers", "cancelled"]);
+  function abortError() {
+    return new Error("cancelled");
+  }
+  function isAbortError(err2) {
+    return err2 instanceof Error && (err2.message === "cancelled" || err2.name === "AbortError");
+  }
+  function throwIfAborted(signal) {
+    if (signal?.aborted) throw abortError();
+  }
+  function raceAbort(promise, signal) {
+    return signal ? signal.aborted ? (promise.catch(() => {
+    }), Promise.reject(abortError())) : new Promise((resolve, reject) => {
+      let onAbort = () => reject(abortError());
+      signal.addEventListener("abort", onAbort, { once: !0 }), promise.then(
+        (value) => {
+          signal.removeEventListener("abort", onAbort), resolve(value);
+        },
+        (err2) => {
+          signal.removeEventListener("abort", onAbort), reject(err2);
+        }
+      );
+    }) : promise;
+  }
   function nativeApi() {
     let api = globalThis.Translator;
     if ((typeof api == "object" || typeof api == "function") && api !== null && typeof api.availability == "function" && typeof api.create == "function")
       return api;
   }
-  function destroyInstance(entry2) {
-    entry2.then((instance) => instance.destroy?.()).catch(() => {
-    });
+  function clearIdleTimer(entry2) {
+    entry2.idleTimer !== void 0 && (clearTimeout(entry2.idleTimer), entry2.idleTimer = void 0);
+  }
+  function destroyEntry(entry2) {
+    if (!entry2.destroyed && (clearIdleTimer(entry2), !!entry2.instance)) {
+      entry2.destroyed = !0;
+      try {
+        entry2.instance.destroy?.();
+      } catch {
+      }
+    }
+  }
+  function scheduleIdle(entry2) {
+    if (clearIdleTimer(entry2), entry2.evicted || entry2.inFlight > 0 || active.get(entry2.key) !== entry2) return;
+    let timer = setTimeout(() => {
+      entry2.idleTimer = void 0, entry2.inFlight === 0 && evict(entry2.key, entry2);
+    }, NATIVE_IDLE_MS);
+    typeof timer == "object" && timer !== null && "unref" in timer && typeof timer.unref == "function" && timer.unref(), entry2.idleTimer = timer;
+  }
+  function acquire(entry2) {
+    clearIdleTimer(entry2), entry2.inFlight++;
+  }
+  function release(entry2) {
+    entry2.inFlight = Math.max(0, entry2.inFlight - 1), entry2.inFlight === 0 && (entry2.evicted ? destroyEntry(entry2) : entry2.instance && active.get(entry2.key) === entry2 && scheduleIdle(entry2));
   }
   function evict(key, entry2) {
-    active.get(key) === entry2 && (active.delete(key), destroyInstance(entry2));
+    clearIdleTimer(entry2), entry2.evicted = !0, active.get(key) === entry2 && active.delete(key), entry2.inFlight === 0 && destroyEntry(entry2);
   }
   function supportsNative() {
     return !!nativeApi();
   }
-  async function localTranslate(s3, text, source, target, hint) {
+  async function localTranslate(s3, text, source, target, hint, signal) {
+    throwIfAborted(signal);
     let api = nativeApi();
     if (!api) throw new Error("native");
-    let src = source === "auto" ? await identify(text, hint) : source;
-    if (src === target) return text;
+    let src = source === "auto" ? await raceAbort(Promise.resolve(identify(text, hint)), signal) : source;
+    if (throwIfAborted(signal), src === target) return text;
     let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry2 = active.get(key);
-    if (!entry2) {
-      let ready = (async () => {
+    if (entry2)
+      throwIfAborted(signal), acquire(entry2);
+    else {
+      throwIfAborted(signal);
+      let created = {
+        key,
+        promise: void 0,
+        inFlight: 0,
+        evicted: !1,
+        destroyed: !1
+      };
+      acquire(created), created.promise = (async () => {
         let status = await api.availability(config);
         if (status === "unavailable") throw new Error("native");
         if (status === "downloadable" && !navigator.userActivation?.isActive) throw new Error("download");
-        return api.create(config);
-      })();
-      entry2 = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
+        if (created.inFlight === 0)
+          throw evict(key, created), abortError();
+        let instance = await api.create(config);
+        return created.instance = instance, instance;
+      })(), active.set(key, created), created.promise.then(
+        () => {
+          created.evicted && created.inFlight === 0 ? destroyEntry(created) : !created.evicted && created.inFlight === 0 && active.get(key) === created && scheduleIdle(created);
+        },
+        () => {
+          evict(key, created);
+        }
+      ), entry2 = created;
     }
-    let current3 = entry2;
+    let current3 = entry2, released = !1, releaseOnce = () => {
+      released || (released = !0, release(current3));
+    };
     try {
-      let translator = await current3;
-      return await translateText(
+      let translator = await raceAbort(current3.promise, signal);
+      return throwIfAborted(signal), await translateText(
         text,
         async (input) => {
-          try {
-            return await translator.translate(input);
-          } catch (err2) {
-            throw evict(key, current3), err2;
-          }
+          throwIfAborted(signal), acquire(current3);
+          let tracked = translator.translate(input).then(
+            (value) => (release(current3), value),
+            (err2) => {
+              throw isAbortError(err2) || evict(key, current3), release(current3), err2;
+            }
+          );
+          return await raceAbort(tracked, signal);
         },
         s3.glossary,
         target,
         3200,
-        s3.enhance ? { source: src } : void 0
+        s3.enhance ? { source: src } : void 0,
+        void 0,
+        signal
       );
     } catch (e3) {
-      throw e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+      throw signal?.aborted || isAbortError(e3) ? abortError() : e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+    } finally {
+      releaseOnce();
     }
   }
   function releaseTranslators() {
-    for (let promise of active.values()) destroyInstance(promise);
+    let entries = [...active.values()];
     active.clear();
+    for (let entry2 of entries) evict(entry2.key, entry2);
   }
 
   // src/shared/platform.ts
@@ -9501,9 +9585,29 @@
   function confirmProvider({ provider, connectionId }) {
     return rpc("approve", { provider, connectionId });
   }
+  var nativeGroups = /* @__PURE__ */ new Map();
+  async function withNativeGroup(group, run) {
+    let record3 = nativeGroups.get(group) ?? { controller: new AbortController(), users: 0 };
+    nativeGroups.set(group, record3), record3.users++;
+    try {
+      return await run(record3.controller.signal);
+    } finally {
+      --record3.users === 0 && nativeGroups.get(group) === record3 && nativeGroups.delete(group);
+    }
+  }
   async function testSavedService(s3, group) {
     let target = s3.target === "en" ? "zh-CN" : s3.target;
-    return s3.provider === "native" ? localTranslate({ ...s3, glossary: [], enhance: !1 }, serviceSample, "en", target) : (await rpc("translate", {
+    return s3.provider === "native" ? withNativeGroup(
+      group,
+      (signal) => localTranslate(
+        { ...s3, glossary: [], enhance: !1 },
+        serviceSample,
+        "en",
+        target,
+        void 0,
+        signal
+      )
+    ) : (await rpc("translate", {
       provider: s3.provider,
       connectionId: s3.connectionId,
       source: "en",
@@ -9519,7 +9623,12 @@
   async function translateWithSource(s3, text, group, options = {}) {
     let { source = s3.source, target = s3.target, hint } = options;
     if (text.length > 3e4) throw new Error("length");
-    return s3.provider === "native" ? { text: await localTranslate(s3, text, source, target, hint) } : rpc("translate", {
+    return s3.provider === "native" ? {
+      text: await withNativeGroup(
+        group,
+        (signal) => localTranslate(s3, text, source, target, hint, signal)
+      )
+    } : rpc("translate", {
       text,
       group,
       hint,
@@ -9537,7 +9646,8 @@
     });
   }
   function cancel(group) {
-    rpc("cancel", group).catch(() => {
+    let record3 = nativeGroups.get(group);
+    record3 && (nativeGroups.delete(group), record3.controller.abort()), rpc("cancel", group).catch(() => {
     });
   }
   function newGroup() {
@@ -11192,17 +11302,17 @@
                 if (check(signal), checkReady?.(), !urgent && this.serial.hasUrgent) return null;
                 continue;
               }
-              let release = await this.log?.reserve?.(signal, available, limit);
-              if (release !== null)
+              let release2 = await this.log?.reserve?.(signal, available, limit);
+              if (release2 !== null)
                 try {
-                  if (release && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
+                  if (release2 && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
                   check(signal), checkReady?.();
                   let response = send().finally(() => {
                     this.active--, this.active === this.concurrency - 1 && this.wake();
                   });
                   return this.active++, this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response };
                 } finally {
-                  release?.();
+                  release2?.();
                 }
             }
           },
@@ -12241,7 +12351,7 @@
     }
     y2(() => (reset(), () => {
       token.current && cancel(token.current);
-    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => {
+    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       let cancelled = !1;
       if (!input.trim()) {
         setDetected(void 0);
@@ -15523,10 +15633,10 @@ registerProcessor(
     signal.throwIfAborted();
     let url = URL.createObjectURL(new Blob([blob], { type: "application/javascript" }));
     try {
-      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release = () => {
+      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release2 = () => {
         worker.terminate(), URL.revokeObjectURL(url);
       };
-      return signal.addEventListener("abort", release, { once: !0 }), worker;
+      return signal.addEventListener("abort", release2, { once: !0 }), worker;
     } catch (e3) {
       throw URL.revokeObjectURL(url), e3;
     }
@@ -16444,7 +16554,7 @@ registerProcessor(
       }
       return { times, reserved: reserved2 };
     }
-    function release() {
+    function release2() {
       pending !== void 0 && (pending = void 0, publish());
     }
     return {
@@ -16458,7 +16568,7 @@ registerProcessor(
             let next = announced ? await snapshot2(signal) : [];
             if (signal.aborted) throw new Error("cancelled");
             if (!next.some((page) => page?.key === key && page.pending === now))
-              return release(), await delay(300 + Math.random() * 200, signal), null;
+              return release2(), await delay(300 + Math.random() * 200, signal), null;
             active2 = next;
           } else
             await delay(available <= 2 ? 135 : 28, signal);
@@ -16468,9 +16578,9 @@ registerProcessor(
             Date.now(),
             limit
           ).available;
-          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release : (release(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
+          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release2 : (release2(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
         } catch (err2) {
-          throw release(), err2;
+          throw release2(), err2;
         }
       },
       write(all) {
@@ -19323,9 +19433,9 @@ registerProcessor(
     function cancelWork() {
       fileTask.current?.abort(), fileTask.current = void 0, token.current && cancel(token.current), token.current = "";
     }
-    y2(() => cancelWork, []), y2(() => {
+    y2(() => cancelWork, []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       cancelWork(), working(!1), setValues([]);
-    }, [s3.source, s3.target, s3.connectionId, s3.enhance, s3.tone]);
+    }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]);
     async function withFileTask(task) {
       if (busy || fileTask.current || token.current) return;
       let controller = new AbortController();

@@ -5,6 +5,7 @@ import { markdownDocument } from '../documents/markdown'
 import { decode, plainDocument } from '../documents/plain'
 import { MAX_BYTES, type DocumentModel, type Mode, toBlob } from '../documents/model'
 import { cancel, confirmProvider, newGroup, translate } from '../shared/messages'
+import { releaseTranslators } from '../shared/native'
 import { markerList } from '../shared/text'
 import { engine } from '../shared/catalog'
 import { Pair, Tabs, download, useSession } from '../ui/common'
@@ -32,11 +33,12 @@ export function Files() {
     token.current = ''
   }
   useEffect(() => cancelWork, [])
+  useEffect(() => () => releaseTranslators(), [s.provider])
   useEffect(() => {
     cancelWork()
     working(false)
     setValues([])
-  }, [s.source, s.target, s.connectionId, s.enhance, s.tone])
+  }, [s.source, s.target, s.provider, s.connectionId, s.enhance, s.tone])
 
   // A closed panel or a cancelled import must not update a later document
   // or finish an export in the background.

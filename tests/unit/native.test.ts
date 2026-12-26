@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { localTranslate, releaseTranslators, supportsNative } from '../../src/shared/native'
+import {
+  NATIVE_IDLE_MS,
+  localTranslate,
+  releaseTranslators,
+  supportsNative,
+} from '../../src/shared/native'
+import { cancel, newGroup, testSavedService, translateWithSource } from '../../src/shared/messages'
 import { defaults } from '../../src/shared/settings'
 
 type MockTranslatorInstance = {
@@ -328,5 +334,293 @@ describe('native translator', () => {
     assert.equal(releaseTranslators(), undefined)
     await flushMicrotasks()
     assert.equal(destroyed, 1)
+  })
+
+  test('cancel(group) aborts testSavedService and translateWithSource for native provider and stops further chunks', async () => {
+    const settings = {
+      ...defaults(),
+      provider: 'native' as const,
+      source: 'en' as const,
+      target: 'zh-CN' as const,
+      enhance: false,
+    }
+    let createCalls = 0
+    let destroyCalls = 0
+    const translateCalls: string[] = []
+    let firstChunkGate = deferred<string>()
+
+    setTranslator({
+      availability: async () => 'available',
+      create: async () => {
+        createCalls++
+        return {
+          translate: async (input: string) => {
+            translateCalls.push(input)
+            if (translateCalls.length === 1) return firstChunkGate.promise
+            return `ok:${input}`
+          },
+          destroy: () => {
+            destroyCalls++
+          },
+        }
+      },
+    })
+
+    // 1. Multi-chunk translateWithSource (> 3,200 bytes) stops before second chunk when group is cancelled.
+    const longText = `${'Hello world sentence. '.repeat(180)}\n\n${'Second paragraph sentence. '.repeat(180)}`
+    const groupA = newGroup()
+    const pendingLong = translateWithSource(settings, longText, groupA)
+    await flushMicrotasks()
+    assert.equal(translateCalls.length, 1)
+
+    cancel(groupA)
+    await assert.rejects(() => pendingLong, /^Error: cancelled$/)
+    firstChunkGate.resolve('chunk-1-done')
+    await flushMicrotasks()
+    assert.equal(translateCalls.length, 1, 'second chunk must not run after cancel(group)')
+    assert.equal(destroyCalls, 0, 'caller abort must not evict or destroy healthy cached instance')
+
+    // 2. testSavedService also respects cancel(group) while in flight and reuses healthy instance.
+    const testGate = deferred<string>()
+    firstChunkGate = testGate
+    translateCalls.length = 0
+    const groupB = newGroup()
+    const pendingTest = testSavedService(settings, groupB)
+    await flushMicrotasks()
+    assert.equal(translateCalls.length, 1)
+
+    cancel(groupB)
+    await assert.rejects(() => pendingTest, /^Error: cancelled$/)
+    testGate.resolve('ignored')
+    await flushMicrotasks()
+    assert.equal(createCalls, 1)
+    assert.equal(destroyCalls, 0)
+
+    // Subsequent request on the same healthy cached instance succeeds without recreating.
+    const ok = await translateWithSource(settings, 'Fresh request', newGroup())
+    assert.equal(ok.text, 'ok:Fresh request')
+    assert.equal(createCalls, 1)
+    assert.equal(destroyCalls, 0)
+  })
+
+  test('pre-aborted signal stops before identify, availability, and create; aborting during availability skips create', async () => {
+    const settings = { ...defaults(), enhance: false }
+    let availabilityCalls = 0
+    let createCalls = 0
+    const availabilityGate = deferred<string>()
+
+    setTranslator({
+      availability: async () => {
+        availabilityCalls++
+        return availabilityGate.promise
+      },
+      create: async () => {
+        createCalls++
+        return { translate: async (input: string) => input }
+      },
+    })
+
+    const alreadyAborted = new AbortController()
+    alreadyAborted.abort()
+    await assert.rejects(
+      () => localTranslate(settings, 'Hello world', 'auto', 'zh-CN', undefined, alreadyAborted.signal),
+      /^Error: cancelled$/,
+    )
+    assert.equal(availabilityCalls, 0)
+    assert.equal(createCalls, 0)
+
+    // Abort while availability is pending (sole caller) -> create must not be called.
+    const soleController = new AbortController()
+    const solePending = localTranslate(settings, 'Hello', 'en', 'fr', undefined, soleController.signal)
+    await flushMicrotasks()
+    assert.equal(availabilityCalls, 1)
+    assert.equal(createCalls, 0)
+
+    soleController.abort()
+    await assert.rejects(() => solePending, /^Error: cancelled$/)
+    availabilityGate.resolve('available')
+    await flushMicrotasks()
+    assert.equal(createCalls, 0, 'api.create must not run when all callers aborted during availability')
+  })
+
+  test('aborting one caller does not abort shared api.create or destroy instance for non-aborted sibling', async () => {
+    const settings = { ...defaults(), enhance: false }
+    let createCalls = 0
+    let destroyCalls = 0
+    const createGate = deferred<MockTranslatorInstance>()
+
+    setTranslator({
+      availability: async () => 'available',
+      create: () => {
+        createCalls++
+        return createGate.promise
+      },
+    })
+
+    const controllerA = new AbortController()
+    const controllerB = new AbortController()
+    const callA = localTranslate(settings, 'Alpha', 'en', 'de', undefined, controllerA.signal)
+    const callB = localTranslate(settings, 'Beta', 'en', 'de', undefined, controllerB.signal)
+    await flushMicrotasks()
+    assert.equal(createCalls, 1)
+
+    controllerA.abort()
+    await assert.rejects(() => callA, /^Error: cancelled$/)
+
+    createGate.resolve({
+      translate: async (input: string) => `tr:${input}`,
+      destroy: () => {
+        destroyCalls++
+      },
+    })
+    assert.equal(await callB, 'tr:Beta')
+    assert.equal(createCalls, 1)
+    assert.equal(destroyCalls, 0)
+  })
+
+  test('concurrent failure evicts cache immediately for new callers but defers destroy until active siblings settle', async () => {
+    const settings = { ...defaults(), enhance: false }
+    let createCalls = 0
+    let firstDestroyed = 0
+    let secondDestroyed = 0
+    const siblingGate = deferred<string>()
+    const failGate = deferred<string>()
+
+    setTranslator({
+      availability: async () => 'available',
+      create: async () => {
+        createCalls++
+        if (createCalls === 1) {
+          return {
+            translate: async (input: string) => {
+              if (input === 'fail') return failGate.promise
+              return siblingGate.promise
+            },
+            destroy: () => {
+              firstDestroyed++
+            },
+          }
+        }
+        return {
+          translate: async (input: string) => `v2:${input}`,
+          destroy: () => {
+            secondDestroyed++
+          },
+        }
+      },
+    })
+
+    const sibling = localTranslate(settings, 'keep', 'en', 'ja')
+    const failing = localTranslate(settings, 'fail', 'en', 'ja')
+    await flushMicrotasks()
+    assert.equal(createCalls, 1)
+
+    // Failing worker triggers eviction immediately, but sibling is still active so destroy() is deferred.
+    failGate.reject(new Error('InvalidStateError'))
+    await assert.rejects(() => failing, /^Error: native$/)
+    await flushMicrotasks()
+    assert.equal(firstDestroyed, 0, 'destroy() must be deferred while sibling worker is in flight')
+
+    // New caller immediately creates a fresh instance because broken entry was evicted from active map.
+    assert.equal(await localTranslate(settings, 'fresh', 'en', 'ja'), 'v2:fresh')
+    assert.equal(createCalls, 2)
+    assert.equal(firstDestroyed, 0)
+    assert.equal(secondDestroyed, 0)
+
+    // Once active sibling settles, old instance is destroyed exactly once.
+    siblingGate.resolve('v1:keep')
+    assert.equal(await sibling, 'v1:keep')
+    await flushMicrotasks()
+    assert.equal(firstDestroyed, 1)
+    assert.equal(secondDestroyed, 0)
+  })
+
+  test('releaseTranslators defers destroy while a call is in flight and keeps newer instance intact', async () => {
+    const settings = { ...defaults(), enhance: false }
+    let createCalls = 0
+    let firstDestroyed = 0
+    let secondDestroyed = 0
+    const inFlightGate = deferred<string>()
+
+    setTranslator({
+      availability: async () => 'available',
+      create: async () => {
+        createCalls++
+        if (createCalls === 1) {
+          return {
+            translate: () => inFlightGate.promise,
+            destroy: () => {
+              firstDestroyed++
+            },
+          }
+        }
+        return {
+          translate: async (input: string) => `v2:${input}`,
+          destroy: () => {
+            secondDestroyed++
+          },
+        }
+      },
+    })
+
+    const activeCall = localTranslate(settings, 'One', 'en', 'es')
+    await flushMicrotasks()
+    assert.equal(createCalls, 1)
+
+    releaseTranslators()
+    assert.equal(firstDestroyed, 0, 'destroy() must wait until in-flight translate settles')
+
+    assert.equal(await localTranslate(settings, 'Two', 'en', 'es'), 'v2:Two')
+    assert.equal(createCalls, 2)
+    assert.equal(firstDestroyed, 0)
+    assert.equal(secondDestroyed, 0)
+
+    inFlightGate.resolve('v1:One')
+    assert.equal(await activeCall, 'v1:One')
+    await flushMicrotasks()
+    assert.equal(firstDestroyed, 1)
+    assert.equal(secondDestroyed, 0)
+  })
+
+  test('idle cached TranslatorInstance resets expiry on reuse and destroys automatically after inactivity', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const settings = { ...defaults(), enhance: false }
+    let createCalls = 0
+    let destroyCalls = 0
+
+    setTranslator({
+      availability: async () => 'available',
+      create: async () => {
+        createCalls++
+        return {
+          translate: async (input: string) => `v${createCalls}:${input}`,
+          destroy: () => {
+            destroyCalls++
+          },
+        }
+      },
+    })
+
+    assert.equal(await localTranslate(settings, 'First', 'en', 'ko'), 'v1:First')
+    assert.equal(createCalls, 1)
+    assert.equal(destroyCalls, 0)
+
+    // Advance partway, then reuse -> timer cancels and resets.
+    t.mock.timers.tick(NATIVE_IDLE_MS - 1000)
+    assert.equal(destroyCalls, 0)
+    assert.equal(await localTranslate(settings, 'Second', 'en', 'ko'), 'v1:Second')
+    assert.equal(createCalls, 1)
+
+    // Advancing past original deadline does not destroy because reuse reset the timer.
+    t.mock.timers.tick(2000)
+    assert.equal(destroyCalls, 0)
+
+    // Advancing the remaining idle duration evicts and destroys the cached instance.
+    t.mock.timers.tick(NATIVE_IDLE_MS - 2000)
+    assert.equal(destroyCalls, 1)
+
+    // Next call creates a fresh instance.
+    assert.equal(await localTranslate(settings, 'Third', 'en', 'ko'), 'v2:Third')
+    assert.equal(createCalls, 2)
   })
 })
