@@ -85,6 +85,35 @@ button.big {
   padding: 2px 6px;
   font-size: 10px;
 }
+.page-actions,
+.page-export {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.page-actions button,
+.page-export button {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  padding: 6px 6px;
+  gap: 4px;
+  border-radius: 9px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--body);
+  white-space: nowrap;
+}
+.page-actions button:not(:disabled):hover,
+.page-export button:not(:disabled):hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.page-actions button[aria-expanded='true'] {
+  background: var(--mint);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
 .fine {
   font-size: 11px;
   text-align: center;

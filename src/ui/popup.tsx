@@ -17,6 +17,12 @@ import {
   ArrowUpRight,
   LoaderCircle,
   RefreshCw,
+  Crosshair,
+  Pause,
+  Play,
+  Printer,
+  Download,
+  Copy,
 } from 'lucide-preact'
 import { Brand, ErrorBoundary, Provider, Pair, Tabs, Toggle, ProviderSelect, useSession } from './common'
 import {
@@ -47,6 +53,7 @@ export function Popup() {
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [storeError, setError] = useState('')
+  const [exportOpen, setExportOpen] = useState(false)
   const page = parseTabUrl(tab?.url)
   const domain = page?.hostname ?? state?.host ?? ''
   const pdf = page?.pathname.toLowerCase().endsWith('.pdf')
@@ -98,7 +105,13 @@ export function Popup() {
         window.close()
         return
       }
-      if (action !== 'screenshot' && !(running && action === 'toggle') && !config.approved) {
+      const noConsent =
+        action === 'screenshot' ||
+        action === 'pause' ||
+        action === 'resume' ||
+        action === 'stop' ||
+        (running && action === 'toggle')
+      if (!noConsent && !config.approved) {
         if (!service.free && !config.configured.includes(s.provider)) {
           await open('services')
           return
@@ -109,7 +122,9 @@ export function Popup() {
       const result = await pageMessage(tab.id, action, true)
       setState(result)
       if (action === 'voice' && !state?.voice) window.close()
-      if (action === 'screenshot') window.close()
+      if (action === 'screenshot' || action === 'region' || action === 'print') window.close()
+      if (action === 'exportHtml' || action === 'exportMarkdown' || action === 'copyBilingual')
+        setExportOpen(false)
     } catch (e) {
       setError(explain(e, s.locale))
     } finally {
@@ -216,6 +231,71 @@ export function Popup() {
           {blocked ? t('恢复此站翻译', 'Enable on this site') : label}
           {!blocked && !pdf && <kbd>Alt A</kbd>}
         </button>
+        {!blocked && !pdf && state && (
+          <>
+            <div class="page-actions">
+              {running && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run(state.scrollPaused ? 'resume' : 'pause')}
+                  title={
+                    state.scrollPaused
+                      ? t('恢复滚动翻译', 'Resume scroll translation')
+                      : t('暂停滚动翻译', 'Pause scroll translation')
+                  }
+                >
+                  {state.scrollPaused ? <Play size={14} /> : <Pause size={14} />}
+                  {state.scrollPaused ? t('继续', 'Resume') : t('暂停', 'Pause')}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run('region')}
+                title={t('点选网页区域翻译', 'Pick a page region to translate')}
+              >
+                <Crosshair size={14} />
+                {t('选区', 'Region')}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run('print')}
+                title={t('翻译全部段落并打印', 'Translate all and print')}
+              >
+                <Printer size={14} />
+                {t('打印', 'Print')}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                aria-expanded={exportOpen}
+                onClick={() => setExportOpen((v) => !v)}
+                title={t('导出或复制双语内容', 'Export or copy bilingual content')}
+              >
+                <Download size={14} />
+                {t('导出', 'Export')}
+              </button>
+            </div>
+            {exportOpen && (
+              <div class="page-export">
+                <button type="button" disabled={busy} onClick={() => run('exportHtml')}>
+                  <Download size={13} />
+                  HTML
+                </button>
+                <button type="button" disabled={busy} onClick={() => run('exportMarkdown')}>
+                  <Download size={13} />
+                  Markdown
+                </button>
+                <button type="button" disabled={busy} onClick={() => run('copyBilingual')}>
+                  <Copy size={13} />
+                  {t('复制双语', 'Copy')}
+                </button>
+              </div>
+            )}
+          </>
+        )}
         {loaded && unavailable ? (
           <div class="fine">{explain('unavailable', s.locale)}</div>
         ) : (

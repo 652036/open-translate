@@ -890,8 +890,23 @@
   __iconData18.node;
   var CornerDownLeft = createLucideIcon(__iconData18);
 
-  // node_modules/lucide-preact/dist/esm/icons/download.mjs
+  // node_modules/lucide-preact/dist/esm/icons/crosshair.mjs
   var __iconData19 = {
+    name: "crosshair",
+    size: 24,
+    node: [
+      ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+      ["line", { x1: "22", x2: "18", y1: "12", y2: "12", key: "l9bcsi" }],
+      ["line", { x1: "6", x2: "2", y1: "12", y2: "12", key: "13hhkx" }],
+      ["line", { x1: "12", x2: "12", y1: "6", y2: "2", key: "10w3f3" }],
+      ["line", { x1: "12", x2: "12", y1: "22", y2: "18", key: "15g9kq" }]
+    ]
+  };
+  __iconData19.node;
+  var Crosshair = createLucideIcon(__iconData19);
+
+  // node_modules/lucide-preact/dist/esm/icons/download.mjs
+  var __iconData20 = {
     name: "download",
     size: 24,
     node: [
@@ -900,11 +915,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData19.node;
-  var Download = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var Download = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData20 = {
+  var __iconData21 = {
     name: "earth",
     size: 24,
     node: [
@@ -924,11 +939,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData20.node;
-  var Earth = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var Earth = createLucideIcon(__iconData21);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData21 = {
+  var __iconData22 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -950,11 +965,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData21.node;
-  var EyeOff = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var EyeOff = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData22 = {
+  var __iconData23 = {
     name: "file-text",
     size: 24,
     node: [
@@ -971,11 +986,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData22.node;
-  var FileText = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var FileText = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -990,11 +1005,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData23.node;
-  var FlaskConical = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var FlaskConical = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "info",
     size: 24,
     node: [
@@ -1003,11 +1018,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData24.node;
-  var Info = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var Info = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1021,11 +1036,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData25.node;
-  var KeyRound = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var KeyRound = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1040,11 +1055,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData26.node;
-  var Keyboard = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Keyboard = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "languages",
     size: 24,
     node: [
@@ -1056,11 +1071,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData27.node;
-  var Languages = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var Languages = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1069,21 +1084,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData28.node;
-  var ListFilter = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var ListFilter = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData29.node;
-  var LoaderCircle = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var LoaderCircle = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1092,11 +1107,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData30.node;
-  var Monitor = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var Monitor = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1109,11 +1124,23 @@
       ]
     ]
   };
-  __iconData31.node;
-  var MousePointer2 = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var MousePointer2 = createLucideIcon(__iconData32);
+
+  // node_modules/lucide-preact/dist/esm/icons/pause.mjs
+  var __iconData33 = {
+    name: "pause",
+    size: 24,
+    node: [
+      ["rect", { x: "14", y: "3", width: "5", height: "18", rx: "1", key: "kaeet6" }],
+      ["rect", { x: "5", y: "3", width: "5", height: "18", rx: "1", key: "1wsw3u" }]
+    ]
+  };
+  __iconData33.node;
+  var Pause = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData32 = {
+  var __iconData34 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1127,11 +1154,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData32.node;
-  var Pencil = createLucideIcon(__iconData32);
+  __iconData34.node;
+  var Pencil = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData33 = {
+  var __iconData35 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1147,11 +1174,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var PinOff = createLucideIcon(__iconData33);
+  __iconData35.node;
+  var PinOff = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData34 = {
+  var __iconData36 = {
     name: "pin",
     size: 24,
     node: [
@@ -1165,11 +1192,28 @@
       ]
     ]
   };
-  __iconData34.node;
-  var Pin = createLucideIcon(__iconData34);
+  __iconData36.node;
+  var Pin = createLucideIcon(__iconData36);
+
+  // node_modules/lucide-preact/dist/esm/icons/play.mjs
+  var __iconData37 = {
+    name: "play",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+          key: "10ikf1"
+        }
+      ]
+    ]
+  };
+  __iconData37.node;
+  var Play = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData35 = {
+  var __iconData38 = {
     name: "plus",
     size: 24,
     node: [
@@ -1177,11 +1221,30 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData35.node;
-  var Plus = createLucideIcon(__iconData35);
+  __iconData38.node;
+  var Plus = createLucideIcon(__iconData38);
+
+  // node_modules/lucide-preact/dist/esm/icons/printer.mjs
+  var __iconData39 = {
+    name: "printer",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2",
+          key: "143wyd"
+        }
+      ],
+      ["path", { d: "M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6", key: "1itne7" }],
+      ["rect", { x: "6", y: "14", width: "12", height: "8", rx: "1", key: "1ue0tg" }]
+    ]
+  };
+  __iconData39.node;
+  var Printer = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData36 = {
+  var __iconData40 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1191,11 +1254,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData36.node;
-  var RefreshCw = createLucideIcon(__iconData36);
+  __iconData40.node;
+  var RefreshCw = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData37 = {
+  var __iconData41 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1203,11 +1266,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData37.node;
-  var RotateCcw = createLucideIcon(__iconData37);
+  __iconData41.node;
+  var RotateCcw = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData38 = {
+  var __iconData42 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1218,11 +1281,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData38.node;
-  var ScanLine = createLucideIcon(__iconData38);
+  __iconData42.node;
+  var ScanLine = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData39 = {
+  var __iconData43 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1235,11 +1298,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData39.node;
-  var ScanText = createLucideIcon(__iconData39);
+  __iconData43.node;
+  var ScanText = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData40 = {
+  var __iconData44 = {
     name: "search",
     size: 24,
     node: [
@@ -1247,11 +1310,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData40.node;
-  var Search = createLucideIcon(__iconData40);
+  __iconData44.node;
+  var Search = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData41 = {
+  var __iconData45 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1261,11 +1324,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData41.node;
-  var Settings2 = createLucideIcon(__iconData41);
+  __iconData45.node;
+  var Settings2 = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData42 = {
+  var __iconData46 = {
     name: "settings",
     size: 24,
     node: [
@@ -1279,11 +1342,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData42.node;
-  var Settings = createLucideIcon(__iconData42);
+  __iconData46.node;
+  var Settings = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData43 = {
+  var __iconData47 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1297,11 +1360,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData43.node;
-  var ShieldCheck = createLucideIcon(__iconData43);
+  __iconData47.node;
+  var ShieldCheck = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData44 = {
+  var __iconData48 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1316,20 +1379,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData44.node;
-  var SlidersHorizontal = createLucideIcon(__iconData44);
+  __iconData48.node;
+  var SlidersHorizontal = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData45 = {
+  var __iconData49 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData45.node;
-  var Square = createLucideIcon(__iconData45);
+  __iconData49.node;
+  var Square = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData46 = {
+  var __iconData50 = {
     name: "star",
     size: 24,
     node: [
@@ -1342,11 +1405,11 @@
       ]
     ]
   };
-  __iconData46.node;
-  var Star = createLucideIcon(__iconData46);
+  __iconData50.node;
+  var Star = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData47 = {
+  var __iconData51 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1357,11 +1420,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData47.node;
-  var TextCursorInput = createLucideIcon(__iconData47);
+  __iconData51.node;
+  var TextCursorInput = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData48 = {
+  var __iconData52 = {
     name: "trash",
     size: 24,
     node: [
@@ -1373,11 +1436,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData48.node;
-  var Trash = createLucideIcon(__iconData48);
+  __iconData52.node;
+  var Trash = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData49 = {
+  var __iconData53 = {
     name: "upload",
     size: 24,
     node: [
@@ -1386,11 +1449,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData49.node;
-  var Upload = createLucideIcon(__iconData49);
+  __iconData53.node;
+  var Upload = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData50 = {
+  var __iconData54 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1405,11 +1468,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData50.node;
-  var Volume2 = createLucideIcon(__iconData50);
+  __iconData54.node;
+  var Volume2 = createLucideIcon(__iconData54);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData51 = {
+  var __iconData55 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1430,11 +1493,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData51.node;
-  var WandSparkles = createLucideIcon(__iconData51);
+  __iconData55.node;
+  var WandSparkles = createLucideIcon(__iconData55);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData52 = {
+  var __iconData56 = {
     name: "x",
     size: 24,
     node: [
@@ -1442,8 +1505,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData52.node;
-  var X = createLucideIcon(__iconData52);
+  __iconData56.node;
+  var X = createLucideIcon(__iconData56);
 
   // src/shared/catalog.ts
   var engines = {
@@ -13263,13 +13326,16 @@
   function attrExcluded(rule, bio = !1) {
     return buildExcluded(persistentForbidden, rule, !1, bio);
   }
-  function originalText(item) {
-    return item.text.replace(/(⟦\d+⟧)\n/g, "$1").replace(marker, (_3, id) => {
-      let mark = item.marks[Number(id)];
+  function plainText(text, marks) {
+    return text.replace(/(⟦\d+⟧)\n/g, "$1").replace(marker, (_3, id) => {
+      let mark = marks[Number(id)];
       return mark ? "value" in mark ? mark.value : mark.type === "br" || mark.type === "newline" ? `
 ` : "" : "";
     }).replace(/[ \t]+\n/g, `
 `);
+  }
+  function originalText(item) {
+    return plainText(item.text, item.marks);
   }
   var labels3 = "a,button,label,summary,nav,h1,h2,h3,h4,h5,h6,[role=button],[role=link],[role=menuitem],[role=tab]";
   function isWebLabel(item) {
@@ -13479,6 +13545,125 @@
     );
     if (!(!hasWords(text) || text.length > 3e4 || marks.length > 500) && !skipTarget(text, s3, hint))
       return { ...segment, text, marks, textNodes: textNodes2 };
+  }
+
+  // src/documents/model.ts
+  function createRowLimiter() {
+    let count = 0, total = 0;
+    return {
+      add(source) {
+        if (count++, total += source.length, count > 16e3 || source.length > 3e4 || total > 2e6)
+          throw new Error("large");
+      },
+      finish() {
+        if (!count) throw new Error("noText");
+      }
+    };
+  }
+  function outputRow(src, dst, mode, separator = `
+`) {
+    return dst ? mode === "only" ? dst : src + separator + dst : src;
+  }
+  function toBlob(output) {
+    let part = typeof output.content == "string" || output.content.buffer instanceof ArrayBuffer ? output.content : Uint8Array.from(output.content);
+    return new Blob([part], { type: output.mime });
+  }
+  function htmlExport(title, rows, translations, mode, lang) {
+    let escape = (s3) => s3.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"), body = rows.map(({ source, section }, i4) => {
+      let header = section !== void 0 && section !== rows[i4 - 1]?.section ? `<h2>${section}</h2>` : "", label = rows[i4].label ? `<small dir="ltr">${escape(rows[i4].label)}</small>` : "", original = mode === "dual" || !translations[i4] ? `<p dir="auto">${escape(rows[i4].display?.(source) ?? source)}</p>` : "", target = translations[i4] ? `<p dir="auto" lang="${lang}">${escape(rows[i4].display?.(translations[i4]) ?? translations[i4])}</p>` : "";
+      return header + `<section>${label}${original}${target}</section>`;
+    }).join(`
+`);
+    return {
+      extension: "html",
+      mime: "text/html;charset=utf-8",
+      content: `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>${escape(title)}</title><style>
+body{font:17px/1.75 system-ui,sans-serif;margin:5vw auto;max-width:46em;padding:0 5%;overflow-wrap:anywhere;color:#193631}
+h1{font-size:1.7em}h2{border-bottom:1px solid #abd3c9;color:#17816f}section{margin:1.4em 0;break-inside:avoid}
+p{white-space:pre-wrap;margin:.35em 0}p+p{border-inline-start:2px solid #17816f;padding-inline-start:1em}
+</style></head><body><h1>${escape(title)}</h1>${body}</body></html>`
+    };
+  }
+
+  // src/content/export.ts
+  function ancestorChain(el) {
+    let chain = [];
+    for (let cur = el; cur; cur = shadowHost(cur))
+      chain.push(cur);
+    return chain.reverse();
+  }
+  function compareDomOrder(a4, b) {
+    if (a4 === b || typeof a4.compareDocumentPosition != "function") return 0;
+    let pos = a4.compareDocumentPosition(b);
+    if (!(pos & Node.DOCUMENT_POSITION_DISCONNECTED))
+      return pos & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : pos & Node.DOCUMENT_POSITION_PRECEDING ? 1 : 0;
+    let chainA = ancestorChain(a4), chainB = ancestorChain(b), len = Math.min(chainA.length, chainB.length);
+    for (let i4 = 0; i4 < len; i4++)
+      if (chainA[i4] !== chainB[i4]) {
+        let p3 = chainA[i4].compareDocumentPosition(chainB[i4]);
+        return p3 & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : p3 & Node.DOCUMENT_POSITION_PRECEDING ? 1 : 0;
+      }
+    return chainA.length - chainB.length;
+  }
+  function toRowsAndTranslations(entries) {
+    let rows = [], translations = [];
+    for (let entry of entries)
+      rows.push({ source: entry.source }), translations.push(entry.translation);
+    return { rows, translations };
+  }
+  function exportBilingualHtml(title, entries, mode, lang) {
+    let { rows, translations } = toRowsAndTranslations(entries);
+    return htmlExport(title, rows, translations, mode, lang);
+  }
+  function formatHeading(text, tag) {
+    let match = tag && /^h([1-6])$/i.exec(tag);
+    return match ? "#".repeat(Number(match[1])) + " " + text : text;
+  }
+  function quoteLines(text) {
+    return text.split(`
+`).map((line) => line ? "> " + line : ">").join(`
+`);
+  }
+  function exportBilingualMarkdown(title, entries, mode) {
+    let blocks = [], heading2 = title.trim();
+    heading2 && blocks.push("# " + heading2);
+    for (let { source, translation, tag } of entries)
+      translation ? mode === "only" ? blocks.push(formatHeading(translation, tag)) : blocks.push(formatHeading(source, tag) + `
+
+` + quoteLines(translation)) : blocks.push(formatHeading(source, tag));
+    return {
+      extension: "md",
+      mime: "text/markdown;charset=utf-8",
+      content: blocks.join(`
+
+`) + `
+`
+    };
+  }
+  function safeFilename(title, fallback = "page") {
+    return title.trim().replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ").replace(/\s+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || fallback;
+  }
+  function downloadOutput(output, baseName) {
+    let blob = toBlob(output), url = URL.createObjectURL(blob), link = document.createElement("a");
+    link.href = url, link.download = `${safeFilename(baseName)}.${output.extension}`, document.documentElement.append(link), link.click(), link.remove(), setTimeout(() => URL.revokeObjectURL(url), 1e3);
+  }
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard?.writeText)
+        return await navigator.clipboard.writeText(text), !0;
+    } catch {
+    }
+    try {
+      let area = document.createElement("textarea");
+      area.value = text, area.setAttribute("readonly", ""), area.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0", document.body.append(area), area.select();
+      let ok = document.execCommand?.("copy") ?? !1;
+      return area.remove(), ok;
+    } catch {
+      return !1;
+    }
   }
 
   // src/content/style.ts
@@ -13715,8 +13900,13 @@
   }
 
   // src/content/progress.ts
+  var progressPrintRoots = /* @__PURE__ */ new WeakSet(), progressPrintStyle = '@media print{[data-open-translate="progress"]{display:none!important}}';
+  function ensureProgressPrintStyle() {
+    typeof document > "u" || progressPrintRoots.has(document) || (progressPrintRoots.add(document), addSheet(document, progressPrintStyle));
+  }
   function showProgress({ parent, nodes }, accent) {
     if (!document.createRange || !nodes.length) return;
+    ensureProgressPrintStyle();
     let first = nodes[0], last = nodes[nodes.length - 1], range, marker2, resize, events, frame = 0;
     function lastVisibleLine() {
       if (!parent.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 })) return;
@@ -13905,6 +14095,9 @@
     pending = [];
     active = 0;
     paused = !1;
+    userPaused = !1;
+    scopeRoot;
+    batch;
     recovery;
     attempts = 0;
     probing = !1;
@@ -13929,6 +14122,9 @@
       },
       { rootMargin: "450px 0px" }
     );
+    get scrollPaused() {
+      return this.userPaused;
+    }
     get stats() {
       let done = 0, failed = 0, total = 0;
       for (let list of this.tasks.values())
@@ -13937,6 +14133,8 @@
       return {
         running: this.running,
         busy: this.active > 0 || this.pending.length > 0,
+        scrollPaused: this.userPaused,
+        translatingAll: !!this.batch,
         done,
         total,
         failed,
@@ -13944,20 +14142,95 @@
         scope: this.s.scope
       };
     }
+    scanSettings() {
+      return this.scopeRoot ? { ...this.s, scope: "full" } : this.s;
+    }
     start(scope = this.s.scope) {
-      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname + location.search, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
+      if (this.stop(), this.scopeRoot = void 0, this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname + location.search, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
       this.running = !0, this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
+    }
+    startRegion(root) {
+      if (this.stop(), !!root.isConnected) {
+        if (this.rule?.exclude && !validSelector(this.rule.exclude)) {
+          this.lastError = "invalid", this.feedback(this.lastError);
+          return;
+        }
+        this.scopeRoot = root, this.include = "", this.path = location.pathname + location.search, this.running = !0, this.observe(root), this.collect(root), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText"), this.feedback();
+      }
+    }
+    pause() {
+      if (!(!this.running || this.userPaused)) {
+        this.userPaused = !0, this.cancelBatch();
+        for (let queued of this.pending) queued.state = "waiting";
+        this.pending = [], this.feedback();
+      }
+    }
+    resume() {
+      if (!(!this.running || !this.userPaused)) {
+        this.userPaused = !1;
+        for (let parent of this.tasks.keys())
+          (this.nearby.has(parent) || this.inRange(parent)) && this.enqueue(parent);
+        this.feedback();
+      }
+    }
+    translateAll(options = {}) {
+      if (!this.running)
+        return Promise.resolve({ completed: !1, cancelled: !0, done: 0, failed: 0, total: 0 });
+      this.userPaused && (this.userPaused = !1), this.cancelBatch();
+      let ordered = Array.from(this.tasks.keys()).filter((parent) => parent.isConnected).sort(compareDomOrder);
+      for (let parent of ordered)
+        for (let task of this.tasks.get(parent) ?? [])
+          task.state !== "waiting" || this.paused || this.userPaused || (task.state = "queued", this.pending.push(task));
+      return new Promise((resolve) => {
+        this.batch = { resolve, print: !!options.print }, this.feedback(), this.drain(), !this.active && !this.pending.length && this.finishBatch();
+      });
+    }
+    bilingualEntries() {
+      let ordered = Array.from(this.tasks.keys()).filter((parent) => parent.isConnected).sort(compareDomOrder), entries = [];
+      for (let parent of ordered)
+        for (let task of this.tasks.get(parent) ?? []) {
+          if (task.removed) continue;
+          let source = originalText(task.item).trim();
+          if (!source) continue;
+          let translation = task.result ? plainText(task.result.text, task.item.marks).trim() : "";
+          entries.push({
+            source,
+            translation,
+            tag: task.item.parent.tagName.toLowerCase()
+          });
+        }
+      return entries;
+    }
+    finishBatch() {
+      let batch = this.batch;
+      if (!batch) return;
+      this.batch = void 0;
+      let { done, failed, total } = this.stats, completed = this.running && !this.paused && !this.userPaused;
+      if (completed && batch.print) {
+        let triggerPrint = () => {
+          typeof window < "u" && typeof window.print == "function" && window.print();
+        };
+        typeof requestAnimationFrame == "function" ? requestAnimationFrame(() => requestAnimationFrame(triggerPrint)) : triggerPrint();
+      }
+      this.feedback(), batch.resolve({ completed, cancelled: !1, done, failed, total });
+    }
+    cancelBatch() {
+      let batch = this.batch;
+      if (!batch) return;
+      this.batch = void 0;
+      let { done, failed, total } = this.stats;
+      batch.resolve({ completed: !1, cancelled: !0, done, failed, total });
     }
     syncProfile() {
       if (!this.profile) return;
       let bio = profileBio();
       this.bio && bio !== this.bio && this.untrack(this.bio), this.bio = bio, this.profile.sync(this.s, this.rule, bio), bio && !this.tasks.has(bio) && this.track(bio, segments(bio, this.s, this.rule?.include ?? "", this.rule, { bio: !0 }));
     }
-    observe(root = document.documentElement) {
-      if (root === document.documentElement) {
+    observe(root = this.scopeRoot ?? document.documentElement) {
+      if (root === (this.scopeRoot ?? document.documentElement)) {
         if (this.observing) return;
         this.observing = !0;
       }
@@ -13990,7 +14263,14 @@
     };
     collect(root) {
       let byParent = /* @__PURE__ */ new Map();
-      for (let item of discover(root, this.s, this.include, this.rule, this.observeShadow, this.tasks)) {
+      for (let item of discover(
+        root,
+        this.scanSettings(),
+        this.include,
+        this.rule,
+        this.observeShadow,
+        this.tasks
+      )) {
         if (this.tasks.has(item.parent)) continue;
         let list = byParent.get(item.parent) ?? [];
         list.push(item), byParent.set(item.parent, list);
@@ -14005,14 +14285,14 @@
     }
     enqueue(parent) {
       for (let task of this.tasks.get(parent) ?? [])
-        task.state !== "waiting" || this.paused || (task.state = "queued", this.pending.push(task));
+        task.state !== "waiting" || this.paused || this.userPaused || (task.state = "queued", this.pending.push(task));
       this.drain();
     }
     drain() {
       for (; this.active < (this.probing ? 1 : 4) && this.pending.length; ) {
         let task = this.pending.shift();
         task.removed || !task.item.parent.isConnected || (this.active++, this.active === 1 && this.feedback(), this.execute(task).finally(() => {
-          this.active--, !task.removed && task.state === "done" && (this.probing = !1), this.drain(), this.active || (this.paused === "network" && this.waitForNetwork(), this.paused || (this.attempts = 0), this.feedback());
+          this.active--, !task.removed && task.state === "done" && (this.probing = !1), this.drain(), this.active || (this.paused === "network" && this.waitForNetwork(), this.paused || (this.attempts = 0), !this.pending.length && this.batch ? this.finishBatch() : this.feedback());
         }));
       }
     }
@@ -14188,7 +14468,7 @@
     onMutation(records) {
       if (!records.length) return;
       let route = location.pathname + location.search;
-      if (this.running && this.path !== route && document.body) {
+      if (this.running && !this.scopeRoot && this.path !== route && document.body) {
         this.path = route;
         let include = twitter ? this.include : region(this.s, this.rule);
         if (twitter)
@@ -14248,9 +14528,9 @@
               root.isConnected ? this.observe(root) : this.roots.delete(root);
           } else
             this.roots.clear();
-        this.running && this.syncProfile();
+        this.running && !this.scopeRoot && this.syncProfile();
         for (let parent of changes)
-          parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule)));
+          parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && (!this.scopeRoot || this.scopeRoot.contains(parent)) && this.track(parent, segments(parent, this.scanSettings(), this.include, this.rule)));
         if (this.running) {
           let connectedAdded = /* @__PURE__ */ new Set();
           for (let el of added) el.isConnected && connectedAdded.add(el);
@@ -14269,7 +14549,7 @@
     }
     stop() {
       let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
-      this.clearRecovery(), this.attempts = 0, this.running = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      this.clearRecovery(), this.cancelBatch(), this.attempts = 0, this.running = !1, this.scopeRoot = void 0, this.userPaused = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -14324,6 +14604,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
 .capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
+.pick-box{pointer-events:none!important;outline:2px solid var(--accent);outline-offset:-1px;background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:6px;transition:top 50ms,left 50ms,width 50ms,height 50ms}
+.pick-bar{top:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#112c25;color:#fff;border:1px solid #ffffff2a;padding:8px 12px;border-radius:12px;box-shadow:0 8px 28px #09261c38;max-width:min(94vw,560px);font-size:13px}
+.pick-bar code{background:#ffffff1c;color:#c9fff1;padding:2px 6px;border-radius:5px;font:12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-bar button{background:#ffffff1a;color:#fff;padding:4px 9px;font-size:12px;border-radius:7px}
+.pick-bar button.primary{background:var(--accent)}
+.pick-bar button:disabled{opacity:.45;cursor:default}
+@media print{:host{display:none!important}}
 `, Overlay = class {
     constructor(s3) {
       this.s = s3;
@@ -14332,7 +14619,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       addSheet(root, sheet), root.append(this.wrap), document.documentElement.append(this.host), document.addEventListener(
         "pointerdown",
         (e3) => {
-          e3.target !== this.host && this.dismiss();
+          e3.target !== this.host && !this.picker && this.dismiss();
         },
         !0
       ), document.addEventListener(
@@ -14363,8 +14650,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     timer = 0;
     group = "";
     capture;
+    picker;
     clearSlot(slot) {
       this[slot]?.remove(), this[slot] = void 0;
+    }
+    clearPicker() {
+      let active2 = this.picker;
+      this.picker = void 0, active2?.dispose();
     }
     clearToast() {
       clearTimeout(this.timer), this.timer = 0, this.clearSlot("toast");
@@ -14384,13 +14676,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.info(explain(err2, this.s.locale));
     }
     dismiss() {
-      this.hideOriginal(), this.clearSlot("panel"), this.clearSlot("quick"), this.clearSlot("capture"), this.group && cancel(this.group), this.group = "";
+      this.hideOriginal(), this.clearSlot("panel"), this.clearSlot("quick"), this.clearSlot("capture"), this.clearPicker(), this.group && cancel(this.group), this.group = "";
     }
     hideOriginal() {
       this.clearSlot("originalTip");
     }
     original(text, x4, y3) {
-      if (this.hideOriginal(), this.capture || this.panel) return;
+      if (this.hideOriginal(), this.capture || this.panel || this.picker) return;
       let tip = element("div", "panel original", text);
       tip.setAttribute("role", "tooltip"), tip.dir = "auto", this.wrap.append(tip), this.originalTip = tip, position(tip, new DOMRect(x4, y3, 0, 0));
     }
@@ -14572,6 +14864,106 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           } finally {
             this.float && (this.float.hidden = !1);
           }
+        }
+      };
+    }
+    pickRegion(onSelect) {
+      this.dismiss(), this.clearToast();
+      let box = element("div", "pick-box");
+      box.style.display = "none";
+      let bar = element("div", "pick-bar");
+      bar.setAttribute("role", "dialog"), bar.setAttribute("aria-label", this.t("选择翻译区域", "Pick region to translate"));
+      let label = element("span", "", this.t("点击选择要翻译的区域", "Click a region to translate")), tag = element("code", "", "");
+      tag.style.display = "none";
+      let current3, history = [], describe = (el) => {
+        let id = el.id ? "#" + el.id : "", cls = typeof el.className == "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+        return el.tagName.toLowerCase() + id + cls;
+      }, syncHighlight = () => {
+        if (!current3 || !current3.isConnected) {
+          box.style.display = "none", tag.style.display = "none", expandBtn.disabled = !0, applyBtn.disabled = !0;
+          return;
+        }
+        let r3 = current3.getBoundingClientRect();
+        box.style.display = "block", Object.assign(box.style, {
+          left: Math.max(0, r3.left) + "px",
+          top: Math.max(0, r3.top) + "px",
+          width: Math.max(0, r3.width) + "px",
+          height: Math.max(0, r3.height) + "px"
+        }), tag.textContent = describe(current3), tag.style.display = "", expandBtn.disabled = !current3.parentElement || current3.parentElement === document.documentElement, applyBtn.disabled = !1;
+      }, setCandidate = (el, resetHistory = !0) => {
+        el !== current3 && (resetHistory && (history.length = 0), current3 = el, syncHighlight());
+      }, expand = () => {
+        !current3?.parentElement || current3.parentElement === document.documentElement || (history.push(current3), current3 = current3.parentElement, syncHighlight());
+      }, shrink = () => {
+        let prev = history.pop();
+        !prev || !prev.isConnected || (current3 = prev, syncHighlight());
+      }, confirm2 = () => {
+        let chosen = current3;
+        this.clearPicker(), chosen && chosen.isConnected && onSelect(chosen);
+      }, expandBtn = button(this.t("扩大 ↑", "Expand ↑"), expand);
+      expandBtn.disabled = !0;
+      let applyBtn = button(this.t("翻译此区", "Translate"), confirm2, "primary");
+      applyBtn.disabled = !0;
+      let cancelBtn = button(this.t("取消", "Cancel"), () => this.clearPicker());
+      bar.append(label, tag, expandBtn, applyBtn, cancelBtn), this.wrap.append(box, bar);
+      let controller = new AbortController(), { signal } = controller, inlineTags = /* @__PURE__ */ new Set([
+        "SPAN",
+        "A",
+        "EM",
+        "STRONG",
+        "B",
+        "I",
+        "U",
+        "SMALL",
+        "MARK",
+        "ABBR",
+        "TIME",
+        "CODE",
+        "SUB",
+        "SUP",
+        "BR"
+      ]), resolveCandidate = (e3) => {
+        let fromPoint = typeof document.elementsFromPoint == "function" ? document.elementsFromPoint(e3.clientX, e3.clientY) : [], rawList = fromPoint.length ? fromPoint : e3.target instanceof Element ? [e3.target] : [];
+        for (let node of rawList) {
+          if (node === this.host || node.closest("[data-open-translate]")) continue;
+          let el = node;
+          for (; el && !(el instanceof HTMLElement); ) el = el.parentElement;
+          if (!el || el === document.documentElement) continue;
+          let candidate = el;
+          for (; candidate.parentElement && candidate.parentElement !== document.body && candidate.parentElement !== document.documentElement && inlineTags.has(candidate.tagName); )
+            candidate = candidate.parentElement;
+          return candidate;
+        }
+      };
+      document.addEventListener(
+        "pointermove",
+        (e3) => {
+          e3.target !== this.host && setCandidate(resolveCandidate(e3));
+        },
+        { capture: !0, passive: !0, signal }
+      ), document.addEventListener(
+        "pointerdown",
+        (e3) => {
+          e3.target !== this.host && e3.button === 0 && (e3.preventDefault(), e3.stopPropagation());
+        },
+        { capture: !0, signal }
+      ), document.addEventListener(
+        "click",
+        (e3) => {
+          e3.target !== this.host && e3.isTrusted && (e3.preventDefault(), e3.stopPropagation(), e3.stopImmediatePropagation(), current3 || setCandidate(resolveCandidate(e3)), confirm2());
+        },
+        { capture: !0, signal }
+      ), document.addEventListener(
+        "keydown",
+        (e3) => {
+          e3.key === "Escape" ? (e3.preventDefault(), e3.stopPropagation(), this.clearPicker()) : e3.key === "ArrowUp" ? (e3.preventDefault(), e3.stopPropagation(), expand()) : e3.key === "ArrowDown" ? (e3.preventDefault(), e3.stopPropagation(), shrink()) : e3.key === "Enter" && current3 && (e3.preventDefault(), e3.stopPropagation(), confirm2());
+        },
+        { capture: !0, signal }
+      );
+      let syncOnScroll = () => syncHighlight();
+      window.addEventListener("scroll", syncOnScroll, { capture: !0, passive: !0, signal }), window.addEventListener("resize", syncOnScroll, { passive: !0, signal }), this.picker = {
+        dispose: () => {
+          controller.abort(), box.remove(), bar.remove();
         }
       };
     }
@@ -15870,14 +16262,67 @@ registerProcessor(
           overlay.preview(sel.text, sel.rect, void 0, sel);
         }) : overlay.info(t3("请先选择一段文字。", "Select some text first.")), state();
       }
-      return name === "stop" || name === "toggle" && reader.running ? (endHover(), reader.stop(), pageRequested = !1, syncCaptions(), overlay.dismiss(), update(), state()) : (authorized(() => {
-        name === "voice" ? listen() : name === "captions" ? (voice && stopVoice(), manualCaptions = !captionsOn(), syncCaptions(), overlay.info(
-          captions.enabled ? t3(
-            "双语字幕已开启，请打开播放器字幕。",
-            "Bilingual mode on. Enable captions in your player."
-          ) : t3("双语字幕已关闭", "Bilingual captions off")
-        )) : name === "retry" ? reader.retry() : (name === "start" || name === "toggle" || name === "full") && (pageRequested = !0, reader.start(name === "full" ? "full" : active2.settings.scope), syncCaptions()), update();
-      }), state());
+      if (name === "pause")
+        return reader.pause(), update(), state();
+      if (name === "resume")
+        return reader.resume(), update(), state();
+      if (name === "stop" || name === "toggle" && reader.running)
+        return endHover(), reader.stop(), pageRequested = !1, syncCaptions(), overlay.dismiss(), update(), state();
+      let runExport = async (kind) => {
+        if (reader.running || (pageRequested = !0, reader.start(active2.settings.scope), syncCaptions(), update()), !reader.running) return;
+        let current3 = reader.stats;
+        if (!current3.scrollPaused && current3.done + current3.failed < current3.total && (overlay.info(
+          t3("正在翻译剩余段落，完成后导出…", "Translating remaining paragraphs before export…")
+        ), (await reader.translateAll()).cancelled)) {
+          overlay.info(t3("已取消导出。", "Export cancelled."));
+          return;
+        }
+        let entries = reader.bilingualEntries();
+        if (!entries.length) {
+          overlay.info(t3("当前没有可导出的段落。", "No translated paragraphs available to export."));
+          return;
+        }
+        let title = document.title || location.hostname || "Open Translate", mode = active2.settings.mode, baseName = `${title}-${mode === "dual" ? "bilingual" : active2.settings.target}`;
+        if (kind === "exportHtml") {
+          let output = exportBilingualHtml(title, entries, mode, active2.settings.target);
+          downloadOutput(output, baseName), overlay.info(t3("已导出双语 HTML 文件。", "Exported bilingual HTML file."));
+        } else if (kind === "exportMarkdown") {
+          let output = exportBilingualMarkdown(title, entries, mode);
+          downloadOutput(output, baseName), overlay.info(t3("已导出双语 Markdown 文件。", "Exported bilingual Markdown file."));
+        } else {
+          let output = exportBilingualMarkdown(title, entries, mode), copied = await copyText(String(output.content));
+          overlay.info(
+            copied ? t3("已复制双语 Markdown 到剪贴板。", "Copied bilingual Markdown to clipboard.") : t3(
+              "无法访问剪贴板，请改用导出文件。",
+              "Clipboard access failed. Try exporting a file instead."
+            )
+          );
+        }
+      };
+      return authorized(() => {
+        if (name === "voice") listen();
+        else if (name === "captions")
+          voice && stopVoice(), manualCaptions = !captionsOn(), syncCaptions(), overlay.info(
+            captions.enabled ? t3(
+              "双语字幕已开启，请打开播放器字幕。",
+              "Bilingual mode on. Enable captions in your player."
+            ) : t3("双语字幕已关闭", "Bilingual captions off")
+          );
+        else if (name === "retry") reader.retry();
+        else if (name === "region")
+          overlay.pickRegion((root) => {
+            pageRequested = !0, reader.startRegion(root), syncCaptions(), update();
+          });
+        else if (name === "print") {
+          if (reader.running || (pageRequested = !0, reader.start(active2.settings.scope), syncCaptions()), reader.running) {
+            let current3 = reader.stats;
+            current3.done + current3.failed < current3.total && overlay.info(
+              t3("正在翻译全部段落，完成后打开打印…", "Translating all paragraphs before printing…")
+            ), reader.translateAll({ print: !0 });
+          }
+        } else name === "exportHtml" || name === "exportMarkdown" || name === "copyBilingual" ? runExport(name) : (name === "start" || name === "toggle" || name === "full") && (pageRequested = !0, reader.start(name === "full" ? "full" : active2.settings.scope), syncCaptions());
+        update();
+      }), state();
     }
     document.addEventListener("mouseup", (e3) => {
       !e3.isTrusted || active2.blocked || !active2.settings.selection || e3.button !== 0 || e3.target === overlay.host || requestAnimationFrame(() => {
@@ -16888,12 +17333,12 @@ registerProcessor(
         let selected = getSelection();
         selected?.removeAllRanges(), selected?.addRange(range);
       }
-      action === "full" && this.page.running && this.page.scope === "full" && (action = "stop"), !this.pinned || action === "input" || action === "selection" ? this.close() : this.screen === "more" && this.open("quick"), this.execute(action, direct).catch(this.error);
+      action === "full" && this.page.running && this.page.scope === "full" && (action = "stop"), !this.pinned || action === "input" || action === "selection" || action === "region" || action === "print" ? this.close() : this.screen === "more" && this.open("quick"), this.execute(action, direct).catch(this.error);
     };
     async execute(action, direct) {
       if (!this.action) return;
-      let current3 = this.config, stop = action === "stop" || action === "toggle" && this.page.running;
-      direct && !stop && !this.page.blocked && !current3.approved && await confirmProvider(current3.settings), this.observeState(await this.action(action, !0));
+      let current3 = this.config, noConsent = action === "stop" || action === "pause" || action === "resume" || action === "toggle" && this.page.running;
+      direct && !noConsent && !this.page.blocked && !current3.approved && await confirmProvider(current3.settings), this.observeState(await this.action(action, !0));
     }
     shortcuts = (e3) => {
       if (!e3.isTrusted || e3.defaultPrevented || e3.isComposing || e3.repeat) return;
@@ -16973,7 +17418,7 @@ registerProcessor(
     run,
     open
   }) {
-    let { config, s: s3, t: t3, save, error } = useSession(), rule = matchingRule(s3.rules, page.host), target = rule?.target ?? s3.target, auto = rule?.action === "auto", disabled = rule?.action === "never", autoLabel = t3("总是翻译此网站", "Always translate this site"), captionLabel = t3("双语字幕", "Bilingual captions"), enhanceLabel = t3("增强翻译", "Translation enhancements");
+    let { config, s: s3, t: t3, save, error } = useSession(), [exportOpen, setExportOpen] = s2(!1), rule = matchingRule(s3.rules, page.host), target = rule?.target ?? s3.target, auto = rule?.action === "auto", disabled = rule?.action === "never", autoLabel = t3("总是翻译此网站", "Always translate this site"), captionLabel = t3("双语字幕", "Bilingual captions"), enhanceLabel = t3("增强翻译", "Translation enhancements");
     async function changeRule(change) {
       if (!page.host) return;
       let next = { action: "manual", ...rule, domain: page.host, ...change };
@@ -17052,10 +17497,104 @@ registerProcessor(
             onClick: () => changeRule({ action: "manual" }).catch(error),
             children: t3("在此网站恢复翻译", "Enable on this site")
           }
-        ) : /* @__PURE__ */ a3("button", { type: "button", class: "primary big", onClick: () => run("toggle"), children: [
-          /* @__PURE__ */ a3(ActionIcon, { size: 18 }),
-          page.running ? t3("显示原文", "Show original") : t3("翻译此页", "Translate page"),
-          /* @__PURE__ */ a3("kbd", { children: "Alt A" })
+        ) : /* @__PURE__ */ a3($, { children: [
+          /* @__PURE__ */ a3("button", { type: "button", class: "primary big", onClick: () => run("toggle"), children: [
+            /* @__PURE__ */ a3(ActionIcon, { size: 18 }),
+            page.running ? t3("显示原文", "Show original") : t3("翻译此页", "Translate page"),
+            /* @__PURE__ */ a3("kbd", { children: "Alt A" })
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "page-actions", children: [
+            page.running && /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                onClick: () => run(page.scrollPaused ? "resume" : "pause"),
+                title: page.scrollPaused ? t3("恢复滚动翻译", "Resume scroll translation") : t3("暂停滚动翻译", "Pause scroll translation"),
+                children: [
+                  page.scrollPaused ? /* @__PURE__ */ a3(Play, { size: 14 }) : /* @__PURE__ */ a3(Pause, { size: 14 }),
+                  page.scrollPaused ? t3("继续", "Resume") : t3("暂停", "Pause")
+                ]
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                onClick: () => run("region"),
+                title: t3("点选网页区域翻译", "Pick a page region to translate"),
+                children: [
+                  /* @__PURE__ */ a3(Crosshair, { size: 14 }),
+                  t3("选区", "Region")
+                ]
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                onClick: () => run("print"),
+                title: t3("翻译全部段落并打印", "Translate all and print"),
+                children: [
+                  /* @__PURE__ */ a3(Printer, { size: 14 }),
+                  t3("打印", "Print")
+                ]
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                "aria-expanded": exportOpen,
+                onClick: () => setExportOpen((v3) => !v3),
+                title: t3("导出或复制双语内容", "Export or copy bilingual content"),
+                children: [
+                  /* @__PURE__ */ a3(Download, { size: 14 }),
+                  t3("导出", "Export")
+                ]
+              }
+            )
+          ] }),
+          exportOpen && /* @__PURE__ */ a3("div", { class: "page-export", children: [
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  setExportOpen(!1), run("exportHtml");
+                },
+                children: [
+                  /* @__PURE__ */ a3(Download, { size: 13 }),
+                  "HTML"
+                ]
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  setExportOpen(!1), run("exportMarkdown");
+                },
+                children: [
+                  /* @__PURE__ */ a3(Download, { size: 13 }),
+                  "Markdown"
+                ]
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  setExportOpen(!1), run("copyBilingual");
+                },
+                children: [
+                  /* @__PURE__ */ a3(Copy, { size: 13 }),
+                  t3("复制双语", "Copy")
+                ]
+              }
+            )
+          ] })
         ] }),
         !config.approved && !disabled && /* @__PURE__ */ a3("p", { class: "ot-note", children: [
           s3.pageCaptions ? t3("点击翻译会发送正文和视频字幕至 ", "Translating sends text and video captions to ") : t3("点击翻译即同意发送待译文字至 ", "Translating sends text to "),
@@ -17168,6 +17707,11 @@ registerProcessor(
         () => run("full"),
         "Alt W"
       ],
+      [Crosshair, t3("点选区域翻译", "Pick region to translate"), () => run("region")],
+      [Printer, t3("翻译全部并打印", "Translate all & print"), () => run("print")],
+      [Download, t3("导出双语 HTML", "Export bilingual HTML"), () => run("exportHtml")],
+      [Download, t3("导出双语 Markdown", "Export bilingual Markdown"), () => run("exportMarkdown")],
+      [Copy, t3("复制双语 Markdown", "Copy bilingual Markdown"), () => run("copyBilingual")],
       [Languages, t3("翻译选中文字", "Translate selection"), () => run("selection"), "Alt Q"],
       [TextCursorInput, t3("输入翻译", "Translate input"), () => run("input"), "Alt I"],
       [SlidersHorizontal, t3("翻译服务", "Translation services"), () => open("services")],
@@ -18186,28 +18730,6 @@ registerProcessor(
       })) && (c_1 ? c_1 == 8 ? files[fn] = inflateSync(data.subarray(b, b + sc), { out: new u8(su) }) : err(14, "unknown compression type " + c_1) : files[fn] = slc(data, b, b + sc));
     }
     return files;
-  }
-
-  // src/documents/model.ts
-  function createRowLimiter() {
-    let count = 0, total = 0;
-    return {
-      add(source) {
-        if (count++, total += source.length, count > 16e3 || source.length > 3e4 || total > 2e6)
-          throw new Error("large");
-      },
-      finish() {
-        if (!count) throw new Error("noText");
-      }
-    };
-  }
-  function outputRow(src, dst, mode, separator = `
-`) {
-    return dst ? mode === "only" ? dst : src + separator + dst : src;
-  }
-  function toBlob(output) {
-    let part = typeof output.content == "string" || output.content.buffer instanceof ArrayBuffer ? output.content : Uint8Array.from(output.content);
-    return new Blob([part], { type: output.mime });
   }
 
   // src/documents/books.ts
@@ -20694,6 +21216,11 @@ select.control {
   isolation: isolate !important;
   writing-mode: horizontal-tb !important;
 }
+@media print {
+  :host {
+    display: none !important;
+  }
+}
 .ot-app {
   background: transparent;
   pointer-events: none;
@@ -21010,6 +21537,35 @@ select.control {
   font-size: 10px;
   padding: 2px 6px;
 }
+.ot-quick .page-actions,
+.ot-quick .page-export {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ot-quick .page-actions button,
+.ot-quick .page-export button {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  padding: 6px 5px;
+  gap: 4px;
+  border-radius: 9px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--body);
+  white-space: nowrap;
+}
+.ot-quick .page-actions button:hover,
+.ot-quick .page-export button:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.ot-quick .page-actions button[aria-expanded='true'] {
+  background: var(--mint);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
 .ot-quick .prefs {
   margin: 7px 1px;
 }
@@ -21287,6 +21843,11 @@ select.control {
   -webkit-line-clamp: unset !important;
   line-clamp: unset !important;
 }
+@media print {
+  [data-open-translate='progress'] {
+    display: none !important;
+  }
+}
 `;
 
   // src/userscript/index.tsx
@@ -21486,6 +22047,7 @@ lucide-preact/dist/esm/icons/circle-exclamation-point.mjs:
 lucide-preact/dist/esm/icons/clipboard.mjs:
 lucide-preact/dist/esm/icons/copy.mjs:
 lucide-preact/dist/esm/icons/corner-down-left.mjs:
+lucide-preact/dist/esm/icons/crosshair.mjs:
 lucide-preact/dist/esm/icons/download.mjs:
 lucide-preact/dist/esm/icons/earth.mjs:
 lucide-preact/dist/esm/icons/eye-off.mjs:
@@ -21499,10 +22061,13 @@ lucide-preact/dist/esm/icons/list-filter.mjs:
 lucide-preact/dist/esm/icons/loader-circle.mjs:
 lucide-preact/dist/esm/icons/monitor.mjs:
 lucide-preact/dist/esm/icons/mouse-pointer-2.mjs:
+lucide-preact/dist/esm/icons/pause.mjs:
 lucide-preact/dist/esm/icons/pencil.mjs:
 lucide-preact/dist/esm/icons/pin-off.mjs:
 lucide-preact/dist/esm/icons/pin.mjs:
+lucide-preact/dist/esm/icons/play.mjs:
 lucide-preact/dist/esm/icons/plus.mjs:
+lucide-preact/dist/esm/icons/printer.mjs:
 lucide-preact/dist/esm/icons/refresh-cw.mjs:
 lucide-preact/dist/esm/icons/rotate-ccw.mjs:
 lucide-preact/dist/esm/icons/scan-line.mjs:

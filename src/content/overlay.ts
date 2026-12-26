@@ -65,6 +65,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
 .capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
+.pick-box{pointer-events:none!important;outline:2px solid var(--accent);outline-offset:-1px;background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:6px;transition:top 50ms,left 50ms,width 50ms,height 50ms}
+.pick-bar{top:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#112c25;color:#fff;border:1px solid #ffffff2a;padding:8px 12px;border-radius:12px;box-shadow:0 8px 28px #09261c38;max-width:min(94vw,560px);font-size:13px}
+.pick-bar code{background:#ffffff1c;color:#c9fff1;padding:2px 6px;border-radius:5px;font:12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-bar button{background:#ffffff1a;color:#fff;padding:4px 9px;font-size:12px;border-radius:7px}
+.pick-bar button.primary{background:var(--accent)}
+.pick-bar button:disabled{opacity:.45;cursor:default}
+@media print{:host{display:none!important}}
 `
 
 export class Overlay {
@@ -81,9 +88,15 @@ export class Overlay {
   private timer = 0
   private group = ''
   private capture?: HTMLElement
+  private picker?: { dispose: () => void }
   private clearSlot(slot: 'float' | 'panel' | 'quick' | 'originalTip' | 'toast' | 'capture') {
     this[slot]?.remove()
     this[slot] = undefined
+  }
+  private clearPicker() {
+    const active = this.picker
+    this.picker = undefined
+    active?.dispose()
   }
   private clearToast() {
     clearTimeout(this.timer)
@@ -100,7 +113,7 @@ export class Overlay {
     document.addEventListener(
       'pointerdown',
       (e) => {
-        if (e.target !== this.host) this.dismiss()
+        if (e.target !== this.host && !this.picker) this.dismiss()
       },
       true,
     )
@@ -148,6 +161,7 @@ export class Overlay {
     this.clearSlot('panel')
     this.clearSlot('quick')
     this.clearSlot('capture')
+    this.clearPicker()
     if (this.group) cancel(this.group)
     this.group = ''
   }
@@ -156,7 +170,7 @@ export class Overlay {
   }
   original(text: string, x: number, y: number) {
     this.hideOriginal()
-    if (this.capture || this.panel) return
+    if (this.capture || this.panel || this.picker) return
     const tip = element('div', 'panel original', text)
     tip.setAttribute('role', 'tooltip')
     tip.dir = 'auto'
@@ -411,6 +425,188 @@ export class Overlay {
       } finally {
         if (this.float) this.float.hidden = false
       }
+    }
+  }
+  pickRegion(onSelect: (root: HTMLElement) => void) {
+    this.dismiss()
+    this.clearToast()
+    const box = element('div', 'pick-box')
+    box.style.display = 'none'
+    const bar = element('div', 'pick-bar')
+    bar.setAttribute('role', 'dialog')
+    bar.setAttribute('aria-label', this.t('选择翻译区域', 'Pick region to translate'))
+    const label = element('span', '', this.t('点击选择要翻译的区域', 'Click a region to translate'))
+    const tag = element('code', '', '')
+    tag.style.display = 'none'
+    let current: HTMLElement | undefined
+    const history: HTMLElement[] = []
+    const describe = (el: HTMLElement) => {
+      const id = el.id ? '#' + el.id : ''
+      const cls =
+        typeof el.className === 'string' && el.className.trim()
+          ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.')
+          : ''
+      return el.tagName.toLowerCase() + id + cls
+    }
+    const syncHighlight = () => {
+      if (!current || !current.isConnected) {
+        box.style.display = 'none'
+        tag.style.display = 'none'
+        expandBtn.disabled = true
+        applyBtn.disabled = true
+        return
+      }
+      const r = current.getBoundingClientRect()
+      box.style.display = 'block'
+      Object.assign(box.style, {
+        left: Math.max(0, r.left) + 'px',
+        top: Math.max(0, r.top) + 'px',
+        width: Math.max(0, r.width) + 'px',
+        height: Math.max(0, r.height) + 'px',
+      })
+      tag.textContent = describe(current)
+      tag.style.display = ''
+      expandBtn.disabled = !current.parentElement || current.parentElement === document.documentElement
+      applyBtn.disabled = false
+    }
+    const setCandidate = (el: HTMLElement | undefined, resetHistory = true) => {
+      if (el === current) return
+      if (resetHistory) history.length = 0
+      current = el
+      syncHighlight()
+    }
+    const expand = () => {
+      if (!current?.parentElement || current.parentElement === document.documentElement) return
+      history.push(current)
+      current = current.parentElement
+      syncHighlight()
+    }
+    const shrink = () => {
+      const prev = history.pop()
+      if (!prev || !prev.isConnected) return
+      current = prev
+      syncHighlight()
+    }
+    const confirm = () => {
+      const chosen = current
+      this.clearPicker()
+      if (chosen && chosen.isConnected) onSelect(chosen)
+    }
+    const expandBtn = button(this.t('扩大 ↑', 'Expand ↑'), expand)
+    expandBtn.disabled = true
+    const applyBtn = button(this.t('翻译此区', 'Translate'), confirm, 'primary')
+    applyBtn.disabled = true
+    const cancelBtn = button(this.t('取消', 'Cancel'), () => this.clearPicker())
+    bar.append(label, tag, expandBtn, applyBtn, cancelBtn)
+    this.wrap.append(box, bar)
+
+    const controller = new AbortController()
+    const { signal } = controller
+    const inlineTags = new Set([
+      'SPAN',
+      'A',
+      'EM',
+      'STRONG',
+      'B',
+      'I',
+      'U',
+      'SMALL',
+      'MARK',
+      'ABBR',
+      'TIME',
+      'CODE',
+      'SUB',
+      'SUP',
+      'BR',
+    ])
+    const resolveCandidate = (e: PointerEvent): HTMLElement | undefined => {
+      const fromPoint =
+        typeof document.elementsFromPoint === 'function'
+          ? document.elementsFromPoint(e.clientX, e.clientY)
+          : []
+      const rawList = fromPoint.length ? fromPoint : e.target instanceof Element ? [e.target] : []
+      for (const node of rawList) {
+        if (node === this.host || node.closest('[data-open-translate]')) continue
+        let el: Element | null = node
+        while (el && !(el instanceof HTMLElement)) el = el.parentElement
+        if (!el || el === document.documentElement) continue
+        let candidate: HTMLElement = el
+        while (
+          candidate.parentElement &&
+          candidate.parentElement !== document.body &&
+          candidate.parentElement !== document.documentElement &&
+          inlineTags.has(candidate.tagName)
+        ) {
+          candidate = candidate.parentElement
+        }
+        return candidate
+      }
+      return undefined
+    }
+    document.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.target === this.host) return
+        setCandidate(resolveCandidate(e))
+      },
+      { capture: true, passive: true, signal },
+    )
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.target === this.host) return
+        if (e.button !== 0) return
+        e.preventDefault()
+        e.stopPropagation()
+      },
+      { capture: true, signal },
+    )
+    document.addEventListener(
+      'click',
+      (e) => {
+        if (e.target === this.host) return
+        if (!e.isTrusted) return
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
+        if (!current) setCandidate(resolveCandidate(e as unknown as PointerEvent))
+        confirm()
+      },
+      { capture: true, signal },
+    )
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          this.clearPicker()
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          e.stopPropagation()
+          expand()
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          e.stopPropagation()
+          shrink()
+        } else if (e.key === 'Enter' && current) {
+          e.preventDefault()
+          e.stopPropagation()
+          confirm()
+        }
+      },
+      { capture: true, signal },
+    )
+    const syncOnScroll = () => syncHighlight()
+    window.addEventListener('scroll', syncOnScroll, { capture: true, passive: true, signal })
+    window.addEventListener('resize', syncOnScroll, { passive: true, signal })
+
+    this.picker = {
+      dispose: () => {
+        controller.abort()
+        box.remove()
+        bar.remove()
+      },
     }
   }
 }

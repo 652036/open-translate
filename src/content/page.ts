@@ -6,6 +6,7 @@ import { twitter } from './twitter'
 import { compact, hasWords } from '../shared/text'
 import { Reader } from './reader'
 import { Overlay } from './overlay'
+import { copyText, downloadOutput, exportBilingualHtml, exportBilingualMarkdown } from './export'
 import { Captions, supportsPageCaptions } from './captions'
 import { Voice, selectedMedia } from './voice'
 import { captureDraft } from './input'
@@ -348,6 +349,16 @@ export async function mountPage(hooks: PageHooks = {}) {
       else overlay.info(t('请先选择一段文字。', 'Select some text first.'))
       return state()
     }
+    if (name === 'pause') {
+      reader.pause()
+      update()
+      return state()
+    }
+    if (name === 'resume') {
+      reader.resume()
+      update()
+      return state()
+    }
     if (name === 'stop' || (name === 'toggle' && reader.running)) {
       endHover()
       reader.stop()
@@ -356,6 +367,54 @@ export async function mountPage(hooks: PageHooks = {}) {
       overlay.dismiss()
       update()
       return state()
+    }
+    const runExport = async (kind: 'exportHtml' | 'exportMarkdown' | 'copyBilingual') => {
+      if (!reader.running) {
+        pageRequested = true
+        reader.start(active.settings.scope)
+        syncCaptions()
+        update()
+      }
+      if (!reader.running) return
+      const current = reader.stats
+      if (!current.scrollPaused && current.done + current.failed < current.total) {
+        overlay.info(
+          t('正在翻译剩余段落，完成后导出…', 'Translating remaining paragraphs before export…'),
+        )
+        const res = await reader.translateAll()
+        if (res.cancelled) {
+          overlay.info(t('已取消导出。', 'Export cancelled.'))
+          return
+        }
+      }
+      const entries = reader.bilingualEntries()
+      if (!entries.length) {
+        overlay.info(t('当前没有可导出的段落。', 'No translated paragraphs available to export.'))
+        return
+      }
+      const title = document.title || location.hostname || 'Open Translate'
+      const mode = active.settings.mode
+      const baseName = `${title}-${mode === 'dual' ? 'bilingual' : active.settings.target}`
+      if (kind === 'exportHtml') {
+        const output = exportBilingualHtml(title, entries, mode, active.settings.target)
+        downloadOutput(output, baseName)
+        overlay.info(t('已导出双语 HTML 文件。', 'Exported bilingual HTML file.'))
+      } else if (kind === 'exportMarkdown') {
+        const output = exportBilingualMarkdown(title, entries, mode)
+        downloadOutput(output, baseName)
+        overlay.info(t('已导出双语 Markdown 文件。', 'Exported bilingual Markdown file.'))
+      } else {
+        const output = exportBilingualMarkdown(title, entries, mode)
+        const copied = await copyText(String(output.content))
+        overlay.info(
+          copied
+            ? t('已复制双语 Markdown 到剪贴板。', 'Copied bilingual Markdown to clipboard.')
+            : t(
+                '无法访问剪贴板，请改用导出文件。',
+                'Clipboard access failed. Try exporting a file instead.',
+              ),
+        )
+      }
     }
     authorized(() => {
       if (name === 'voice') listen()
@@ -372,7 +431,30 @@ export async function mountPage(hooks: PageHooks = {}) {
             : t('双语字幕已关闭', 'Bilingual captions off'),
         )
       } else if (name === 'retry') reader.retry()
-      else if (name === 'start' || name === 'toggle' || name === 'full') {
+      else if (name === 'region') {
+        overlay.pickRegion((root) => {
+          pageRequested = true
+          reader.startRegion(root)
+          syncCaptions()
+          update()
+        })
+      } else if (name === 'print') {
+        if (!reader.running) {
+          pageRequested = true
+          reader.start(active.settings.scope)
+          syncCaptions()
+        }
+        if (reader.running) {
+          const current = reader.stats
+          if (current.done + current.failed < current.total)
+            overlay.info(
+              t('正在翻译全部段落，完成后打开打印…', 'Translating all paragraphs before printing…'),
+            )
+          void reader.translateAll({ print: true })
+        }
+      } else if (name === 'exportHtml' || name === 'exportMarkdown' || name === 'copyBilingual') {
+        void runExport(name)
+      } else if (name === 'start' || name === 'toggle' || name === 'full') {
         pageRequested = true
         reader.start(name === 'full' ? 'full' : active.settings.scope)
         syncCaptions()

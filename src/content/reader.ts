@@ -18,8 +18,10 @@ import {
   snapshot,
   isWebLabel,
   originalText,
+  plainText,
   type Segment,
 } from './segments'
+import { compareDomOrder, type BilingualEntry } from './export'
 import { renderSegment, syncSiblingAttrs, type Rendered } from './render'
 import { showProgress } from './progress'
 import { readingPosition } from './reading-position'
@@ -40,6 +42,14 @@ type Task = {
   group?: string
   stopProgress?: () => void
   failure?: string
+}
+
+export type TranslateAllResult = {
+  completed: boolean
+  cancelled: boolean
+  done: number
+  failed: number
+  total: number
 }
 
 const recoveryDelays = [2000, 6000, 15000]
@@ -64,6 +74,9 @@ export class Reader {
   private pending: Task[] = []
   private active = 0
   private paused: false | 'network' | 'manual' = false
+  private userPaused = false
+  private scopeRoot?: HTMLElement
+  private batch?: { resolve: (res: TranslateAllResult) => void; print: boolean }
   private recovery?: AbortController
   private attempts = 0
   private probing = false
@@ -97,6 +110,9 @@ export class Reader {
     private feedback: (error?: string) => void,
   ) {}
 
+  get scrollPaused() {
+    return this.userPaused
+  }
   get stats() {
     let done = 0,
       failed = 0,
@@ -110,6 +126,8 @@ export class Reader {
     return {
       running: this.running,
       busy: this.active > 0 || this.pending.length > 0,
+      scrollPaused: this.userPaused,
+      translatingAll: !!this.batch,
       done,
       total,
       failed,
@@ -117,8 +135,12 @@ export class Reader {
       scope: this.s.scope,
     }
   }
+  private scanSettings(): Settings {
+    return this.scopeRoot ? { ...this.s, scope: 'full' } : this.s
+  }
   start(scope = this.s.scope) {
     this.stop()
+    this.scopeRoot = undefined
     this.s = { ...this.s, scope }
     this.include = region(this.s, this.rule)
     this.path = location.pathname + location.search
@@ -136,6 +158,106 @@ export class Reader {
     this.collect(document.body)
     if (!this.tasks.size && !twitter && !independentPosts()) this.feedback('noText')
   }
+  startRegion(root: HTMLElement) {
+    this.stop()
+    if (!root.isConnected) return
+    if (this.rule?.exclude && !validSelector(this.rule.exclude)) {
+      this.lastError = 'invalid'
+      this.feedback(this.lastError)
+      return
+    }
+    this.scopeRoot = root
+    this.include = ''
+    this.path = location.pathname + location.search
+    this.running = true
+    this.observe(root)
+    this.collect(root)
+    if (!this.tasks.size && !twitter && !independentPosts()) this.feedback('noText')
+    this.feedback()
+  }
+  pause() {
+    if (!this.running || this.userPaused) return
+    this.userPaused = true
+    this.cancelBatch()
+    for (const queued of this.pending) queued.state = 'waiting'
+    this.pending = []
+    this.feedback()
+  }
+  resume() {
+    if (!this.running || !this.userPaused) return
+    this.userPaused = false
+    for (const parent of this.tasks.keys()) {
+      if (this.nearby.has(parent) || this.inRange(parent)) this.enqueue(parent)
+    }
+    this.feedback()
+  }
+  translateAll(options: { print?: boolean } = {}): Promise<TranslateAllResult> {
+    if (!this.running) {
+      return Promise.resolve({ completed: false, cancelled: true, done: 0, failed: 0, total: 0 })
+    }
+    if (this.userPaused) this.userPaused = false
+    this.cancelBatch()
+    const ordered = Array.from(this.tasks.keys())
+      .filter((parent) => parent.isConnected)
+      .sort(compareDomOrder)
+    for (const parent of ordered) {
+      for (const task of this.tasks.get(parent) ?? []) {
+        if (task.state !== 'waiting' || this.paused || this.userPaused) continue
+        task.state = 'queued'
+        this.pending.push(task)
+      }
+    }
+    return new Promise((resolve) => {
+      this.batch = { resolve, print: !!options.print }
+      this.feedback()
+      this.drain()
+      if (!this.active && !this.pending.length) this.finishBatch()
+    })
+  }
+  bilingualEntries(): BilingualEntry[] {
+    const ordered = Array.from(this.tasks.keys())
+      .filter((parent) => parent.isConnected)
+      .sort(compareDomOrder)
+    const entries: BilingualEntry[] = []
+    for (const parent of ordered) {
+      for (const task of this.tasks.get(parent) ?? []) {
+        if (task.removed) continue
+        const source = originalText(task.item).trim()
+        if (!source) continue
+        const translation = task.result ? plainText(task.result.text, task.item.marks).trim() : ''
+        entries.push({
+          source,
+          translation,
+          tag: task.item.parent.tagName.toLowerCase(),
+        })
+      }
+    }
+    return entries
+  }
+  private finishBatch() {
+    const batch = this.batch
+    if (!batch) return
+    this.batch = undefined
+    const { done, failed, total } = this.stats
+    const completed = this.running && !this.paused && !this.userPaused
+    if (completed && batch.print) {
+      const triggerPrint = () => {
+        if (typeof window !== 'undefined' && typeof window.print === 'function') window.print()
+      }
+      if (typeof requestAnimationFrame === 'function')
+        requestAnimationFrame(() => requestAnimationFrame(triggerPrint))
+      else triggerPrint()
+    }
+    this.feedback()
+    batch.resolve({ completed, cancelled: false, done, failed, total })
+  }
+  private cancelBatch() {
+    const batch = this.batch
+    if (!batch) return
+    this.batch = undefined
+    const { done, failed, total } = this.stats
+    batch.resolve({ completed: false, cancelled: true, done, failed, total })
+  }
   private syncProfile() {
     if (!this.profile) return
     const bio = profileBio()
@@ -145,8 +267,8 @@ export class Reader {
     if (bio && !this.tasks.has(bio))
       this.track(bio, segments(bio, this.s, this.rule?.include ?? '', this.rule, { bio: true }))
   }
-  private observe(root: HTMLElement | ShadowRoot = document.documentElement) {
-    if (root === document.documentElement) {
+  private observe(root: HTMLElement | ShadowRoot = this.scopeRoot ?? document.documentElement) {
+    if (root === (this.scopeRoot ?? document.documentElement)) {
       if (this.observing) return
       this.observing = true
     }
@@ -182,7 +304,14 @@ export class Reader {
   }
   private collect(root: HTMLElement) {
     const byParent = new Map<HTMLElement, Segment[]>()
-    for (const item of discover(root, this.s, this.include, this.rule, this.observeShadow, this.tasks)) {
+    for (const item of discover(
+      root,
+      this.scanSettings(),
+      this.include,
+      this.rule,
+      this.observeShadow,
+      this.tasks,
+    )) {
       if (this.tasks.has(item.parent)) continue
       const list = byParent.get(item.parent) ?? []
       list.push(item)
@@ -201,7 +330,7 @@ export class Reader {
   }
   private enqueue(parent: HTMLElement) {
     for (const task of this.tasks.get(parent) ?? []) {
-      if (task.state !== 'waiting' || this.paused) continue
+      if (task.state !== 'waiting' || this.paused || this.userPaused) continue
       task.state = 'queued'
       this.pending.push(task)
     }
@@ -221,7 +350,8 @@ export class Reader {
         if (!this.active) {
           if (this.paused === 'network') this.waitForNetwork()
           if (!this.paused) this.attempts = 0
-          this.feedback()
+          if (!this.pending.length && this.batch) this.finishBatch()
+          else this.feedback()
         }
       })
     }
@@ -524,7 +654,7 @@ export class Reader {
   private onMutation(records: MutationRecord[]) {
     if (!records.length) return
     const route = location.pathname + location.search
-    if (this.running && this.path !== route && document.body) {
+    if (this.running && !this.scopeRoot && this.path !== route && document.body) {
       this.path = route
       const include = twitter ? this.include : region(this.s, this.rule)
       if (twitter) {
@@ -649,12 +779,12 @@ export class Reader {
           this.roots.clear()
         }
       }
-      if (this.running) this.syncProfile()
+      if (this.running && !this.scopeRoot) this.syncProfile()
       for (const parent of changes) {
         if (parent === this.bio) continue
         this.untrack(parent)
-        if (this.running && parent.isConnected)
-          this.track(parent, segments(parent, this.s, this.include, this.rule))
+        if (this.running && parent.isConnected && (!this.scopeRoot || this.scopeRoot.contains(parent)))
+          this.track(parent, segments(parent, this.scanSettings(), this.include, this.rule))
       }
       if (this.running) {
         const connectedAdded = new Set<HTMLElement>()
@@ -692,8 +822,11 @@ export class Reader {
         ? readingPosition(this.tasks)
         : undefined
     this.clearRecovery()
+    this.cancelBatch()
     this.attempts = 0
     this.running = false
+    this.scopeRoot = undefined
+    this.userPaused = false
     this.roots.clear()
     this.observer.disconnect()
     this.observing = false

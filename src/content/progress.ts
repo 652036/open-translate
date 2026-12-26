@@ -1,9 +1,20 @@
 import type { Segment } from './segments'
+import { addSheet } from './style'
+
+const progressPrintRoots = new WeakSet<Document>()
+const progressPrintStyle = '@media print{[data-open-translate="progress"]{display:none!important}}'
+
+function ensureProgressPrintStyle() {
+  if (typeof document === 'undefined' || progressPrintRoots.has(document)) return
+  progressPrintRoots.add(document)
+  addSheet(document, progressPrintStyle)
+}
 
 // Use a viewport overlay, not a child of the source. A flex item or even an
 // empty inline box can rewrap a line or interfere with a recycled feed row.
 export function showProgress({ parent, nodes }: Segment, accent: string) {
   if (!document.createRange || !nodes.length) return
+  ensureProgressPrintStyle()
   const first = nodes[0]
   const last = nodes[nodes.length - 1]
   let range: Range | undefined

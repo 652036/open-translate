@@ -10,6 +10,8 @@ export type Page =
 export type PageState = {
   running: boolean
   busy?: boolean
+  scrollPaused?: boolean
+  translatingAll?: boolean
   total: number
   done: number
   failed: number
@@ -26,6 +28,13 @@ export type Action =
   | 'full'
   | 'start'
   | 'stop'
+  | 'pause'
+  | 'resume'
+  | 'region'
+  | 'print'
+  | 'exportHtml'
+  | 'exportMarkdown'
+  | 'copyBilingual'
   | 'selection'
   | 'input'
   | 'captions'

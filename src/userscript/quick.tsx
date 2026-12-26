@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks'
 import {
   ArrowDownToLine,
   BookOpen,
@@ -5,10 +6,16 @@ import {
   AudioLines,
   Check,
   ChevronRight,
+  Copy,
+  Crosshair,
+  Download,
   FileText,
   Globe2,
   Languages,
   ListFilter,
+  Pause,
+  Play,
+  Printer,
   RotateCcw,
   Settings2,
   ShieldCheck,
@@ -45,6 +52,7 @@ export function Quick({
   open: Open
 }) {
   const { config, s, t, save, error } = useSession()
+  const [exportOpen, setExportOpen] = useState(false)
   const rule = matchingRule(s.rules, page.host)
   const target = rule?.target ?? s.target
   const auto = rule?.action === 'auto'
@@ -133,11 +141,88 @@ export function Quick({
             {t('在此网站恢复翻译', 'Enable on this site')}
           </button>
         ) : (
-          <button type="button" class="primary big" onClick={() => run('toggle')}>
-            <ActionIcon size={18} />
-            {page.running ? t('显示原文', 'Show original') : t('翻译此页', 'Translate page')}
-            <kbd>Alt A</kbd>
-          </button>
+          <>
+            <button type="button" class="primary big" onClick={() => run('toggle')}>
+              <ActionIcon size={18} />
+              {page.running ? t('显示原文', 'Show original') : t('翻译此页', 'Translate page')}
+              <kbd>Alt A</kbd>
+            </button>
+            <div class="page-actions">
+              {page.running && (
+                <button
+                  type="button"
+                  onClick={() => run(page.scrollPaused ? 'resume' : 'pause')}
+                  title={
+                    page.scrollPaused
+                      ? t('恢复滚动翻译', 'Resume scroll translation')
+                      : t('暂停滚动翻译', 'Pause scroll translation')
+                  }
+                >
+                  {page.scrollPaused ? <Play size={14} /> : <Pause size={14} />}
+                  {page.scrollPaused ? t('继续', 'Resume') : t('暂停', 'Pause')}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => run('region')}
+                title={t('点选网页区域翻译', 'Pick a page region to translate')}
+              >
+                <Crosshair size={14} />
+                {t('选区', 'Region')}
+              </button>
+              <button
+                type="button"
+                onClick={() => run('print')}
+                title={t('翻译全部段落并打印', 'Translate all and print')}
+              >
+                <Printer size={14} />
+                {t('打印', 'Print')}
+              </button>
+              <button
+                type="button"
+                aria-expanded={exportOpen}
+                onClick={() => setExportOpen((v) => !v)}
+                title={t('导出或复制双语内容', 'Export or copy bilingual content')}
+              >
+                <Download size={14} />
+                {t('导出', 'Export')}
+              </button>
+            </div>
+            {exportOpen && (
+              <div class="page-export">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(false)
+                    run('exportHtml')
+                  }}
+                >
+                  <Download size={13} />
+                  HTML
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(false)
+                    run('exportMarkdown')
+                  }}
+                >
+                  <Download size={13} />
+                  Markdown
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(false)
+                    run('copyBilingual')
+                  }}
+                >
+                  <Copy size={13} />
+                  {t('复制双语', 'Copy')}
+                </button>
+              </div>
+            )}
+          </>
         )}
         {!config.approved && !disabled && (
           <p class="ot-note">
@@ -248,6 +333,11 @@ export function More({ open, run }: { open: Open; run: (action: Action) => void 
       () => run('full'),
       'Alt W',
     ],
+    [Crosshair, t('点选区域翻译', 'Pick region to translate'), () => run('region')],
+    [Printer, t('翻译全部并打印', 'Translate all & print'), () => run('print')],
+    [Download, t('导出双语 HTML', 'Export bilingual HTML'), () => run('exportHtml')],
+    [Download, t('导出双语 Markdown', 'Export bilingual Markdown'), () => run('exportMarkdown')],
+    [Copy, t('复制双语 Markdown', 'Copy bilingual Markdown'), () => run('copyBilingual')],
     [Languages, t('翻译选中文字', 'Translate selection'), () => run('selection'), 'Alt Q'],
     [TextCursorInput, t('输入翻译', 'Translate input'), () => run('input'), 'Alt I'],
     [SlidersHorizontal, t('翻译服务', 'Translation services'), () => open('services')],
