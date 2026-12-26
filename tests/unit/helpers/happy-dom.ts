@@ -1,5 +1,27 @@
 import { Window } from 'happy-dom'
 
+export type CheckVisibilityHandler = (
+  el: Element,
+  options?: { checkOpacity?: boolean; checkVisibilityCSS?: boolean },
+) => boolean
+export type ElementFromPointHandler = (
+  x: number,
+  y: number,
+  root: Document | ShadowRoot,
+) => Element | null
+export type ElementsFromPointHandler = (x: number, y: number, root: Document | ShadowRoot) => Element[]
+export type RangeClientRectsHandler = (range: Range) => DOMRect[]
+export type ElementAnimateCall = {
+  element: Element
+  keyframes: Keyframe[] | PropertyIndexedKeyframes | null
+  options?: number | KeyframeAnimationOptions
+}
+export type ElementAnimateHandler = (
+  element: Element,
+  keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+  options?: number | KeyframeAnimationOptions,
+) => Partial<Animation> | void
+
 export interface HappyDOMOptions {
   url?: string
   width?: number
@@ -7,6 +29,11 @@ export interface HappyDOMOptions {
   isSecureContext?: boolean
   mediaMatches?: (query: string) => boolean
   confirmResult?: boolean
+  checkVisibility?: CheckVisibilityHandler
+  elementFromPoint?: ElementFromPointHandler
+  elementsFromPoint?: ElementsFromPointHandler
+  rangeClientRects?: RangeClientRectsHandler
+  animate?: ElementAnimateHandler
 }
 
 class PolyfillDOMRect {
@@ -44,8 +71,8 @@ class PolyfillDOMRect {
 
 class PolyfillResizeObserver {
   constructor(_cb: ResizeObserverCallback) {}
-  observe() {}
-  unobserve() {}
+  observe(_target: Element) {}
+  unobserve(_target: Element) {}
   disconnect() {}
 }
 
@@ -78,6 +105,17 @@ export function installHappyDOM(options: HappyDOMOptions = {}) {
   let confirmResult = options.confirmResult ?? true
   let confirmCalls: string[] = []
   let closed = false
+  let checkVisibilityHandler: CheckVisibilityHandler | null = options.checkVisibility ?? null
+  let elementFromPointHandler: ElementFromPointHandler | null = options.elementFromPoint ?? null
+  let elementsFromPointHandler: ElementsFromPointHandler | null = options.elementsFromPoint ?? null
+  let rangeClientRectsHandler: RangeClientRectsHandler | null = options.rangeClientRects ?? null
+  let animateHandler: ElementAnimateHandler | null = options.animate ?? null
+  const animateCalls: ElementAnimateCall[] = []
+  const resizeObservers = new Set<{
+    cb: ResizeObserverCallback
+    targets: Set<Element>
+    disconnected: boolean
+  }>()
 
   const matchMedia = (query: string) => ({
     matches: mediaMatcher(query),
@@ -93,8 +131,26 @@ export function installHappyDOM(options: HappyDOMOptions = {}) {
   })
 
   const DOMRectCtor = (win as unknown as Record<string, unknown>).DOMRect ?? PolyfillDOMRect
-  const ResizeObserverCtor =
-    (win as unknown as Record<string, unknown>).ResizeObserver ?? PolyfillResizeObserver
+  class TrackedResizeObserver extends PolyfillResizeObserver {
+    #record: { cb: ResizeObserverCallback; targets: Set<Element>; disconnected: boolean }
+    constructor(cb: ResizeObserverCallback) {
+      super(cb)
+      this.#record = { cb, targets: new Set(), disconnected: false }
+      resizeObservers.add(this.#record)
+    }
+    override observe(target: Element) {
+      this.#record.targets.add(target)
+    }
+    override unobserve(target: Element) {
+      this.#record.targets.delete(target)
+    }
+    override disconnect() {
+      this.#record.disconnected = true
+      this.#record.targets.clear()
+      resizeObservers.delete(this.#record)
+    }
+  }
+  const ResizeObserverCtor = TrackedResizeObserver
   const PointerEventCtor =
     (win as unknown as Record<string, unknown>).PointerEvent ??
     class PointerEvent extends (win.MouseEvent as unknown as typeof MouseEvent) {
@@ -168,18 +224,39 @@ export function installHappyDOM(options: HappyDOMOptions = {}) {
   Object.defineProperty(win, 'cancelAnimationFrame', { value: caf, configurable: true, writable: true })
 
   const elProto = win.Element.prototype as unknown as Record<string, unknown>
-  if (typeof elProto.checkVisibility !== 'function') {
-    elProto.checkVisibility = function checkVisibility(
-      this: Element & { hidden?: boolean; style?: CSSStyleDeclaration },
-      opts?: { checkOpacity?: boolean; checkVisibilityCSS?: boolean },
-    ) {
-      if (!this.isConnected || this.hidden) return false
-      const style = win.getComputedStyle(this as unknown as Parameters<typeof win.getComputedStyle>[0])
-      if (style.display === 'none') return false
-      if (opts?.checkVisibilityCSS && (style.visibility === 'hidden' || style.visibility === 'collapse'))
-        return false
-      if (opts?.checkOpacity && style.opacity === '0') return false
-      return true
+  const defaultCheckVisibility = function checkVisibility(
+    this: Element & { hidden?: boolean; style?: CSSStyleDeclaration },
+    opts?: { checkOpacity?: boolean; checkVisibilityCSS?: boolean },
+  ) {
+    if (!this.isConnected || this.hidden) return false
+    const style = win.getComputedStyle(this as unknown as Parameters<typeof win.getComputedStyle>[0])
+    if (style.display === 'none') return false
+    if (opts?.checkVisibilityCSS && (style.visibility === 'hidden' || style.visibility === 'collapse'))
+      return false
+    if (opts?.checkOpacity && style.opacity === '0') return false
+    return true
+  }
+  elProto.checkVisibility = function checkVisibility(
+    this: Element & { hidden?: boolean; style?: CSSStyleDeclaration },
+    opts?: { checkOpacity?: boolean; checkVisibilityCSS?: boolean },
+  ) {
+    if (checkVisibilityHandler) return checkVisibilityHandler(this, opts)
+    return defaultCheckVisibility.call(this, opts)
+  }
+  elProto.animate = function animate(
+    this: Element,
+    keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+    opts?: number | KeyframeAnimationOptions,
+  ) {
+    animateCalls.push({ element: this, keyframes, options: opts })
+    const custom = animateHandler?.(this, keyframes, opts)
+    return {
+      cancel() {},
+      finish() {},
+      play() {},
+      pause() {},
+      finished: Promise.resolve(),
+      ...custom,
     }
   }
   if (typeof elProto.setPointerCapture !== 'function') {
@@ -190,6 +267,54 @@ export function installHappyDOM(options: HappyDOMOptions = {}) {
   }
   if (typeof elProto.scrollTo !== 'function') {
     elProto.scrollTo = function scrollTo() {}
+  }
+
+  const installPointStubs = (target: object) => {
+    const p = target as Record<string, unknown>
+    const origFromPoint =
+      typeof p.elementFromPoint === 'function'
+        ? (p.elementFromPoint as (x: number, y: number) => Element | null)
+        : null
+    const origAllFromPoint =
+      typeof p.elementsFromPoint === 'function'
+        ? (p.elementsFromPoint as (x: number, y: number) => Element[])
+        : null
+    Object.defineProperty(p, 'elementFromPoint', {
+      value: function elementFromPoint(this: Document | ShadowRoot, x: number, y: number) {
+        if (elementFromPointHandler) return elementFromPointHandler(x, y, this)
+        return origFromPoint ? origFromPoint.call(this, x, y) : null
+      },
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(p, 'elementsFromPoint', {
+      value: function elementsFromPoint(this: Document | ShadowRoot, x: number, y: number) {
+        if (elementsFromPointHandler) return elementsFromPointHandler(x, y, this)
+        return origAllFromPoint ? origAllFromPoint.call(this, x, y) : []
+      },
+      configurable: true,
+      writable: true,
+    })
+  }
+  installPointStubs(win.Document.prototype)
+  installPointStubs(win.ShadowRoot.prototype)
+  installPointStubs(doc)
+
+  const rangeProto = win.Range.prototype as unknown as Record<string, unknown>
+  const origRangeClientRects =
+    typeof rangeProto.getClientRects === 'function'
+      ? (rangeProto.getClientRects as () => DOMRectList)
+      : null
+  rangeProto.getClientRects = function getClientRects(this: Range) {
+    if (rangeClientRectsHandler) {
+      const rects = rangeClientRectsHandler(this)
+      return Object.assign(rects.slice(), {
+        item: (index: number) => rects[index] ?? null,
+      })
+    }
+    return origRangeClientRects
+      ? origRangeClientRects.call(this)
+      : Object.assign([] as DOMRect[], { item: () => null })
   }
 
   // Happy DOM returns altKey for getModifierState('AltGraph'); fix so Alt+key shortcuts work.
@@ -315,6 +440,8 @@ export function installHappyDOM(options: HappyDOMOptions = {}) {
     location: win.location as unknown as Location,
     closedRoots,
     confirmCalls,
+    animateCalls,
+    resizeObservers,
     get windowClosed() {
       return closed
     },
@@ -326,6 +453,27 @@ export function installHappyDOM(options: HappyDOMOptions = {}) {
     },
     setMediaMatches(fn: (query: string) => boolean) {
       mediaMatcher = fn
+    },
+    setCheckVisibility(fn: CheckVisibilityHandler | null) {
+      checkVisibilityHandler = fn
+    },
+    setElementFromPoint(fn: ElementFromPointHandler | null) {
+      elementFromPointHandler = fn
+    },
+    setElementsFromPoint(fn: ElementsFromPointHandler | null) {
+      elementsFromPointHandler = fn
+    },
+    setRangeClientRects(fn: RangeClientRectsHandler | null) {
+      rangeClientRectsHandler = fn
+    },
+    setAnimate(fn: ElementAnimateHandler | null) {
+      animateHandler = fn
+    },
+    triggerResize(target?: Element) {
+      for (const record of [...resizeObservers]) {
+        if (target && !record.targets.has(target)) continue
+        record.cb([], {} as ResizeObserver)
+      }
     },
     setViewport(w: number, h: number) {
       Object.defineProperty(globalThis, 'innerWidth', { value: w, configurable: true, writable: true })
@@ -344,6 +492,7 @@ export function installHappyDOM(options: HappyDOMOptions = {}) {
     async restore() {
       for (const handle of rafTimers.values()) clearTimeout(handle)
       rafTimers.clear()
+      resizeObservers.clear()
       await win.happyDOM.close()
       for (const [key, desc] of saved) {
         if (desc) Object.defineProperty(globalThis, key, desc)
