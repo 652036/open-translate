@@ -1,11 +1,15 @@
 import { engine, translationURL, type EngineId } from '../shared/catalog'
 import type { ProviderRequest } from './provider'
 
+export function validateApiKey(provider: EngineId, key?: string) {
+  if (!key && !engine(provider).free) throw new Error('key')
+  if (key && (key.length > 4096 || /[\r\n]/.test(key))) throw new Error('key')
+}
+
 export function modelHeaders(provider: EngineId, key?: string) {
   const headers: Record<string, string> = {}
-  if (!key && !engine(provider).free) throw new Error('key')
+  validateApiKey(provider, key)
   if (!key) return headers
-  if (key.length > 4096 || /[\r\n]/.test(key)) throw new Error('key')
   if (provider === 'gemini') headers['x-goog-api-key'] = key
   else if (provider === 'claude') {
     headers['x-api-key'] = key
