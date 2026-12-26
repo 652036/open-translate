@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { ArrowLeft, ArrowRight, Languages, Download, Upload } from 'lucide-preact'
+import { assDocument } from '../documents/ass'
 import { bookDocument, type ArchiveKind } from '../documents/books'
 import { markdownDocument } from '../documents/markdown'
 import { decode, plainDocument } from '../documents/plain'
@@ -70,7 +71,9 @@ export function Files() {
         ? await bookDocument(bytes, ext as ArchiveKind, signal)
         : ext === 'md' || ext === 'markdown'
           ? markdownDocument(decode(bytes), ext)
-          : plainDocument(decode(bytes), ext)
+          : ext === 'ass' || ext === 'ssa'
+            ? assDocument(decode(bytes), ext)
+            : plainDocument(decode(bytes), ext)
       if (signal.aborted) return
       setDoc(model)
       setName(file.name)

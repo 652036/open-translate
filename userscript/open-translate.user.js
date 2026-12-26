@@ -17327,6 +17327,236 @@ registerProcessor(
     ] });
   }
 
+  // src/documents/lines.ts
+  function* eachLine(text) {
+    let pos = 0, index2 = 0, nextLf = text.indexOf(`
+`, 0), nextCr = text.indexOf("\r", 0);
+    for (; ; ) {
+      nextLf >= 0 && nextLf < pos && (nextLf = text.indexOf(`
+`, pos)), nextCr >= 0 && nextCr < pos && (nextCr = text.indexOf("\r", pos));
+      let end = nextLf < 0 ? nextCr : nextCr < 0 ? nextLf : Math.min(nextLf, nextCr);
+      if (end < 0) {
+        yield { index: index2, start: pos, end: text.length, text: text.slice(pos), eol: "" };
+        return;
+      }
+      let eol = text.charCodeAt(end) === 13 && text.charCodeAt(end + 1) === 10 ? `\r
+` : text[end];
+      yield { index: index2++, start: pos, end, text: text.slice(pos, end), eol }, pos = end + eol.length;
+    }
+  }
+
+  // src/documents/model.ts
+  function createRowLimiter() {
+    let count = 0, total = 0;
+    return {
+      add(source) {
+        if (count++, total += source.length, count > 16e3 || source.length > 3e4 || total > 2e6)
+          throw new Error("large");
+      },
+      finish() {
+        if (!count) throw new Error("noText");
+      }
+    };
+  }
+  function outputRow(src, dst, mode, separator = `
+`) {
+    return dst ? mode === "only" ? dst : src + separator + dst : src;
+  }
+  function toBlob(output) {
+    let part = typeof output.content == "string" || output.content.buffer instanceof ArrayBuffer ? output.content : Uint8Array.from(output.content);
+    return new Blob([part], { type: output.mime });
+  }
+
+  // src/documents/ass.ts
+  var DEFAULT_FORMAT = {
+    startIndex: 1,
+    endIndex: 2,
+    textIndex: 9,
+    fieldCount: 10
+  }, DUAL_STRIP_TAG = /^\\(?:pos|move|org|an|a|fade?|i?clip|p|pbo|k[fot]?)(?![A-Za-z])/i, DRAWING_MODE_TAG = /^\\p(\d*)(?![A-Za-z])/i;
+  function splitOverrideTags(tagSection) {
+    let tags2 = [], start = 0, parenDepth = 0;
+    for (let i4 = 1; i4 < tagSection.length; i4++) {
+      let ch = tagSection[i4];
+      ch === "(" ? parenDepth++ : ch === ")" ? parenDepth > 0 && parenDepth-- : ch === "\\" && parenDepth === 0 && (tags2.push(tagSection.slice(start, i4)), start = i4);
+    }
+    return tags2.push(tagSection.slice(start)), tags2;
+  }
+  function analyzeBraceBlock(raw, drawing) {
+    let inner = raw.slice(1, -1);
+    if (!inner) return { only: "", dual: "", drawing };
+    let firstSlash = inner.indexOf("\\");
+    if (firstSlash < 0)
+      return { only: raw, dual: "", drawing };
+    let tags2 = splitOverrideTags(inner.slice(firstSlash)), nextDrawing = drawing, keptDual = [];
+    for (let tag of tags2) {
+      let pMatch = DRAWING_MODE_TAG.exec(tag);
+      pMatch && (nextDrawing = pMatch[1].length > 0 && Number(pMatch[1]) > 0), DUAL_STRIP_TAG.test(tag) || keptDual.push(tag);
+    }
+    let dual = keptDual.length > 0 ? `{${keptDual.join("")}}` : "";
+    return { only: raw, dual, drawing: nextDrawing };
+  }
+  function collapseSpacesOutsideBraces(text) {
+    if (!text.includes("  ") && !text.includes("	")) return text;
+    let out = "", i4 = 0;
+    for (; i4 < text.length; ) {
+      if (text[i4] === "{") {
+        let close = text.indexOf("}", i4 + 1);
+        if (close >= 0) {
+          out += text.slice(i4, close + 1), i4 = close + 1;
+          continue;
+        }
+      }
+      if (text[i4] === " " || text[i4] === "	") {
+        for (; i4 < text.length && (text[i4] === " " || text[i4] === "	"); ) i4++;
+        out += " ";
+        continue;
+      }
+      out += text[i4], i4++;
+    }
+    return out;
+  }
+  function protectAss(text) {
+    let tokens = [], mask = (token) => `⟦${tokens.push(token) - 1}⟧`, source = "", drawing = !1, i4 = 0;
+    for (; i4 < text.length; ) {
+      let ch = text[i4];
+      if (ch === "⟦") {
+        let existing = text.slice(i4).match(/^⟦\d+⟧/);
+        if (existing) {
+          source += mask({ kind: "literal", raw: existing[0] }), i4 += existing[0].length;
+          continue;
+        }
+      }
+      if (ch === "{") {
+        let close = text.indexOf("}", i4 + 1);
+        if (close >= 0) {
+          let raw = text.slice(i4, close + 1), analyzed = analyzeBraceBlock(raw, drawing);
+          drawing = analyzed.drawing, source += mask({ kind: "block", only: analyzed.only, dual: analyzed.dual }), i4 = close + 1;
+          continue;
+        }
+      }
+      if (drawing) {
+        let nextBrace = text.indexOf("{", i4), end = nextBrace >= 0 ? nextBrace : text.length;
+        source += mask({ kind: "drawing", raw: text.slice(i4, end) }), i4 = end;
+        continue;
+      }
+      if (ch === "\\" && i4 + 1 < text.length) {
+        let next = text[i4 + 1];
+        if (next === "N" || next === "n" || next === "h") {
+          for (source.endsWith(" ") || (source += " "), i4 += 2; i4 < text.length && (text[i4] === " " || text[i4] === "	"); ) i4++;
+          continue;
+        }
+      }
+      source += ch, i4++;
+    }
+    return { source, display: (value) => value.replace(marker, (_3, id) => {
+      let token = tokens[Number(id)];
+      return token?.kind === "literal" ? token.raw : "";
+    }).replace(/[ \t]{2,}/g, " ").trim(), restoreOnly: (value) => value.replace(marker, (_3, id) => {
+      let token = tokens[Number(id)];
+      return token ? token.kind === "block" ? token.only : token.raw : "";
+    }).replace(/\r?\n/g, " ").trim(), restoreDual: (value) => {
+      let restored = value.replace(marker, (_3, id) => {
+        let token = tokens[Number(id)];
+        return token ? token.kind === "literal" ? token.raw : token.kind === "block" ? token.dual : "" : "";
+      }).replace(/\r?\n/g, " ");
+      return collapseSpacesOutsideBraces(restored).trim();
+    } };
+  }
+  function parseEventFormat(line) {
+    let match = /^\s*Format\s*:(.*)$/i.exec(line);
+    if (!match) return null;
+    let fields2 = match[1].split(",").map((f4) => f4.trim().toLowerCase());
+    return {
+      startIndex: fields2.indexOf("start"),
+      endIndex: fields2.indexOf("end"),
+      textIndex: fields2.indexOf("text"),
+      fieldCount: fields2.length
+    };
+  }
+  function parseDialogueLine(line, format) {
+    if (format.textIndex < 0) return null;
+    let prefixMatch = /^\s*Dialogue\s*:\s*/i.exec(line);
+    if (!prefixMatch) return null;
+    let pos = prefixMatch[0].length, fields2 = [], fieldIndex = 0, textStart = -1, textEnd = line.length;
+    if (format.textIndex === 0 && (textStart = pos, format.fieldCount > 1)) {
+      let comma = line.indexOf(",", pos);
+      if (comma < 0) return null;
+      textEnd = comma, pos = comma + 1, fieldIndex = 1, fields2.push(line.slice(textStart, textEnd));
+    }
+    for (; fieldIndex < format.textIndex; ) {
+      let comma = line.indexOf(",", pos);
+      if (comma < 0) return null;
+      fields2.push(line.slice(pos, comma)), pos = comma + 1, fieldIndex++;
+    }
+    if (textStart < 0 && (textStart = pos, format.textIndex < format.fieldCount - 1)) {
+      let comma = line.indexOf(",", pos);
+      if (comma < 0) return null;
+      textEnd = comma, fields2.push(line.slice(textStart, textEnd)), pos = comma + 1, fieldIndex++;
+    }
+    if (format.startIndex > format.textIndex || format.endIndex > format.textIndex)
+      for (; fieldIndex < format.fieldCount; ) {
+        let comma = line.indexOf(",", pos);
+        if (comma < 0) {
+          fields2.push(line.slice(pos));
+          break;
+        }
+        fields2.push(line.slice(pos, comma)), pos = comma + 1, fieldIndex++;
+      }
+    let startVal = format.startIndex >= 0 ? fields2[format.startIndex]?.trim() : "", endVal = format.endIndex >= 0 ? fields2[format.endIndex]?.trim() : "", label = startVal && endVal ? `${startVal} → ${endVal}` : void 0;
+    return { textStart, textEnd, label };
+  }
+  function assDocument(text, extension = "ass") {
+    let rows = [], spans = [], limit = createRowLimiter(), section = "", format = DEFAULT_FORMAT;
+    for (let { index: index2, text: line, start } of eachLine(text)) {
+      let bom = index2 === 0 && line.charCodeAt(0) === 65279 ? 1 : 0, candidate = bom ? line.slice(1) : line, trimmed = candidate.trim();
+      if (!trimmed || trimmed.startsWith(";")) continue;
+      let sectionMatch = /^\[([^\]]+)\]$/.exec(trimmed);
+      if (sectionMatch) {
+        section = sectionMatch[1].trim().toLowerCase(), section === "events" && (format = DEFAULT_FORMAT);
+        continue;
+      }
+      if (section === "events") {
+        let parsedFormat = parseEventFormat(candidate);
+        if (parsedFormat) {
+          format = parsedFormat;
+          continue;
+        }
+      }
+      if (section !== "" && section !== "events") continue;
+      let dialogue = parseDialogueLine(candidate, format);
+      if (!dialogue) continue;
+      let rawText = candidate.slice(dialogue.textStart, dialogue.textEnd), masked = protectAss(rawText);
+      if (!hasWords(masked.source)) continue;
+      limit.add(masked.source);
+      let row = rows.length;
+      rows.push({ source: masked.source, display: masked.display, label: dialogue.label }), spans.push({
+        start: start + bom + dialogue.textStart,
+        end: start + bom + dialogue.textEnd,
+        row,
+        restoreOnly: masked.restoreOnly,
+        restoreDual: masked.restoreDual
+      });
+    }
+    return limit.finish(), {
+      rows,
+      serialize(values, mode) {
+        let dual = mode === "dual", out = [], cursor = 0;
+        for (let span of spans) {
+          let value = values[span.row];
+          if (!value) continue;
+          let dst = dual ? span.restoreDual(value) : span.restoreOnly(value), original = text.slice(span.start, span.end), replacement = outputRow(original, dst, dual ? "dual" : "only", "\\N");
+          span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
+        }
+        return cursor < text.length && out.push(text.slice(cursor)), {
+          mime: "text/x-ssa;charset=utf-8",
+          extension,
+          content: out.join("")
+        };
+      }
+    };
+  }
+
   // node_modules/fflate/esm/browser.js
   var u8 = Uint8Array, u16 = Uint16Array, i32 = Int32Array, fleb = new u8([
     0,
@@ -18188,28 +18418,6 @@ registerProcessor(
     return files;
   }
 
-  // src/documents/model.ts
-  function createRowLimiter() {
-    let count = 0, total = 0;
-    return {
-      add(source) {
-        if (count++, total += source.length, count > 16e3 || source.length > 3e4 || total > 2e6)
-          throw new Error("large");
-      },
-      finish() {
-        if (!count) throw new Error("noText");
-      }
-    };
-  }
-  function outputRow(src, dst, mode, separator = `
-`) {
-    return dst ? mode === "only" ? dst : src + separator + dst : src;
-  }
-  function toBlob(output) {
-    let part = typeof output.content == "string" || output.content.buffer instanceof ArrayBuffer ? output.content : Uint8Array.from(output.content);
-    return new Blob([part], { type: output.mime });
-  }
-
   // src/documents/books.ts
   var CHUNK_BYTES = 256 * 1024, INFLATE_BYTES = 16 * 1024, tick = () => new Promise((resolve) => setTimeout(resolve, 0)), media = {
     epub: "application/epub+zip",
@@ -18609,24 +18817,6 @@ registerProcessor(
     };
   }
 
-  // src/documents/lines.ts
-  function* eachLine(text) {
-    let pos = 0, index2 = 0, nextLf = text.indexOf(`
-`, 0), nextCr = text.indexOf("\r", 0);
-    for (; ; ) {
-      nextLf >= 0 && nextLf < pos && (nextLf = text.indexOf(`
-`, pos)), nextCr >= 0 && nextCr < pos && (nextCr = text.indexOf("\r", pos));
-      let end = nextLf < 0 ? nextCr : nextCr < 0 ? nextLf : Math.min(nextLf, nextCr);
-      if (end < 0) {
-        yield { index: index2, start: pos, end: text.length, text: text.slice(pos), eol: "" };
-        return;
-      }
-      let eol = text.charCodeAt(end) === 13 && text.charCodeAt(end + 1) === 10 ? `\r
-` : text[end];
-      yield { index: index2++, start: pos, end, text: text.slice(pos, end), eol }, pos = end + eol.length;
-    }
-  }
-
   // src/documents/markdown.ts
   var LineStream = class {
     iter;
@@ -19015,11 +19205,11 @@ registerProcessor(
   }
   var mime = {
     srt: "application/x-subrip",
-    vtt: "text/vtt",
-    ass: "text/x-ssa"
+    vtt: "text/vtt"
   };
   function plainDocument(text, extension) {
     if (extension === "md" || extension === "markdown") return markdownDocument(text, extension);
+    if (extension === "ass" || extension === "ssa") return assDocument(text, extension);
     let newline = text.includes(`\r
 `) ? `\r
 ` : `
@@ -19068,12 +19258,7 @@ registerProcessor(
     } else
       for (let { text: line, start, end } of eachLine(text))
         if (line.trim())
-          if (extension === "ass" || extension === "ssa") {
-            let match = line.match(/^(Dialogue:\s*(?:[^,]*,){9})(.*)$/i);
-            if (!match) continue;
-            let label = match[1].split(",").slice(1, 3).map((v3) => v3.trim()).join(" → ");
-            segment(start + match[1].length, end, match[2].replace(/\\[Nn]/g, " "), "", "\\N", "ass", label);
-          } else if (extension === "lrc") {
+          if (extension === "lrc") {
             let match = line.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)(.+)$/);
             if (!match) continue;
             segment(start + match[1].length, end, match[2], "", " / ", "lrc", match[1]);
@@ -19089,7 +19274,7 @@ registerProcessor(
           let value = values[span.row];
           if (!value) continue;
           let restore = rows[span.row].display, dst = restore(value).trim();
-          (span.kind === "subtitle" || span.kind === "ass" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
+          (span.kind === "subtitle" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
           let original = text.slice(span.start, span.end), replacement = outputRow(original, span.prefix + dst, dual ? "dual" : "only", span.sep);
           span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
         }
@@ -19131,7 +19316,7 @@ registerProcessor(
         if (file.size > 41943040) throw new Error("large");
         let bytes = new Uint8Array(await file.arrayBuffer());
         if (signal.aborted) return;
-        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? markdownDocument(decode(bytes), ext) : plainDocument(decode(bytes), ext);
+        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? markdownDocument(decode(bytes), ext) : ext === "ass" || ext === "ssa" ? assDocument(decode(bytes), ext) : plainDocument(decode(bytes), ext);
         signal.aborted || (setDoc(model2), setName(file.name), setValues([]), show(0));
       });
     }

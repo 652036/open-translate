@@ -1,0 +1,375 @@
+import type { Lang } from '../shared/languages'
+import { hasWords, marker } from '../shared/text'
+import { eachLine } from './lines'
+import {
+  type DocumentModel,
+  type Mode,
+  type Output,
+  type Row,
+  createRowLimiter,
+  outputRow,
+} from './model'
+
+type EventFormat = {
+  startIndex: number
+  endIndex: number
+  textIndex: number
+  fieldCount: number
+}
+
+const DEFAULT_FORMAT: EventFormat = {
+  startIndex: 1,
+  endIndex: 2,
+  textIndex: 9,
+  fieldCount: 10,
+}
+
+// Non-repeatable layout, drawing, and karaoke timing tags stripped from the translated half in dual mode.
+const DUAL_STRIP_TAG = /^\\(?:pos|move|org|an|a|fade?|i?clip|p|pbo|k[fot]?)(?![A-Za-z])/i
+const DRAWING_MODE_TAG = /^\\p(\d*)(?![A-Za-z])/i
+
+type MaskedToken =
+  | { kind: 'literal'; raw: string }
+  | { kind: 'drawing'; raw: string }
+  | { kind: 'block'; only: string; dual: string }
+
+/** Split the tag portion of an ASS override block (starting at the first `\`), respecting nested parentheses (e.g. `\t(...)`). */
+function splitOverrideTags(tagSection: string): string[] {
+  const tags: string[] = []
+  let start = 0
+  let parenDepth = 0
+  for (let i = 1; i < tagSection.length; i++) {
+    const ch = tagSection[i]
+    if (ch === '(') {
+      parenDepth++
+    } else if (ch === ')') {
+      if (parenDepth > 0) parenDepth--
+    } else if (ch === '\\' && parenDepth === 0) {
+      tags.push(tagSection.slice(start, i))
+      start = i
+    }
+  }
+  tags.push(tagSection.slice(start))
+  return tags
+}
+
+function analyzeBraceBlock(
+  raw: string,
+  drawing: boolean,
+): { only: string; dual: string; drawing: boolean } {
+  const inner = raw.slice(1, -1)
+  if (!inner) return { only: '', dual: '', drawing }
+  const firstSlash = inner.indexOf('\\')
+  if (firstSlash < 0) {
+    // Pure inline comment: keep in translation-only mode, strip in bilingual mode.
+    return { only: raw, dual: '', drawing }
+  }
+  const tags = splitOverrideTags(inner.slice(firstSlash))
+  let nextDrawing = drawing
+  const keptDual: string[] = []
+  for (const tag of tags) {
+    const pMatch = DRAWING_MODE_TAG.exec(tag)
+    if (pMatch) {
+      nextDrawing = pMatch[1].length > 0 && Number(pMatch[1]) > 0
+    }
+    if (!DUAL_STRIP_TAG.test(tag)) {
+      keptDual.push(tag)
+    }
+  }
+  const dual = keptDual.length > 0 ? `{${keptDual.join('')}}` : ''
+  return { only: raw, dual, drawing: nextDrawing }
+}
+
+/** Collapse runs of horizontal spaces outside `{...}` override blocks. */
+function collapseSpacesOutsideBraces(text: string): string {
+  if (!text.includes('  ') && !text.includes('\t')) return text
+  let out = ''
+  let i = 0
+  while (i < text.length) {
+    if (text[i] === '{') {
+      const close = text.indexOf('}', i + 1)
+      if (close >= 0) {
+        out += text.slice(i, close + 1)
+        i = close + 1
+        continue
+      }
+    }
+    if (text[i] === ' ' || text[i] === '\t') {
+      while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++
+      out += ' '
+      continue
+    }
+    out += text[i]
+    i++
+  }
+  return out
+}
+
+/**
+ * Tokenize an ASS/SSA dialogue text field:
+ * - Masks every `{...}` brace block (override blocks and inline comments)
+ * - Tracks `\p<n>` vector drawing mode and masks drawing command spans
+ * - Masks existing `⟦n⟧` literal markers
+ * - Normalizes `\N`, `\n`, and `\h` escapes to clean spaces outside drawing spans
+ */
+export function protectAss(text: string) {
+  const tokens: MaskedToken[] = []
+  const mask = (token: MaskedToken) => `⟦${tokens.push(token) - 1}⟧`
+  let source = ''
+  let drawing = false
+  let i = 0
+
+  while (i < text.length) {
+    const ch = text[i]
+
+    // Existing placeholder markers: ⟦123⟧
+    if (ch === '⟦') {
+      const existing = text.slice(i).match(/^⟦\d+⟧/)
+      if (existing) {
+        source += mask({ kind: 'literal', raw: existing[0] })
+        i += existing[0].length
+        continue
+      }
+    }
+
+    // Brace block `{...}` (override tags or inline comment)
+    if (ch === '{') {
+      const close = text.indexOf('}', i + 1)
+      if (close >= 0) {
+        const raw = text.slice(i, close + 1)
+        const analyzed = analyzeBraceBlock(raw, drawing)
+        drawing = analyzed.drawing
+        source += mask({ kind: 'block', only: analyzed.only, dual: analyzed.dual })
+        i = close + 1
+        continue
+      }
+    }
+
+    // Vector drawing commands between `\p<n>` (n > 0) and `\p0` (or end of line)
+    if (drawing) {
+      const nextBrace = text.indexOf('{', i)
+      const end = nextBrace >= 0 ? nextBrace : text.length
+      source += mask({ kind: 'drawing', raw: text.slice(i, end) })
+      i = end
+      continue
+    }
+
+    // ASS line break / hard space escapes: \N, \n, \h
+    if (ch === '\\' && i + 1 < text.length) {
+      const next = text[i + 1]
+      if (next === 'N' || next === 'n' || next === 'h') {
+        if (!source.endsWith(' ')) source += ' '
+        i += 2
+        while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++
+        continue
+      }
+    }
+
+    source += ch
+    i++
+  }
+
+  const display = (value: string) =>
+    value
+      .replace(marker, (_, id) => {
+        const token = tokens[Number(id)]
+        return token?.kind === 'literal' ? token.raw : ''
+      })
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim()
+
+  const restoreOnly = (value: string) =>
+    value
+      .replace(marker, (_, id) => {
+        const token = tokens[Number(id)]
+        if (!token) return ''
+        return token.kind === 'block' ? token.only : token.raw
+      })
+      .replace(/\r?\n/g, ' ')
+      .trim()
+
+  const restoreDual = (value: string) => {
+    const restored = value
+      .replace(marker, (_, id) => {
+        const token = tokens[Number(id)]
+        if (!token) return ''
+        if (token.kind === 'literal') return token.raw
+        if (token.kind === 'block') return token.dual
+        return ''
+      })
+      .replace(/\r?\n/g, ' ')
+    return collapseSpacesOutsideBraces(restored).trim()
+  }
+
+  return { source, display, restoreOnly, restoreDual }
+}
+
+function parseEventFormat(line: string): EventFormat | null {
+  const match = /^\s*Format\s*:(.*)$/i.exec(line)
+  if (!match) return null
+  const fields = match[1].split(',').map((f) => f.trim().toLowerCase())
+  return {
+    startIndex: fields.indexOf('start'),
+    endIndex: fields.indexOf('end'),
+    textIndex: fields.indexOf('text'),
+    fieldCount: fields.length,
+  }
+}
+
+function parseDialogueLine(
+  line: string,
+  format: EventFormat,
+): { textStart: number; textEnd: number; label?: string } | null {
+  if (format.textIndex < 0) return null
+  const prefixMatch = /^\s*Dialogue\s*:\s*/i.exec(line)
+  if (!prefixMatch) return null
+
+  let pos = prefixMatch[0].length
+  const fields: string[] = []
+  let fieldIndex = 0
+  let textStart = -1
+  let textEnd = line.length
+
+  if (format.textIndex === 0) {
+    textStart = pos
+    if (format.fieldCount > 1) {
+      const comma = line.indexOf(',', pos)
+      if (comma < 0) return null
+      textEnd = comma
+      pos = comma + 1
+      fieldIndex = 1
+      fields.push(line.slice(textStart, textEnd))
+    }
+  }
+
+  while (fieldIndex < format.textIndex) {
+    const comma = line.indexOf(',', pos)
+    if (comma < 0) return null
+    fields.push(line.slice(pos, comma))
+    pos = comma + 1
+    fieldIndex++
+  }
+
+  if (textStart < 0) {
+    textStart = pos
+    if (format.textIndex < format.fieldCount - 1) {
+      const comma = line.indexOf(',', pos)
+      if (comma < 0) return null
+      textEnd = comma
+      fields.push(line.slice(textStart, textEnd))
+      pos = comma + 1
+      fieldIndex++
+    }
+  }
+
+  // If Start or End appears after Text in a custom Format header, collect remaining fields for label extraction.
+  if (format.startIndex > format.textIndex || format.endIndex > format.textIndex) {
+    while (fieldIndex < format.fieldCount) {
+      const comma = line.indexOf(',', pos)
+      if (comma < 0) {
+        fields.push(line.slice(pos))
+        break
+      }
+      fields.push(line.slice(pos, comma))
+      pos = comma + 1
+      fieldIndex++
+    }
+  }
+
+  const startVal = format.startIndex >= 0 ? fields[format.startIndex]?.trim() : ''
+  const endVal = format.endIndex >= 0 ? fields[format.endIndex]?.trim() : ''
+  const label = startVal && endVal ? `${startVal} → ${endVal}` : undefined
+
+  return { textStart, textEnd, label }
+}
+
+type AssSpan = {
+  start: number
+  end: number
+  row: number
+  restoreOnly: (value: string) => string
+  restoreDual: (value: string) => string
+}
+
+export function assDocument(
+  text: string,
+  extension = 'ass',
+): Omit<DocumentModel, 'serialize'> & {
+  serialize: (values: string[], mode: Mode, lang: Lang) => Output
+} {
+  const rows: Row[] = []
+  const spans: AssSpan[] = []
+  const limit = createRowLimiter()
+
+  let section = ''
+  let format: EventFormat = DEFAULT_FORMAT
+
+  for (const { index, text: line, start } of eachLine(text)) {
+    const bom = index === 0 && line.charCodeAt(0) === 0xfeff ? 1 : 0
+    const candidate = bom ? line.slice(1) : line
+    const trimmed = candidate.trim()
+    if (!trimmed || trimmed.startsWith(';')) continue
+
+    const sectionMatch = /^\[([^\]]+)\]$/.exec(trimmed)
+    if (sectionMatch) {
+      section = sectionMatch[1].trim().toLowerCase()
+      if (section === 'events') format = DEFAULT_FORMAT
+      continue
+    }
+
+    if (section === 'events') {
+      const parsedFormat = parseEventFormat(candidate)
+      if (parsedFormat) {
+        format = parsedFormat
+        continue
+      }
+    }
+
+    if (section !== '' && section !== 'events') continue
+
+    const dialogue = parseDialogueLine(candidate, format)
+    if (!dialogue) continue
+
+    const rawText = candidate.slice(dialogue.textStart, dialogue.textEnd)
+    const masked = protectAss(rawText)
+    if (!hasWords(masked.source)) continue
+
+    limit.add(masked.source)
+    const row = rows.length
+    rows.push({ source: masked.source, display: masked.display, label: dialogue.label })
+    spans.push({
+      start: start + bom + dialogue.textStart,
+      end: start + bom + dialogue.textEnd,
+      row,
+      restoreOnly: masked.restoreOnly,
+      restoreDual: masked.restoreDual,
+    })
+  }
+
+  limit.finish()
+
+  return {
+    rows,
+    serialize(values, mode) {
+      const dual = mode === 'dual'
+      const out: string[] = []
+      let cursor = 0
+      for (const span of spans) {
+        const value = values[span.row]
+        if (!value) continue
+        const dst = dual ? span.restoreDual(value) : span.restoreOnly(value)
+        const original = text.slice(span.start, span.end)
+        const replacement = outputRow(original, dst, dual ? 'dual' : 'only', '\\N')
+        if (span.start > cursor) out.push(text.slice(cursor, span.start))
+        out.push(replacement)
+        cursor = span.end
+      }
+      if (cursor < text.length) out.push(text.slice(cursor))
+      return {
+        mime: 'text/x-ssa;charset=utf-8',
+        extension,
+        content: out.join(''),
+      }
+    },
+  }
+}

@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { assDocument } from '../../src/documents/ass'
 import { decode, plainDocument } from '../../src/documents/plain'
 import { markdownDocument } from '../../src/documents/markdown'
 import {
+  asText,
   createRowLimiter,
   htmlExport,
   MAX_ROW_CHARS,
@@ -11,7 +13,7 @@ import {
   toBlob,
 } from '../../src/documents/model'
 import { bookDocument } from '../../src/documents/books'
-import { fileType, transferredFile } from '../../src/documents/index'
+import { fileType, parseFile, transferredFile } from '../../src/documents/index'
 import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
 import { addTextLayer } from '../../src/documents/pdf-layer'
 import { PDFDocument } from 'pdf-lib'
@@ -1261,4 +1263,155 @@ test('Markdown omits multiline comments even after prose, keeps mixed newlines a
     doc.serialize(['前', '', '', '', '世界|你好'], 'only', 'zh-CN').content,
     source.replace('Before', '前').replace('World', '世界\\|你好'),
   )
+})
+
+test('ASS skips vector drawing lines, masks inline comments, and normalizes \\h escapes', () => {
+  const script = [
+    '[Script Info]',
+    '; Preserve header verbatim',
+    'Title: Fansub Sample',
+    'ScriptType: v4.00+',
+    '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour',
+    'Style: Default,Arial,20,&H00FFFFFF',
+    '',
+    '[Events]',
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    'Comment: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,Translator comment line',
+    'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\pos(100,200)\\p1}m 0 0 l 100 0 100 100 0 100{\\p0}',
+    'Dialogue: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,{\\an7\\p2}m 0 0 b 10 10 20 20 30 0',
+    'Dialogue: 0,0:00:03.00,0:00:05.00,Default,,0,0,0,,{TL note: keep casual}Hello\\hworld\\Nnext\\nline',
+    'Dialogue: 0,0:00:05.00,0:00:07.00,Default,,0,0,0,,{\\p1}m 0 0 l 10 10{\\p0}Sign\\htitle{}',
+    '',
+  ].join('\r\n')
+
+  const doc = plainDocument(script, 'ass')
+  assert.equal(doc.rows.length, 2)
+  assert.equal(doc.rows[0].label, '0:00:03.00 → 0:00:05.00')
+  assert.equal(doc.rows[0].source, '⟦0⟧Hello world next line')
+  assert.doesNotMatch(doc.rows[0].source, /TL note|\\h|\\N|\\n/)
+  assert.equal(doc.rows[1].label, '0:00:05.00 → 0:00:07.00')
+  assert.equal(doc.rows[1].source, '⟦0⟧⟦1⟧⟦2⟧Sign title⟦3⟧')
+  assert.doesNotMatch(doc.rows[1].source, /\bm\b|\bl\b|\\p1|\\h/)
+
+  // Preview display strips ASS tags, comments, and drawings for readable UI/HTML/TXT output
+  assert.equal(doc.rows[0].display?.(doc.rows[0].source), 'Hello world next line')
+  assert.equal(doc.rows[1].display?.(doc.rows[1].source), 'Sign title')
+  const txtOut = asText(doc.rows, ['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'], 'dual')
+  assert.equal(txtOut.content, 'Hello world next line\n你好世界 下一行\n\nSign title\n招牌标题')
+  const htmlOut = htmlExport(
+    'ep01.ass',
+    doc.rows,
+    ['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'],
+    'only',
+    'zh-CN',
+  )
+  assert.doesNotMatch(htmlOut.content, /TL note|\\p1|m 0 0/)
+  assert.match(htmlOut.content, /你好世界 下一行/)
+
+  // Translation-only mode restores valid override tags, drawings, and inline comments without empty {}
+  const only = doc.serialize(['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'], 'only', 'zh-CN')
+  assert.equal(only.mime, 'text/x-ssa;charset=utf-8')
+  assert.equal(only.extension, 'ass')
+  assert.equal(
+    only.content,
+    script
+      .replace(
+        '{TL note: keep casual}Hello\\hworld\\Nnext\\nline',
+        '{TL note: keep casual}你好世界 下一行',
+      )
+      .replace('{\\p1}m 0 0 l 10 10{\\p0}Sign\\htitle{}', '{\\p1}m 0 0 l 10 10{\\p0}招牌标题'),
+  )
+
+  // Bilingual mode keeps original half intact and strips comments, drawings, and \p tags after \N
+  const dual = doc.serialize(['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'], 'dual', 'zh-CN')
+  assert.equal(
+    dual.content,
+    script
+      .replace(
+        '{TL note: keep casual}Hello\\hworld\\Nnext\\nline',
+        '{TL note: keep casual}Hello\\hworld\\Nnext\\nline\\N你好世界 下一行',
+      )
+      .replace(
+        '{\\p1}m 0 0 l 10 10{\\p0}Sign\\htitle{}',
+        '{\\p1}m 0 0 l 10 10{\\p0}Sign\\htitle{}\\N招牌标题',
+      ),
+  )
+
+  // Drawing-only file produces zero translatable rows
+  const drawingOnly =
+    '[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\p1}m 0 0 l 100 0 100 100{\\p0}\n'
+  assert.throws(() => plainDocument(drawingOnly, 'ass'), /noText/)
+})
+
+test('ASS dual mode strips non-repeatable layout, drawing, and karaoke tags without empty braces while keeping inline styles', () => {
+  const source = [
+    '[Events]',
+    'Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,{\\pos(320,240)\\an8\\fad(200,300)\\i1\\alpha&H80&}Styled {\\move(0,0,10,10)\\org(1,1)\\a6\\fade(255,0,255,0,1,2,3)\\clip(0,0,10,10)\\iclip(1,1,5,5)}word{\\i0}',
+    'Dialogue: 0,0:00:04.00,0:00:08.00,Default,,0,0,0,,{\\k40}Ka{\\K30}ra{\\kf20}o{\\ko25}ke{\\kt10} {\\t(0,500,\\fscx120)\\b1}song{\\b0}',
+    'Dialogue: 0,0:00:08.00,0:00:10.00,Default,,0,0,0,,{inline note\\an5\\c&H00FF00&}Green {pure comment}text',
+  ].join('\n')
+
+  const doc = assDocument(source, 'ass')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['⟦0⟧Styled ⟦1⟧word⟦2⟧', '⟦0⟧Ka⟦1⟧ra⟦2⟧o⟦3⟧ke⟦4⟧ ⟦5⟧song⟦6⟧', '⟦0⟧Green ⟦1⟧text'],
+  )
+
+  const translations = ['⟦0⟧样式 ⟦1⟧文字⟦2⟧', '⟦0⟧卡⟦1⟧拉⟦2⟧O⟦3⟧K⟦4⟧ ⟦5⟧歌曲⟦6⟧', '⟦0⟧绿色 ⟦1⟧文本']
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN').content as string
+  const lines = dual.split('\n').slice(1)
+
+  const afterLine1 = lines[0].split('\\N')[1]
+  assert.equal(afterLine1, '{\\i1\\alpha&H80&}样式 文字{\\i0}')
+  assert.doesNotMatch(afterLine1, /\\(?:pos|move|org|an|a\d|fade?|i?clip|p\d|k[fot]?)|\{\}/i)
+
+  const afterLine2 = lines[1].split('\\N')[1]
+  assert.equal(afterLine2, '卡拉OK {\\t(0,500,\\fscx120)\\b1}歌曲{\\b0}')
+  assert.doesNotMatch(afterLine2, /\\k[fot]?|\{\}/i)
+
+  const afterLine3 = lines[2].split('\\N')[1]
+  assert.equal(afterLine3, '{\\c&H00FF00&}绿色 文本')
+  assert.doesNotMatch(afterLine3, /inline note|pure comment|\\an5|\{\}/)
+
+  // Translation-only mode restores all original tags and comments intact
+  const only = doc.serialize(translations, 'only', 'zh-CN').content as string
+  assert.match(only, /\{\\pos\(320,240\)\\an8\\fad\(200,300\)\\i1\\alpha&H80&\}样式/)
+  assert.match(only, /\{\\k40\}卡\{\\K30\}拉\{\\kf20\}O\{\\ko25\}K\{\\kt10\}/)
+  assert.match(only, /\{inline note\\an5\\c&H00FF00&\}绿色 \{pure comment\}文本/)
+})
+
+test('ASS and SSA parse custom [Events] Format headers and serialize with text/x-ssa MIME type across loaders', async () => {
+  const ssa = [
+    '[Script Info]',
+    'ScriptType: v4.00',
+    '',
+    '[V4 Styles]',
+    'Format: Name, Fontname, Fontsize',
+    'Style: Default,Arial,20',
+    '',
+    '[Events]',
+    'Format: Style, End, Start, Text',
+    'Dialogue: Default,0:00:05.00,0:00:01.00,Hello, from SSA!',
+    '',
+  ].join('\n')
+
+  for (const ext of ['ass', 'ssa'] as const) {
+    const file = new File([ssa], `episode.${ext}`, { type: 'text/plain' })
+    const fromIndex = await parseFile(file, 'eng', () => {}, new AbortController().signal)
+    const fromPlain = plainDocument(ssa, ext)
+    const fromAss = assDocument(ssa, ext)
+
+    for (const model of [fromIndex, fromPlain, fromAss]) {
+      assert.equal(model.rows.length, 1)
+      assert.equal(model.rows[0].label, '0:00:01.00 → 0:00:05.00')
+      assert.equal(model.rows[0].source, 'Hello, from SSA!')
+      const out = await model.serialize(['你好，来自 SSA！'], 'dual', 'zh-CN')
+      assert.equal(out.mime, 'text/x-ssa;charset=utf-8')
+      assert.equal(out.extension, ext)
+      assert.equal(out.content, ssa.replace('Hello, from SSA!', 'Hello, from SSA!\\N你好，来自 SSA！'))
+    }
+  }
 })

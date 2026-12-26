@@ -1,3 +1,4 @@
+import { assDocument } from './ass'
 import { eachLine } from './lines'
 import { markdownDocument } from './markdown'
 import type { Lang } from '../shared/languages'
@@ -22,7 +23,7 @@ function isHorizontalBlank(text: string, start: number, end: number) {
 const cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/
 const vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/
 
-type SpanKind = 'text' | 'subtitle' | 'ass' | 'lrc'
+type SpanKind = 'text' | 'subtitle' | 'lrc'
 
 type Span = {
   start: number
@@ -58,7 +59,6 @@ function protect(line: string) {
 const mime: Record<string, string> = {
   srt: 'application/x-subrip',
   vtt: 'text/vtt',
-  ass: 'text/x-ssa',
 }
 export function plainDocument(
   text: string,
@@ -67,6 +67,7 @@ export function plainDocument(
   serialize: (values: string[], mode: Mode, lang: Lang) => Output
 } {
   if (extension === 'md' || extension === 'markdown') return markdownDocument(text, extension)
+  if (extension === 'ass' || extension === 'ssa') return assDocument(text, extension)
   const newline = text.includes('\r\n') ? '\r\n' : '\n'
   const rows: Row[] = []
   const spans: Span[] = []
@@ -141,16 +142,7 @@ export function plainDocument(
   } else {
     for (const { text: line, start, end } of eachLine(text)) {
       if (!line.trim()) continue
-      if (extension === 'ass' || extension === 'ssa') {
-        const match = line.match(/^(Dialogue:\s*(?:[^,]*,){9})(.*)$/i)
-        if (!match) continue
-        const label = match[1]
-          .split(',')
-          .slice(1, 3)
-          .map((v) => v.trim())
-          .join(' → ')
-        segment(start + match[1].length, end, match[2].replace(/\\[Nn]/g, ' '), '', '\\N', 'ass', label)
-      } else if (extension === 'lrc') {
+      if (extension === 'lrc') {
         const match = line.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)(.+)$/)
         if (!match) continue
         segment(start + match[1].length, end, match[2], '', ' / ', 'lrc', match[1])
@@ -172,8 +164,7 @@ export function plainDocument(
         if (!value) continue
         const restore = rows[span.row].display!
         let dst = restore(value).trim()
-        if (span.kind === 'subtitle' || span.kind === 'ass' || span.kind === 'lrc')
-          dst = dst.replace(/\r?\n/g, ' ')
+        if (span.kind === 'subtitle' || span.kind === 'lrc') dst = dst.replace(/\r?\n/g, ' ')
         if (span.kind === 'subtitle') dst = dst.replace(/-->/g, '→')
         const original = text.slice(span.start, span.end)
         const replacement = outputRow(original, span.prefix + dst, dual ? 'dual' : 'only', span.sep)
