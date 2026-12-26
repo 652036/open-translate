@@ -169,32 +169,36 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
   if (typeof text !== 'string' || text.length > 30000 || !text.trim()) throw new Error('length')
   if ((source !== 'auto' && !langCodes.includes(source)) || !langCodes.includes(target))
     throw new Error('invalid')
-  const state = await readState()
-  const s = state.settings
-  if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
-  if (!approved(state)) throw new Error('consent')
-  if (sender.url && !sender.url.startsWith(extension)) {
-    const rule = matchingRule(s.rules, new URL(sender.url).hostname)
-    if (rule?.action === 'never') throw new Error('blocked')
-  }
-  const profile = s.profiles[provider]
-  if (
-    (engine(provider).custom || engine(provider).optional) &&
-    !(await chrome.permissions.contains({ origins: [originPattern(endpoint(provider, profile))] }))
-  )
-    throw new Error('permission')
-  if (start !== generation) throw new Error('changed')
-  // Scope consent at the transport boundary. Enabling the workspace option
-  // never authorises a content script to attach neighbouring text.
-  const prior = sender.url?.startsWith(extension)
-    ? profile?.context && data.previous
-    : sender.url && profile?.pageContext && data.webPrevious
-  const previous = contextExcerpt(prior, s.glossary, target)
   const name = `${sender.tab?.id}::${group}`
   const record = groups.get(name) ?? { controller: new AbortController(), users: 0 }
   groups.set(name, record)
   record.users++
   try {
+    const state = await readState()
+    if (start !== generation) throw new Error('changed')
+    if (record.controller.signal.aborted) throw new Error('cancelled')
+    const s = state.settings
+    if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
+    if (!approved(state)) throw new Error('consent')
+    if (sender.url && !sender.url.startsWith(extension)) {
+      const rule = matchingRule(s.rules, new URL(sender.url).hostname)
+      if (rule?.action === 'never') throw new Error('blocked')
+    }
+    const profile = s.profiles[provider]
+    if (engine(provider).custom || engine(provider).optional) {
+      const allowed = await chrome.permissions.contains({
+        origins: [originPattern(endpoint(provider, profile))],
+      })
+      if (start !== generation) throw new Error('changed')
+      if (record.controller.signal.aborted) throw new Error('cancelled')
+      if (!allowed) throw new Error('permission')
+    }
+    // Scope consent at the transport boundary. Enabling the workspace option
+    // never authorises a content script to attach neighbouring text.
+    const prior = sender.url?.startsWith(extension)
+      ? profile?.context && data.previous
+      : sender.url && profile?.pageContext && data.webPrevious
+    const previous = contextExcerpt(prior, s.glossary, target)
     return await queue.translateWithSource(
       {
         provider,
