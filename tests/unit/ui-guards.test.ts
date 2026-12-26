@@ -973,3 +973,306 @@ test('Userscript Files passes doc.rows[i - 1].source as previous context across 
     { chrome: fakeChrome },
   )
 })
+
+test('Documents fatal error with 3 concurrent workers immediately cancels siblings, preserves fatal error, returns idle, and skips toast', async () => {
+  const gates = new Map<string, ReturnType<typeof createDeferred<{ text: string }>>>()
+  const cancelledGroups: string[] = []
+  const toasts: string[] = []
+  let activeGroup = ''
+
+  const fakeChrome = {
+    runtime: {
+      sendMessage: async (msg: Message) => {
+        if (msg.type === 'cancel') {
+          const group = msg.data as string
+          cancelledGroups.push(group)
+          // Simulate background group AbortController rejecting sibling in-flight requests.
+          for (const [text, deferred] of gates) {
+            if (text !== 'Para 1.') deferred.reject(new Error('cancelled'))
+          }
+          return { ok: true, value: true }
+        }
+        if (msg.type === 'translate') {
+          const batch = msg.data as Batch
+          activeGroup = batch.group
+          const deferred = createDeferred<{ text: string }>()
+          gates.set(batch.text, deferred)
+          try {
+            return { ok: true, value: await deferred.promise }
+          } catch (err) {
+            return { ok: false, error: (err as Error).message }
+          }
+        }
+        return { ok: true, value: true }
+      },
+    },
+    i18n: { getUILanguage: () => 'en' },
+  }
+
+  await withFakeEnv(
+    async ({ root }) => {
+      const session = {
+        ...makeSession({ provider: 'openai', source: 'en', target: 'zh-CN' }),
+        toast: (msg: string) => toasts.push(msg),
+      }
+      render(
+        h(Session.Provider, { value: session }, h(Documents, { images: false, active: true })),
+        root as unknown as Element,
+      )
+      await flush()
+
+      const input = root.find((n) => n.nodeName === 'INPUT' && n.attrs.get('type') === 'file')!
+      const file = new File(['Para 1.\n\nPara 2.\n\nPara 3.\n\nPara 4.\n'], 'multi.txt', {
+        type: 'text/plain',
+      })
+      input.dispatch('change', { currentTarget: { files: [file], value: 'multi.txt' } })
+      await flush()
+
+      root.find((n) => n.nodeName === 'BUTTON' && n.textContent.includes('Translate all'))!.click()
+      await flush()
+
+      // 3 concurrent workers should be active for non-native provider.
+      assert.equal(gates.size, 3)
+
+      // First worker fails fatally with http:401.
+      gates.get('Para 1.')!.reject(new Error('http:401'))
+      await flush()
+
+      assert.deepEqual(cancelledGroups, [activeGroup])
+      assert.equal(gates.size, 3, 'Para 4 must not start after fatal error')
+      assert.match(root.textContent, /Invalid or expired API key/)
+      assert.doesNotMatch(root.textContent, /Translation stopped/)
+      // Returned to idle: Translate all button is back, Stop button is gone.
+      assert.ok(root.find((n) => n.nodeName === 'BUTTON' && n.textContent.includes('Translate all')))
+      assert.equal(
+        root.find((n) => n.nodeName === 'BUTTON' && n.textContent.includes('Stop')),
+        undefined,
+      )
+      assert.deepEqual(toasts, [])
+    },
+    { chrome: fakeChrome },
+  )
+})
+
+test('Documents clicking Stop within 130ms throttle window preserves buffered rows, enables Resume, and drops stale responses', async () => {
+  const rowThreeGate = createDeferred<{ text: string }>()
+  const cancelledGroups: string[] = []
+
+  const fakeChrome = {
+    runtime: {
+      sendMessage: async (msg: Message) => {
+        if (msg.type === 'cancel') {
+          cancelledGroups.push(msg.data as string)
+          return { ok: true, value: true }
+        }
+        if (msg.type === 'translate') {
+          const batch = msg.data as Batch
+          if (batch.text === 'Alpha.') return { ok: true, value: { text: '甲译文' } }
+          if (batch.text === 'Beta.') return { ok: true, value: { text: '乙译文' } }
+          return { ok: true, value: await rowThreeGate.promise }
+        }
+        return { ok: true, value: true }
+      },
+    },
+    i18n: { getUILanguage: () => 'en' },
+  }
+
+  await withFakeEnv(
+    async ({ root }) => {
+      render(
+        h(
+          Session.Provider,
+          { value: makeSession({ provider: 'openai', source: 'en', target: 'zh-CN' }) },
+          h(Documents, { images: false, active: true }),
+        ),
+        root as unknown as Element,
+      )
+      await flush()
+
+      const input = root.find((n) => n.nodeName === 'INPUT' && n.attrs.get('type') === 'file')!
+      const file = new File(['Alpha.\n\nBeta.\n\nGamma.\n'], 'fast.txt', { type: 'text/plain' })
+      input.dispatch('change', { currentTarget: { files: [file], value: 'fast.txt' } })
+      await flush()
+
+      // Start translation; Alpha and Beta resolve immediately inside the 130ms throttle window, Gamma blocks.
+      root.find((n) => n.nodeName === 'BUTTON' && n.textContent.includes('Translate all'))!.click()
+      await flush()
+
+      // Click Stop immediately without sleeping past 130ms.
+      const stopBtn = root.find((n) => n.nodeName === 'BUTTON' && n.textContent.includes('Stop'))
+      assert.ok(stopBtn, 'Stop button should be visible while translating')
+      stopBtn.click()
+      await flush()
+
+      assert.equal(cancelledGroups.length, 1)
+      assert.match(root.textContent, /甲译文/)
+      assert.match(root.textContent, /乙译文/)
+      assert.ok(
+        root.find((n) => n.nodeName === 'BUTTON' && n.textContent.includes('Resume')),
+        'Resume button should be visible with preserved progress',
+      )
+
+      // Late response after Stop must be dropped.
+      rowThreeGate.resolve({ text: '过期丙译文' })
+      await flush()
+      assert.doesNotMatch(root.textContent, /过期丙译文/)
+    },
+    { chrome: fakeChrome },
+  )
+})
+
+test('Userscript Files clicking Stop within 150ms throttle window preserves buffered rows, enables Continue, and drops stale responses', async () => {
+  const rowThreeGate = createDeferred<{ text: string }>()
+  const cancelledGroups: string[] = []
+
+  const fakeChrome = {
+    runtime: {
+      sendMessage: async (msg: Message) => {
+        if (msg.type === 'cancel') {
+          cancelledGroups.push(msg.data as string)
+          return { ok: true, value: true }
+        }
+        if (msg.type === 'translate') {
+          const batch = msg.data as Batch
+          if (batch.text === 'One.') return { ok: true, value: { text: '一' } }
+          if (batch.text === 'Two.') return { ok: true, value: { text: '二' } }
+          return { ok: true, value: await rowThreeGate.promise }
+        }
+        return { ok: true, value: true }
+      },
+    },
+    i18n: { getUILanguage: () => 'en' },
+  }
+
+  await withFakeEnv(
+    async ({ root }) => {
+      render(
+        h(
+          Session.Provider,
+          { value: makeSession({ provider: 'openai', source: 'en', target: 'zh-CN' }) },
+          h(Files, null),
+        ),
+        root as unknown as Element,
+      )
+      await flush()
+
+      const input = root.find((n) => n.nodeName === 'INPUT' && n.attrs.get('type') === 'file')!
+      const file = new File(['One.\n\nTwo.\n\nThree.\n'], 'quick.txt', { type: 'text/plain' })
+      input.dispatch('change', { currentTarget: { files: [file], value: 'quick.txt' } })
+      await flush()
+
+      // Start translation; One and Two resolve immediately inside the 150ms throttle window, Three blocks.
+      root.find((n) => n.nodeName === 'BUTTON' && n.textContent.trim() === 'Translate')!.click()
+      await flush()
+
+      // Click Stop immediately without sleeping past 150ms.
+      const stopBtn = root.find((n) => n.nodeName === 'BUTTON' && n.textContent.trim() === 'Stop')
+      assert.ok(stopBtn, 'Stop button should be visible while Files is translating')
+      stopBtn.click()
+      await flush()
+
+      assert.equal(cancelledGroups.length, 1)
+      assert.match(root.textContent, /2\/3/, 'Both completed rows must be preserved on Stop')
+      assert.ok(
+        root.find((n) => n.nodeName === 'BUTTON' && n.textContent.trim() === 'Continue'),
+        'Continue button should be visible after intra-throttle Stop',
+      )
+
+      // Late response after Stop must be dropped.
+      rowThreeGate.resolve({ text: '过期三' })
+      await flush()
+      assert.match(root.textContent, /2\/3/)
+    },
+    { chrome: fakeChrome },
+  )
+})
+
+test('Documents Close and Files unmount cancel active requests without flushing buffered rows', async () => {
+  const docGate = createDeferred<{ text: string }>()
+  const fileGate = createDeferred<{ text: string }>()
+  const cancelledGroups: string[] = []
+
+  const fakeChrome = {
+    runtime: {
+      sendMessage: async (msg: Message) => {
+        if (msg.type === 'cancel') {
+          cancelledGroups.push(msg.data as string)
+          return { ok: true, value: true }
+        }
+        if (msg.type === 'translate') {
+          const batch = msg.data as Batch
+          if (batch.text === 'D1.') return { ok: true, value: { text: '文档一' } }
+          if (batch.text === 'D2.') return { ok: true, value: { text: '文档二' } }
+          if (batch.text === 'D3.') return { ok: true, value: await docGate.promise }
+          if (batch.text === 'F1.') return { ok: true, value: { text: '文件一' } }
+          if (batch.text === 'F2.') return { ok: true, value: { text: '文件二' } }
+          return { ok: true, value: await fileGate.promise }
+        }
+        return { ok: true, value: true }
+      },
+    },
+    i18n: { getUILanguage: () => 'en' },
+  }
+
+  await withFakeEnv(
+    async ({ root }) => {
+      // 1. Documents Close during active run cancels without leaving buffered or late rows.
+      render(
+        h(
+          Session.Provider,
+          { value: makeSession({ provider: 'openai', source: 'en', target: 'zh-CN' }) },
+          h(Documents, { images: false, active: true }),
+        ),
+        root as unknown as Element,
+      )
+      await flush()
+
+      const docInput = root.find((n) => n.nodeName === 'INPUT' && n.attrs.get('type') === 'file')!
+      docInput.dispatch('change', {
+        currentTarget: {
+          files: [new File(['D1.\n\nD2.\n\nD3.\n'], 'close.txt', { type: 'text/plain' })],
+          value: 'close.txt',
+        },
+      })
+      await flush()
+      root.find((n) => n.nodeName === 'BUTTON' && n.textContent.includes('Translate all'))!.click()
+      await flush()
+
+      root.find((n) => n.nodeName === 'BUTTON' && n.attrs.get('title') === 'Close file')!.click()
+      await flush()
+      assert.equal(cancelledGroups.length, 1)
+      docGate.resolve({ text: '过期文档三' })
+      await flush()
+      assert.doesNotMatch(root.textContent, /文档二|过期文档三/)
+
+      // 2. Files unmount during active run cancels cleanly without errors or late writes.
+      render(
+        h(
+          Session.Provider,
+          { value: makeSession({ provider: 'openai', source: 'en', target: 'zh-CN' }) },
+          h(Files, null),
+        ),
+        root as unknown as Element,
+      )
+      await flush()
+
+      const fileInput = root.find((n) => n.nodeName === 'INPUT' && n.attrs.get('type') === 'file')!
+      fileInput.dispatch('change', {
+        currentTarget: {
+          files: [new File(['F1.\n\nF2.\n\nF3.\n'], 'unmount.txt', { type: 'text/plain' })],
+          value: 'unmount.txt',
+        },
+      })
+      await flush()
+      root.find((n) => n.nodeName === 'BUTTON' && n.textContent.trim() === 'Translate')!.click()
+      await flush()
+
+      render(null, root as unknown as Element)
+      await flush()
+      assert.equal(cancelledGroups.length, 2)
+      fileGate.resolve({ text: '过期文件三' })
+      await flush()
+    },
+    { chrome: fakeChrome },
+  )
+})
