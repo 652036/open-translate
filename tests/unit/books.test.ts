@@ -191,6 +191,257 @@ describe('books, documents index, and checkRows', async () => {
     )
   })
 
+  test('bookDocument yields cooperatively and cancels mid-parse and mid-export on 5ms timer', async () => {
+    const chapterCount = 60
+    const bodyParagraphs = Array.from(
+      { length: 25 },
+      (_, i) => `<p>Chapter paragraph number ${i + 1} with sample translatable text.</p>`,
+    ).join('\n')
+    const entries: Record<string, string> = {
+      mimetype: 'application/epub+zip',
+      'META-INF/container.xml': `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`,
+    }
+    const manifestItems: string[] = []
+    const spineItems: string[] = []
+    for (let i = 1; i <= chapterCount; i++) {
+      const id = `ch${i}`
+      const href = `ch${i}.xhtml`
+      manifestItems.push(`<item id="${id}" href="${href}" media-type="application/xhtml+xml"/>`)
+      spineItems.push(`<itemref idref="${id}"/>`)
+      entries[`OEBPS/${href}`] = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body>${bodyParagraphs}</body></html>`
+    }
+    entries['OEBPS/content.opf'] = `<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <manifest>${manifestItems.join('')}</manifest>
+  <spine>${spineItems.join('')}</spine>
+</package>`
+    const largeEpub = makeZip(entries)
+
+    // Mid-parse cancellation
+    const origParse = DOMParser.prototype.parseFromString
+    let parseCalls = 0
+    DOMParser.prototype.parseFromString = function (...args) {
+      parseCalls++
+      return origParse.apply(this, args)
+    }
+    const parseController = new AbortController()
+    const parseTimer = setTimeout(() => parseController.abort(), 5)
+    try {
+      await assert.rejects(() => bookDocument(largeEpub, 'epub', parseController.signal), /cancelled/)
+    } finally {
+      clearTimeout(parseTimer)
+      DOMParser.prototype.parseFromString = origParse
+    }
+    // 2 metadata XML files (container.xml + content.opf) + chapters parsed before abort
+    assert.ok(
+      parseCalls < chapterCount + 2,
+      `expected parse to abort before all chapters, got ${parseCalls} parse calls`,
+    )
+
+    // Parse cleanly, then test mid-export cancellation
+    const model = await bookDocument(largeEpub, 'epub')
+    assert.equal(model.rows.length, chapterCount * 25)
+
+    let exportParseCalls = 0
+    DOMParser.prototype.parseFromString = function (...args) {
+      exportParseCalls++
+      return origParse.apply(this, args)
+    }
+    const exportController = new AbortController()
+    const exportTimer = setTimeout(() => exportController.abort(), 5)
+    try {
+      const translations = model.rows.map((_, i) => `译文段落 ${i + 1}`)
+      await assert.rejects(
+        async () => await model.serialize(translations, 'dual', 'zh-CN', exportController.signal),
+        /cancelled/,
+      )
+    } finally {
+      clearTimeout(exportTimer)
+      DOMParser.prototype.parseFromString = origParse
+    }
+    assert.ok(
+      exportParseCalls < chapterCount,
+      `expected export to abort during XML serialization, got ${exportParseCalls} parse calls`,
+    )
+    model.dispose?.()
+  })
+
+  test('bookDocument resolves EPUB paths with literal %, #, and ? characters safely', async () => {
+    const chapter = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Special path content</p></body></html>`
+
+    // Literal % in item@href
+    const percentEpub = makeZip({
+      mimetype: 'application/epub+zip',
+      'META-INF/container.xml': `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`,
+      'OEBPS/content.opf': `<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <manifest>
+    <item id="ch1" href="chapter_100%_final.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="ch1"/></spine>
+</package>`,
+      'OEBPS/chapter_100%_final.xhtml': chapter,
+    })
+    const percentModel = await bookDocument(percentEpub, 'epub')
+    assert.deepEqual(
+      percentModel.rows.map((r) => r.source),
+      ['Special path content'],
+    )
+    const percentOut = await percentModel.serialize(['特殊路径内容'], 'only', 'zh-CN')
+    assert.match(
+      strFromU8(unzipSync(percentOut.content as Uint8Array)['OEBPS/chapter_100%_final.xhtml']),
+      /特殊路径内容/,
+    )
+
+    // Literal # in rootfile@full-path (and combined with literal % in item@href)
+    const hashEpub = makeZip({
+      mimetype: 'application/epub+zip',
+      'META-INF/container.xml': `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS#1/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`,
+      'OEBPS#1/content.opf': `<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <manifest>
+    <item id="ch1" href="chapter_100%_final.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="ch1"/></spine>
+</package>`,
+      'OEBPS#1/chapter_100%_final.xhtml': chapter,
+    })
+    const hashModel = await bookDocument(hashEpub, 'epub')
+    assert.deepEqual(
+      hashModel.rows.map((r) => r.source),
+      ['Special path content'],
+    )
+    const hashOut = await hashModel.serialize(['井号路径内容'], 'only', 'zh-CN')
+    assert.match(
+      strFromU8(unzipSync(hashOut.content as Uint8Array)['OEBPS#1/chapter_100%_final.xhtml']),
+      /井号路径内容/,
+    )
+
+    // Literal ? in rootfile@full-path
+    const queryEpub = makeZip({
+      mimetype: 'application/epub+zip',
+      'META-INF/container.xml': `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS?v=1/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`,
+      'OEBPS?v=1/content.opf': `<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <manifest>
+    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="ch1"/></spine>
+</package>`,
+      'OEBPS?v=1/ch1.xhtml': chapter,
+    })
+    const queryModel = await bookDocument(queryEpub, 'epub')
+    assert.deepEqual(
+      queryModel.rows.map((r) => r.source),
+      ['Special path content'],
+    )
+    const queryOut = await queryModel.serialize(['问号路径内容'], 'only', 'zh-CN')
+    assert.match(
+      strFromU8(unzipSync(queryOut.content as Uint8Array)['OEBPS?v=1/ch1.xhtml']),
+      /问号路径内容/,
+    )
+  })
+
+  test('bookDocument bypasses XHTML entity expansion for OOXML while enforcing XXE guard', async () => {
+    const docxWithHtmlEntity = makeZip({
+      'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body><w:p><w:r><w:t>Caf&eacute;</w:t></w:r></w:p></w:body>
+</w:document>`,
+    })
+    await assert.rejects(() => bookDocument(docxWithHtmlEntity, 'docx'), /invalid/)
+
+    const pptxWithHtmlEntity = makeZip({
+      'ppt/slides/slide1.xml': `<?xml version="1.0"?>
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <a:p><a:r><a:t>Caf&eacute;</a:t></a:r></a:p>
+</p:sld>`,
+    })
+    await assert.rejects(() => bookDocument(pptxWithHtmlEntity, 'pptx'), /invalid/)
+
+    const xlsxWithHtmlEntity = makeZip({
+      'xl/sharedStrings.xml': `<?xml version="1.0"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <si><t>Caf&eacute;</t></si>
+</sst>`,
+    })
+    await assert.rejects(() => bookDocument(xlsxWithHtmlEntity, 'xlsx'), /invalid/)
+
+    // Escaped literal entity text in OOXML is preserved verbatim
+    const docxEscaped = makeZip({
+      'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body><w:p><w:r><w:t>Literal &amp;eacute; text</w:t></w:r></w:p></w:body>
+</w:document>`,
+    })
+    const escapedModel = await bookDocument(docxEscaped, 'docx')
+    assert.deepEqual(
+      escapedModel.rows.map((r) => r.source),
+      ['Literal &eacute; text'],
+    )
+
+    // XXE <!ENTITY guard remains enforced for DOCX, PPTX, and XLSX
+    const docxXxe = makeZip({
+      'word/document.xml': `<?xml version="1.0"?><!DOCTYPE doc [<!ENTITY xxe "secret">]>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body><w:p><w:r><w:t>&xxe;</w:t></w:r></w:p></w:body>
+</w:document>`,
+    })
+    await assert.rejects(() => bookDocument(docxXxe, 'docx'), /invalid/)
+
+    const pptxXxe = makeZip({
+      'ppt/slides/slide1.xml': `<?xml version="1.0"?><!DOCTYPE sld [<!ENTITY xxe "secret">]>
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <a:p><a:r><a:t>&xxe;</a:t></a:r></a:p>
+</p:sld>`,
+    })
+    await assert.rejects(() => bookDocument(pptxXxe, 'pptx'), /invalid/)
+
+    const xlsxXxe = makeZip({
+      'xl/sharedStrings.xml': `<?xml version="1.0"?><!DOCTYPE sst [<!ENTITY xxe "secret">]>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <si><t>&xxe;</t></si>
+</sst>`,
+    })
+    await assert.rejects(() => bookDocument(xlsxXxe, 'xlsx'), /invalid/)
+  })
+
+  test('bookDocument dispose() is defined, idempotent, and rejects subsequent serialize() calls', async () => {
+    const model = await bookDocument(
+      makeEpub(
+        `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><body><p>Hello world</p></body></html>`,
+      ),
+      'epub',
+    )
+    assert.equal(typeof model.dispose, 'function')
+    model.dispose!()
+    // Idempotent second call
+    assert.doesNotThrow(() => model.dispose!())
+    await assert.rejects(async () => await model.serialize(['你好世界'], 'only', 'zh-CN'), /cancelled/)
+  })
+
   test('checkRows enforces empty, MAX_ROWS, per-row length, and total character limits', () => {
     assert.throws(() => checkRows([]), /noText/)
     assert.throws(
