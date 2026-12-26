@@ -1,5 +1,5 @@
 import { type Rule, type Settings } from '../shared/settings'
-import { webProvider } from '../shared/catalog'
+import { webProvider, type EngineId } from '../shared/catalog'
 import { codeOf } from '../shared/errors'
 import { cancel, newGroup, translateWithSource, type Translation } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
@@ -12,6 +12,7 @@ import {
   shadowHost,
   discover,
   own,
+  plainText,
   region,
   segments,
   validSelector,
@@ -30,15 +31,18 @@ import { independentPosts } from './sites'
 import { needsSense } from '../shared/senses'
 import { figurativeTopic } from '../shared/social'
 
-type Task = {
+export type Task = {
   item: Segment
   index: number
   state: 'waiting' | 'queued' | 'working' | 'done' | 'failed'
   result?: Translation
   rendered?: Rendered
+  hidden?: boolean
+  provider?: EngineId
   removed?: boolean
   group?: string
   stopProgress?: () => void
+  stopFailure?: () => void
   failure?: string
 }
 
@@ -95,6 +99,7 @@ export class Reader {
     public s: Settings,
     public rule: Rule | undefined,
     private feedback: (error?: string) => void,
+    private onFailure?: (task: Task) => (() => void) | undefined,
   ) {}
 
   get stats() {
@@ -309,12 +314,23 @@ export class Reader {
     const after = sibling(parent.nextElementSibling, true)
     return { localContext: [before?.slice(-240), after?.slice(0, 240)].filter(Boolean).join(' ') }
   }
+  private clearFailure(task: Task) {
+    task.stopFailure?.()
+    task.stopFailure = undefined
+  }
+  private showFailure(task: Task) {
+    this.clearFailure(task)
+    if (task.removed || !task.item.parent.isConnected) return
+    task.stopFailure = this.onFailure?.(task)
+  }
   private async execute(task: Task) {
     const item = snapshot(task.item, this.s, this.rule)
     if (!item || this.changes.has(item.parent)) {
       task.state = 'waiting'
       return
     }
+    this.clearFailure(task)
+    task.failure = undefined
     task.item = item
     task.state = 'working'
     try {
@@ -340,6 +356,7 @@ export class Reader {
       ) {
         // Handles and model-only posts have no translation to add.
         task.state = 'done'
+        task.provider = this.s.provider
         this.feedback()
         return
       }
@@ -356,6 +373,8 @@ export class Reader {
         }
         const resume = readingPosition(this.tasks, item.parent)
         task.result = translated
+        task.hidden = false
+        task.provider = this.s.provider
         task.rendered = renderSegment(item, translated, this.s, task.index)
         resume?.()
       })
@@ -367,6 +386,7 @@ export class Reader {
       task.state = 'failed'
       const error = codeOf(e)
       task.failure = error
+      this.showFailure(task)
       // Never let a late connection error override a rate limit or permission failure.
       if (this.paused === 'manual') return
       const transient =
@@ -393,7 +413,13 @@ export class Reader {
         ].includes(error)
       ) {
         this.paused = transient ? 'network' : 'manual'
-        for (const queued of this.pending) queued.state = transient ? 'waiting' : 'failed'
+        for (const queued of this.pending) {
+          queued.state = transient ? 'waiting' : 'failed'
+          if (!transient) {
+            queued.failure = error
+            this.showFailure(queued)
+          }
+        }
         this.pending = []
       }
     } finally {
@@ -456,7 +482,8 @@ export class Reader {
       for (const tasks of this.tasks.values()) {
         const ready: Task[] = []
         for (const task of tasks) {
-          if (task.state !== 'done' || !task.result || !task.item.parent.isConnected) continue
+          if (task.state !== 'done' || task.hidden || !task.result || !task.item.parent.isConnected)
+            continue
           task.rendered?.restore()
           task.rendered = undefined
           ready.push(task)
@@ -468,6 +495,146 @@ export class Reader {
       }
       resume?.()
     })
+  }
+  taskAt(el: Element): Task | undefined {
+    if (!el.isConnected) return
+    const host = composedClosest(el, own)
+    if (host instanceof HTMLElement && host.dataset.openTranslate === 'translation') {
+      const direct = host.parentElement ? this.tasks.get(host.parentElement) : undefined
+      if (direct && !this.changes.has(host.parentElement!)) {
+        const match = direct.find((task) => !task.removed && task.rendered?.host === host)
+        if (match) return match
+      }
+      for (const [parent, tasks] of this.tasks) {
+        if (this.changes.has(parent)) continue
+        const match = tasks.find((task) => !task.removed && task.rendered?.host === host)
+        if (match) return match
+      }
+      return
+    }
+    if (host) return
+    for (let parent: Element | null = el; parent; parent = parent.parentElement ?? shadowHost(parent)) {
+      if (!(parent instanceof HTMLElement)) continue
+      const tasks = this.tasks.get(parent)
+      if (!tasks) continue
+      if (this.changes.has(parent)) return
+      const active = tasks.filter((t) => !t.removed)
+      if (!active.length) return
+      if (active.length === 1) return active[0]
+      return (
+        active.find((t) => t.item.nodes.some((n) => n === el || n.contains(el) || el.contains(n))) ??
+        active[0]
+      )
+    }
+  }
+  blockText(task: Task): { original: string; translation?: string } | undefined {
+    if (task.removed || !task.item.parent.isConnected) return
+    const original = originalText(task.item)
+    const translation = task.result ? plainText(task.result.text, task.item.marks) : undefined
+    return { original, translation }
+  }
+  toggleBlock(task: Task): boolean {
+    if (task.removed || task.state !== 'done' || !task.result || !task.item.parent.isConnected)
+      return false
+    if (!task.hidden && task.rendered) {
+      this.mutate(() => {
+        const resume = readingPosition(this.tasks, task.item.parent)
+        task.rendered?.restore()
+        task.rendered = undefined
+        resume?.()
+      })
+      task.hidden = true
+      return false
+    }
+    if (task.hidden) {
+      let shown = false
+      this.mutate(() => {
+        if (task.item.nodes.every((n) => n.parentNode === task.item.parent)) {
+          const resume = readingPosition(this.tasks, task.item.parent)
+          task.rendered = renderSegment(task.item, task.result!, this.s, task.index)
+          resume?.()
+          shown = true
+        }
+      })
+      if (shown) task.hidden = false
+      return shown
+    }
+    return false
+  }
+  async retryBlock(task: Task, provider?: EngineId): Promise<boolean> {
+    if (task.removed || !task.item.parent.isConnected) return false
+    const effectiveProvider = provider ?? this.s.provider
+    const priorGroup = task.group
+    if (priorGroup && task.state === 'working') cancel(priorGroup)
+    this.clearFailure(task)
+    task.failure = undefined
+    if (task.rendered) {
+      this.mutate(() => {
+        task.rendered?.restore()
+        task.rendered = undefined
+      })
+    }
+    const item = snapshot(task.item, this.s, this.rule)
+    if (!item || this.changes.has(item.parent)) return false
+    task.item = item
+    task.state = 'working'
+    const group = (task.group = newGroup())
+    task.stopProgress?.()
+    task.stopProgress = showProgress(item, this.s.accent)
+    this.feedback()
+    try {
+      const translated = await translateWithSource(this.s, item.text, group, {
+        hint: item.hint,
+        ...this.paragraphContext(item),
+        webLabel: this.s.enhance && webProvider(effectiveProvider) && isWebLabel(item),
+        webBio: twitter && (item.bio || item.parent.matches(description)),
+        override: effectiveProvider !== this.s.provider ? effectiveProvider : undefined,
+      })
+      if (
+        task.removed ||
+        task.group !== group ||
+        !item.parent.isConnected ||
+        item.nodes.some((n) => n.parentNode !== item.parent)
+      )
+        return false
+      if (this.changes.has(item.parent) || (item.bio && profileBio() !== item.parent)) return false
+      let stale = false
+      this.mutate(() => {
+        if (
+          task.removed ||
+          task.group !== group ||
+          this.changes.has(item.parent) ||
+          !item.parent.isConnected ||
+          item.nodes.some((n) => n.parentNode !== item.parent)
+        ) {
+          stale = true
+          return
+        }
+        const resume = readingPosition(this.tasks, item.parent)
+        task.result = translated
+        task.hidden = false
+        task.provider = effectiveProvider
+        task.rendered = renderSegment(item, translated, this.s, task.index)
+        resume?.()
+      })
+      if (stale) return false
+      task.state = 'done'
+      this.feedback()
+      return true
+    } catch (e) {
+      if (task.removed || task.group !== group) return false
+      task.state = 'failed'
+      const error = codeOf(e)
+      task.failure = error
+      this.showFailure(task)
+      this.feedback(error)
+      return false
+    } finally {
+      if (task.group === group) {
+        task.stopProgress?.()
+        task.stopProgress = undefined
+      }
+    }
   }
   original(el: Element) {
     if (this.s.mode !== 'only' || !el.isConnected) return
@@ -484,6 +651,7 @@ export class Reader {
       const item = tasks.find(
         (task) =>
           task.state === 'done' &&
+          !task.hidden &&
           task.rendered &&
           (host ? task.rendered.host === host : tasks.length === 1 && !task.rendered.host),
       )
@@ -516,6 +684,7 @@ export class Reader {
       task.removed = true
       task.stopProgress?.()
       task.stopProgress = undefined
+      this.clearFailure(task)
       if (task.group && task.state === 'working') cancel(task.group)
       task.rendered?.restore()
     }

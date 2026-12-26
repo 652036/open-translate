@@ -78,6 +78,14 @@ export function SettingsPage() {
       ),
     ],
     [
+      'paragraphBar',
+      t('段落操作栏', 'Paragraph action bar'),
+      t(
+        '悬停或聚焦已译或失败段落时，显示重试、复制、收藏、切换原文和更换引擎按钮。',
+        'Show retry, copy, save, original toggle and engine controls when hovering or focusing a translated or failed paragraph.',
+      ),
+    ],
+    [
       'hover',
       t('悬停翻译', 'Hover translation'),
       t(

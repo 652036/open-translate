@@ -1,13 +1,16 @@
 import { type Bookmark, normalizeSettings } from '../shared/settings'
 import type { Protocol } from '../shared/messages'
-import { withSettings, withBookmark, type State } from '../shared/state'
-export { publicConfig, secret, approved } from '../shared/state'
+import { withSettings, withAlternateApproval, withBookmark, type State } from '../shared/state'
+import type { EngineId } from '../shared/catalog'
+export { publicConfig, secret, approved, approvedFor } from '../shared/state'
 let snapshot: Promise<State> | undefined
 // Loading settings once per segment would repeatedly deserialize a potentially large glossary.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (
     area === 'local' &&
-    ['preferences', 'vault', 'approved', 'connectionId'].some((k) => Object.hasOwn(changes, k))
+    ['preferences', 'vault', 'approved', 'approvedAlternates', 'connectionId'].some((k) =>
+      Object.hasOwn(changes, k),
+    )
   )
     snapshot = undefined
 })
@@ -22,16 +25,21 @@ export function readState(): Promise<State> {
   return snapshot
 }
 async function loadState(): Promise<State> {
-  const { preferences, vault, approved, connectionId } = await chrome.storage.local.get([
-    'preferences',
-    'vault',
-    'approved',
-    'connectionId',
-  ])
+  const { preferences, vault, approved, approvedAlternates, connectionId } =
+    await chrome.storage.local.get([
+      'preferences',
+      'vault',
+      'approved',
+      'approvedAlternates',
+      'connectionId',
+    ])
   return {
     settings: normalizeSettings(preferences, chrome.i18n.getUILanguage()),
     vault: (vault as State['vault']) || {},
     approved: approved as string | undefined,
+    approvedAlternates: Array.isArray(approvedAlternates)
+      ? approvedAlternates.filter((s): s is string => typeof s === 'string')
+      : [],
     connectionId: typeof connectionId === 'string' ? connectionId : undefined,
   }
 }
@@ -42,7 +50,16 @@ export async function saveState(state: State, change: Protocol['save'][0], revok
     preferences: settings,
     vault,
     approved: next.approved || '',
+    approvedAlternates: next.approvedAlternates ?? [],
     connectionId: next.connectionId ?? null,
+  })
+  snapshot = Promise.resolve(next)
+  return next
+}
+export async function saveAlternateApproval(state: State, override: EngineId) {
+  const next = withAlternateApproval(state, override)
+  await chrome.storage.local.set({
+    approvedAlternates: next.approvedAlternates ?? [],
   })
   snapshot = Promise.resolve(next)
   return next

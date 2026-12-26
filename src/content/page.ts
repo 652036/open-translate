@@ -1,16 +1,19 @@
 import { matchingRule, choose, type Settings } from '../shared/settings'
-import { webProvider } from '../shared/catalog'
+import { engine, webProvider, type EngineId } from '../shared/catalog'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
+import { explain } from '../shared/errors'
 import { normalizeLang } from '../shared/languages'
 import { twitter } from './twitter'
 import { compact, hasWords } from '../shared/text'
-import { Reader } from './reader'
-import { Overlay } from './overlay'
+import { Reader, type Task } from './reader'
+import { Overlay, segmentRect } from './overlay'
 import { Captions, supportsPageCaptions } from './captions'
 import { Voice, selectedMedia } from './voice'
 import { captureDraft } from './input'
 import { blockAt, own, segments, snapshot, validSelector } from './segments'
 import { needsSense, selectionWindow, sourceSentence } from '../shared/senses'
+
+const quickFreeEngines: EngineId[] = ['google', 'bing', 'mymemory', 'native']
 
 function effective(config: Config) {
   const rule = matchingRule(config.settings.rules, location.hostname)
@@ -19,7 +22,15 @@ function effective(config: Config) {
     target: rule?.target ?? config.settings.target,
     style: rule?.style ?? config.settings.style,
   }
-  return { settings, rule, approved: config.approved, blocked: rule?.action === 'never' }
+  const approvedEngines = config.approvedEngines ?? (config.approved ? [settings.provider] : [])
+  return {
+    settings,
+    rule,
+    approved: config.approved,
+    configured: config.configured,
+    approvedEngines: [...approvedEngines],
+    blocked: rule?.action === 'never',
+  }
 }
 function selection({ settings: s, rule }: ReturnType<typeof effective>) {
   const selected = getSelection()
@@ -106,24 +117,41 @@ export async function mountPage(hooks: PageHooks = {}) {
   let active = effective(config)
   const overlay = new Overlay(active.settings)
   let report = 0
-  const reader = new Reader(active.settings, active.rule, (err) => {
-    if (
-      err === 'noText' &&
-      !((pageRequested || captions.enabled || voice) && document.querySelector('video'))
-    )
-      overlay.info(
-        t(
-          '未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。',
-          'No matching text. Check the target language or try Alt+W for the whole page.',
-        ),
+  const reader = new Reader(
+    active.settings,
+    active.rule,
+    (err) => {
+      if (
+        err === 'noText' &&
+        !((pageRequested || captions.enabled || voice) && document.querySelector('video'))
       )
-    else if (err && err !== 'noText') overlay.error(err)
-    if (hooks.changed && !report)
-      report = window.setTimeout(() => {
-        report = 0
-        hooks.changed?.(state())
-      }, 150)
-  })
+        overlay.info(
+          t(
+            '未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。',
+            'No matching text. Check the target language or try Alt+W for the whole page.',
+          ),
+        )
+      else if (err && err !== 'noText') overlay.error(err)
+      if (hooks.changed && !report)
+        report = window.setTimeout(() => {
+          report = 0
+          hooks.changed?.(state())
+        }, 150)
+    },
+    (task) => {
+      const errorText = explain(task.failure ?? 'failed', active.settings.locale)
+      return overlay.failureBadge(
+        task.item,
+        errorText,
+        () => {
+          void retrySingle(task, task.provider)
+        },
+        () => {
+          if (active.settings.paragraphBar && !active.blocked) openBar(task)
+        },
+      )
+    },
+  )
   const floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect())
   const captions = new Captions(
     active.settings,
@@ -263,6 +291,7 @@ export async function mountPage(hooks: PageHooks = {}) {
       before.settings.cache !== s.cache ||
       before.settings.captionPreload !== s.captionPreload ||
       JSON.stringify(before.settings.glossary) !== JSON.stringify(s.glossary)
+    if (next.blocked || !next.approved || !s.paragraphBar || changed || rescan) closeBar()
     if (next.blocked || !next.approved || changed || rescan) {
       reader.stop()
       if (!resume || next.blocked || !next.approved) pageRequested = false
@@ -289,32 +318,60 @@ export async function mountPage(hooks: PageHooks = {}) {
     syncCaptions(resetCaptions)
     update()
   }
-  function authorized(run: () => void) {
+  function authorized(run: () => void, providerId?: EngineId) {
     if (active.blocked) {
       overlay.error('blocked')
       return
     }
-    if (active.approved) {
+    const targetProvider = providerId ?? active.settings.provider
+    const isPrimary = targetProvider === active.settings.provider
+    if (
+      targetProvider === 'native' ||
+      (isPrimary && active.approved) ||
+      active.approvedEngines.includes(targetProvider)
+    ) {
       run()
       return
     }
-    const confirm = hooks.confirm ?? ((accept: () => void) => overlay.consent(accept))
+    const confirm =
+      isPrimary && hooks.confirm
+        ? hooks.confirm
+        : (accept: () => void) => overlay.consent(accept, targetProvider)
     const requested = active.settings
     confirm(async () => {
       try {
-        await confirmProvider(requested)
+        await confirmProvider(requested, isPrimary ? undefined : targetProvider)
         if (
           active.blocked ||
           requested.provider !== active.settings.provider ||
           requested.connectionId !== active.settings.connectionId
         )
           throw new Error('changed')
-        active.approved = true
+        if (isPrimary) active.approved = true
+        if (!active.approvedEngines.includes(targetProvider)) active.approvedEngines.push(targetProvider)
         run()
       } catch (err) {
         overlay.error(err)
       }
     })
+  }
+  function availableEngines(): EngineId[] {
+    const list: EngineId[] = []
+    const add = (id: EngineId) => {
+      if (!list.includes(id)) list.push(id)
+    }
+    add(active.settings.provider)
+    for (const id of active.configured) add(id)
+    for (const id of quickFreeEngines) {
+      if (engine(id).free) add(id)
+    }
+    return list
+  }
+  function retrySingle(task: Task, override?: EngineId) {
+    const targetProvider = override ?? active.settings.provider
+    authorized(() => {
+      void reader.retryBlock(task, targetProvider)
+    }, targetProvider)
   }
   function write(automatic = false) {
     const draft = captureDraft(automatic)
@@ -350,6 +407,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     }
     if (name === 'stop' || (name === 'toggle' && reader.running)) {
       endHover()
+      closeBar()
       reader.stop()
       pageRequested = false
       syncCaptions()
@@ -397,6 +455,192 @@ export async function mountPage(hooks: PageHooks = {}) {
           authorized(() => void overlay.preview(sel.text, sel.rect, undefined, sel)),
         )
     })
+  })
+  let barTask: Task | undefined
+  let barShowTimer = 0
+  let barHideTimer = 0
+  let barRepositionFrame = 0
+  let barHovered = false
+  let barReturnFocus: HTMLElement | undefined
+  function closeBar() {
+    clearTimeout(barShowTimer)
+    clearTimeout(barHideTimer)
+    barShowTimer = 0
+    barHideTimer = 0
+    if (barRepositionFrame) cancelAnimationFrame(barRepositionFrame)
+    barRepositionFrame = 0
+    barTask = undefined
+    barHovered = false
+    overlay.hideActionBar()
+  }
+  function scheduleCloseBar() {
+    clearTimeout(barShowTimer)
+    barShowTimer = 0
+    if (barHideTimer) return
+    barHideTimer = window.setTimeout(() => {
+      barHideTimer = 0
+      if (!barHovered && !overlay.hasActionBarFocus()) closeBar()
+    }, 220)
+  }
+  function openBar(task: Task) {
+    clearTimeout(barShowTimer)
+    clearTimeout(barHideTimer)
+    barShowTimer = 0
+    barHideTimer = 0
+    if (
+      !active.settings.paragraphBar ||
+      active.blocked ||
+      task.removed ||
+      (task.state !== 'done' && task.state !== 'failed')
+    )
+      return
+    const rect = segmentRect(task.item, task.rendered?.host)
+    const texts = reader.blockText(task)
+    if (!rect || !texts) return
+    barTask = task
+    const failed = task.state === 'failed'
+    overlay.showActionBar({
+      rect,
+      original: texts.original,
+      translation: texts.translation,
+      source: active.settings.source,
+      target: active.settings.target,
+      hidden: task.hidden,
+      failed,
+      errorText: failed ? explain(task.failure ?? 'failed', active.settings.locale) : undefined,
+      currentEngine: task.provider ?? active.settings.provider,
+      engines: availableEngines(),
+      onRetry: () => {
+        closeBar()
+        retrySingle(task, task.provider)
+      },
+      onToggle:
+        task.state === 'done' && task.result
+          ? () => {
+              const shown = reader.toggleBlock(task)
+              const nextRect = segmentRect(task.item, task.rendered?.host)
+              if (nextRect) overlay.repositionActionBar(nextRect)
+              return shown
+            }
+          : undefined,
+      onSwitchEngine: (id) => {
+        closeBar()
+        retrySingle(task, id)
+      },
+      onPointerEnter: () => {
+        barHovered = true
+        clearTimeout(barHideTimer)
+        barHideTimer = 0
+      },
+      onPointerLeave: () => {
+        barHovered = false
+        scheduleCloseBar()
+      },
+      onFocusIn: () => {
+        clearTimeout(barHideTimer)
+        barHideTimer = 0
+      },
+      onFocusOut: () => {
+        window.setTimeout(() => {
+          if (!barHovered && !overlay.hasActionBarFocus()) closeBar()
+        }, 0)
+      },
+    })
+  }
+  function repositionBar() {
+    barRepositionFrame = 0
+    if (!barTask || !overlay.hasActionBar()) return
+    if (barTask.removed || !barTask.item.parent.isConnected) {
+      closeBar()
+      return
+    }
+    const rect = segmentRect(barTask.item, barTask.rendered?.host)
+    if (rect) overlay.repositionActionBar(rect)
+    else closeBar()
+  }
+  function scheduleRepositionBar() {
+    if (barTask && overlay.hasActionBar() && !barRepositionFrame)
+      barRepositionFrame = requestAnimationFrame(repositionBar)
+  }
+  document.addEventListener(
+    'mousemove',
+    (e) => {
+      if (!e.isTrusted || !active.settings.paragraphBar || active.blocked || e.buttons) return
+      if (active.settings.hover && e.getModifierState(active.settings.hoverKey)) return
+      const target = e.composedPath()[0] ?? e.target
+      if (target === overlay.host) {
+        clearTimeout(barHideTimer)
+        barHideTimer = 0
+        return
+      }
+      if (!(target instanceof Element)) {
+        if (barTask) scheduleCloseBar()
+        return
+      }
+      const task = reader.taskAt(target)
+      if (task && (task.state === 'done' || task.state === 'failed')) {
+        clearTimeout(barHideTimer)
+        barHideTimer = 0
+        if (task !== barTask || !overlay.hasActionBar()) {
+          clearTimeout(barShowTimer)
+          barShowTimer = window.setTimeout(() => {
+            barShowTimer = 0
+            if (target.isConnected && !task.removed) openBar(task)
+          }, 150)
+        }
+      } else if (barTask) {
+        scheduleCloseBar()
+      }
+    },
+    { passive: true },
+  )
+  document.addEventListener(
+    'focusin',
+    (e) => {
+      if (!active.settings.paragraphBar || active.blocked) return
+      const target = e.composedPath()[0] ?? e.target
+      if (target === overlay.host) return
+      if (target instanceof Element) {
+        const task = reader.taskAt(target)
+        if (task && (task.state === 'done' || task.state === 'failed')) {
+          barReturnFocus = target instanceof HTMLElement ? target : undefined
+          openBar(task)
+          return
+        }
+      }
+      if (barTask && !overlay.hasActionBarFocus()) closeBar()
+    },
+    true,
+  )
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (
+        e.isTrusted &&
+        e.altKey &&
+        e.key === 'Enter' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        barTask &&
+        overlay.hasActionBar()
+      ) {
+        e.preventDefault()
+        overlay.focusActionBar()
+      } else if (e.key === 'Escape' && barTask) {
+        const back = overlay.hasActionBarFocus() ? barReturnFocus : undefined
+        closeBar()
+        if (back?.isConnected) back.focus()
+      }
+    },
+    true,
+  )
+  window.addEventListener('scroll', scheduleRepositionBar, { capture: true, passive: true })
+  window.addEventListener('resize', scheduleRepositionBar, { passive: true })
+  window.addEventListener('popstate', closeBar)
+  window.addEventListener('hashchange', closeBar)
+  document.addEventListener('mouseleave', () => {
+    if (barTask) scheduleCloseBar()
   })
   let hover = 0
   let hovered: Element | undefined

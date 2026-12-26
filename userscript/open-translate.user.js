@@ -9498,8 +9498,11 @@
       return reply.value;
     }
   }
-  function confirmProvider({ provider, connectionId }) {
-    return rpc("approve", { provider, connectionId });
+  function confirmProvider({ provider, connectionId }, override) {
+    return rpc(
+      "approve",
+      override && override !== provider ? { provider, connectionId, override } : { provider, connectionId }
+    );
   }
   async function testSavedService(s3, group) {
     let target = s3.target === "en" ? "zh-CN" : s3.target;
@@ -9517,21 +9520,22 @@
     return (await translateWithSource(...args)).text;
   }
   async function translateWithSource(s3, text, group, options = {}) {
-    let { source = s3.source, target = s3.target, hint } = options;
+    let { source = s3.source, target = s3.target, hint } = options, effectiveProvider = options.override ?? s3.provider;
     if (text.length > 3e4) throw new Error("length");
-    return s3.provider === "native" ? { text: await localTranslate(s3, text, source, target, hint) } : rpc("translate", {
+    return effectiveProvider === "native" ? { text: await localTranslate(s3, text, source, target, hint) } : rpc("translate", {
       text,
       group,
       hint,
       realtime: options.realtime,
-      previous: s3.profiles[s3.provider]?.context ? options.previous : void 0,
-      webPrevious: s3.profiles[s3.provider]?.pageContext ? options.webPrevious : void 0,
+      previous: s3.profiles[effectiveProvider]?.context ? options.previous : void 0,
+      webPrevious: s3.profiles[effectiveProvider]?.pageContext ? options.webPrevious : void 0,
       webLabel: options.webLabel,
       webBio: options.webBio,
-      frame: s3.profiles[s3.provider]?.selectionContext ? options.frame : void 0,
-      senses: s3.enhance && webProvider(s3.provider) && needsSense(text, source, target) ? options.senses ?? senseHints(text, options.localContext ?? options.previous) : void 0,
+      frame: s3.profiles[effectiveProvider]?.selectionContext ? options.frame : void 0,
+      senses: s3.enhance && webProvider(effectiveProvider) && needsSense(text, source, target) ? options.senses ?? senseHints(text, options.localContext ?? options.previous) : void 0,
       provider: s3.provider,
       connectionId: s3.connectionId,
+      override: options.override && options.override !== s3.provider ? options.override : void 0,
       source,
       target
     });
@@ -9949,6 +9953,7 @@
       tone: "natural",
       floating: !0,
       selection: !0,
+      paragraphBar: !0,
       hover: !1,
       hoverKey: "Alt",
       tripleSpace: !1,
@@ -9999,6 +10004,7 @@
     for (let key of [
       "floating",
       "selection",
+      "paragraphBar",
       "hover",
       "tripleSpace",
       "subtitles",
@@ -10111,6 +10117,14 @@
         t3(
           "选中文字后显示翻译按钮，点击后才会发送文字。",
           "Show a button after selection. Only translate when clicked."
+        )
+      ],
+      [
+        "paragraphBar",
+        t3("段落操作栏", "Paragraph action bar"),
+        t3(
+          "悬停或聚焦已译或失败段落时，显示重试、复制、收藏、切换原文和更换引擎按钮。",
+          "Show retry, copy, save, original toggle and engine controls when hovering or focusing a translated or failed paragraph."
         )
       ],
       [
@@ -11217,8 +11231,11 @@
   };
 
   // src/shared/state.ts
+  function signatureFor(s3, id = s3.provider) {
+    return JSON.stringify([id, endpoint(id, s3.profiles[id])]);
+  }
   function signature(s3) {
-    return JSON.stringify([s3.provider, endpoint(s3.provider, s3.profiles[s3.provider])]);
+    return signatureFor(s3, s3.provider);
   }
   function secret(state, id) {
     return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]));
@@ -11227,14 +11244,20 @@
     let entry = vault?.[id];
     return entry && entry.url === url && typeof entry.key == "string" ? entry.key : void 0;
   }
+  function approvedFor(state, id = state.settings.provider) {
+    if (id === "native") return !0;
+    let sig = signatureFor(state.settings, id);
+    return sig === state.approved || !!state.approvedAlternates?.includes(sig);
+  }
   function approved(state) {
-    return state.settings.provider === "native" || signature(state.settings) === state.approved;
+    return approvedFor(state, state.settings.provider);
   }
   function publicConfig(state) {
     return {
       settings: { ...state.settings, connectionId: state.connectionId },
       approved: approved(state),
-      configured: engineIds.filter((id) => !!secret(state, id))
+      configured: engineIds.filter((id) => !!secret(state, id)),
+      approvedEngines: engineIds.filter((id) => approvedFor(state, id))
     };
   }
   function uniqueId() {
@@ -11250,14 +11273,29 @@
       if (typeof key != "string" || key.length > 4096 || /[\r\n]/.test(key)) throw new Error("key");
       key.trim() ? vault[id] = { key: key.trim(), url } : delete vault[id];
     }
-    let changed = revoke || key !== void 0 || signature(state.settings) !== signature(settings) || JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id]), next = {
+    let changed = revoke || key !== void 0 || signature(state.settings) !== signature(settings) || JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id]), validAlternates = revoke ? [] : (state.approvedAlternates ?? []).filter(
+      (sig) => engineIds.some(
+        (engineId) => sig === signatureFor(settings, engineId) && (engine(engineId).free || !!boundKey(vault, engineId, endpoint(engineId, settings.profiles[engineId])))
+      )
+    ), next = {
       settings,
       vault,
       approved: approve ? signature(settings) : changed ? "" : state.approved,
+      approvedAlternates: validAlternates,
       connectionId: changed ? uniqueId() : state.connectionId
     };
     if (approve && !engine(id).free && !secret(next, id)) throw new Error("key");
     return next;
+  }
+  function withAlternateApproval(state, override) {
+    if (!engineIds.includes(override)) throw new Error("invalid");
+    if (!engine(override).free && !secret(state, override)) throw new Error("key");
+    if (override === "native") return state;
+    let sig = signatureFor(state.settings, override), existing = state.approvedAlternates ?? [];
+    return sig === state.approved || existing.includes(sig) ? state : {
+      ...state,
+      approvedAlternates: [...existing, sig]
+    };
   }
   function withBookmark(bookmarks, data) {
     let { original, translation, source, target } = data;
@@ -13263,13 +13301,16 @@
   function attrExcluded(rule, bio = !1) {
     return buildExcluded(persistentForbidden, rule, !1, bio);
   }
-  function originalText(item) {
-    return item.text.replace(/(⟦\d+⟧)\n/g, "$1").replace(marker, (_3, id) => {
-      let mark = item.marks[Number(id)];
+  function plainText(text, marks) {
+    return text.replace(/(⟦\d+⟧)\n/g, "$1").replace(marker, (_3, id) => {
+      let mark = marks[Number(id)];
       return mark ? "value" in mark ? mark.value : mark.type === "br" || mark.type === "newline" ? `
 ` : "" : "";
     }).replace(/[ \t]+\n/g, `
 `);
+  }
+  function originalText(item) {
+    return plainText(item.text, item.marks);
   }
   var labels3 = "a,button,label,summary,nav,h1,h2,h3,h4,h5,h6,[role=button],[role=link],[role=menuitem],[role=tab]";
   function isWebLabel(item) {
@@ -13890,14 +13931,16 @@
     return !1;
   }
   var Reader = class {
-    constructor(s3, rule, feedback) {
+    constructor(s3, rule, feedback, onFailure) {
       this.s = s3;
       this.rule = rule;
       this.feedback = feedback;
+      this.onFailure = onFailure;
     }
     s;
     rule;
     feedback;
+    onFailure;
     running = !1;
     lastError;
     group = newGroup();
@@ -14056,13 +14099,19 @@
       let after = sibling(parent.nextElementSibling, !0);
       return { localContext: [before?.slice(-240), after?.slice(0, 240)].filter(Boolean).join(" ") };
     }
+    clearFailure(task) {
+      task.stopFailure?.(), task.stopFailure = void 0;
+    }
+    showFailure(task) {
+      this.clearFailure(task), !(task.removed || !task.item.parent.isConnected) && (task.stopFailure = this.onFailure?.(task));
+    }
     async execute(task) {
       let item = snapshot(task.item, this.s, this.rule);
       if (!item || this.changes.has(item.parent)) {
         task.state = "waiting";
         return;
       }
-      task.item = item, task.state = "working";
+      this.clearFailure(task), task.failure = void 0, task.item = item, task.state = "working";
       try {
         task.stopProgress = showProgress(item, this.s.accent), (twitter || independentPosts()) && (task.group = newGroup());
         let translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
@@ -14073,7 +14122,7 @@
         });
         if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return;
         if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
-          task.state = "done", this.feedback();
+          task.state = "done", task.provider = this.s.provider, this.feedback();
           return;
         }
         let stale = !1;
@@ -14083,14 +14132,14 @@
             return;
           }
           let resume = readingPosition(this.tasks, item.parent);
-          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.();
+          task.result = translated, task.hidden = !1, task.provider = this.s.provider, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.();
         }), stale) return;
         task.state = "done", this.feedback();
       } catch (e3) {
         if (task.removed) return;
         task.state = "failed";
         let error = codeOf(e3);
-        if (task.failure = error, this.paused === "manual") return;
+        if (task.failure = error, this.showFailure(task), this.paused === "manual") return;
         let transient = this.running && webProvider(this.s.provider) && (error === "network" || error === "timeout"), notice = transient && this.attempts < recoveryDelays.length ? "networkRetry" : error;
         if (this.lastError !== notice && (!this.attempts || notice !== "networkRetry") && this.feedback(notice), this.lastError = notice, transient || [
           "key",
@@ -14107,7 +14156,8 @@
           "download"
         ].includes(error)) {
           this.paused = transient ? "network" : "manual";
-          for (let queued of this.pending) queued.state = transient ? "waiting" : "failed";
+          for (let queued of this.pending)
+            queued.state = transient ? "waiting" : "failed", transient || (queued.failure = error, this.showFailure(queued));
           this.pending = [];
         }
       } finally {
@@ -14145,12 +14195,100 @@
         for (let tasks of this.tasks.values()) {
           let ready = [];
           for (let task of tasks)
-            task.state !== "done" || !task.result || !task.item.parent.isConnected || (task.rendered?.restore(), task.rendered = void 0, ready.push(task));
+            task.state !== "done" || task.hidden || !task.result || !task.item.parent.isConnected || (task.rendered?.restore(), task.rendered = void 0, ready.push(task));
           for (let task of ready)
             task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && (task.rendered = renderSegment(task.item, task.result, s3, task.index));
         }
         resume?.();
       });
+    }
+    taskAt(el) {
+      if (!el.isConnected) return;
+      let host = composedClosest(el, own);
+      if (host instanceof HTMLElement && host.dataset.openTranslate === "translation") {
+        let direct = host.parentElement ? this.tasks.get(host.parentElement) : void 0;
+        if (direct && !this.changes.has(host.parentElement)) {
+          let match = direct.find((task) => !task.removed && task.rendered?.host === host);
+          if (match) return match;
+        }
+        for (let [parent, tasks] of this.tasks) {
+          if (this.changes.has(parent)) continue;
+          let match = tasks.find((task) => !task.removed && task.rendered?.host === host);
+          if (match) return match;
+        }
+        return;
+      }
+      if (!host)
+        for (let parent = el; parent; parent = parent.parentElement ?? shadowHost(parent)) {
+          if (!(parent instanceof HTMLElement)) continue;
+          let tasks = this.tasks.get(parent);
+          if (!tasks) continue;
+          if (this.changes.has(parent)) return;
+          let active2 = tasks.filter((t3) => !t3.removed);
+          return active2.length ? active2.length === 1 ? active2[0] : active2.find((t3) => t3.item.nodes.some((n2) => n2 === el || n2.contains(el) || el.contains(n2))) ?? active2[0] : void 0;
+        }
+    }
+    blockText(task) {
+      if (task.removed || !task.item.parent.isConnected) return;
+      let original = originalText(task.item), translation = task.result ? plainText(task.result.text, task.item.marks) : void 0;
+      return { original, translation };
+    }
+    toggleBlock(task) {
+      if (task.removed || task.state !== "done" || !task.result || !task.item.parent.isConnected)
+        return !1;
+      if (!task.hidden && task.rendered)
+        return this.mutate(() => {
+          let resume = readingPosition(this.tasks, task.item.parent);
+          task.rendered?.restore(), task.rendered = void 0, resume?.();
+        }), task.hidden = !0, !1;
+      if (task.hidden) {
+        let shown = !1;
+        return this.mutate(() => {
+          if (task.item.nodes.every((n2) => n2.parentNode === task.item.parent)) {
+            let resume = readingPosition(this.tasks, task.item.parent);
+            task.rendered = renderSegment(task.item, task.result, this.s, task.index), resume?.(), shown = !0;
+          }
+        }), shown && (task.hidden = !1), shown;
+      }
+      return !1;
+    }
+    async retryBlock(task, provider) {
+      if (task.removed || !task.item.parent.isConnected) return !1;
+      let effectiveProvider = provider ?? this.s.provider, priorGroup = task.group;
+      priorGroup && task.state === "working" && cancel(priorGroup), this.clearFailure(task), task.failure = void 0, task.rendered && this.mutate(() => {
+        task.rendered?.restore(), task.rendered = void 0;
+      });
+      let item = snapshot(task.item, this.s, this.rule);
+      if (!item || this.changes.has(item.parent)) return !1;
+      task.item = item, task.state = "working";
+      let group = task.group = newGroup();
+      task.stopProgress?.(), task.stopProgress = showProgress(item, this.s.accent), this.feedback();
+      try {
+        let translated = await translateWithSource(this.s, item.text, group, {
+          hint: item.hint,
+          ...this.paragraphContext(item),
+          webLabel: this.s.enhance && webProvider(effectiveProvider) && isWebLabel(item),
+          webBio: twitter && (item.bio || item.parent.matches(description)),
+          override: effectiveProvider !== this.s.provider ? effectiveProvider : void 0
+        });
+        if (task.removed || task.group !== group || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return !1;
+        let stale = !1;
+        return this.mutate(() => {
+          if (task.removed || task.group !== group || this.changes.has(item.parent) || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent)) {
+            stale = !0;
+            return;
+          }
+          let resume = readingPosition(this.tasks, item.parent);
+          task.result = translated, task.hidden = !1, task.provider = effectiveProvider, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.();
+        }), stale ? !1 : (task.state = "done", this.feedback(), !0);
+      } catch (e3) {
+        if (task.removed || task.group !== group) return !1;
+        task.state = "failed";
+        let error = codeOf(e3);
+        return task.failure = error, this.showFailure(task), this.feedback(error), !1;
+      } finally {
+        task.group === group && (task.stopProgress?.(), task.stopProgress = void 0);
+      }
     }
     original(el) {
       if (this.s.mode !== "only" || !el.isConnected) return;
@@ -14161,7 +14299,7 @@
         if (!tasks) continue;
         if (this.changes.has(parent)) return;
         let item = tasks.find(
-          (task) => task.state === "done" && task.rendered && (host ? task.rendered.host === host : tasks.length === 1 && !task.rendered.host)
+          (task) => task.state === "done" && !task.hidden && task.rendered && (host ? task.rendered.host === host : tasks.length === 1 && !task.rendered.host)
         );
         return item ? originalText(item.item) : void 0;
       }
@@ -14182,7 +14320,7 @@
     untrack(parent) {
       this.nearby.delete(parent), this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
-        task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
+        task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, this.clearFailure(task), task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
     }
     onMutation(records) {
@@ -14276,6 +14414,24 @@
   };
 
   // src/content/overlay.ts
+  function segmentRect(item, renderedHost) {
+    let { parent, nodes } = item;
+    if (!parent.isConnected || parent.checkVisibility && !parent.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }))
+      return;
+    let inView = (r3) => r3.width > 0 && r3.height > 0 && r3.bottom > 0 && r3.top < innerHeight && r3.right > 0 && r3.left < innerWidth, left = 1 / 0, top = 1 / 0, right = -1 / 0, bottom = -1 / 0, include = (r3) => {
+      inView(r3) && (left = Math.min(left, r3.left), top = Math.min(top, r3.top), right = Math.max(right, r3.right), bottom = Math.max(bottom, r3.bottom));
+    };
+    if (document.createRange && nodes.length && nodes[0].parentNode === parent && nodes.at(-1).parentNode === parent) {
+      let range = document.createRange();
+      range.setStartBefore(nodes[0]), range.setEndAfter(nodes.at(-1));
+      let rects = range.getClientRects();
+      for (let i4 = 0; i4 < rects.length; i4++) include(rects[i4]);
+    }
+    if (renderedHost?.isConnected && include(renderedHost.getBoundingClientRect()), left < right && top < bottom)
+      return new DOMRect(left, top, right - left, bottom - top);
+    let box = parent.getBoundingClientRect();
+    if (inView(box)) return box;
+  }
   function element(tag, cls = "", text = "") {
     let node = document.createElement(tag);
     return node.className = cls, node.textContent = text, node;
@@ -14324,12 +14480,26 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
 .capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
+.action-bar{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:4px 6px;box-shadow:0 4px 18px #09261c24,0 1px 4px #09261c12;max-width:calc(100vw - 24px);z-index:2}
+.action-bar button{font-size:12px;padding:4px 8px;border-radius:8px;line-height:1.3}
+.action-bar button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.action-bar .err-note{font-size:11px;color:#b42318;padding:0 4px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(prefers-color-scheme:dark){.system .action-bar .err-note{color:#fda29b}}
+.dark .action-bar .err-note{color:#fda29b}
+.engine-wrap{position:relative;display:inline-flex}
+.engine-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:172px;max-height:220px;overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 8px 28px #09261c29;display:flex;flex-direction:column;gap:2px;z-index:3}
+.engine-menu[hidden]{display:none}
+.engine-menu button{text-align:left;width:100%;background:transparent;padding:6px 9px;font-size:12px;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.engine-menu button:hover{background:var(--surface);filter:none}
+.engine-menu button.current{color:var(--accent);font-weight:650}
+.badges{inset:0;pointer-events:none!important;z-index:1}
+.badge{position:fixed;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;font-size:11px;font-weight:700;line-height:1;background:#b42318;color:#fff;border:1px solid #ffffff66;box-shadow:0 2px 8px #00000028}
+@media(prefers-color-scheme:dark){.system .badge{background:#d92d20;border-color:#00000055}}
+.dark .badge{background:#d92d20;border-color:#00000055}
 `, Overlay = class {
     constructor(s3) {
       this.s = s3;
-      this.host.dataset.openTranslate = "controls", this.host.translate = !1;
-      let root = this.host.attachShadow({ mode: "closed" });
-      addSheet(root, sheet), root.append(this.wrap), document.documentElement.append(this.host), document.addEventListener(
+      this.host.dataset.openTranslate = "controls", this.host.translate = !1, this.root = this.host.attachShadow({ mode: "closed" }), addSheet(this.root, sheet), this.wrap.append(this.badges), this.root.append(this.wrap), document.documentElement.append(this.host), document.addEventListener(
         "pointerdown",
         (e3) => {
           e3.target !== this.host && this.dismiss();
@@ -14351,13 +14521,16 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     }
     s;
     host = element("div");
+    root;
     wrap = element("div", "wrap");
+    badges = element("div", "badges");
     float;
     floatingRect() {
       return this.float?.getBoundingClientRect();
     }
     panel;
     quick;
+    actionBar;
     originalTip;
     toast;
     timer = 0;
@@ -14384,10 +14557,131 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.info(explain(err2, this.s.locale));
     }
     dismiss() {
-      this.hideOriginal(), this.clearSlot("panel"), this.clearSlot("quick"), this.clearSlot("capture"), this.group && cancel(this.group), this.group = "";
+      this.hideOriginal(), this.hideActionBar(), this.clearSlot("panel"), this.clearSlot("quick"), this.clearSlot("capture"), this.group && cancel(this.group), this.group = "";
     }
     hideOriginal() {
       this.clearSlot("originalTip");
+    }
+    hideActionBar() {
+      this.clearSlot("actionBar");
+    }
+    hasActionBar() {
+      return !!this.actionBar;
+    }
+    hasActionBarFocus() {
+      return !!(this.actionBar && this.root.activeElement && this.actionBar.contains(this.root.activeElement));
+    }
+    focusActionBar() {
+      let first = this.actionBar?.querySelector("button");
+      return first ? (first.focus(), !0) : !1;
+    }
+    repositionActionBar(rect) {
+      this.actionBar && position(this.actionBar, rect);
+    }
+    showActionBar(opts) {
+      if (this.hideActionBar(), this.capture || this.panel) return;
+      let bar = element("div", "action-bar");
+      if (bar.setAttribute("role", "toolbar"), bar.setAttribute("aria-label", this.t("段落操作栏", "Paragraph actions")), opts.failed && opts.errorText) {
+        let note = element("span", "err-note", opts.errorText);
+        note.title = opts.errorText, bar.append(note);
+      }
+      let retry = button(this.t("重试", "Retry"), () => {
+        opts.onRetry();
+      });
+      if (retry.dataset.action = "retry", bar.append(retry), opts.translation) {
+        let translationText = opts.translation, copy = button(this.t("复制", "Copy"), async () => {
+          try {
+            await navigator.clipboard.writeText(translationText), copy.textContent = this.t("已复制", "Copied");
+          } catch {
+            this.info(this.t("请手动选择译文复制", "Select the translation to copy manually."));
+          }
+        });
+        copy.dataset.action = "copy";
+        let save = button(this.t("收藏", "Save"), async () => {
+          try {
+            await rpc("add", {
+              original: opts.original,
+              translation: translationText,
+              source: opts.source,
+              target: opts.target
+            }), save.textContent = this.t("已收藏", "Saved");
+          } catch (err2) {
+            this.error(err2);
+          }
+        });
+        if (save.dataset.action = "save", bar.append(copy, save), opts.onToggle) {
+          let onToggle = opts.onToggle, isHidden = !!opts.hidden, toggle = button(
+            isHidden ? this.t("译文", "Translation") : this.t("原文", "Original"),
+            () => {
+              isHidden = !onToggle(), toggle.textContent = isHidden ? this.t("译文", "Translation") : this.t("原文", "Original"), toggle.setAttribute("aria-pressed", String(isHidden));
+            }
+          );
+          toggle.dataset.action = "toggle", toggle.setAttribute("aria-pressed", String(isHidden)), bar.append(toggle);
+        }
+      }
+      if (opts.engines.length) {
+        let wrap = element("div", "engine-wrap"), menu = element("div", "engine-menu");
+        menu.setAttribute("role", "menu"), menu.hidden = !0;
+        let trigger = button(this.t("换引擎 ▾", "Engine ▾"), () => {
+          let open = menu.hidden;
+          menu.hidden = !open, trigger.setAttribute("aria-expanded", String(open));
+        });
+        trigger.dataset.action = "engine", trigger.setAttribute("aria-haspopup", "menu"), trigger.setAttribute("aria-expanded", "false");
+        for (let id of opts.engines) {
+          let current3 = id === opts.currentEngine, item = button(
+            engine(id).name + (current3 ? " ✓" : ""),
+            () => {
+              menu.hidden = !0, trigger.setAttribute("aria-expanded", "false"), opts.onSwitchEngine(id);
+            },
+            current3 ? "current" : ""
+          );
+          item.setAttribute("role", "menuitem"), item.dataset.engine = id, menu.append(item);
+        }
+        wrap.append(trigger, menu), bar.append(wrap);
+      }
+      opts.onPointerEnter && bar.addEventListener("pointerenter", opts.onPointerEnter), opts.onPointerLeave && bar.addEventListener("pointerleave", opts.onPointerLeave), opts.onFocusIn && bar.addEventListener("focusin", opts.onFocusIn), opts.onFocusOut && bar.addEventListener("focusout", opts.onFocusOut), this.wrap.append(bar), this.actionBar = bar, position(bar, opts.rect);
+    }
+    failureBadge(item, errorText, onRetry, onInteract) {
+      let { parent, nodes } = item;
+      if (!document.createRange || !nodes.length) return;
+      let first = nodes[0], last = nodes[nodes.length - 1], range, badge, resize, events, frame = 0, label = `${errorText} · ${this.t("点击重试", "Click to retry")}`, lastVisibleLine = () => {
+        if (parent.checkVisibility && !parent.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }))
+          return;
+        range ??= document.createRange(), range.setStartBefore(first), range.setEndAfter(last);
+        let lines = range.getClientRects(), root2 = parent.getRootNode(), surface = root2 instanceof ShadowRoot ? root2 : document;
+        for (let i4 = lines.length - 1; i4 >= 0; i4--) {
+          let r3 = lines[i4], y3 = r3.top + r3.height / 2;
+          if (!r3.width || !r3.height || y3 < 0 || y3 >= innerHeight || r3.right <= 0 || r3.left >= innerWidth)
+            continue;
+          let x4 = (Math.max(0, r3.left) + Math.min(innerWidth, r3.right)) / 2, hit = surface.elementFromPoint?.(x4, y3);
+          if (!hit || parent.contains(hit)) return r3;
+        }
+        let box = parent.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight) return box;
+      }, place = () => {
+        if (frame = 0, !parent.isConnected || first.parentNode !== parent || last.parentNode !== parent) {
+          stop();
+          return;
+        }
+        let line = lastVisibleLine();
+        if (!line) {
+          badge && (badge.style.visibility = "hidden");
+          return;
+        }
+        let rtl = getComputedStyle(parent).direction === "rtl", box = parent.getBoundingClientRect(), size2 = 18, trailing = rtl ? line.left : innerWidth - line.right, margin = rtl ? innerWidth - box.right : box.left, after = trailing >= size2 + 6 || trailing >= margin, gap = after ? 5 : 3, edge = after ? line : box, x4 = after !== rtl ? edge.right + gap : edge.left - gap - size2, left = Math.max(2, Math.min(innerWidth - size2 - 2, x4)), top = Math.max(2, Math.min(innerHeight - size2 - 2, line.top + (line.height - size2) / 2));
+        badge || (badge = button("!", onRetry, "badge"), badge.title = label, badge.setAttribute("aria-label", label), onInteract && (badge.addEventListener("pointerenter", onInteract), badge.addEventListener("focus", onInteract)), this.badges.append(badge)), badge.style.left = Math.round(left) + "px", badge.style.top = Math.round(top) + "px", badge.style.visibility = "visible";
+      }, update = () => {
+        events && !frame && (frame = requestAnimationFrame(place));
+      };
+      events = new AbortController();
+      let options = { signal: events.signal, capture: !0, passive: !0 };
+      window.addEventListener("scroll", update, options), window.addEventListener("resize", update, options);
+      let root = parent.getRootNode();
+      root instanceof ShadowRoot && root.addEventListener("scroll", update, options), typeof ResizeObserver == "function" && (resize = new ResizeObserver(update), resize.observe(parent), resize.observe(document.documentElement)), place();
+      let stop = () => {
+        events?.abort(), events = void 0, resize?.disconnect(), frame && cancelAnimationFrame(frame), frame = 0, badge?.remove(), badge = void 0;
+      };
+      return stop;
     }
     original(text, x4, y3) {
       if (this.hideOriginal(), this.capture || this.panel) return;
@@ -14428,8 +14722,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         button(this.t("取消", "Cancel"), () => this.dismiss())
       ), panel.append(controls), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0));
     }
-    consent(accept) {
-      let panel = this.card("Open Translate"), provider = engine(this.s.provider).name;
+    consent(accept, providerId) {
+      let panel = this.card("Open Translate"), provider = engine(providerId ?? this.s.provider).name;
       panel.append(
         element(
           "p",
@@ -14440,19 +14734,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           )
         )
       );
-      let buttons = element("div", "buttons");
+      let buttons = element("div", "buttons"), allow = button(
+        this.t("同意并翻译", "Allow & translate"),
+        () => {
+          this.dismiss(), accept();
+        },
+        "primary"
+      );
       buttons.append(
-        button(
-          this.t("同意并翻译", "Allow & translate"),
-          () => {
-            this.dismiss(), accept();
-          },
-          "primary"
-        ),
+        allow,
         button(this.t("选择服务", "Choose service"), () => {
           this.dismiss(), rpc("open", { page: "services" });
         })
-      ), panel.append(buttons), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0));
+      ), panel.append(buttons), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0)), allow.focus();
     }
     async preview(text, rect, draft, context) {
       let s3 = this.s, target = draft ? s3.writing : s3.target, source = draft ? "auto" : s3.source, panel = this.card(`${engine(s3.provider).name}   ·   ${target}`), group = this.group = newGroup(), value = element("div", "result", this.t("正在翻译…", "Translating…"));
@@ -15692,13 +15986,21 @@ registerProcessor(
   }
 
   // src/content/page.ts
+  var quickFreeEngines = ["google", "bing", "mymemory", "native"];
   function effective(config) {
-    let rule = matchingRule(config.settings.rules, location.hostname);
-    return { settings: {
+    let rule = matchingRule(config.settings.rules, location.hostname), settings = {
       ...config.settings,
       target: rule?.target ?? config.settings.target,
       style: rule?.style ?? config.settings.style
-    }, rule, approved: config.approved, blocked: rule?.action === "never" };
+    }, approvedEngines = config.approvedEngines ?? (config.approved ? [settings.provider] : []);
+    return {
+      settings,
+      rule,
+      approved: config.approved,
+      configured: config.configured,
+      approvedEngines: [...approvedEngines],
+      blocked: rule?.action === "never"
+    };
   }
   function selection({ settings: s3, rule }) {
     let selected = getSelection();
@@ -15742,16 +16044,33 @@ registerProcessor(
     if (!document.body || document.querySelector("[data-open-translate=controls]")) return;
     let config = await rpc("config");
     if (document.querySelector("[data-open-translate=controls]")) return;
-    let active2 = effective(config), overlay = new Overlay(active2.settings), report = 0, reader = new Reader(active2.settings, active2.rule, (err2) => {
-      err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video")) ? overlay.info(
-        t3(
-          "未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。",
-          "No matching text. Check the target language or try Alt+W for the whole page."
-        )
-      ) : err2 && err2 !== "noText" && overlay.error(err2), hooks.changed && !report && (report = window.setTimeout(() => {
-        report = 0, hooks.changed?.(state());
-      }, 150));
-    }), floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect()), captions = new Captions2(
+    let active2 = effective(config), overlay = new Overlay(active2.settings), report = 0, reader = new Reader(
+      active2.settings,
+      active2.rule,
+      (err2) => {
+        err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video")) ? overlay.info(
+          t3(
+            "未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。",
+            "No matching text. Check the target language or try Alt+W for the whole page."
+          )
+        ) : err2 && err2 !== "noText" && overlay.error(err2), hooks.changed && !report && (report = window.setTimeout(() => {
+          report = 0, hooks.changed?.(state());
+        }, 150));
+      },
+      (task) => {
+        let errorText = explain(task.failure ?? "failed", active2.settings.locale);
+        return overlay.failureBadge(
+          task.item,
+          errorText,
+          () => {
+            retrySingle(task, task.provider);
+          },
+          () => {
+            active2.settings.paragraphBar && !active2.blocked && openBar(task);
+          }
+        );
+      }
+    ), floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect()), captions = new Captions2(
       active2.settings,
       (err2) => overlay.error(err2),
       floatingRect,
@@ -15822,27 +16141,44 @@ registerProcessor(
       let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
       voice && (next.blocked || !next.approved || changed || rescan || before.settings.mode !== s3.mode || before.settings.subtitles !== s3.subtitles) && stopVoice();
       let resetCaptions = changed || rescan || before.settings.cache !== s3.cache || before.settings.captionPreload !== s3.captionPreload || JSON.stringify(before.settings.glossary) !== JSON.stringify(s3.glossary);
-      (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
+      (next.blocked || !next.approved || !s3.paragraphBar || changed || rescan) && closeBar(), (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
     }
-    function authorized(run) {
+    function authorized(run, providerId) {
       if (active2.blocked) {
         overlay.error("blocked");
         return;
       }
-      if (active2.approved) {
+      let targetProvider = providerId ?? active2.settings.provider, isPrimary = targetProvider === active2.settings.provider;
+      if (targetProvider === "native" || isPrimary && active2.approved || active2.approvedEngines.includes(targetProvider)) {
         run();
         return;
       }
-      let confirm2 = hooks.confirm ?? ((accept) => overlay.consent(accept)), requested = active2.settings;
+      let confirm2 = isPrimary && hooks.confirm ? hooks.confirm : (accept) => overlay.consent(accept, targetProvider), requested = active2.settings;
       confirm2(async () => {
         try {
-          if (await confirmProvider(requested), active2.blocked || requested.provider !== active2.settings.provider || requested.connectionId !== active2.settings.connectionId)
+          if (await confirmProvider(requested, isPrimary ? void 0 : targetProvider), active2.blocked || requested.provider !== active2.settings.provider || requested.connectionId !== active2.settings.connectionId)
             throw new Error("changed");
-          active2.approved = !0, run();
+          isPrimary && (active2.approved = !0), active2.approvedEngines.includes(targetProvider) || active2.approvedEngines.push(targetProvider), run();
         } catch (err2) {
           overlay.error(err2);
         }
       });
+    }
+    function availableEngines() {
+      let list = [], add = (id) => {
+        list.includes(id) || list.push(id);
+      };
+      add(active2.settings.provider);
+      for (let id of active2.configured) add(id);
+      for (let id of quickFreeEngines)
+        engine(id).free && add(id);
+      return list;
+    }
+    function retrySingle(task, override) {
+      let targetProvider = override ?? active2.settings.provider;
+      authorized(() => {
+        reader.retryBlock(task, targetProvider);
+      }, targetProvider);
     }
     function write2(automatic = !1) {
       let draft = captureDraft(automatic);
@@ -15870,7 +16206,7 @@ registerProcessor(
           overlay.preview(sel.text, sel.rect, void 0, sel);
         }) : overlay.info(t3("请先选择一段文字。", "Select some text first.")), state();
       }
-      return name === "stop" || name === "toggle" && reader.running ? (endHover(), reader.stop(), pageRequested = !1, syncCaptions(), overlay.dismiss(), update(), state()) : (authorized(() => {
+      return name === "stop" || name === "toggle" && reader.running ? (endHover(), closeBar(), reader.stop(), pageRequested = !1, syncCaptions(), overlay.dismiss(), update(), state()) : (authorized(() => {
         name === "voice" ? listen() : name === "captions" ? (voice && stopVoice(), manualCaptions = !captionsOn(), syncCaptions(), overlay.info(
           captions.enabled ? t3(
             "双语字幕已开启，请打开播放器字幕。",
@@ -15889,6 +16225,121 @@ registerProcessor(
           })
         );
       });
+    });
+    let barTask, barShowTimer = 0, barHideTimer = 0, barRepositionFrame = 0, barHovered = !1, barReturnFocus;
+    function closeBar() {
+      clearTimeout(barShowTimer), clearTimeout(barHideTimer), barShowTimer = 0, barHideTimer = 0, barRepositionFrame && cancelAnimationFrame(barRepositionFrame), barRepositionFrame = 0, barTask = void 0, barHovered = !1, overlay.hideActionBar();
+    }
+    function scheduleCloseBar() {
+      clearTimeout(barShowTimer), barShowTimer = 0, !barHideTimer && (barHideTimer = window.setTimeout(() => {
+        barHideTimer = 0, !barHovered && !overlay.hasActionBarFocus() && closeBar();
+      }, 220));
+    }
+    function openBar(task) {
+      if (clearTimeout(barShowTimer), clearTimeout(barHideTimer), barShowTimer = 0, barHideTimer = 0, !active2.settings.paragraphBar || active2.blocked || task.removed || task.state !== "done" && task.state !== "failed")
+        return;
+      let rect = segmentRect(task.item, task.rendered?.host), texts = reader.blockText(task);
+      if (!rect || !texts) return;
+      barTask = task;
+      let failed = task.state === "failed";
+      overlay.showActionBar({
+        rect,
+        original: texts.original,
+        translation: texts.translation,
+        source: active2.settings.source,
+        target: active2.settings.target,
+        hidden: task.hidden,
+        failed,
+        errorText: failed ? explain(task.failure ?? "failed", active2.settings.locale) : void 0,
+        currentEngine: task.provider ?? active2.settings.provider,
+        engines: availableEngines(),
+        onRetry: () => {
+          closeBar(), retrySingle(task, task.provider);
+        },
+        onToggle: task.state === "done" && task.result ? () => {
+          let shown = reader.toggleBlock(task), nextRect = segmentRect(task.item, task.rendered?.host);
+          return nextRect && overlay.repositionActionBar(nextRect), shown;
+        } : void 0,
+        onSwitchEngine: (id) => {
+          closeBar(), retrySingle(task, id);
+        },
+        onPointerEnter: () => {
+          barHovered = !0, clearTimeout(barHideTimer), barHideTimer = 0;
+        },
+        onPointerLeave: () => {
+          barHovered = !1, scheduleCloseBar();
+        },
+        onFocusIn: () => {
+          clearTimeout(barHideTimer), barHideTimer = 0;
+        },
+        onFocusOut: () => {
+          window.setTimeout(() => {
+            !barHovered && !overlay.hasActionBarFocus() && closeBar();
+          }, 0);
+        }
+      });
+    }
+    function repositionBar() {
+      if (barRepositionFrame = 0, !barTask || !overlay.hasActionBar()) return;
+      if (barTask.removed || !barTask.item.parent.isConnected) {
+        closeBar();
+        return;
+      }
+      let rect = segmentRect(barTask.item, barTask.rendered?.host);
+      rect ? overlay.repositionActionBar(rect) : closeBar();
+    }
+    function scheduleRepositionBar() {
+      barTask && overlay.hasActionBar() && !barRepositionFrame && (barRepositionFrame = requestAnimationFrame(repositionBar));
+    }
+    document.addEventListener(
+      "mousemove",
+      (e3) => {
+        if (!e3.isTrusted || !active2.settings.paragraphBar || active2.blocked || e3.buttons || active2.settings.hover && e3.getModifierState(active2.settings.hoverKey)) return;
+        let target = e3.composedPath()[0] ?? e3.target;
+        if (target === overlay.host) {
+          clearTimeout(barHideTimer), barHideTimer = 0;
+          return;
+        }
+        if (!(target instanceof Element)) {
+          barTask && scheduleCloseBar();
+          return;
+        }
+        let task = reader.taskAt(target);
+        task && (task.state === "done" || task.state === "failed") ? (clearTimeout(barHideTimer), barHideTimer = 0, (task !== barTask || !overlay.hasActionBar()) && (clearTimeout(barShowTimer), barShowTimer = window.setTimeout(() => {
+          barShowTimer = 0, target.isConnected && !task.removed && openBar(task);
+        }, 150))) : barTask && scheduleCloseBar();
+      },
+      { passive: !0 }
+    ), document.addEventListener(
+      "focusin",
+      (e3) => {
+        if (!active2.settings.paragraphBar || active2.blocked) return;
+        let target = e3.composedPath()[0] ?? e3.target;
+        if (target !== overlay.host) {
+          if (target instanceof Element) {
+            let task = reader.taskAt(target);
+            if (task && (task.state === "done" || task.state === "failed")) {
+              barReturnFocus = target instanceof HTMLElement ? target : void 0, openBar(task);
+              return;
+            }
+          }
+          barTask && !overlay.hasActionBarFocus() && closeBar();
+        }
+      },
+      !0
+    ), document.addEventListener(
+      "keydown",
+      (e3) => {
+        if (e3.isTrusted && e3.altKey && e3.key === "Enter" && !e3.ctrlKey && !e3.metaKey && !e3.shiftKey && barTask && overlay.hasActionBar())
+          e3.preventDefault(), overlay.focusActionBar();
+        else if (e3.key === "Escape" && barTask) {
+          let back = overlay.hasActionBarFocus() ? barReturnFocus : void 0;
+          closeBar(), back?.isConnected && back.focus();
+        }
+      },
+      !0
+    ), window.addEventListener("scroll", scheduleRepositionBar, { capture: !0, passive: !0 }), window.addEventListener("resize", scheduleRepositionBar, { passive: !0 }), window.addEventListener("popstate", closeBar), window.addEventListener("hashchange", closeBar), document.addEventListener("mouseleave", () => {
+      barTask && scheduleCloseBar();
     });
     let hover = 0, hovered;
     function endHover() {
@@ -16273,6 +16724,7 @@ registerProcessor(
       settings: normalizeSettings(raw?.settings, navigator.language),
       vault: raw?.vault && typeof raw.vault == "object" ? raw.vault : {},
       approved: typeof raw?.approved == "string" ? raw.approved : "",
+      approvedAlternates: Array.isArray(raw?.approvedAlternates) ? raw.approvedAlternates.filter((s3) => typeof s3 == "string") : [],
       connectionId: typeof raw?.connectionId == "string" ? raw.connectionId : void 0
     };
   }
@@ -16323,11 +16775,16 @@ registerProcessor(
     async remote(data) {
       let { provider, connectionId, text, source, target, hint, group } = data, state = this.state, s3 = state.settings;
       if (state.connectionId !== connectionId || s3.provider !== provider) throw new Error("changed");
-      if (!approved(state)) throw new Error("consent");
+      let targetProvider = data.override ?? provider;
+      if (data.override !== void 0) {
+        if (!engineIds.includes(data.override) || data.override === "native") throw new Error("invalid");
+        if (!engine(targetProvider).free && !secret(state, targetProvider)) throw new Error("key");
+      }
+      if (!approvedFor(state, targetProvider)) throw new Error("consent");
       if (matchingRule(s3.rules, location.hostname)?.action === "never") throw new Error("blocked");
       if (!text.trim() || text.length > 3e4) throw new Error("length");
       if (data.serviceTest && text !== serviceSample) throw new Error("invalid");
-      let profile = s3.profiles[provider], prior = contextExcerpt(
+      let profile = s3.profiles[targetProvider], prior = contextExcerpt(
         profile?.pageContext && data.webPrevious || profile?.context && data.previous,
         s3.glossary,
         target
@@ -16336,9 +16793,9 @@ registerProcessor(
       try {
         return await this.queue.translateWithSource(
           {
-            provider,
+            provider: targetProvider,
             profile,
-            key: secret(state, provider),
+            key: secret(state, targetProvider),
             source,
             target,
             text,
@@ -16369,6 +16826,10 @@ registerProcessor(
           let request = data;
           if (this.refresh(), request.provider !== this.state.settings.provider || request.connectionId !== this.state.connectionId)
             throw new Error("changed");
+          if (request.override && request.override !== this.state.settings.provider) {
+            let next = withAlternateApproval(storedState(), request.override);
+            return write(preferencesKey, next), this.apply(next, !1), !0;
+          }
           return this.save({ patch: {}, approve: !0 }), !0;
         }
         case "revoke":

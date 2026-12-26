@@ -49,6 +49,7 @@ export type Settings = {
   tone: 'natural' | 'academic' | 'concise' | 'literal'
   floating: boolean
   selection: boolean
+  paragraphBar: boolean
   hover: boolean
   hoverKey: 'Alt' | 'Shift' | 'Control'
   tripleSpace: boolean
@@ -81,6 +82,7 @@ export function defaults(locale = 'zh'): Settings {
     tone: 'natural',
     floating: true,
     selection: true,
+    paragraphBar: true,
     hover: false,
     hoverKey: 'Alt',
     tripleSpace: false,
@@ -167,6 +169,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   for (const key of [
     'floating',
     'selection',
+    'paragraphBar',
     'hover',
     'tripleSpace',
     'subtitles',

@@ -1,10 +1,77 @@
 import type { SelectionFrame, LocalWindow } from '../shared/senses'
 import { addSheet } from './style'
-import { engine } from '../shared/catalog'
+import { engine, type EngineId } from '../shared/catalog'
 import { choose, type Settings } from '../shared/settings'
 import { explain } from '../shared/errors'
 import { rpc, translate, newGroup, cancel } from '../shared/messages'
 import type { Draft } from './input'
+import type { Segment } from './segments'
+
+export interface ActionBarOptions {
+  rect: DOMRect
+  original: string
+  translation?: string
+  source: Settings['source']
+  target: Settings['target']
+  hidden?: boolean
+  failed?: boolean
+  errorText?: string
+  currentEngine: EngineId
+  engines: EngineId[]
+  onRetry: () => void | Promise<void>
+  onToggle?: () => boolean
+  onSwitchEngine: (id: EngineId) => void | Promise<void>
+  onPointerEnter?: () => void
+  onPointerLeave?: () => void
+  onFocusIn?: () => void
+  onFocusOut?: () => void
+}
+
+export function segmentRect(item: Segment, renderedHost?: HTMLElement): DOMRect | undefined {
+  const { parent, nodes } = item
+  if (!parent.isConnected) return
+  if (
+    parent.checkVisibility &&
+    !parent.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+  )
+    return
+  const inView = (r: DOMRect) =>
+    r.width > 0 &&
+    r.height > 0 &&
+    r.bottom > 0 &&
+    r.top < innerHeight &&
+    r.right > 0 &&
+    r.left < innerWidth
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  const include = (r: DOMRect) => {
+    if (!inView(r)) return
+    left = Math.min(left, r.left)
+    top = Math.min(top, r.top)
+    right = Math.max(right, r.right)
+    bottom = Math.max(bottom, r.bottom)
+  }
+  if (
+    document.createRange &&
+    nodes.length &&
+    nodes[0].parentNode === parent &&
+    nodes.at(-1)!.parentNode === parent
+  ) {
+    const range = document.createRange()
+    range.setStartBefore(nodes[0])
+    range.setEndAfter(nodes.at(-1)!)
+    const rects = range.getClientRects()
+    for (let i = 0; i < rects.length; i++) include(rects[i])
+  }
+  if (renderedHost?.isConnected) include(renderedHost.getBoundingClientRect())
+  if (left < right && top < bottom) {
+    return new DOMRect(left, top, right - left, bottom - top)
+  }
+  const box = parent.getBoundingClientRect()
+  if (inView(box)) return box
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') {
   const node = document.createElement(tag)
@@ -65,23 +132,44 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
 .capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
+.action-bar{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:4px 6px;box-shadow:0 4px 18px #09261c24,0 1px 4px #09261c12;max-width:calc(100vw - 24px);z-index:2}
+.action-bar button{font-size:12px;padding:4px 8px;border-radius:8px;line-height:1.3}
+.action-bar button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.action-bar .err-note{font-size:11px;color:#b42318;padding:0 4px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(prefers-color-scheme:dark){.system .action-bar .err-note{color:#fda29b}}
+.dark .action-bar .err-note{color:#fda29b}
+.engine-wrap{position:relative;display:inline-flex}
+.engine-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:172px;max-height:220px;overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 8px 28px #09261c29;display:flex;flex-direction:column;gap:2px;z-index:3}
+.engine-menu[hidden]{display:none}
+.engine-menu button{text-align:left;width:100%;background:transparent;padding:6px 9px;font-size:12px;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.engine-menu button:hover{background:var(--surface);filter:none}
+.engine-menu button.current{color:var(--accent);font-weight:650}
+.badges{inset:0;pointer-events:none!important;z-index:1}
+.badge{position:fixed;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;font-size:11px;font-weight:700;line-height:1;background:#b42318;color:#fff;border:1px solid #ffffff66;box-shadow:0 2px 8px #00000028}
+@media(prefers-color-scheme:dark){.system .badge{background:#d92d20;border-color:#00000055}}
+.dark .badge{background:#d92d20;border-color:#00000055}
 `
 
 export class Overlay {
   readonly host = element('div')
+  private root: ShadowRoot
   private wrap = element('div', 'wrap')
+  private badges = element('div', 'badges')
   private float?: HTMLButtonElement
   floatingRect() {
     return this.float?.getBoundingClientRect()
   }
   private panel?: HTMLElement
   private quick?: HTMLElement
+  private actionBar?: HTMLElement
   private originalTip?: HTMLElement
   private toast?: HTMLElement
   private timer = 0
   private group = ''
   private capture?: HTMLElement
-  private clearSlot(slot: 'float' | 'panel' | 'quick' | 'originalTip' | 'toast' | 'capture') {
+  private clearSlot(
+    slot: 'float' | 'panel' | 'quick' | 'actionBar' | 'originalTip' | 'toast' | 'capture',
+  ) {
     this[slot]?.remove()
     this[slot] = undefined
   }
@@ -93,9 +181,10 @@ export class Overlay {
   constructor(public s: Settings) {
     this.host.dataset.openTranslate = 'controls'
     this.host.translate = false
-    const root = this.host.attachShadow({ mode: 'closed' })
-    addSheet(root, sheet)
-    root.append(this.wrap)
+    this.root = this.host.attachShadow({ mode: 'closed' })
+    addSheet(this.root, sheet)
+    this.wrap.append(this.badges)
+    this.root.append(this.wrap)
     document.documentElement.append(this.host)
     document.addEventListener(
       'pointerdown',
@@ -145,6 +234,7 @@ export class Overlay {
   }
   dismiss() {
     this.hideOriginal()
+    this.hideActionBar()
     this.clearSlot('panel')
     this.clearSlot('quick')
     this.clearSlot('capture')
@@ -153,6 +243,228 @@ export class Overlay {
   }
   hideOriginal() {
     this.clearSlot('originalTip')
+  }
+  hideActionBar() {
+    this.clearSlot('actionBar')
+  }
+  hasActionBar() {
+    return !!this.actionBar
+  }
+  hasActionBarFocus() {
+    return !!(
+      this.actionBar &&
+      this.root.activeElement &&
+      this.actionBar.contains(this.root.activeElement)
+    )
+  }
+  focusActionBar() {
+    const first = this.actionBar?.querySelector<HTMLButtonElement>('button')
+    if (!first) return false
+    first.focus()
+    return true
+  }
+  repositionActionBar(rect: DOMRect) {
+    if (this.actionBar) position(this.actionBar, rect)
+  }
+  showActionBar(opts: ActionBarOptions) {
+    this.hideActionBar()
+    if (this.capture || this.panel) return
+    const bar = element('div', 'action-bar')
+    bar.setAttribute('role', 'toolbar')
+    bar.setAttribute('aria-label', this.t('段落操作栏', 'Paragraph actions'))
+    if (opts.failed && opts.errorText) {
+      const note = element('span', 'err-note', opts.errorText)
+      note.title = opts.errorText
+      bar.append(note)
+    }
+    const retry = button(this.t('重试', 'Retry'), () => {
+      void opts.onRetry()
+    })
+    retry.dataset.action = 'retry'
+    bar.append(retry)
+    if (opts.translation) {
+      const translationText = opts.translation
+      const copy = button(this.t('复制', 'Copy'), async () => {
+        try {
+          await navigator.clipboard.writeText(translationText)
+          copy.textContent = this.t('已复制', 'Copied')
+        } catch {
+          this.info(this.t('请手动选择译文复制', 'Select the translation to copy manually.'))
+        }
+      })
+      copy.dataset.action = 'copy'
+      const save = button(this.t('收藏', 'Save'), async () => {
+        try {
+          await rpc('add', {
+            original: opts.original,
+            translation: translationText,
+            source: opts.source,
+            target: opts.target,
+          })
+          save.textContent = this.t('已收藏', 'Saved')
+        } catch (err) {
+          this.error(err)
+        }
+      })
+      save.dataset.action = 'save'
+      bar.append(copy, save)
+      if (opts.onToggle) {
+        const onToggle = opts.onToggle
+        let isHidden = !!opts.hidden
+        const toggle = button(
+          isHidden ? this.t('译文', 'Translation') : this.t('原文', 'Original'),
+          () => {
+            const shown = onToggle()
+            isHidden = !shown
+            toggle.textContent = isHidden ? this.t('译文', 'Translation') : this.t('原文', 'Original')
+            toggle.setAttribute('aria-pressed', String(isHidden))
+          },
+        )
+        toggle.dataset.action = 'toggle'
+        toggle.setAttribute('aria-pressed', String(isHidden))
+        bar.append(toggle)
+      }
+    }
+    if (opts.engines.length) {
+      const wrap = element('div', 'engine-wrap')
+      const menu = element('div', 'engine-menu')
+      menu.setAttribute('role', 'menu')
+      menu.hidden = true
+      const trigger = button(this.t('换引擎 ▾', 'Engine ▾'), () => {
+        const open = menu.hidden
+        menu.hidden = !open
+        trigger.setAttribute('aria-expanded', String(open))
+      })
+      trigger.dataset.action = 'engine'
+      trigger.setAttribute('aria-haspopup', 'menu')
+      trigger.setAttribute('aria-expanded', 'false')
+      for (const id of opts.engines) {
+        const current = id === opts.currentEngine
+        const item = button(
+          engine(id).name + (current ? ' ✓' : ''),
+          () => {
+            menu.hidden = true
+            trigger.setAttribute('aria-expanded', 'false')
+            void opts.onSwitchEngine(id)
+          },
+          current ? 'current' : '',
+        )
+        item.setAttribute('role', 'menuitem')
+        item.dataset.engine = id
+        menu.append(item)
+      }
+      wrap.append(trigger, menu)
+      bar.append(wrap)
+    }
+    if (opts.onPointerEnter) bar.addEventListener('pointerenter', opts.onPointerEnter)
+    if (opts.onPointerLeave) bar.addEventListener('pointerleave', opts.onPointerLeave)
+    if (opts.onFocusIn) bar.addEventListener('focusin', opts.onFocusIn)
+    if (opts.onFocusOut) bar.addEventListener('focusout', opts.onFocusOut)
+    this.wrap.append(bar)
+    this.actionBar = bar
+    position(bar, opts.rect)
+  }
+  failureBadge(
+    item: Segment,
+    errorText: string,
+    onRetry: () => void,
+    onInteract?: () => void,
+  ): (() => void) | undefined {
+    const { parent, nodes } = item
+    if (!document.createRange || !nodes.length) return
+    const first = nodes[0]
+    const last = nodes[nodes.length - 1]
+    let range: Range | undefined
+    let badge: HTMLButtonElement | undefined
+    let resize: ResizeObserver | undefined
+    let events: AbortController | undefined
+    let frame = 0
+    const label = `${errorText} · ${this.t('点击重试', 'Click to retry')}`
+    const lastVisibleLine = () => {
+      if (
+        parent.checkVisibility &&
+        !parent.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+      )
+        return
+      range ??= document.createRange()
+      range.setStartBefore(first)
+      range.setEndAfter(last)
+      const lines = range.getClientRects()
+      const root = parent.getRootNode()
+      const surface = root instanceof ShadowRoot ? root : document
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const r = lines[i]
+        const y = r.top + r.height / 2
+        if (!r.width || !r.height || y < 0 || y >= innerHeight || r.right <= 0 || r.left >= innerWidth)
+          continue
+        const x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2
+        const hit = surface.elementFromPoint?.(x, y)
+        if (!hit || parent.contains(hit)) return r
+      }
+      const box = parent.getBoundingClientRect()
+      if (box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight) return box
+    }
+    const place = () => {
+      frame = 0
+      if (!parent.isConnected || first.parentNode !== parent || last.parentNode !== parent) {
+        stop()
+        return
+      }
+      const line = lastVisibleLine()
+      if (!line) {
+        if (badge) badge.style.visibility = 'hidden'
+        return
+      }
+      const rtl = getComputedStyle(parent).direction === 'rtl'
+      const box = parent.getBoundingClientRect()
+      const size = 18
+      const trailing = rtl ? line.left : innerWidth - line.right
+      const margin = rtl ? innerWidth - box.right : box.left
+      const after = trailing >= size + 6 || trailing >= margin
+      const gap = after ? 5 : 3
+      const edge = after ? line : box
+      const x = after !== rtl ? edge.right + gap : edge.left - gap - size
+      const left = Math.max(2, Math.min(innerWidth - size - 2, x))
+      const top = Math.max(2, Math.min(innerHeight - size - 2, line.top + (line.height - size) / 2))
+      if (!badge) {
+        badge = button('!', onRetry, 'badge')
+        badge.title = label
+        badge.setAttribute('aria-label', label)
+        if (onInteract) {
+          badge.addEventListener('pointerenter', onInteract)
+          badge.addEventListener('focus', onInteract)
+        }
+        this.badges.append(badge)
+      }
+      badge.style.left = Math.round(left) + 'px'
+      badge.style.top = Math.round(top) + 'px'
+      badge.style.visibility = 'visible'
+    }
+    const update = () => {
+      if (events && !frame) frame = requestAnimationFrame(place)
+    }
+    events = new AbortController()
+    const options = { signal: events.signal, capture: true, passive: true }
+    window.addEventListener('scroll', update, options)
+    window.addEventListener('resize', update, options)
+    const root = parent.getRootNode()
+    if (root instanceof ShadowRoot) root.addEventListener('scroll', update, options)
+    if (typeof ResizeObserver === 'function') {
+      resize = new ResizeObserver(update)
+      resize.observe(parent)
+      resize.observe(document.documentElement)
+    }
+    place()
+    const stop = () => {
+      events?.abort()
+      events = undefined
+      resize?.disconnect()
+      if (frame) cancelAnimationFrame(frame)
+      frame = 0
+      badge?.remove()
+      badge = undefined
+    }
+    return stop
   }
   original(text: string, x: number, y: number) {
     this.hideOriginal()
@@ -216,9 +528,9 @@ export class Overlay {
     panel.append(controls)
     position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0))
   }
-  consent(accept: () => void) {
+  consent(accept: () => void, providerId?: EngineId) {
     const panel = this.card('Open Translate')
-    const provider = engine(this.s.provider).name
+    const provider = engine(providerId ?? this.s.provider).name
     panel.append(
       element(
         'p',
@@ -230,15 +542,16 @@ export class Overlay {
       ),
     )
     const buttons = element('div', 'buttons')
+    const allow = button(
+      this.t('同意并翻译', 'Allow & translate'),
+      () => {
+        this.dismiss()
+        accept()
+      },
+      'primary',
+    )
     buttons.append(
-      button(
-        this.t('同意并翻译', 'Allow & translate'),
-        () => {
-          this.dismiss()
-          accept()
-        },
-        'primary',
-      ),
+      allow,
       button(this.t('选择服务', 'Choose service'), () => {
         this.dismiss()
         void rpc('open', { page: 'services' })
@@ -246,6 +559,7 @@ export class Overlay {
     )
     panel.append(buttons)
     position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0))
+    allow.focus()
   }
   async preview(
     text: string,

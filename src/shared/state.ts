@@ -8,10 +8,14 @@ export interface State {
   settings: Settings
   vault: Vault
   approved?: string
+  approvedAlternates?: string[]
   connectionId?: string
 }
+export function signatureFor(s: Settings, id: EngineId = s.provider) {
+  return JSON.stringify([id, endpoint(id, s.profiles[id])])
+}
 export function signature(s: Settings) {
-  return JSON.stringify([s.provider, endpoint(s.provider, s.profiles[s.provider])])
+  return signatureFor(s, s.provider)
 }
 export function secret(state: State, id: EngineId) {
   return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]))
@@ -20,14 +24,20 @@ export function boundKey(vault: Vault | undefined, id: EngineId, url: string) {
   const entry = vault?.[id]
   return entry && entry.url === url && typeof entry.key === 'string' ? entry.key : undefined
 }
+export function approvedFor(state: State, id: EngineId = state.settings.provider) {
+  if (id === 'native') return true
+  const sig = signatureFor(state.settings, id)
+  return sig === state.approved || !!state.approvedAlternates?.includes(sig)
+}
 export function approved(state: State) {
-  return state.settings.provider === 'native' || signature(state.settings) === state.approved
+  return approvedFor(state, state.settings.provider)
 }
 export function publicConfig(state: State): Config {
   return {
     settings: { ...state.settings, connectionId: state.connectionId },
     approved: approved(state),
     configured: engineIds.filter((id) => !!secret(state, id)),
+    approvedEngines: engineIds.filter((id) => approvedFor(state, id)),
   }
 }
 
@@ -63,14 +73,38 @@ export function withSettings(
     key !== undefined ||
     signature(state.settings) !== signature(settings) ||
     JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id])
-  const next = {
+  const validAlternates = revoke
+    ? []
+    : (state.approvedAlternates ?? []).filter((sig) =>
+        engineIds.some(
+          (engineId) =>
+            sig === signatureFor(settings, engineId) &&
+            (engine(engineId).free ||
+              !!boundKey(vault, engineId, endpoint(engineId, settings.profiles[engineId]))),
+        ),
+      )
+  const next: State = {
     settings,
     vault,
     approved: approve ? signature(settings) : changed ? '' : state.approved,
+    approvedAlternates: validAlternates,
     connectionId: changed ? uniqueId() : state.connectionId,
   }
   if (approve && !engine(id).free && !secret(next, id)) throw new Error('key')
   return next
+}
+
+export function withAlternateApproval(state: State, override: EngineId): State {
+  if (!engineIds.includes(override)) throw new Error('invalid')
+  if (!engine(override).free && !secret(state, override)) throw new Error('key')
+  if (override === 'native') return state
+  const sig = signatureFor(state.settings, override)
+  const existing = state.approvedAlternates ?? []
+  if (sig === state.approved || existing.includes(sig)) return state
+  return {
+    ...state,
+    approvedAlternates: [...existing, sig],
+  }
 }
 
 export function withBookmark(bookmarks: Bookmark[], data: Protocol['add'][0]) {

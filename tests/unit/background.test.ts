@@ -306,4 +306,109 @@ describe('background storage and service worker', () => {
       process.off('unhandledRejection', onUnhandled)
     }
   })
+
+  test('remote translate validates single-block provider override consent, keys, site rules, and host permissions', async (t) => {
+    // Configure google as primary (approved) and glm (optional host permission) with a key
+    const saveGlm = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: { patch: { provider: 'glm', cache: false }, secret: 'sk-glm-key', approve: false },
+    })
+    assert.equal(saveGlm.ok, true)
+    const savePrimary = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: {
+        patch: {
+          provider: 'google',
+          cache: false,
+          rules: [{ domain: 'blocked.example', action: 'never' }],
+        },
+        approve: true,
+      },
+    })
+    assert.equal(savePrimary.ok, true)
+    const conn = savePrimary.value!.settings.connectionId!
+
+    // Content script config now exposes configured engine IDs for engine switching
+    const pageConfig = await env.dispatchMessage<Config>(
+      { type: 'config' },
+      { url: 'https://example.com/article' },
+    )
+    assert.equal(pageConfig.ok, true)
+    assert.deepEqual(pageConfig.value?.configured, ['glm'])
+
+    const sender = { url: 'https://example.com/article', tab: { id: 12 } as chrome.tabs.Tab }
+    const makeOverrideReq = (override: string, url = 'https://example.com/article') =>
+      env.dispatchMessage<{ text: string }>(
+        {
+          type: 'translate',
+          data: {
+            text: 'Escalate this paragraph',
+            provider: 'google',
+            connectionId: conn,
+            override,
+            source: 'en',
+            target: 'zh-CN',
+            group: 'block-1',
+          },
+        },
+        { ...sender, url },
+      )
+
+    // Invalid override rejected
+    const bad = await makeOverrideReq('not-a-provider')
+    assert.equal(bad.ok, false)
+    assert.equal(bad.error, 'invalid')
+
+    // Unconfigured paid override rejected with 'key'
+    const noKey = await makeOverrideReq('openai')
+    assert.equal(noKey.ok, false)
+    assert.equal(noKey.error, 'key')
+
+    // Unapproved free alternate ('bing') rejected with 'consent'
+    const noConsent = await makeOverrideReq('bing')
+    assert.equal(noConsent.ok, false)
+    assert.equal(noConsent.error, 'consent')
+
+    // Approve alternate 'glm' and verify optional host permission is enforced
+    const approveGlm = await env.dispatchMessage({
+      type: 'approve',
+      data: { provider: 'google', connectionId: conn, override: 'glm' },
+    })
+    assert.equal(approveGlm.ok, true)
+    t.mock.method(chrome.permissions, 'contains', async () => false)
+    const noPerm = await makeOverrideReq('glm')
+    assert.equal(noPerm.ok, false)
+    assert.equal(noPerm.error, 'permission')
+
+    // Approve free alternate 'bing' and verify blocked site is still rejected
+    const approveBing = await env.dispatchMessage({
+      type: 'approve',
+      data: { provider: 'google', connectionId: conn, override: 'bing' },
+    })
+    assert.equal(approveBing.ok, true)
+    const blocked = await makeOverrideReq('bing', 'https://blocked.example/page')
+    assert.equal(blocked.ok, false)
+    assert.equal(blocked.error, 'blocked')
+
+    // Allowed site succeeds using bing endpoint without changing global provider
+    let calledUrl = ''
+    setMockFetch(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      calledUrl = url
+      if (url.includes('auth')) return new Response('fake.jwt.token', { status: 200 })
+      return new Response(
+        JSON.stringify([
+          { translations: [{ text: '升级后的段落' }], detectedLanguage: { language: 'en' } },
+        ]),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
+    })
+    const ok = await makeOverrideReq('bing')
+    assert.equal(ok.ok, true)
+    assert.equal(ok.value?.text, '升级后的段落')
+    assert.match(calledUrl, /microsoft/)
+    const afterConfig = await env.dispatchMessage<Config>({ type: 'config' })
+    assert.equal(afterConfig.value?.settings.provider, 'google')
+    assert.equal(afterConfig.value?.settings.connectionId, conn)
+  })
 })

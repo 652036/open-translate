@@ -35,7 +35,12 @@ export type Action =
   | 'retry'
   | 'screenshot'
 export type PageMessage = { action: Action; approved?: boolean }
-export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
+export type Config = {
+  settings: Settings
+  approved: boolean
+  configured: EngineId[]
+  approvedEngines?: EngineId[]
+}
 export type Translation = { text: string; detected?: Lang }
 export const serviceSample = 'Hello, world!'
 type Connection = Pick<Settings, 'provider' | 'connectionId'>
@@ -53,13 +58,14 @@ export type Batch = Connection & {
   senses?: string[]
   frame?: SelectionFrame
   group: string
+  override?: EngineId
 }
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
 export interface Protocol {
   speechWorker: [undefined, string]
   config: [undefined, Config]
   save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
-  approve: [Connection, boolean]
+  approve: [Connection & { override?: EngineId }, boolean]
   revoke: [undefined, Config]
   translate: [Batch, Translation]
   cancel: [string, boolean]
@@ -90,8 +96,13 @@ export async function rpc<K extends keyof Protocol>(
     return reply.value
   }
 }
-export function confirmProvider({ provider, connectionId }: Settings) {
-  return rpc('approve', { provider, connectionId })
+export function confirmProvider({ provider, connectionId }: Settings, override?: EngineId) {
+  return rpc(
+    'approve',
+    override && override !== provider
+      ? { provider, connectionId, override }
+      : { provider, connectionId },
+  )
 }
 export async function testSavedService(s: Settings, group: string) {
   const target = s.target === 'en' ? 'zh-CN' : s.target
@@ -128,28 +139,32 @@ export async function translateWithSource(
       | 'frame'
       | 'senses'
       | 'realtime'
+      | 'override'
     >
   > & { localContext?: string | LocalWindow } = {},
 ): Promise<Translation> {
   const { source = s.source, target = s.target, hint } = options
+  const effectiveProvider = options.override ?? s.provider
   if (text.length > 30000) throw new Error('length')
-  if (s.provider === 'native') return { text: await localTranslate(s, text, source, target, hint) }
+  if (effectiveProvider === 'native')
+    return { text: await localTranslate(s, text, source, target, hint) }
   return rpc('translate', {
     text,
     group,
     hint,
     realtime: options.realtime,
-    previous: s.profiles[s.provider]?.context ? options.previous : undefined,
-    webPrevious: s.profiles[s.provider]?.pageContext ? options.webPrevious : undefined,
+    previous: s.profiles[effectiveProvider]?.context ? options.previous : undefined,
+    webPrevious: s.profiles[effectiveProvider]?.pageContext ? options.webPrevious : undefined,
     webLabel: options.webLabel,
     webBio: options.webBio,
-    frame: s.profiles[s.provider]?.selectionContext ? options.frame : undefined,
+    frame: s.profiles[effectiveProvider]?.selectionContext ? options.frame : undefined,
     senses:
-      s.enhance && webProvider(s.provider) && needsSense(text, source, target)
+      s.enhance && webProvider(effectiveProvider) && needsSense(text, source, target)
         ? (options.senses ?? senseHints(text, options.localContext ?? options.previous))
         : undefined,
     provider: s.provider,
     connectionId: s.connectionId,
+    override: options.override && options.override !== s.provider ? options.override : undefined,
     source,
     target,
   })

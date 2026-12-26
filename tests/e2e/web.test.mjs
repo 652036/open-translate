@@ -985,3 +985,102 @@ test('richText prevents nested anchor tags when a provider drops a closing marke
   assert.deepEqual(result.hrefs, ['/first', '/second'])
   assert.equal(result.lastChildIsText, true)
 })
+
+test('viewport-anchored paragraph action bar supports toggle, save, failure badge retry while paused, and engine escalation', async (t) => {
+  const { ctx, app, site, save, stub, calls } = await setup(t)
+  await save({ mode: 'dual', paragraphBar: true, hover: false, enhance: false, locale: 'en' })
+  let failSecond = true
+  stub((text) => {
+    if (failSecond && text.includes('Second paragraph')) return 403
+    return '谷歌译文：' + text
+  })
+  await ctx.route('https://edge.microsoft.com/**', async (route) => {
+    const url = route.request().url()
+    if (url.includes('auth')) {
+      await route.fulfill({ status: 200, body: 'fake.jwt.token' })
+      return
+    }
+    const body = JSON.parse(route.request().postData() || '[]')
+    const text = typeof body[0] === 'string' ? body[0] : (body[0]?.Text ?? '')
+    await route.fulfill({
+      json: [{ translations: [{ text: '微软译文：' + text }], detectedLanguage: { language: 'en' } }],
+    })
+  })
+  const { page, command } =
+    await site(`<!doctype html><html lang="en"><body style="padding:48px;max-width:680px;font:16px/1.6 system-ui">
+    <main>
+      <p id="p1">First paragraph about mountain railways and winter schedules.</p>
+      <p id="p2">Second paragraph that initially hits a provider rate limit.</p>
+    </main>
+  </body></html>`)
+
+  const beforeRect = await page.locator('#p1').boundingBox()
+  await command('start')
+  await page.locator('#p1 ' + tr).waitFor()
+  await eventually(async () => (await command('status')).failed === 1)
+
+  // Hovering #p1 reveals the floating action bar inside Overlay without shifting layout
+  const p1Box = await page.locator('#p1').boundingBox()
+  await page.mouse.move(p1Box.x + 24, p1Box.y + 8)
+  await delay(250)
+  const afterHoverRect = await page.locator('#p1').boundingBox()
+  assert.equal(Math.round(afterHoverRect.x), Math.round(beforeRect.x))
+  assert.equal(Math.round(afterHoverRect.y), Math.round(beforeRect.y))
+
+  // Keyboard focus on paragraph + Alt+Enter operates Save, Toggle, and Retry
+  failSecond = false
+  await page.evaluate(() => {
+    document.getElementById('p1').setAttribute('tabindex', '0')
+    document.getElementById('p2').setAttribute('tabindex', '0')
+  })
+  await page.locator('#p1').focus()
+  await delay(60)
+  await page.keyboard.press('Alt+Enter') // Retry
+  await page.keyboard.press('Tab') // Copy
+  await page.keyboard.press('Tab') // Save
+  await page.keyboard.press('Enter')
+  await eventually(async () => {
+    const items = await app.evaluate(() =>
+      chrome.runtime.sendMessage({ type: 'items' }).then((r) => r.value),
+    )
+    return items.some((i) => i.original.includes('First paragraph'))
+  })
+
+  // Tab to Toggle (Original) and press Enter -> hides #p1 translation without stopping Reader
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await eventually(async () => (await page.locator('#p1 ' + tr).count()) === 0)
+  assert.equal((await command('status')).running, true)
+
+  // Press Enter again -> restores #p1 translation without new network calls
+  const callsBeforeRestore = calls.length
+  await page.keyboard.press('Enter')
+  await page.locator('#p1 ' + tr).waitFor()
+  assert.equal(calls.length, callsBeforeRestore)
+
+  // Tab to Engine menu, open it, pick Microsoft Translator, confirm consent -> re-translates only #p1
+  await page.keyboard.press('Tab') // Engine trigger
+  await page.keyboard.press('Enter') // open menu
+  await page.keyboard.press('Tab') // Google Translate
+  await page.keyboard.press('Tab') // Microsoft Translator
+  await page.keyboard.press('Enter') // triggers consent dialog for Microsoft Translator (auto-focuses Allow)
+  await delay(60)
+  await page.keyboard.press('Enter') // confirms consent and re-translates #p1 with Bing
+  await page
+    .locator('#p1 ' + tr + ' .text')
+    .filter({ hasText: '微软译文：' })
+    .waitFor()
+
+  // Focus failed #p2, Alt+Enter -> Retry recovers only #p2 even though Reader was paused by 429
+  await page.locator('#p2').focus()
+  await delay(60)
+  await page.keyboard.press('Alt+Enter')
+  await page.keyboard.press('Enter')
+  await page.locator('#p2 ' + tr).waitFor()
+  assert.equal((await command('status')).done, 2)
+  assert.equal((await command('status')).failed, 0)
+
+  // Escape dismisses action bar cleanly
+  await page.keyboard.press('Escape')
+  await command('stop')
+})

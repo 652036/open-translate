@@ -144,16 +144,19 @@ export type Segment = {
   textNodes?: Text[]
   bio?: boolean
 }
-export function originalText(item: Segment) {
-  return item.text
+export function plainText(text: string, marks: Mark[]) {
+  return text
     .replace(/(⟦\d+⟧)\n/g, '$1')
     .replace(marker, (_, id: string) => {
-      const mark = item.marks[Number(id)]
+      const mark = marks[Number(id)]
       if (!mark) return ''
       if ('value' in mark) return mark.value
       return mark.type === 'br' || mark.type === 'newline' ? '\n' : ''
     })
     .replace(/[ \t]+\n/g, '\n')
+}
+export function originalText(item: Segment) {
+  return plainText(item.text, item.marks)
 }
 
 const labels =

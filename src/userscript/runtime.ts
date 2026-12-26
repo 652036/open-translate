@@ -1,14 +1,16 @@
 import { TranslatorQueue } from '../background/queue'
 import {
   approved,
+  approvedFor,
   boundKey,
   publicConfig,
+  withAlternateApproval,
   withSettings,
   withBookmark,
   secret,
   type State,
 } from '../shared/state'
-import type { EngineId } from '../shared/catalog'
+import { engine, engineIds, type EngineId } from '../shared/catalog'
 import { matchingRule, normalizeSettings, type Bookmark } from '../shared/settings'
 import type { Batch, Config, Message, Page, Protocol } from '../shared/messages'
 import { serviceSample } from '../shared/messages'
@@ -27,6 +29,9 @@ function storedState(): State {
     settings: normalizeSettings(raw?.settings, navigator.language),
     vault: raw?.vault && typeof raw.vault === 'object' ? raw.vault : {},
     approved: typeof raw?.approved === 'string' ? raw.approved : '',
+    approvedAlternates: Array.isArray(raw?.approvedAlternates)
+      ? raw.approvedAlternates.filter((s): s is string => typeof s === 'string')
+      : [],
     connectionId: typeof raw?.connectionId === 'string' ? raw.connectionId : undefined,
   }
 }
@@ -104,11 +109,16 @@ export class ManagerRuntime {
     const state = this.state
     const s = state.settings
     if (state.connectionId !== connectionId || s.provider !== provider) throw new Error('changed')
-    if (!approved(state)) throw new Error('consent')
+    const targetProvider = data.override ?? provider
+    if (data.override !== undefined) {
+      if (!engineIds.includes(data.override) || data.override === 'native') throw new Error('invalid')
+      if (!engine(targetProvider).free && !secret(state, targetProvider)) throw new Error('key')
+    }
+    if (!approvedFor(state, targetProvider)) throw new Error('consent')
     if (matchingRule(s.rules, location.hostname)?.action === 'never') throw new Error('blocked')
     if (!text.trim() || text.length > 30000) throw new Error('length')
     if (data.serviceTest && text !== serviceSample) throw new Error('invalid')
-    const profile = s.profiles[provider]
+    const profile = s.profiles[targetProvider]
     const prior = contextExcerpt(
       (profile?.pageContext && data.webPrevious) || (profile?.context && data.previous),
       s.glossary,
@@ -120,9 +130,9 @@ export class ManagerRuntime {
     try {
       return await this.queue.translateWithSource(
         {
-          provider,
+          provider: targetProvider,
           profile,
-          key: secret(state, provider),
+          key: secret(state, targetProvider),
           source,
           target,
           text,
@@ -157,6 +167,12 @@ export class ManagerRuntime {
           request.connectionId !== this.state.connectionId
         )
           throw new Error('changed')
+        if (request.override && request.override !== this.state.settings.provider) {
+          const next = withAlternateApproval(storedState(), request.override)
+          write(preferencesKey, next)
+          this.apply(next, false)
+          return true
+        }
         this.save({ patch: {}, approve: true })
         return true
       }

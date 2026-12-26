@@ -1,10 +1,11 @@
 import {
-  approved,
+  approvedFor,
   bookmarks,
   locked,
   publicConfig,
   readState,
   remember,
+  saveAlternateApproval,
   saveState,
   secret,
 } from './storage'
@@ -18,7 +19,7 @@ import {
   serviceSample,
 } from '../shared/messages'
 import { codeOf } from '../shared/errors'
-import { engine, endpoint, originPattern } from '../shared/catalog'
+import { engine, engineIds, endpoint, originPattern } from '../shared/catalog'
 import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
@@ -172,15 +173,20 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
   const state = await readState()
   const s = state.settings
   if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
-  if (!approved(state)) throw new Error('consent')
+  const targetProvider = data.override ?? provider
+  if (data.override !== undefined) {
+    if (!engineIds.includes(data.override) || data.override === 'native') throw new Error('invalid')
+    if (!engine(targetProvider).free && !secret(state, targetProvider)) throw new Error('key')
+  }
+  if (!approvedFor(state, targetProvider)) throw new Error('consent')
   if (sender.url && !sender.url.startsWith(extension)) {
     const rule = matchingRule(s.rules, new URL(sender.url).hostname)
     if (rule?.action === 'never') throw new Error('blocked')
   }
-  const profile = s.profiles[provider]
+  const profile = s.profiles[targetProvider]
   if (
-    (engine(provider).custom || engine(provider).optional) &&
-    !(await chrome.permissions.contains({ origins: [originPattern(endpoint(provider, profile))] }))
+    (engine(targetProvider).custom || engine(targetProvider).optional) &&
+    !(await chrome.permissions.contains({ origins: [originPattern(endpoint(targetProvider, profile))] }))
   )
     throw new Error('permission')
   if (start !== generation) throw new Error('changed')
@@ -197,9 +203,9 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
   try {
     return await queue.translateWithSource(
       {
-        provider,
+        provider: targetProvider,
         profile,
-        key: secret(state, provider),
+        key: secret(state, targetProvider),
         source,
         target,
         text,
@@ -269,7 +275,6 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
                 },
               }
             : {}
-        config.configured = []
       }
       return config
     }
@@ -302,6 +307,10 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
           const approval = data as Protocol['approve'][0]
           if (old.settings.provider !== approval.provider || old.connectionId !== approval.connectionId)
             throw new Error('changed')
+          if (approval.override && approval.override !== old.settings.provider) {
+            const next = await saveAlternateApproval(old, approval.override)
+            return publicConfig(next)
+          }
           change = { patch: {}, approve: true }
         } else change = data as Protocol['save'][0]
         const next = await saveState(old, change, type === 'revoke')
