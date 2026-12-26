@@ -3,7 +3,7 @@ import { webProvider } from '../shared/catalog'
 import { codeOf } from '../shared/errors'
 import { cancel, newGroup, translateWithSource, type Translation } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
-import { hasWords, maskTerms } from '../shared/text'
+import { chunks, hasWords, maskTerms } from '../shared/text'
 import {
   attrExcluded,
   blockAt,
@@ -11,6 +11,7 @@ import {
   excluded,
   shadowHost,
   discover,
+  fitsRequest,
   own,
   region,
   segments,
@@ -23,7 +24,8 @@ import {
 import { renderSegment, syncSiblingAttrs, type Rendered } from './render'
 import { showProgress } from './progress'
 import { readingPosition } from './reading-position'
-import { twitter, tweetBodies, replySubject } from './twitter'
+import { readingHistory } from './reading-history'
+import { twitter, tweetBodies, replySubject, watchPreview } from './twitter'
 import { description, profileBio, ProfileLabels } from './twitter-profile'
 import { modelAliases } from '../shared/quality'
 import { independentPosts } from './sites'
@@ -62,6 +64,7 @@ export class Reader {
   private group = newGroup()
   private tasks = new Map<HTMLElement, Task[]>()
   private pending: Task[] = []
+  private previews = new WeakMap<HTMLElement, MutationObserver>()
   private active = 0
   private paused: false | 'network' | 'manual' = false
   private recovery?: AbortController
@@ -70,6 +73,7 @@ export class Reader {
   private nearby = new WeakSet<HTMLElement>()
   private include = ''
   private path = ''
+  private history?: ReturnType<typeof readingHistory>
   private profile = twitter ? new ProfileLabels() : undefined
   private bio?: HTMLElement
   private roots = new Set<ShadowRoot>()
@@ -131,6 +135,7 @@ export class Reader {
       return
     }
     this.running = true
+    this.history = readingHistory(this.tasks)
     this.syncProfile()
     this.observe()
     this.collect(document.body)
@@ -196,6 +201,13 @@ export class Reader {
       parent,
       items.map((item, index) => ({ item, index, state: 'waiting' })),
     )
+    if (twitter) {
+      const preview = watchPreview(parent, () => {
+        this.changes.add(parent)
+        if (!this.timer) this.timer = window.setTimeout(() => this.flush(), 120)
+      })
+      if (preview) this.previews.set(parent, preview)
+    }
     if (immediate) this.enqueue(parent)
     else this.viewport.observe(parent)
   }
@@ -320,12 +332,30 @@ export class Reader {
     try {
       task.stopProgress = showProgress(item, this.s.accent)
       if (twitter || independentPosts()) task.group = newGroup()
-      const translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
+      const group = task.group ?? this.group
+      const options = {
         hint: item.hint,
         ...this.paragraphContext(item),
         webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item),
         webBio: twitter && (item.bio || item.parent.matches(description)),
-      })
+      }
+      let translated: Translation
+      if (fitsRequest(item.text, item.marks)) {
+        translated = await translateWithSource(this.s, item.text, group, options)
+      } else {
+        const parts: Translation[] = []
+        for (const part of chunks(item.text, 12000)) {
+          if (task.removed || !item.parent.isConnected || this.changes.has(item.parent)) return
+          parts.push(
+            hasWords(part) ? await translateWithSource(this.s, part, group, options) : { text: part },
+          )
+        }
+        const languages = new Set(parts.map((p) => p.detected).filter(Boolean))
+        translated = {
+          text: parts.map((p) => p.text).join(''),
+          detected: languages.size === 1 ? languages.values().next().value : undefined,
+        }
+      }
       if (
         task.removed ||
         !item.parent.isConnected ||
@@ -358,6 +388,7 @@ export class Reader {
         task.result = translated
         task.rendered = renderSegment(item, translated, this.s, task.index)
         resume?.()
+        this.history?.changed()
       })
       if (stale) return
       task.state = 'done'
@@ -511,6 +542,8 @@ export class Reader {
   }
   private untrack(parent: HTMLElement) {
     this.nearby.delete(parent)
+    this.previews.get(parent)?.disconnect()
+    this.previews.delete(parent)
     this.viewport.unobserve(parent)
     for (const task of this.tasks.get(parent) ?? []) {
       task.removed = true
@@ -523,6 +556,7 @@ export class Reader {
   }
   private onMutation(records: MutationRecord[]) {
     if (!records.length) return
+    this.history?.changed()
     const route = location.pathname + location.search
     if (this.running && this.path !== route && document.body) {
       this.path = route
@@ -679,6 +713,7 @@ export class Reader {
           }
         }
       }
+      this.history?.changed()
       if (!this.running && !this.tasks.size) {
         this.observer.disconnect()
         this.observing = false
@@ -694,6 +729,8 @@ export class Reader {
     this.clearRecovery()
     this.attempts = 0
     this.running = false
+    this.history?.stop()
+    this.history = undefined
     this.roots.clear()
     this.observer.disconnect()
     this.observing = false

@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.7.3
+// @version      0.7.4
 // @description  Click to translate the page and available video captions, click again to restore. Text goes to the selected service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译网页与可读取的视频字幕，再点还原。文字发往所选服务，默认 Google，可选微软翻译。
 // @author       Open Translate contributors
@@ -65,7 +65,7 @@
 "use strict";
 (() => {
   // <define:__OT_UPDATE__>
-  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.3", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
+  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.4", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
 
   // node_modules/preact/dist/preact.mjs
   var n, t, r, i, f, u, o, e, l, c, a, s, h = /* @__PURE__ */ Symbol.for("pv"), p = {}, y = [], v = /^m(i|n|o|s|text|space)$/, w = Array.isArray, d = y.slice, _ = Object.assign;
@@ -8289,26 +8289,26 @@
   function protectTechnical(text, token, priorAI = !1, preserveNouns = !0) {
     let names = /* @__PURE__ */ new Set(), compound = /(?<![\w@#])([a-z][\w-]{1,56})((?:⟦\d+⟧)*[ \t-]+(?:⟦\d+⟧)*)(agents?(?:[ \t]+(?:SDK|CLI|kit|mode|builder|studio|framework|toolkit))?|assistant|copilot|studio|developer (?:tools|API|SDK|CLI)|API|SDK|CLI|IDE|MCP|devtools|workbench|workspace|plugin|extension|cloud|enterprise|pro|mode|skills|toolkit)(?!\w)/gi, technicalText = text.replace(
       compound,
-      (whole, base, gap, suffix, offset) => {
+      (whole, base, gap, suffix, offset2) => {
         let id = base.toLowerCase(), role = /^agents?\b/i.test(suffix);
-        if (role && (ordinaryAgent.test(base + " ") || nonProduct.test(neighborhood(text, offset, offset + whole.length))))
+        if (role && (ordinaryAgent.test(base + " ") || nonProduct.test(neighborhood(text, offset2, offset2 + whole.length))))
           return whole;
-        let titled = /^[A-Z]/.test(base), identifier2 = /[a-z][A-Z]|[a-zA-Z]\d/.test(base), entries = candidates(base), distinctive = aiProviders.test(id) || familiarCompany.test(id) || !!entries?.some((entry) => entry.id === id && !entry.ambiguous && !entry.fragment), ambiguous = !distinctive && (products.has(id) || !!entries?.some((entry) => entry.id === id && !entry.fragment)), shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base), strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix), strongSuffix = strongTail || /^developer (?:tools|API|SDK|CLI)\b/i.test(suffix), repeated = !ambiguous && titled && strongTail && !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
+        let titled = /^[A-Z]/.test(base), identifier2 = /[a-z][A-Z]|[a-zA-Z]\d/.test(base), entries = candidates(base), distinctive = aiProviders.test(id) || familiarCompany.test(id) || !!entries?.some((entry2) => entry2.id === id && !entry2.ambiguous && !entry2.fragment), ambiguous = !distinctive && (products.has(id) || !!entries?.some((entry2) => entry2.id === id && !entry2.fragment)), shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base), strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix), strongSuffix = strongTail || /^developer (?:tools|API|SDK|CLI)\b/i.test(suffix), repeated = !ambiguous && titled && strongTail && !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
           base
-        ) && (text.lastIndexOf(base) !== offset || text.indexOf(base) !== offset);
+        ) && (text.lastIndexOf(base) !== offset2 || text.indexOf(base) !== offset2);
         return identifier2 || distinctive && (titled || aiProviders.test(id)) || ambiguous && titled && strongSuffix || shorthand && (!role && strongTail || preserveNouns && (role || /^(?:mode|skills|toolkit)$/i.test(suffix))) || repeated ? ((distinctive || repeated) && !shorthand && names.add(id), gap.includes("⟦") ? token(base) + gap + token(suffix) : token(whole)) : whole;
       }
     ), technicalTopic = priorAI || names.size > 0;
-    return technicalText.replace(/(?<![\w@#])[a-z]\w{1,56}\b/gi, (word2, offset) => {
+    return technicalText.replace(/(?<![\w@#])[a-z]\w{1,56}\b/gi, (word2, offset2) => {
       let id = word2.toLowerCase();
-      if (names.has(id) && /[A-Z]/.test(word2) && !nonProduct.test(neighborhood(technicalText, offset, offset + word2.length)) || initialism.test(word2) || acronyms.has(word2)) return token(word2);
+      if (names.has(id) && /[A-Z]/.test(word2) && !nonProduct.test(neighborhood(technicalText, offset2, offset2 + word2.length)) || initialism.test(word2) || acronyms.has(word2)) return token(word2);
       if (word2 === "Python") {
-        let context = neighborhood(technicalText, offset, offset + word2.length);
+        let context = neighborhood(technicalText, offset2, offset2 + word2.length);
         if ((technicalTopic || languageUse.test(context)) && !/\b(?:snakes?|reptiles?|venom|prey|scales|coiled|constrictors?)\b/i.test(context))
           return token(word2);
       }
       if (!preserveNouns || !/^(?:agents?|prompts?|plugins?|chatbots?)$/i.test(word2)) return word2;
-      let left = technicalText.slice(Math.max(0, offset - 38), offset).replace(/⟦\d+⟧/gu, ""), right = technicalText.slice(offset + word2.length, offset + word2.length + 36).replace(/⟦\d+⟧/gu, "");
+      let left = technicalText.slice(Math.max(0, offset2 - 38), offset2).replace(/⟦\d+⟧/gu, ""), right = technicalText.slice(offset2 + word2.length, offset2 + word2.length + 36).replace(/⟦\d+⟧/gu, "");
       return /^agents?$/i.test(word2) && (ordinaryAgent.test(left) || /^\s+of (?:the |a )?(?:government|law|state|crown|change|infection)\b/i.test(right) || /^\s+[A-Z][a-z]+\b/.test(right) && word2 === "Agent" && !technicalRoleTitle.test(right)) || /^prompts?$/i.test(word2) && (/^\s+(?:reply|response|action|payment|attention|arrival|delivery|service|assistance|me|you|him|her|them|us|a|an|the)\b/i.test(
         right
       ) || /\b(?:to|will|may|might|can|could|should)\s+$/i.test(left)) ? word2 : /^[A-Z]/.test(word2) && technicalText.replace(/^\s*#{1,6}\s+/, "").trim() === word2 || technicalTopic || technicalRoleTitle.test(right) ? token(word2) : word2;
@@ -8322,11 +8322,11 @@
         for (; cursor < list.length; ) {
           let tail = list.slice(cursor), separator = names.length ? /^(?:,[ \t]*| +(?:and|&) +)/i.exec(tail)?.[0] : "";
           if (separator === void 0) break;
-          let item = tail.slice(separator.length), first = item.match(/^\w+/)?.[0], entry = first && candidates(first)?.find(
+          let item = tail.slice(separator.length), first = item.match(/^\w+/)?.[0], entry2 = first && candidates(first)?.find(
             ({ id, name, ambiguous }) => item.slice(0, name.length).toLowerCase() === id && /^(?:$|,| +(?:and|&) |[ \t]*[.;]|[ \t]*$)/i.test(item.slice(name.length)) && (!ambiguous || (familiarCompany.test(id) || aiProviders.test(id)) && (names.length > 0 || item.startsWith(name)))
           );
-          if (!entry) break;
-          names.push(entry.name), cursor += separator.length + entry.name.length;
+          if (!entry2) break;
+          names.push(entry2.name), cursor += separator.length + entry2.name.length;
         }
         return names.length ? boundary2 + space + token((traditional ? "曾任職於 " : "曾任职于 ") + names.join("、")) + list.slice(cursor) : whole;
       }
@@ -8345,8 +8345,8 @@
       ) ? token("困惑度") : word2;
     });
   }
-  function likelyName(entry, written, before, after, inList, technicalTopic, compared) {
-    let { id, name, ambiguous, fragment } = entry, capitalized = /[A-Z]/.test(written);
+  function likelyName(entry2, written, before, after, inList, technicalTopic, compared) {
+    let { id, name, ambiguous, fragment } = entry2, capitalized = /[A-Z]/.test(written);
     return products.has(id) && nonProduct.test(before + " " + after.split(/[.!?;\n]/, 1)[0]) || /^\s+(?:(?:is|was) (?:a |an |the )?(?:\w+ )?(?:name|planet|moon|star|city|country)|stock exchange)\b/i.test(
       after
     ) || /\b(?:Hong|New|United|Mount|Mt|Lake)\s+$/i.test(before) || /^(?:astra|saturn|neptune|mercury|mars|venus|pluto|uranus|kong)$/.test(id) && !organizationAfter.test(after) && !organizationBefore.test(before) || id === "anthropic" && /^\s+(?:principles?|reasoning|bias|selection|effects?|arguments?|coincidences?|constraints?|cosmology|landscapes?|pressure|activities|impacts?)\b/i.test(
@@ -8391,12 +8391,12 @@
       if (start < cursor || !/[a-z]/i.test(match[0])) continue;
       let list = candidates(match[0]);
       if (list)
-        for (let entry of list) {
-          let end = start + entry.name.length, written = text.slice(start, end);
-          if (written.toLowerCase() !== entry.id || /[\w]/.test(text[end] ?? "")) continue;
-          let before = text.slice(Math.max(0, start - 72), start).replace(/(?:⟦\d+⟧)+$/u, "").split(/[.!?;\n]/).at(-1), after = text.slice(end, end + 80).replace(/^(?:⟦\d+⟧)+/u, ""), inList = cursor > 0 && start - cursor <= 12 && /^(?:, ?|,? (?:and|or|vs\.?|&) )$/i.test(text.slice(cursor, start)), matchup2 = compared.has(entry.id) && (/^[ \t]+(?:vs\.?|versus)[ \t]/i.test(after) || /(?:^|\s)(?:vs\.?|versus)[ \t]+$/i.test(text.slice(Math.max(0, start - 16), start)) || /^\s+(?:will|won|wins?|leads?|lost|beat|beats|competes?|is winning)\b/i.test(after));
-          if (!likelyName(entry, written, before, after, inList, technicalTopic, matchup2)) continue;
-          let name = /[A-Z]/.test(written) ? written : entry.name;
+        for (let entry2 of list) {
+          let end = start + entry2.name.length, written = text.slice(start, end);
+          if (written.toLowerCase() !== entry2.id || /[\w]/.test(text[end] ?? "")) continue;
+          let before = text.slice(Math.max(0, start - 72), start).replace(/(?:⟦\d+⟧)+$/u, "").split(/[.!?;\n]/).at(-1), after = text.slice(end, end + 80).replace(/^(?:⟦\d+⟧)+/u, ""), inList = cursor > 0 && start - cursor <= 12 && /^(?:, ?|,? (?:and|or|vs\.?|&) )$/i.test(text.slice(cursor, start)), matchup2 = compared.has(entry2.id) && (/^[ \t]+(?:vs\.?|versus)[ \t]/i.test(after) || /(?:^|\s)(?:vs\.?|versus)[ \t]+$/i.test(text.slice(Math.max(0, start - 16), start)) || /^\s+(?:will|won|wins?|leads?|lost|beat|beats|competes?|is winning)\b/i.test(after));
+          if (!likelyName(entry2, written, before, after, inList, technicalTopic, matchup2)) continue;
+          let name = /[A-Z]/.test(written) ? written : entry2.name;
           result += text.slice(cursor, start) + token(name), cursor = end;
           break;
         }
@@ -8408,7 +8408,7 @@
 `)) return;
     let known = (key) => {
       let name = plain(key).toLowerCase(), first = name.match(/^\w+/)?.[0];
-      return first && candidates(first)?.some((entry) => entry.id === name);
+      return first && candidates(first)?.some((entry2) => entry2.id === name);
     }, post = input.trim(), prefix = post.match(/^(?:[-–—•*]|\d+[.)])[ \t]+/)?.[0] ?? "", main2 = post.slice(prefix.length), ending = (punct) => punct === "!" ? "！" : punct === "?" ? "？" : punct === "." ? "。" : "", result, order = /^(⟦\d+⟧) (?:IPO|IPOs|goes public) (before|after) (⟦\d+⟧)([.!?]?)(?:[ \t]+(lol|haha)([.!?]?))?$/i.exec(
       main2
     );
@@ -8635,8 +8635,8 @@
         let label = rates.get(numeric(value));
         return label ? value + " " + label : all;
       }
-    )), output.replace(direction, (whole, before, start, verb, after, end, offset) => {
-      let down = changes.get(numeric(start) + ":" + numeric(end)), unitA = before.slice(before.indexOf(start) + start.length), unitB = output.slice(offset + whole.length, offset + whole.length + 16), a4 = money(unitA), b = money(unitB);
+    )), output.replace(direction, (whole, before, start, verb, after, end, offset2) => {
+      let down = changes.get(numeric(start) + ":" + numeric(end)), unitA = before.slice(before.indexOf(start) + start.length), unitB = output.slice(offset2 + whole.length, offset2 + whole.length + 16), a4 = money(unitA), b = money(unitB);
       if (a4 || b) {
         if (!a4 || !b || a4.name !== b.name) return whole;
         down = amounts.get(moneyKey(a4.currency, start, a4.unit, end, b.unit));
@@ -8895,13 +8895,13 @@
       after: input.slice(end).split(stop, 1)[0]
     };
   }
-  function literalChemical(input, word2, offset) {
+  function literalChemical(input, word2, offset2) {
     if (!/^(?:Helium|Neon)$/i.test(word2)) return !1;
-    let { before, after } = selectionWindow(input, offset, offset + word2.length);
+    let { before, after } = selectionWindow(input, offset2, offset2 + word2.length);
     return clues.chemistry.test(before + " " + after);
   }
-  function decision(word2, input, offset, hints, aliases) {
-    let meanings = senses[word2.toLowerCase()], choices = new Set(optionsFor(word2.toLowerCase())), left = input.slice(Math.max(0, offset - 220), offset), right = input.slice(offset + word2.length, offset + word2.length + 220), before = left.split(boundary).at(-1), after = right.split(boundary, 1)[0], clause = before.slice(-92) + " " + after.slice(0, 92), pick2 = (matches) => {
+  function decision(word2, input, offset2, hints, aliases) {
+    let meanings = senses[word2.toLowerCase()], choices = new Set(optionsFor(word2.toLowerCase())), left = input.slice(Math.max(0, offset2 - 220), offset2), right = input.slice(offset2 + word2.length, offset2 + word2.length + 220), before = left.split(boundary).at(-1), after = right.split(boundary, 1)[0], clause = before.slice(-92) + " " + after.slice(0, 92), pick2 = (matches) => {
       let values = new Set(
         matches.map((key) => Object.hasOwn(meanings, key) ? meanings[key] : void 0).filter(Boolean)
       );
@@ -9071,10 +9071,10 @@
         (name) => /^(?:The|This|That|Our|Use|With|For|See|Each|Meet|Try|New|From|One|Its|Your) /.test(name) ? name : token(name)
       )), (equipment || technicalTopic || /\b(?:got|asked|had|used|trying|testing) [A-Z]\w+ \d+\.\d+/.test(input)) && (text = text.replace(
         /\b[A-Z][a-z]{2,24} \d+(?:\.\d+){1,3}\b/g,
-        (name, offset) => /^(?:Version|Chapter|Section|Figure|Table|After|Before|From|For|About|Just|Only|Over|Under|Around|At|Between|Part) /.test(
+        (name, offset2) => /^(?:Version|Chapter|Section|Figure|Table|After|Before|From|For|About|Just|Only|Over|Under|Around|At|Between|Part) /.test(
           name
         ) || /^(?:%| (?:kg|km|mm|m|s|seconds?|hours?|times|days?|years?)\b)/i.test(
-          text.slice(offset + name.length)
+          text.slice(offset2 + name.length)
         ) ? name : token(name)
       )), text = protectTechnical(text, token, technicalTopic, chinese);
     }
@@ -9360,10 +9360,10 @@
     return input.slice(0, start) + output.replace(marker, "⟦$1⟧") + input.slice(start + core.length);
   }
   async function translateText(text, translate2, glossary, target, limit, options, webFrame) {
-    let protection = maskTerms(text, glossary, target, options), { masked, restore, parts } = protection;
+    let protection = maskTerms(text, glossary, target, options), { masked, restore: restore2, parts } = protection;
     if (options?.webMT && (options.source === "auto" || options.source === "en") && (target === "zh-CN" || target === "zh-TW") && masked.includes("⟦")) {
-      let headline = companyHeadline(masked, (key) => stripMarkers(restore(key)));
-      if (headline) return restore(headline);
+      let headline = companyHeadline(masked, (key) => stripMarkers(restore2(key)));
+      if (headline) return restore2(headline);
     }
     if (options?.webLabels && masked === text && text.length <= 128) {
       let label = text.match(/^((?:⟦\d+⟧)*)([^⟦⟧]+)((?:⟦\d+⟧)*)$/u), local = label && translateLabel(label[2], options.source, target);
@@ -9392,7 +9392,7 @@
           )), selected && (selected = selected.replace(marker, "⟦$1⟧"));
           let sortedIds = (value) => [...value.matchAll(marker)].map((m3) => m3[1]).sort().join(",");
           if (selected && !(sent.size && /OTX\s*\d+\s*Q/i.test(selected)) && !/[⟦⟧]/.test(stripMarkers(selected)) && sortedIds(selected) === sortedIds(masked) && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
-            return restore(selected);
+            return restore2(selected);
         }
       }
     }
@@ -9400,7 +9400,7 @@
     for (let chunk of chunks(parts.body, limit))
       translated.push(await translatePiece(chunk, translate2, protection));
     let output = translated.join(""), body = parts.line ? connectChinese(output, parts.line) : output;
-    return restore(parts.prefix + body + parts.suffix);
+    return restore2(parts.prefix + body + parts.suffix);
   }
   function contextExcerpt(previous, glossary, target) {
     if (typeof previous != "string" || previous.length > 3e4) return;
@@ -9423,12 +9423,12 @@
     if ((typeof api == "object" || typeof api == "function") && api !== null && typeof api.availability == "function" && typeof api.create == "function")
       return api;
   }
-  function destroyInstance(entry) {
-    entry.then((instance) => instance.destroy?.()).catch(() => {
+  function destroyInstance(entry2) {
+    entry2.then((instance) => instance.destroy?.()).catch(() => {
     });
   }
-  function evict(key, entry) {
-    active.get(key) === entry && (active.delete(key), destroyInstance(entry));
+  function evict(key, entry2) {
+    active.get(key) === entry2 && (active.delete(key), destroyInstance(entry2));
   }
   function supportsNative() {
     return !!nativeApi();
@@ -9438,17 +9438,17 @@
     if (!api) throw new Error("native");
     let src = source === "auto" ? await identify(text, hint) : source;
     if (src === target) return text;
-    let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry = active.get(key);
-    if (!entry) {
+    let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry2 = active.get(key);
+    if (!entry2) {
       let ready = (async () => {
         let status = await api.availability(config);
         if (status === "unavailable") throw new Error("native");
         if (status === "downloadable" && !navigator.userActivation?.isActive) throw new Error("download");
         return api.create(config);
       })();
-      entry = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
+      entry2 = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
     }
-    let current3 = entry;
+    let current3 = entry2;
     try {
       let translator = await current3;
       return await translateText(
@@ -9887,7 +9887,7 @@
         toast(t3("请选中译文手动复制", "Select the translation to copy manually."), !0);
       }
     }
-    async function remember() {
+    async function remember2() {
       try {
         await rpc("add", { original, translation: result, source, target }), setSaved(!0), toast(t3("已添加到收藏", "Saved to library"));
       } catch (e3) {
@@ -9913,7 +9913,7 @@
           class: "icon-button",
           title: t3("收藏译文", "Save translation"),
           disabled: saved,
-          onClick: remember,
+          onClick: remember2,
           children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
         }
       ),
@@ -10753,12 +10753,12 @@
     );
     async function submit() {
       try {
-        let entry = { ...term, from: term.from.trim(), to: term.to.trim() };
-        if (!entry.from || !entry.to) return;
+        let entry2 = { ...term, from: term.from.trim(), to: term.to.trim() };
+        if (!entry2.from || !entry2.to) return;
         await save({
           glossary: merge(
             s3.glossary.filter((g3) => fields(g3) !== edit),
-            [entry]
+            [entry2]
           )
         }), editKey(""), set(empty), toast(t3("术语已保存，重新翻译后生效。", "Term saved. Translate again to apply it."));
       } catch (e3) {
@@ -11224,8 +11224,8 @@
     return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]));
   }
   function boundKey(vault, id, url) {
-    let entry = vault?.[id];
-    return entry && entry.url === url && typeof entry.key == "string" ? entry.key : void 0;
+    let entry2 = vault?.[id];
+    return entry2 && entry2.url === url && typeof entry2.key == "string" ? entry2.key : void 0;
   }
   function approved(state) {
     return state.settings.provider === "native" || signature(state.settings) === state.approved;
@@ -11310,11 +11310,11 @@
     let entries = record2(raw) ? raw.data ?? raw.models : raw;
     if (!Array.isArray(entries)) throw new Error("modelsEmpty");
     let ids = /* @__PURE__ */ new Set();
-    for (let entry of entries) {
-      let value = record2(entry) ? entry.id ?? entry.model ?? entry.name : entry;
+    for (let entry2 of entries) {
+      let value = record2(entry2) ? entry2.id ?? entry2.model ?? entry2.name : entry2;
       if (typeof value != "string") continue;
       let id = value.trim();
-      if (!(provider === "gemini" && (record2(entry) && Array.isArray(entry.supportedGenerationMethods) && !entry.supportedGenerationMethods.includes("generateContent") || (id = id.replace(/^models\//, ""), !/^[a-zA-Z0-9._-]+$/.test(id)))) && !(provider === "qwenMt" && !/^qwen-mt-/i.test(id)) && !(!id || id.length > 128 || /[\p{Cc}\p{Cf}<>]/u.test(id)) && !(key && (id === key || key.length >= 8 && id.includes(key))) && (ids.add(id), ids.size === 2e3))
+      if (!(provider === "gemini" && (record2(entry2) && Array.isArray(entry2.supportedGenerationMethods) && !entry2.supportedGenerationMethods.includes("generateContent") || (id = id.replace(/^models\//, ""), !/^[a-zA-Z0-9._-]+$/.test(id)))) && !(provider === "qwenMt" && !/^qwen-mt-/i.test(id)) && !(!id || id.length > 128 || /[\p{Cc}\p{Cf}<>]/u.test(id)) && !(key && (id === key || key.length >= 8 && id.includes(key))) && (ids.add(id), ids.size === 2e3))
         break;
     }
     if (!ids.size) throw new Error("modelsEmpty");
@@ -12686,8 +12686,8 @@
       }
       for (let [row, tail] of this.endings)
         active2.has(row) || (tail.remove(), this.endings.delete(row));
-      for (let [node, entry] of this.edits)
-        visited.has(node) || (node.data === entry.after && (node.data = entry.before), this.edits.delete(node));
+      for (let [node, entry2] of this.edits)
+        visited.has(node) || (node.data === entry2.after && (node.data = entry2.before), this.edits.delete(node));
     }
   };
 
@@ -12697,12 +12697,12 @@
     "article :is(.tweet-text,.js-quoted-tweet-text)",
     // X also serves a layout without tweetText on detail and embedded posts.
     ":is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)"
-  ].join(","), tweetBodies = [
+  ].join(","), articleText = ":is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body)", tweetBodies = [
     postText,
     description,
     ':is([data-testid="card.layoutSmall.detail"],[data-testid="card.layoutLarge.detail"],[data-testid=developerBuiltCardContainer]) > div:nth-child(2):not(:has([role=heading],h2,h3,[data-testid$=".title"]))',
     "[data-testid=twitterArticleTitle]",
-    ":is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)",
+    articleText + " :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)",
     '[data-testid="card.layoutLarge.detail"] [data-testid$=".title"]',
     '[data-testid="card.layoutSmall.detail"] [data-testid$=".title"]',
     '[data-testid="card.wrapper"] :is(h2,h3,[role=heading])'
@@ -12740,10 +12740,10 @@
       ':is([data-testid=replyingTo],[data-testid=tweetReplyContext]) a[href="/' + handle2 + '" i]'
     );
     if (!explicit && !replyLabel && !thread) return;
-    let permalink = "/" + handle2 + "/status/" + id;
+    let permalink2 = "/" + handle2 + "/status/" + id;
     for (let time of scope.querySelectorAll("article a[href] time")) {
       let link = time.closest("a");
-      if (!link || link.origin !== location.origin || link.pathname.toLowerCase() !== permalink.toLowerCase() || link.closest(quote))
+      if (!link || link.origin !== location.origin || link.pathname.toLowerCase() !== permalink2.toLowerCase() || link.closest(quote))
         continue;
       let focus = link.closest("article");
       if (!focus || focus === article || !(focus.compareDocumentPosition(article) & Node.DOCUMENT_POSITION_FOLLOWING))
@@ -12808,10 +12808,38 @@
       };
     }
   }
+  function longPostBody(parent) {
+    return twitter && (parent.matches(postText) || !!parent.closest(articleText));
+  }
+  function textWrapper(parent) {
+    let box = parent.parentElement;
+    if (box?.tagName === "DIV" && box.childElementCount === 1 && !box.matches("[role],[data-testid]") && !Array.from(box.childNodes).some((node) => node instanceof Text && node.data.trim()))
+      return box;
+  }
+  var moreControl = "[data-testid=tweet-text-show-more-link]";
+  function watchPreview(parent, refresh) {
+    if (!longPostBody(parent)) return;
+    let wrapper = textWrapper(parent), more = parent.querySelector(moreControl) ?? (wrapper ?? parent).parentElement?.querySelector(
+      ":scope > " + moreControl + ",:scope > div > " + moreControl
+    );
+    if (!more) return;
+    let observer = new MutationObserver((records) => {
+      records.some(
+        (record3) => record3.attributeName === "aria-expanded" || record3.target instanceof Element && !record3.target.closest(tweetControls + ",[data-open-translate]")
+      ) && refresh();
+    }), styles = { attributeFilter: ["style", "class"] };
+    return observer.observe(parent, { ...styles, subtree: !0 }), wrapper && observer.observe(wrapper, styles), observer.observe(more, { attributeFilter: ["aria-expanded"] }), observer;
+  }
   function fitTweet(parent) {
-    if (!(parent.scrollHeight <= parent.clientHeight + 1 || !Number.parseInt(getComputedStyle(parent).webkitLineClamp) || parent.parentElement?.querySelector("[data-testid=tweet-text-show-more-link]")))
-      return parent.dataset.otUnclamp = "true", () => {
-        delete parent.dataset.otUnclamp;
+    let post = longPostBody(parent), wrapper = post && textWrapper(parent), changed = [];
+    for (let box of [parent, wrapper]) {
+      if (!box || box.hasAttribute("data-ot-unclamp") || box.scrollHeight <= box.clientHeight + 1) continue;
+      let style = getComputedStyle(box);
+      (Number.parseInt(style.webkitLineClamp) || post && Number.parseFloat(style.maxHeight) > 0 && /^(hidden|clip)$/.test(style.overflowY)) && (box.dataset.otUnclamp = "true", changed.push(box));
+    }
+    if (changed.length)
+      return () => {
+        for (let box of changed) delete box.dataset.otUnclamp;
       };
   }
 
@@ -13350,7 +13378,7 @@
       let mark = marks[Number(match[1])];
       if (mark?.type === "open") {
         if (mark.tag === "a") {
-          let openAnchor = stack.findIndex((entry) => entry.tag === "a");
+          let openAnchor = stack.findIndex((entry2) => entry2.tag === "a");
           openAnchor !== -1 && (stack.length = openAnchor);
         }
         let tag = document.createElement(mark.tag);
@@ -13390,6 +13418,12 @@
         return !0;
     return !1;
   }
+  function fitsSegment(parent, text, marks) {
+    return fitsRequest(text, marks) || text.length <= 12e4 && marks.length <= 4096 && longPostBody(parent);
+  }
+  function fitsRequest(text, marks) {
+    return text.length <= 3e4 && marks.length <= 500;
+  }
   function segments(parent, s3, include, rule, { manual = !1, bio = !1, ctx } = {}) {
     if (twitter && !bio && !readableTweet(parent)) return [];
     let skip2, blocks, post, hint;
@@ -13409,7 +13443,7 @@
       let nodes = run;
       if (run = [], !nodes.length) return;
       let { text, marks } = serialize(nodes, skip2, s3.enhance, !!post);
-      !hasWords(text) || text.length > 3e4 || marks.length > 500 || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint, bio });
+      !hasWords(text) || !fitsSegment(parent, text, marks) || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint, bio });
     };
     for (let child of parent.childNodes) {
       if (child instanceof Element) {
@@ -13477,7 +13511,7 @@
       twitter || s3.enhance && postParagraph(parent) === parent,
       !0
     );
-    if (!(!hasWords(text) || text.length > 3e4 || marks.length > 500) && !skipTarget(text, s3, hint))
+    if (!(!hasWords(text) || !fitsSegment(parent, text, marks)) && !skipTarget(text, s3, hint))
       return { ...segment, text, marks, textNodes: textNodes2 };
   }
 
@@ -13780,6 +13814,9 @@
       if (!child || child === hit || child.getRootNode() !== hit.shadowRoot) break;
       hit = child;
     }
+    return readingNode(tasks, hit);
+  }
+  function readingNode(tasks, hit) {
     for (let el = hit; el; el = parentOf(el)) {
       if (!(el instanceof HTMLElement)) continue;
       if (el.dataset.openTranslate === "translation") {
@@ -13796,15 +13833,15 @@
       if (group) return group.find((t3) => t3.item.nodes.some((n2) => n2.contains(hit))) ?? group[0];
     }
   }
-  function scrollContainer(parent) {
+  function scrollContainer(parent, allowTop = !1) {
     let root = document.scrollingElement;
     for (let node = parent; node && node !== root; node = parentOf(node)) {
       let css = getComputedStyle(node);
-      if (/^(auto|scroll|overlay)$/.test(css.overflowY) && node.scrollHeight > node.clientHeight && node.scrollTop > 0)
+      if (/^(auto|scroll|overlay)$/.test(css.overflowY) && node.scrollHeight > node.clientHeight && (allowTop || node.scrollTop > 0))
         return node;
       if (css.position === "fixed" || css.position === "sticky") return;
     }
-    return root && root.scrollTop > 0 ? root : void 0;
+    return root && (allowTop || root.scrollTop > 0) ? root : void 0;
   }
   function textBox(item) {
     let range = document.createRange();
@@ -13842,13 +13879,17 @@
       }));
     });
   }
-  function readingPosition(tasks, changing) {
+  function readingBlock(tasks, changing) {
     if (!tasks.size || !document.elementFromPoint || !document.scrollingElement || document.hidden) return;
     let view = window.visualViewport, height = view?.height ?? innerHeight, width = view?.width ?? innerWidth, x4 = (view?.offsetLeft ?? 0) + width / 2, y3 = (view?.offsetTop ?? 0) + height * 0.3;
     if (changing && changing.getBoundingClientRect().top > y3 + 48) return;
     let block = atPoint(tasks, x4, y3) ?? atPoint(tasks, x4, y3 + 48) ?? atPoint(tasks, x4, y3 - 48) ?? atPoint(tasks, x4 - width * 0.2, y3) ?? atPoint(tasks, x4 + width * 0.2, y3);
-    if (!block) return;
-    let { item } = block, parent = item.parent, scroller = scrollContainer(parent);
+    if (block) return { block, y: y3 };
+  }
+  function readingPosition(tasks, changing) {
+    let hit = readingBlock(tasks, changing);
+    if (!hit) return;
+    let { block, y: y3 } = hit, { item } = block, parent = item.parent, scroller = scrollContainer(parent);
     if (!scroller) return;
     settling.get(scroller)?.();
     let changingSelf = !changing || changing === parent, parentBox = parent.getBoundingClientRect(), host = block.rendered?.host, hostBox = host?.getBoundingClientRect(), onTranslation = hostBox && hostBox.top <= y3 && hostBox.bottom >= y3, box = parentBox, row = -1, count = 0;
@@ -13878,7 +13919,153 @@
       delta && scroller.scrollBy({ top: delta, behavior: "instant" });
     };
     return () => {
-      adjust(), twitter && !changing && parent.isConnected && followLayout(parent, scroller, adjust);
+      adjust(), (!changing || twitter) && parent.isConnected && followLayout(parent, scroller, adjust);
+    };
+  }
+
+  // src/content/reading-history.ts
+  function fingerprint(value) {
+    let hash = 0;
+    for (let i4 = 0; i4 < value.length; i4++) hash = Math.imul(31, hash) + value.charCodeAt(i4) | 0;
+    return hash;
+  }
+  function permalink(article) {
+    for (let time of article.querySelectorAll("a[href] time")) {
+      let link = time.closest("a"), embedded = link?.parentElement?.closest("[role=link]");
+      if (!link || link.origin !== location.origin || link.closest("article") !== article || embedded && embedded !== article && article.contains(embedded) || link.closest("[data-testid=quoteTweet],[data-slot=embedded-tweet-frame]"))
+        continue;
+      let id = /^\/(?:\w+|i\/web)\/status\/(\d{1,22})\/?$/.exec(link.pathname)?.[1];
+      if (id) return id;
+    }
+  }
+  function offset(el, root) {
+    return el.getBoundingClientRect().top - (root === document.scrollingElement ? 0 : root.getBoundingClientRect().top);
+  }
+  function visibleAnchor(el) {
+    return el.isConnected && !el.closest("[hidden],[inert],[aria-hidden=true]") && el.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) && el.getBoundingClientRect().height > 0;
+  }
+  function remember(tasks, clicked) {
+    if (!tasks.size || document.hidden) return;
+    let block = readingBlock(tasks)?.block ?? (clicked && readingNode(tasks, clicked)), article = twitter && (clicked?.closest("article") ?? block?.item.parent.closest("article")), post = article && permalink(article), el = article && post ? article : block?.item.parent;
+    if (!el || !visibleAnchor(el)) return;
+    let scroller = scrollContainer(el);
+    if (!scroller) return;
+    let position2 = { top: offset(el, scroller), nested: scroller !== document.scrollingElement };
+    if (post) return { post, ...position2 };
+    if (!block) return;
+    let text = block.item.text;
+    return { text: fingerprint(text), length: text.length, ...position2 };
+  }
+  function locate(anchor, tasks, previous) {
+    if ("post" in anchor) {
+      if (previous && visibleAnchor(previous) && permalink(previous) === anchor.post) return previous;
+      for (let time of document.querySelectorAll(
+        'article a[href*="/status/' + anchor.post + '"] time'
+      )) {
+        let article = time.closest("article");
+        if (article && visibleAnchor(article) && permalink(article) === anchor.post) return article;
+      }
+      return;
+    }
+    let matches = (parent) => parent.isConnected && tasks.get(parent)?.some(({ item }) => item.text.length === anchor.length && fingerprint(item.text) === anchor.text);
+    if (previous && matches(previous) && visibleAnchor(previous)) return previous;
+    let found;
+    for (let parent of tasks.keys())
+      if (!(!matches(parent) || !visibleAnchor(parent))) {
+        if (found) return;
+        found = parent;
+      }
+    return found;
+  }
+  function entry() {
+    return window.navigation?.currentEntry?.key || location.href;
+  }
+  function restore(anchor, tasks) {
+    let controller = new AbortController(), { signal } = controller, key = entry(), frame = 0, target, stop = () => controller.abort(), adjust = () => {
+      if (frame = 0, document.hidden || entry() !== key) return stop();
+      if (target = locate(anchor, tasks, target), !target) return;
+      let root = scrollContainer(target, !0);
+      if (!root || anchor.nested !== (root !== document.scrollingElement)) return;
+      let delta = Math.round(offset(target, root)) - Math.round(anchor.top);
+      delta && root.scrollBy({ top: delta, behavior: "instant" });
+    }, schedule = () => {
+      !frame && !signal.aborted && (frame = requestAnimationFrame(adjust));
+    }, observer = new MutationObserver(schedule);
+    observer.observe(document.documentElement, {
+      subtree: !0,
+      attributeFilter: ["style", "class"]
+    });
+    for (let type of [
+      "pointerdown",
+      "touchstart",
+      "touchmove",
+      "wheel",
+      "keydown",
+      "visibilitychange",
+      "pagehide"
+    ])
+      window.addEventListener(type, stop, { signal, capture: !0, passive: !0 });
+    for (let type of ["scroll", "resize", "load"])
+      window.addEventListener(type, schedule, { signal, capture: !0, passive: !0 });
+    let timeout = window.setTimeout(stop, 3e3);
+    return signal.addEventListener(
+      "abort",
+      () => {
+        observer.disconnect(), target = void 0, cancelAnimationFrame(frame), clearTimeout(timeout);
+      },
+      { once: !0 }
+    ), schedule(), { stop, schedule };
+  }
+  function readingHistory(tasks) {
+    if (!document.elementFromPoint || !window.addEventListener) return;
+    let controller = new AbortController(), options = { signal: controller.signal, capture: !0, passive: !0 }, saved = /* @__PURE__ */ new Map(), current3 = entry(), pending, clickedAt = -1 / 0, save = (el) => {
+      let anchor = remember(tasks, el);
+      saved.delete(current3), anchor && saved.set(current3, anchor), saved.size > 16 && saved.delete(saved.keys().next().value);
+    };
+    function enter(traversal, persisted = !1) {
+      let next = entry();
+      if (!persisted && next === current3 && (!traversal || pending)) return;
+      pending?.stop(), pending = void 0, current3 = next, clickedAt = -1 / 0;
+      let anchor = traversal && saved.get(current3);
+      anchor && (pending = restore(anchor, tasks));
+    }
+    return window.addEventListener(
+      "click",
+      (event) => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        let el = event.composedPath().find((n2) => n2 instanceof Element);
+        !(el instanceof Element) || !el.closest("a[href],article,[role=link]") || (save(el), clickedAt = performance.now());
+      },
+      options
+    ), window.navigation?.addEventListener(
+      "navigate",
+      (event) => {
+        event.navigationType === "replace" || event.navigationType === "reload" || performance.now() - clickedAt > 500 && save();
+      },
+      options
+    ), window.navigation?.addEventListener(
+      "currententrychange",
+      (event) => enter(event.navigationType === "traverse"),
+      options
+    ), window.addEventListener("popstate", () => enter(!0), options), window.addEventListener(
+      "pagehide",
+      (event) => {
+        event.persisted && !document.hidden && save();
+      },
+      options
+    ), window.addEventListener(
+      "pageshow",
+      (event) => {
+        event.persisted && enter(!0, !0);
+      },
+      options
+    ), {
+      changed() {
+        enter(!1), pending?.schedule();
+      },
+      stop() {
+        controller.abort(), pending?.stop(), saved.clear();
+      }
     };
   }
 
@@ -13903,6 +14090,7 @@
     group = newGroup();
     tasks = /* @__PURE__ */ new Map();
     pending = [];
+    previews = /* @__PURE__ */ new WeakMap();
     active = 0;
     paused = !1;
     recovery;
@@ -13911,6 +14099,7 @@
     nearby = /* @__PURE__ */ new WeakSet();
     include = "";
     path = "";
+    history;
     profile = twitter ? new ProfileLabels() : void 0;
     bio;
     roots = /* @__PURE__ */ new Set();
@@ -13949,7 +14138,7 @@
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
+      this.running = !0, this.history = readingHistory(this.tasks), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
     }
     syncProfile() {
       if (!this.profile) return;
@@ -13998,10 +14187,18 @@
       for (let [parent, items] of byParent) this.track(parent, items);
     }
     track(parent, items, immediate = !1) {
-      items.length && (this.tasks.set(
-        parent,
-        items.map((item, index2) => ({ item, index: index2, state: "waiting" }))
-      ), immediate ? this.enqueue(parent) : this.viewport.observe(parent));
+      if (items.length) {
+        if (this.tasks.set(
+          parent,
+          items.map((item, index2) => ({ item, index: index2, state: "waiting" }))
+        ), twitter) {
+          let preview = watchPreview(parent, () => {
+            this.changes.add(parent), this.timer || (this.timer = window.setTimeout(() => this.flush(), 120));
+          });
+          preview && this.previews.set(parent, preview);
+        }
+        immediate ? this.enqueue(parent) : this.viewport.observe(parent);
+      }
     }
     enqueue(parent) {
       for (let task of this.tasks.get(parent) ?? [])
@@ -14065,12 +14262,28 @@
       task.item = item, task.state = "working";
       try {
         task.stopProgress = showProgress(item, this.s.accent), (twitter || independentPosts()) && (task.group = newGroup());
-        let translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
+        let group = task.group ?? this.group, options = {
           hint: item.hint,
           ...this.paragraphContext(item),
           webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item),
           webBio: twitter && (item.bio || item.parent.matches(description))
-        });
+        }, translated;
+        if (fitsRequest(item.text, item.marks))
+          translated = await translateWithSource(this.s, item.text, group, options);
+        else {
+          let parts = [];
+          for (let part of chunks(item.text, 12e3)) {
+            if (task.removed || !item.parent.isConnected || this.changes.has(item.parent)) return;
+            parts.push(
+              hasWords(part) ? await translateWithSource(this.s, part, group, options) : { text: part }
+            );
+          }
+          let languages2 = new Set(parts.map((p3) => p3.detected).filter(Boolean));
+          translated = {
+            text: parts.map((p3) => p3.text).join(""),
+            detected: languages2.size === 1 ? languages2.values().next().value : void 0
+          };
+        }
         if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return;
         if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
           task.state = "done", this.feedback();
@@ -14083,7 +14296,7 @@
             return;
           }
           let resume = readingPosition(this.tasks, item.parent);
-          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.();
+          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.(), this.history?.changed();
         }), stale) return;
         task.state = "done", this.feedback();
       } catch (e3) {
@@ -14180,13 +14393,14 @@
       tree instanceof ShadowRoot && this.observeShadow(tree);
     }
     untrack(parent) {
-      this.nearby.delete(parent), this.viewport.unobserve(parent);
+      this.nearby.delete(parent), this.previews.get(parent)?.disconnect(), this.previews.delete(parent), this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
         task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
     }
     onMutation(records) {
       if (!records.length) return;
+      this.history?.changed();
       let route = location.pathname + location.search;
       if (this.running && this.path !== route && document.body) {
         this.path = route;
@@ -14264,12 +14478,12 @@
               hasAncestorIn(el, eligibleAttrs) || this.collect(el);
           }
         }
-        !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
+        this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
       });
     }
     stop() {
       let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
-      this.clearRecovery(), this.attempts = 0, this.running = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      this.clearRecovery(), this.attempts = 0, this.running = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -14709,30 +14923,30 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   var CaptionBuffer = class {
     entries = /* @__PURE__ */ new Map();
     clear() {
-      for (let entry of this.entries.values()) entry.settled || cancel(entry.group);
+      for (let entry2 of this.entries.values()) entry2.settled || cancel(entry2.group);
       this.entries.clear();
     }
     take(cue, text, hint, previous) {
-      let entry = this.entries.get(cue);
-      if (entry) {
-        if (this.entries.delete(cue), entry.text === text && entry.hint === hint && entry.previous === previous && entry.start === cue.startTime && entry.end === cue.endTime)
-          return entry;
-        entry.settled || cancel(entry.group);
+      let entry2 = this.entries.get(cue);
+      if (entry2) {
+        if (this.entries.delete(cue), entry2.text === text && entry2.hint === hint && entry2.previous === previous && entry2.start === cue.startTime && entry2.end === cue.endTime)
+          return entry2;
+        entry2.settled || cancel(entry2.group);
       }
     }
     fill(video, track, settings, previous) {
       if (!settings.captionPreload || video.paused || video.ended || video.seeking || video.playbackRate <= 0 || video.srcObject || video.mediaKeys || !Number.isFinite(video.duration) || video.duration <= 0)
         return this.clear();
       let desired = new Set(upcoming(track, video.currentTime)), hint = track.language;
-      for (let [cue, entry] of this.entries)
-        desired.has(cue) && entry.text === cueText(cue) && entry.hint === hint && entry.start === cue.startTime && entry.end === cue.endTime || (entry.settled || cancel(entry.group), this.entries.delete(cue));
+      for (let [cue, entry2] of this.entries)
+        desired.has(cue) && entry2.text === cueText(cue) && entry2.hint === hint && entry2.start === cue.startTime && entry2.end === cue.endTime || (entry2.settled || cancel(entry2.group), this.entries.delete(cue));
       let pending = [...this.entries.values()].filter((e3) => !e3.settled).length;
       for (let cue of desired) {
         let text = cueText(cue);
         if (translatable(text, settings, hint)) {
           if (!this.entries.has(cue)) {
             if (pending >= 2) break;
-            let group = newGroup(), result = translate(settings, text, group, { hint, localContext: previous }), entry = {
+            let group = newGroup(), result = translate(settings, text, group, { hint, localContext: previous }), entry2 = {
               text,
               hint,
               previous,
@@ -14742,9 +14956,9 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
               end: cue.endTime,
               settled: !1
             };
-            this.entries.set(cue, entry), pending++;
+            this.entries.set(cue, entry2), pending++;
             let done = () => {
-              entry.settled = !0;
+              entry2.settled = !0;
             };
             result.then(done, done);
           }
@@ -15259,20 +15473,20 @@ registerProcessor(
     let length = response.headers.get("content-length");
     if (!response.ok || !response.body || length && Number(length) !== size)
       throw new Error("speechModel");
-    let bytes = new Uint8Array(size), reader = response.body.getReader(), offset = 0;
+    let bytes = new Uint8Array(size), reader = response.body.getReader(), offset2 = 0;
     try {
       for (; ; ) {
         signal.throwIfAborted();
         let { done, value } = await reader.read();
         if (done) break;
-        if (offset + value.byteLength > size) throw new Error("speechModel");
-        bytes.set(value, offset), offset += value.byteLength, progress?.(Math.floor(offset * 100 / size));
+        if (offset2 + value.byteLength > size) throw new Error("speechModel");
+        bytes.set(value, offset2), offset2 += value.byteLength, progress?.(Math.floor(offset2 * 100 / size));
       }
     } finally {
       reader.cancel().catch(() => {
       });
     }
-    if (offset !== size) throw new Error("speechModel");
+    if (offset2 !== size) throw new Error("speechModel");
     if (Array.from(
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
       (byte) => byte.toString(16).padStart(2, "0")
@@ -16055,8 +16269,8 @@ registerProcessor(
         frame
       ]), prior = s3.cache ? this.cache.get(key) : void 0;
       if (prior !== void 0) return prior;
-      let entry = this.pending.get(key);
-      if (!entry || entry.controller.signal.aborted) {
+      let entry2 = this.pending.get(key);
+      if (!entry2 || entry2.controller.signal.aborted) {
         let controller = new AbortController(), promise = (async () => {
           let { signal: signal2 } = controller;
           if (signal2.aborted) throw new Error("cancelled");
@@ -16081,13 +16295,13 @@ registerProcessor(
           ), detected = languages2.size === 1 ? languages2.values().next().value : void 0, result = { text: translated, detected };
           return s3.cache && !signal2.aborted && rev2 === this.revision && this.cache.set(key, result), result;
         })();
-        entry = { promise, controller, users: /* @__PURE__ */ new Set() }, this.pending.set(key, entry);
+        entry2 = { promise, controller, users: /* @__PURE__ */ new Set() }, this.pending.set(key, entry2);
         let remove = () => {
-          this.pending.get(key) === entry && this.pending.delete(key);
+          this.pending.get(key) === entry2 && this.pending.delete(key);
         };
         promise.then(remove, remove);
       }
-      let current3 = entry, id = /* @__PURE__ */ Symbol();
+      let current3 = entry2, id = /* @__PURE__ */ Symbol();
       return current3.users.add(id), new Promise((resolve, reject) => {
         let cancel2 = () => {
           current3.users.delete(id), current3.users.size || current3.controller.abort(), reject(new Error("cancelled"));
@@ -16152,11 +16366,11 @@ registerProcessor(
   function createTabState() {
     let state = {};
     return {
-      save(id, entry) {
+      save(id, entry2) {
         let snapshot2 = {
-          key: entry.key,
-          starts: [...entry.starts],
-          pending: entry.pending
+          key: entry2.key,
+          starts: [...entry2.starts],
+          pending: entry2.pending
         }, next = { ...state, [id]: snapshot2 };
         GM_saveTab(next), state[id] = snapshot2;
       }
@@ -16165,18 +16379,18 @@ registerProcessor(
   var sharedTabState = createTabState();
   function isPageStarts(value, prefix) {
     if (!value || typeof value != "object" || Array.isArray(value)) return !1;
-    let entry = value;
-    return typeof entry.key == "string" && entry.key.startsWith(prefix) && Array.isArray(entry.starts) && (entry.pending === void 0 || Number.isSafeInteger(entry.pending));
+    let entry2 = value;
+    return typeof entry2.key == "string" && entry2.key.startsWith(prefix) && Array.isArray(entry2.starts) && (entry2.pending === void 0 || Number.isSafeInteger(entry2.pending));
   }
   function requestLog(id, tab = sharedTabState) {
     let prefix = startsKey(id) + ".";
     if (typeof GM_listValues != "function" || typeof GM_deleteValue != "function") return;
     let live = typeof GM_getTabs == "function" && typeof GM_saveTab == "function", key = "", starts = [], pending, active2 = [];
     function publish() {
-      let entry = { key, starts, pending };
+      let entry2 = { key, starts, pending };
       if (live)
         try {
-          tab.save(id, entry);
+          tab.save(id, entry2);
         } catch {
           if (pending !== void 0) return !1;
         }
@@ -16195,8 +16409,8 @@ registerProcessor(
           if (tabs && typeof tabs == "object")
             for (let item of Object.values(tabs)) {
               if (!item || typeof item != "object" || Array.isArray(item)) continue;
-              let entry = item[id];
-              isPageStarts(entry, prefix) && pages.push(entry);
+              let entry2 = item[id];
+              isPageStarts(entry2, prefix) && pages.push(entry2);
             }
           resolve(pages);
         }
@@ -18265,9 +18479,9 @@ registerProcessor(
           if (pending--, parts.length === 0) files[name] = new Uint8Array(0);
           else if (parts.length === 1) files[name] = parts[0];
           else {
-            let out = new Uint8Array(entrySize), offset = 0;
+            let out = new Uint8Array(entrySize), offset2 = 0;
             for (let part of parts)
-              out.set(part, offset), offset += part.byteLength;
+              out.set(part, offset2), offset2 += part.byteLength;
             files[name] = out;
           }
           parts.length = 0;
@@ -18280,11 +18494,11 @@ registerProcessor(
       }
     });
     unzip.register(UnzipPassThrough), unzip.register(UnzipInflate);
-    for (let offset = 0; offset < bytes.byteLength; offset += INFLATE_BYTES) {
+    for (let offset2 = 0; offset2 < bytes.byteLength; offset2 += INFLATE_BYTES) {
       if (signal?.aborted) throw new Error("cancelled");
-      let end = Math.min(offset + INFLATE_BYTES, bytes.byteLength);
+      let end = Math.min(offset2 + INFLATE_BYTES, bytes.byteLength);
       try {
-        unzip.push(bytes.subarray(offset, end), end >= bytes.byteLength);
+        unzip.push(bytes.subarray(offset2, end), end >= bytes.byteLength);
       } catch {
         throw failure ?? new Error("invalid");
       }
@@ -18311,13 +18525,13 @@ registerProcessor(
       if (zip.add(stream), !data.byteLength)
         stream.push(data, !0);
       else
-        for (let offset2 = 0; offset2 < data.byteLength; offset2 += CHUNK_BYTES) {
+        for (let offset3 = 0; offset3 < data.byteLength; offset3 += CHUNK_BYTES) {
           if (signal?.aborted)
             throw zip.terminate(), new Error("cancelled");
-          let end = Math.min(offset2 + CHUNK_BYTES, data.byteLength);
-          if (stream.push(data.subarray(offset2, end), end >= data.byteLength), failure)
+          let end = Math.min(offset3 + CHUNK_BYTES, data.byteLength);
+          if (stream.push(data.subarray(offset3, end), end >= data.byteLength), failure)
             throw zip.terminate(), failure;
-          sinceYield += end - offset2, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
+          sinceYield += end - offset3, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
         }
       if (failure)
         throw zip.terminate(), failure;
@@ -18327,9 +18541,9 @@ registerProcessor(
       throw zip.terminate(), new Error("cancelled");
     if (zip.end(), failure) throw failure;
     if (chunks2.length === 1) return chunks2[0];
-    let out = new Uint8Array(total), offset = 0;
+    let out = new Uint8Array(total), offset2 = 0;
     for (let chunk of chunks2)
-      out.set(chunk, offset), offset += chunk.byteLength;
+      out.set(chunk, offset2), offset2 += chunk.byteLength;
     return out;
   }
   var xhtmlEntities = {
@@ -18919,8 +19133,8 @@ registerProcessor(
       }
     }
     let stream = new LineStream(text), inFrontMatter = !1, fence = null, inHtmlComment = !1;
-    for (let entry = stream.next(); entry; entry = stream.next()) {
-      let { index: index2, text: line, eol, start } = entry;
+    for (let entry2 = stream.next(); entry2; entry2 = stream.next()) {
+      let { index: index2, text: line, eol, start } = entry2;
       if (index2 === 0 && /^---[ \t]*$/.test(line)) {
         inFrontMatter = !0;
         continue;
@@ -18966,8 +19180,8 @@ registerProcessor(
         add(start + prefix2.length, body, suffix + lineSep + prefix2);
         continue;
       }
-      let prefix = line.match(/^([ \t]*(?:>[ \t]?)*)((?:[-+*] |\d+[.)] )(?:\[[ xX]\] )?)?/), quote2 = prefix?.[1] ?? "", list = prefix?.[2] ?? "", offset = quote2.length + list.length;
-      add(start + offset, line.slice(offset), "  " + lineSep + quote2 + " ".repeat(list.length));
+      let prefix = line.match(/^([ \t]*(?:>[ \t]?)*)((?:[-+*] |\d+[.)] )(?:\[[ xX]\] )?)?/), quote2 = prefix?.[1] ?? "", list = prefix?.[2] ?? "", offset2 = quote2.length + list.length;
+      add(start + offset2, line.slice(offset2), "  " + lineSep + quote2 + " ".repeat(list.length));
     }
     return limit.finish(), {
       rows,
@@ -19088,7 +19302,7 @@ registerProcessor(
         for (let span of spans) {
           let value = values[span.row];
           if (!value) continue;
-          let restore = rows[span.row].display, dst = restore(value).trim();
+          let restore2 = rows[span.row].display, dst = restore2(value).trim();
           (span.kind === "subtitle" || span.kind === "ass" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
           let original = text.slice(span.start, span.end), replacement = outputRow(original, span.prefix + dst, dual ? "dual" : "only", span.sep);
           span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
@@ -19144,7 +19358,7 @@ registerProcessor(
         for (let i4 = 0; i4 < doc.rows.length; i4++) {
           if (token.current !== id) return;
           if (next[i4]) continue;
-          let entry = doc.rows[i4], previous = i4 > 0 && doc.rows[i4 - 1].section === entry.section ? doc.rows[i4 - 1].source : void 0, result = await translate(s3, entry.source, id, { previous });
+          let entry2 = doc.rows[i4], previous = i4 > 0 && doc.rows[i4 - 1].section === entry2.section ? doc.rows[i4 - 1].source : void 0, result = await translate(s3, entry2.source, id, { previous });
           if (token.current !== id) return;
           next[i4] = result, performance.now() - last > 150 && (setValues(next.slice()), last = performance.now());
         }
@@ -21286,6 +21500,7 @@ select.control {
 [data-ot-unclamp='true'] {
   -webkit-line-clamp: unset !important;
   line-clamp: unset !important;
+  max-height: none !important;
 }
 `;
 
@@ -21436,7 +21651,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.3";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.4";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);
