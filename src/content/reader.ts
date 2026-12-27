@@ -1,16 +1,19 @@
 import { type Rule, type Settings } from '../shared/settings'
 import { webProvider } from '../shared/catalog'
 import { codeOf } from '../shared/errors'
-import { cancel, newGroup, translateWithSource, type Translation } from '../shared/messages'
+import { cancel, newGroup, type Translation } from '../shared/messages'
+import { translateWithSource } from '../shared/translate'
 import { releaseTranslators } from '../shared/native'
-import { hasWords, maskTerms } from '../shared/text'
+import { chunks, hasWords, maskTerms } from '../shared/text'
 import {
   attrExcluded,
   blockAt,
   composedClosest,
   excluded,
+  hidden,
   shadowHost,
   discover,
+  fitsRequest,
   own,
   region,
   segments,
@@ -20,13 +23,20 @@ import {
   originalText,
   type Segment,
 } from './segments'
-import { renderSegment, syncSiblingAttrs, type Rendered } from './render'
+import {
+  commitSegment,
+  measureSegment,
+  syncSiblingAttrs,
+  type PreparedSegment,
+  type Rendered,
+} from './render'
 import { showProgress } from './progress'
 import { readingPosition } from './reading-position'
-import { twitter, tweetBodies, replySubject } from './twitter'
+import { readingHistory } from './reading-history'
+import { twitter, tweetBodies, replySubject, watchPreview } from './twitter'
 import { description, profileBio, ProfileLabels } from './twitter-profile'
 import { modelAliases } from '../shared/quality'
-import { independentPosts } from './sites'
+import { independentPosts, siteRegion } from './sites'
 import { needsSense } from '../shared/senses'
 import { figurativeTopic } from '../shared/social'
 
@@ -42,7 +52,17 @@ type Task = {
   failure?: string
 }
 
+type RenderEntry = {
+  task: Task
+  item: Segment
+  translated: Translation
+  resolve: () => void
+  reject: (reason: unknown) => void
+}
+
 const recoveryDelays = [2000, 6000, 15000]
+const revealDelays = [150, 300, 600, 1200]
+const maxDeferredParents = 100
 const attrDiffNames = new Set(['hidden', 'inert', 'aria-hidden', 'lang', 'translate', 'contenteditable'])
 
 function hasAncestorIn(el: HTMLElement, set: Set<HTMLElement>, includeSelf = false) {
@@ -62,14 +82,20 @@ export class Reader {
   private group = newGroup()
   private tasks = new Map<HTMLElement, Task[]>()
   private pending: Task[] = []
+  private previews = new WeakMap<HTMLElement, MutationObserver>()
   private active = 0
   private paused: false | 'network' | 'manual' = false
   private recovery?: AbortController
   private attempts = 0
   private probing = false
   private nearby = new WeakSet<HTMLElement>()
+  private deferred = new Map<HTMLElement, number>()
+  private revealTimer = 0
   private include = ''
   private path = ''
+  private routePending = false
+  private listeners?: AbortController
+  private history?: ReturnType<typeof readingHistory>
   private profile = twitter ? new ProfileLabels() : undefined
   private bio?: HTMLElement
   private roots = new Set<ShadowRoot>()
@@ -78,6 +104,9 @@ export class Reader {
   private attrs = new Set<HTMLElement>()
   private observing = false
   private timer = 0
+  private renderQueue: RenderEntry[] = []
+  private renderFrame = 0
+  private renderTimeout?: ReturnType<typeof setTimeout>
   private observer = new MutationObserver((records) => this.onMutation(records))
   private viewport = new IntersectionObserver(
     (records) => {
@@ -86,7 +115,10 @@ export class Reader {
         if (record.isIntersecting) {
           this.nearby.add(parent)
           this.enqueue(parent)
-        } else this.nearby.delete(parent)
+        } else {
+          this.nearby.delete(parent)
+          this.deferred.delete(parent)
+        }
       }
     },
     { rootMargin: '450px 0px' },
@@ -117,11 +149,114 @@ export class Reader {
       scope: this.s.scope,
     }
   }
+  private routeKey() {
+    return (location.pathname ?? '') + (location.search ?? '') + (location.hash ?? '')
+  }
+  private scheduleFlush() {
+    if (!this.timer) this.timer = window.setTimeout(() => this.flush(), 120)
+  }
+  private onRoute = () => {
+    if (!this.running || !document.body) return
+    const route = this.routeKey()
+    if (route === this.path) return
+    this.path = route
+    this.routePending = true
+    if (twitter) {
+      for (const parent of this.tasks.keys()) this.changes.add(parent)
+      for (const parent of this.changes) this.untrack(parent)
+      this.observer.takeRecords()
+      this.added.add(document.body)
+    }
+    this.scheduleFlush()
+  }
+  private onReveal = () => {
+    if (!this.running || !this.deferred.size) return
+    this.checkDeferred(false)
+  }
+  private defer(parent: HTMLElement) {
+    if (!this.running || !this.nearby.has(parent) || !parent.isConnected || !this.tasks.has(parent))
+      return
+    if (!this.deferred.has(parent)) {
+      if (this.deferred.size >= maxDeferredParents) return
+      this.deferred.set(parent, 0)
+    }
+    this.scheduleReveal()
+  }
+  private scheduleReveal() {
+    if (this.revealTimer || !this.running || !this.deferred.size) return
+    let minAttempt = Infinity
+    for (const attempts of this.deferred.values()) {
+      if (attempts < minAttempt) minAttempt = attempts
+    }
+    const delay = revealDelays[Math.min(minAttempt, revealDelays.length - 1)]
+    this.revealTimer = window.setTimeout(() => {
+      this.revealTimer = 0
+      this.checkDeferred(true)
+    }, delay)
+  }
+  private checkDeferred(fromTimer = false) {
+    if (!this.running || !this.deferred.size) {
+      this.deferred.clear()
+      return
+    }
+    if (this.paused) return
+    for (const [parent, attempts] of [...this.deferred]) {
+      const tasks = this.tasks.get(parent)
+      if (!tasks || !parent.isConnected || !this.nearby.has(parent)) {
+        this.deferred.delete(parent)
+        continue
+      }
+      const waiting = tasks.filter((t) => !t.removed && t.state === 'waiting')
+      if (!waiting.length) {
+        this.deferred.delete(parent)
+        continue
+      }
+      if (!this.changes.has(parent) && waiting.some((t) => !!snapshot(t.item, this.s, this.rule))) {
+        this.deferred.delete(parent)
+        this.enqueue(parent)
+        continue
+      }
+      if (fromTimer) {
+        if (attempts + 1 >= revealDelays.length) this.deferred.delete(parent)
+        else this.deferred.set(parent, attempts + 1)
+      }
+    }
+    if (this.deferred.size) this.scheduleReveal()
+  }
+  private applyInclude(next: string, added: Set<HTMLElement>) {
+    if (next === this.include) return false
+    if (next && !validSelector(next)) return false
+    this.include = next
+    if (next) {
+      for (const parent of this.tasks.keys()) {
+        if (parent === this.bio) continue
+        if (!composedClosest(parent, next)) this.untrack(parent)
+      }
+    }
+    if (document.body) added.add(document.body)
+    return true
+  }
+  private refreshRegion(routePending: boolean, added: Set<HTMLElement>) {
+    if (!this.running || twitter) return
+    if (routePending && document.body) added.add(document.body)
+    if (this.s.scope !== 'article' || this.rule?.include) return
+    const fixed = siteRegion()
+    if (fixed) {
+      if (routePending) this.applyInclude(fixed, added)
+      return
+    }
+    const shouldRefresh =
+      routePending ||
+      (!this.include && !!document.querySelector('main,[role=main],article')) ||
+      (!!this.include && !document.querySelector(this.include))
+    if (!shouldRefresh) return
+    this.applyInclude(region(this.s, this.rule), added)
+  }
   start(scope = this.s.scope) {
     this.stop()
     this.s = { ...this.s, scope }
     this.include = region(this.s, this.rule)
-    this.path = location.pathname + location.search
+    this.path = this.routeKey()
     if (
       (this.include && !validSelector(this.include)) ||
       (this.rule?.exclude && !validSelector(this.rule.exclude))
@@ -131,6 +266,17 @@ export class Reader {
       return
     }
     this.running = true
+    this.history = readingHistory(this.tasks)
+    const controller = (this.listeners = new AbortController())
+    const { signal } = controller
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('hashchange', this.onRoute, { signal })
+      window.addEventListener('popstate', this.onRoute, { signal })
+    }
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('transitionend', this.onReveal, { capture: true, signal })
+      document.addEventListener('animationend', this.onReveal, { capture: true, signal })
+    }
     this.syncProfile()
     this.observe()
     this.collect(document.body)
@@ -196,6 +342,13 @@ export class Reader {
       parent,
       items.map((item, index) => ({ item, index, state: 'waiting' })),
     )
+    if (twitter) {
+      const preview = watchPreview(parent, () => {
+        this.changes.add(parent)
+        if (!this.timer) this.timer = window.setTimeout(() => this.flush(), 120)
+      })
+      if (preview) this.previews.set(parent, preview)
+    }
     if (immediate) this.enqueue(parent)
     else this.viewport.observe(parent)
   }
@@ -270,7 +423,10 @@ export class Reader {
       )
     )
       return
-    const sibling = (previous: Element | null, following = false) => {
+    const sibling = (start: Element | null, following = false) => {
+      let previous = start
+      while (previous?.matches(own))
+        previous = following ? previous.nextElementSibling : previous.previousElementSibling
       if (
         !(previous instanceof HTMLElement) ||
         !previous.matches(following ? 'p' : 'p,h1,h2,h3,h4,h5,h6') ||
@@ -287,16 +443,19 @@ export class Reader {
       )
         return
       // Translation-only mode may have wrapped or changed the source text.
-      // A prior verified snapshot is usable locally while its nodes are current.
-      if (
-        local &&
-        this.s.mode === 'only' &&
-        task.rendered &&
-        !previous.isContentEditable &&
-        previous.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
-        task.item.nodes.every((n) => previous.contains(n))
-      )
-        return task.item.text
+      // A prior verified snapshot is usable while the element stays eligible and intact.
+      if (this.s.mode === 'only' && task.rendered) {
+        if (
+          previous.isConnected &&
+          !composedClosest(previous, excluded(this.rule, false, task.item.bio)) &&
+          !previous.isContentEditable &&
+          !hidden(previous) &&
+          task.item.nodes.every((n) => n.parentNode === previous) &&
+          task.rendered.intact?.()
+        )
+          return task.item.text
+        return
+      }
       // Re-validate the actual source, never read adjacent textContent. A page
       // can change a previously eligible element to hidden or editable at any time.
       const check = snapshot(task.item, this.s, this.rule)
@@ -313,6 +472,7 @@ export class Reader {
     const item = snapshot(task.item, this.s, this.rule)
     if (!item || this.changes.has(item.parent)) {
       task.state = 'waiting'
+      if (!item && !task.removed && !this.changes.has(task.item.parent)) this.defer(task.item.parent)
       return
     }
     task.item = item
@@ -320,19 +480,49 @@ export class Reader {
     try {
       task.stopProgress = showProgress(item, this.s.accent)
       if (twitter || independentPosts()) task.group = newGroup()
-      const translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
+      const group = task.group ?? this.group
+      const options = {
         hint: item.hint,
         ...this.paragraphContext(item),
         webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item),
         webBio: twitter && (item.bio || item.parent.matches(description)),
-      })
-      if (
-        task.removed ||
-        !item.parent.isConnected ||
-        item.nodes.some((n) => n.parentNode !== item.parent)
-      )
+      }
+      let translated: Translation
+      if (fitsRequest(item.text, item.marks)) {
+        translated = await translateWithSource(this.s, item.text, group, options)
+      } else {
+        const parts: Translation[] = []
+        for (const part of chunks(item.text, 12000)) {
+          if (task.removed) return
+          if (!item.parent.isConnected || (item.bio && profileBio() !== item.parent)) {
+            task.state = 'waiting'
+            this.untrack(item.parent)
+            return
+          }
+          if (this.changes.has(item.parent)) {
+            task.state = 'waiting'
+            return
+          }
+          parts.push(
+            hasWords(part) ? await translateWithSource(this.s, part, group, options) : { text: part },
+          )
+        }
+        const languages = new Set(parts.map((p) => p.detected).filter(Boolean))
+        translated = {
+          text: parts.map((p) => p.text).join(''),
+          detected: languages.size === 1 ? languages.values().next().value : undefined,
+        }
+      }
+      if (task.removed) return
+      if (!item.parent.isConnected || (item.bio && profileBio() !== item.parent)) {
+        task.state = 'waiting'
+        this.untrack(item.parent)
         return
-      if (this.changes.has(item.parent) || (item.bio && profileBio() !== item.parent)) return
+      }
+      if (item.nodes.some((n) => n.parentNode !== item.parent) || this.changes.has(item.parent)) {
+        task.state = 'waiting'
+        return
+      }
       if (
         this.s.enhance &&
         translated.text === item.text &&
@@ -343,25 +533,7 @@ export class Reader {
         this.feedback()
         return
       }
-      let stale = false
-      this.mutate(() => {
-        if (
-          task.removed ||
-          this.changes.has(item.parent) ||
-          !item.parent.isConnected ||
-          item.nodes.some((n) => n.parentNode !== item.parent)
-        ) {
-          stale = true
-          return
-        }
-        const resume = readingPosition(this.tasks, item.parent)
-        task.result = translated
-        task.rendered = renderSegment(item, translated, this.s, task.index)
-        resume?.()
-      })
-      if (stale) return
-      task.state = 'done'
-      this.feedback()
+      await this.queueRender({ task, item, translated })
     } catch (e) {
       if (task.removed) return
       task.state = 'failed'
@@ -449,22 +621,112 @@ export class Reader {
     }
     this.feedback()
   }
+  private queueRender(entry: Omit<RenderEntry, 'resolve' | 'reject'>) {
+    return new Promise<void>((resolve, reject) => {
+      this.renderQueue.push({ ...entry, resolve, reject })
+      if (this.renderQueue.length !== 1) return
+      // An old callback must not commit the next navigation's translations.
+      const pending = this.renderQueue
+      const flush = () => {
+        if (pending === this.renderQueue) this.flushRender()
+      }
+      if (!document.hidden && typeof requestAnimationFrame === 'function') {
+        this.renderFrame = requestAnimationFrame(flush)
+        // The page can be hidden after scheduling a frame and before its callback.
+        this.renderTimeout = setTimeout(flush, 150)
+      } else queueMicrotask(flush)
+    })
+  }
+  private takeRenderBatch() {
+    if (this.renderFrame && typeof cancelAnimationFrame === 'function')
+      cancelAnimationFrame(this.renderFrame)
+    this.renderFrame = 0
+    clearTimeout(this.renderTimeout)
+    this.renderTimeout = undefined
+    const batch = this.renderQueue
+    this.renderQueue = []
+    return batch
+  }
+  private flushRender() {
+    const batch = this.takeRenderBatch()
+    let committed = false
+    try {
+      this.mutate(() => {
+        const valid = batch.filter(({ task, item }) => {
+          if (task.removed) return false
+          if (!item.parent.isConnected || (item.bio && profileBio() !== item.parent)) {
+            task.state = 'waiting'
+            this.untrack(item.parent)
+            return false
+          }
+          if (this.changes.has(item.parent) || item.nodes.some((n) => n.parentNode !== item.parent)) {
+            task.state = 'waiting'
+            return false
+          }
+          return true
+        })
+        if (!valid.length) return
+        const parent = valid[0].item.parent
+        const changing = valid.every(({ item }) => item.parent === parent) ? parent : undefined
+        const resume = readingPosition(this.tasks, changing)
+        const prepared: Array<{ entry: RenderEntry; plan: PreparedSegment }> = []
+        for (const entry of valid) {
+          try {
+            const plan = measureSegment(entry.item, entry.translated, this.s, entry.task.index)
+            prepared.push({ entry, plan })
+          } catch (e) {
+            entry.reject(e)
+          }
+        }
+        for (const { entry, plan } of prepared) {
+          try {
+            if (entry.task.removed) continue
+            entry.task.rendered = commitSegment(plan)
+            entry.task.result = entry.translated
+            entry.task.state = 'done'
+            entry.resolve()
+            committed = true
+          } catch (e) {
+            entry.reject(e)
+          }
+        }
+        resume?.()
+        if (committed) this.history?.changed()
+      })
+      if (committed) this.feedback()
+    } catch (e) {
+      for (const entry of batch) entry.reject(e)
+    } finally {
+      for (const entry of batch) entry.resolve()
+    }
+  }
+  private cancelRender() {
+    for (const entry of this.takeRenderBatch()) entry.resolve()
+  }
   restyle(s: Settings) {
     this.s = s
     this.mutate(() => {
       const resume = readingPosition(this.tasks)
+      const ready: Task[] = []
       for (const tasks of this.tasks.values()) {
-        const ready: Task[] = []
         for (const task of tasks) {
           if (task.state !== 'done' || !task.result || !task.item.parent.isConnected) continue
           task.rendered?.restore()
           task.rendered = undefined
           ready.push(task)
         }
-        for (const task of ready) {
-          if (task.item.nodes.every((n) => n.parentNode === task.item.parent))
-            task.rendered = renderSegment(task.item, task.result!, s, task.index)
+      }
+      const prepared: Array<{ task: Task; plan: PreparedSegment }> = []
+      for (const task of ready) {
+        if (task.item.nodes.every((n) => n.parentNode === task.item.parent)) {
+          prepared.push({
+            task,
+            plan: measureSegment(task.item, task.result!, s, task.index),
+          })
         }
+      }
+      for (const { task, plan } of prepared) {
+        task.rendered = commitSegment(plan)
       }
       resume?.()
     })
@@ -511,6 +773,9 @@ export class Reader {
   }
   private untrack(parent: HTMLElement) {
     this.nearby.delete(parent)
+    this.deferred.delete(parent)
+    this.previews.get(parent)?.disconnect()
+    this.previews.delete(parent)
     this.viewport.unobserve(parent)
     for (const task of this.tasks.get(parent) ?? []) {
       task.removed = true
@@ -523,15 +788,13 @@ export class Reader {
   }
   private onMutation(records: MutationRecord[]) {
     if (!records.length) return
-    const route = location.pathname + location.search
+    this.history?.changed()
+    const route = this.routeKey()
     if (this.running && this.path !== route && document.body) {
       this.path = route
-      const include = twitter ? this.include : region(this.s, this.rule)
+      this.routePending = true
       if (twitter) {
         for (const parent of this.tasks.keys()) this.changes.add(parent)
-      }
-      if (twitter || include !== this.include) {
-        this.include = include
         this.added.add(document.body)
       }
     }
@@ -596,16 +859,19 @@ export class Reader {
     }
     if (
       !this.timer &&
-      (this.changes.size ||
+      (this.routePending ||
+        this.changes.size ||
         this.added.size ||
         this.attrs.size ||
         (removed && this.tasks.size) ||
         (this.running && this.profile?.relevant))
     )
-      this.timer = window.setTimeout(() => this.flush(), 120)
+      this.scheduleFlush()
   }
   private flush() {
     this.timer = 0
+    const routePending = this.routePending
+    this.routePending = false
     const changes = this.changes,
       added = this.added,
       attrs = this.attrs
@@ -649,7 +915,10 @@ export class Reader {
           this.roots.clear()
         }
       }
-      if (this.running) this.syncProfile()
+      if (this.running) {
+        this.syncProfile()
+        this.refreshRegion(routePending, added)
+      }
       for (const parent of changes) {
         if (parent === this.bio) continue
         this.untrack(parent)
@@ -679,21 +948,28 @@ export class Reader {
           }
         }
       }
+      this.history?.changed()
       if (!this.running && !this.tasks.size) {
         this.observer.disconnect()
         this.observing = false
         this.roots.clear()
+        this.bio = undefined
       }
     })
+    if (this.running) this.checkDeferred(false)
   }
   stop() {
     const resume =
-      this.path === location.pathname + location.search || !this.running
-        ? readingPosition(this.tasks)
-        : undefined
+      this.path === this.routeKey() || !this.running ? readingPosition(this.tasks) : undefined
     this.clearRecovery()
+    this.listeners?.abort()
+    this.listeners = undefined
+    this.cancelRender()
     this.attempts = 0
     this.running = false
+    this.routePending = false
+    this.history?.stop()
+    this.history = undefined
     this.roots.clear()
     this.observer.disconnect()
     this.observing = false
@@ -702,6 +978,9 @@ export class Reader {
     this.bio = undefined
     clearTimeout(this.timer)
     this.timer = 0
+    clearTimeout(this.revealTimer)
+    this.revealTimer = 0
+    this.deferred.clear()
     this.changes.clear()
     this.added.clear()
     this.attrs.clear()

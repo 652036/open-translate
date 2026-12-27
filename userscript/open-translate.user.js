@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.7.3
+// @version      0.7.4
 // @description  Click to translate the page and available video captions, click again to restore. Text goes to the selected service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译网页与可读取的视频字幕，再点还原。文字发往所选服务，默认 Google，可选微软翻译。
 // @author       Open Translate contributors
@@ -65,7 +65,7 @@
 "use strict";
 (() => {
   // <define:__OT_UPDATE__>
-  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.3", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
+  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.4", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
 
   // node_modules/preact/dist/preact.mjs
   var n, t, r, i, f, u, o, e, l, c, a, s, h = /* @__PURE__ */ Symbol.for("pv"), p = {}, y = [], v = /^m(i|n|o|s|text|space)$/, w = Array.isArray, d = y.slice, _ = Object.assign;
@@ -809,8 +809,17 @@
   __iconData12.node;
   var ChevronRight = createLucideIcon(__iconData12);
 
-  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  // node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
   var __iconData13 = {
+    name: "chevron-up",
+    size: 24,
+    node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
+  };
+  __iconData13.node;
+  var ChevronUp = createLucideIcon(__iconData13);
+
+  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  var __iconData14 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -818,11 +827,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData13.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData13);
+  __iconData14.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData14);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData14 = {
+  var __iconData15 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -831,11 +840,11 @@
     ],
     aliases: ["check-circle-2"]
   };
-  __iconData14.node;
-  var CircleCheck = createLucideIcon(__iconData14);
+  __iconData15.node;
+  var CircleCheck = createLucideIcon(__iconData15);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
-  var __iconData15 = {
+  var __iconData16 = {
     name: "circle-exclamation-point",
     size: 24,
     node: [
@@ -845,11 +854,11 @@
     ],
     aliases: ["alert-circle", "circle-alert"]
   };
-  __iconData15.node;
-  var CircleExclamationPoint = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var CircleExclamationPoint = createLucideIcon(__iconData16);
 
   // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
-  var __iconData16 = {
+  var __iconData17 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -863,11 +872,11 @@
       ]
     ]
   };
-  __iconData16.node;
-  var Clipboard = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var Clipboard = createLucideIcon(__iconData17);
 
   // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData17 = {
+  var __iconData18 = {
     name: "copy",
     size: 24,
     node: [
@@ -875,11 +884,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData17.node;
-  var Copy = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var Copy = createLucideIcon(__iconData18);
 
   // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData18 = {
+  var __iconData19 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -887,11 +896,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData18.node;
-  var CornerDownLeft = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var CornerDownLeft = createLucideIcon(__iconData19);
 
   // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData19 = {
+  var __iconData20 = {
     name: "download",
     size: 24,
     node: [
@@ -900,11 +909,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData19.node;
-  var Download = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var Download = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData20 = {
+  var __iconData21 = {
     name: "earth",
     size: 24,
     node: [
@@ -924,11 +933,24 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData20.node;
-  var Earth = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var Earth = createLucideIcon(__iconData21);
+
+  // node_modules/lucide-preact/dist/esm/icons/external-link.mjs
+  var __iconData22 = {
+    name: "external-link",
+    size: 24,
+    node: [
+      ["path", { d: "M15 3h6v6", key: "1q9fwt" }],
+      ["path", { d: "M10 14 21 3", key: "gplh6r" }],
+      ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", key: "a6xqqp" }]
+    ]
+  };
+  __iconData22.node;
+  var ExternalLink = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData21 = {
+  var __iconData23 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -950,11 +972,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData21.node;
-  var EyeOff = createLucideIcon(__iconData21);
+  __iconData23.node;
+  var EyeOff = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData22 = {
+  var __iconData24 = {
     name: "file-text",
     size: 24,
     node: [
@@ -971,11 +993,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData22.node;
-  var FileText = createLucideIcon(__iconData22);
+  __iconData24.node;
+  var FileText = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData23 = {
+  var __iconData25 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -990,11 +1012,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData23.node;
-  var FlaskConical = createLucideIcon(__iconData23);
+  __iconData25.node;
+  var FlaskConical = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData24 = {
+  var __iconData26 = {
     name: "info",
     size: 24,
     node: [
@@ -1003,11 +1025,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData24.node;
-  var Info = createLucideIcon(__iconData24);
+  __iconData26.node;
+  var Info = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData25 = {
+  var __iconData27 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1021,11 +1043,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData25.node;
-  var KeyRound = createLucideIcon(__iconData25);
+  __iconData27.node;
+  var KeyRound = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData26 = {
+  var __iconData28 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1040,11 +1062,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData26.node;
-  var Keyboard = createLucideIcon(__iconData26);
+  __iconData28.node;
+  var Keyboard = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData27 = {
+  var __iconData29 = {
     name: "languages",
     size: 24,
     node: [
@@ -1056,11 +1078,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData27.node;
-  var Languages = createLucideIcon(__iconData27);
+  __iconData29.node;
+  var Languages = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData28 = {
+  var __iconData30 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1069,21 +1091,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData28.node;
-  var ListFilter = createLucideIcon(__iconData28);
+  __iconData30.node;
+  var ListFilter = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData29 = {
+  var __iconData31 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData29.node;
-  var LoaderCircle = createLucideIcon(__iconData29);
+  __iconData31.node;
+  var LoaderCircle = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData30 = {
+  var __iconData32 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1092,11 +1114,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData30.node;
-  var Monitor = createLucideIcon(__iconData30);
+  __iconData32.node;
+  var Monitor = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData31 = {
+  var __iconData33 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1109,11 +1131,11 @@
       ]
     ]
   };
-  __iconData31.node;
-  var MousePointer2 = createLucideIcon(__iconData31);
+  __iconData33.node;
+  var MousePointer2 = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData32 = {
+  var __iconData34 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1127,11 +1149,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData32.node;
-  var Pencil = createLucideIcon(__iconData32);
+  __iconData34.node;
+  var Pencil = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData33 = {
+  var __iconData35 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1147,11 +1169,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var PinOff = createLucideIcon(__iconData33);
+  __iconData35.node;
+  var PinOff = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData34 = {
+  var __iconData36 = {
     name: "pin",
     size: 24,
     node: [
@@ -1165,11 +1187,11 @@
       ]
     ]
   };
-  __iconData34.node;
-  var Pin = createLucideIcon(__iconData34);
+  __iconData36.node;
+  var Pin = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData35 = {
+  var __iconData37 = {
     name: "plus",
     size: 24,
     node: [
@@ -1177,11 +1199,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData35.node;
-  var Plus = createLucideIcon(__iconData35);
+  __iconData37.node;
+  var Plus = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData36 = {
+  var __iconData38 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1191,11 +1213,25 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData36.node;
-  var RefreshCw = createLucideIcon(__iconData36);
+  __iconData38.node;
+  var RefreshCw = createLucideIcon(__iconData38);
+
+  // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
+  var __iconData39 = {
+    name: "rotate-ccw-clock",
+    size: 24,
+    node: [
+      ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }],
+      ["path", { d: "M3 3v5h5", key: "1xhq8a" }],
+      ["path", { d: "M12 7v5l4 2", key: "1fdv2h" }]
+    ],
+    aliases: ["history"]
+  };
+  __iconData39.node;
+  var RotateCcwClock = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData37 = {
+  var __iconData40 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1203,11 +1239,23 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData37.node;
-  var RotateCcw = createLucideIcon(__iconData37);
+  __iconData40.node;
+  var RotateCcw = createLucideIcon(__iconData40);
+
+  // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
+  var __iconData41 = {
+    name: "rotate-cw",
+    size: 24,
+    node: [
+      ["path", { d: "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8", key: "1p45f6" }],
+      ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
+    ]
+  };
+  __iconData41.node;
+  var RotateCw = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData38 = {
+  var __iconData42 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1218,11 +1266,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData38.node;
-  var ScanLine = createLucideIcon(__iconData38);
+  __iconData42.node;
+  var ScanLine = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData39 = {
+  var __iconData43 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1235,11 +1283,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData39.node;
-  var ScanText = createLucideIcon(__iconData39);
+  __iconData43.node;
+  var ScanText = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData40 = {
+  var __iconData44 = {
     name: "search",
     size: 24,
     node: [
@@ -1247,11 +1295,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData40.node;
-  var Search = createLucideIcon(__iconData40);
+  __iconData44.node;
+  var Search = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData41 = {
+  var __iconData45 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1261,11 +1309,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData41.node;
-  var Settings2 = createLucideIcon(__iconData41);
+  __iconData45.node;
+  var Settings2 = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData42 = {
+  var __iconData46 = {
     name: "settings",
     size: 24,
     node: [
@@ -1279,11 +1327,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData42.node;
-  var Settings = createLucideIcon(__iconData42);
+  __iconData46.node;
+  var Settings = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData43 = {
+  var __iconData47 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1297,11 +1345,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData43.node;
-  var ShieldCheck = createLucideIcon(__iconData43);
+  __iconData47.node;
+  var ShieldCheck = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData44 = {
+  var __iconData48 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1316,20 +1364,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData44.node;
-  var SlidersHorizontal = createLucideIcon(__iconData44);
+  __iconData48.node;
+  var SlidersHorizontal = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData45 = {
+  var __iconData49 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData45.node;
-  var Square = createLucideIcon(__iconData45);
+  __iconData49.node;
+  var Square = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData46 = {
+  var __iconData50 = {
     name: "star",
     size: 24,
     node: [
@@ -1342,11 +1390,11 @@
       ]
     ]
   };
-  __iconData46.node;
-  var Star = createLucideIcon(__iconData46);
+  __iconData50.node;
+  var Star = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData47 = {
+  var __iconData51 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1357,11 +1405,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData47.node;
-  var TextCursorInput = createLucideIcon(__iconData47);
+  __iconData51.node;
+  var TextCursorInput = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData48 = {
+  var __iconData52 = {
     name: "trash",
     size: 24,
     node: [
@@ -1373,11 +1421,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData48.node;
-  var Trash = createLucideIcon(__iconData48);
+  __iconData52.node;
+  var Trash = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData49 = {
+  var __iconData53 = {
     name: "upload",
     size: 24,
     node: [
@@ -1386,11 +1434,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData49.node;
-  var Upload = createLucideIcon(__iconData49);
+  __iconData53.node;
+  var Upload = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData50 = {
+  var __iconData54 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1405,11 +1453,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData50.node;
-  var Volume2 = createLucideIcon(__iconData50);
+  __iconData54.node;
+  var Volume2 = createLucideIcon(__iconData54);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData51 = {
+  var __iconData55 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1430,11 +1478,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData51.node;
-  var WandSparkles = createLucideIcon(__iconData51);
+  __iconData55.node;
+  var WandSparkles = createLucideIcon(__iconData55);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData52 = {
+  var __iconData56 = {
     name: "x",
     size: 24,
     node: [
@@ -1442,8 +1490,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData52.node;
-  var X = createLucideIcon(__iconData52);
+  __iconData56.node;
+  var X = createLucideIcon(__iconData56);
 
   // src/shared/catalog.ts
   var engines = {
@@ -1677,6 +1725,52 @@
     return `${protocol}//${hostname}/*`;
   }
 
+  // src/shared/platform.ts
+  var current;
+  function useScriptBridge(bridge) {
+    current = bridge;
+  }
+  function scriptBridge() {
+    if (!current) throw new Error("unavailable");
+    return current;
+  }
+  function scrollPanelToTop() {
+    scriptBridge().scroll();
+  }
+
+  // src/shared/messages.ts
+  var serviceSample = "Hello, world!";
+  async function rpc(type, ...args) {
+    if (!0)
+      return scriptBridge().send({ type, data: args[0] });
+    {
+      let reply = await (void 0).runtime.sendMessage({ type, data: args[0] });
+      if (!reply?.ok) throw new Error(reply?.error || "failed");
+      return reply.value;
+    }
+  }
+  function confirmProvider({ provider, connectionId }) {
+    return rpc("approve", { provider, connectionId });
+  }
+  var nativeGroups = /* @__PURE__ */ new Map();
+  async function withNativeGroup(group, run) {
+    let record3 = nativeGroups.get(group) ?? { controller: new AbortController(), users: 0 };
+    nativeGroups.set(group, record3), record3.users++;
+    try {
+      return await run(record3.controller.signal);
+    } finally {
+      --record3.users === 0 && nativeGroups.get(group) === record3 && nativeGroups.delete(group);
+    }
+  }
+  function cancel(group) {
+    let record3 = nativeGroups.get(group);
+    record3 && (nativeGroups.delete(group), record3.controller.abort()), rpc("cancel", group).catch(() => {
+    });
+  }
+  function newGroup() {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
   // src/shared/languages.ts
   var languages = {
     "zh-CN": "简体中文",
@@ -1753,14 +1847,14 @@
     kana: new RegExp("(?=\\p{L})(?:\\p{Script=Hiragana}|\\p{Script=Katakana}|ー)", "gu"),
     hangul: new RegExp("(?=\\p{L})\\p{Script=Hangul}", "gu"),
     han: new RegExp("(?=\\p{L})\\p{Script=Han}", "gu"),
-    cyrillic: new RegExp("(?=\\p{L})\\p{Script=Cyrillic}", "gu"),
-    arabic: new RegExp("(?=\\p{L})\\p{Script=Arabic}", "gu"),
-    devanagari: new RegExp("(?=\\p{L})\\p{Script=Devanagari}", "gu"),
+    cyrillic: new RegExp("(?:(?=\\p{L})\\p{Script=Cyrillic}\\p{M}*)+", "gu"),
+    arabic: new RegExp("(?:(?=\\p{L})\\p{Script=Arabic}\\p{M}*)+", "gu"),
+    devanagari: new RegExp("(?:(?=\\p{L})\\p{Script=Devanagari}\\p{M}*)+", "gu"),
     thai: new RegExp("(?=\\p{L})\\p{Script=Thai}", "gu"),
-    hebrew: new RegExp("(?=\\p{L})\\p{Script=Hebrew}", "gu"),
-    greek: new RegExp("(?=\\p{L})\\p{Script=Greek}", "gu"),
-    latin: new RegExp("(?=\\p{L})\\p{Script=Latin}", "gu")
-  }, SCRIPT_LANGS = {
+    hebrew: new RegExp("(?:(?=\\p{L})\\p{Script=Hebrew}\\p{M}*)+", "gu"),
+    greek: new RegExp("(?:(?=\\p{L})\\p{Script=Greek}\\p{M}*)+", "gu"),
+    latin: new RegExp("(?:(?=\\p{L})\\p{Script=Latin}\\p{M}*)+", "gu")
+  }, OTHER_SCRIPT_PATTERN = new RegExp("(?:(?=\\p{L})(?!\\p{Script=Hiragana}|\\p{Script=Katakana}|ー|\\p{Script=Hangul}|\\p{Script=Han}|\\p{Script=Cyrillic}|\\p{Script=Arabic}|\\p{Script=Devanagari}|\\p{Script=Thai}|\\p{Script=Hebrew}|\\p{Script=Greek}|\\p{Script=Latin})\\p{L}\\p{M}*)+", "gu"), SCRIPT_LANGS = {
     kana: /* @__PURE__ */ new Set(["ja"]),
     hangul: /* @__PURE__ */ new Set(["ko"]),
     han: /* @__PURE__ */ new Set(["zh-CN", "zh-TW", "ja"]),
@@ -1821,33 +1915,37 @@
     "greek",
     "latin"
   ];
-  function countLetters(text, pattern) {
+  function countUnits(text, pattern) {
     return text.match(pattern)?.length ?? 0;
   }
   function scriptProfile(text) {
+    let kana = countUnits(text, SCRIPT_PATTERNS.kana), hangul = countUnits(text, SCRIPT_PATTERNS.hangul), han = countUnits(text, SCRIPT_PATTERNS.han), cyrillic = countUnits(text, SCRIPT_PATTERNS.cyrillic), arabic = countUnits(text, SCRIPT_PATTERNS.arabic), devanagari = countUnits(text, SCRIPT_PATTERNS.devanagari), thai = countUnits(text, SCRIPT_PATTERNS.thai), hebrew = countUnits(text, SCRIPT_PATTERNS.hebrew), greek = countUnits(text, SCRIPT_PATTERNS.greek), latin = countUnits(text, SCRIPT_PATTERNS.latin), other = countUnits(text, OTHER_SCRIPT_PATTERN);
     return {
-      kana: countLetters(text, SCRIPT_PATTERNS.kana),
-      hangul: countLetters(text, SCRIPT_PATTERNS.hangul),
-      han: countLetters(text, SCRIPT_PATTERNS.han),
-      cyrillic: countLetters(text, SCRIPT_PATTERNS.cyrillic),
-      arabic: countLetters(text, SCRIPT_PATTERNS.arabic),
-      devanagari: countLetters(text, SCRIPT_PATTERNS.devanagari),
-      thai: countLetters(text, SCRIPT_PATTERNS.thai),
-      hebrew: countLetters(text, SCRIPT_PATTERNS.hebrew),
-      greek: countLetters(text, SCRIPT_PATTERNS.greek),
-      latin: countLetters(text, SCRIPT_PATTERNS.latin),
-      total: countLetters(text, new RegExp("\\p{L}", "gu"))
+      kana,
+      hangul,
+      han,
+      cyrillic,
+      arabic,
+      devanagari,
+      thai,
+      hebrew,
+      greek,
+      latin,
+      total: kana + hangul + han + cyrillic + arabic + devanagari + thai + hebrew + greek + latin + other
     };
   }
   function dominantScript(text) {
     let counts = scriptProfile(text), { kana, hangul, han, total } = counts;
     if (total === 0) return;
     let ja = kana > 0 ? kana + han : 0;
-    if (ja > 0 && ja >= Math.max(1, (total - ja) / 2) && ja >= hangul) return "kana";
-    if (hangul > 0 && hangul >= Math.max(1, (total - hangul) / 2) && hangul >= han) return "hangul";
-    if (han > 0 && han >= Math.max(1, (total - han) / 2)) return "han";
-    for (let family of MAJORITY_SCRIPTS)
-      if (counts[family] * 2 > total) return family;
+    if (ja > 0 && ja >= total - ja && ja >= hangul) return "kana";
+    if (hangul > 0 && hangul >= total - hangul && hangul >= han) return "hangul";
+    if (han > 0 && han >= total - han) return "han";
+    let hasCjk = kana + hangul + han > 0;
+    for (let family of MAJORITY_SCRIPTS) {
+      let count = counts[family];
+      if (hasCjk ? count >= (total - count) * 2 : count * 2 > total) return family;
+    }
   }
   function isScriptCompatible(script, lang) {
     return SCRIPT_LANGS[script].has(lang);
@@ -1868,8 +1966,2171 @@
   var traditionalHan = /[這個們來時會為說國對學進過還從點關問題樣經機現開見讓給應該實際動業網絡電腦軟碼語譯簡體麼沒與無將當發髮後裡裏頭長門間東車馬風飛氣魚鳥龍華萬億兩幾號數據圖書畫寫讀聽視頻樂聲響話詞訊資檔頁連結鏈鍵盤標籤註冊錄儲設計訂評論謝請議講認識記許證試詩調談課誰諸諾謀謊謎謙謹變彎灣臺廣廠廳廢慶庫廟張彈歸彙總綠維綱線練組細終紹統繼續繪絕約級紀純紙紛納縱織繞縮績編緩緊縣義習聯職肅勝臉腳脫脈臟臨舉舊興節藝範葉藍藥蘇補裝製複規覺覽觀親觸買賣質貴費貼貸貿賀賦賞賠賴賺購賽贊贈贏趕趙趨躍轉輪輕較載輔輛輝輩輸輯辦辭農遠違適選遲遺邁邊邏達運陸陳險隨隱難雖雙雜離靈靜頂項順須預領頗額顏願類顧顯飯飲飾養館駕駛驗驚黨齊齒齡專導尋層屬岡島峽嶺師帳帶幫幣幹並僅傳傷傾優價儀備條係倫偽偉側偵傑傘兒軍淨減凍劇創劃劑劍勞勢務勵勸區醫協單衛卻壓厭參敘嘆嗎員啟啞喚喪噴嚴圍園圓團場塊堅報執壞壘處夢獎奪奮婦媽娛孫審寬寶寵爾塵歲異棄徵徹態懷懇惡惱愛憂憲憑慣懶戰戲擴掃揚換損擔擁擇擊擋擬擱擾擺攝攤攬敵斷晉曉暫術殺權楊極構檢樓樹橋欄歐歡歷殘毀畢濟測湯溝漢漲漸潔潛潤潰潑濁濃濕濫濱濾災熱營燈燒爺牆牽猶獨獄獵環產療監盧盡眾睜確礙礦禮種稱積穩窮競筆築籌糧紅綜罰羅艙討訪詳誤譜護讚]/, simplifiedHan = /[这个们来时会为说国对学进过还从点关问题样经机现开见让给应该实际动业网络电脑软码语译简体么没与无将当发头长门间东车马风飞气鱼鸟龙华万亿两号数据图书画写读听视频乐声响话词讯资档页连结链键盘标签册录储设计订评论谢请议讲认识记许证试诗调谈课谁诸诺谋谎谜谦谨变弯湾广厂厅废庆库庙张弹归汇总绿维纲线练组细终绍统继续绘绝约级纪纯纸纷纳纵织绕缩绩编缓紧县义习联职肃胜脸脚脱脉脏临举旧兴节艺蓝药苏补装复规觉览观亲触买卖质贵费贴贷贸贺赋赏赔赖赚购赛赞赠赢赶赵趋跃转轮轻较载辅辆辉辈输辑办辞农远违适选迟遗迈边逻达运陆陈险随隐难虽双杂离灵静顶项顺须预领颇额颜愿类顾显饭饮饰养馆驾驶验惊党齐齿龄专导寻层属冈岛峡岭师帐带帮币仅传伤倾优价仪备条伦伪伟侧侦伞儿军净减冻剧创剂剑劳势务励劝区医协单卫却压厌参叙叹吗员启哑唤丧喷严围园圆团场块坚报执坏垒处梦奖夺奋妇妈娱孙审宽宝宠尔尘岁异弃彻态怀恳恶恼爱忧宪凭惯懒战戏扩扫扬换损担拥择击挡拟搁扰摆摄摊揽敌断晋晓暂术杀权杨极构检楼树桥栏欧欢历残毁毕济测汤沟汉涨渐洁潜润溃泼浊浓湿滥滨滤灾热营灯烧爷墙牵犹独狱猎环产疗监卢尽众睁确碍矿礼种称积稳穷竞笔筑筹粮红综罚罗舱讨访详误谱护]/;
   function isTargetText(text, target, hint) {
     let page = normalizeLang(hint), script = dominantScript(text);
-    return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" && page !== "zh-TW" ? traditionalHan.test(text) && !simplifiedHan.test(text) : !(target === "zh-CN" && traditionalHan.test(text)) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
+    return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" ? simplifiedHan.test(text) ? !1 : page === "zh-TW" || traditionalHan.test(text) : !traditionalHan.test(text) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
   }
+
+  // src/shared/errors.ts
+  var labels = {
+    speechMedia: [
+      "请只播放一个可见的视频或音频，再开启声音翻译。",
+      "Play one visible audio or video element, then try again."
+    ],
+    speechTrack: [
+      "无法读取此音轨。请检查原视频声音、跨域限制或改用播放器字幕。",
+      "Audio unavailable. Check the audio track or site restrictions, or try player captions."
+    ],
+    speechUnavailable: [
+      "当前浏览器或页面不支持本机听译，请尝试双语字幕。",
+      "On-device audio translation is unavailable here. Try bilingual captions."
+    ],
+    speechModel: [
+      "英语识别包下载或校验失败，请检查网络并重试。",
+      "Could not download or verify the English model. Check the connection and retry."
+    ],
+    speechSlow: [
+      "设备暂时跟不上音频，已停止听译。请降低播放速度再试。",
+      "Recognition fell behind and stopped. Try a slower playback speed."
+    ],
+    speechLanguage: [
+      "本机听译目前仅识别英语，请选择英语或自动检测。",
+      "Audio input currently supports English. Select English or Detect language."
+    ],
+    key: ["请先到「翻译服务」填写 API 密钥。", "Add an API key in Translation services."],
+    endpoint: [
+      "请填写不含账号、查询参数和片段的 HTTPS 地址，或使用本机服务。",
+      "Use an HTTPS or loopback URL without credentials, query or fragment."
+    ],
+    permission: [
+      "请先在翻译服务中授权访问此地址。",
+      "Grant access to this endpoint in Translation services."
+    ],
+    networkRetry: ["翻译连接暂时中断，将自动重试。", "Connection interrupted. Retrying automatically."],
+    networkRedirect: [
+      "翻译请求跳转到了其他域名，已停止请求。请检查网络或服务地址。",
+      "Translation stopped after a cross-origin redirect. Check the network or service URL."
+    ],
+    networkSetup: [
+      "脚本管理器未能发起请求，请检查服务地址和域名授权。",
+      "The userscript manager could not start the request. Check the service URL and host permissions."
+    ],
+    network: [
+      "连接失败，请检查网络、服务地址或跨域设置。",
+      "Connection failed. Check your network, service URL and CORS settings."
+    ],
+    model: ["请检查模型名称。", "Check the model name."],
+    modelsPath: [
+      "无法推断模型列表地址。请填写以 /v1 或 /chat/completions 结尾的地址，或手动输入模型。",
+      "Use a URL ending in /v1 or /chat/completions, or enter the model manually."
+    ],
+    modelsEmpty: [
+      "没有找到可选模型。请检查服务权限，或手动输入模型名称。",
+      "No models found. Check your access or enter a model manually."
+    ],
+    source: ["请指定原文语言。", "Choose a source language."],
+    response: [
+      "服务未返回有效译文，请检查模型和语言。",
+      "No valid translation returned. Check the model and languages."
+    ],
+    timeout: ["翻译超时，请稍后重试。", "Translation timed out. Please retry."],
+    empty: ["服务返回了空译文。", "The service returned empty text."],
+    markers: [
+      "译文中的格式标记不完整，已保留原文。",
+      "The translation lost formatting markers. Original preserved."
+    ],
+    length: ["文本过长，请分段翻译。", "Text is too long. Split it into shorter passages."],
+    cancelled: ["已停止翻译。", "Translation stopped."],
+    blocked: ["此站已停用翻译，请先修改站点规则。", "Translation is disabled by a site rule."],
+    capture: [
+      "未能截取当前标签页。请点浏览器工具栏中的扩展图标重新框选，或直接粘贴截图到文件工作台。",
+      "Could not capture this tab. Reopen the toolbar popup or paste a screenshot into Files."
+    ],
+    unavailable: [
+      "此页无法注入扩展。请打开普通网页或刷新后重试。",
+      "Open a normal web page or reload this tab to use the extension."
+    ],
+    consent: ["请在扩展面板确认所选服务。", "Confirm the selected service in the popup."],
+    changed: ["设置已变更，请重新翻译。", "Settings changed. Translate again."],
+    native: [
+      "浏览器不支持本地翻译或当前语言对。请更换服务或指定原文语言。",
+      "On-device translation is unavailable. Change the service or choose another language pair."
+    ],
+    download: [
+      "请在工作台选择原文语言，点击翻译以下载浏览器语言包。",
+      "Choose the source language and click Translate in the workspace to download the language pack."
+    ],
+    invalid: ["格式有误，请检查文件或配置。", "Invalid file or configuration."],
+    large: ["文件超过处理上限，请拆分后重试。", "File exceeds processing limits. Try a smaller file."],
+    encrypted: ["暂不支持加密或受 DRM 保护的文件。", "Encrypted or DRM-protected files are unsupported."],
+    noText: [
+      "未找到可翻译的文字，请检查文件或选择正确的识别语言。",
+      "No text found. Check the file or OCR language."
+    ],
+    ocr: [
+      "本地识别失败，请检查图片或识别语言。",
+      "Local OCR failed. Check the image or recognition language."
+    ],
+    failed: ["处理失败，请重试或检查设置。", "Operation failed. Retry or check settings."],
+    "http:400": [
+      "请求无效，请检查语言和模型设置。",
+      "Invalid request. Check languages and model settings."
+    ],
+    "http:401": ["密钥无效或已过期。", "Invalid or expired API key."],
+    "http:403": ["服务拒绝访问，请检查密钥和权限。", "Access denied. Check API key and permissions."],
+    "http:404": ["未找到服务地址或模型。", "Service endpoint or model not found."],
+    "http:429": [
+      "翻译服务暂时限制了请求，请稍后重试。",
+      "The translation service is limiting requests. Try again later."
+    ],
+    "http:456": ["本月翻译额度已用完。", "Translation quota exhausted."]
+  };
+  function codeOf(err2) {
+    let msg = err2 instanceof Error ? err2.message : typeof err2 == "string" ? err2 : "failed";
+    return Object.hasOwn(labels, msg) || /^http:\d{3}$/.test(msg) ? msg : "failed";
+  }
+  function explain(error, locale) {
+    let code = codeOf(error);
+    return labels[code] ? labels[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
+  }
+
+  // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
+  var f3 = /* @__PURE__ */ Symbol.for("pv"), o3 = 0;
+  function a3(t3, e3, n2, u3, a4, i4) {
+    e3 || (e3 = {});
+    var c3, l3, p3 = e3;
+    if ("ref" in p3 && typeof t3 != "function") for (l3 in p3 = {}, e3) l3 == "ref" ? c3 = e3[l3] : p3[l3] = e3[l3];
+    var s3 = { type: t3, props: p3, key: n2, ref: c3, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: f3, __v: --o3, __i: -1, __u: 0 };
+    return (a4 || i4) && (s3.__source = a4, s3.__self = i4), n.vnode && n.vnode(s3), s3;
+  }
+
+  // src/ui/common.tsx
+  var Session = Q(null);
+  function useSession() {
+    return T2(Session);
+  }
+  function fallbackLocale() {
+    return (typeof document < "u" && document.documentElement?.lang || !1 || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  }
+  var ErrorBoundary = class extends x {
+    static contextType = Session;
+    state = {
+      failed: !1,
+      resetKey: this.props.resetKey
+    };
+    static getDerivedStateFromError() {
+      return { failed: !0 };
+    }
+    static getDerivedStateFromProps(props, state) {
+      return props.resetKey !== state.resetKey ? { failed: !1, resetKey: props.resetKey } : null;
+    }
+    componentDidCatch() {
+    }
+    recover = () => {
+      this.setState({ failed: !1, resetKey: this.props.resetKey }), this.props.onReset ? this.props.onReset() : typeof location < "u" && location.reload();
+    };
+    render() {
+      if (!this.state.failed) return this.props.children;
+      let locale = this.context?.s.locale ?? fallbackLocale(), t3 = (zh2, en) => locale === "zh" ? zh2 : en;
+      return /* @__PURE__ */ a3("div", { class: "card empty", role: "alert", children: [
+        /* @__PURE__ */ a3(CircleExclamationPoint, { size: 28 }),
+        /* @__PURE__ */ a3("b", { children: t3("页面加载出现异常", "Something went wrong") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "当前视图遇到意外错误，你可以重新加载以恢复。",
+          "This view encountered an unexpected error. Reload to recover."
+        ) }),
+        /* @__PURE__ */ a3("button", { type: "button", class: "primary", onClick: this.recover, children: t3("重新加载", "Reload") })
+      ] });
+    }
+  };
+  function Toggle({
+    label,
+    checked,
+    onChange,
+    disabled = !1
+  }) {
+    return /* @__PURE__ */ a3(
+      "button",
+      {
+        role: "switch",
+        type: "button",
+        "aria-label": label,
+        "aria-checked": checked,
+        disabled,
+        class: "switch",
+        onClick: () => onChange(!checked),
+        children: /* @__PURE__ */ a3("span", {})
+      }
+    );
+  }
+  function Tabs({
+    value,
+    items,
+    onSelect,
+    label
+  }) {
+    return /* @__PURE__ */ a3("div", { class: "tabs", role: "group", "aria-label": label, children: items.map(([id, name]) => /* @__PURE__ */ a3("button", { type: "button", "aria-pressed": value === id, onClick: () => onSelect(id), children: name }, id)) });
+  }
+  function Language({
+    value,
+    change,
+    auto = !1,
+    label,
+    disabled = !1
+  }) {
+    let { s: s3 } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+      /* @__PURE__ */ a3(
+        "select",
+        {
+          "aria-label": label,
+          value,
+          disabled,
+          onChange: (event) => change(event.currentTarget.value),
+          children: [
+            auto && /* @__PURE__ */ a3("option", { value: "auto", children: languageName("auto", s3.locale) }),
+            langCodes.map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
+          ]
+        }
+      ),
+      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+    ] });
+  }
+  function Pair({
+    source,
+    target,
+    onChange,
+    onSwap,
+    detected,
+    disabled = !1
+  }) {
+    let { s: s3, t: t3 } = useSession();
+    function swap() {
+      let to = source === "auto" ? detected : source, nextTarget = to && to !== target ? to : target === "en" ? "zh-CN" : "en";
+      onSwap ? onSwap(target, nextTarget) : onChange(target, nextTarget);
+    }
+    return /* @__PURE__ */ a3("div", { class: "pair", children: [
+      /* @__PURE__ */ a3(
+        Language,
+        {
+          value: source,
+          auto: !0,
+          change: (v3) => onChange(v3, target),
+          label: t3("原文语言", "Source language"),
+          disabled
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          type: "button",
+          class: "icon-button swap",
+          disabled,
+          "aria-label": t3("交换语言", "Swap languages"),
+          title: t3("交换语言", "Swap languages") + (detected ? " · " + languageName(detected, s3.locale) : ""),
+          onClick: swap,
+          children: /* @__PURE__ */ a3(ArrowLeftRight, { size: 16 })
+        }
+      ),
+      /* @__PURE__ */ a3(
+        Language,
+        {
+          value: target,
+          change: (v3) => onChange(source, v3),
+          label: t3("目标语言", "Target language"),
+          disabled
+        }
+      )
+    ] });
+  }
+  function ProviderSelect({
+    value,
+    change,
+    disabled = !1
+  }) {
+    let { t: t3 } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+      /* @__PURE__ */ a3(
+        "select",
+        {
+          "aria-label": t3("翻译服务", "Translation service"),
+          disabled,
+          value,
+          onChange: (event) => change(event.currentTarget.value),
+          children: engineIds.map((id) => /* @__PURE__ */ a3("option", { value: id, children: [
+            id === "bing" ? t3("微软翻译 · 免密钥", "Microsoft Translator · web") : engine(id).name,
+            id === "native" ? t3(" · 本地", " · local") : ""
+          ] }, id))
+        }
+      ),
+      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+    ] });
+  }
+  function changePage(page, query = "") {
+    if (!0) return scriptBridge().navigate(page, query);
+    location.hash = page + (query ? "?" + query : "");
+  }
+  function ServicePicker({ disabled = !1 }) {
+    let { s: s3, config, save, t: t3, error } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "service-picker", children: [
+      /* @__PURE__ */ a3(
+        ProviderSelect,
+        {
+          value: s3.provider,
+          disabled,
+          change: (id) => {
+            !engine(id).free && !config.configured.includes(id) || engine(id).custom && !s3.profiles[id] ? changePage("services", "engine=" + id) : save({ provider: id }).catch(error);
+          }
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          type: "button",
+          disabled,
+          class: "icon-button",
+          title: t3("配置翻译服务", "Manage services"),
+          onClick: () => changePage("services"),
+          children: /* @__PURE__ */ a3(Settings2, { size: 17 })
+        }
+      )
+    ] });
+  }
+  function Processing({ provider }) {
+    let { t: t3 } = useSession(), name = engine(provider).name;
+    return /* @__PURE__ */ a3("span", { children: provider === "native" ? t3("由浏览器在本机翻译", "Processed on device by your browser") : t3(`点击翻译后，所选文字会发送至 ${name}。`, `Translation sends text to ${name}.`) });
+  }
+  function TextActions({
+    original,
+    result,
+    source,
+    target
+  }) {
+    let { t: t3, toast, error } = useSession(), [saved, setSaved] = s2(!1);
+    y2(() => setSaved(!1), [original, result, target]);
+    async function copy() {
+      try {
+        await navigator.clipboard.writeText(result), toast(t3("译文已复制", "Translation copied"));
+      } catch {
+        toast(t3("请选中译文手动复制", "Select the translation to copy manually."), !0);
+      }
+    }
+    async function remember2() {
+      try {
+        await rpc("add", { original, translation: result, source, target }), setSaved(!0), toast(t3("已添加到收藏", "Saved to library"));
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    return /* @__PURE__ */ a3("div", { class: "actions", children: [
+      "speechSynthesis" in window && /* @__PURE__ */ a3(
+        "button",
+        {
+          class: "icon-button",
+          title: t3("朗读译文", "Read translation aloud"),
+          onClick: () => {
+            let u3 = new SpeechSynthesisUtterance(result);
+            u3.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(u3);
+          },
+          children: /* @__PURE__ */ a3(Volume2, { size: 17 })
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          class: "icon-button",
+          title: t3("收藏译文", "Save translation"),
+          disabled: saved,
+          onClick: remember2,
+          children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
+        }
+      ),
+      /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
+    ] });
+  }
+  function download(blob, name) {
+    let url = URL.createObjectURL(blob), a4 = document.createElement("a");
+    a4.href = url, a4.download = name.replace(/[\\/:*?"<>|]/g, "_"), !0, a4.click(), a4.remove(), setTimeout(() => URL.revokeObjectURL(url), 3e4);
+  }
+  function downloadJSON(value, name) {
+    download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
+  }
+
+  // src/shared/shortcuts.ts
+  var extensionCommands = [
+    "toggle",
+    "full",
+    "selection",
+    "input",
+    "captions",
+    "screenshot",
+    "mode"
+  ], userscriptCommands = [
+    "toggle",
+    "full",
+    "selection",
+    "input",
+    "captions",
+    "mode",
+    "panel"
+  ], modifierOrder = ["Ctrl", "Alt", "Shift", "Meta"], specialKeyToCode = {
+    Space: "Space",
+    Enter: "Enter",
+    Tab: "Tab",
+    Backspace: "Backspace",
+    Delete: "Delete",
+    Insert: "Insert",
+    Home: "Home",
+    End: "End",
+    PageUp: "PageUp",
+    PageDown: "PageDown",
+    ArrowUp: "ArrowUp",
+    ArrowDown: "ArrowDown",
+    ArrowLeft: "ArrowLeft",
+    ArrowRight: "ArrowRight",
+    Comma: "Comma",
+    Period: "Period",
+    Slash: "Slash",
+    Backslash: "Backslash",
+    Minus: "Minus",
+    Equal: "Equal",
+    BracketLeft: "BracketLeft",
+    BracketRight: "BracketRight",
+    Semicolon: "Semicolon",
+    Quote: "Quote",
+    Backquote: "Backquote"
+  }, specialKeyLabels = {
+    ArrowUp: "↑",
+    ArrowDown: "↓",
+    ArrowLeft: "←",
+    ArrowRight: "→",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+    Backslash: "\\",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Semicolon: ";",
+    Quote: "'",
+    Backquote: "`"
+  }, bareModifierKeys = /* @__PURE__ */ new Set([
+    "Control",
+    "Shift",
+    "Alt",
+    "Meta",
+    "AltGraph",
+    "CapsLock",
+    "NumLock",
+    "ScrollLock"
+  ]), reservedNonMac = /* @__PURE__ */ new Set([
+    "Ctrl+A",
+    "Ctrl+C",
+    "Ctrl+F",
+    "Ctrl+H",
+    "Ctrl+J",
+    "Ctrl+L",
+    "Ctrl+N",
+    "Ctrl+P",
+    "Ctrl+R",
+    "Ctrl+S",
+    "Ctrl+T",
+    "Ctrl+U",
+    "Ctrl+V",
+    "Ctrl+W",
+    "Ctrl+X",
+    "Ctrl+Y",
+    "Ctrl+Z",
+    "Ctrl+Tab",
+    "Ctrl+F4",
+    "Ctrl+F5",
+    "Ctrl+Shift+C",
+    "Ctrl+Shift+I",
+    "Ctrl+Shift+J",
+    "Ctrl+Shift+N",
+    "Ctrl+Shift+R",
+    "Ctrl+Shift+T",
+    "Ctrl+Shift+Tab",
+    "Alt+D",
+    "Alt+F4",
+    "Alt+Tab",
+    "Alt+Home",
+    "Alt+ArrowLeft",
+    "Alt+ArrowRight"
+  ]), reservedMac = /* @__PURE__ */ new Set([
+    "Meta+A",
+    "Meta+C",
+    "Meta+F",
+    "Meta+H",
+    "Meta+L",
+    "Meta+M",
+    "Meta+N",
+    "Meta+P",
+    "Meta+Q",
+    "Meta+R",
+    "Meta+S",
+    "Meta+T",
+    "Meta+V",
+    "Meta+W",
+    "Meta+X",
+    "Meta+Z",
+    "Meta+Tab",
+    "Meta+Shift+N",
+    "Meta+Shift+R",
+    "Meta+Shift+T",
+    "Alt+Meta+C",
+    "Alt+Meta+I",
+    "Alt+Meta+J",
+    "Ctrl+Tab",
+    "Alt+Tab",
+    "Alt+F4"
+  ]);
+  function isMacPlatform(platform = typeof navigator < "u" && (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent) || "") {
+    return /mac/i.test(platform);
+  }
+  function defaultUserscriptShortcut(cmd, mac = isMacPlatform()) {
+    let letter = {
+      toggle: "A",
+      full: "W",
+      selection: "Q",
+      input: "I",
+      panel: "S"
+    }[cmd];
+    return letter ? mac ? `Ctrl+Shift+${letter}` : `Alt+${letter}` : "";
+  }
+  function keyFromToken(token) {
+    let trimmed = token.trim();
+    return trimmed ? /^[a-z]$/i.test(trimmed) ? trimmed.toUpperCase() : /^[0-9]$/.test(trimmed) ? trimmed : /^F([1-9]|1[0-2])$/i.test(trimmed) ? trimmed.toUpperCase() : Object.keys(specialKeyToCode).find((k3) => k3.toLowerCase() === trimmed.toLowerCase()) ?? "" : "";
+  }
+  function keyFromCode(code) {
+    return /^Key[A-Z]$/.test(code) ? code.slice(3) : /^Digit[0-9]$/.test(code) ? code.slice(5) : /^F([1-9]|1[0-2])$/.test(code) || specialKeyToCode[code] ? code : "";
+  }
+  function codeFromKey(key) {
+    return /^[A-Z]$/.test(key) ? "Key" + key : /^[0-9]$/.test(key) ? "Digit" + key : /^F([1-9]|1[0-2])$/.test(key) ? key : specialKeyToCode[key] ?? "";
+  }
+  function modifierFromToken(token) {
+    switch (token.trim().toLowerCase()) {
+      case "ctrl":
+      case "control":
+      case "macctrl":
+        return "Ctrl";
+      case "alt":
+      case "option":
+        return "Alt";
+      case "shift":
+        return "Shift";
+      case "meta":
+      case "cmd":
+      case "command":
+        return "Meta";
+      default:
+        return "";
+    }
+  }
+  function isReservedShortcut(binding, mac = isMacPlatform()) {
+    return binding ? mac ? reservedMac.has(binding) : binding.startsWith("Meta+") || binding.includes("+Meta+") ? !0 : reservedNonMac.has(binding) : !1;
+  }
+  function normalizeShortcut(raw) {
+    if (typeof raw != "string") return "";
+    let trimmed = raw.trim();
+    if (!trimmed) return "";
+    let parts = trimmed.split("+").map((p3) => p3.trim()).filter(Boolean);
+    if (parts.length < 2) return "";
+    let mods = /* @__PURE__ */ new Set(), key = "";
+    for (let i4 = 0; i4 < parts.length; i4++) {
+      let mod = modifierFromToken(parts[i4]);
+      if (mod && i4 < parts.length - 1) {
+        mods.add(mod);
+        continue;
+      }
+      if (i4 === parts.length - 1) {
+        key = keyFromToken(parts[i4]);
+        continue;
+      }
+      return "";
+    }
+    return !key || !mods.has("Ctrl") && !mods.has("Alt") && !mods.has("Meta") ? "" : [...modifierOrder.filter((m3) => mods.has(m3)), key].join("+");
+  }
+  function parseShortcut(binding) {
+    let normalized = normalizeShortcut(binding);
+    if (!normalized) return null;
+    let parts = normalized.split("+"), key = parts[parts.length - 1], code = codeFromKey(key);
+    if (!code) return null;
+    let mods = new Set(parts.slice(0, -1));
+    return {
+      ctrl: mods.has("Ctrl"),
+      alt: mods.has("Alt"),
+      shift: mods.has("Shift"),
+      meta: mods.has("Meta"),
+      code
+    };
+  }
+  function eventToShortcut(e3, mac = isMacPlatform()) {
+    if (bareModifierKeys.has(e3.key)) return { ignore: !0 };
+    if (e3.getModifierState?.("AltGraph")) return { error: "unsupported" };
+    let key = keyFromCode(e3.code) || keyFromToken(e3.key);
+    if (!key) return { error: "unsupported" };
+    if (!e3.ctrlKey && !e3.altKey && !e3.metaKey) return { error: "modifier" };
+    let parts = [];
+    e3.ctrlKey && parts.push("Ctrl"), e3.altKey && parts.push("Alt"), e3.shiftKey && parts.push("Shift"), e3.metaKey && parts.push("Meta"), parts.push(key);
+    let shortcut = parts.join("+");
+    return isReservedShortcut(shortcut, mac) ? { error: "reserved" } : { shortcut };
+  }
+  function matchesShortcut(e3, binding) {
+    if (!binding || e3.getModifierState?.("AltGraph")) return !1;
+    let parsed = parseShortcut(binding);
+    return parsed ? e3.code === parsed.code && e3.ctrlKey === parsed.ctrl && e3.altKey === parsed.alt && e3.shiftKey === parsed.shift && e3.metaKey === parsed.meta : !1;
+  }
+  function effectiveUserscriptBinding(shortcuts, cmd, siteDisabled = !1, mac = isMacPlatform()) {
+    if (siteDisabled || shortcuts?.enabled === !1) return "";
+    let custom = shortcuts?.bindings?.[cmd];
+    if (custom === "") return "";
+    if (typeof custom == "string") {
+      let binding = normalizeShortcut(custom);
+      return isReservedShortcut(binding, mac) ? "" : binding;
+    }
+    return defaultUserscriptShortcut(cmd, mac);
+  }
+  function matchUserscriptCommand(e3, shortcuts, siteDisabled = !1, mac = isMacPlatform()) {
+    if (!(siteDisabled || shortcuts?.enabled === !1))
+      for (let cmd of userscriptCommands) {
+        let binding = effectiveUserscriptBinding(shortcuts, cmd, !1, mac);
+        if (binding && matchesShortcut(e3, binding)) return cmd;
+      }
+  }
+  function formatShortcutParts(binding, mac = isMacPlatform()) {
+    let trimmed = binding?.trim();
+    return trimmed ? trimmed.includes("+") ? trimmed.split("+").map((part) => {
+      let clean3 = part.trim();
+      return clean3 === "MacCtrl" ? "Ctrl" : clean3 === "Meta" ? mac ? "⌘" : "Meta" : specialKeyLabels[clean3] ?? clean3;
+    }).filter(Boolean) : [trimmed] : [];
+  }
+  function formatCompactShortcut(binding, mac = isMacPlatform()) {
+    let parts = formatShortcutParts(binding, mac);
+    return parts.length ? parts.join(" ") : "";
+  }
+  function formatShortcutText(binding, mac = isMacPlatform()) {
+    let parts = formatShortcutParts(binding, mac);
+    return parts.length ? parts.join("+") : "";
+  }
+  async function readExtensionCommands() {
+    return {};
+  }
+
+  // src/shared/settings.ts
+  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
+  function defaults(locale = "zh") {
+    let chinese = locale.toLowerCase().startsWith("zh");
+    return {
+      provider: "google",
+      profiles: {},
+      minuteLimits: {},
+      source: "auto",
+      target: chinese ? "zh-CN" : "en",
+      writing: chinese ? "en" : "zh-CN",
+      mode: "dual",
+      scope: "article",
+      style: "line",
+      scale: 100,
+      accent: "#078373",
+      theme: "system",
+      locale: chinese ? "zh" : "en",
+      tone: "natural",
+      floating: !0,
+      selection: !0,
+      hover: !1,
+      hoverKey: "Alt",
+      tripleSpace: !1,
+      subtitles: !1,
+      pageCaptions: !0,
+      captionPreload: !0,
+      captionScale: 100,
+      skipTarget: !0,
+      enhance: !0,
+      cache: !0,
+      autoTranslate: !1,
+      rules: [],
+      glossary: [],
+      shortcuts: { enabled: !0, bindings: {} }
+    };
+  }
+  function pick(list, value, fallback) {
+    return list.includes(value) ? value : fallback;
+  }
+  function clamp(value, min, max2, fallback = 100) {
+    return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
+  }
+  function record(v3) {
+    return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
+  }
+  function clean(s3, max2 = 300) {
+    return typeof s3 == "string" ? s3.trim().slice(0, max2) : "";
+  }
+  function normalizeDomain(raw) {
+    let input = raw.trim().toLowerCase(), wildcard = input.startsWith("*.");
+    try {
+      let value = wildcard ? input.slice(2) : input, url = new URL(value.includes("://") ? value : "https://" + value);
+      return !/^https?:$/.test(url.protocol) || url.username || url.password || url.hostname.includes("*") || !/^[a-z0-9_.-]+$|^\[[a-f0-9:]+\]$/.test(url.hostname) || wildcard && !url.hostname.includes(".") ? "" : (wildcard ? "*." : "") + url.hostname;
+    } catch {
+      return "";
+    }
+  }
+  function matchingRule(rules, host) {
+    let name = host.toLowerCase();
+    return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
+  }
+  function normalizeSettings(value, locale = "zh") {
+    let result = defaults(locale);
+    if (!record(value)) return result;
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+      for (let id of ["google", "bing"]) {
+        let n2 = value.minuteLimits[id];
+        typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
+      }
+    for (let key of [
+      "floating",
+      "selection",
+      "hover",
+      "tripleSpace",
+      "subtitles",
+      "pageCaptions",
+      "captionPreload",
+      "skipTarget",
+      "enhance",
+      "cache",
+      "autoTranslate"
+    ])
+      typeof value[key] == "boolean" && (result[key] = value[key]);
+    if (record(value.profiles))
+      for (let id of engineIds) {
+        let p3 = value.profiles[id];
+        if (!record(p3)) continue;
+        let url = clean(p3.url, 1024);
+        result.profiles[id] = {
+          url: engine(id).custom && validEndpoint(url) ? url : void 0,
+          model: clean(p3.model, 128) || void 0,
+          region: clean(p3.region, 64) || void 0,
+          guide: supportsPrompt(id) && clean(p3.guide, 500) || void 0,
+          context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
+          pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
+          selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
+        };
+      }
+    if (Array.isArray(value.rules))
+      for (let raw of value.rules.slice(0, 500)) {
+        if (!record(raw)) continue;
+        let domain = normalizeDomain(clean(raw.domain));
+        !domain || result.rules.some((r3) => r3.domain === domain) || result.rules.push({
+          domain,
+          action: pick(["auto", "never", "manual"], raw.action, "manual"),
+          include: clean(raw.include, 512),
+          exclude: clean(raw.exclude, 512),
+          captionSelector: clean(raw.captionSelector, 256) || void 0,
+          style: translationStyles.find((v3) => v3 === raw.style),
+          target: langCodes.includes(raw.target) ? raw.target : void 0,
+          disableShortcuts: raw.disableShortcuts === !0 ? !0 : void 0
+        });
+      }
+    if (record(value.shortcuts) && (typeof value.shortcuts.enabled == "boolean" && (result.shortcuts.enabled = value.shortcuts.enabled), record(value.shortcuts.bindings)))
+      for (let cmd of userscriptCommands) {
+        let raw = value.shortcuts.bindings[cmd];
+        if (raw === "") result.shortcuts.bindings[cmd] = "";
+        else if (typeof raw == "string") {
+          let normalized = normalizeShortcut(raw);
+          normalized && (result.shortcuts.bindings[cmd] = normalized);
+        }
+      }
+    if (Array.isArray(value.glossary))
+      for (let raw of value.glossary.slice(0, 2e3)) {
+        if (!record(raw)) continue;
+        let from = clean(raw.from, 100), to = clean(raw.to, 200);
+        from && to && result.glossary.push({
+          from,
+          to,
+          target: langCodes.includes(raw.target) ? raw.target : void 0
+        });
+      }
+    return result;
+  }
+  function portable(settings) {
+    let { profiles, provider, connectionId, ...rest } = settings;
+    return rest;
+  }
+  function importPreferences(input, current3) {
+    if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
+    let s3 = normalizeSettings({
+      ...input.preferences,
+      profiles: current3.profiles,
+      provider: current3.provider
+    });
+    return s3.rules = s3.rules.map((r3) => ({
+      ...r3,
+      action: r3.action === "auto" ? "manual" : r3.action,
+      // A remote settings file cannot convert page text into an automatic caption feed.
+      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
+    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.autoTranslate = current3.autoTranslate, s3.shortcuts = current3.shortcuts, s3.minuteLimits = current3.minuteLimits, s3;
+  }
+  function choose(s3, zh2, en) {
+    return s3.locale === "zh" ? zh2 : en;
+  }
+
+  // src/ui/preferences.tsx
+  function Option({
+    title,
+    hint,
+    children
+  }) {
+    return /* @__PURE__ */ a3("div", { class: "row", children: [
+      /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h3", { children: title }),
+        hint && /* @__PURE__ */ a3("small", { children: hint })
+      ] }),
+      children
+    ] });
+  }
+  function styleOptions(t3) {
+    return [
+      ["line", t3("侧边线", "Line")],
+      ["tint", t3("浅底色", "Tint")],
+      ["plain", t3("无样式", "Plain")],
+      ["underline", t3("下划线", "Underline")],
+      ["blur", t3("模糊", "Blur")]
+    ];
+  }
+  function ShortcutKeys({ binding, empty }) {
+    let parts = formatShortcutParts(binding);
+    return parts.length ? /* @__PURE__ */ a3("span", { class: "shortcut-keys", children: parts.map((part, i4) => /* @__PURE__ */ a3("span", { children: [
+      i4 > 0 ? " + " : "",
+      /* @__PURE__ */ a3("kbd", { children: part })
+    ] }, part + "-" + i4)) }) : /* @__PURE__ */ a3("span", { class: "shortcut-empty", children: empty });
+  }
+  function SettingsPage({ userscript = !0 } = {}) {
+    let { s: s3, t: t3, error, save, toast } = useSession(), [commands, setCommands] = s2({}), [recording, setRecording] = s2(null), set = (patch) => save(patch).catch(error);
+    y2(() => {
+      if (userscript) return;
+      let active2 = !0, refresh = () => {
+        readExtensionCommands().then((next) => {
+          active2 && setCommands(next);
+        });
+      }, onVisible = () => {
+        document.visibilityState === "visible" && refresh();
+      };
+      return refresh(), window.addEventListener("focus", refresh), document.addEventListener("visibilitychange", onVisible), () => {
+        active2 = !1, window.removeEventListener("focus", refresh), document.removeEventListener("visibilitychange", onVisible);
+      };
+    }, [userscript]), y2(() => {
+      if (!userscript || !recording) return;
+      let onKeyDown = (e3) => {
+        if (e3.preventDefault(), e3.stopPropagation(), e3.stopImmediatePropagation(), e3.key === "Escape") {
+          setRecording(null);
+          return;
+        }
+        let res = eventToShortcut(e3);
+        if (res.ignore) return;
+        if (res.error === "modifier") {
+          toast(
+            t3("请使用包含 Ctrl、Alt 或 Meta 的组合键。", "Include Ctrl, Alt, or Meta in the shortcut."),
+            !0
+          );
+          return;
+        }
+        if (res.error === "reserved") {
+          toast(
+            t3("该组合键为浏览器保留快捷键，请换一个。", "That combination is reserved by the browser."),
+            !0
+          );
+          return;
+        }
+        if (res.error || !res.shortcut) {
+          toast(
+            t3(
+              "不支持此按键，请尝试字母、数字或功能键。",
+              "Unsupported key. Try a letter, number, or function key."
+            ),
+            !0
+          );
+          return;
+        }
+        if (userscriptCommands.find(
+          (cmd) => cmd !== recording && effectiveUserscriptBinding({ enabled: !0, bindings: s3.shortcuts.bindings }, cmd, !1) === res.shortcut
+        )) {
+          toast(
+            t3(
+              "该快捷键已分配给其他操作，请先清除或更换。",
+              "This shortcut is already assigned to another action."
+            ),
+            !0
+          );
+          return;
+        }
+        let nextBindings = { ...s3.shortcuts.bindings, [recording]: res.shortcut };
+        setRecording(null), save({ shortcuts: { ...s3.shortcuts, bindings: nextBindings } }).then(() => toast(t3("快捷键已更新", "Shortcut updated"))).catch(error);
+      };
+      return window.addEventListener("keydown", onKeyDown, !0), () => window.removeEventListener("keydown", onKeyDown, !0);
+    }, [userscript, recording, s3.shortcuts]);
+    async function openBrowserShortcuts() {
+      let browserApi = globalThis.browser;
+      if (typeof browserApi?.commands?.openShortcutSettings == "function")
+        try {
+          await browserApi.commands.openShortcutSettings();
+          return;
+        } catch {
+        }
+      let isFirefox = typeof navigator < "u" && /firefox/i.test(navigator.userAgent);
+      toast(
+        t3(
+          "请在浏览器的扩展管理页面中打开快捷键设置。",
+          "Open your browser’s extension shortcut settings manually."
+        ),
+        !0
+      );
+    }
+    let commandLabels = {
+      toggle: t3("翻译 / 显示原文", "Translate / Restore"),
+      full: t3("翻译整个页面", "Translate full page"),
+      selection: t3("翻译选中内容", "Translate selection"),
+      input: t3("翻译输入框", "Translate input"),
+      captions: t3("开关双语字幕", "Toggle bilingual captions"),
+      screenshot: t3("截图翻译", "Translate screenshot"),
+      mode: t3("切换双语对照 / 仅译文", "Toggle bilingual / translation-only"),
+      panel: t3("打开 / 收起翻译面板", "Open / Close translation panel")
+    }, currentHost2 = userscript && typeof location < "u" ? normalizeDomain(location.hostname) : "", currentRule = currentHost2 ? matchingRule(s3.rules, currentHost2) : void 0, siteShortcutsOff = currentRule?.disableShortcuts === !0;
+    function toggleSiteShortcuts(disableShortcuts) {
+      if (!currentHost2) return;
+      let existing = s3.rules.find((r3) => r3.domain === currentHost2), nextRule = {
+        action: existing?.action ?? currentRule?.action ?? "manual",
+        ...existing,
+        domain: currentHost2,
+        disableShortcuts: disableShortcuts ? !0 : void 0
+      };
+      set({ rules: [nextRule, ...s3.rules.filter((r3) => r3.domain !== currentHost2)] });
+    }
+    let switches = [
+      [
+        "floating",
+        t3("网页悬浮按钮", "Floating button"),
+        t3(
+          "在网页侧边显示翻译开关，拖动可调整位置。",
+          "Drag the translation button to either edge of a page."
+        )
+      ],
+      [
+        "selection",
+        t3("划词翻译", "Selection shortcut"),
+        t3(
+          "选中文字后显示翻译按钮，点击后才会发送文字。",
+          "Show a button after selection. Only translate when clicked."
+        )
+      ],
+      [
+        "hover",
+        t3("悬停翻译", "Hover translation"),
+        t3(
+          "按住快捷键，悬停翻译一个段落。在仅译文模式下，悬停已译段落可查看原文。",
+          "Hold a key and hover to translate a paragraph. In translation-only mode hover again to see the original."
+        )
+      ],
+      [
+        "tripleSpace",
+        t3("连按三次空格翻译", "Triple-space translation"),
+        t3(
+          "普通输入框中连续按三次空格，预览译文后可手动替换。",
+          "In a regular text field, press space three times to preview a translation."
+        )
+      ],
+      [
+        "pageCaptions",
+        t3("翻译网页时一起翻译视频字幕", "Include video captions with page translation"),
+        t3(
+          "手动翻译网页时，一起翻译可见播放器的字幕。还原网页时停止。不会读取音频。",
+          "Translate visible player captions when you manually translate a page. Restoring stops linked captions. No audio is read."
+        )
+      ],
+      [
+        "captionPreload",
+        t3("预翻译视频字幕", "Translate video captions ahead"),
+        t3(
+          "播放时可提前将当前字幕轨接下来 10 秒内的最多 3 条字幕交给所选服务。可能产生额外用量，尤其是跳过部分视频时。",
+          "While playing, send up to 3 upcoming cues within 10 seconds on the active track to the selected service. Skipping ahead may incur extra usage."
+        )
+      ],
+      [
+        "subtitles",
+        t3("自动翻译字幕", "Automatic captions"),
+        t3(
+          "打开新页面时就翻译可见的视频或会议字幕。会议字幕只翻译当前内容。",
+          "Translate video or meeting captions on new pages. Meeting captions use the current text only."
+        )
+      ],
+      [
+        "enhance",
+        t3("增强翻译", "Translation enhancements"),
+        t3(
+          "保留 @账号、#话题和版本号。英译中时用内置公开词库和上下文识别品牌与型号，原位翻译 X 个人主页上的常见按钮。",
+          "Keep handles, hashtags and versions. For English to Chinese, identify brands and models using offline public data and context, and translate common X profile controls in place."
+        )
+      ],
+      [
+        "skipTarget",
+        t3("跳过目标语言", "Skip target language"),
+        t3(
+          "自动检测时，跳过已是目标语言的网页段落。",
+          "When detecting, skip paragraphs already in the target language."
+        )
+      ]
+    ], styles = styleOptions(t3);
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h1", { children: t3("阅读与交互", "Reading & controls") }),
+        /* @__PURE__ */ a3("p", { children: t3("更改即时保存在本机。", "Changes are saved on this device.") })
+      ] }) }),
+      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("语言与外观", "Language & appearance") }),
+        /* @__PURE__ */ a3(Option, { title: t3("界面语言", "Interface language"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            label: t3("界面语言", "Language"),
+            value: s3.locale,
+            items: [
+              ["zh", "中文"],
+              ["en", "English"]
+            ],
+            onSelect: (locale) => set({ locale })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("主题", "Theme"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: s3.theme,
+            label: t3("主题", "Theme"),
+            onSelect: (theme) => set({ theme }),
+            items: [
+              ["system", t3("跟随系统", "System")],
+              ["light", t3("浅色", "Light")],
+              ["dark", t3("深色", "Dark")]
+            ]
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("翻译方向", "Languages"), children: /* @__PURE__ */ a3(
+          Pair,
+          {
+            source: s3.source,
+            target: s3.target,
+            onChange: (source, target) => set({ source, target })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("输入框译为", "Writing language"), children: /* @__PURE__ */ a3(
+          Language,
+          {
+            value: s3.writing,
+            change: (value) => set({ writing: value }),
+            label: t3("输入框译为", "Writing language")
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("翻译范围", "Page scope"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: s3.scope,
+            label: t3("翻译范围", "Scope"),
+            items: [
+              ["article", t3("智能正文", "Article")],
+              ["full", t3("整个页面", "Full page")]
+            ],
+            onSelect: (scope) => set({ scope })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("网页显示", "Page display"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: s3.mode,
+            label: t3("网页显示", "Display"),
+            items: [
+              ["dual", t3("双语对照", "Bilingual")],
+              ["only", t3("仅译文", "Translation only")]
+            ],
+            onSelect: (mode) => set({ mode })
+          }
+        ) })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("译文样式", "Translation style") }),
+        /* @__PURE__ */ a3("div", { class: "reading-sample", style: { "--sample": s3.accent }, children: [
+          /* @__PURE__ */ a3("p", { children: "Every language opens a different window on the world." }),
+          /* @__PURE__ */ a3("p", { tabIndex: 0, class: "sample " + s3.style, style: { fontSize: s3.scale + "%" }, children: "每种语言都为我们打开了一扇观察世界的新窗。" })
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "chips", children: styles.map(([id, label]) => /* @__PURE__ */ a3("button", { "aria-pressed": s3.style === id, onClick: () => set({ style: id }), children: label }, id)) }),
+        /* @__PURE__ */ a3(Option, { title: t3("强调色", "Accent"), children: /* @__PURE__ */ a3("div", { class: "swatches", children: [
+          ["#078373", "#4062bc", "#8c54b8", "#d57921", "#c7496a"].map((color) => /* @__PURE__ */ a3(
+            "button",
+            {
+              "aria-label": color,
+              "aria-pressed": color === s3.accent,
+              style: { background: color },
+              onClick: () => set({ accent: color })
+            },
+            color
+          )),
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "color",
+              title: t3("自定义颜色", "Custom color"),
+              value: s3.accent,
+              onChange: (e3) => set({ accent: e3.currentTarget.value })
+            }
+          )
+        ] }) }),
+        ["scale", "captionScale"].map((key) => {
+          let label = key === "scale" ? t3("网页译文大小", "Page text size") : t3("字幕大小", "Caption size");
+          return /* @__PURE__ */ a3(Option, { title: label, children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                type: "range",
+                "aria-label": label,
+                min: 70,
+                max: key === "scale" ? 160 : 180,
+                step: 5,
+                value: s3[key],
+                onChange: (e3) => set({ [key]: Number(e3.currentTarget.value) })
+              }
+            ),
+            /* @__PURE__ */ a3("span", { children: [
+              s3[key],
+              "%"
+            ] })
+          ] }) }, key);
+        })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("快捷操作", "Quick actions") }),
+        switches.map(([key, title, hint]) => /* @__PURE__ */ a3(Option, { title, hint, children: /* @__PURE__ */ a3(Toggle, { label: title, checked: s3[key], onChange: (value) => set({ [key]: value }) }) }, key)),
+        s3.hover && /* @__PURE__ */ a3(Option, { title: t3("悬停快捷键", "Hover key"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: s3.hoverKey,
+            label: t3("悬停快捷键", "Hover key"),
+            items: [
+              ["Alt", "Alt"],
+              ["Shift", "Shift"],
+              ["Control", "Ctrl"]
+            ],
+            onSelect: (hoverKey) => set({ hoverKey })
+          }
+        ) })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack shortcuts", children: [
+        /* @__PURE__ */ a3("h2", { children: [
+          /* @__PURE__ */ a3(Keyboard, { size: 20 }),
+          t3("快捷键", "Shortcuts")
+        ] }),
+        userscript ? /* @__PURE__ */ a3($, { children: [
+          /* @__PURE__ */ a3(
+            Option,
+            {
+              title: t3("启用快捷键", "Enable shortcuts"),
+              hint: t3(
+                "关闭后将停止监听网页键盘快捷键，Esc 仍可关闭面板。",
+                "Disable all userscript keyboard shortcuts. Esc still closes panels."
+              ),
+              children: /* @__PURE__ */ a3(
+                Toggle,
+                {
+                  label: t3("启用快捷键", "Enable shortcuts"),
+                  checked: s3.shortcuts.enabled,
+                  onChange: (enabled) => {
+                    setRecording(null), set({ shortcuts: { ...s3.shortcuts, enabled } });
+                  }
+                }
+              )
+            }
+          ),
+          currentHost2 ? /* @__PURE__ */ a3(
+            Option,
+            {
+              title: t3("在当前网站禁用快捷键", "Disable shortcuts on this site"),
+              hint: currentHost2,
+              children: /* @__PURE__ */ a3(
+                Toggle,
+                {
+                  label: t3("在当前网站禁用快捷键", "Disable shortcuts on this site"),
+                  checked: siteShortcutsOff,
+                  onChange: toggleSiteShortcuts
+                }
+              )
+            },
+            "site-shortcuts"
+          ) : null,
+          userscriptCommands.map((cmd) => {
+            let binding = effectiveUserscriptBinding(
+              { enabled: !0, bindings: s3.shortcuts.bindings },
+              cmd,
+              !1
+            ), active2 = recording === cmd;
+            return /* @__PURE__ */ a3(Option, { title: commandLabels[cmd], children: /* @__PURE__ */ a3("div", { class: "shortcut-control", children: [
+              active2 ? /* @__PURE__ */ a3("span", { class: "shortcut-recording", role: "status", children: t3("请按下组合键…", "Press shortcut…") }) : /* @__PURE__ */ a3(ShortcutKeys, { binding, empty: t3("未设置", "Not set") }),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: active2 ? "primary" : "secondary",
+                  onClick: () => setRecording(active2 ? null : cmd),
+                  children: active2 ? t3("取消", "Cancel") : t3("修改", "Rebind")
+                }
+              ),
+              binding ? /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("清除快捷键", "Clear shortcut"),
+                  "aria-label": t3("清除快捷键", "Clear shortcut"),
+                  onClick: () => {
+                    active2 && setRecording(null), set({
+                      shortcuts: {
+                        ...s3.shortcuts,
+                        bindings: { ...s3.shortcuts.bindings, [cmd]: "" }
+                      }
+                    });
+                  },
+                  children: /* @__PURE__ */ a3(X, { size: 15 })
+                }
+              ) : null
+            ] }) }, cmd);
+          }),
+          /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+            /* @__PURE__ */ a3("small", { children: t3(
+              "需包含 Ctrl、Alt 或 Meta 修饰键，自动跳过浏览器保留组合键。",
+              "Use Ctrl, Alt, or Meta with a key. Browser-reserved combinations are rejected."
+            ) }),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "secondary",
+                onClick: () => {
+                  setRecording(null), save({ shortcuts: { enabled: !0, bindings: {} } }).then(() => toast(t3("已恢复默认快捷键", "Shortcuts reset to defaults"))).catch(error);
+                },
+                children: [
+                  /* @__PURE__ */ a3(RotateCcw, { size: 15 }),
+                  t3("恢复默认", "Reset defaults")
+                ]
+              }
+            )
+          ] })
+        ] }) : /* @__PURE__ */ a3($, { children: [
+          extensionCommands.map((cmd) => /* @__PURE__ */ a3(Option, { title: commandLabels[cmd], children: /* @__PURE__ */ a3(ShortcutKeys, { binding: commands[cmd], empty: t3("未设置", "Not set") }) }, cmd)),
+          /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+            /* @__PURE__ */ a3("small", { children: t3(
+              "快捷键由浏览器管理。若按钮无法打开，请在 Chromium 访问 chrome://extensions/shortcuts，或在 Firefox 附加组件管理中打开「管理扩展快捷键」。",
+              "Managed by your browser. If the button does not open, visit chrome://extensions/shortcuts in Chromium or Manage Extension Shortcuts in Firefox Add-ons."
+            ) }),
+            /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: () => {
+              openBrowserShortcuts();
+            }, children: [
+              /* @__PURE__ */ a3(ExternalLink, { size: 15 }),
+              t3("修改浏览器快捷键", "Manage browser shortcuts")
+            ] })
+          ] })
+        ] })
+      ] })
+    ] });
+  }
+  var blank = { domain: "", action: "manual", include: "", exclude: "" };
+  function Sites({ userscript = !0 } = {}) {
+    let { s: s3, save, toast, t: t3, error, config } = useSession(), [form, set] = s2(blank), [edit, setEdit] = s2(""), [search, filter] = s2(""), actions2 = [
+      ["manual", t3("手动", "Manual")],
+      ["auto", t3("自动翻译", "Automatic")],
+      ["never", t3("禁用", "Disabled")]
+    ];
+    async function submit() {
+      let domain = normalizeDomain(form.domain);
+      if (!domain) {
+        toast(t3("请填写网站域名，例如 example.org", "Enter a domain such as example.org"), !0);
+        return;
+      }
+      try {
+        for (let selector of [form.include, form.exclude, form.captionSelector])
+          selector && document.querySelector(selector);
+      } catch {
+        toast(t3("CSS 选择器无效", "Invalid CSS selector"), !0);
+        return;
+      }
+      if (s3.rules.length >= 500 && !edit && !s3.rules.some((r3) => r3.domain === domain)) {
+        error("large");
+        return;
+      }
+      try {
+        !config.approved && form.action === "auto" && await confirmProvider(s3), await save({
+          rules: [{ ...form, domain }, ...s3.rules.filter((r3) => r3.domain !== domain && r3.domain !== edit)]
+        }), toast(t3("站点规则已保存", "Rule saved")), set(blank), setEdit("");
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h1", { children: t3("站点规则", "Site rules") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "精确域名优先于通配符。通配符仅匹配子域名。",
+          "Exact matches take precedence. Wildcards cover subdomains only."
+        ) })
+      ] }) }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("h2", { children: edit ? t3("编辑规则", "Edit rule") : t3("新增规则", "New rule") }),
+        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("域名", "Domain"),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                value: form.domain,
+                onInput: (e3) => set({ ...form, domain: e3.currentTarget.value }),
+                placeholder: "example.org / *.example.org"
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("目标语言", "Target language"),
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                value: form.target ?? "",
+                onChange: (e3) => set({ ...form, target: e3.currentTarget.value || void 0 }),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
+                  Object.keys(languages).map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
+                ]
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ a3(
+          Tabs,
+          {
+            value: form.action,
+            label: t3("站点行为", "Rule action"),
+            items: actions2,
+            onSelect: (action) => set({ ...form, action })
+          }
+        ),
+        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("只翻译这些区域（可选）", "Include selector (optional)"),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                placeholder: "article, .content",
+                value: form.include || "",
+                onInput: (e3) => set({ ...form, include: e3.currentTarget.value })
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("忽略这些区域（可选）", "Exclude selector (optional)"),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                placeholder: ".sidebar, .private",
+                value: form.exclude || "",
+                onInput: (e3) => set({ ...form, exclude: e3.currentTarget.value })
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("本站译文样式", "Site translation style"),
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                value: form.style ?? "",
+                onChange: (e3) => set({ ...form, style: e3.currentTarget.value || void 0 }),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
+                  styleOptions(t3).map(([style, label]) => /* @__PURE__ */ a3("option", { value: style, children: label }, style))
+                ]
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("字幕区域（可选）", "Caption selector (optional)"),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                value: form.captionSelector ?? "",
+                placeholder: ".player .active-cue",
+                maxLength: 256,
+                onInput: (e3) => set({ ...form, captionSelector: e3.currentTarget.value })
+              }
+            )
+          ] })
+        ] }),
+        form.captionSelector ? /* @__PURE__ */ a3("small", { children: t3(
+          "双语字幕开启时，此选择器匹配的可见文字会交给翻译服务。请只选中当前字幕。",
+          "While captions are on, matching visible text goes to the provider. Limit this to the active cue."
+        ) }, "caption-hint") : null,
+        userscript ? /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("在此网站禁用快捷键", "Disable shortcuts on this site"),
+            hint: t3(
+              "避免油猴快捷键与该网站自身按键冲突。",
+              "Prevent userscript shortcuts from conflicting with this site."
+            ),
+            children: /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3("在此网站禁用快捷键", "Disable shortcuts on this site"),
+                checked: form.disableShortcuts === !0,
+                onChange: (disableShortcuts) => set({ ...form, disableShortcuts: disableShortcuts ? !0 : void 0 })
+              }
+            )
+          },
+          "rule-shortcuts"
+        ) : null,
+        /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+          /* @__PURE__ */ a3("small", { children: form.action === "auto" ? t3(
+            `网页文字将自动交给 ${engine(s3.provider).name} 处理。`,
+            `Page text will be processed automatically by ${engine(s3.provider).name}.`
+          ) : t3("使用 CSS 选择器，多个区域用逗号分隔。", "Separate CSS selectors with commas.") }),
+          /* @__PURE__ */ a3("div", { class: "button-group", children: [
+            edit && /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                onClick: () => {
+                  setEdit(""), set(blank);
+                },
+                children: t3("取消", "Cancel")
+              }
+            ),
+            /* @__PURE__ */ a3("button", { class: "primary", onClick: submit, children: [
+              /* @__PURE__ */ a3(Plus, { size: 16 }),
+              t3("保存规则", "Save rule")
+            ] })
+          ] })
+        ] })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("h2", { children: [
+            t3("我的规则", "My rules"),
+            " · ",
+            s3.rules.length
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "search", children: [
+            /* @__PURE__ */ a3(Search, { size: 16 }),
+            /* @__PURE__ */ a3(
+              "input",
+              {
+                "aria-label": t3("搜索", "Search"),
+                value: search,
+                onInput: (e3) => filter(e3.currentTarget.value),
+                placeholder: t3("搜索域名", "Search domains")
+              }
+            )
+          ] })
+        ] }),
+        !s3.rules.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
+          /* @__PURE__ */ a3(Earth, { size: 30 }),
+          /* @__PURE__ */ a3("p", { children: t3("这里会列出你设置过的站点。", "Your site preferences will appear here.") })
+        ] }),
+        s3.rules.filter((r3) => r3.domain.includes(search.toLowerCase())).map((r3) => /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("div", { children: [
+            /* @__PURE__ */ a3("b", { children: r3.domain }),
+            /* @__PURE__ */ a3("small", { children: [
+              actions2.find(([k3]) => k3 === r3.action)?.[1],
+              r3.target ? " · " + languageName(r3.target, s3.locale) : "",
+              r3.style ? " · " + styleOptions(t3).find(([v3]) => v3 === r3.style)?.[1] : "",
+              r3.captionSelector ? " · " + t3("字幕", "Captions") : "",
+              r3.disableShortcuts ? " · " + t3("禁用快捷键", "Shortcuts off") : ""
+            ] })
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "actions", children: [
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("编辑", "Edit"),
+                onClick: () => {
+                  setEdit(r3.domain), set(r3), scrollPanelToTop();
+                },
+                children: /* @__PURE__ */ a3(Pencil, { size: 16 })
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("删除", "Delete"),
+                onClick: () => save({ rules: s3.rules.filter((rule) => rule.domain !== r3.domain) }).catch(error),
+                children: /* @__PURE__ */ a3(Trash, { size: 16 })
+              }
+            )
+          ] })
+        ] }, r3.domain))
+      ] })
+    ] });
+  }
+  function Privacy() {
+    let { s: s3, config, reload, t: t3, save, error, toast } = useSession(), file = _2(null);
+    async function importFile(input) {
+      if (input) {
+        if (input.size > 3e6) return error("large");
+        try {
+          let next = importPreferences(JSON.parse(await input.text()), s3);
+          if (!confirm(
+            t3(
+              "导入会替换偏好、术语和站点规则，自动翻译规则将改为手动。继续？",
+              "Replace preferences, glossary and site rules? Automatic site rules will become manual."
+            )
+          ))
+            return;
+          await save(next), toast(t3("配置已导入", "Preferences imported"));
+        } catch (e3) {
+          error(codeOf(e3) === "large" ? "large" : "invalid");
+        }
+      }
+    }
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h1", { children: t3("隐私与数据", "Privacy & data") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "本地存储，无需注册，未接入分析与广告服务。",
+          "No account, analytics or advertising services."
+        ) })
+      ] }) }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("h2", { children: [
+          /* @__PURE__ */ a3(ShieldCheck, { size: 20 }),
+          t3("数据去向", "Data flow")
+        ] }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "待译文字会发送给所选服务。网页、输入框、字幕和文件可能包含隐私，请仅在可信页面处理非敏感内容。",
+          "Text is sent to your selected service. Only process non-sensitive content on trusted pages."
+        ) }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "文件在当前网页的脚本沙箱内解析。系统朗读可能联网。",
+          "Files are parsed in the userscript sandbox. Speech may use a network connection."
+        ) }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "声音翻译每次都需确认。英语识别在本机完成，不调用麦克风。首次在本站使用会从 ccoreilly.github.io 下载约 41 MB 的模型。识别出的文字由所选服务翻译。",
+          "Audio translation needs confirmation each time. English recognition runs on device without a microphone. First use on a site downloads a 41 MB model from ccoreilly.github.io. Your selected service translates the recognised text."
+        ) }),
+        s3.provider !== "native" && /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("翻译服务授权", "Provider authorization"),
+            hint: config.approved ? t3(
+              "撤回后停止当前任务，清空内存缓存，自动翻译将暂停至下次授权。",
+              "Revoking stops current jobs, clears the memory cache and pauses automatic translation until you allow it again."
+            ) : t3(
+              "尚未授权，下次翻译时需要确认。",
+              "Not authorized. Confirm on your next translation."
+            ),
+            children: /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                disabled: !config.approved,
+                onClick: async () => {
+                  try {
+                    await rpc("revoke"), await reload(), toast(t3("已撤回授权", "Authorization revoked"));
+                  } catch (e3) {
+                    error(e3);
+                  }
+                },
+                children: t3("撤回授权", "Revoke access")
+              }
+            )
+          }
+        ),
+        /* @__PURE__ */ a3("div", { class: "callout", children: [
+          /* @__PURE__ */ a3(Info, { size: 19 }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "密钥和收藏保存在油猴脚本存储中，未额外加密。",
+            "Keys and saved items are stored by the userscript manager without additional encryption."
+          ) })
+        ] })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("h2", { children: t3("缓存与备份", "Cache & backup") }),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("内存缓存", "In-memory cache"),
+            hint: t3(
+              "每个页面最多缓存 400 条，刷新网页后释放。",
+              "Up to 400 entries per page. Refreshing the page clears them."
+            ),
+            children: /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3("内存缓存", "Cache"),
+                checked: s3.cache,
+                onChange: (cache) => save({ cache }).catch(error)
+              }
+            )
+          }
+        ),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("清除翻译缓存", "Clear translations"),
+            hint: t3("不会影响术语、设置和收藏。", "Keeps glossary, settings and saved items."),
+            children: /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                onClick: () => rpc("clear").then(() => toast(t3("缓存已清除", "Cache cleared"))).catch(error),
+                children: [
+                  /* @__PURE__ */ a3(Trash, { size: 15 }),
+                  t3("清除缓存", "Clear cache")
+                ]
+              }
+            )
+          }
+        ),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("导入与导出", "Import & export"),
+            hint: t3(
+              "包含偏好、站点和术语。排除服务地址、密钥与收藏。",
+              "Includes preferences, rules and terms. Excludes providers, keys and saved items."
+            ),
+            children: [
+              /* @__PURE__ */ a3(
+                "input",
+                {
+                  hidden: !0,
+                  ref: file,
+                  type: "file",
+                  accept: ".json",
+                  onChange: (e3) => {
+                    importFile(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
+                  }
+                }
+              ),
+              /* @__PURE__ */ a3("div", { class: "button-group", children: [
+                /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => file.current?.click(), children: [
+                  /* @__PURE__ */ a3(Upload, { size: 15 }),
+                  t3("导入", "Import")
+                ] }),
+                /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    class: "secondary",
+                    onClick: () => downloadJSON({ version: 1, preferences: portable(s3) }, "open-translate-preferences.json"),
+                    children: [
+                      /* @__PURE__ */ a3(Download, { size: 15 }),
+                      t3("导出", "Export")
+                    ]
+                  }
+                )
+              ] })
+            ]
+          }
+        )
+      ] })
+    ] });
+  }
+
+  // src/ui/library.tsx
+  function Query({ value, change }) {
+    let { t: t3 } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "search", children: [
+      /* @__PURE__ */ a3(Search, { size: 16 }),
+      /* @__PURE__ */ a3(
+        "input",
+        {
+          value,
+          placeholder: t3("搜索原文或译文", "Search both languages"),
+          "aria-label": t3("搜索", "Search"),
+          onInput: (e3) => change(e3.currentTarget.value)
+        }
+      )
+    ] });
+  }
+  function fields(term) {
+    return term.from.toLowerCase() + "→" + (term.target ?? "*");
+  }
+  function merge(terms, added) {
+    let merged = /* @__PURE__ */ new Map();
+    for (let term of [...terms, ...added]) merged.set(fields(term), term);
+    if (merged.size > 2e3) throw new Error("large");
+    return [...merged.values()];
+  }
+  function Glossary() {
+    let { s: s3, t: t3, save, toast, error } = useSession(), empty = { from: "", to: "" }, [term, set] = s2(empty), [edit, editKey] = s2(""), [query, filter] = s2(""), [limit, more] = s2(40), input = _2(null), match = s3.glossary.filter(
+      (g3) => (g3.from + " " + g3.to).toLowerCase().includes(query.toLowerCase())
+    );
+    async function submit() {
+      try {
+        let entry2 = { ...term, from: term.from.trim(), to: term.to.trim() };
+        if (!entry2.from || !entry2.to) return;
+        await save({
+          glossary: merge(
+            s3.glossary.filter((g3) => fields(g3) !== edit),
+            [entry2]
+          )
+        }), editKey(""), set(empty), toast(t3("术语已保存，重新翻译后生效。", "Term saved. Translate again to apply it."));
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    async function load(file) {
+      if (file)
+        try {
+          if (file.size > 2e6) throw new Error("large");
+          let text = await file.text(), data = file.name.endsWith(".json") ? JSON.parse(text) : text.split(/\r?\n/).filter((row) => row.trim()).map((row) => {
+            let [from, to, target] = row.split("	");
+            return { from, to, target: target || void 0 };
+          });
+          if (!Array.isArray(data) || !data.length || data.some(
+            (item) => !item || typeof item.from != "string" || typeof item.to != "string" || !item.from.trim() || !item.to.trim() || item.from.length > 100 || item.to.length > 200 || item.target && !langCodes.includes(item.target)
+          ))
+            throw new Error("invalid");
+          let clean3 = data.map(({ from, to, target }) => ({ from: from.trim(), to: to.trim(), target }));
+          await save({ glossary: merge(s3.glossary, clean3) }), toast(t3("术语已合并", "Glossary merged"));
+        } catch (e3) {
+          error(e3 instanceof Error && e3.message === "large" ? "large" : "invalid");
+        }
+    }
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
+        /* @__PURE__ */ a3("h1", { children: t3("术语库", "Glossary") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "为名称、缩写或行业术语指定译法。相同词条优先使用目标语言匹配项。",
+          "Set translations for names and terminology. Language-specific entries take precedence."
+        ) })
+      ] }) }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("h2", { children: edit ? t3("修改术语", "Edit term") : t3("添加术语", "New term") }),
+        /* @__PURE__ */ a3(
+          "form",
+          {
+            class: "term-form",
+            onSubmit: (e3) => {
+              e3.preventDefault(), submit();
+            },
+            children: [
+              /* @__PURE__ */ a3("label", { class: "field", children: [
+                t3("原词", "Source term"),
+                /* @__PURE__ */ a3(
+                  "input",
+                  {
+                    value: term.from,
+                    placeholder: "Open Translate",
+                    required: !0,
+                    maxLength: 100,
+                    onInput: (e3) => set({ ...term, from: e3.currentTarget.value })
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ a3("label", { class: "field", children: [
+                t3("指定译法", "Preferred translation"),
+                /* @__PURE__ */ a3(
+                  "input",
+                  {
+                    value: term.to,
+                    placeholder: t3("开译", "Open Translate"),
+                    required: !0,
+                    maxLength: 200,
+                    onInput: (e3) => set({ ...term, to: e3.currentTarget.value })
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ a3("label", { class: "field", children: [
+                t3("应用于", "Apply to"),
+                /* @__PURE__ */ a3(
+                  "select",
+                  {
+                    class: "control",
+                    value: term.target ?? "",
+                    onChange: (e3) => set({ ...term, target: e3.currentTarget.value || void 0 }),
+                    children: [
+                      /* @__PURE__ */ a3("option", { value: "", children: t3("所有语言", "All languages") }),
+                      langCodes.map((lang) => /* @__PURE__ */ a3("option", { value: lang, children: languageName(lang, s3.locale) }, lang))
+                    ]
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ a3("div", { class: "button-group", children: [
+                edit && /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    type: "button",
+                    class: "icon-button",
+                    onClick: () => {
+                      editKey(""), set(empty);
+                    },
+                    title: t3("取消", "Cancel"),
+                    children: /* @__PURE__ */ a3(X, { size: 16 })
+                  }
+                ),
+                /* @__PURE__ */ a3("button", { class: "primary", disabled: !term.from.trim() || !term.to.trim(), type: "submit", children: [
+                  /* @__PURE__ */ a3(Plus, { size: 16 }),
+                  edit ? t3("保存", "Save") : t3("添加", "Add")
+                ] })
+              ] })
+            ]
+          }
+        )
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("h2", { children: [
+            t3("全部术语", "All terms"),
+            " · ",
+            s3.glossary.length
+          ] }),
+          /* @__PURE__ */ a3(Query, { value: query, change: filter })
+        ] }),
+        !match.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
+          /* @__PURE__ */ a3(BookOpen, { size: 32 }),
+          /* @__PURE__ */ a3("b", { children: query ? t3("未找到匹配术语", "No matching terms") : t3("从第一个常用词开始", "Start with a frequently used term") }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "将原词和译法填成相同内容，即可保留原文。",
+            "Use the same text on both sides to keep it unchanged."
+          ) })
+        ] }),
+        match.slice().reverse().slice(0, limit).map((g3) => /* @__PURE__ */ a3("div", { class: "term-item", children: [
+          /* @__PURE__ */ a3("span", { children: g3.from }),
+          /* @__PURE__ */ a3(ArrowRight, { size: 15 }),
+          /* @__PURE__ */ a3("b", { children: g3.to }),
+          /* @__PURE__ */ a3("small", { children: g3.target ? languageName(g3.target, s3.locale) : t3("所有语言", "All languages") }),
+          /* @__PURE__ */ a3("div", { class: "actions", children: [
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("编辑", "Edit"),
+                onClick: () => {
+                  set(g3), editKey(fields(g3)), scrollPanelToTop();
+                },
+                children: /* @__PURE__ */ a3(Pencil, { size: 16 })
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("移除", "Remove"),
+                onClick: () => save({ glossary: s3.glossary.filter((other) => other !== g3) }).catch(error),
+                children: /* @__PURE__ */ a3(Trash, { size: 16 })
+              }
+            )
+          ] })
+        ] }, fields(g3))),
+        match.length > limit && /* @__PURE__ */ a3("button", { class: "link", onClick: () => more(limit + 40), children: t3("显示更多", "Show more") }),
+        /* @__PURE__ */ a3(
+          "input",
+          {
+            ref: input,
+            hidden: !0,
+            type: "file",
+            accept: ".json,.tsv,.txt",
+            onChange: (e3) => {
+              load(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
+            }
+          }
+        ),
+        /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+          /* @__PURE__ */ a3("small", { children: t3(
+            "导入 JSON 或无表头 TSV（原词、译法、可选语言代码），同名词条会更新。",
+            "Import JSON or headerless TSV (term, translation, optional language code). Matching entries are updated."
+          ) }),
+          /* @__PURE__ */ a3("div", { class: "button-group", children: [
+            /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => input.current?.click(), children: [
+              /* @__PURE__ */ a3(Upload, { size: 15 }),
+              t3("导入", "Import")
+            ] }),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "secondary",
+                disabled: !s3.glossary.length,
+                onClick: () => downloadJSON(s3.glossary, "glossary.json"),
+                children: [
+                  /* @__PURE__ */ a3(Download, { size: 15 }),
+                  t3("导出", "Export")
+                ]
+              }
+            )
+          ] })
+        ] })
+      ] })
+    ] });
+  }
+  function Library() {
+    let { s: s3, t: t3, error } = useSession(), [items, setItems] = s2([]), [search, query] = s2(""), [review, study] = s2(-1), [show, reveal] = s2(!1), [limit, more] = s2(30);
+    y2(() => {
+      let refresh = () => rpc("items").then(setItems).catch(error);
+      return refresh(), window.addEventListener("focus", refresh), () => window.removeEventListener("focus", refresh);
+    }, []);
+    let filtered = items.filter(
+      (i4) => (i4.original + " " + i4.translation).toLowerCase().includes(search.toLowerCase())
+    );
+    function exportCSV() {
+      let cell = (value) => '"' + (/^\s*[=+\-@]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"', csv = filtered.map(
+        (i4) => [i4.original, i4.translation, i4.source, i4.target, new Date(i4.created).toISOString()].map(cell).join(",")
+      ).join(`\r
+`);
+      download(
+        new Blob([`\uFEFFOriginal,Translation,From,To,Date\r
+` + csv], {
+          type: "text/csv;charset=utf-8"
+        }),
+        "open-translate-saved.csv"
+      );
+    }
+    let card = filtered[review];
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: [
+        /* @__PURE__ */ a3("div", { children: [
+          /* @__PURE__ */ a3("h1", { children: t3("我的收藏", "Saved translations") }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "只有你主动收藏的词句会保存在这里。",
+            "Only translations you explicitly save appear here."
+          ) })
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "button-group", children: [
+          /* @__PURE__ */ a3("button", { class: "secondary", disabled: !filtered.length, onClick: exportCSV, children: [
+            /* @__PURE__ */ a3(Download, { size: 16 }),
+            "CSV"
+          ] }),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              class: "primary",
+              disabled: !filtered.length,
+              onClick: () => {
+                study(card ? -1 : 0), reveal(!1);
+              },
+              children: [
+                /* @__PURE__ */ a3(BookOpen, { size: 16 }),
+                card ? t3("结束复习", "Finish") : t3("卡片复习", "Review")
+              ]
+            }
+          )
+        ] })
+      ] }),
+      card ? /* @__PURE__ */ a3("section", { class: "card study", children: [
+        /* @__PURE__ */ a3("small", { children: [
+          review + 1,
+          " / ",
+          filtered.length
+        ] }),
+        /* @__PURE__ */ a3("h2", { dir: "auto", children: card.original }),
+        show ? /* @__PURE__ */ a3("p", { dir: "auto", children: card.translation }) : /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => reveal(!0), children: t3("显示译文", "Reveal translation") }),
+        /* @__PURE__ */ a3(
+          "button",
+          {
+            class: "link",
+            onClick: () => {
+              study(review + 1 < filtered.length ? review + 1 : -1), reveal(!1);
+            },
+            children: [
+              review + 1 < filtered.length ? t3("下一张", "Next") : t3("完成", "Done"),
+              /* @__PURE__ */ a3(ChevronRight, { size: 16 })
+            ]
+          }
+        )
+      ] }) : /* @__PURE__ */ a3($, { children: [
+        /* @__PURE__ */ a3("div", { class: "row library-search", children: [
+          /* @__PURE__ */ a3("b", { children: [
+            t3("全部收藏", "Saved"),
+            " · ",
+            filtered.length
+          ] }),
+          /* @__PURE__ */ a3(Query, { value: search, change: query })
+        ] }),
+        !filtered.length && /* @__PURE__ */ a3("div", { class: "card empty", children: [
+          /* @__PURE__ */ a3(Star, { size: 32 }),
+          /* @__PURE__ */ a3("b", { children: search ? t3("没有匹配的收藏", "No matches") : t3("把有用的译文留在这里", "Save a useful translation") }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "在网页划词浮窗或文本翻译结果中点击星标。",
+            "Use Save in a selection popup or star a translation in the workspace."
+          ) })
+        ] }),
+        filtered.slice(0, limit).map((item) => /* @__PURE__ */ a3("article", { class: "card saved", children: [
+          /* @__PURE__ */ a3("div", { class: "row", children: [
+            /* @__PURE__ */ a3("small", { children: [
+              languageName(item.source, s3.locale),
+              " → ",
+              languageName(item.target, s3.locale),
+              " ·",
+              " ",
+              new Date(item.created).toLocaleDateString()
+            ] }),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                class: "icon-button",
+                title: t3("移除收藏", "Remove"),
+                onClick: () => rpc("forget", item.id).then(setItems).catch(error),
+                children: /* @__PURE__ */ a3(Trash, { size: 16 })
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("p", { dir: "auto", children: item.original }),
+          /* @__PURE__ */ a3("p", { dir: "auto", children: item.translation }),
+          /* @__PURE__ */ a3(
+            TextActions,
+            {
+              original: item.original,
+              result: item.translation,
+              source: item.source,
+              target: item.target
+            }
+          )
+        ] }, item.id)),
+        filtered.length > limit && /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => more(limit + 30), children: t3("显示更多", "Show more") })
+      ] })
+    ] });
+  }
+
+  // src/background/rate.ts
+  var burstMs = { google: 1050, bing: 1250 }, burstLimit = 20, startsKey = (id) => "ot." + id + ".starts.v1", cooldownKey = "ot.cooldowns.v1", maxCooldownMs = 9e5;
+  function validCooldown(deadline, now) {
+    return typeof deadline == "number" && Number.isSafeInteger(deadline) && deadline > now && deadline <= now + maxCooldownMs;
+  }
+  function recentStart(time, now) {
+    return Number.isSafeInteger(time) && time > now - 6e4 && time <= now;
+  }
+  function budget(id, starts, now, limit) {
+    let interval = burstMs[id], recent = 0;
+    for (; recent < starts.length && starts[recent] > now - interval; ) recent++;
+    let burstWait = recent < burstLimit ? 0 : starts[burstLimit - 1] + interval - now, minuteWait = !limit || starts.length < limit ? 0 : starts[limit - 1] + 6e4 - now;
+    return {
+      wait: Math.max(burstWait, minuteWait),
+      available: Math.min(burstLimit - recent, limit ? limit - starts.length : 1 / 0)
+    };
+  }
+  function check(signal) {
+    if (signal?.aborted) throw new Error("cancelled");
+  }
+  function delay(ms, signal) {
+    return check(signal), new Promise((resolve, reject) => {
+      let timer = setTimeout(() => {
+        signal.removeEventListener("abort", cancel2), resolve();
+      }, ms);
+      function cancel2() {
+        clearTimeout(timer), reject(new Error("cancelled"));
+      }
+      signal.addEventListener("abort", cancel2, { once: !0 });
+    });
+  }
+  var Pool = class {
+    constructor(limit) {
+      this.limit = limit;
+    }
+    limit;
+    waiting = /* @__PURE__ */ new Set();
+    urgent = /* @__PURE__ */ new Set();
+    paused = /* @__PURE__ */ new Set();
+    running = 0;
+    get hasUrgent() {
+      return this.urgent.size > 0;
+    }
+    async run(job, signal, urgent = !1, resume = !1) {
+      if (check(signal), this.running >= this.limit) {
+        let queue = urgent ? this.urgent : resume ? this.paused : this.waiting;
+        await new Promise((resolve, reject) => {
+          let ready = () => {
+            signal?.removeEventListener("abort", cancel2), resolve();
+          }, cancel2 = () => {
+            queue.delete(ready), reject(new Error("cancelled"));
+          };
+          queue.add(ready), signal?.addEventListener("abort", cancel2, { once: !0 });
+        });
+      } else this.running++;
+      try {
+        return check(signal), await job();
+      } finally {
+        let queue = this.urgent.size ? this.urgent : this.paused.size ? this.paused : this.waiting, next = queue.values().next().value;
+        next ? (queue.delete(next), next()) : this.running--;
+      }
+    }
+  }, WebWindow = class {
+    constructor(id, log) {
+      this.id = id;
+      this.log = log;
+    }
+    id;
+    log;
+    serial = new Pool(1);
+    active = 0;
+    concurrency = 3;
+    starts = [];
+    limit;
+    waiter;
+    waiterUrgent = !1;
+    wake() {
+      this.waiter?.abort();
+    }
+    setLimit(limit) {
+      limit !== this.limit && (this.limit = limit, this.wake());
+    }
+    async remaining() {
+      let stored = await this.log?.read(), now = Date.now(), recent = (time) => recentStart(time, now);
+      if (this.starts = this.starts.filter(recent), Array.isArray(stored)) {
+        let shared2 = stored.filter(recent).sort((a4, b) => b - a4);
+        for (let i4 = 0; i4 < shared2.length; i4++) this.starts[i4] = Math.max(this.starts[i4] ?? 0, shared2[i4]);
+      }
+      return budget(this.id, this.starts, now, this.limit);
+    }
+    async run(signal, send, urgent = !1, checkReady) {
+      check(signal), checkReady?.(), urgent && !this.waiterUrgent && this.wake();
+      let resume = !1;
+      for (; ; ) {
+        check(signal), checkReady?.();
+        let result = await this.serial.run(
+          async () => {
+            for (; ; ) {
+              check(signal), checkReady?.();
+              let limit = this.limit, { wait, available } = await this.remaining();
+              if (this.limit !== limit) continue;
+              if (check(signal), checkReady?.(), wait > 0 || this.active >= this.concurrency) {
+                if (!urgent && this.serial.hasUrgent) return null;
+                let waiter = this.waiter = new AbortController();
+                this.waiterUrgent = urgent;
+                try {
+                  await delay(Math.min(wait || 2e4, 2e4), AbortSignal.any([signal, waiter.signal]));
+                } catch (err2) {
+                  if (!waiter.signal.aborted) throw err2;
+                } finally {
+                  this.waiter === waiter && (this.waiter = void 0, this.waiterUrgent = !1);
+                }
+                if (check(signal), checkReady?.(), !urgent && this.serial.hasUrgent) return null;
+                continue;
+              }
+              let release2 = await this.log?.reserve?.(signal, available, limit);
+              if (release2 !== null)
+                try {
+                  if (release2 && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
+                  check(signal), checkReady?.();
+                  let response = send().finally(() => {
+                    this.active--, this.active === this.concurrency - 1 && this.wake();
+                  });
+                  return this.active++, this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response };
+                } finally {
+                  release2?.();
+                }
+            }
+          },
+          signal,
+          urgent,
+          resume
+        );
+        if (result) return result.response;
+        resume = !0;
+      }
+    }
+  };
 
   // third_party/brands/catalog.json
   var catalog_default = {
@@ -8289,26 +10550,26 @@
   function protectTechnical(text, token, priorAI = !1, preserveNouns = !0) {
     let names = /* @__PURE__ */ new Set(), compound = /(?<![\w@#])([a-z][\w-]{1,56})((?:⟦\d+⟧)*[ \t-]+(?:⟦\d+⟧)*)(agents?(?:[ \t]+(?:SDK|CLI|kit|mode|builder|studio|framework|toolkit))?|assistant|copilot|studio|developer (?:tools|API|SDK|CLI)|API|SDK|CLI|IDE|MCP|devtools|workbench|workspace|plugin|extension|cloud|enterprise|pro|mode|skills|toolkit)(?!\w)/gi, technicalText = text.replace(
       compound,
-      (whole, base, gap, suffix, offset) => {
+      (whole, base, gap, suffix, offset2) => {
         let id = base.toLowerCase(), role = /^agents?\b/i.test(suffix);
-        if (role && (ordinaryAgent.test(base + " ") || nonProduct.test(neighborhood(text, offset, offset + whole.length))))
+        if (role && (ordinaryAgent.test(base + " ") || nonProduct.test(neighborhood(text, offset2, offset2 + whole.length))))
           return whole;
-        let titled = /^[A-Z]/.test(base), identifier2 = /[a-z][A-Z]|[a-zA-Z]\d/.test(base), entries = candidates(base), distinctive = aiProviders.test(id) || familiarCompany.test(id) || !!entries?.some((entry) => entry.id === id && !entry.ambiguous && !entry.fragment), ambiguous = !distinctive && (products.has(id) || !!entries?.some((entry) => entry.id === id && !entry.fragment)), shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base), strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix), strongSuffix = strongTail || /^developer (?:tools|API|SDK|CLI)\b/i.test(suffix), repeated = !ambiguous && titled && strongTail && !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
+        let titled = /^[A-Z]/.test(base), identifier2 = /[a-z][A-Z]|[a-zA-Z]\d/.test(base), entries = candidates(base), distinctive = aiProviders.test(id) || familiarCompany.test(id) || !!entries?.some((entry2) => entry2.id === id && !entry2.ambiguous && !entry2.fragment), ambiguous = !distinctive && (products.has(id) || !!entries?.some((entry2) => entry2.id === id && !entry2.fragment)), shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base), strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix), strongSuffix = strongTail || /^developer (?:tools|API|SDK|CLI)\b/i.test(suffix), repeated = !ambiguous && titled && strongTail && !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
           base
-        ) && (text.lastIndexOf(base) !== offset || text.indexOf(base) !== offset);
+        ) && (text.lastIndexOf(base) !== offset2 || text.indexOf(base) !== offset2);
         return identifier2 || distinctive && (titled || aiProviders.test(id)) || ambiguous && titled && strongSuffix || shorthand && (!role && strongTail || preserveNouns && (role || /^(?:mode|skills|toolkit)$/i.test(suffix))) || repeated ? ((distinctive || repeated) && !shorthand && names.add(id), gap.includes("⟦") ? token(base) + gap + token(suffix) : token(whole)) : whole;
       }
     ), technicalTopic = priorAI || names.size > 0;
-    return technicalText.replace(/(?<![\w@#])[a-z]\w{1,56}\b/gi, (word2, offset) => {
+    return technicalText.replace(/(?<![\w@#])[a-z]\w{1,56}\b/gi, (word2, offset2) => {
       let id = word2.toLowerCase();
-      if (names.has(id) && /[A-Z]/.test(word2) && !nonProduct.test(neighborhood(technicalText, offset, offset + word2.length)) || initialism.test(word2) || acronyms.has(word2)) return token(word2);
+      if (names.has(id) && /[A-Z]/.test(word2) && !nonProduct.test(neighborhood(technicalText, offset2, offset2 + word2.length)) || initialism.test(word2) || acronyms.has(word2)) return token(word2);
       if (word2 === "Python") {
-        let context = neighborhood(technicalText, offset, offset + word2.length);
+        let context = neighborhood(technicalText, offset2, offset2 + word2.length);
         if ((technicalTopic || languageUse.test(context)) && !/\b(?:snakes?|reptiles?|venom|prey|scales|coiled|constrictors?)\b/i.test(context))
           return token(word2);
       }
       if (!preserveNouns || !/^(?:agents?|prompts?|plugins?|chatbots?)$/i.test(word2)) return word2;
-      let left = technicalText.slice(Math.max(0, offset - 38), offset).replace(/⟦\d+⟧/gu, ""), right = technicalText.slice(offset + word2.length, offset + word2.length + 36).replace(/⟦\d+⟧/gu, "");
+      let left = technicalText.slice(Math.max(0, offset2 - 38), offset2).replace(/⟦\d+⟧/gu, ""), right = technicalText.slice(offset2 + word2.length, offset2 + word2.length + 36).replace(/⟦\d+⟧/gu, "");
       return /^agents?$/i.test(word2) && (ordinaryAgent.test(left) || /^\s+of (?:the |a )?(?:government|law|state|crown|change|infection)\b/i.test(right) || /^\s+[A-Z][a-z]+\b/.test(right) && word2 === "Agent" && !technicalRoleTitle.test(right)) || /^prompts?$/i.test(word2) && (/^\s+(?:reply|response|action|payment|attention|arrival|delivery|service|assistance|me|you|him|her|them|us|a|an|the)\b/i.test(
         right
       ) || /\b(?:to|will|may|might|can|could|should)\s+$/i.test(left)) ? word2 : /^[A-Z]/.test(word2) && technicalText.replace(/^\s*#{1,6}\s+/, "").trim() === word2 || technicalTopic || technicalRoleTitle.test(right) ? token(word2) : word2;
@@ -8322,11 +10583,11 @@
         for (; cursor < list.length; ) {
           let tail = list.slice(cursor), separator = names.length ? /^(?:,[ \t]*| +(?:and|&) +)/i.exec(tail)?.[0] : "";
           if (separator === void 0) break;
-          let item = tail.slice(separator.length), first = item.match(/^\w+/)?.[0], entry = first && candidates(first)?.find(
+          let item = tail.slice(separator.length), first = item.match(/^\w+/)?.[0], entry2 = first && candidates(first)?.find(
             ({ id, name, ambiguous }) => item.slice(0, name.length).toLowerCase() === id && /^(?:$|,| +(?:and|&) |[ \t]*[.;]|[ \t]*$)/i.test(item.slice(name.length)) && (!ambiguous || (familiarCompany.test(id) || aiProviders.test(id)) && (names.length > 0 || item.startsWith(name)))
           );
-          if (!entry) break;
-          names.push(entry.name), cursor += separator.length + entry.name.length;
+          if (!entry2) break;
+          names.push(entry2.name), cursor += separator.length + entry2.name.length;
         }
         return names.length ? boundary2 + space + token((traditional ? "曾任職於 " : "曾任职于 ") + names.join("、")) + list.slice(cursor) : whole;
       }
@@ -8345,8 +10606,8 @@
       ) ? token("困惑度") : word2;
     });
   }
-  function likelyName(entry, written, before, after, inList, technicalTopic, compared) {
-    let { id, name, ambiguous, fragment } = entry, capitalized = /[A-Z]/.test(written);
+  function likelyName(entry2, written, before, after, inList, technicalTopic, compared) {
+    let { id, name, ambiguous, fragment } = entry2, capitalized = /[A-Z]/.test(written);
     return products.has(id) && nonProduct.test(before + " " + after.split(/[.!?;\n]/, 1)[0]) || /^\s+(?:(?:is|was) (?:a |an |the )?(?:\w+ )?(?:name|planet|moon|star|city|country)|stock exchange)\b/i.test(
       after
     ) || /\b(?:Hong|New|United|Mount|Mt|Lake)\s+$/i.test(before) || /^(?:astra|saturn|neptune|mercury|mars|venus|pluto|uranus|kong)$/.test(id) && !organizationAfter.test(after) && !organizationBefore.test(before) || id === "anthropic" && /^\s+(?:principles?|reasoning|bias|selection|effects?|arguments?|coincidences?|constraints?|cosmology|landscapes?|pressure|activities|impacts?)\b/i.test(
@@ -8391,12 +10652,12 @@
       if (start < cursor || !/[a-z]/i.test(match[0])) continue;
       let list = candidates(match[0]);
       if (list)
-        for (let entry of list) {
-          let end = start + entry.name.length, written = text.slice(start, end);
-          if (written.toLowerCase() !== entry.id || /[\w]/.test(text[end] ?? "")) continue;
-          let before = text.slice(Math.max(0, start - 72), start).replace(/(?:⟦\d+⟧)+$/u, "").split(/[.!?;\n]/).at(-1), after = text.slice(end, end + 80).replace(/^(?:⟦\d+⟧)+/u, ""), inList = cursor > 0 && start - cursor <= 12 && /^(?:, ?|,? (?:and|or|vs\.?|&) )$/i.test(text.slice(cursor, start)), matchup2 = compared.has(entry.id) && (/^[ \t]+(?:vs\.?|versus)[ \t]/i.test(after) || /(?:^|\s)(?:vs\.?|versus)[ \t]+$/i.test(text.slice(Math.max(0, start - 16), start)) || /^\s+(?:will|won|wins?|leads?|lost|beat|beats|competes?|is winning)\b/i.test(after));
-          if (!likelyName(entry, written, before, after, inList, technicalTopic, matchup2)) continue;
-          let name = /[A-Z]/.test(written) ? written : entry.name;
+        for (let entry2 of list) {
+          let end = start + entry2.name.length, written = text.slice(start, end);
+          if (written.toLowerCase() !== entry2.id || /[\w]/.test(text[end] ?? "")) continue;
+          let before = text.slice(Math.max(0, start - 72), start).replace(/(?:⟦\d+⟧)+$/u, "").split(/[.!?;\n]/).at(-1), after = text.slice(end, end + 80).replace(/^(?:⟦\d+⟧)+/u, ""), inList = cursor > 0 && start - cursor <= 12 && /^(?:, ?|,? (?:and|or|vs\.?|&) )$/i.test(text.slice(cursor, start)), matchup2 = compared.has(entry2.id) && (/^[ \t]+(?:vs\.?|versus)[ \t]/i.test(after) || /(?:^|\s)(?:vs\.?|versus)[ \t]+$/i.test(text.slice(Math.max(0, start - 16), start)) || /^\s+(?:will|won|wins?|leads?|lost|beat|beats|competes?|is winning)\b/i.test(after));
+          if (!likelyName(entry2, written, before, after, inList, technicalTopic, matchup2)) continue;
+          let name = /[A-Z]/.test(written) ? written : entry2.name;
           result += text.slice(cursor, start) + token(name), cursor = end;
           break;
         }
@@ -8408,7 +10669,7 @@
 `)) return;
     let known = (key) => {
       let name = plain(key).toLowerCase(), first = name.match(/^\w+/)?.[0];
-      return first && candidates(first)?.some((entry) => entry.id === name);
+      return first && candidates(first)?.some((entry2) => entry2.id === name);
     }, post = input.trim(), prefix = post.match(/^(?:[-–—•*]|\d+[.)])[ \t]+/)?.[0] ?? "", main2 = post.slice(prefix.length), ending = (punct) => punct === "!" ? "！" : punct === "?" ? "？" : punct === "." ? "。" : "", result, order = /^(⟦\d+⟧) (?:IPO|IPOs|goes public) (before|after) (⟦\d+⟧)([.!?]?)(?:[ \t]+(lol|haha)([.!?]?))?$/i.exec(
       main2
     );
@@ -8563,13 +10824,13 @@
   }
 
   // src/shared/trends.ts
-  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,10}(?:[·/][a-zA-Z]{1,6})?)`, pair2 = new RegExp(
+  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,20}(?:[·/][a-zA-Z]{1,10})?)`, pair2 = new RegExp(
     String.raw`\bfrom[ \t]+([$€£¥]?)(${number})(?:[ \t]*(${unit}))?[ \t]+to[ \t]+([$€£¥]?)(${number})(?![.:,]\d|[\d/])`,
     "gi"
   ), direction = new RegExp(
-    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,10}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
+    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,20}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
     "gu"
-  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
+  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), trailingScale = /^[ \t]*(?:k|m|b|t|thousand|million|billion|trillion)(?![a-zA-Z/·])/i, trailingOrdinal = /^[ \t]*(?:st|nd|rd|th)\b/i, englishClauseBoundary = /[.!?;\n,]/, englishRanking = /\b(?:rank(?:ings?|ed|s)?|leaderboards?|standings|position|seed|place|odds)\b/i, chineseClauseBoundary = /[。！？；，.!?;,\n]/, chineseRanking = /排名|排行|积分榜|積分榜|榜单|榜單|名次|位次|顺位|順位/u, numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
     k: 3,
     thousand: 3,
     m: 6,
@@ -8617,11 +10878,10 @@
       let [phrase, leftCurrency, start, first, rightCurrency, end] = match, a4 = numeric(start), b = numeric(end), key = a4 + ":" + b, seen = changes.has(key);
       if (changes.set(key, void 0), seen || leftCurrency !== rightCurrency || a4 === b || !Number.isFinite(a4) || !Number.isFinite(b))
         continue;
-      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(/[.!?;\n,]/).at(-1);
-      if (/\b(?:rank(?:ing|ed|s)?|leaderboard|standings|position|seed|place|odds)\b/i.test(prefix))
-        continue;
-      let rest = source.slice(match.index + phrase.length, match.index + phrase.length + 24), second = trailingUnit.exec(rest)?.[1];
-      if (!(first && first !== second) && !(!first && second && /^(?:k|m|b|t|thousand|million|billion|trillion)$/i.test(second)) && !(/^[ \t]*(?:st|nd|rd|th)\b/i.test(rest) || /^[ \t]*[a-zA-Z]/.test(rest) && !second)) {
+      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(englishClauseBoundary).at(-1), rest = source.slice(match.index + phrase.length, match.index + phrase.length + 65), suffix = rest.split(englishClauseBoundary)[0];
+      if (englishRanking.test(prefix) || englishRanking.test(suffix)) continue;
+      let second = trailingUnit.exec(rest)?.[1];
+      if (!(first && first !== second) && !(!first && trailingScale.test(rest)) && !trailingOrdinal.test(rest)) {
         if (leftCurrency && (!first || Object.hasOwn(powers, first.toLowerCase()))) {
           let amount = moneyKey(leftCurrency, start, first ?? "", end, first ?? "");
           amounts.set(amount, amounts.has(amount) ? void 0 : a4 > b);
@@ -8635,13 +10895,15 @@
         let label = rates.get(numeric(value));
         return label ? value + " " + label : all;
       }
-    )), output.replace(direction, (whole, before, start, verb, after, end, offset) => {
-      let down = changes.get(numeric(start) + ":" + numeric(end)), unitA = before.slice(before.indexOf(start) + start.length), unitB = output.slice(offset + whole.length, offset + whole.length + 16), a4 = money(unitA), b = money(unitB);
+    )), output.replace(direction, (whole, before, start, verb, after, end, offset2) => {
+      let down = changes.get(numeric(start) + ":" + numeric(end)), unitA = before.slice(before.indexOf(start) + start.length), unitB = output.slice(offset2 + whole.length, offset2 + whole.length + 16), a4 = money(unitA), b = money(unitB);
       if (a4 || b) {
         if (!a4 || !b || a4.name !== b.name) return whole;
         down = amounts.get(moneyKey(a4.currency, start, a4.unit, end, b.unit));
       } else if (/[万萬亿億]/u.test(unitA) || /^[ \t]*[万萬亿億]/u.test(unitB)) return whole;
-      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before)) return whole;
+      let zhBefore = output.slice(Math.max(0, offset2 - 65), offset2).split(chineseClauseBoundary).at(-1), zhAfter = output.slice(offset2 + whole.length, offset2 + whole.length + 65).split(chineseClauseBoundary)[0];
+      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before) || /^[ \t]*[名位]/u.test(unitB) || chineseRanking.test(zhBefore) || chineseRanking.test(before) || chineseRanking.test(zhAfter))
+        return whole;
       let corrected = down ? "下降" : "上升";
       return verb.length === 1 ? corrected = down ? "降" : "升" : down && verb === "增加" && (corrected = traditional ? "減少" : "减少"), before + corrected + after;
     })) : output;
@@ -8829,7 +11091,7 @@
   function needsSense(text, source, target) {
     return (source === "en" || source === "auto") && (target === "zh-CN" || target === "zh-TW") && (testWord.test(text) || /\bcooked\b/i.test(text));
   }
-  function clean(input) {
+  function clean2(input) {
     return input.replace(
       /https?:\/\/[^\s⟦⟧<>]+|(?<![\w.+-])[\w.+-]+@[\w.-]+\.\w+|[@#][\w.-]+|⟦\s*\d+\s*⟧/giu,
       " "
@@ -8841,45 +11103,51 @@
   function topics(input, options) {
     return Array.from(options).filter((topic) => clues[topic].test(input));
   }
+  function stripMarkerTokens(input) {
+    return input.replace(/⟦\s*\d+\s*⟧/gu, "");
+  }
   function verbSense(word2, { before, after }) {
-    let hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
-      before
+    let left = stripMarkerTokens(before), right = stripMarkerTokens(after), hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
+      left
     );
     switch (word2.toLowerCase()) {
       case "bank":
-        return hasModal && /^\s+on\b/i.test(after);
+        return hasModal && /^\s+on\b/i.test(right);
       case "thread":
-        return (hasModal || !before.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(right);
       case "bug":
-        return (hasModal || !before.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(right);
       case "port":
         return hasModal && /^\s+(?:(?:a|the|this|that|my|your|our)\s+)?(?:software|app|library|code|game|project)\b/i.test(
-          after
+          right
         );
       case "taste":
-        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(before) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(after);
+        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(left) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(right);
       default:
         return !1;
     }
   }
   function senseHints(text, context) {
     if (!context || !testWord.test(text)) return;
-    if (typeof context != "string" && verbSense(text, context)) return ["verb"];
-    if (typeof context != "string" && text.toLowerCase() === "bank") {
-      if (/\b(?:river|creek|canal)\s*$/i.test(context.before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(context.after))
-        return ["river"];
-      if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
-        context.after
-      ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(context.before))
-        return ["finance"];
+    if (typeof context != "string") {
+      let before = stripMarkerTokens(context.before), after = stripMarkerTokens(context.after);
+      if (verbSense(text, { before, after })) return ["verb"];
+      if (text.toLowerCase() === "bank") {
+        if (/\b(?:river|creek|canal)\s*$/i.test(before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(after))
+          return ["river"];
+        if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
+          after
+        ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(before))
+          return ["finance"];
+      }
     }
     let candidates2 = /* @__PURE__ */ new Set();
-    for (let [word2] of clean(text).matchAll(words))
+    for (let [word2] of clean2(text).matchAll(words))
       for (let topic of optionsFor(word2.toLowerCase())) candidates2.add(topic);
-    let evidence = typeof context == "string" ? context : context.before + " " + context.after, result = topics(clean(evidence.slice(-480)), candidates2);
+    let evidence = typeof context == "string" ? context : context.before + " " + context.after, result = topics(clean2(evidence.slice(-480)), candidates2);
     if (result.length) return result;
     if (typeof context != "string" && context.nearby) {
-      let broader = topics(clean(context.nearby), candidates2);
+      let broader = topics(clean2(context.nearby), candidates2);
       if (broader.length) return broader;
     }
   }
@@ -8895,13 +11163,13 @@
       after: input.slice(end).split(stop, 1)[0]
     };
   }
-  function literalChemical(input, word2, offset) {
+  function literalChemical(input, word2, offset2) {
     if (!/^(?:Helium|Neon)$/i.test(word2)) return !1;
-    let { before, after } = selectionWindow(input, offset, offset + word2.length);
+    let { before, after } = selectionWindow(input, offset2, offset2 + word2.length);
     return clues.chemistry.test(before + " " + after);
   }
-  function decision(word2, input, offset, hints, aliases) {
-    let meanings = senses[word2.toLowerCase()], choices = new Set(optionsFor(word2.toLowerCase())), left = input.slice(Math.max(0, offset - 220), offset), right = input.slice(offset + word2.length, offset + word2.length + 220), before = left.split(boundary).at(-1), after = right.split(boundary, 1)[0], clause = before.slice(-92) + " " + after.slice(0, 92), pick2 = (matches) => {
+  function decision(word2, input, offset2, hints, aliases) {
+    let meanings = senses[word2.toLowerCase()], choices = new Set(optionsFor(word2.toLowerCase())), left = input.slice(Math.max(0, offset2 - 220), offset2), right = input.slice(offset2 + word2.length, offset2 + word2.length + 220), before = left.split(boundary).at(-1), after = right.split(boundary, 1)[0], clause = before.slice(-92) + " " + after.slice(0, 92), pick2 = (matches) => {
       let values = new Set(
         matches.map((key) => Object.hasOwn(meanings, key) ? meanings[key] : void 0).filter(Boolean)
       );
@@ -8967,7 +11235,7 @@
       }
     return names;
   }
-  var device = /\b(?:iPhone|iPad|MacBook|Pixel|Galaxy|Xperia|Surface|AirPods|Apple Watch|Vision Pro|Android|iOS|iPadOS|macOS|watchOS|Windows)(?:[ -](?:[A-Z]?\d+(?:\.\d+){0,2}[a-zA-Z]?|Duo|Fold|Flip|Pro|SE|Air|Plus|Max|Ultra|Mini|mini|Series|Studio|XL)){0,4}(?!\w)/g, software2 = /\b(?:VS Code|Visual Studio Code|GitHub Copilot|GitHub Actions|Apple Vision Pro|WebGPU|WebGL|Three\.js|Node\.js|Next\.js|Vue\.js|React Native|TypeScript|JavaScript|OpenAI|ChatGPT|Docker|GitHub|GitLab|PostgreSQL|PyTorch|TensorFlow|Hugging Face)(?: v?\d+(?:\.\d+){0,3})?(?!\w)/g, apiName = /\b[a-zA-Z]\w{0,63}(?:\.[a-zA-Z_$]\w{0,63}){0,6}\.[a-zA-Z_$]\w{0,63}[A-Z]\w{0,63}\b|\b(?:[a-z]{2,64}[A-Z][a-z]|[A-Z][a-z]{1,64}[A-Z][a-z]{1,64}[A-Z])\w{0,80}\b/g, reference = /\b(?:PR|MR) #\d{1,12}\b/g, labels = new Map(
+  var device = /\b(?:iPhone|iPad|MacBook|Pixel|Galaxy|Xperia|Surface|AirPods|Apple Watch|Vision Pro|Android|iOS|iPadOS|macOS|watchOS|Windows)(?:[ -](?:[A-Z]?\d+(?:\.\d+){0,2}[a-zA-Z]?|Duo|Fold|Flip|Pro|SE|Air|Plus|Max|Ultra|Mini|mini|Series|Studio|XL)){0,4}(?!\w)/g, software2 = /\b(?:VS Code|Visual Studio Code|GitHub Copilot|GitHub Actions|Apple Vision Pro|WebGPU|WebGL|Three\.js|Node\.js|Next\.js|Vue\.js|React Native|TypeScript|JavaScript|OpenAI|ChatGPT|Docker|GitHub|GitLab|PostgreSQL|PyTorch|TensorFlow|Hugging Face)(?: v?\d+(?:\.\d+){0,3})?(?!\w)/g, apiName = /\b[a-zA-Z]\w{0,63}(?:\.[a-zA-Z_$]\w{0,63}){0,6}\.[a-zA-Z_$]\w{0,63}[A-Z]\w{0,63}\b|\b(?:[a-z]{2,64}[A-Z][a-z]|[A-Z][a-z]{1,64}[A-Z][a-z]{1,64}[A-Z])\w{0,80}\b/g, reference = /\b(?:PR|MR) #\d{1,12}\b/g, labels2 = new Map(
     Object.entries({
       "go back": ["返回", "返回"],
       "back to top": ["返回顶部", "返回頂部"],
@@ -9035,7 +11303,7 @@
   function translateLabel(input, source, target) {
     if (target !== "zh-CN" && target !== "zh-TW" || source !== "en" && source !== "auto" || input.length > 64)
       return;
-    let trimmed = input.trim(), result = labels.get(trimmed.toLowerCase())?.[target === "zh-TW" ? 1 : 0];
+    let trimmed = input.trim(), result = labels2.get(trimmed.toLowerCase())?.[target === "zh-TW" ? 1 : 0];
     return result && input.replace(trimmed, result);
   }
   function protectIdentities(input, token) {
@@ -9071,10 +11339,10 @@
         (name) => /^(?:The|This|That|Our|Use|With|For|See|Each|Meet|Try|New|From|One|Its|Your) /.test(name) ? name : token(name)
       )), (equipment || technicalTopic || /\b(?:got|asked|had|used|trying|testing) [A-Z]\w+ \d+\.\d+/.test(input)) && (text = text.replace(
         /\b[A-Z][a-z]{2,24} \d+(?:\.\d+){1,3}\b/g,
-        (name, offset) => /^(?:Version|Chapter|Section|Figure|Table|After|Before|From|For|About|Just|Only|Over|Under|Around|At|Between|Part) /.test(
+        (name, offset2) => /^(?:Version|Chapter|Section|Figure|Table|After|Before|From|For|About|Just|Only|Over|Under|Around|At|Between|Part) /.test(
           name
         ) || /^(?:%| (?:kg|km|mm|m|s|seconds?|hours?|times|days?|years?)\b)/i.test(
-          text.slice(offset + name.length)
+          text.slice(offset2 + name.length)
         ) ? name : token(name)
       )), text = protectTechnical(text, token, technicalTopic, chinese);
     }
@@ -9131,7 +11399,7 @@
     return { prefix, body, suffix };
   }
 
-  // src/shared/text.ts
+  // src/shared/text-utils.ts
   var marker = /⟦\s*(\d+)\s*⟧/gu;
   function stripMarkers(text) {
     return text.replace(marker, "");
@@ -9142,6 +11410,12 @@
   function compact(text) {
     return text.replace(/\s+/gu, " ").trim();
   }
+  var unspacedScript = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+  function markerList(text) {
+    return [...text.matchAll(marker)].map((m3) => m3[1]).join(",");
+  }
+
+  // src/shared/text.ts
   var utf8 = new TextEncoder();
   function chunks(text, limit) {
     if (limit < 32) throw new RangeError("Chunk limit too small");
@@ -9178,7 +11452,7 @@
     let compiled = { lengths, terms };
     return cache.size >= 3 && cache.delete(cache.keys().next().value), cache.set(target, compiled), compiled;
   }
-  var reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu, wordChar = /[\p{L}\p{M}\p{N}_]/u, unspacedScript = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u, word = (c3) => !!c3 && wordChar.test(c3) && !unspacedScript.test(c3);
+  var reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu, wordChar = /[\p{L}\p{M}\p{N}_]/u, word = (c3) => !!c3 && wordChar.test(c3) && !unspacedScript.test(c3);
   function codePointAtIndex(text, index2) {
     if (index2 < 0 || index2 >= text.length) return;
     let high = text.charCodeAt(index2);
@@ -9245,7 +11519,7 @@
       options.senses
     )), masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, protectName, target, options.senses, names)), masked = protectNames(
       masked,
-      webChinese ? protectName : token,
+      options.webMT ? protectName : token,
       options.source,
       target,
       names,
@@ -9280,7 +11554,7 @@
 `);
     }
     let aliases = /* @__PURE__ */ new Map();
-    if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked))
+    if (options?.webMT && !/OTX\s*\d+\s*Q/i.test(masked))
       for (let [key] of parts.body.matchAll(marker)) {
         let value = plain(key);
         if (!value || !values.has(key) || aliases.has(key)) continue;
@@ -9306,16 +11580,15 @@
       }
     };
   }
-  function markerList(text) {
-    return [...text.matchAll(marker)].map((m3) => m3[1]).join(",");
-  }
-  async function translatePiece(input, translate2, protection, allowSplit = !0) {
+  async function translatePiece(input, translate2, protection, allowSplit = !0, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
     if (!hasWords(input)) return input;
     let core = input.trim(), { aliases, fixed } = protection, sent = /* @__PURE__ */ new Map(), payload = core.replace(marker, (key) => {
       let word2 = aliases.get(key);
       return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
     }), output = "", markerError = !1;
     try {
+      if (signal?.aborted) throw new Error("cancelled");
       output = (await translate2(payload)).trim();
     } catch (err2) {
       if (err2 instanceof Error && err2.message === "markers") markerError = !0;
@@ -9351,19 +11624,23 @@
       let runs2 = input.split(/(⟦\s*\d+\s*⟧)/gu);
       if (runs2.length > 121) throw new Error("markers");
       if (sent.size && (runs2.length >= 5 || runs2.filter(hasWords).length > 1))
-        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() });
+        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() }, !0, signal);
       let translated = [];
-      for (let run of runs2) translated.push(await translatePiece(run, translate2, protection, !1));
+      for (let run of runs2) {
+        if (signal?.aborted) throw new Error("cancelled");
+        translated.push(await translatePiece(run, translate2, protection, !1, signal));
+      }
       return translated.join("");
     }
     let start = input.length - input.trimStart().length;
     return input.slice(0, start) + output.replace(marker, "⟦$1⟧") + input.slice(start + core.length);
   }
-  async function translateText(text, translate2, glossary, target, limit, options, webFrame) {
-    let protection = maskTerms(text, glossary, target, options), { masked, restore, parts } = protection;
+  async function translateText(text, translate2, glossary, target, limit, options, webFrame, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
+    let protection = maskTerms(text, glossary, target, options), { masked, restore: restore2, parts } = protection;
     if (options?.webMT && (options.source === "auto" || options.source === "en") && (target === "zh-CN" || target === "zh-TW") && masked.includes("⟦")) {
-      let headline = companyHeadline(masked, (key) => stripMarkers(restore(key)));
-      if (headline) return restore(headline);
+      let headline = companyHeadline(masked, (key) => stripMarkers(restore2(key)));
+      if (headline) return restore2(headline);
     }
     if (options?.webLabels && masked === text && text.length <= 128) {
       let label = text.match(/^((?:⟦\d+⟧)*)([^⟦⟧]+)((?:⟦\d+⟧)*)$/u), local = label && translateLabel(label[2], options.source, target);
@@ -9375,12 +11652,14 @@
         return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
       }) : masked, input = [webFrame.before, `⟦${startId}⟧${payload}⟦${endId}⟧`, webFrame.after].filter(Boolean).join(" ");
       if (utf8.encode(input).length <= limit) {
+        if (signal?.aborted) throw new Error("cancelled");
         let output2;
         try {
           output2 = await translate2(input);
         } catch (err2) {
           if (!(err2 instanceof Error && err2.message === "markers")) throw err2;
         }
+        if (signal?.aborted) throw new Error("cancelled");
         if (output2 !== void 0) {
           let selected = new RegExp(
             `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
@@ -9392,15 +11671,17 @@
           )), selected && (selected = selected.replace(marker, "⟦$1⟧"));
           let sortedIds = (value) => [...value.matchAll(marker)].map((m3) => m3[1]).sort().join(",");
           if (selected && !(sent.size && /OTX\s*\d+\s*Q/i.test(selected)) && !/[⟦⟧]/.test(stripMarkers(selected)) && sortedIds(selected) === sortedIds(masked) && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
-            return restore(selected);
+            return restore2(selected);
         }
       }
     }
     let translated = [];
-    for (let chunk of chunks(parts.body, limit))
-      translated.push(await translatePiece(chunk, translate2, protection));
+    for (let chunk of chunks(parts.body, limit)) {
+      if (signal?.aborted) throw new Error("cancelled");
+      translated.push(await translatePiece(chunk, translate2, protection, !0, signal));
+    }
     let output = translated.join(""), body = parts.line ? connectChinese(output, parts.line) : output;
-    return restore(parts.prefix + body + parts.suffix);
+    return restore2(parts.prefix + body + parts.suffix);
   }
   function contextExcerpt(previous, glossary, target) {
     if (typeof previous != "string" || previous.length > 3e4) return;
@@ -9417,93 +11698,154 @@
   }
 
   // src/shared/native.ts
-  var active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers"]);
+  var NATIVE_IDLE_MS = 5 * 6e4, active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers", "cancelled"]);
+  function abortError() {
+    return new Error("cancelled");
+  }
+  function isAbortError(err2) {
+    return err2 instanceof Error && (err2.message === "cancelled" || err2.name === "AbortError");
+  }
+  function throwIfAborted(signal) {
+    if (signal?.aborted) throw abortError();
+  }
+  function raceAbort(promise, signal) {
+    return signal ? signal.aborted ? (promise.catch(() => {
+    }), Promise.reject(abortError())) : new Promise((resolve, reject) => {
+      let onAbort = () => reject(abortError());
+      signal.addEventListener("abort", onAbort, { once: !0 }), promise.then(
+        (value) => {
+          signal.removeEventListener("abort", onAbort), resolve(value);
+        },
+        (err2) => {
+          signal.removeEventListener("abort", onAbort), reject(err2);
+        }
+      );
+    }) : promise;
+  }
   function nativeApi() {
     let api = globalThis.Translator;
     if ((typeof api == "object" || typeof api == "function") && api !== null && typeof api.availability == "function" && typeof api.create == "function")
       return api;
   }
-  function destroyInstance(entry) {
-    entry.then((instance) => instance.destroy?.()).catch(() => {
-    });
+  function clearIdleTimer(entry2) {
+    entry2.idleTimer !== void 0 && (clearTimeout(entry2.idleTimer), entry2.idleTimer = void 0);
   }
-  function evict(key, entry) {
-    active.get(key) === entry && (active.delete(key), destroyInstance(entry));
+  function destroyEntry(entry2) {
+    if (!entry2.destroyed && (clearIdleTimer(entry2), !!entry2.instance)) {
+      entry2.destroyed = !0;
+      try {
+        entry2.instance.destroy?.();
+      } catch {
+      }
+    }
+  }
+  function scheduleIdle(entry2) {
+    if (clearIdleTimer(entry2), entry2.evicted || entry2.inFlight > 0 || active.get(entry2.key) !== entry2) return;
+    let timer = setTimeout(() => {
+      entry2.idleTimer = void 0, entry2.inFlight === 0 && evict(entry2.key, entry2);
+    }, NATIVE_IDLE_MS);
+    typeof timer == "object" && timer !== null && "unref" in timer && typeof timer.unref == "function" && timer.unref(), entry2.idleTimer = timer;
+  }
+  function acquire(entry2) {
+    clearIdleTimer(entry2), entry2.inFlight++;
+  }
+  function release(entry2) {
+    entry2.inFlight = Math.max(0, entry2.inFlight - 1), entry2.inFlight === 0 && (entry2.evicted ? destroyEntry(entry2) : entry2.instance && active.get(entry2.key) === entry2 && scheduleIdle(entry2));
+  }
+  function evict(key, entry2) {
+    clearIdleTimer(entry2), entry2.evicted = !0, active.get(key) === entry2 && active.delete(key), entry2.inFlight === 0 && destroyEntry(entry2);
   }
   function supportsNative() {
     return !!nativeApi();
   }
-  async function localTranslate(s3, text, source, target, hint) {
+  async function localTranslate(s3, text, source, target, hint, signal) {
+    throwIfAborted(signal);
     let api = nativeApi();
     if (!api) throw new Error("native");
-    let src = source === "auto" ? await identify(text, hint) : source;
-    if (src === target) return text;
-    let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry = active.get(key);
-    if (!entry) {
-      let ready = (async () => {
+    let src = source === "auto" ? await raceAbort(Promise.resolve(identify(text, hint)), signal) : source;
+    if (throwIfAborted(signal), src === target) return text;
+    let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry2 = active.get(key);
+    if (entry2)
+      throwIfAborted(signal), acquire(entry2);
+    else {
+      throwIfAborted(signal);
+      let created = {
+        key,
+        promise: void 0,
+        inFlight: 0,
+        evicted: !1,
+        destroyed: !1
+      };
+      acquire(created), created.promise = (async () => {
         let status = await api.availability(config);
         if (status === "unavailable") throw new Error("native");
         if (status === "downloadable" && !navigator.userActivation?.isActive) throw new Error("download");
-        return api.create(config);
-      })();
-      entry = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
+        if (created.inFlight === 0)
+          throw evict(key, created), abortError();
+        let instance = await api.create(config);
+        return created.instance = instance, instance;
+      })(), active.set(key, created), created.promise.then(
+        () => {
+          created.evicted && created.inFlight === 0 ? destroyEntry(created) : !created.evicted && created.inFlight === 0 && active.get(key) === created && scheduleIdle(created);
+        },
+        () => {
+          evict(key, created);
+        }
+      ), entry2 = created;
     }
-    let current3 = entry;
+    let current3 = entry2, released = !1, releaseOnce = () => {
+      released || (released = !0, release(current3));
+    };
     try {
-      let translator = await current3;
-      return await translateText(
+      let translator = await raceAbort(current3.promise, signal);
+      return throwIfAborted(signal), await translateText(
         text,
         async (input) => {
-          try {
-            return await translator.translate(input);
-          } catch (err2) {
-            throw evict(key, current3), err2;
-          }
+          throwIfAborted(signal), acquire(current3);
+          let tracked = (async () => {
+            try {
+              return await translator.translate(input);
+            } catch (err2) {
+              throw isAbortError(err2) || evict(key, current3), err2;
+            } finally {
+              release(current3);
+            }
+          })();
+          return await raceAbort(tracked, signal);
         },
         s3.glossary,
         target,
         3200,
-        s3.enhance ? { source: src } : void 0
+        s3.enhance ? { source: src } : void 0,
+        void 0,
+        signal
       );
     } catch (e3) {
-      throw e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+      throw signal?.aborted || isAbortError(e3) ? abortError() : e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+    } finally {
+      releaseOnce();
     }
   }
   function releaseTranslators() {
-    for (let promise of active.values()) destroyInstance(promise);
+    let entries = [...active.values()];
     active.clear();
+    for (let entry2 of entries) evict(entry2.key, entry2);
   }
 
-  // src/shared/platform.ts
-  var current;
-  function useScriptBridge(bridge) {
-    current = bridge;
-  }
-  function scriptBridge() {
-    if (!current) throw new Error("unavailable");
-    return current;
-  }
-  function scrollPanelToTop() {
-    scriptBridge().scroll();
-  }
-
-  // src/shared/messages.ts
-  var serviceSample = "Hello, world!";
-  async function rpc(type, ...args) {
-    if (!0)
-      return scriptBridge().send({ type, data: args[0] });
-    {
-      let reply = await (void 0).runtime.sendMessage({ type, data: args[0] });
-      if (!reply?.ok) throw new Error(reply?.error || "failed");
-      return reply.value;
-    }
-  }
-  function confirmProvider({ provider, connectionId }) {
-    return rpc("approve", { provider, connectionId });
-  }
+  // src/shared/translate.ts
   async function testSavedService(s3, group) {
     let target = s3.target === "en" ? "zh-CN" : s3.target;
-    return s3.provider === "native" ? localTranslate({ ...s3, glossary: [], enhance: !1 }, serviceSample, "en", target) : (await rpc("translate", {
+    return s3.provider === "native" ? withNativeGroup(
+      group,
+      (signal) => localTranslate(
+        { ...s3, glossary: [], enhance: !1 },
+        serviceSample,
+        "en",
+        target,
+        void 0,
+        signal
+      )
+    ) : (await rpc("translate", {
       provider: s3.provider,
       connectionId: s3.connectionId,
       source: "en",
@@ -9519,7 +11861,12 @@
   async function translateWithSource(s3, text, group, options = {}) {
     let { source = s3.source, target = s3.target, hint } = options;
     if (text.length > 3e4) throw new Error("length");
-    return s3.provider === "native" ? { text: await localTranslate(s3, text, source, target, hint) } : rpc("translate", {
+    return s3.provider === "native" ? {
+      text: await withNativeGroup(
+        group,
+        (signal) => localTranslate(s3, text, source, target, hint, signal)
+      )
+    } : rpc("translate", {
       text,
       group,
       hint,
@@ -9536,1685 +11883,6 @@
       target
     });
   }
-  function cancel(group) {
-    rpc("cancel", group).catch(() => {
-    });
-  }
-  function newGroup() {
-    return Math.random().toString(36).slice(2) + Date.now().toString(36);
-  }
-
-  // src/shared/errors.ts
-  var labels2 = {
-    speechMedia: [
-      "请只播放一个可见的视频或音频，再开启声音翻译。",
-      "Play one visible audio or video element, then try again."
-    ],
-    speechTrack: [
-      "无法读取此音轨。请检查原视频声音、跨域限制或改用播放器字幕。",
-      "Audio unavailable. Check the audio track or site restrictions, or try player captions."
-    ],
-    speechUnavailable: [
-      "当前浏览器或页面不支持本机听译，请尝试双语字幕。",
-      "On-device audio translation is unavailable here. Try bilingual captions."
-    ],
-    speechModel: [
-      "英语识别包下载或校验失败，请检查网络并重试。",
-      "Could not download or verify the English model. Check the connection and retry."
-    ],
-    speechSlow: [
-      "设备暂时跟不上音频，已停止听译。请降低播放速度再试。",
-      "Recognition fell behind and stopped. Try a slower playback speed."
-    ],
-    speechLanguage: [
-      "本机听译目前仅识别英语，请选择英语或自动检测。",
-      "Audio input currently supports English. Select English or Detect language."
-    ],
-    key: ["请先到「翻译服务」填写 API 密钥。", "Add an API key in Translation services."],
-    endpoint: [
-      "请填写不含账号、查询参数和片段的 HTTPS 地址，或使用本机服务。",
-      "Use an HTTPS or loopback URL without credentials, query or fragment."
-    ],
-    permission: [
-      "请先在翻译服务中授权访问此地址。",
-      "Grant access to this endpoint in Translation services."
-    ],
-    networkRetry: ["翻译连接暂时中断，将自动重试。", "Connection interrupted. Retrying automatically."],
-    networkRedirect: [
-      "翻译请求跳转到了其他域名，已停止请求。请检查网络或服务地址。",
-      "Translation stopped after a cross-origin redirect. Check the network or service URL."
-    ],
-    networkSetup: [
-      "脚本管理器未能发起请求，请检查服务地址和域名授权。",
-      "The userscript manager could not start the request. Check the service URL and host permissions."
-    ],
-    network: [
-      "连接失败，请检查网络、服务地址或跨域设置。",
-      "Connection failed. Check your network, service URL and CORS settings."
-    ],
-    model: ["请检查模型名称。", "Check the model name."],
-    modelsPath: [
-      "无法推断模型列表地址。请填写以 /v1 或 /chat/completions 结尾的地址，或手动输入模型。",
-      "Use a URL ending in /v1 or /chat/completions, or enter the model manually."
-    ],
-    modelsEmpty: [
-      "没有找到可选模型。请检查服务权限，或手动输入模型名称。",
-      "No models found. Check your access or enter a model manually."
-    ],
-    source: ["请指定原文语言。", "Choose a source language."],
-    response: [
-      "服务未返回有效译文，请检查模型和语言。",
-      "No valid translation returned. Check the model and languages."
-    ],
-    timeout: ["翻译超时，请稍后重试。", "Translation timed out. Please retry."],
-    empty: ["服务返回了空译文。", "The service returned empty text."],
-    markers: [
-      "译文中的格式标记不完整，已保留原文。",
-      "The translation lost formatting markers. Original preserved."
-    ],
-    length: ["文本过长，请分段翻译。", "Text is too long. Split it into shorter passages."],
-    cancelled: ["已停止翻译。", "Translation stopped."],
-    blocked: ["此站已停用翻译，请先修改站点规则。", "Translation is disabled by a site rule."],
-    capture: [
-      "未能截取当前标签页。请点浏览器工具栏中的扩展图标重新框选，或直接粘贴截图到文件工作台。",
-      "Could not capture this tab. Reopen the toolbar popup or paste a screenshot into Files."
-    ],
-    unavailable: [
-      "此页无法注入扩展。请打开普通网页或刷新后重试。",
-      "Open a normal web page or reload this tab to use the extension."
-    ],
-    consent: ["请在扩展面板确认所选服务。", "Confirm the selected service in the popup."],
-    changed: ["设置已变更，请重新翻译。", "Settings changed. Translate again."],
-    native: [
-      "浏览器不支持本地翻译或当前语言对。请更换服务或指定原文语言。",
-      "On-device translation is unavailable. Change the service or choose another language pair."
-    ],
-    download: [
-      "请在工作台选择原文语言，点击翻译以下载浏览器语言包。",
-      "Choose the source language and click Translate in the workspace to download the language pack."
-    ],
-    invalid: ["格式有误，请检查文件或配置。", "Invalid file or configuration."],
-    large: ["文件超过处理上限，请拆分后重试。", "File exceeds processing limits. Try a smaller file."],
-    encrypted: ["暂不支持加密或受 DRM 保护的文件。", "Encrypted or DRM-protected files are unsupported."],
-    noText: [
-      "未找到可翻译的文字，请检查文件或选择正确的识别语言。",
-      "No text found. Check the file or OCR language."
-    ],
-    ocr: [
-      "本地识别失败，请检查图片或识别语言。",
-      "Local OCR failed. Check the image or recognition language."
-    ],
-    failed: ["处理失败，请重试或检查设置。", "Operation failed. Retry or check settings."],
-    "http:400": [
-      "请求无效，请检查语言和模型设置。",
-      "Invalid request. Check languages and model settings."
-    ],
-    "http:401": ["密钥无效或已过期。", "Invalid or expired API key."],
-    "http:403": ["服务拒绝访问，请检查密钥和权限。", "Access denied. Check API key and permissions."],
-    "http:404": ["未找到服务地址或模型。", "Service endpoint or model not found."],
-    "http:429": [
-      "翻译服务暂时限制了请求，请稍后重试。",
-      "The translation service is limiting requests. Try again later."
-    ],
-    "http:456": ["本月翻译额度已用完。", "Translation quota exhausted."]
-  };
-  function codeOf(err2) {
-    let msg = err2 instanceof Error ? err2.message : typeof err2 == "string" ? err2 : "failed";
-    return Object.hasOwn(labels2, msg) || /^http:\d{3}$/.test(msg) ? msg : "failed";
-  }
-  function explain(error, locale) {
-    let code = codeOf(error);
-    return labels2[code] ? labels2[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
-  }
-
-  // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
-  var f3 = /* @__PURE__ */ Symbol.for("pv"), o3 = 0;
-  function a3(t3, e3, n2, u3, a4, i4) {
-    e3 || (e3 = {});
-    var c3, l3, p3 = e3;
-    if ("ref" in p3 && typeof t3 != "function") for (l3 in p3 = {}, e3) l3 == "ref" ? c3 = e3[l3] : p3[l3] = e3[l3];
-    var s3 = { type: t3, props: p3, key: n2, ref: c3, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: f3, __v: --o3, __i: -1, __u: 0 };
-    return (a4 || i4) && (s3.__source = a4, s3.__self = i4), n.vnode && n.vnode(s3), s3;
-  }
-
-  // src/ui/common.tsx
-  var Session = Q(null);
-  function useSession() {
-    return T2(Session);
-  }
-  function fallbackLocale() {
-    return (typeof document < "u" && document.documentElement?.lang || !1 || "").toLowerCase().startsWith("zh") ? "zh" : "en";
-  }
-  var ErrorBoundary = class extends x {
-    static contextType = Session;
-    state = {
-      failed: !1,
-      resetKey: this.props.resetKey
-    };
-    static getDerivedStateFromError() {
-      return { failed: !0 };
-    }
-    static getDerivedStateFromProps(props, state) {
-      return props.resetKey !== state.resetKey ? { failed: !1, resetKey: props.resetKey } : null;
-    }
-    componentDidCatch() {
-    }
-    recover = () => {
-      this.setState({ failed: !1, resetKey: this.props.resetKey }), this.props.onReset ? this.props.onReset() : typeof location < "u" && location.reload();
-    };
-    render() {
-      if (!this.state.failed) return this.props.children;
-      let locale = this.context?.s.locale ?? fallbackLocale(), t3 = (zh2, en) => locale === "zh" ? zh2 : en;
-      return /* @__PURE__ */ a3("div", { class: "card empty", role: "alert", children: [
-        /* @__PURE__ */ a3(CircleExclamationPoint, { size: 28 }),
-        /* @__PURE__ */ a3("b", { children: t3("页面加载出现异常", "Something went wrong") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "当前视图遇到意外错误，你可以重新加载以恢复。",
-          "This view encountered an unexpected error. Reload to recover."
-        ) }),
-        /* @__PURE__ */ a3("button", { type: "button", class: "primary", onClick: this.recover, children: t3("重新加载", "Reload") })
-      ] });
-    }
-  };
-  function Toggle({
-    label,
-    checked,
-    onChange,
-    disabled = !1
-  }) {
-    return /* @__PURE__ */ a3(
-      "button",
-      {
-        role: "switch",
-        type: "button",
-        "aria-label": label,
-        "aria-checked": checked,
-        disabled,
-        class: "switch",
-        onClick: () => onChange(!checked),
-        children: /* @__PURE__ */ a3("span", {})
-      }
-    );
-  }
-  function Tabs({
-    value,
-    items,
-    onSelect,
-    label
-  }) {
-    return /* @__PURE__ */ a3("div", { class: "tabs", role: "group", "aria-label": label, children: items.map(([id, name]) => /* @__PURE__ */ a3("button", { type: "button", "aria-pressed": value === id, onClick: () => onSelect(id), children: name }, id)) });
-  }
-  function Language({
-    value,
-    change,
-    auto = !1,
-    label,
-    disabled = !1
-  }) {
-    let { s: s3 } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
-      /* @__PURE__ */ a3(
-        "select",
-        {
-          "aria-label": label,
-          value,
-          disabled,
-          onChange: (event) => change(event.currentTarget.value),
-          children: [
-            auto && /* @__PURE__ */ a3("option", { value: "auto", children: languageName("auto", s3.locale) }),
-            langCodes.map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
-          ]
-        }
-      ),
-      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
-    ] });
-  }
-  function Pair({
-    source,
-    target,
-    onChange,
-    detected,
-    disabled = !1
-  }) {
-    let { s: s3, t: t3 } = useSession();
-    function swap() {
-      let to = source === "auto" ? detected : source;
-      onChange(target, to && to !== target ? to : target === "en" ? "zh-CN" : "en");
-    }
-    return /* @__PURE__ */ a3("div", { class: "pair", children: [
-      /* @__PURE__ */ a3(
-        Language,
-        {
-          value: source,
-          auto: !0,
-          change: (v3) => onChange(v3, target),
-          label: t3("原文语言", "Source language"),
-          disabled
-        }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          type: "button",
-          class: "icon-button swap",
-          disabled,
-          "aria-label": t3("交换语言", "Swap languages"),
-          title: t3("交换语言", "Swap languages") + (detected ? " · " + languageName(detected, s3.locale) : ""),
-          onClick: swap,
-          children: /* @__PURE__ */ a3(ArrowLeftRight, { size: 16 })
-        }
-      ),
-      /* @__PURE__ */ a3(
-        Language,
-        {
-          value: target,
-          change: (v3) => onChange(source, v3),
-          label: t3("目标语言", "Target language"),
-          disabled
-        }
-      )
-    ] });
-  }
-  function ProviderSelect({
-    value,
-    change,
-    disabled = !1
-  }) {
-    let { t: t3 } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
-      /* @__PURE__ */ a3(
-        "select",
-        {
-          "aria-label": t3("翻译服务", "Translation service"),
-          disabled,
-          value,
-          onChange: (event) => change(event.currentTarget.value),
-          children: engineIds.map((id) => /* @__PURE__ */ a3("option", { value: id, children: [
-            id === "bing" ? t3("微软翻译 · 免密钥", "Microsoft Translator · web") : engine(id).name,
-            id === "native" ? t3(" · 本地", " · local") : ""
-          ] }, id))
-        }
-      ),
-      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
-    ] });
-  }
-  function changePage(page, query = "") {
-    if (!0) return scriptBridge().navigate(page, query);
-    location.hash = page + (query ? "?" + query : "");
-  }
-  function ServicePicker({ disabled = !1 }) {
-    let { s: s3, config, save, t: t3, error } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "service-picker", children: [
-      /* @__PURE__ */ a3(
-        ProviderSelect,
-        {
-          value: s3.provider,
-          disabled,
-          change: (id) => {
-            !engine(id).free && !config.configured.includes(id) || engine(id).custom && !s3.profiles[id] ? changePage("services", "engine=" + id) : save({ provider: id }).catch(error);
-          }
-        }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          type: "button",
-          disabled,
-          class: "icon-button",
-          title: t3("配置翻译服务", "Manage services"),
-          onClick: () => changePage("services"),
-          children: /* @__PURE__ */ a3(Settings2, { size: 17 })
-        }
-      )
-    ] });
-  }
-  function Processing({ provider }) {
-    let { t: t3 } = useSession(), name = engine(provider).name;
-    return /* @__PURE__ */ a3("span", { children: provider === "native" ? t3("由浏览器在本机翻译", "Processed on device by your browser") : t3(`点击翻译后，所选文字会发送至 ${name}。`, `Translation sends text to ${name}.`) });
-  }
-  function TextActions({
-    original,
-    result,
-    source,
-    target
-  }) {
-    let { t: t3, toast, error } = useSession(), [saved, setSaved] = s2(!1);
-    y2(() => setSaved(!1), [original, result, target]);
-    async function copy() {
-      try {
-        await navigator.clipboard.writeText(result), toast(t3("译文已复制", "Translation copied"));
-      } catch {
-        toast(t3("请选中译文手动复制", "Select the translation to copy manually."), !0);
-      }
-    }
-    async function remember() {
-      try {
-        await rpc("add", { original, translation: result, source, target }), setSaved(!0), toast(t3("已添加到收藏", "Saved to library"));
-      } catch (e3) {
-        error(e3);
-      }
-    }
-    return /* @__PURE__ */ a3("div", { class: "actions", children: [
-      "speechSynthesis" in window && /* @__PURE__ */ a3(
-        "button",
-        {
-          class: "icon-button",
-          title: t3("朗读译文", "Read translation aloud"),
-          onClick: () => {
-            let u3 = new SpeechSynthesisUtterance(result);
-            u3.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(u3);
-          },
-          children: /* @__PURE__ */ a3(Volume2, { size: 17 })
-        }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          class: "icon-button",
-          title: t3("收藏译文", "Save translation"),
-          disabled: saved,
-          onClick: remember,
-          children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
-        }
-      ),
-      /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
-    ] });
-  }
-  function download(blob, name) {
-    let url = URL.createObjectURL(blob), a4 = document.createElement("a");
-    a4.href = url, a4.download = name.replace(/[\\/:*?"<>|]/g, "_"), !0, a4.click(), a4.remove(), setTimeout(() => URL.revokeObjectURL(url), 3e4);
-  }
-  function downloadJSON(value, name) {
-    download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
-  }
-
-  // src/shared/settings.ts
-  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
-  function defaults(locale = "zh") {
-    let chinese = locale.toLowerCase().startsWith("zh");
-    return {
-      provider: "google",
-      profiles: {},
-      minuteLimits: {},
-      source: "auto",
-      target: chinese ? "zh-CN" : "en",
-      writing: chinese ? "en" : "zh-CN",
-      mode: "dual",
-      scope: "article",
-      style: "line",
-      scale: 100,
-      accent: "#078373",
-      theme: "system",
-      locale: chinese ? "zh" : "en",
-      tone: "natural",
-      floating: !0,
-      selection: !0,
-      hover: !1,
-      hoverKey: "Alt",
-      tripleSpace: !1,
-      subtitles: !1,
-      pageCaptions: !0,
-      captionPreload: !0,
-      captionScale: 100,
-      skipTarget: !0,
-      enhance: !0,
-      cache: !0,
-      rules: [],
-      glossary: []
-    };
-  }
-  function pick(list, value, fallback) {
-    return list.includes(value) ? value : fallback;
-  }
-  function clamp(value, min, max2, fallback = 100) {
-    return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
-  }
-  function record(v3) {
-    return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
-  }
-  function clean2(s3, max2 = 300) {
-    return typeof s3 == "string" ? s3.trim().slice(0, max2) : "";
-  }
-  function normalizeDomain(raw) {
-    let input = raw.trim().toLowerCase(), wildcard = input.startsWith("*.");
-    try {
-      let value = wildcard ? input.slice(2) : input, url = new URL(value.includes("://") ? value : "https://" + value);
-      return !/^https?:$/.test(url.protocol) || url.username || url.password || url.hostname.includes("*") || !/^[a-z0-9_.-]+$|^\[[a-f0-9:]+\]$/.test(url.hostname) || wildcard && !url.hostname.includes(".") ? "" : (wildcard ? "*." : "") + url.hostname;
-    } catch {
-      return "";
-    }
-  }
-  function matchingRule(rules, host) {
-    let name = host.toLowerCase();
-    return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
-  }
-  function normalizeSettings(value, locale = "zh") {
-    let result = defaults(locale);
-    if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
-      for (let id of ["google", "bing"]) {
-        let n2 = value.minuteLimits[id];
-        typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
-      }
-    for (let key of [
-      "floating",
-      "selection",
-      "hover",
-      "tripleSpace",
-      "subtitles",
-      "pageCaptions",
-      "captionPreload",
-      "skipTarget",
-      "enhance",
-      "cache"
-    ])
-      typeof value[key] == "boolean" && (result[key] = value[key]);
-    if (record(value.profiles))
-      for (let id of engineIds) {
-        let p3 = value.profiles[id];
-        if (!record(p3)) continue;
-        let url = clean2(p3.url, 1024);
-        result.profiles[id] = {
-          url: engine(id).custom && validEndpoint(url) ? url : void 0,
-          model: clean2(p3.model, 128) || void 0,
-          region: clean2(p3.region, 64) || void 0,
-          guide: supportsPrompt(id) && clean2(p3.guide, 500) || void 0,
-          context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
-          pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
-          selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
-        };
-      }
-    if (Array.isArray(value.rules))
-      for (let raw of value.rules.slice(0, 500)) {
-        if (!record(raw)) continue;
-        let domain = normalizeDomain(clean2(raw.domain));
-        !domain || result.rules.some((r3) => r3.domain === domain) || result.rules.push({
-          domain,
-          action: pick(["auto", "never", "manual"], raw.action, "manual"),
-          include: clean2(raw.include, 512),
-          exclude: clean2(raw.exclude, 512),
-          captionSelector: clean2(raw.captionSelector, 256) || void 0,
-          style: translationStyles.find((v3) => v3 === raw.style),
-          target: langCodes.includes(raw.target) ? raw.target : void 0
-        });
-      }
-    if (Array.isArray(value.glossary))
-      for (let raw of value.glossary.slice(0, 2e3)) {
-        if (!record(raw)) continue;
-        let from = clean2(raw.from, 100), to = clean2(raw.to, 200);
-        from && to && result.glossary.push({
-          from,
-          to,
-          target: langCodes.includes(raw.target) ? raw.target : void 0
-        });
-      }
-    return result;
-  }
-  function portable(settings) {
-    let { profiles, provider, connectionId, ...rest } = settings;
-    return rest;
-  }
-  function importPreferences(input, current3) {
-    if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
-    let s3 = normalizeSettings({
-      ...input.preferences,
-      profiles: current3.profiles,
-      provider: current3.provider
-    });
-    return s3.rules = s3.rules.map((r3) => ({
-      ...r3,
-      action: r3.action === "auto" ? "manual" : r3.action,
-      // A remote settings file cannot convert page text into an automatic caption feed.
-      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
-  }
-  function choose(s3, zh2, en) {
-    return s3.locale === "zh" ? zh2 : en;
-  }
-
-  // src/ui/preferences.tsx
-  function Option({
-    title,
-    hint,
-    children
-  }) {
-    return /* @__PURE__ */ a3("div", { class: "row", children: [
-      /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h3", { children: title }),
-        hint && /* @__PURE__ */ a3("small", { children: hint })
-      ] }),
-      children
-    ] });
-  }
-  function styleOptions(t3) {
-    return [
-      ["line", t3("侧边线", "Line")],
-      ["tint", t3("浅底色", "Tint")],
-      ["plain", t3("无样式", "Plain")],
-      ["underline", t3("下划线", "Underline")],
-      ["blur", t3("模糊", "Blur")]
-    ];
-  }
-  function SettingsPage() {
-    let { s: s3, t: t3, error, save } = useSession(), set = (patch) => save(patch).catch(error), switches = [
-      [
-        "floating",
-        t3("网页悬浮按钮", "Floating button"),
-        t3(
-          "在网页侧边显示翻译开关，拖动可调整位置。",
-          "Drag the translation button to either edge of a page."
-        )
-      ],
-      [
-        "selection",
-        t3("划词翻译", "Selection shortcut"),
-        t3(
-          "选中文字后显示翻译按钮，点击后才会发送文字。",
-          "Show a button after selection. Only translate when clicked."
-        )
-      ],
-      [
-        "hover",
-        t3("悬停翻译", "Hover translation"),
-        t3(
-          "按住快捷键，悬停翻译一个段落。在仅译文模式下，悬停已译段落可查看原文。",
-          "Hold a key and hover to translate a paragraph. In translation-only mode hover again to see the original."
-        )
-      ],
-      [
-        "tripleSpace",
-        t3("连按三次空格翻译", "Triple-space translation"),
-        t3(
-          "普通输入框中连续按三次空格，预览译文后可手动替换。",
-          "In a regular text field, press space three times to preview a translation."
-        )
-      ],
-      [
-        "pageCaptions",
-        t3("翻译网页时一起翻译视频字幕", "Include video captions with page translation"),
-        t3(
-          "手动翻译网页时，一起翻译可见播放器的字幕。还原网页时停止。不会读取音频。",
-          "Translate visible player captions when you manually translate a page. Restoring stops linked captions. No audio is read."
-        )
-      ],
-      [
-        "captionPreload",
-        t3("预翻译视频字幕", "Translate video captions ahead"),
-        t3(
-          "播放时可提前将当前字幕轨接下来 10 秒内的最多 3 条字幕交给所选服务。可能产生额外用量，尤其是跳过部分视频时。",
-          "While playing, send up to 3 upcoming cues within 10 seconds on the active track to the selected service. Skipping ahead may incur extra usage."
-        )
-      ],
-      [
-        "subtitles",
-        t3("自动翻译字幕", "Automatic captions"),
-        t3(
-          "打开新页面时就翻译可见的视频或会议字幕。会议字幕只翻译当前内容。",
-          "Translate video or meeting captions on new pages. Meeting captions use the current text only."
-        )
-      ],
-      [
-        "enhance",
-        t3("增强翻译", "Translation enhancements"),
-        t3(
-          "保留 @账号、#话题和版本号。英译中时用内置公开词库和上下文识别品牌与型号，原位翻译 X 个人主页上的常见按钮。",
-          "Keep handles, hashtags and versions. For English to Chinese, identify brands and models using offline public data and context, and translate common X profile controls in place."
-        )
-      ],
-      [
-        "skipTarget",
-        t3("跳过目标语言", "Skip target language"),
-        t3(
-          "自动检测时，跳过已是目标语言的网页段落。",
-          "When detecting, skip paragraphs already in the target language."
-        )
-      ]
-    ], styles = styleOptions(t3);
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h1", { children: t3("阅读与交互", "Reading & controls") }),
-        /* @__PURE__ */ a3("p", { children: t3("更改即时保存在本机。", "Changes are saved on this device.") })
-      ] }) }),
-      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("语言与外观", "Language & appearance") }),
-        /* @__PURE__ */ a3(Option, { title: t3("界面语言", "Interface language"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            label: t3("界面语言", "Language"),
-            value: s3.locale,
-            items: [
-              ["zh", "中文"],
-              ["en", "English"]
-            ],
-            onSelect: (locale) => set({ locale })
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("主题", "Theme"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: s3.theme,
-            label: t3("主题", "Theme"),
-            onSelect: (theme) => set({ theme }),
-            items: [
-              ["system", t3("跟随系统", "System")],
-              ["light", t3("浅色", "Light")],
-              ["dark", t3("深色", "Dark")]
-            ]
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("翻译方向", "Languages"), children: /* @__PURE__ */ a3(
-          Pair,
-          {
-            source: s3.source,
-            target: s3.target,
-            onChange: (source, target) => set({ source, target })
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("输入框译为", "Writing language"), children: /* @__PURE__ */ a3(
-          Language,
-          {
-            value: s3.writing,
-            change: (value) => set({ writing: value }),
-            label: t3("输入框译为", "Writing language")
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("翻译范围", "Page scope"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: s3.scope,
-            label: t3("翻译范围", "Scope"),
-            items: [
-              ["article", t3("智能正文", "Article")],
-              ["full", t3("整个页面", "Full page")]
-            ],
-            onSelect: (scope) => set({ scope })
-          }
-        ) }),
-        /* @__PURE__ */ a3(Option, { title: t3("网页显示", "Page display"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: s3.mode,
-            label: t3("网页显示", "Display"),
-            items: [
-              ["dual", t3("双语对照", "Bilingual")],
-              ["only", t3("仅译文", "Translation only")]
-            ],
-            onSelect: (mode) => set({ mode })
-          }
-        ) })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("译文样式", "Translation style") }),
-        /* @__PURE__ */ a3("div", { class: "reading-sample", style: { "--sample": s3.accent }, children: [
-          /* @__PURE__ */ a3("p", { children: "Every language opens a different window on the world." }),
-          /* @__PURE__ */ a3("p", { tabIndex: 0, class: "sample " + s3.style, style: { fontSize: s3.scale + "%" }, children: "每种语言都为我们打开了一扇观察世界的新窗。" })
-        ] }),
-        /* @__PURE__ */ a3("div", { class: "chips", children: styles.map(([id, label]) => /* @__PURE__ */ a3("button", { "aria-pressed": s3.style === id, onClick: () => set({ style: id }), children: label }, id)) }),
-        /* @__PURE__ */ a3(Option, { title: t3("强调色", "Accent"), children: /* @__PURE__ */ a3("div", { class: "swatches", children: [
-          ["#078373", "#4062bc", "#8c54b8", "#d57921", "#c7496a"].map((color) => /* @__PURE__ */ a3(
-            "button",
-            {
-              "aria-label": color,
-              "aria-pressed": color === s3.accent,
-              style: { background: color },
-              onClick: () => set({ accent: color })
-            },
-            color
-          )),
-          /* @__PURE__ */ a3(
-            "input",
-            {
-              type: "color",
-              title: t3("自定义颜色", "Custom color"),
-              value: s3.accent,
-              onChange: (e3) => set({ accent: e3.currentTarget.value })
-            }
-          )
-        ] }) }),
-        ["scale", "captionScale"].map((key) => {
-          let label = key === "scale" ? t3("网页译文大小", "Page text size") : t3("字幕大小", "Caption size");
-          return /* @__PURE__ */ a3(Option, { title: label, children: /* @__PURE__ */ a3("div", { class: "slider", children: [
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                type: "range",
-                "aria-label": label,
-                min: 70,
-                max: key === "scale" ? 160 : 180,
-                step: 5,
-                value: s3[key],
-                onChange: (e3) => set({ [key]: Number(e3.currentTarget.value) })
-              }
-            ),
-            /* @__PURE__ */ a3("span", { children: [
-              s3[key],
-              "%"
-            ] })
-          ] }) }, key);
-        })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack options", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("快捷操作", "Quick actions") }),
-        switches.map(([key, title, hint]) => /* @__PURE__ */ a3(Option, { title, hint, children: /* @__PURE__ */ a3(Toggle, { label: title, checked: s3[key], onChange: (value) => set({ [key]: value }) }) }, key)),
-        s3.hover && /* @__PURE__ */ a3(Option, { title: t3("悬停快捷键", "Hover key"), children: /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: s3.hoverKey,
-            label: t3("悬停快捷键", "Hover key"),
-            items: [
-              ["Alt", "Alt"],
-              ["Shift", "Shift"],
-              ["Control", "Ctrl"]
-            ],
-            onSelect: (hoverKey) => set({ hoverKey })
-          }
-        ) })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack shortcuts", children: [
-        /* @__PURE__ */ a3("h2", { children: [
-          /* @__PURE__ */ a3(Keyboard, { size: 20 }),
-          t3("默认快捷键", "Default shortcuts")
-        ] }),
-        ["A", "W", "Q", "I"].map((letter, i4) => /* @__PURE__ */ a3(
-          Option,
-          {
-            title: [
-              t3("翻译 / 显示原文", "Translate / Restore"),
-              t3("翻译整个页面", "Translate full page"),
-              t3("翻译选中内容", "Translate selection"),
-              t3("翻译输入框", "Translate input")
-            ][i4],
-            children: /* @__PURE__ */ a3("div", { children: [
-              /* @__PURE__ */ a3("kbd", { children: "Alt" }),
-              " + ",
-              /* @__PURE__ */ a3("kbd", { children: letter })
-            ] })
-          },
-          letter
-        )),
-        /* @__PURE__ */ a3("small", { children: t3(
-          "油猴版可用 Alt+S 打开翻译面板，快捷键可能与网站冲突。",
-          "Alt+S opens the panel. Sites may override these shortcuts."
-        ) })
-      ] })
-    ] });
-  }
-  var blank = { domain: "", action: "manual", include: "", exclude: "" };
-  function Sites() {
-    let { s: s3, save, toast, t: t3, error, config } = useSession(), [form, set] = s2(blank), [edit, setEdit] = s2(""), [search, filter] = s2(""), actions2 = [
-      ["manual", t3("手动", "Manual")],
-      ["auto", t3("自动翻译", "Automatic")],
-      ["never", t3("禁用", "Disabled")]
-    ];
-    async function submit() {
-      let domain = normalizeDomain(form.domain);
-      if (!domain) {
-        toast(t3("请填写网站域名，例如 example.org", "Enter a domain such as example.org"), !0);
-        return;
-      }
-      try {
-        for (let selector of [form.include, form.exclude, form.captionSelector])
-          selector && document.querySelector(selector);
-      } catch {
-        toast(t3("CSS 选择器无效", "Invalid CSS selector"), !0);
-        return;
-      }
-      if (s3.rules.length >= 500 && !edit && !s3.rules.some((r3) => r3.domain === domain)) {
-        error("large");
-        return;
-      }
-      try {
-        !config.approved && form.action === "auto" && await confirmProvider(s3), await save({
-          rules: [{ ...form, domain }, ...s3.rules.filter((r3) => r3.domain !== domain && r3.domain !== edit)]
-        }), toast(t3("站点规则已保存", "Rule saved")), set(blank), setEdit("");
-      } catch (e3) {
-        error(e3);
-      }
-    }
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h1", { children: t3("站点规则", "Site rules") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "精确域名优先于通配符。通配符仅匹配子域名。",
-          "Exact matches take precedence. Wildcards cover subdomains only."
-        ) })
-      ] }) }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("h2", { children: edit ? t3("编辑规则", "Edit rule") : t3("新增规则", "New rule") }),
-        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("域名", "Domain"),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                value: form.domain,
-                onInput: (e3) => set({ ...form, domain: e3.currentTarget.value }),
-                placeholder: "example.org / *.example.org"
-              }
-            )
-          ] }),
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("目标语言", "Target language"),
-            /* @__PURE__ */ a3(
-              "select",
-              {
-                class: "control",
-                value: form.target ?? "",
-                onChange: (e3) => set({ ...form, target: e3.currentTarget.value || void 0 }),
-                children: [
-                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
-                  Object.keys(languages).map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
-                ]
-              }
-            )
-          ] })
-        ] }),
-        /* @__PURE__ */ a3(
-          Tabs,
-          {
-            value: form.action,
-            label: t3("站点行为", "Rule action"),
-            items: actions2,
-            onSelect: (action) => set({ ...form, action })
-          }
-        ),
-        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("只翻译这些区域（可选）", "Include selector (optional)"),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                placeholder: "article, .content",
-                value: form.include || "",
-                onInput: (e3) => set({ ...form, include: e3.currentTarget.value })
-              }
-            )
-          ] }),
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("忽略这些区域（可选）", "Exclude selector (optional)"),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                placeholder: ".sidebar, .private",
-                value: form.exclude || "",
-                onInput: (e3) => set({ ...form, exclude: e3.currentTarget.value })
-              }
-            )
-          ] })
-        ] }),
-        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("本站译文样式", "Site translation style"),
-            /* @__PURE__ */ a3(
-              "select",
-              {
-                class: "control",
-                value: form.style ?? "",
-                onChange: (e3) => set({ ...form, style: e3.currentTarget.value || void 0 }),
-                children: [
-                  /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
-                  styleOptions(t3).map(([style, label]) => /* @__PURE__ */ a3("option", { value: style, children: label }, style))
-                ]
-              }
-            )
-          ] }),
-          /* @__PURE__ */ a3("label", { class: "field", children: [
-            t3("字幕区域（可选）", "Caption selector (optional)"),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                value: form.captionSelector ?? "",
-                placeholder: ".player .active-cue",
-                maxLength: 256,
-                onInput: (e3) => set({ ...form, captionSelector: e3.currentTarget.value })
-              }
-            )
-          ] })
-        ] }),
-        form.captionSelector && /* @__PURE__ */ a3("small", { children: t3(
-          "双语字幕开启时，此选择器匹配的可见文字会交给翻译服务。请只选中当前字幕。",
-          "While captions are on, matching visible text goes to the provider. Limit this to the active cue."
-        ) }),
-        /* @__PURE__ */ a3("div", { class: "foot-row", children: [
-          /* @__PURE__ */ a3("small", { children: form.action === "auto" ? t3(
-            `网页文字将自动交给 ${engine(s3.provider).name} 处理。`,
-            `Page text will be processed automatically by ${engine(s3.provider).name}.`
-          ) : t3("使用 CSS 选择器，多个区域用逗号分隔。", "Separate CSS selectors with commas.") }),
-          /* @__PURE__ */ a3("div", { class: "button-group", children: [
-            edit && /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "secondary",
-                onClick: () => {
-                  setEdit(""), set(blank);
-                },
-                children: t3("取消", "Cancel")
-              }
-            ),
-            /* @__PURE__ */ a3("button", { class: "primary", onClick: submit, children: [
-              /* @__PURE__ */ a3(Plus, { size: 16 }),
-              t3("保存规则", "Save rule")
-            ] })
-          ] })
-        ] })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("div", { class: "row", children: [
-          /* @__PURE__ */ a3("h2", { children: [
-            t3("我的规则", "My rules"),
-            " · ",
-            s3.rules.length
-          ] }),
-          /* @__PURE__ */ a3("div", { class: "search", children: [
-            /* @__PURE__ */ a3(Search, { size: 16 }),
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                "aria-label": t3("搜索", "Search"),
-                value: search,
-                onInput: (e3) => filter(e3.currentTarget.value),
-                placeholder: t3("搜索域名", "Search domains")
-              }
-            )
-          ] })
-        ] }),
-        !s3.rules.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
-          /* @__PURE__ */ a3(Earth, { size: 30 }),
-          /* @__PURE__ */ a3("p", { children: t3("这里会列出你设置过的站点。", "Your site preferences will appear here.") })
-        ] }),
-        s3.rules.filter((r3) => r3.domain.includes(search.toLowerCase())).map((r3) => /* @__PURE__ */ a3("div", { class: "row", children: [
-          /* @__PURE__ */ a3("div", { children: [
-            /* @__PURE__ */ a3("b", { children: r3.domain }),
-            /* @__PURE__ */ a3("small", { children: [
-              actions2.find(([k3]) => k3 === r3.action)?.[1],
-              r3.target ? " · " + languageName(r3.target, s3.locale) : "",
-              r3.style ? " · " + styleOptions(t3).find(([v3]) => v3 === r3.style)?.[1] : "",
-              r3.captionSelector ? " · " + t3("字幕", "Captions") : ""
-            ] })
-          ] }),
-          /* @__PURE__ */ a3("div", { class: "actions", children: [
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("编辑", "Edit"),
-                onClick: () => {
-                  setEdit(r3.domain), set(r3), scrollPanelToTop();
-                },
-                children: /* @__PURE__ */ a3(Pencil, { size: 16 })
-              }
-            ),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("删除", "Delete"),
-                onClick: () => save({ rules: s3.rules.filter((rule) => rule.domain !== r3.domain) }).catch(error),
-                children: /* @__PURE__ */ a3(Trash, { size: 16 })
-              }
-            )
-          ] })
-        ] }, r3.domain))
-      ] })
-    ] });
-  }
-  function Privacy() {
-    let { s: s3, config, reload, t: t3, save, error, toast } = useSession(), file = _2(null);
-    async function importFile(input) {
-      if (input) {
-        if (input.size > 3e6) return error("large");
-        try {
-          let next = importPreferences(JSON.parse(await input.text()), s3);
-          if (!confirm(
-            t3(
-              "导入会替换偏好、术语和站点规则，自动翻译规则将改为手动。继续？",
-              "Replace preferences, glossary and site rules? Automatic site rules will become manual."
-            )
-          ))
-            return;
-          await save(next), toast(t3("配置已导入", "Preferences imported"));
-        } catch (e3) {
-          error(codeOf(e3) === "large" ? "large" : "invalid");
-        }
-      }
-    }
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h1", { children: t3("隐私与数据", "Privacy & data") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "本地存储，无需注册，未接入分析与广告服务。",
-          "No account, analytics or advertising services."
-        ) })
-      ] }) }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("h2", { children: [
-          /* @__PURE__ */ a3(ShieldCheck, { size: 20 }),
-          t3("数据去向", "Data flow")
-        ] }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "待译文字会发送给所选服务。网页、输入框、字幕和文件可能包含隐私，请仅在可信页面处理非敏感内容。",
-          "Text is sent to your selected service. Only process non-sensitive content on trusted pages."
-        ) }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "文件在当前网页的脚本沙箱内解析。系统朗读可能联网。",
-          "Files are parsed in the userscript sandbox. Speech may use a network connection."
-        ) }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "声音翻译每次都需确认。英语识别在本机完成，不调用麦克风。首次在本站使用会从 ccoreilly.github.io 下载约 41 MB 的模型。识别出的文字由所选服务翻译。",
-          "Audio translation needs confirmation each time. English recognition runs on device without a microphone. First use on a site downloads a 41 MB model from ccoreilly.github.io. Your selected service translates the recognised text."
-        ) }),
-        s3.provider !== "native" && /* @__PURE__ */ a3(
-          Option,
-          {
-            title: t3("翻译服务授权", "Provider authorization"),
-            hint: config.approved ? t3(
-              "撤回后停止当前任务，清空内存缓存，自动翻译将暂停至下次授权。",
-              "Revoking stops current jobs, clears the memory cache and pauses automatic translation until you allow it again."
-            ) : t3(
-              "尚未授权，下次翻译时需要确认。",
-              "Not authorized. Confirm on your next translation."
-            ),
-            children: /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "secondary",
-                disabled: !config.approved,
-                onClick: async () => {
-                  try {
-                    await rpc("revoke"), await reload(), toast(t3("已撤回授权", "Authorization revoked"));
-                  } catch (e3) {
-                    error(e3);
-                  }
-                },
-                children: t3("撤回授权", "Revoke access")
-              }
-            )
-          }
-        ),
-        /* @__PURE__ */ a3("div", { class: "callout", children: [
-          /* @__PURE__ */ a3(Info, { size: 19 }),
-          /* @__PURE__ */ a3("p", { children: t3(
-            "密钥和收藏保存在油猴脚本存储中，未额外加密。",
-            "Keys and saved items are stored by the userscript manager without additional encryption."
-          ) })
-        ] })
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("缓存与备份", "Cache & backup") }),
-        /* @__PURE__ */ a3(
-          Option,
-          {
-            title: t3("内存缓存", "In-memory cache"),
-            hint: t3(
-              "每个页面最多缓存 400 条，刷新网页后释放。",
-              "Up to 400 entries per page. Refreshing the page clears them."
-            ),
-            children: /* @__PURE__ */ a3(
-              Toggle,
-              {
-                label: t3("内存缓存", "Cache"),
-                checked: s3.cache,
-                onChange: (cache) => save({ cache }).catch(error)
-              }
-            )
-          }
-        ),
-        /* @__PURE__ */ a3(
-          Option,
-          {
-            title: t3("清除翻译缓存", "Clear translations"),
-            hint: t3("不会影响术语、设置和收藏。", "Keeps glossary, settings and saved items."),
-            children: /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "secondary",
-                onClick: () => rpc("clear").then(() => toast(t3("缓存已清除", "Cache cleared"))).catch(error),
-                children: [
-                  /* @__PURE__ */ a3(Trash, { size: 15 }),
-                  t3("清除缓存", "Clear cache")
-                ]
-              }
-            )
-          }
-        ),
-        /* @__PURE__ */ a3(
-          Option,
-          {
-            title: t3("导入与导出", "Import & export"),
-            hint: t3(
-              "包含偏好、站点和术语。排除服务地址、密钥与收藏。",
-              "Includes preferences, rules and terms. Excludes providers, keys and saved items."
-            ),
-            children: [
-              /* @__PURE__ */ a3(
-                "input",
-                {
-                  hidden: !0,
-                  ref: file,
-                  type: "file",
-                  accept: ".json",
-                  onChange: (e3) => {
-                    importFile(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
-                  }
-                }
-              ),
-              /* @__PURE__ */ a3("div", { class: "button-group", children: [
-                /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => file.current?.click(), children: [
-                  /* @__PURE__ */ a3(Upload, { size: 15 }),
-                  t3("导入", "Import")
-                ] }),
-                /* @__PURE__ */ a3(
-                  "button",
-                  {
-                    class: "secondary",
-                    onClick: () => downloadJSON({ version: 1, preferences: portable(s3) }, "open-translate-preferences.json"),
-                    children: [
-                      /* @__PURE__ */ a3(Download, { size: 15 }),
-                      t3("导出", "Export")
-                    ]
-                  }
-                )
-              ] })
-            ]
-          }
-        )
-      ] })
-    ] });
-  }
-
-  // src/ui/library.tsx
-  function Query({ value, change }) {
-    let { t: t3 } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "search", children: [
-      /* @__PURE__ */ a3(Search, { size: 16 }),
-      /* @__PURE__ */ a3(
-        "input",
-        {
-          value,
-          placeholder: t3("搜索原文或译文", "Search both languages"),
-          "aria-label": t3("搜索", "Search"),
-          onInput: (e3) => change(e3.currentTarget.value)
-        }
-      )
-    ] });
-  }
-  function fields(term) {
-    return term.from.toLowerCase() + "→" + (term.target ?? "*");
-  }
-  function merge(terms, added) {
-    let merged = /* @__PURE__ */ new Map();
-    for (let term of [...terms, ...added]) merged.set(fields(term), term);
-    if (merged.size > 2e3) throw new Error("large");
-    return [...merged.values()];
-  }
-  function Glossary() {
-    let { s: s3, t: t3, save, toast, error } = useSession(), empty = { from: "", to: "" }, [term, set] = s2(empty), [edit, editKey] = s2(""), [query, filter] = s2(""), [limit, more] = s2(40), input = _2(null), match = s3.glossary.filter(
-      (g3) => (g3.from + " " + g3.to).toLowerCase().includes(query.toLowerCase())
-    );
-    async function submit() {
-      try {
-        let entry = { ...term, from: term.from.trim(), to: term.to.trim() };
-        if (!entry.from || !entry.to) return;
-        await save({
-          glossary: merge(
-            s3.glossary.filter((g3) => fields(g3) !== edit),
-            [entry]
-          )
-        }), editKey(""), set(empty), toast(t3("术语已保存，重新翻译后生效。", "Term saved. Translate again to apply it."));
-      } catch (e3) {
-        error(e3);
-      }
-    }
-    async function load(file) {
-      if (file)
-        try {
-          if (file.size > 2e6) throw new Error("large");
-          let text = await file.text(), data = file.name.endsWith(".json") ? JSON.parse(text) : text.split(/\r?\n/).filter((row) => row.trim()).map((row) => {
-            let [from, to, target] = row.split("	");
-            return { from, to, target: target || void 0 };
-          });
-          if (!Array.isArray(data) || !data.length || data.some(
-            (item) => !item || typeof item.from != "string" || typeof item.to != "string" || !item.from.trim() || !item.to.trim() || item.from.length > 100 || item.to.length > 200 || item.target && !langCodes.includes(item.target)
-          ))
-            throw new Error("invalid");
-          let clean3 = data.map(({ from, to, target }) => ({ from: from.trim(), to: to.trim(), target }));
-          await save({ glossary: merge(s3.glossary, clean3) }), toast(t3("术语已合并", "Glossary merged"));
-        } catch (e3) {
-          error(e3 instanceof Error && e3.message === "large" ? "large" : "invalid");
-        }
-    }
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h1", { children: t3("术语库", "Glossary") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "为名称、缩写或行业术语指定译法。相同词条优先使用目标语言匹配项。",
-          "Set translations for names and terminology. Language-specific entries take precedence."
-        ) })
-      ] }) }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("h2", { children: edit ? t3("修改术语", "Edit term") : t3("添加术语", "New term") }),
-        /* @__PURE__ */ a3(
-          "form",
-          {
-            class: "term-form",
-            onSubmit: (e3) => {
-              e3.preventDefault(), submit();
-            },
-            children: [
-              /* @__PURE__ */ a3("label", { class: "field", children: [
-                t3("原词", "Source term"),
-                /* @__PURE__ */ a3(
-                  "input",
-                  {
-                    value: term.from,
-                    placeholder: "Open Translate",
-                    required: !0,
-                    maxLength: 100,
-                    onInput: (e3) => set({ ...term, from: e3.currentTarget.value })
-                  }
-                )
-              ] }),
-              /* @__PURE__ */ a3("label", { class: "field", children: [
-                t3("指定译法", "Preferred translation"),
-                /* @__PURE__ */ a3(
-                  "input",
-                  {
-                    value: term.to,
-                    placeholder: t3("开译", "Open Translate"),
-                    required: !0,
-                    maxLength: 200,
-                    onInput: (e3) => set({ ...term, to: e3.currentTarget.value })
-                  }
-                )
-              ] }),
-              /* @__PURE__ */ a3("label", { class: "field", children: [
-                t3("应用于", "Apply to"),
-                /* @__PURE__ */ a3(
-                  "select",
-                  {
-                    class: "control",
-                    value: term.target ?? "",
-                    onChange: (e3) => set({ ...term, target: e3.currentTarget.value || void 0 }),
-                    children: [
-                      /* @__PURE__ */ a3("option", { value: "", children: t3("所有语言", "All languages") }),
-                      langCodes.map((lang) => /* @__PURE__ */ a3("option", { value: lang, children: languageName(lang, s3.locale) }, lang))
-                    ]
-                  }
-                )
-              ] }),
-              /* @__PURE__ */ a3("div", { class: "button-group", children: [
-                edit && /* @__PURE__ */ a3(
-                  "button",
-                  {
-                    type: "button",
-                    class: "icon-button",
-                    onClick: () => {
-                      editKey(""), set(empty);
-                    },
-                    title: t3("取消", "Cancel"),
-                    children: /* @__PURE__ */ a3(X, { size: 16 })
-                  }
-                ),
-                /* @__PURE__ */ a3("button", { class: "primary", disabled: !term.from.trim() || !term.to.trim(), type: "submit", children: [
-                  /* @__PURE__ */ a3(Plus, { size: 16 }),
-                  edit ? t3("保存", "Save") : t3("添加", "Add")
-                ] })
-              ] })
-            ]
-          }
-        )
-      ] }),
-      /* @__PURE__ */ a3("section", { class: "card stack", children: [
-        /* @__PURE__ */ a3("div", { class: "row", children: [
-          /* @__PURE__ */ a3("h2", { children: [
-            t3("全部术语", "All terms"),
-            " · ",
-            s3.glossary.length
-          ] }),
-          /* @__PURE__ */ a3(Query, { value: query, change: filter })
-        ] }),
-        !match.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
-          /* @__PURE__ */ a3(BookOpen, { size: 32 }),
-          /* @__PURE__ */ a3("b", { children: query ? t3("未找到匹配术语", "No matching terms") : t3("从第一个常用词开始", "Start with a frequently used term") }),
-          /* @__PURE__ */ a3("p", { children: t3(
-            "将原词和译法填成相同内容，即可保留原文。",
-            "Use the same text on both sides to keep it unchanged."
-          ) })
-        ] }),
-        match.slice().reverse().slice(0, limit).map((g3) => /* @__PURE__ */ a3("div", { class: "term-item", children: [
-          /* @__PURE__ */ a3("span", { children: g3.from }),
-          /* @__PURE__ */ a3(ArrowRight, { size: 15 }),
-          /* @__PURE__ */ a3("b", { children: g3.to }),
-          /* @__PURE__ */ a3("small", { children: g3.target ? languageName(g3.target, s3.locale) : t3("所有语言", "All languages") }),
-          /* @__PURE__ */ a3("div", { class: "actions", children: [
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("编辑", "Edit"),
-                onClick: () => {
-                  set(g3), editKey(fields(g3)), scrollPanelToTop();
-                },
-                children: /* @__PURE__ */ a3(Pencil, { size: 16 })
-              }
-            ),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("移除", "Remove"),
-                onClick: () => save({ glossary: s3.glossary.filter((other) => other !== g3) }).catch(error),
-                children: /* @__PURE__ */ a3(Trash, { size: 16 })
-              }
-            )
-          ] })
-        ] }, fields(g3))),
-        match.length > limit && /* @__PURE__ */ a3("button", { class: "link", onClick: () => more(limit + 40), children: t3("显示更多", "Show more") }),
-        /* @__PURE__ */ a3(
-          "input",
-          {
-            ref: input,
-            hidden: !0,
-            type: "file",
-            accept: ".json,.tsv,.txt",
-            onChange: (e3) => {
-              load(e3.currentTarget.files?.[0]), e3.currentTarget.value = "";
-            }
-          }
-        ),
-        /* @__PURE__ */ a3("div", { class: "foot-row", children: [
-          /* @__PURE__ */ a3("small", { children: t3(
-            "导入 JSON 或无表头 TSV（原词、译法、可选语言代码），同名词条会更新。",
-            "Import JSON or headerless TSV (term, translation, optional language code). Matching entries are updated."
-          ) }),
-          /* @__PURE__ */ a3("div", { class: "button-group", children: [
-            /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => input.current?.click(), children: [
-              /* @__PURE__ */ a3(Upload, { size: 15 }),
-              t3("导入", "Import")
-            ] }),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "secondary",
-                disabled: !s3.glossary.length,
-                onClick: () => downloadJSON(s3.glossary, "glossary.json"),
-                children: [
-                  /* @__PURE__ */ a3(Download, { size: 15 }),
-                  t3("导出", "Export")
-                ]
-              }
-            )
-          ] })
-        ] })
-      ] })
-    ] });
-  }
-  function Library() {
-    let { s: s3, t: t3, error } = useSession(), [items, setItems] = s2([]), [search, query] = s2(""), [review, study] = s2(-1), [show, reveal] = s2(!1), [limit, more] = s2(30);
-    y2(() => {
-      let refresh = () => rpc("items").then(setItems).catch(error);
-      return refresh(), window.addEventListener("focus", refresh), () => window.removeEventListener("focus", refresh);
-    }, []);
-    let filtered = items.filter(
-      (i4) => (i4.original + " " + i4.translation).toLowerCase().includes(search.toLowerCase())
-    );
-    function exportCSV() {
-      let cell = (value) => '"' + (/^\s*[=+\-@]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"', csv = filtered.map(
-        (i4) => [i4.original, i4.translation, i4.source, i4.target, new Date(i4.created).toISOString()].map(cell).join(",")
-      ).join(`\r
-`);
-      download(
-        new Blob([`\uFEFFOriginal,Translation,From,To,Date\r
-` + csv], {
-          type: "text/csv;charset=utf-8"
-        }),
-        "open-translate-saved.csv"
-      );
-    }
-    let card = filtered[review];
-    return /* @__PURE__ */ a3($, { children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: [
-        /* @__PURE__ */ a3("div", { children: [
-          /* @__PURE__ */ a3("h1", { children: t3("我的收藏", "Saved translations") }),
-          /* @__PURE__ */ a3("p", { children: t3(
-            "只有你主动收藏的词句会保存在这里。",
-            "Only translations you explicitly save appear here."
-          ) })
-        ] }),
-        /* @__PURE__ */ a3("div", { class: "button-group", children: [
-          /* @__PURE__ */ a3("button", { class: "secondary", disabled: !filtered.length, onClick: exportCSV, children: [
-            /* @__PURE__ */ a3(Download, { size: 16 }),
-            "CSV"
-          ] }),
-          /* @__PURE__ */ a3(
-            "button",
-            {
-              class: "primary",
-              disabled: !filtered.length,
-              onClick: () => {
-                study(card ? -1 : 0), reveal(!1);
-              },
-              children: [
-                /* @__PURE__ */ a3(BookOpen, { size: 16 }),
-                card ? t3("结束复习", "Finish") : t3("卡片复习", "Review")
-              ]
-            }
-          )
-        ] })
-      ] }),
-      card ? /* @__PURE__ */ a3("section", { class: "card study", children: [
-        /* @__PURE__ */ a3("small", { children: [
-          review + 1,
-          " / ",
-          filtered.length
-        ] }),
-        /* @__PURE__ */ a3("h2", { dir: "auto", children: card.original }),
-        show ? /* @__PURE__ */ a3("p", { dir: "auto", children: card.translation }) : /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => reveal(!0), children: t3("显示译文", "Reveal translation") }),
-        /* @__PURE__ */ a3(
-          "button",
-          {
-            class: "link",
-            onClick: () => {
-              study(review + 1 < filtered.length ? review + 1 : -1), reveal(!1);
-            },
-            children: [
-              review + 1 < filtered.length ? t3("下一张", "Next") : t3("完成", "Done"),
-              /* @__PURE__ */ a3(ChevronRight, { size: 16 })
-            ]
-          }
-        )
-      ] }) : /* @__PURE__ */ a3($, { children: [
-        /* @__PURE__ */ a3("div", { class: "row library-search", children: [
-          /* @__PURE__ */ a3("b", { children: [
-            t3("全部收藏", "Saved"),
-            " · ",
-            filtered.length
-          ] }),
-          /* @__PURE__ */ a3(Query, { value: search, change: query })
-        ] }),
-        !filtered.length && /* @__PURE__ */ a3("div", { class: "card empty", children: [
-          /* @__PURE__ */ a3(Star, { size: 32 }),
-          /* @__PURE__ */ a3("b", { children: search ? t3("没有匹配的收藏", "No matches") : t3("把有用的译文留在这里", "Save a useful translation") }),
-          /* @__PURE__ */ a3("p", { children: t3(
-            "在网页划词浮窗或文本翻译结果中点击星标。",
-            "Use Save in a selection popup or star a translation in the workspace."
-          ) })
-        ] }),
-        filtered.slice(0, limit).map((item) => /* @__PURE__ */ a3("article", { class: "card saved", children: [
-          /* @__PURE__ */ a3("div", { class: "row", children: [
-            /* @__PURE__ */ a3("small", { children: [
-              languageName(item.source, s3.locale),
-              " → ",
-              languageName(item.target, s3.locale),
-              " ·",
-              " ",
-              new Date(item.created).toLocaleDateString()
-            ] }),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("移除收藏", "Remove"),
-                onClick: () => rpc("forget", item.id).then(setItems).catch(error),
-                children: /* @__PURE__ */ a3(Trash, { size: 16 })
-              }
-            )
-          ] }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: item.original }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: item.translation }),
-          /* @__PURE__ */ a3(
-            TextActions,
-            {
-              original: item.original,
-              result: item.translation,
-              source: item.source,
-              target: item.target
-            }
-          )
-        ] }, item.id)),
-        filtered.length > limit && /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => more(limit + 30), children: t3("显示更多", "Show more") })
-      ] })
-    ] });
-  }
-
-  // src/background/rate.ts
-  var burstMs = { google: 1050, bing: 1250 }, burstLimit = 20, startsKey = (id) => "ot." + id + ".starts.v1", cooldownKey = "ot.cooldowns.v1", maxCooldownMs = 9e5;
-  function validCooldown(deadline, now) {
-    return typeof deadline == "number" && Number.isSafeInteger(deadline) && deadline > now && deadline <= now + maxCooldownMs;
-  }
-  function recentStart(time, now) {
-    return Number.isSafeInteger(time) && time > now - 6e4 && time <= now;
-  }
-  function budget(id, starts, now, limit) {
-    let interval = burstMs[id], recent = 0;
-    for (; recent < starts.length && starts[recent] > now - interval; ) recent++;
-    let burstWait = recent < burstLimit ? 0 : starts[burstLimit - 1] + interval - now, minuteWait = !limit || starts.length < limit ? 0 : starts[limit - 1] + 6e4 - now;
-    return {
-      wait: Math.max(burstWait, minuteWait),
-      available: Math.min(burstLimit - recent, limit ? limit - starts.length : 1 / 0)
-    };
-  }
-  function check(signal) {
-    if (signal?.aborted) throw new Error("cancelled");
-  }
-  function delay(ms, signal) {
-    return check(signal), new Promise((resolve, reject) => {
-      let timer = setTimeout(() => {
-        signal.removeEventListener("abort", cancel2), resolve();
-      }, ms);
-      function cancel2() {
-        clearTimeout(timer), reject(new Error("cancelled"));
-      }
-      signal.addEventListener("abort", cancel2, { once: !0 });
-    });
-  }
-  var Pool = class {
-    constructor(limit) {
-      this.limit = limit;
-    }
-    limit;
-    waiting = /* @__PURE__ */ new Set();
-    urgent = /* @__PURE__ */ new Set();
-    paused = /* @__PURE__ */ new Set();
-    running = 0;
-    get hasUrgent() {
-      return this.urgent.size > 0;
-    }
-    async run(job, signal, urgent = !1, resume = !1) {
-      if (check(signal), this.running >= this.limit) {
-        let queue = urgent ? this.urgent : resume ? this.paused : this.waiting;
-        await new Promise((resolve, reject) => {
-          let ready = () => {
-            signal?.removeEventListener("abort", cancel2), resolve();
-          }, cancel2 = () => {
-            queue.delete(ready), reject(new Error("cancelled"));
-          };
-          queue.add(ready), signal?.addEventListener("abort", cancel2, { once: !0 });
-        });
-      } else this.running++;
-      try {
-        return check(signal), await job();
-      } finally {
-        let queue = this.urgent.size ? this.urgent : this.paused.size ? this.paused : this.waiting, next = queue.values().next().value;
-        next ? (queue.delete(next), next()) : this.running--;
-      }
-    }
-  }, WebWindow = class {
-    constructor(id, log) {
-      this.id = id;
-      this.log = log;
-    }
-    id;
-    log;
-    serial = new Pool(1);
-    active = 0;
-    concurrency = 3;
-    starts = [];
-    limit;
-    waiter;
-    waiterUrgent = !1;
-    wake() {
-      this.waiter?.abort();
-    }
-    setLimit(limit) {
-      limit !== this.limit && (this.limit = limit, this.wake());
-    }
-    async remaining() {
-      let stored = await this.log?.read(), now = Date.now(), recent = (time) => recentStart(time, now);
-      if (this.starts = this.starts.filter(recent), Array.isArray(stored)) {
-        let shared2 = stored.filter(recent).sort((a4, b) => b - a4);
-        for (let i4 = 0; i4 < shared2.length; i4++) this.starts[i4] = Math.max(this.starts[i4] ?? 0, shared2[i4]);
-      }
-      return budget(this.id, this.starts, now, this.limit);
-    }
-    async run(signal, send, urgent = !1, checkReady) {
-      check(signal), checkReady?.(), urgent && !this.waiterUrgent && this.wake();
-      let resume = !1;
-      for (; ; ) {
-        check(signal), checkReady?.();
-        let result = await this.serial.run(
-          async () => {
-            for (; ; ) {
-              check(signal), checkReady?.();
-              let limit = this.limit, { wait, available } = await this.remaining();
-              if (this.limit !== limit) continue;
-              if (check(signal), checkReady?.(), wait > 0 || this.active >= this.concurrency) {
-                if (!urgent && this.serial.hasUrgent) return null;
-                let waiter = this.waiter = new AbortController();
-                this.waiterUrgent = urgent;
-                try {
-                  await delay(Math.min(wait || 2e4, 2e4), AbortSignal.any([signal, waiter.signal]));
-                } catch (err2) {
-                  if (!waiter.signal.aborted) throw err2;
-                } finally {
-                  this.waiter === waiter && (this.waiter = void 0, this.waiterUrgent = !1);
-                }
-                if (check(signal), checkReady?.(), !urgent && this.serial.hasUrgent) return null;
-                continue;
-              }
-              let release = await this.log?.reserve?.(signal, available, limit);
-              if (release !== null)
-                try {
-                  if (release && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
-                  check(signal), checkReady?.();
-                  let response = send().finally(() => {
-                    this.active--, this.active === this.concurrency - 1 && this.wake();
-                  });
-                  return this.active++, this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response };
-                } finally {
-                  release?.();
-                }
-            }
-          },
-          signal,
-          urgent,
-          resume
-        );
-        if (result) return result.response;
-        resume = !0;
-      }
-    }
-  };
 
   // src/shared/state.ts
   function signature(s3) {
@@ -11224,8 +11892,8 @@
     return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]));
   }
   function boundKey(vault, id, url) {
-    let entry = vault?.[id];
-    return entry && entry.url === url && typeof entry.key == "string" ? entry.key : void 0;
+    let entry2 = vault?.[id];
+    return entry2 && entry2.url === url && typeof entry2.key == "string" ? entry2.key : void 0;
   }
   function approved(state) {
     return state.settings.provider === "native" || signature(state.settings) === state.approved;
@@ -11272,12 +11940,13 @@
   }
 
   // src/background/models.ts
+  function validateApiKey(provider, key) {
+    if (!key && !engine(provider).free) throw new Error("key");
+    if (key && (key.length > 4096 || /[\r\n]/.test(key))) throw new Error("key");
+  }
   function modelHeaders(provider, key) {
     let headers = {};
-    if (!key && !engine(provider).free) throw new Error("key");
-    if (!key) return headers;
-    if (key.length > 4096 || /[\r\n]/.test(key)) throw new Error("key");
-    return provider === "gemini" ? headers["x-goog-api-key"] = key : provider === "claude" ? (headers["x-api-key"] = key, headers["anthropic-version"] = "2023-06-01", headers["anthropic-dangerous-direct-browser-access"] = "true") : (headers.Authorization = "Bearer " + key, provider === "github" && (headers.Accept = "application/vnd.github+json", headers["X-GitHub-Api-Version"] = "2026-03-10")), headers;
+    return validateApiKey(provider, key), key && (provider === "gemini" ? headers["x-goog-api-key"] = key : provider === "claude" ? (headers["x-api-key"] = key, headers["anthropic-version"] = "2023-06-01", headers["anthropic-dangerous-direct-browser-access"] = "true") : (headers.Authorization = "Bearer " + key, provider === "github" && (headers.Accept = "application/vnd.github+json", headers["X-GitHub-Api-Version"] = "2026-03-10"))), headers;
   }
   function modelRequest(provider, endpoint2, key) {
     if (!engine(provider).model) throw new Error("modelsPath");
@@ -11310,11 +11979,11 @@
     let entries = record2(raw) ? raw.data ?? raw.models : raw;
     if (!Array.isArray(entries)) throw new Error("modelsEmpty");
     let ids = /* @__PURE__ */ new Set();
-    for (let entry of entries) {
-      let value = record2(entry) ? entry.id ?? entry.model ?? entry.name : entry;
+    for (let entry2 of entries) {
+      let value = record2(entry2) ? entry2.id ?? entry2.model ?? entry2.name : entry2;
       if (typeof value != "string") continue;
       let id = value.trim();
-      if (!(provider === "gemini" && (record2(entry) && Array.isArray(entry.supportedGenerationMethods) && !entry.supportedGenerationMethods.includes("generateContent") || (id = id.replace(/^models\//, ""), !/^[a-zA-Z0-9._-]+$/.test(id)))) && !(provider === "qwenMt" && !/^qwen-mt-/i.test(id)) && !(!id || id.length > 128 || /[\p{Cc}\p{Cf}<>]/u.test(id)) && !(key && (id === key || key.length >= 8 && id.includes(key))) && (ids.add(id), ids.size === 2e3))
+      if (!(provider === "gemini" && (record2(entry2) && Array.isArray(entry2.supportedGenerationMethods) && !entry2.supportedGenerationMethods.includes("generateContent") || (id = id.replace(/^models\//, ""), !/^[a-zA-Z0-9._-]+$/.test(id)))) && !(provider === "qwenMt" && !/^qwen-mt-/i.test(id)) && !(!id || id.length > 128 || /[\p{Cc}\p{Cf}<>]/u.test(id)) && !(key && (id === key || key.length >= 8 && id.includes(key))) && (ids.add(id), ids.size === 2e3))
         break;
     }
     if (!ids.size) throw new Error("modelsEmpty");
@@ -11333,8 +12002,9 @@
       "&nbsp;": " "
     };
     return text.replace(/&(?:amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[\da-f]{1,6});/gi, (s3) => {
-      if (values[s3]) return values[s3];
-      let n2 = s3[2] === "x" ? Number.parseInt(s3.slice(3, -1), 16) : Number(s3.slice(2, -1));
+      let entity = s3.toLowerCase();
+      if (values[entity]) return values[entity];
+      let n2 = entity[2] === "x" ? Number.parseInt(entity.slice(3, -1), 16) : Number(entity.slice(2, -1));
       return n2 >= 0 && n2 <= 1114111 ? String.fromCodePoint(n2) : s3;
     });
   }
@@ -11389,7 +12059,7 @@
   }
   function buildRequest(job) {
     let { provider, profile, key, text, source, target } = job, e3 = engine(provider), url = translationURL(provider, profile);
-    if (!key && !e3.free) throw new Error("key");
+    validateApiKey(provider, key);
     let headers = {
       "Content-Type": "application/json",
       ...e3.model && modelHeaders(provider, key)
@@ -11518,20 +12188,23 @@
         break;
       case "claude":
         if (data?.stop_reason === "max_tokens") throw new Error("length");
-        result = data?.content?.find?.((part) => part?.type === "text")?.text;
+        Array.isArray(data?.content) && (result = data.content.filter(
+          (part) => !!part && typeof part == "object" && part.type === "text" && typeof part.text == "string"
+        ).map((part) => part.text).join(""));
         break;
       case "gemini":
         if (data?.candidates?.[0]?.finishReason === "MAX_TOKENS") throw new Error("length");
         result = data?.candidates?.[0]?.content?.parts?.filter?.((part) => !part.thought)?.map?.((part) => part.text).join("");
         break;
     }
-    if (typeof result != "string" || !result.trim() || result.length > 5e4) throw new Error("response");
+    if (typeof result != "string" || result.length > 5e4) throw new Error("response");
+    let output = result;
     if (provider === "bing" && useMicrosoftMarkers(original)) {
-      let pattern = /[{}]/.test(original) ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi, restored = result.replace(pattern, "⟦$1⟧");
-      if (/OTM\s*\d+\s*Q/i.test(restored)) throw new Error("markers");
-      return restored;
-    }
-    return provider === "mymemory" || provider === "googleCloud" ? unescapeHtml(result) : result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, "");
+      let pattern = /[{}]/.test(original) ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi;
+      if (output = result.replace(pattern, "⟦$1⟧"), /OTM\s*\d+\s*Q/i.test(output)) throw new Error("markers");
+    } else provider === "mymemory" || provider === "googleCloud" ? output = unescapeHtml(result) : supportsPrompt(provider) && (output = result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, ""));
+    if (!output.trim() || output.length > 5e4) throw new Error("response");
+    return output;
   }
   function extractTranslation(job, raw) {
     let text = extract(job.provider, raw, job.text), data = raw, code;
@@ -12234,14 +12907,89 @@
   }
 
   // src/ui/text.tsx
-  function TextPage() {
-    let { s: s3, config, t: t3, error, save, reload } = useSession(), [input, setInput] = s2(""), [result, setResult] = s2(""), [failure, setFailure] = s2(""), [busy, setBusy] = s2(!1), [detected, setDetected] = s2(), token = _2(""), editor = _2(null);
-    function reset() {
-      token.current && cancel(token.current), token.current = "", setFailure(""), setBusy(!1), setResult("");
+  var HISTORY_LIMIT = 20, AUTO_TRANSLATE_DELAY_MS = 700;
+  function splitSegments(text) {
+    let lines = text.split(/(\n+)/, 201), pieces = lines.length > 200 ? [text] : lines, segments2 = [], id = 0;
+    for (let i4 = 0; i4 < pieces.length; i4 += 2) {
+      let source = pieces[i4] ?? "", delimiter = pieces[i4 + 1] ?? "";
+      if (!source && !delimiter) continue;
+      let blank2 = !source.trim();
+      segments2.push({
+        id: id++,
+        source,
+        delimiter,
+        translated: blank2 ? source : "",
+        error: "",
+        status: blank2 ? "done" : "idle"
+      });
     }
-    y2(() => (reset(), () => {
-      token.current && cancel(token.current);
-    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => {
+    return segments2;
+  }
+  function joinedTranslation(segments2) {
+    let parts = [], delimiter = "";
+    for (let seg of segments2)
+      seg.translated && (delimiter && parts.push(delimiter), parts.push(seg.translated), delimiter = seg.delimiter);
+    return parts.join("");
+  }
+  function isMacPlatform2(nav) {
+    let target = nav ?? (typeof navigator < "u" ? navigator : void 0);
+    return target ? /mac/i.test(`${target.platform ?? ""} ${target.userAgent ?? ""}`) : !1;
+  }
+  function pushHistory(list, entry2, max2 = HISTORY_LIMIT) {
+    let filtered = list.filter(
+      (item) => !(item.input === entry2.input && item.source === entry2.source && item.target === entry2.target && item.translation === entry2.translation)
+    );
+    return [entry2, ...filtered].slice(0, max2);
+  }
+  function translationKey(text, settings) {
+    return JSON.stringify([
+      text.trim(),
+      settings.source,
+      settings.target,
+      settings.provider,
+      settings.connectionId ?? "",
+      settings.enhance,
+      settings.tone
+    ]);
+  }
+  function TextPage() {
+    let { s: s3, config, t: t3, error, save, reload } = useSession(), [input, setInput] = s2(""), [segments2, setSegments] = s2([]), [stale, setStale] = s2(!1), [busy, setBusy] = s2(!1), [detected, setDetected] = s2(), [history, setHistory] = s2([]), [historyOpen, setHistoryOpen] = s2(!1), token = _2(""), editor = _2(null), mounted = _2(!1), suppressStale = _2(!1), segmentsRef = _2([]);
+    segmentsRef.current = segments2;
+    let autoTimer = _2(void 0), lastTranslatedKey = _2(""), autoKey = _2(""), historySeq = _2(0), startRef = _2(async () => {
+    }), translatedText = joinedTranslation(segments2), hasOutput = segments2.some((seg) => seg.translated.trim() || seg.error), supportsTone = !!(engine(s3.provider).model && s3.provider !== "qwenMt"), mac = isMacPlatform2();
+    function stop() {
+      clearTimeout(autoTimer.current), autoTimer.current = void 0, token.current && cancel(token.current), token.current = "", setBusy(!1), setSegments(
+        (prev) => prev.some((seg) => seg.status === "pending") ? prev.map((seg) => seg.status === "pending" ? { ...seg, status: "idle" } : seg) : prev
+      );
+    }
+    function recordHistory(sourceText, finalSegments) {
+      if (!finalSegments.length || finalSegments.some((seg) => seg.status !== "done")) return;
+      let translation = joinedTranslation(finalSegments);
+      if (!translation.trim()) return;
+      let entry2 = {
+        id: ++historySeq.current,
+        source: s3.source,
+        target: s3.target,
+        input: sourceText,
+        translation,
+        segments: finalSegments.map((seg) => ({ ...seg })),
+        provider: s3.provider
+      };
+      setHistory((prev) => pushHistory(prev, entry2));
+    }
+    y2(() => {
+      if (!mounted.current) {
+        mounted.current = !0;
+        return;
+      }
+      if (stop(), suppressStale.current) {
+        suppressStale.current = !1;
+        return;
+      }
+      segmentsRef.current.some((seg) => seg.translated.trim() || seg.error) && setStale(!0);
+    }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => () => {
+      clearTimeout(autoTimer.current), token.current && cancel(token.current);
+    }, []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       let cancelled = !1;
       if (!input.trim()) {
         setDetected(void 0);
@@ -12257,25 +13005,105 @@
       };
     }, [input]);
     function edit(value) {
-      reset(), setInput(value);
+      stop(), autoKey.current = s3.autoTranslate && config.approved ? translationKey(value, s3) : "", setInput(value), value.trim() ? segmentsRef.current.some((seg) => seg.translated.trim() || seg.error) && setStale(!0) : (setSegments([]), setStale(!1), lastTranslatedKey.current = "");
     }
     async function start() {
       let text = input.trim();
       if (!text || busy) return;
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
       let group = token.current = newGroup();
-      setBusy(!0), setResult(""), setFailure("");
+      autoKey.current = "", lastTranslatedKey.current = translationKey(text, s3);
+      let next = splitSegments(text);
+      setBusy(!0), setStale(!1), setSegments(next);
       try {
         config.approved || (await confirmProvider(s3), await reload());
-        let pieces = text.split(/(\n+)/), output = [], previous;
-        for (let piece of pieces) {
+        let previous;
+        for (let i4 = 0; i4 < next.length; i4++) {
           if (token.current !== group) return;
-          output.push(piece.trim() ? await translate(s3, piece, group, { previous }) : piece), piece.trim() && (previous = piece), token.current === group && setResult(output.join(""));
+          let seg = next[i4];
+          if (seg.source.trim()) {
+            next[i4] = { ...seg, status: "pending", error: "" }, setSegments([...next]);
+            try {
+              let translated = await translate(s3, seg.source, group, { previous });
+              if (token.current !== group) return;
+              previous = seg.source, next[i4] = { ...seg, translated, error: "", status: "done" }, setSegments([...next]);
+            } catch (e3) {
+              if (token.current !== group) return;
+              previous = seg.source, next[i4] = { ...seg, error: explain(e3, s3.locale), status: "error" }, setSegments([...next]);
+            }
+          }
         }
+        token.current === group && recordHistory(text, next);
       } catch (e3) {
-        token.current === group && setFailure(explain(e3, s3.locale));
+        if (token.current === group) {
+          lastTranslatedKey.current = "";
+          let message = explain(e3, s3.locale);
+          next.length && (next[0] = { ...next[0], error: message, status: "error" }, setSegments([...next]));
+        }
       } finally {
         token.current === group && (token.current = "", setBusy(!1));
       }
+    }
+    startRef.current = start, y2(() => {
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
+      let text = input.trim();
+      if (!s3.autoTranslate || !config.approved || !text) return;
+      let key = translationKey(text, s3);
+      if (!(key !== autoKey.current || key === lastTranslatedKey.current))
+        return autoTimer.current = setTimeout(() => {
+          autoTimer.current = void 0, !(autoKey.current !== key || !editor.current || editor.current.closest("[hidden]") || document.hidden) && startRef.current();
+        }, AUTO_TRANSLATE_DELAY_MS), () => {
+          clearTimeout(autoTimer.current), autoTimer.current = void 0;
+        };
+    }, [
+      input,
+      s3.source,
+      s3.target,
+      s3.provider,
+      s3.connectionId,
+      s3.enhance,
+      s3.tone,
+      s3.autoTranslate,
+      config.approved
+    ]);
+    async function retrySegment(index2) {
+      if (busy || stale) return;
+      let current3 = segmentsRef.current, targetSeg = current3[index2];
+      if (!targetSeg || !targetSeg.source.trim()) return;
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
+      let group = token.current = newGroup(), next = current3.map(
+        (seg, i4) => i4 === index2 ? { ...seg, error: "", status: "pending" } : seg
+      );
+      setBusy(!0), setSegments(next);
+      try {
+        if (config.approved || (await confirmProvider(s3), await reload()), token.current !== group) return;
+        let previous = next.slice(0, index2).reverse().find((seg) => seg.source.trim())?.source, translated = await translate(s3, targetSeg.source, group, { previous });
+        if (token.current !== group) return;
+        let updated = next.map(
+          (seg, i4) => i4 === index2 ? { ...seg, translated, error: "", status: "done" } : seg
+        );
+        setSegments(updated), stale || recordHistory(input.trim(), updated);
+      } catch (e3) {
+        if (token.current !== group) return;
+        let message = explain(e3, s3.locale);
+        setSegments(
+          next.map((seg, i4) => i4 === index2 ? { ...seg, error: message, status: "error" } : seg)
+        );
+      } finally {
+        token.current === group && (token.current = "", setBusy(!1));
+      }
+    }
+    function handleSwap(nextSource, nextTarget) {
+      autoKey.current = "", !stale && translatedText.trim() && translatedText.length <= 3e4 && segments2.every((seg) => seg.status === "done" && (!seg.source.trim() || seg.translated.trim())) && (stop(), setInput(translatedText), setSegments([]), setStale(!1), lastTranslatedKey.current = ""), save({ source: nextSource, target: nextTarget }).catch(error);
+    }
+    function restoreHistory(entry2) {
+      stop(), autoKey.current = "";
+      let cloned = entry2.segments.map((seg) => ({ ...seg }));
+      setInput(entry2.input), setSegments(cloned), setStale(!1), lastTranslatedKey.current = translationKey(entry2.input, {
+        ...s3,
+        source: entry2.source,
+        target: entry2.target
+      }), (entry2.source !== s3.source || entry2.target !== s3.target) && (suppressStale.current = !0, save({ source: entry2.source, target: entry2.target }).catch(error));
     }
     async function paste() {
       try {
@@ -12319,21 +13147,70 @@
         /* @__PURE__ */ a3(ServicePicker, { disabled: busy })
       ] }),
       /* @__PURE__ */ a3("section", { class: "card text-editor", children: [
-        /* @__PURE__ */ a3("div", { class: "text-pair", children: /* @__PURE__ */ a3(
-          Pair,
-          {
-            source: s3.source,
-            target: s3.target,
-            detected,
-            onChange: (source, target) => save({ source, target }).catch(error),
-            disabled: busy
-          }
-        ) }),
+        /* @__PURE__ */ a3("div", { class: "text-pair", children: [
+          /* @__PURE__ */ a3(
+            Pair,
+            {
+              source: s3.source,
+              target: s3.target,
+              detected,
+              onChange: (source, target) => save({ source, target }).catch(error),
+              onSwap: handleSwap,
+              disabled: busy
+            }
+          ),
+          /* @__PURE__ */ a3("div", { class: "text-controls", children: [
+            supportsTone ? /* @__PURE__ */ a3("div", { class: "text-control-item", children: [
+              /* @__PURE__ */ a3("span", { class: "text-control-label", children: t3("风格", "Tone") }),
+              /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+                /* @__PURE__ */ a3(
+                  "select",
+                  {
+                    class: "tone-select",
+                    "aria-label": t3("译文风格", "Tone"),
+                    value: s3.tone,
+                    disabled: busy,
+                    onChange: (e3) => save({ tone: e3.currentTarget.value }).catch(error),
+                    children: [
+                      /* @__PURE__ */ a3("option", { value: "natural", children: t3("自然流畅", "Natural") }),
+                      /* @__PURE__ */ a3("option", { value: "academic", children: t3("学术严谨", "Academic") }),
+                      /* @__PURE__ */ a3("option", { value: "concise", children: t3("简洁", "Concise") }),
+                      /* @__PURE__ */ a3("option", { value: "literal", children: t3("直译", "Literal") })
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ a3(ChevronDown, { size: 14 })
+              ] })
+            ] }) : null,
+            /* @__PURE__ */ a3("div", { class: "text-control-item", children: [
+              /* @__PURE__ */ a3("span", { class: "text-control-label", children: t3("自动翻译", "Auto-translate") }),
+              /* @__PURE__ */ a3(
+                Toggle,
+                {
+                  label: t3("自动翻译", "Auto-translate"),
+                  checked: s3.autoTranslate,
+                  onChange: (autoTranslate) => {
+                    autoKey.current = autoTranslate && config.approved ? translationKey(input, s3) : "", save({ autoTranslate }).catch(error);
+                  }
+                }
+              )
+            ] })
+          ] })
+        ] }),
         /* @__PURE__ */ a3("div", { class: "panes", children: [
           /* @__PURE__ */ a3("div", { class: "pane", children: [
             /* @__PURE__ */ a3("div", { class: "pane-label", children: [
               /* @__PURE__ */ a3("span", { children: s3.source === "auto" && detected ? t3("检测为", "Detected") + " " + languageName(detected, s3.locale) : t3("原文", "Original") }),
-              input && /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("清空", "Clear"), onClick: () => edit(""), children: /* @__PURE__ */ a3(X, { size: 17 }) })
+              input ? /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("清空", "Clear"),
+                  onClick: () => edit(""),
+                  children: /* @__PURE__ */ a3(X, { size: 17 })
+                }
+              ) : null
             ] }),
             /* @__PURE__ */ a3(
               "textarea",
@@ -12357,6 +13234,7 @@
               input && "speechSynthesis" in window ? /* @__PURE__ */ a3(
                 "button",
                 {
+                  type: "button",
                   class: "icon-button",
                   title: t3("朗读原文", "Listen to original"),
                   onClick: () => {
@@ -12365,11 +13243,12 @@
                   },
                   children: /* @__PURE__ */ a3(Volume2, { size: 18 })
                 }
-              ) : /* @__PURE__ */ a3("button", { class: "link", onClick: paste, children: [
+              ) : null,
+              /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: paste, children: [
                 /* @__PURE__ */ a3(Clipboard, { size: 15 }),
                 t3("粘贴", "Paste")
               ] }),
-              !input && /* @__PURE__ */ a3("button", { class: "link", onClick: example, children: [
+              input ? null : /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: example, children: [
                 t3("试试例句", "Try an example"),
                 /* @__PURE__ */ a3(ArrowRight, { size: 13 })
               ] }),
@@ -12382,41 +13261,140 @@
           /* @__PURE__ */ a3("div", { class: "pane output", children: [
             /* @__PURE__ */ a3("div", { class: "pane-label", children: [
               /* @__PURE__ */ a3("span", { children: t3("译文", "Translation") }),
-              busy && /* @__PURE__ */ a3(LoaderCircle, { size: 18, class: "spin" })
+              busy ? /* @__PURE__ */ a3(LoaderCircle, { size: 18, class: "spin" }) : stale && hasOutput ? /* @__PURE__ */ a3("span", { class: "stale-bar", children: [
+                /* @__PURE__ */ a3("span", { class: "stale-badge", children: t3("已过期", "Outdated") }),
+                /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    type: "button",
+                    class: "link",
+                    disabled: !input.trim(),
+                    onClick: () => {
+                      start();
+                    },
+                    children: [
+                      /* @__PURE__ */ a3(RotateCw, { size: 13 }),
+                      t3("重新翻译", "Re-translate")
+                    ]
+                  }
+                )
+              ] }) : null
             ] }),
-            failure ? /* @__PURE__ */ a3("p", { class: "warning", children: [
-              failure,
-              " ",
-              /* @__PURE__ */ a3("button", { class: "link", onClick: () => changePage("services"), children: t3("检查设置", "Check settings") })
-            ] }) : /* @__PURE__ */ a3(
+            /* @__PURE__ */ a3(
               "div",
               {
-                class: "translation" + (result ? "" : " placeholder"),
+                class: "translation" + (hasOutput || busy ? "" : " placeholder"),
                 dir: "auto",
                 lang: s3.target,
                 "aria-live": "polite",
-                children: result || (busy ? t3("正在翻译…", "Translating…") : t3("译文将在这里显示", "Your translation will appear here"))
+                children: segments2.length ? segments2.map((seg, i4) => seg.status === "error" ? /* @__PURE__ */ a3("div", { class: "segment-error warning", role: "alert", children: [
+                  /* @__PURE__ */ a3("span", { children: seg.error }),
+                  /* @__PURE__ */ a3("span", { class: "segment-error-actions", children: [
+                    /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "link",
+                        disabled: busy || stale,
+                        onClick: () => {
+                          retrySegment(i4);
+                        },
+                        children: [
+                          /* @__PURE__ */ a3(RotateCw, { size: 13 }),
+                          t3("重试", "Retry")
+                        ]
+                      }
+                    ),
+                    /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: () => changePage("services"), children: t3("检查设置", "Check settings") })
+                  ] })
+                ] }, seg.id) : seg.status === "done" ? /* @__PURE__ */ a3("span", { class: "segment-text", children: [
+                  seg.translated,
+                  seg.delimiter
+                ] }, seg.id) : seg.status === "pending" && busy ? /* @__PURE__ */ a3("span", { class: "segment-pending", children: [
+                  t3("正在翻译…", "Translating…"),
+                  seg.delimiter
+                ] }, seg.id) : null) : busy ? t3("正在翻译…", "Translating…") : t3("译文将在这里显示", "Your translation will appear here")
               }
             ),
-            /* @__PURE__ */ a3("div", { class: "pane-footer", children: result && !busy && /* @__PURE__ */ a3(TextActions, { original: input, result, source: s3.source, target: s3.target }) })
+            /* @__PURE__ */ a3("div", { class: "pane-footer", children: translatedText.trim() && !busy ? /* @__PURE__ */ a3(
+              TextActions,
+              {
+                original: input,
+                result: translatedText,
+                source: s3.source,
+                target: s3.target
+              }
+            ) : null })
           ] })
         ] }),
         /* @__PURE__ */ a3("footer", { class: "tool-footer", children: [
           /* @__PURE__ */ a3("small", { children: /* @__PURE__ */ a3(Processing, { provider: s3.provider }) }),
-          busy ? /* @__PURE__ */ a3("button", { class: "secondary", onClick: reset, children: [
+          busy ? /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: stop, children: [
             /* @__PURE__ */ a3(Square, { size: 15 }),
             t3("停止", "Stop")
-          ] }) : /* @__PURE__ */ a3("button", { class: "primary", disabled: !input.trim(), onClick: start, children: [
+          ] }) : /* @__PURE__ */ a3("button", { type: "button", class: "primary", disabled: !input.trim(), onClick: start, children: [
             /* @__PURE__ */ a3(Languages, { size: 18 }),
             t3("翻译", "Translate"),
             /* @__PURE__ */ a3("kbd", { children: [
-              "Ctrl ",
+              mac ? "⌘" : "Ctrl",
+              " ",
               /* @__PURE__ */ a3(CornerDownLeft, { size: 11 })
             ] })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ a3("div", { class: "links-grid", children: buttons.filter((item) => !!0 || item.icon !== ScanLine).map(({ icon: Icon2, title, sub, action }) => /* @__PURE__ */ a3("button", { class: "card tool-link", onClick: action, children: [
+      history.length > 0 ? /* @__PURE__ */ a3("section", { class: "card history-panel", children: [
+        /* @__PURE__ */ a3("div", { class: "history-header", children: [
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "history-toggle",
+              "aria-expanded": historyOpen,
+              onClick: () => setHistoryOpen((open) => !open),
+              children: [
+                /* @__PURE__ */ a3(RotateCcwClock, { size: 15 }),
+                /* @__PURE__ */ a3("span", { children: t3("最近翻译", "Recent translations") }),
+                /* @__PURE__ */ a3("span", { class: "history-count", children: history.length }),
+                historyOpen ? /* @__PURE__ */ a3(ChevronUp, { size: 15 }) : /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+              ]
+            }
+          ),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "link",
+              onClick: () => {
+                setHistory([]), setHistoryOpen(!1);
+              },
+              children: [
+                /* @__PURE__ */ a3(Trash, { size: 13 }),
+                t3("清空", "Clear")
+              ]
+            }
+          )
+        ] }),
+        historyOpen ? /* @__PURE__ */ a3("div", { class: "history-list", children: history.map((entry2) => /* @__PURE__ */ a3(
+          "button",
+          {
+            type: "button",
+            class: "history-item",
+            onClick: () => restoreHistory(entry2),
+            children: [
+              /* @__PURE__ */ a3("span", { class: "history-langs", children: [
+                languageName(entry2.source, s3.locale),
+                " → ",
+                languageName(entry2.target, s3.locale)
+              ] }),
+              /* @__PURE__ */ a3("span", { class: "history-source", children: entry2.input }),
+              /* @__PURE__ */ a3("span", { class: "history-translation", children: entry2.translation })
+            ]
+          },
+          entry2.id
+        )) }) : null
+      ] }) : null,
+      /* @__PURE__ */ a3("div", { class: "links-grid", children: buttons.filter((item) => !!0 || item.icon !== ScanLine).map(({ icon: Icon2, title, sub, action }) => /* @__PURE__ */ a3("button", { type: "button", class: "card tool-link", onClick: action, children: [
         /* @__PURE__ */ a3("span", { class: "tile", children: /* @__PURE__ */ a3(Icon2, { size: 20 }) }),
         /* @__PURE__ */ a3("div", { children: [
           /* @__PURE__ */ a3("b", { children: title }),
@@ -12686,8 +13664,8 @@
       }
       for (let [row, tail] of this.endings)
         active2.has(row) || (tail.remove(), this.endings.delete(row));
-      for (let [node, entry] of this.edits)
-        visited.has(node) || (node.data === entry.after && (node.data = entry.before), this.edits.delete(node));
+      for (let [node, entry2] of this.edits)
+        visited.has(node) || (node.data === entry2.after && (node.data = entry2.before), this.edits.delete(node));
     }
   };
 
@@ -12697,12 +13675,12 @@
     "article :is(.tweet-text,.js-quoted-tweet-text)",
     // X also serves a layout without tweetText on detail and embedded posts.
     ":is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)"
-  ].join(","), tweetBodies = [
+  ].join(","), articleText = ":is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body)", tweetBodies = [
     postText,
     description,
     ':is([data-testid="card.layoutSmall.detail"],[data-testid="card.layoutLarge.detail"],[data-testid=developerBuiltCardContainer]) > div:nth-child(2):not(:has([role=heading],h2,h3,[data-testid$=".title"]))',
     "[data-testid=twitterArticleTitle]",
-    ":is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)",
+    articleText + " :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)",
     '[data-testid="card.layoutLarge.detail"] [data-testid$=".title"]',
     '[data-testid="card.layoutSmall.detail"] [data-testid$=".title"]',
     '[data-testid="card.wrapper"] :is(h2,h3,[role=heading])'
@@ -12740,10 +13718,10 @@
       ':is([data-testid=replyingTo],[data-testid=tweetReplyContext]) a[href="/' + handle2 + '" i]'
     );
     if (!explicit && !replyLabel && !thread) return;
-    let permalink = "/" + handle2 + "/status/" + id;
+    let permalink2 = "/" + handle2 + "/status/" + id;
     for (let time of scope.querySelectorAll("article a[href] time")) {
       let link = time.closest("a");
-      if (!link || link.origin !== location.origin || link.pathname.toLowerCase() !== permalink.toLowerCase() || link.closest(quote))
+      if (!link || link.origin !== location.origin || link.pathname.toLowerCase() !== permalink2.toLowerCase() || link.closest(quote))
         continue;
       let focus = link.closest("article");
       if (!focus || focus === article || !(focus.compareDocumentPosition(article) & Node.DOCUMENT_POSITION_FOLLOWING))
@@ -12808,10 +13786,38 @@
       };
     }
   }
+  function longPostBody(parent) {
+    return twitter && (parent.matches(postText) || !!parent.closest(articleText));
+  }
+  function textWrapper(parent) {
+    let box = parent.parentElement;
+    if (box?.tagName === "DIV" && box.childElementCount === 1 && !box.matches("[role],[data-testid]") && !Array.from(box.childNodes).some((node) => node instanceof Text && node.data.trim()))
+      return box;
+  }
+  var moreControl = "[data-testid=tweet-text-show-more-link]";
+  function watchPreview(parent, refresh) {
+    if (!longPostBody(parent)) return;
+    let wrapper = textWrapper(parent), more = parent.querySelector(moreControl) ?? (wrapper ?? parent).parentElement?.querySelector(
+      ":scope > " + moreControl + ",:scope > div > " + moreControl
+    );
+    if (!more) return;
+    let observer = new MutationObserver((records) => {
+      records.some(
+        (record3) => record3.attributeName === "aria-expanded" || record3.target instanceof Element && !record3.target.closest(tweetControls + ",[data-open-translate]")
+      ) && refresh();
+    }), styles = { attributeFilter: ["style", "class"] };
+    return observer.observe(parent, { ...styles, subtree: !0 }), wrapper && observer.observe(wrapper, styles), observer.observe(more, { attributeFilter: ["aria-expanded"] }), observer;
+  }
   function fitTweet(parent) {
-    if (!(parent.scrollHeight <= parent.clientHeight + 1 || !Number.parseInt(getComputedStyle(parent).webkitLineClamp) || parent.parentElement?.querySelector("[data-testid=tweet-text-show-more-link]")))
-      return parent.dataset.otUnclamp = "true", () => {
-        delete parent.dataset.otUnclamp;
+    let post = longPostBody(parent), wrapper = post && textWrapper(parent), changed = [];
+    for (let box of [parent, wrapper]) {
+      if (!box || box.hasAttribute("data-ot-unclamp") || box.scrollHeight <= box.clientHeight + 1) continue;
+      let style = getComputedStyle(box);
+      (Number.parseInt(style.webkitLineClamp) || post && Number.parseFloat(style.maxHeight) > 0 && /^(hidden|clip)$/.test(style.overflowY)) && (box.dataset.otUnclamp = "true", changed.push(box));
+    }
+    if (changed.length)
+      return () => {
+        for (let box of changed) delete box.dataset.otUnclamp;
       };
   }
 
@@ -13137,10 +14143,10 @@
     return selectors && validSelector(selectors) && (independent || document.querySelector(selectors)) ? selectors : document.querySelector("#mastodon") ? ".status__content__text,.status__content--text" : document.querySelector('meta[property="og:site_name"][content="Nitter"]') ? ".tweet-content,.quote-text" : "";
   }
   function articleRegion() {
-    let paragraphs3 = document.querySelectorAll("p");
-    if (paragraphs3.length < 3 || paragraphs3.length > 800) return "";
+    let paragraphs2 = document.querySelectorAll("p");
+    if (paragraphs2.length < 3 || paragraphs2.length > 800) return "";
     let totals = /* @__PURE__ */ new Map(), best = 0, total = 0, count = 0, seed;
-    for (let p3 of paragraphs3) {
+    for (let p3 of paragraphs2) {
       if (p3.closest(
         'aside,nav,footer,form,[role=navigation],[hidden],[aria-hidden=true],[contenteditable],[id*="comment" i],[class*="comment" i],[translate=no],.notranslate,.sidebar,[data-open-translate]'
       ))
@@ -13176,8 +14182,16 @@
     "meet.google.com": ".iOzk7,.ygicle",
     "teams.microsoft.com": '[data-tid="closed-caption-text"]',
     "teams.live.com": '[data-tid="closed-caption-text"]',
+    "teams.cloud.microsoft": '[data-tid="closed-caption-text"]',
     "app.zoom.us": ".live-transcription-subtitle__item,.closed-caption-subtitle__item"
-  }, xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
+  };
+  function meetingSelector(host) {
+    let normalized = host.toLowerCase();
+    if (Object.hasOwn(meetings, normalized)) return meetings[normalized];
+    if (/(?:^|\.)teams\.cloud\.microsoft$/.test(normalized)) return meetings["teams.cloud.microsoft"];
+    if (/(?:^|\.)zoom\.us$/.test(normalized)) return meetings["app.zoom.us"];
+  }
+  var xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
 
   // src/content/segments.ts
   var own = "[data-open-translate]", modalHidden = "[hidden],[inert],[aria-hidden=true]", persistentForbidden = [
@@ -13249,7 +14263,7 @@
     if (cached !== void 0) return cached;
     let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector, value = [
       base,
-      twitter ? xCaptions : Object.hasOwn(meetings, host) && meetings[host],
+      twitter ? xCaptions : meetingSelector(host),
       literal,
       twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions(),
       rule?.exclude,
@@ -13290,7 +14304,7 @@
     return post && !post.querySelector(blocksInsidePost) ? post : void 0;
   }
   function serialize(nodes, skip2, enhance, post, checkStyle = !1) {
-    let marks = [], textNodes2 = [];
+    let marks = [], textNodes = [];
     function token(mark) {
       return `⟦${marks.push(mark) - 1}⟧`;
     }
@@ -13298,7 +14312,7 @@
     function read2(node) {
       if (node.nodeType === Node.TEXT_NODE) {
         let value = (node.textContent ?? "").replace(marker, keep);
-        return twitter ? (checkStyle && value.trim() && textNodes2.push(node), value) : post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
+        return twitter ? (checkStyle && value.trim() && textNodes.push(node), value) : post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
       }
       if (!(node instanceof HTMLElement) || node.matches(own) || checkStyle && hidden(node)) return "";
       if (node.matches("code,kbd,samp,var")) return token({ type: "code", value: node.textContent ?? "" });
@@ -13307,9 +14321,9 @@
       if (post && node instanceof HTMLImageElement && node.alt.length <= 24 && /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(node.alt) && !new RegExp("\\p{L}", "u").test(node.alt))
         return token({ type: "emoji", value: node.alt });
       if (node instanceof HTMLAnchorElement && (twitter || /^https?:$/.test(node.protocol))) {
-        let safe = /^https?:$/.test(node.protocol), open = safe ? token({ type: "open", tag: "a", href: node.href }) : "", start = marks.length, editable = textNodes2.length, label2 = inner(node);
+        let safe = /^https?:$/.test(node.protocol), open = safe ? token({ type: "open", tag: "a", href: node.href }) : "", start = marks.length, editable = textNodes.length, label2 = inner(node);
         if (twitter) {
-          textNodes2.length = editable;
+          textNodes.length = editable;
           let visible = compact(
             label2.replace(marker, (_3, id) => {
               let mark = marks[Number(id)];
@@ -13341,7 +14355,7 @@
       (breaks) => " " + Array.from(breaks, () => token({ type: "newline" })).join("") + `
 `
     ).replace(marker, (key, id) => marks[Number(id)]?.type === "br" ? " " + key + `
-` : key), marks, textNodes: textNodes2 } : { text: compact(joined), marks, textNodes: void 0 };
+` : key), marks, textNodes } : { text: compact(joined), marks, textNodes: void 0 };
   }
   function richText(host, translated, marks) {
     let stack = [], current3 = () => stack.at(-1)?.el ?? host, cursor = 0;
@@ -13350,7 +14364,7 @@
       let mark = marks[Number(match[1])];
       if (mark?.type === "open") {
         if (mark.tag === "a") {
-          let openAnchor = stack.findIndex((entry) => entry.tag === "a");
+          let openAnchor = stack.findIndex((entry2) => entry2.tag === "a");
           openAnchor !== -1 && (stack.length = openAnchor);
         }
         let tag = document.createElement(mark.tag);
@@ -13390,6 +14404,12 @@
         return !0;
     return !1;
   }
+  function fitsSegment(parent, text, marks) {
+    return fitsRequest(text, marks) || text.length <= 12e4 && marks.length <= 4096 && longPostBody(parent);
+  }
+  function fitsRequest(text, marks) {
+    return text.length <= 3e4 && marks.length <= 500;
+  }
   function segments(parent, s3, include, rule, { manual = !1, bio = !1, ctx } = {}) {
     if (twitter && !bio && !readableTweet(parent)) return [];
     let skip2, blocks, post, hint;
@@ -13409,7 +14429,7 @@
       let nodes = run;
       if (run = [], !nodes.length) return;
       let { text, marks } = serialize(nodes, skip2, s3.enhance, !!post);
-      !hasWords(text) || text.length > 3e4 || marks.length > 500 || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint, bio });
+      !hasWords(text) || !fitsSegment(parent, text, marks) || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint, bio });
     };
     for (let child of parent.childNodes) {
       if (child instanceof Element) {
@@ -13470,22 +14490,29 @@
     let { parent, nodes, hint } = segment;
     if (!parent.isConnected || twitter && ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule, !1, segment.bio)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
       return;
-    let { text, marks, textNodes: textNodes2 } = serialize(
+    let { text, marks, textNodes } = serialize(
       nodes,
       excluded(rule, twitter),
       s3.enhance,
       twitter || s3.enhance && postParagraph(parent) === parent,
       !0
     );
-    if (!(!hasWords(text) || text.length > 3e4 || marks.length > 500) && !skipTarget(text, s3, hint))
-      return { ...segment, text, marks, textNodes: textNodes2 };
+    if (!(!hasWords(text) || !fitsSegment(parent, text, marks)) && !skipTarget(text, s3, hint))
+      return { ...segment, text, marks, textNodes };
   }
 
   // src/content/style.ts
+  var sheets = /* @__PURE__ */ new WeakMap();
+  function getSheet(doc, text) {
+    let byText = sheets.get(doc), style = byText?.get(text);
+    return style || (style = new CSSStyleSheet(), style.replaceSync(text), byText || (byText = /* @__PURE__ */ new Map(), sheets.set(doc, byText)), byText.set(text, style)), style;
+  }
   function addSheet(target, text) {
     try {
-      let style = new CSSStyleSheet();
-      style.replaceSync(text), target.adoptedStyleSheets = [...target.adoptedStyleSheets, style];
+      let adopted = target.adoptedStyleSheets;
+      if (!adopted) throw new Error("adoptedStyleSheets unavailable");
+      let doc = (target instanceof Document ? target : target.ownerDocument) ?? document, style = getSheet(doc, text);
+      adopted.includes(style) || (target.adoptedStyleSheets = [...adopted, style]);
     } catch {
       let style = document.createElement("style");
       style.textContent = text, target instanceof Document ? (target.head ?? target.documentElement).append(style) : target.append(style);
@@ -13546,17 +14573,30 @@
     }
     parent.append(host);
   }
-  function replaceSimpleText(item, result) {
+  function simpleTextNode(item, result) {
     if (item.nodes.length !== 1 || item.marks.length || !result.trim()) return;
     let node = item.nodes[0];
     for (; node instanceof HTMLElement && node.childNodes.length === 1; ) node = node.firstChild;
-    if (!(node instanceof Text) || compact(node.data) !== item.text || /[\r\n]/.test(node.data.trim()))
-      return;
-    let text = node, before = originalTexts.get(text) ?? text.data;
+    if (!(!(node instanceof Text) || compact(node.data) !== item.text || /[\r\n]/.test(node.data.trim())))
+      return node;
+  }
+  function replaceSimpleText(item, result) {
+    let text = simpleTextNode(item, result);
+    if (!text) return;
+    let before = originalTexts.get(text) ?? text.data;
     originalTexts.set(text, before);
     let after = before.slice(0, before.length - before.trimStart().length) + result.trim() + before.slice(before.trimEnd().length);
-    return text.data = after, {
+    text.data = after;
+    let restored = !1;
+    return {
+      intact() {
+        if (restored || !text.isConnected || text.data !== after) return !1;
+        let cur = item.nodes[0];
+        for (; cur instanceof HTMLElement && cur.childNodes.length === 1; ) cur = cur.firstChild;
+        return cur === text;
+      },
       restore() {
+        restored = !0;
         let stored = originalTexts.get(text);
         originalTexts.delete(text), stored !== void 0 && text.data === after && (text.data = stored);
       }
@@ -13584,11 +14624,71 @@
         parent.dataset.otSource === label && delete parent.dataset.otSource;
       };
   }
-  function renderSegment(item, translation, s3, index2) {
+  var segmentStyle = `
+  a {color:inherit;text-underline-offset:.15em}
+  .twitter a {color:var(--ot-link,inherit)}
+  code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
+  .text{display:block;margin-block-start:.35em}
+  .text.only{display:inline;margin-block-start:0}
+  .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
+  .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
+  .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
+  .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
+  .blur:is(:hover,:focus){filter:none}
+  ${sourceStyle}
+  @media print{.blur{filter:none}}
+`;
+  function measureSegment(item, translation, s3, index2) {
     let result = translation.text, label = sourceLabel(item, translation, s3);
     (twitter || item.bio) && (result = alignTweetBreaks(item, result));
     let parent = item.parent, only = s3.mode === "only";
-    if (!twitter && only && s3.scale === 100) {
+    if (!twitter && only && s3.scale === 100 && simpleTextNode(item, result))
+      return { item, result, label, s: s3, index: index2, only, simpleText: !0, size: 16 };
+    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, layout;
+    if (!twitter && !only) {
+      let existing = parentLayouts.get(parent);
+      if (existing)
+        layout = {
+          isGrid: existing.isGrid,
+          isFlexRow: existing.isFlexRow,
+          isFlexNowrap: existing.isFlexNowrap,
+          placeAfter: existing.placeAfter
+        };
+      else {
+        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flexRow = (parentDisplay === "flex" || parentDisplay === "inline-flex") && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
+        layout = {
+          isGrid: grid,
+          isFlexRow: flexRow,
+          isFlexNowrap: flexNowrap,
+          placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font)
+        };
+      }
+    }
+    let twitterLineHeight, linkColor;
+    if (twitter) {
+      s3.scale !== 100 && (twitterLineHeight = String(
+        Number.parseFloat(font.lineHeight) / Number.parseFloat(font.fontSize) || 1.35
+      ));
+      let link = parent.querySelector("a[href]");
+      link && (linkColor = getComputedStyle(link).color);
+    }
+    return {
+      item,
+      result,
+      label,
+      s: s3,
+      index: index2,
+      only,
+      simpleText: !1,
+      size: size2,
+      twitterLineHeight,
+      linkColor,
+      layout
+    };
+  }
+  function commitSegment(prepared) {
+    let { item, result, label, s: s3, index: index2, only, size: size2, twitterLineHeight, linkColor } = prepared, parent = item.parent;
+    if (prepared.simpleText) {
       let rendered = replaceSimpleText(item, result);
       if (rendered) return rendered;
     }
@@ -13605,72 +14705,41 @@
     }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlex = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
-    if (!twitter && !only) {
+    let display = only ? "inline" : "block", undo = [], isGrid = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
+    if (!twitter && !only && prepared.layout) {
       let layout = parentLayouts.get(parent);
-      if (!layout) {
-        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flex = parentDisplay === "flex" || parentDisplay === "inline-flex", flexRow = flex && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
-        layout = {
-          isGrid: grid,
-          isFlex: flex,
-          isFlexRow: flexRow,
-          isFlexNowrap: flexNowrap,
-          placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
-          count: 0
-        }, parentLayouts.set(parent, layout);
-      }
-      ({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
+      layout || (layout = { ...prepared.layout, count: 0 }, parentLayouts.set(parent, layout)), { isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout, layout.count++;
       let trackedLayout = layout;
       undo.push(() => {
         parentLayouts.get(parent) === trackedLayout && (trackedLayout.count--, trackedLayout.count <= 0 && (trackedLayout.restoreWrap?.(), parentLayouts.delete(parent)));
       });
     }
-    let layoutStyle = "flex-basis:100%;";
-    if (placeAfter || isFlex && !isFlexRow)
-      layoutStyle = "";
-    else if (isGrid)
-      layoutStyle = "grid-column:1 / -1!important;";
-    else if (isFlexNowrap) {
-      layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
-      let trackedLayout = parentLayouts.get(parent);
-      if (trackedLayout && !trackedLayout.restoreWrap) {
-        let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
-        parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
-          parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
-        };
-      }
-    }
-    if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter) {
-      host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.scale !== 100 && host.style.setProperty(
-        "line-height",
-        String(Number.parseFloat(font.lineHeight) / Number.parseFloat(font.fontSize) || 1.35),
-        "important"
-      );
-      let link = parent.querySelector("a[href]");
-      link && host.style.setProperty("--ot-link", getComputedStyle(link).color), host.addEventListener("click", (event) => {
-        event.composedPath().some((el) => el instanceof HTMLAnchorElement) && event.stopPropagation();
-      });
-    }
+    let layoutStyle = "";
+    if (!placeAfter)
+      if (isGrid)
+        layoutStyle = "grid-column:1 / -1!important;";
+      else if (isFlexNowrap) {
+        layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
+        let trackedLayout = parentLayouts.get(parent);
+        if (trackedLayout && !trackedLayout.restoreWrap) {
+          let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
+          parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
+            parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
+          };
+        }
+      } else isFlexRow && (layoutStyle = "flex-basis:100%;");
+    twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter && (host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, twitterLineHeight && host.style.setProperty("line-height", twitterLineHeight, "important"), linkColor && host.style.setProperty("--ot-link", linkColor), host.addEventListener("click", (event) => {
+      event.composedPath().some((el) => el instanceof HTMLAnchorElement) && event.stopPropagation();
+    }));
     let root = host.attachShadow({ mode: "open" });
-    addSheet(
-      root,
-      `
-    a {color:${twitter ? "var(--ot-link,inherit)" : "inherit"};text-underline-offset:.15em}
-    code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
-    .text{display:${display};margin-block-start:${only ? "0" : ".35em"};--accent:${s3.accent}}
-    .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
-    .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
-    .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
-    .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
-    .blur:is(:hover,:focus){filter:none}
-    ${label ? sourceStyle : ""}
-    @media print{.blur{filter:none}}
-  `
-    );
+    addSheet(root, segmentStyle);
     let content = document.createElement("span");
-    twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
+    twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "only plain" : s3.style) + (twitter ? " twitter" : ""), content.style.setProperty("--accent", s3.accent), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
     let controls = twitter && parent.querySelector(tweetControls);
-    if (placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling), only) {
+    placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
+    let checks = [];
+    if (only) {
+      checks.push(() => host.isConnected && host.parentNode === parent);
       let shadow = parent.getRootNode() instanceof ShadowRoot, conceal = (node) => {
         if (node instanceof HTMLElement) {
           if (controls) {
@@ -13681,18 +14750,22 @@
             }
           }
           let previous = node.getAttribute("data-ot-concealed");
-          if (node.dataset.otConcealed = "true", shadow) {
+          node.dataset.otConcealed = "true";
+          let expectedText = node.textContent;
+          if (shadow) {
             let hadStyle = node.hasAttribute("style"), display2 = node.style.getPropertyValue("display"), priority = node.style.getPropertyPriority("display");
             node.style.setProperty("display", "none", "important"), undo.push(() => {
               node.style.display === "none" && (display2 ? node.style.setProperty("display", display2, priority) : node.style.removeProperty("display"), !hadStyle && !node.getAttribute("style") && node.removeAttribute("style"));
             });
           }
-          undo.push(() => {
+          checks.push(
+            () => node.isConnected && node.dataset.otConcealed === "true" && (!shadow || node.style.display === "none") && node.textContent === expectedText
+          ), undo.push(() => {
             previous === null ? delete node.dataset.otConcealed : node.setAttribute("data-ot-concealed", previous);
           });
         } else if (node.nodeType === Node.TEXT_NODE) {
           let text = node, before = originalTexts.get(text) ?? text.data;
-          originalTexts.set(text, before), text.data = "", undo.push(() => {
+          originalTexts.set(text, before), text.data = "", checks.push(() => text.isConnected && text.data === ""), undo.push(() => {
             let stored = originalTexts.get(text);
             originalTexts.delete(text), stored !== void 0 && text.data === "" && (text.data = stored);
           });
@@ -13705,6 +14778,7 @@
     let restored = !1;
     return {
       host,
+      ...only ? { intact: () => !restored && checks.every((check2) => check2()) } : {},
       restore() {
         if (!restored) {
           restored = !0, host.remove();
@@ -13780,6 +14854,9 @@
       if (!child || child === hit || child.getRootNode() !== hit.shadowRoot) break;
       hit = child;
     }
+    return readingNode(tasks, hit);
+  }
+  function readingNode(tasks, hit) {
     for (let el = hit; el; el = parentOf(el)) {
       if (!(el instanceof HTMLElement)) continue;
       if (el.dataset.openTranslate === "translation") {
@@ -13796,15 +14873,15 @@
       if (group) return group.find((t3) => t3.item.nodes.some((n2) => n2.contains(hit))) ?? group[0];
     }
   }
-  function scrollContainer(parent) {
+  function scrollContainer(parent, allowTop = !1) {
     let root = document.scrollingElement;
     for (let node = parent; node && node !== root; node = parentOf(node)) {
       let css = getComputedStyle(node);
-      if (/^(auto|scroll|overlay)$/.test(css.overflowY) && node.scrollHeight > node.clientHeight && node.scrollTop > 0)
+      if (/^(auto|scroll|overlay)$/.test(css.overflowY) && node.scrollHeight > node.clientHeight && (allowTop || node.scrollTop > 0))
         return node;
       if (css.position === "fixed" || css.position === "sticky") return;
     }
-    return root && root.scrollTop > 0 ? root : void 0;
+    return root && (allowTop || root.scrollTop > 0) ? root : void 0;
   }
   function textBox(item) {
     let range = document.createRange();
@@ -13842,13 +14919,17 @@
       }));
     });
   }
-  function readingPosition(tasks, changing) {
+  function readingBlock(tasks, changing) {
     if (!tasks.size || !document.elementFromPoint || !document.scrollingElement || document.hidden) return;
     let view = window.visualViewport, height = view?.height ?? innerHeight, width = view?.width ?? innerWidth, x4 = (view?.offsetLeft ?? 0) + width / 2, y3 = (view?.offsetTop ?? 0) + height * 0.3;
     if (changing && changing.getBoundingClientRect().top > y3 + 48) return;
     let block = atPoint(tasks, x4, y3) ?? atPoint(tasks, x4, y3 + 48) ?? atPoint(tasks, x4, y3 - 48) ?? atPoint(tasks, x4 - width * 0.2, y3) ?? atPoint(tasks, x4 + width * 0.2, y3);
-    if (!block) return;
-    let { item } = block, parent = item.parent, scroller = scrollContainer(parent);
+    if (block) return { block, y: y3 };
+  }
+  function readingPosition(tasks, changing) {
+    let hit = readingBlock(tasks, changing);
+    if (!hit) return;
+    let { block, y: y3 } = hit, { item } = block, parent = item.parent, scroller = scrollContainer(parent);
     if (!scroller) return;
     settling.get(scroller)?.();
     let changingSelf = !changing || changing === parent, parentBox = parent.getBoundingClientRect(), host = block.rendered?.host, hostBox = host?.getBoundingClientRect(), onTranslation = hostBox && hostBox.top <= y3 && hostBox.bottom >= y3, box = parentBox, row = -1, count = 0;
@@ -13878,12 +14959,158 @@
       delta && scroller.scrollBy({ top: delta, behavior: "instant" });
     };
     return () => {
-      adjust(), twitter && !changing && parent.isConnected && followLayout(parent, scroller, adjust);
+      adjust(), (!changing || twitter) && parent.isConnected && followLayout(parent, scroller, adjust);
+    };
+  }
+
+  // src/content/reading-history.ts
+  function fingerprint(value) {
+    let hash = 0;
+    for (let i4 = 0; i4 < value.length; i4++) hash = Math.imul(31, hash) + value.charCodeAt(i4) | 0;
+    return hash;
+  }
+  function permalink(article) {
+    for (let time of article.querySelectorAll("a[href] time")) {
+      let link = time.closest("a"), embedded = link?.parentElement?.closest("[role=link]");
+      if (!link || link.origin !== location.origin || link.closest("article") !== article || embedded && embedded !== article && article.contains(embedded) || link.closest("[data-testid=quoteTweet],[data-slot=embedded-tweet-frame]"))
+        continue;
+      let id = /^\/(?:\w+|i\/web)\/status\/(\d{1,22})\/?$/.exec(link.pathname)?.[1];
+      if (id) return id;
+    }
+  }
+  function offset(el, root) {
+    return el.getBoundingClientRect().top - (root === document.scrollingElement ? 0 : root.getBoundingClientRect().top);
+  }
+  function visibleAnchor(el) {
+    return el.isConnected && !el.closest("[hidden],[inert],[aria-hidden=true]") && el.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) && el.getBoundingClientRect().height > 0;
+  }
+  function remember(tasks, clicked) {
+    if (!tasks.size || document.hidden) return;
+    let block = readingBlock(tasks)?.block ?? (clicked && readingNode(tasks, clicked)), article = twitter && (clicked?.closest("article") ?? block?.item.parent.closest("article")), post = article && permalink(article), el = article && post ? article : block?.item.parent;
+    if (!el || !visibleAnchor(el)) return;
+    let scroller = scrollContainer(el);
+    if (!scroller) return;
+    let position2 = { top: offset(el, scroller), nested: scroller !== document.scrollingElement };
+    if (post) return { post, ...position2 };
+    if (!block) return;
+    let text = block.item.text;
+    return { text: fingerprint(text), length: text.length, ...position2 };
+  }
+  function locate(anchor, tasks, previous) {
+    if ("post" in anchor) {
+      if (previous && visibleAnchor(previous) && permalink(previous) === anchor.post) return previous;
+      for (let time of document.querySelectorAll(
+        'article a[href*="/status/' + anchor.post + '"] time'
+      )) {
+        let article = time.closest("article");
+        if (article && visibleAnchor(article) && permalink(article) === anchor.post) return article;
+      }
+      return;
+    }
+    let matches = (parent) => parent.isConnected && tasks.get(parent)?.some(({ item }) => item.text.length === anchor.length && fingerprint(item.text) === anchor.text);
+    if (previous && matches(previous) && visibleAnchor(previous)) return previous;
+    let found;
+    for (let parent of tasks.keys())
+      if (!(!matches(parent) || !visibleAnchor(parent))) {
+        if (found) return;
+        found = parent;
+      }
+    return found;
+  }
+  function entry() {
+    return window.navigation?.currentEntry?.key || location.href;
+  }
+  function restore(anchor, tasks) {
+    let controller = new AbortController(), { signal } = controller, key = entry(), frame = 0, target, stop = () => controller.abort(), adjust = () => {
+      if (frame = 0, document.hidden || entry() !== key) return stop();
+      if (target = locate(anchor, tasks, target), !target) return;
+      let root = scrollContainer(target, !0);
+      if (!root || anchor.nested !== (root !== document.scrollingElement)) return;
+      let delta = Math.round(offset(target, root)) - Math.round(anchor.top);
+      delta && root.scrollBy({ top: delta, behavior: "instant" });
+    }, schedule = () => {
+      !frame && !signal.aborted && (frame = requestAnimationFrame(adjust));
+    }, observer = new MutationObserver(schedule);
+    observer.observe(document.documentElement, {
+      subtree: !0,
+      attributeFilter: ["style", "class"]
+    });
+    for (let type of [
+      "pointerdown",
+      "touchstart",
+      "touchmove",
+      "wheel",
+      "keydown",
+      "visibilitychange",
+      "pagehide"
+    ])
+      window.addEventListener(type, stop, { signal, capture: !0, passive: !0 });
+    for (let type of ["scroll", "resize", "load"])
+      window.addEventListener(type, schedule, { signal, capture: !0, passive: !0 });
+    let timeout = window.setTimeout(stop, 3e3);
+    return signal.addEventListener(
+      "abort",
+      () => {
+        observer.disconnect(), target = void 0, cancelAnimationFrame(frame), clearTimeout(timeout);
+      },
+      { once: !0 }
+    ), schedule(), { stop, schedule };
+  }
+  function readingHistory(tasks) {
+    if (!document.elementFromPoint || !window.addEventListener) return;
+    let controller = new AbortController(), options = { signal: controller.signal, capture: !0, passive: !0 }, saved = /* @__PURE__ */ new Map(), current3 = entry(), pending, clickedAt = -1 / 0, save = (el) => {
+      let anchor = remember(tasks, el);
+      saved.delete(current3), anchor && saved.set(current3, anchor), saved.size > 16 && saved.delete(saved.keys().next().value);
+    };
+    function enter(traversal, persisted = !1) {
+      let next = entry();
+      if (!persisted && next === current3 && (!traversal || pending)) return;
+      pending?.stop(), pending = void 0, current3 = next, clickedAt = -1 / 0;
+      let anchor = traversal && saved.get(current3);
+      anchor && (pending = restore(anchor, tasks));
+    }
+    return window.addEventListener(
+      "click",
+      (event) => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        let el = event.composedPath().find((n2) => n2 instanceof Element);
+        !(el instanceof Element) || !el.closest("a[href],article,[role=link]") || (save(el), clickedAt = performance.now());
+      },
+      options
+    ), window.navigation?.addEventListener(
+      "navigate",
+      (event) => {
+        event.navigationType === "replace" || event.navigationType === "reload" || performance.now() - clickedAt > 500 && save();
+      },
+      options
+    ), window.navigation?.addEventListener(
+      "currententrychange",
+      (event) => enter(event.navigationType === "traverse"),
+      options
+    ), window.addEventListener("popstate", () => enter(!0), options), window.addEventListener(
+      "pagehide",
+      (event) => {
+        event.persisted && !document.hidden && save();
+      },
+      options
+    ), window.addEventListener(
+      "pageshow",
+      (event) => {
+        event.persisted && enter(!0, !0);
+      },
+      options
+    ), {
+      changed() {
+        enter(!1), pending?.schedule();
+      },
+      stop() {
+        controller.abort(), pending?.stop(), saved.clear();
+      }
     };
   }
 
   // src/content/reader.ts
-  var recoveryDelays = [2e3, 6e3, 15e3], attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
+  var recoveryDelays = [2e3, 6e3, 15e3], revealDelays = [150, 300, 600, 1200], maxDeferredParents = 100, attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
   function hasAncestorIn(el, set, includeSelf = !1) {
     for (let cur = includeSelf ? el : el.parentElement ?? shadowHost(el); cur; cur = cur.parentElement ?? shadowHost(cur))
       if (set.has(cur)) return !0;
@@ -13903,14 +15130,20 @@
     group = newGroup();
     tasks = /* @__PURE__ */ new Map();
     pending = [];
+    previews = /* @__PURE__ */ new WeakMap();
     active = 0;
     paused = !1;
     recovery;
     attempts = 0;
     probing = !1;
     nearby = /* @__PURE__ */ new WeakSet();
+    deferred = /* @__PURE__ */ new Map();
+    revealTimer = 0;
     include = "";
     path = "";
+    routePending = !1;
+    listeners;
+    history;
     profile = twitter ? new ProfileLabels() : void 0;
     bio;
     roots = /* @__PURE__ */ new Set();
@@ -13919,12 +15152,15 @@
     attrs = /* @__PURE__ */ new Set();
     observing = !1;
     timer = 0;
+    renderQueue = [];
+    renderFrame = 0;
+    renderTimeout;
     observer = new MutationObserver((records) => this.onMutation(records));
     viewport = new IntersectionObserver(
       (records) => {
         for (let record3 of records) {
           let parent = record3.target;
-          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : this.nearby.delete(parent);
+          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : (this.nearby.delete(parent), this.deferred.delete(parent));
         }
       },
       { rootMargin: "450px 0px" }
@@ -13944,12 +15180,96 @@
         scope: this.s.scope
       };
     }
+    routeKey() {
+      return (location.pathname ?? "") + (location.search ?? "") + (location.hash ?? "");
+    }
+    scheduleFlush() {
+      this.timer || (this.timer = window.setTimeout(() => this.flush(), 120));
+    }
+    onRoute = () => {
+      if (!this.running || !document.body) return;
+      let route = this.routeKey();
+      if (route !== this.path) {
+        if (this.path = route, this.routePending = !0, twitter) {
+          for (let parent of this.tasks.keys()) this.changes.add(parent);
+          for (let parent of this.changes) this.untrack(parent);
+          this.observer.takeRecords(), this.added.add(document.body);
+        }
+        this.scheduleFlush();
+      }
+    };
+    onReveal = () => {
+      !this.running || !this.deferred.size || this.checkDeferred(!1);
+    };
+    defer(parent) {
+      if (!(!this.running || !this.nearby.has(parent) || !parent.isConnected || !this.tasks.has(parent))) {
+        if (!this.deferred.has(parent)) {
+          if (this.deferred.size >= maxDeferredParents) return;
+          this.deferred.set(parent, 0);
+        }
+        this.scheduleReveal();
+      }
+    }
+    scheduleReveal() {
+      if (this.revealTimer || !this.running || !this.deferred.size) return;
+      let minAttempt = 1 / 0;
+      for (let attempts of this.deferred.values())
+        attempts < minAttempt && (minAttempt = attempts);
+      let delay2 = revealDelays[Math.min(minAttempt, revealDelays.length - 1)];
+      this.revealTimer = window.setTimeout(() => {
+        this.revealTimer = 0, this.checkDeferred(!0);
+      }, delay2);
+    }
+    checkDeferred(fromTimer = !1) {
+      if (!this.running || !this.deferred.size) {
+        this.deferred.clear();
+        return;
+      }
+      if (!this.paused) {
+        for (let [parent, attempts] of [...this.deferred]) {
+          let tasks = this.tasks.get(parent);
+          if (!tasks || !parent.isConnected || !this.nearby.has(parent)) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          let waiting = tasks.filter((t3) => !t3.removed && t3.state === "waiting");
+          if (!waiting.length) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          if (!this.changes.has(parent) && waiting.some((t3) => !!snapshot(t3.item, this.s, this.rule))) {
+            this.deferred.delete(parent), this.enqueue(parent);
+            continue;
+          }
+          fromTimer && (attempts + 1 >= revealDelays.length ? this.deferred.delete(parent) : this.deferred.set(parent, attempts + 1));
+        }
+        this.deferred.size && this.scheduleReveal();
+      }
+    }
+    applyInclude(next, added) {
+      if (next === this.include || next && !validSelector(next)) return !1;
+      if (this.include = next, next)
+        for (let parent of this.tasks.keys())
+          parent !== this.bio && (composedClosest(parent, next) || this.untrack(parent));
+      return document.body && added.add(document.body), !0;
+    }
+    refreshRegion(routePending, added) {
+      if (!this.running || twitter || (routePending && document.body && added.add(document.body), this.s.scope !== "article" || this.rule?.include)) return;
+      let fixed = siteRegion();
+      if (fixed) {
+        routePending && this.applyInclude(fixed, added);
+        return;
+      }
+      (routePending || !this.include && document.querySelector("main,[role=main],article") || this.include && !document.querySelector(this.include)) && this.applyInclude(region(this.s, this.rule), added);
+    }
     start(scope = this.s.scope) {
-      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname + location.search, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
+      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = this.routeKey(), this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
+      this.running = !0, this.history = readingHistory(this.tasks);
+      let controller = this.listeners = new AbortController(), { signal } = controller;
+      typeof window.addEventListener == "function" && (window.addEventListener("hashchange", this.onRoute, { signal }), window.addEventListener("popstate", this.onRoute, { signal })), typeof document.addEventListener == "function" && (document.addEventListener("transitionend", this.onReveal, { capture: !0, signal }), document.addEventListener("animationend", this.onReveal, { capture: !0, signal })), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
     }
     syncProfile() {
       if (!this.profile) return;
@@ -13998,10 +15318,18 @@
       for (let [parent, items] of byParent) this.track(parent, items);
     }
     track(parent, items, immediate = !1) {
-      items.length && (this.tasks.set(
-        parent,
-        items.map((item, index2) => ({ item, index: index2, state: "waiting" }))
-      ), immediate ? this.enqueue(parent) : this.viewport.observe(parent));
+      if (items.length) {
+        if (this.tasks.set(
+          parent,
+          items.map((item, index2) => ({ item, index: index2, state: "waiting" }))
+        ), twitter) {
+          let preview = watchPreview(parent, () => {
+            this.changes.add(parent), this.timer || (this.timer = window.setTimeout(() => this.flush(), 120));
+          });
+          preview && this.previews.set(parent, preview);
+        }
+        immediate ? this.enqueue(parent) : this.viewport.observe(parent);
+      }
     }
     enqueue(parent) {
       for (let task of this.tasks.get(parent) ?? [])
@@ -14039,7 +15367,10 @@
         "form,nav,aside,[role=feed],[data-testid=tweetText],.comment,.comments,.reply,.status__content__text,.tweet-content,.quote-text"
       ))
         return;
-      let sibling = (previous, following = !1) => {
+      let sibling = (start, following = !1) => {
+        let previous = start;
+        for (; previous?.matches(own); )
+          previous = following ? previous.nextElementSibling : previous.previousElementSibling;
         if (!(previous instanceof HTMLElement) || !previous.matches(following ? "p" : "p,h1,h2,h3,h4,h5,h6") || this.changes.has(previous))
           return;
         let list = this.tasks.get(previous);
@@ -14047,8 +15378,8 @@
         let task = list[0];
         if (task.removed || !local && task.state !== "working" && task.state !== "done" || task.item.hint !== item.hint)
           return;
-        if (local && this.s.mode === "only" && task.rendered && !previous.isContentEditable && previous.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) && task.item.nodes.every((n2) => previous.contains(n2)))
-          return task.item.text;
+        if (this.s.mode === "only" && task.rendered)
+          return previous.isConnected && !composedClosest(previous, excluded(this.rule, !1, task.item.bio)) && !previous.isContentEditable && !hidden(previous) && task.item.nodes.every((n2) => n2.parentNode === previous) && task.rendered.intact?.() ? task.item.text : void 0;
         let check2 = snapshot(task.item, this.s, this.rule);
         if (check2 && check2.text === task.item.text) return check2.text;
       }, before = sibling(parent.previousElementSibling);
@@ -14059,33 +15390,56 @@
     async execute(task) {
       let item = snapshot(task.item, this.s, this.rule);
       if (!item || this.changes.has(item.parent)) {
-        task.state = "waiting";
+        task.state = "waiting", !item && !task.removed && !this.changes.has(task.item.parent) && this.defer(task.item.parent);
         return;
       }
       task.item = item, task.state = "working";
       try {
         task.stopProgress = showProgress(item, this.s.accent), (twitter || independentPosts()) && (task.group = newGroup());
-        let translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
+        let group = task.group ?? this.group, options = {
           hint: item.hint,
           ...this.paragraphContext(item),
           webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item),
           webBio: twitter && (item.bio || item.parent.matches(description))
-        });
-        if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return;
+        }, translated;
+        if (fitsRequest(item.text, item.marks))
+          translated = await translateWithSource(this.s, item.text, group, options);
+        else {
+          let parts = [];
+          for (let part of chunks(item.text, 12e3)) {
+            if (task.removed) return;
+            if (!item.parent.isConnected || item.bio && profileBio() !== item.parent) {
+              task.state = "waiting", this.untrack(item.parent);
+              return;
+            }
+            if (this.changes.has(item.parent)) {
+              task.state = "waiting";
+              return;
+            }
+            parts.push(
+              hasWords(part) ? await translateWithSource(this.s, part, group, options) : { text: part }
+            );
+          }
+          let languages2 = new Set(parts.map((p3) => p3.detected).filter(Boolean));
+          translated = {
+            text: parts.map((p3) => p3.text).join(""),
+            detected: languages2.size === 1 ? languages2.values().next().value : void 0
+          };
+        }
+        if (task.removed) return;
+        if (!item.parent.isConnected || item.bio && profileBio() !== item.parent) {
+          task.state = "waiting", this.untrack(item.parent);
+          return;
+        }
+        if (item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent)) {
+          task.state = "waiting";
+          return;
+        }
         if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
           task.state = "done", this.feedback();
           return;
         }
-        let stale = !1;
-        if (this.mutate(() => {
-          if (task.removed || this.changes.has(item.parent) || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent)) {
-            stale = !0;
-            return;
-          }
-          let resume = readingPosition(this.tasks, item.parent);
-          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.();
-        }), stale) return;
-        task.state = "done", this.feedback();
+        await this.queueRender({ task, item, translated });
       } catch (e3) {
         if (task.removed) return;
         task.state = "failed";
@@ -14139,16 +15493,66 @@
       }
       this.feedback();
     }
+    queueRender(entry2) {
+      return new Promise((resolve, reject) => {
+        if (this.renderQueue.push({ ...entry2, resolve, reject }), this.renderQueue.length !== 1) return;
+        let pending = this.renderQueue, flush = () => {
+          pending === this.renderQueue && this.flushRender();
+        };
+        !document.hidden && typeof requestAnimationFrame == "function" ? (this.renderFrame = requestAnimationFrame(flush), this.renderTimeout = setTimeout(flush, 150)) : queueMicrotask(flush);
+      });
+    }
+    takeRenderBatch() {
+      this.renderFrame && typeof cancelAnimationFrame == "function" && cancelAnimationFrame(this.renderFrame), this.renderFrame = 0, clearTimeout(this.renderTimeout), this.renderTimeout = void 0;
+      let batch = this.renderQueue;
+      return this.renderQueue = [], batch;
+    }
+    flushRender() {
+      let batch = this.takeRenderBatch(), committed = !1;
+      try {
+        this.mutate(() => {
+          let valid = batch.filter(({ task, item }) => task.removed ? !1 : !item.parent.isConnected || item.bio && profileBio() !== item.parent ? (task.state = "waiting", this.untrack(item.parent), !1) : this.changes.has(item.parent) || item.nodes.some((n2) => n2.parentNode !== item.parent) ? (task.state = "waiting", !1) : !0);
+          if (!valid.length) return;
+          let parent = valid[0].item.parent, changing = valid.every(({ item }) => item.parent === parent) ? parent : void 0, resume = readingPosition(this.tasks, changing), prepared = [];
+          for (let entry2 of valid)
+            try {
+              let plan = measureSegment(entry2.item, entry2.translated, this.s, entry2.task.index);
+              prepared.push({ entry: entry2, plan });
+            } catch (e3) {
+              entry2.reject(e3);
+            }
+          for (let { entry: entry2, plan } of prepared)
+            try {
+              if (entry2.task.removed) continue;
+              entry2.task.rendered = commitSegment(plan), entry2.task.result = entry2.translated, entry2.task.state = "done", entry2.resolve(), committed = !0;
+            } catch (e3) {
+              entry2.reject(e3);
+            }
+          resume?.(), committed && this.history?.changed();
+        }), committed && this.feedback();
+      } catch (e3) {
+        for (let entry2 of batch) entry2.reject(e3);
+      } finally {
+        for (let entry2 of batch) entry2.resolve();
+      }
+    }
+    cancelRender() {
+      for (let entry2 of this.takeRenderBatch()) entry2.resolve();
+    }
     restyle(s3) {
       this.s = s3, this.mutate(() => {
-        let resume = readingPosition(this.tasks);
-        for (let tasks of this.tasks.values()) {
-          let ready = [];
+        let resume = readingPosition(this.tasks), ready = [];
+        for (let tasks of this.tasks.values())
           for (let task of tasks)
             task.state !== "done" || !task.result || !task.item.parent.isConnected || (task.rendered?.restore(), task.rendered = void 0, ready.push(task));
-          for (let task of ready)
-            task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && (task.rendered = renderSegment(task.item, task.result, s3, task.index));
-        }
+        let prepared = [];
+        for (let task of ready)
+          task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && prepared.push({
+            task,
+            plan: measureSegment(task.item, task.result, s3, task.index)
+          });
+        for (let { task, plan } of prepared)
+          task.rendered = commitSegment(plan);
         resume?.();
       });
     }
@@ -14180,20 +15584,18 @@
       tree instanceof ShadowRoot && this.observeShadow(tree);
     }
     untrack(parent) {
-      this.nearby.delete(parent), this.viewport.unobserve(parent);
+      this.nearby.delete(parent), this.deferred.delete(parent), this.previews.get(parent)?.disconnect(), this.previews.delete(parent), this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
         task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
     }
     onMutation(records) {
       if (!records.length) return;
-      let route = location.pathname + location.search;
-      if (this.running && this.path !== route && document.body) {
-        this.path = route;
-        let include = twitter ? this.include : region(this.s, this.rule);
-        if (twitter)
-          for (let parent of this.tasks.keys()) this.changes.add(parent);
-        (twitter || include !== this.include) && (this.include = include, this.added.add(document.body));
+      this.history?.changed();
+      let route = this.routeKey();
+      if (this.running && this.path !== route && document.body && (this.path = route, this.routePending = !0, twitter)) {
+        for (let parent of this.tasks.keys()) this.changes.add(parent);
+        this.added.add(document.body);
       }
       let removed = !1;
       for (let record3 of records) {
@@ -14223,10 +15625,12 @@
         for (let parent of this.changes) this.untrack(parent);
         this.observer.takeRecords();
       }
-      !this.timer && (this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && (this.timer = window.setTimeout(() => this.flush(), 120));
+      !this.timer && (this.routePending || this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && this.scheduleFlush();
     }
     flush() {
       this.timer = 0;
+      let routePending = this.routePending;
+      this.routePending = !1;
       let changes = this.changes, added = this.added, attrs = this.attrs;
       this.changes = /* @__PURE__ */ new Set(), this.added = /* @__PURE__ */ new Set(), this.attrs = /* @__PURE__ */ new Set(), this.mutate(() => {
         for (let parent of this.tasks.keys())
@@ -14248,7 +15652,7 @@
               root.isConnected ? this.observe(root) : this.roots.delete(root);
           } else
             this.roots.clear();
-        this.running && this.syncProfile();
+        this.running && (this.syncProfile(), this.refreshRegion(routePending, added));
         for (let parent of changes)
           parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule)));
         if (this.running) {
@@ -14264,12 +15668,12 @@
               hasAncestorIn(el, eligibleAttrs) || this.collect(el);
           }
         }
-        !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
-      });
+        this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear(), this.bio = void 0);
+      }), this.running && this.checkDeferred(!1);
     }
     stop() {
-      let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
-      this.clearRecovery(), this.attempts = 0, this.running = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      let resume = this.path === this.routeKey() || !this.running ? readingPosition(this.tasks) : void 0;
+      this.clearRecovery(), this.listeners?.abort(), this.listeners = void 0, this.cancelRender(), this.attempts = 0, this.running = !1, this.routePending = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, clearTimeout(this.revealTimer), this.revealTimer = 0, this.deferred.clear(), this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -14372,10 +15776,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     t(zh2, en) {
       return choose(this.s, zh2, en);
     }
-    update(s3, running, toggle) {
+    update(s3, running, toggle, toggleShortcut = "") {
       if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.clearSlot("float"), !s3.floating) return;
       let title = running ? this.t("显示原文", "Show original") : this.t("翻译网页", "Translate page");
-      this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = title + " · Alt+A", this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
+      this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = toggleShortcut ? title + " · " + toggleShortcut : title, this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
     }
     info(message) {
       this.clearToast(), this.toast = element("div", "toast", message), this.toast.setAttribute("role", "status"), this.wrap.append(this.toast), this.timer = window.setTimeout(() => this.clearToast(), 3800);
@@ -14615,6 +16019,12 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     let width = Math.max(1, Math.min(half * 2, audio ? 560 : Math.max(140, rect.width * 0.94), 1120)), font = Math.max(14, Math.min(30, (audio ? width : rect.width) / 42)) * scale / 100;
     return { x: x4, top, width, font };
   }
+  function isMediaFullscreen(node) {
+    if (!node) return !1;
+    if (typeof HTMLMediaElement < "u" && node instanceof HTMLMediaElement || typeof HTMLVideoElement < "u" && node instanceof HTMLVideoElement || typeof HTMLAudioElement < "u" && node instanceof HTMLAudioElement) return !0;
+    let tag = node.tagName?.toUpperCase();
+    return tag === "VIDEO" || tag === "AUDIO";
+  }
   var CaptionAnchor = class {
     constructor(host, line) {
       this.host = host;
@@ -14622,6 +16032,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     }
     host;
     line;
+    topLayerFullscreen;
     fallback;
     // No suitable wrapper (for example a static container or a scaled player).
     // Only read the selected video and move the layer. Scrolling must not run
@@ -14643,12 +16054,31 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     unbind() {
       this.fallback && (window.removeEventListener("scroll", this.onScroll, !0), this.fallback = void 0);
     }
+    resetTopLayer() {
+      if (this.topLayerFullscreen) {
+        this.topLayerFullscreen = void 0;
+        try {
+          this.host.hidePopover?.();
+        } catch {
+        }
+        this.host.removeAttribute("popover");
+      }
+    }
+    showTopLayer(fullscreen) {
+      if (typeof this.host.showPopover == "function")
+        try {
+          if (this.topLayerFullscreen === fullscreen && this.host.matches(":popover-open")) return;
+          this.resetTopLayer(), this.host.setAttribute("popover", "manual"), this.host.showPopover(), this.topLayerFullscreen = fullscreen;
+        } catch {
+          this.resetTopLayer(), this.host.removeAttribute("popover");
+        }
+    }
     remove() {
-      this.unbind(), this.host.remove();
+      this.resetTopLayer(), this.unbind(), this.host.remove();
     }
     place(media2, rect, scale, control, mode, originalTop) {
-      let fullscreen = document.fullscreenElement, video = !fullscreen && mode !== "audio" ? media2 : void 0, local = video && playerBox(video, rect), { x: x4, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop), parent = local?.parent ?? fullscreen ?? document.documentElement;
-      video && !local ? (this.fallback || window.addEventListener("scroll", this.onScroll, { passive: !0, capture: !0 }), this.fallback = { media: video, x: x4 - rect.left, y: top - rect.top }) : this.unbind(), this.host.style.setProperty("position", local ? "absolute" : "fixed", "important"), this.host.style.setProperty("width", width + "px", "important"), this.line.style.fontSize = font + "px", this.move(x4 - (local?.left ?? 0), top - (local?.top ?? 0)), this.host.parentElement !== parent && parent.append(this.host);
+      let fullscreen = document.fullscreenElement, video = !fullscreen && mode !== "audio" ? media2 : void 0, local = video && playerBox(video, rect), { x: x4, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop), mediaFullscreen = isMediaFullscreen(fullscreen), parent = local?.parent ?? (mediaFullscreen ? document.documentElement : fullscreen ?? document.documentElement);
+      mediaFullscreen || this.resetTopLayer(), video && !local ? (this.fallback || window.addEventListener("scroll", this.onScroll, { passive: !0, capture: !0 }), this.fallback = { media: video, x: x4 - rect.left, y: top - rect.top }) : this.unbind(), this.host.style.setProperty("position", local ? "absolute" : "fixed", "important"), this.host.style.setProperty("width", width + "px", "important"), this.line.style.fontSize = font + "px", this.move(x4 - (local?.left ?? 0), top - (local?.top ?? 0)), this.host.parentElement !== parent && parent.append(this.host), mediaFullscreen && fullscreen && this.showTopLayer(fullscreen);
     }
   };
 
@@ -14709,30 +16139,30 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   var CaptionBuffer = class {
     entries = /* @__PURE__ */ new Map();
     clear() {
-      for (let entry of this.entries.values()) entry.settled || cancel(entry.group);
+      for (let entry2 of this.entries.values()) entry2.settled || cancel(entry2.group);
       this.entries.clear();
     }
     take(cue, text, hint, previous) {
-      let entry = this.entries.get(cue);
-      if (entry) {
-        if (this.entries.delete(cue), entry.text === text && entry.hint === hint && entry.previous === previous && entry.start === cue.startTime && entry.end === cue.endTime)
-          return entry;
-        entry.settled || cancel(entry.group);
+      let entry2 = this.entries.get(cue);
+      if (entry2) {
+        if (this.entries.delete(cue), entry2.text === text && entry2.hint === hint && entry2.previous === previous && entry2.start === cue.startTime && entry2.end === cue.endTime)
+          return entry2;
+        entry2.settled || cancel(entry2.group);
       }
     }
     fill(video, track, settings, previous) {
       if (!settings.captionPreload || video.paused || video.ended || video.seeking || video.playbackRate <= 0 || video.srcObject || video.mediaKeys || !Number.isFinite(video.duration) || video.duration <= 0)
         return this.clear();
       let desired = new Set(upcoming(track, video.currentTime)), hint = track.language;
-      for (let [cue, entry] of this.entries)
-        desired.has(cue) && entry.text === cueText(cue) && entry.hint === hint && entry.start === cue.startTime && entry.end === cue.endTime || (entry.settled || cancel(entry.group), this.entries.delete(cue));
+      for (let [cue, entry2] of this.entries)
+        desired.has(cue) && entry2.text === cueText(cue) && entry2.hint === hint && entry2.start === cue.startTime && entry2.end === cue.endTime || (entry2.settled || cancel(entry2.group), this.entries.delete(cue));
       let pending = [...this.entries.values()].filter((e3) => !e3.settled).length;
       for (let cue of desired) {
         let text = cueText(cue);
         if (translatable(text, settings, hint)) {
           if (!this.entries.has(cue)) {
             if (pending >= 2) break;
-            let group = newGroup(), result = translate(settings, text, group, { hint, localContext: previous }), entry = {
+            let group = newGroup(), result = translate(settings, text, group, { hint, localContext: previous }), entry2 = {
               text,
               hint,
               previous,
@@ -14742,9 +16172,9 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
               end: cue.endTime,
               settled: !1
             };
-            this.entries.set(cue, entry), pending++;
+            this.entries.set(cue, entry2), pending++;
             let done = () => {
-              entry.settled = !0;
+              entry2.settled = !0;
             };
             result.then(done, done);
           }
@@ -14756,36 +16186,15 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 
   // src/content/captions.ts
   function supportsPageCaptions(rule) {
-    return !rule?.captionSelector && !Object.hasOwn(meetings, location.hostname) && !/(?:^|\.)(?:zoom\.us|teams\.cloud\.microsoft|webex\.com)$/.test(location.hostname);
+    return !rule?.captionSelector && !meetingSelector(location.hostname) && !/(?:^|\.)webex\.com$/i.test(location.hostname);
   }
-  function hasCaptionSource(rule, linked = !1) {
-    return document.querySelector("video") ? !0 : linked ? !1 : Object.hasOwn(meetings, location.hostname) ? !0 : !!(rule?.captionSelector && validSelector(rule.captionSelector));
-  }
-  function isOwnElement(node) {
-    if (!node || typeof node != "object") return !1;
-    let el = node;
-    return !!(el.dataset?.openTranslate !== void 0 || typeof el.hasAttribute == "function" && el.hasAttribute("data-open-translate") || typeof el.closest == "function" && el.closest(own));
-  }
-  function containsVideo(node) {
-    if (!node || typeof node != "object") return !1;
-    let el = node;
-    return typeof el.tagName != "string" || isOwnElement(el) ? !1 : el.tagName.toUpperCase() === "VIDEO" ? !0 : typeof el.querySelector == "function" && !!el.querySelector("video");
-  }
-  function hasAddedVideo(records) {
-    for (let record3 of records) {
-      if (record3.type && record3.type !== "childList" || isOwnElement(record3.target)) continue;
-      let added = record3.addedNodes;
-      if (added?.length) {
-        for (let node of Array.from(added))
-          if (containsVideo(node)) return !0;
-      }
-    }
-    return !1;
+  function showingCaptionTrack(track) {
+    return track.mode === "showing" && (track.kind === "captions" || track.kind === "subtitles");
   }
   function activeText(video) {
     let gap;
     for (let track of Array.from(video.textTracks)) {
-      if (track.mode !== "showing" || !["captions", "subtitles"].includes(track.kind)) continue;
+      if (!showingCaptionTrack(track)) continue;
       let cues;
       try {
         cues = Array.from(track.activeCues ?? []);
@@ -14898,19 +16307,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       if (p3 === scope) return null;
     }
   }
-  var captionSubtrees = ".ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]";
+  var PLAYER_CONTAINERS = "[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr,.bpx-player-container,.bilibili-player-video-wrap,.dplayer", captionSubtrees = ".ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]";
   function currentRoute() {
     return location.pathname + location.search;
   }
-  function currentCue(rule, linked = !1, manual = !1) {
+  function currentCue(rule, linked = !1, manual = !1, allowPaused = !1, observed) {
     let skip2 = rule?.exclude, include = linked && rule?.include;
     if (include && !validSelector(include)) return;
     let selectorOverride = rule?.captionSelector;
     if (skip2 && !validSelector(skip2) || selectorOverride && !validSelector(selectorOverride)) return;
-    let rawVideos = Array.from(document.querySelectorAll("video")), meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : void 0;
-    if (!rawVideos.length && (linked || !manual && !meeting && !selectorOverride)) return;
-    let videos = rawVideos.filter(
-      (video2) => (!linked || !video2.srcObject) && (!include || video2.closest(include)) && (!skip2 || !video2.closest(skip2)) && visibleRect(video2)
+    let rawVideos = Array.from(document.querySelectorAll("video")), meeting = meetingSelector(location.hostname), alwaysScan = manual || !!meeting || !!selectorOverride;
+    if (!rawVideos.length && (linked || !alwaysScan)) return;
+    let allowIdle = !linked && (alwaysScan || allowPaused), videos = rawVideos.filter(
+      (video2) => (allowIdle || !video2.ended && (!video2.paused || linked && Array.from(video2.textTracks).some(showingCaptionTrack))) && (!linked || !video2.srcObject) && (!include || video2.closest(include)) && (!skip2 || !video2.closest(skip2)) && visibleRect(video2)
     ), playing = videos.filter((v3) => !v3.paused && !v3.ended), audible = playing.filter((v3) => !v3.muted && v3.volume > 0), selected = (audible.length ? audible : playing.length ? playing : videos).filter(
       (v3) => !v3.seeking
     );
@@ -14922,17 +16331,31 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (cue?.text) return cue;
         gap ??= cue;
       }
-    let selectors = selectorOverride ? [selectorOverride] : twitter ? [xCaptions, ...players] : meeting ? [meeting, ...players] : players;
-    for (let selector of selectors) {
-      let parts = Array.from(document.querySelectorAll(selector)).filter(visibleRect);
-      if (!parts.length) continue;
-      let video2, container, originalTop, lines = [];
+    if (linked && !playing.length) return gap;
+    let canScanPlayers = manual || allowPaused || playing.length > 0, selectors = selectorOverride ? [selectorOverride] : twitter ? canScanPlayers ? [xCaptions, ...players] : [] : meeting ? canScanPlayers ? [meeting, ...players] : [meeting] : canScanPlayers ? players : [], scopedRoots = [];
+    observed && observed.isConnected !== !1 && selected.length && scopedRoots.push(observed);
+    for (let video2 of selected) {
+      let player = video2.closest(PLAYER_CONTAINERS);
+      player && !scopedRoots.includes(player) && scopedRoots.push(player);
+    }
+    let collectCue = (selector, roots) => {
+      let seen = /* @__PURE__ */ new Set(), parts = [];
+      for (let root of roots) {
+        if (root !== document && typeof root.matches == "function" && root.matches(selector)) {
+          let self = root;
+          seen.has(self) || (seen.add(self), visibleRect(self) && parts.push(self));
+        }
+        for (let el of Array.from(root.querySelectorAll(selector)))
+          seen.has(el) || (seen.add(el), visibleRect(el) && parts.push(el));
+      }
+      if (!parts.length) return;
+      let video2, container, originalTop, lines = [], pageLevel = !linked && (meeting === selector || !!selectorOverride);
       for (let el of meeting === selector ? parts.slice(-1) : parts) {
         if (meeting !== selector && el.parentElement?.closest(selector) || include && !el.closest(include)) continue;
-        let owner = ownerOf(el);
-        if (owner === null || owner && !selected.includes(owner) || !owner && (linked || twitter && !selectorOverride || videos.length > 1 && !selectorOverride && meeting !== selector) || lines.length && owner !== video2) continue;
+        let detected = ownerOf(el), owner = detected === null && pageLevel ? void 0 : detected;
+        if (owner === null || owner && !selected.includes(owner) || !owner && !pageLevel && (linked || twitter || videos.length > 1) || lines.length && owner !== video2) continue;
         let line = captionText(el, skip2);
-        line.trim() && (video2 = owner, owner && (originalTop = Math.min(originalTop ?? 1 / 0, el.getBoundingClientRect().top)), container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el, lines.push(line));
+        line.trim() && (video2 = owner, originalTop = Math.min(originalTop ?? 1 / 0, el.getBoundingClientRect().top), container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el, lines.push(line));
       }
       let text = compact(lines.join(" "));
       if (text)
@@ -14943,13 +16366,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           originalTop,
           rect: video2?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight)
         };
+    };
+    for (let selector of selectors) {
+      if (selector !== meeting && selector !== selectorOverride && scopedRoots.length > 0) {
+        let scoped = collectCue(selector, scopedRoots);
+        if (scoped) return scoped;
+      }
+      let found = collectCue(selector, [document]);
+      if (found) return found;
     }
     if (gap) return gap;
     let video = selected[0];
     if (video) {
-      let player = video.closest(
-        "[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr"
-      );
+      let player = video.closest(PLAYER_CONTAINERS);
       return {
         text: "",
         video,
@@ -14958,12 +16387,26 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       };
     }
   }
-  var DISCRETE_SETTLE_MS = 40, ROLLING_CADENCE_MS = 300, STABILIZE_PAUSE_MS = 1200;
+  var ACTIVE_POLL_MS = 180, SAFETY_POLL_MS = 1e3, DISCOVERY_FAST_CHECKS = 5, DISCRETE_SETTLE_MS = 40, ROLLING_CADENCE_MS = 300, STABILIZE_PAUSE_MS = 1200;
   function normalizeCaption(text) {
     return compact(text).toLowerCase().replace(/[.!?,;:…，。！？；：]+$/u, "").trim();
   }
+  var wordSegmenter;
+  function getWordSegmenter() {
+    if (!(typeof Intl > "u" || typeof Intl.Segmenter != "function"))
+      return wordSegmenter ??= new Intl.Segmenter(void 0, { granularity: "word" });
+  }
   function captionWords(text) {
-    return normalizeCaption(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+    let normalized = normalizeCaption(text);
+    if (!normalized) return [];
+    let segmenter = getWordSegmenter();
+    if (segmenter) {
+      let words2 = [];
+      for (let { segment, isWordLike } of segmenter.segment(normalized))
+        isWordLike && words2.push(segment);
+      return words2;
+    }
+    return normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
   }
   function commonPrefixLength(a4, b) {
     let limit = Math.min(a4.length, b.length), i4 = 0;
@@ -15004,10 +16447,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (shared2 >= 3 && shared2 / Math.min(wa.length, wb.length) >= 0.6) return !0;
       }
     }
-    if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a4) && /[^\x00-\x7f]/.test(b)) {
-      let minChars = Math.max(4, Math.ceil(a4.length * 0.4));
-      for (let k3 = Math.min(a4.length, b.length); k3 >= minChars; k3--)
-        if (b.startsWith(a4.slice(-k3))) return !0;
+    if (unspacedScript.test(a4) && unspacedScript.test(b)) {
+      let ca = a4.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), cb = b.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), shorter = Math.min(ca.length, cb.length), minChars = Math.max(4, Math.ceil(shorter * 0.4));
+      for (let k3 = shorter; k3 >= minChars; k3--)
+        if (cb.startsWith(ca.slice(-k3))) return !0;
     }
     return !1;
   }
@@ -15026,10 +16469,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     mode = "off";
     timer = 0;
     timerDue = 0;
-    standbyObserver = new MutationObserver((records) => {
-      hasAddedVideo(records) && this.scheduleCoalesced(0);
-    });
-    standingBy = !1;
+    discoveryMisses = 0;
     // Coalesce idle player churn, but process changes to an active cue immediately.
     observer = new MutationObserver(() => this.scheduleCoalesced(this.source ? 0 : 60));
     observed;
@@ -15051,20 +16491,46 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     missingSince = 0;
     hinted = !1;
     focus;
+    // A playing video can enter the viewport without another play event, particularly
+    // when a feed reuses an existing player. Watch only players that are advancing.
+    standingBy = !1;
+    visibility;
+    nextFallback = 0;
+    playback = (event) => {
+      if (!this.standingBy || document.hidden) return;
+      let video = event.target;
+      if (!(video?.tagName !== "VIDEO" || video.paused || video.ended)) {
+        if (typeof IntersectionObserver > "u") {
+          let now = performance.now();
+          now >= this.nextFallback && (this.nextFallback = now + SAFETY_POLL_MS, this.scheduleCoalesced(0));
+          return;
+        }
+        this.visibility ??= new IntersectionObserver((entries, observer) => {
+          if (!(!this.standingBy || observer !== this.visibility || document.hidden))
+            for (let entry2 of entries)
+              entry2.target.isConnected ? entry2.isIntersecting && this.scheduleCoalesced(0) : observer.unobserve(entry2.target);
+        }), this.visibility.observe(video);
+      }
+    };
+    stopStandby() {
+      this.standingBy = !1, this.visibility?.disconnect(), this.visibility = void 0;
+    }
     wake = (event) => {
       if (this.enabled) {
         if (document.hidden) {
-          this.cancelTimer(), this.stopStandby(), this.reset();
+          this.cancelTimer(), this.reset();
           return;
         }
-        event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type) && this.reset(), this.schedule(0);
+        event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type) && this.reset(), this.discoveryMisses = 0, this.schedule(0);
       }
     };
     events = [
-      "seeking",
-      "seeked",
+      "play",
       "playing",
       "pause",
+      "ended",
+      "seeking",
+      "seeked",
       "emptied",
       "loadstart",
       "loadedmetadata",
@@ -15081,25 +16547,22 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     setMode(mode, restart = !1) {
       if (mode === this.mode && !restart) return;
       let before = this.enabled;
-      if (this.mode = mode, this.stopStandby(), this.reset(), this.cancelTimer(), before !== this.enabled) {
-        this.enabled ? window.addEventListener("resize", this.wake) : window.removeEventListener("resize", this.wake);
+      if (this.mode = mode, this.discoveryMisses = 0, this.reset(), this.cancelTimer(), before !== this.enabled) {
+        this.enabled ? (window.addEventListener("resize", this.wake), document.addEventListener("timeupdate", this.playback, !0)) : (window.removeEventListener("resize", this.wake), document.removeEventListener("timeupdate", this.playback, !0));
         for (let event of this.events)
           this.enabled ? document.addEventListener(event, this.wake, !0) : document.removeEventListener(event, this.wake, !0);
         this.hinted = !1;
       }
       this.enabled && !document.hidden && this.update();
     }
-    shouldStandby() {
-      return (this.mode === "auto" || this.mode === "page") && !hasCaptionSource(this.rule, this.linked);
+    alwaysActive() {
+      return this.mode === "manual" ? !0 : this.linked ? !1 : meetingSelector(location.hostname) ? !0 : !!(this.rule?.captionSelector && validSelector(this.rule.captionSelector));
+    }
+    hasActiveOverlay() {
+      return !!(this.line.textContent || this.group);
     }
     enterStandby() {
-      this.cancelTimer(), this.reset(), !this.standingBy && document.documentElement && (this.standbyObserver.observe(document.documentElement, {
-        childList: !0,
-        subtree: !0
-      }), this.standingBy = !0);
-    }
-    stopStandby() {
-      this.standingBy && (this.standbyObserver.disconnect(), this.standingBy = !1);
+      this.cancelTimer(), !this.standingBy && (this.reset(), this.standingBy = !0);
     }
     cancelTimer() {
       clearTimeout(this.timer), this.timer = 0, this.timerDue = 0;
@@ -15133,10 +16596,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.cancelPending(), clearTimeout(this.staleTimer), this.source = "", this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = performance.now(), this.line.textContent = "", this.anchor.remove();
     }
     reset() {
-      this.watch(), this.focus = void 0, this.missingSince = 0, this.buffer.clear(), this.clear();
+      this.stopStandby(), this.watch(), this.focus = void 0, this.missingSince = 0, this.discoveryMisses = 0, this.buffer.clear(), this.clear();
     }
     current() {
-      return document.hidden ? void 0 : currentCue(this.rule, this.linked, this.mode === "manual");
+      return document.hidden ? void 0 : currentCue(
+        this.rule,
+        this.linked,
+        this.mode === "manual",
+        this.mode === "manual" || this.hasActiveOverlay(),
+        this.observed
+      );
+    }
+    nextPollDelay(cue) {
+      return this.boundTrack || this.observed ? (this.discoveryMisses = 0, SAFETY_POLL_MS) : cue?.text ? (this.discoveryMisses = 0, ACTIVE_POLL_MS) : this.alwaysActive() ? (this.discoveryMisses = 0, ACTIVE_POLL_MS) : cue?.video && (cue.video.paused || cue.video.ended) ? SAFETY_POLL_MS : (this.discoveryMisses++, this.discoveryMisses <= DISCOVERY_FAST_CHECKS ? ACTIVE_POLL_MS : SAFETY_POLL_MS);
     }
     position(cue) {
       this.anchor.place(
@@ -15151,20 +16623,33 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     update() {
       if (!this.enabled) return;
       if (document.hidden) {
-        this.cancelTimer(), this.stopStandby(), this.reset();
+        this.cancelTimer(), this.reset();
         return;
       }
-      if (this.shouldStandby()) {
+      let persistent = this.alwaysActive();
+      if (!persistent && !document.querySelector("video")) {
         this.enterStandby();
         return;
       }
-      this.stopStandby(), this.schedule(180);
-      let cue = this.current(), video = cue?.video, now = performance.now(), route = currentRoute(), focus = this.focus;
+      let cue = this.current(), video = cue?.video;
+      if (!persistent && !cue) {
+        this.enterStandby();
+        return;
+      }
+      this.stopStandby();
+      let now = performance.now(), route = currentRoute(), focus = this.focus;
       focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== route || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue);
       let nextText = cue?.text ?? "";
       if (this.source !== nextText && (nextText ? !cue?.track && this.source && isRollingUpdate(this.source, nextText) ? (this.source = nextText, this.changed = now, this.rolling = !0, this.pendingSince || (this.pendingSince = now)) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.cancelPending(), clearTimeout(this.staleTimer), cue?.track ? (this.line.textContent = "", this.anchor.remove()) : this.line.textContent && (this.staleTimer = window.setTimeout(() => {
         this.line.textContent = "", this.anchor.remove();
-      }, 500)), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), !cue) return;
+      }, 500)), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), this.linked && video?.paused && cue?.track)
+        this.cancelTimer();
+      else if (!persistent && (!video || video.paused || video.ended) && !this.hasActiveOverlay()) {
+        this.enterStandby();
+        return;
+      } else
+        this.schedule(this.nextPollDelay(cue));
+      if (!cue) return;
       video && (this.focus ??= {
         video,
         track: cue.track,
@@ -15177,17 +16662,23 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       let { text, hint, track, unit: unit2 } = cue, s3 = this.settings, eligible = translatable(text, s3, hint);
       if (text && !eligible)
         this.clear(), this.source = text;
-      else if (eligible && (this.line.textContent && this.position(cue), this.focus && (this.focus.last = now), !track && this.focus && !this.group && this.source === this.dispatchedSource && now - this.changed >= STABILIZE_PAUSE_MS && (this.focus.text = text.slice(-240)), !this.group && text !== this.dispatchedSource)) {
-        if (!track) {
-          let wait = this.rolling ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed)) : DISCRETE_SETTLE_MS - (now - this.changed);
-          if (wait > 0) return this.schedule(Math.ceil(wait));
+      else if (eligible) {
+        if (this.line.textContent && this.position(cue), this.focus && (this.focus.last = now), !track && this.focus && !this.group && this.source === this.dispatchedSource) {
+          let elapsed = now - this.changed, snapshotText = text.slice(-240);
+          elapsed >= STABILIZE_PAUSE_MS ? this.focus.text = snapshotText : this.focus.text !== snapshotText && this.scheduleCoalesced(Math.ceil(STABILIZE_PAUSE_MS - elapsed));
         }
-        let previous = this.focus?.text ?? "", preview = unit2 && this.buffer.take(unit2, text, hint ?? "", previous);
-        this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
-        let group = this.group = preview?.group ?? newGroup();
-        this.dispatchedSource = text, this.pendingSince = 0;
-        let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
-        this.display(cue, group, result);
+        if (!this.group && text !== this.dispatchedSource) {
+          if (!track) {
+            let wait = this.rolling ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed)) : DISCRETE_SETTLE_MS - (now - this.changed);
+            if (wait > 0) return this.schedule(Math.ceil(wait));
+          }
+          let previous = this.focus?.text ?? "", preview = unit2 && this.buffer.take(unit2, text, hint ?? "", previous);
+          this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
+          let group = this.group = preview?.group ?? newGroup();
+          this.dispatchedSource = text, this.pendingSince = 0;
+          let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
+          this.display(cue, group, result);
+        }
       }
       video && track && this.mode !== "auto" && supportsPageCaptions(this.rule) ? this.buffer.fill(video, track, s3, this.focus?.text ?? "") : this.buffer.clear();
     }
@@ -15259,20 +16750,20 @@ registerProcessor(
     let length = response.headers.get("content-length");
     if (!response.ok || !response.body || length && Number(length) !== size)
       throw new Error("speechModel");
-    let bytes = new Uint8Array(size), reader = response.body.getReader(), offset = 0;
+    let bytes = new Uint8Array(size), reader = response.body.getReader(), offset2 = 0;
     try {
       for (; ; ) {
         signal.throwIfAborted();
         let { done, value } = await reader.read();
         if (done) break;
-        if (offset + value.byteLength > size) throw new Error("speechModel");
-        bytes.set(value, offset), offset += value.byteLength, progress?.(Math.floor(offset * 100 / size));
+        if (offset2 + value.byteLength > size) throw new Error("speechModel");
+        bytes.set(value, offset2), offset2 += value.byteLength, progress?.(Math.floor(offset2 * 100 / size));
       }
     } finally {
       reader.cancel().catch(() => {
       });
     }
-    if (offset !== size) throw new Error("speechModel");
+    if (offset2 !== size) throw new Error("speechModel");
     if (Array.from(
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
       (byte) => byte.toString(16).padStart(2, "0")
@@ -15309,10 +16800,10 @@ registerProcessor(
     signal.throwIfAborted();
     let url = URL.createObjectURL(new Blob([blob], { type: "application/javascript" }));
     try {
-      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release = () => {
+      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release2 = () => {
         worker.terminate(), URL.revokeObjectURL(url);
       };
-      return signal.addEventListener("abort", release, { once: !0 }), worker;
+      return signal.addEventListener("abort", release2, { once: !0 }), worker;
     } catch (e3) {
       throw URL.revokeObjectURL(url), e3;
     }
@@ -15438,7 +16929,7 @@ registerProcessor(
     async start() {
       if (!this.valid()) return this.close("speechMedia");
       let media2 = this.player, signal = this.ctrl.signal, stop = () => this.close();
-      window.addEventListener("pagehide", stop, { signal }), document.addEventListener(
+      window.addEventListener("pagehide", stop, { signal }), window.addEventListener("resize", () => this.position(), { signal }), document.addEventListener("fullscreenchange", () => this.position(), { signal }), document.addEventListener(
         "visibilitychange",
         () => {
           document.hidden && stop();
@@ -15716,16 +17207,16 @@ registerProcessor(
       if (parent && (!rule?.include || parent.closest(rule.include)) && !parent.matches("main,article,section,body")) {
         let node = range.startContainer, segment = segments(parent, s3, "", rule, { manual: !0 }).find(
           (part) => part.nodes.some((n2) => n2.contains(node)) || node === parent && part.nodes.some((n2) => range.intersectsNode(n2))
-        ), source = segment && snapshot(segment, s3, rule)?.text;
+        ), snapped = segment && snapshot(segment, s3, rule), source = snapped && originalText(snapped);
         if (source) {
-          let position2 = source.indexOf(text);
-          if (position2 !== source.lastIndexOf(text)) {
+          let needle = compact(text), position2 = source.indexOf(needle), length = needle.length;
+          if (position2 !== source.lastIndexOf(needle)) {
             if (!(node instanceof Text) || node !== range.endContainer || !source.includes(compact(node.data)))
               return { text, rect };
-            if (source = node.data, position2 = source.indexOf(text, range.startOffset), position2 + text.length > range.endOffset) return { text, rect };
+            if (source = node.data, position2 = source.indexOf(text, range.startOffset), length = text.length, position2 < 0 || position2 + length > range.endOffset) return { text, rect };
           }
           if (position2 >= 0) {
-            let end = position2 + text.length;
+            let end = position2 + length;
             return {
               text,
               rect,
@@ -15740,15 +17231,27 @@ registerProcessor(
   }
   async function mountPage(hooks = {}) {
     if (!document.body || document.querySelector("[data-open-translate=controls]")) return;
-    let config = await rpc("config");
+    let [config, initialCommands] = await Promise.all([
+      rpc("config"),
+      Promise.resolve({})
+    ]);
     if (document.querySelector("[data-open-translate=controls]")) return;
-    let active2 = effective(config), overlay = new Overlay(active2.settings), report = 0, reader = new Reader(active2.settings, active2.rule, (err2) => {
-      err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video")) ? overlay.info(
-        t3(
-          "未找到待译正文。请检查目标语言，或用 Alt+W 试试整页翻译。",
-          "No matching text. Check the target language or try Alt+W for the whole page."
-        )
-      ) : err2 && err2 !== "noText" && overlay.error(err2), hooks.changed && !report && (report = window.setTimeout(() => {
+    let active2 = effective(config), commands = initialCommands, activeShortcut = (name) => formatShortcutText(
+      effectiveUserscriptBinding(active2.settings.shortcuts, name, active2.rule?.disableShortcuts)
+    ), overlay = new Overlay(active2.settings), report = 0, reader = new Reader(active2.settings, active2.rule, (err2) => {
+      if (err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video"))) {
+        let fullKey = activeShortcut("full");
+        overlay.info(
+          fullKey ? t3(
+            `未找到待译正文。请检查目标语言，或用 ${fullKey} 试试整页翻译。`,
+            `No matching text. Check the target language or try ${fullKey} for the whole page.`
+          ) : t3(
+            "未找到待译正文。请检查目标语言，或切换为整页翻译重试。",
+            "No matching text. Check the target language or switch to full-page translation."
+          )
+        );
+      } else err2 && err2 !== "noText" && overlay.error(err2);
+      hooks.changed && !report && (report = window.setTimeout(() => {
         report = 0, hooks.changed?.(state());
       }, 150));
     }), floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect()), captions = new Captions2(
@@ -15788,8 +17291,12 @@ registerProcessor(
         reader.running,
         () => {
           action("toggle");
-        }
+        },
+        activeShortcut("toggle")
       ), hooks.changed?.(state());
+    }
+    function refreshCommands() {
+      !0;
     }
     function stopVoice(error) {
       voice?.stop(), voice = void 0, error && overlay.error(error), hooks.changed?.(state());
@@ -15857,7 +17364,18 @@ registerProcessor(
       });
     }
     async function action(name, refresh = !1) {
-      if ((refresh || name === "settings") && apply(effective(await rpc("config"))), name === "settings" || name === "status") return state();
+      if (refresh || name === "settings" || name === "mode") {
+        let [nextConfig, nextCommands] = await Promise.all([
+          rpc("config"),
+          Promise.resolve(commands)
+        ]);
+        commands = nextCommands, apply(effective(nextConfig));
+      }
+      if (name === "settings" || name === "status") return state();
+      if (name === "mode")
+        return overlay.info(
+          active2.settings.mode === "dual" ? t3("已切换为双语对照", "Switched to bilingual mode") : t3("已切换为仅译文", "Switched to translation-only mode")
+        ), state();
       if (name === "voice" && voice)
         return stopVoice(), state();
       if (name === "screenshot")
@@ -15931,7 +17449,7 @@ registerProcessor(
         }
         e3.timeStamp - lastTime > 480 && (spaces = 0), lastTime = e3.timeStamp, ++spaces === 3 && (spaces = 0, write2(!0));
       }
-    }), apply(active2, !0), action;
+    }), !0, apply(active2, !0), action;
   }
 
   // src/background/queue.ts
@@ -16055,8 +17573,8 @@ registerProcessor(
         frame
       ]), prior = s3.cache ? this.cache.get(key) : void 0;
       if (prior !== void 0) return prior;
-      let entry = this.pending.get(key);
-      if (!entry || entry.controller.signal.aborted) {
+      let entry2 = this.pending.get(key);
+      if (!entry2 || entry2.controller.signal.aborted) {
         let controller = new AbortController(), promise = (async () => {
           let { signal: signal2 } = controller;
           if (signal2.aborted) throw new Error("cancelled");
@@ -16081,13 +17599,13 @@ registerProcessor(
           ), detected = languages2.size === 1 ? languages2.values().next().value : void 0, result = { text: translated, detected };
           return s3.cache && !signal2.aborted && rev2 === this.revision && this.cache.set(key, result), result;
         })();
-        entry = { promise, controller, users: /* @__PURE__ */ new Set() }, this.pending.set(key, entry);
+        entry2 = { promise, controller, users: /* @__PURE__ */ new Set() }, this.pending.set(key, entry2);
         let remove = () => {
-          this.pending.get(key) === entry && this.pending.delete(key);
+          this.pending.get(key) === entry2 && this.pending.delete(key);
         };
         promise.then(remove, remove);
       }
-      let current3 = entry, id = /* @__PURE__ */ Symbol();
+      let current3 = entry2, id = /* @__PURE__ */ Symbol();
       return current3.users.add(id), new Promise((resolve, reject) => {
         let cancel2 = () => {
           current3.users.delete(id), current3.users.size || current3.controller.abort(), reject(new Error("cancelled"));
@@ -16152,11 +17670,11 @@ registerProcessor(
   function createTabState() {
     let state = {};
     return {
-      save(id, entry) {
+      save(id, entry2) {
         let snapshot2 = {
-          key: entry.key,
-          starts: [...entry.starts],
-          pending: entry.pending
+          key: entry2.key,
+          starts: [...entry2.starts],
+          pending: entry2.pending
         }, next = { ...state, [id]: snapshot2 };
         GM_saveTab(next), state[id] = snapshot2;
       }
@@ -16165,18 +17683,18 @@ registerProcessor(
   var sharedTabState = createTabState();
   function isPageStarts(value, prefix) {
     if (!value || typeof value != "object" || Array.isArray(value)) return !1;
-    let entry = value;
-    return typeof entry.key == "string" && entry.key.startsWith(prefix) && Array.isArray(entry.starts) && (entry.pending === void 0 || Number.isSafeInteger(entry.pending));
+    let entry2 = value;
+    return typeof entry2.key == "string" && entry2.key.startsWith(prefix) && Array.isArray(entry2.starts) && (entry2.pending === void 0 || Number.isSafeInteger(entry2.pending));
   }
   function requestLog(id, tab = sharedTabState) {
     let prefix = startsKey(id) + ".";
     if (typeof GM_listValues != "function" || typeof GM_deleteValue != "function") return;
     let live = typeof GM_getTabs == "function" && typeof GM_saveTab == "function", key = "", starts = [], pending, active2 = [];
     function publish() {
-      let entry = { key, starts, pending };
+      let entry2 = { key, starts, pending };
       if (live)
         try {
-          tab.save(id, entry);
+          tab.save(id, entry2);
         } catch {
           if (pending !== void 0) return !1;
         }
@@ -16195,8 +17713,8 @@ registerProcessor(
           if (tabs && typeof tabs == "object")
             for (let item of Object.values(tabs)) {
               if (!item || typeof item != "object" || Array.isArray(item)) continue;
-              let entry = item[id];
-              isPageStarts(entry, prefix) && pages.push(entry);
+              let entry2 = item[id];
+              isPageStarts(entry2, prefix) && pages.push(entry2);
             }
           resolve(pages);
         }
@@ -16230,7 +17748,7 @@ registerProcessor(
       }
       return { times, reserved: reserved2 };
     }
-    function release() {
+    function release2() {
       pending !== void 0 && (pending = void 0, publish());
     }
     return {
@@ -16244,7 +17762,7 @@ registerProcessor(
             let next = announced ? await snapshot2(signal) : [];
             if (signal.aborted) throw new Error("cancelled");
             if (!next.some((page) => page?.key === key && page.pending === now))
-              return release(), await delay(300 + Math.random() * 200, signal), null;
+              return release2(), await delay(300 + Math.random() * 200, signal), null;
             active2 = next;
           } else
             await delay(available <= 2 ? 135 : 28, signal);
@@ -16254,9 +17772,9 @@ registerProcessor(
             Date.now(),
             limit
           ).available;
-          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release : (release(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
+          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release2 : (release2(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
         } catch (err2) {
-          throw release(), err2;
+          throw release2(), err2;
         }
       },
       write(all) {
@@ -16363,6 +17881,8 @@ registerProcessor(
       switch (type) {
         case "config":
           return this.config;
+        case "commands":
+          return {};
         case "save":
           return this.save(data);
         case "approve": {
@@ -16411,7 +17931,15 @@ registerProcessor(
     };
   }
   function Dock({ options, update, page, toggle, panel, close, opened, height, center }) {
-    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, target = matchingRule(s3.rules, location.hostname)?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = options.click === "panel" ? "Alt+S" : "Alt+A", disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(s3.provider).name : void 0, delayHide = () => {
+    let { s: s3, t: t3, config } = useSession(), gesture = _2(null), hold = _2(0), hide = _2(0), menuDelay = _2(0), skip2 = _2(0), [hot, show] = s2(!1), [moving, move] = s2(), size2 = options.small ? 34 : 44, edge = options.side, top = Math.max(6, Math.min(height - size2 - 6, Math.round(center - size2 / 2))), enabled = page.running, rule = matchingRule(s3.rules, location.hostname), target = rule?.target ?? s3.target, label = enabled ? t3("显示原文", "Show original") : t3("翻译成", "Translate to ") + languageName(target, s3.locale), desc = options.click === "panel" ? t3("打开翻译面板", "Open translation panel") : label, shortcut = formatShortcutText(
+      effectiveUserscriptBinding(
+        s3.shortcuts,
+        options.click === "panel" ? "panel" : "toggle",
+        rule?.disableShortcuts
+      )
+    ), panelShortcut = formatShortcutText(
+      effectiveUserscriptBinding(s3.shortcuts, "panel", rule?.disableShortcuts)
+    ), disclosure = !config.approved && options.click === "translate" && !enabled ? (s3.pageCaptions ? t3("点击发送正文和视频字幕至 ", "Click to send text and video captions to ") : t3("点击即同意发送待译文字至 ", "Click to send text to ")) + engine(s3.provider).name : void 0, delayHide = () => {
       clearTimeout(hide.current), hide.current = window.setTimeout(() => show(!1), 170);
     };
     function reveal() {
@@ -16457,7 +17985,7 @@ registerProcessor(
               "aria-description": disclosure,
               "aria-busy": progress || !1,
               "aria-pressed": enabled,
-              "aria-keyshortcuts": shortcut,
+              "aria-keyshortcuts": shortcut || void 0,
               "data-ot-ball": "",
               onTouchStart: (e3) => {
                 e3.isTrusted && e3.cancelable && e3.preventDefault();
@@ -16516,7 +18044,7 @@ registerProcessor(
               "button",
               {
                 tabIndex: hot ? 0 : -1,
-                title: t3("翻译面板", "Translation panel") + " · Alt+S",
+                title: panelShortcut ? t3("翻译面板", "Translation panel") + " · " + panelShortcut : t3("翻译面板", "Translation panel"),
                 "aria-label": t3("翻译面板", "Translation panel"),
                 onPointerEnter: (e3) => {
                   e3.isTrusted && e3.pointerType === "mouse" && !e3.buttons && (menuDelay.current = window.setTimeout(() => expand("quick"), 500));
@@ -16901,14 +18429,24 @@ registerProcessor(
         e3.preventDefault(), e3.stopPropagation(), this.close();
         return;
       }
-      if (!e3.altKey || e3.metaKey || e3.ctrlKey || e3.shiftKey || e3.getModifierState("AltGraph")) return;
-      let action = {
-        KeyA: "toggle",
-        KeyW: "full",
-        KeyQ: "selection",
-        KeyI: "input"
-      }[e3.code];
-      !action && e3.code !== "KeyS" || this.page.blocked && e3.code !== "KeyS" || e3.target === this.host && e3.code !== "KeyS" && this.root.activeElement?.matches("input,textarea,select,[contenteditable=true]") || (e3.preventDefault(), e3.stopPropagation(), action ? this.run(action) : this.screen ? this.close() : (this.open("quick"), this.root.querySelector(".ot-quick button.big")?.focus({ preventScroll: !0 })));
+      let rule = matchingRule(this.s.rules, location.hostname), cmd = matchUserscriptCommand(e3, this.s.shortcuts, rule?.disableShortcuts);
+      if (cmd && !(this.page.blocked && cmd !== "panel") && !(e3.target === this.host && cmd !== "panel" && this.root.activeElement?.matches("input,textarea,select,[contenteditable=true]"))) {
+        if (e3.preventDefault(), e3.stopPropagation(), cmd === "panel") {
+          this.screen ? this.close() : (this.open("quick"), this.root.querySelector(".ot-quick button.big")?.focus({ preventScroll: !0 }));
+          return;
+        }
+        if (cmd === "mode") {
+          let nextMode = this.s.mode === "dual" ? "only" : "dual";
+          this.save({ mode: nextMode }).then(
+            () => this.toast(
+              nextMode === "dual" ? this.t("已切换为双语对照", "Switched to bilingual mode") : this.t("已切换为仅译文", "Switched to translation-only mode")
+            ),
+            this.error
+          );
+          return;
+        }
+        this.run(cmd);
+      }
     };
     menus() {
       let t3 = this.t;
@@ -16973,7 +18511,9 @@ registerProcessor(
     run,
     open
   }) {
-    let { config, s: s3, t: t3, save, error } = useSession(), rule = matchingRule(s3.rules, page.host), target = rule?.target ?? s3.target, auto = rule?.action === "auto", disabled = rule?.action === "never", autoLabel = t3("总是翻译此网站", "Always translate this site"), captionLabel = t3("双语字幕", "Bilingual captions"), enhanceLabel = t3("增强翻译", "Translation enhancements");
+    let { config, s: s3, t: t3, save, error } = useSession(), rule = matchingRule(s3.rules, page.host), target = rule?.target ?? s3.target, auto = rule?.action === "auto", disabled = rule?.action === "never", toggleKey = formatCompactShortcut(
+      effectiveUserscriptBinding(s3.shortcuts, "toggle", rule?.disableShortcuts)
+    ), autoLabel = t3("总是翻译此网站", "Always translate this site"), captionLabel = t3("双语字幕", "Bilingual captions"), enhanceLabel = t3("增强翻译", "Translation enhancements");
     async function changeRule(change) {
       if (!page.host) return;
       let next = { action: "manual", ...rule, domain: page.host, ...change };
@@ -17055,7 +18595,7 @@ registerProcessor(
         ) : /* @__PURE__ */ a3("button", { type: "button", class: "primary big", onClick: () => run("toggle"), children: [
           /* @__PURE__ */ a3(ActionIcon, { size: 18 }),
           page.running ? t3("显示原文", "Show original") : t3("翻译此页", "Translate page"),
-          /* @__PURE__ */ a3("kbd", { children: "Alt A" })
+          toggleKey ? /* @__PURE__ */ a3("kbd", { children: toggleKey }, "toggle-key") : null
         ] }),
         !config.approved && !disabled && /* @__PURE__ */ a3("p", { class: "ot-note", children: [
           s3.pageCaptions ? t3("点击翻译会发送正文和视频字幕至 ", "Translating sends text and video captions to ") : t3("点击翻译即同意发送待译文字至 ", "Translating sends text to "),
@@ -17161,15 +18701,15 @@ registerProcessor(
     ] });
   }
   function More({ open, run }) {
-    let { t: t3 } = useSession(), links = [
+    let { s: s3, t: t3 } = useSession(), siteDisabled = matchingRule(s3.rules, location.hostname)?.disableShortcuts, keyFor = (cmd) => formatCompactShortcut(effectiveUserscriptBinding(s3.shortcuts, cmd, siteDisabled)), links = [
       [
         ArrowDownToLine,
         t3("翻译整个页面 / 显示原文", "Translate entire page / Restore"),
         () => run("full"),
-        "Alt W"
+        keyFor("full")
       ],
-      [Languages, t3("翻译选中文字", "Translate selection"), () => run("selection"), "Alt Q"],
-      [TextCursorInput, t3("输入翻译", "Translate input"), () => run("input"), "Alt I"],
+      [Languages, t3("翻译选中文字", "Translate selection"), () => run("selection"), keyFor("selection")],
+      [TextCursorInput, t3("输入翻译", "Translate input"), () => run("input"), keyFor("input")],
       [SlidersHorizontal, t3("翻译服务", "Translation services"), () => open("services")],
       [BookOpen, t3("术语库", "Glossary"), () => open("glossary")],
       [Settings2, t3("阅读与交互", "Reading & controls"), () => open("settings")],
@@ -17192,7 +18732,7 @@ registerProcessor(
     hideHere,
     close
   }) {
-    let { save, t: t3, error } = useSession(), site2 = location.hostname;
+    let { s: s3, save, t: t3, error } = useSession(), site2 = location.hostname, siteDisabled = matchingRule(s3.rules, site2)?.disableShortcuts, toggleText = formatShortcutText(effectiveUserscriptBinding(s3.shortcuts, "toggle", siteDisabled));
     return /* @__PURE__ */ a3("div", { class: "ot-list", children: [
       /* @__PURE__ */ a3("button", { onClick: hideHere, children: [
         /* @__PURE__ */ a3(X, { size: 16 }),
@@ -17214,10 +18754,10 @@ registerProcessor(
         /* @__PURE__ */ a3(EyeOff, { size: 16 }),
         /* @__PURE__ */ a3("span", { children: t3("在所有网站隐藏", "Hide everywhere") })
       ] }),
-      /* @__PURE__ */ a3("p", { class: "ot-note", children: t3(
-        "可通过油猴菜单「显示悬浮球」恢复。Alt+A 仍可翻译。",
-        "Restore from the userscript menu. Alt+A still translates."
-      ) })
+      /* @__PURE__ */ a3("p", { class: "ot-note", children: toggleText ? t3(
+        `可通过油猴菜单「显示悬浮球」恢复。${toggleText} 仍可翻译。`,
+        `Restore from the userscript menu. ${toggleText} still translates.`
+      ) : t3("可通过油猴菜单「显示悬浮球」恢复。", "Restore from the userscript menu.") })
     ] });
   }
   function BallPreferences({
@@ -18188,12 +19728,246 @@ registerProcessor(
     return files;
   }
 
+  // src/documents/formats/types.ts
+  function tags(doc, name) {
+    return Array.from(doc.getElementsByTagNameNS("*", name));
+  }
+  function makeElement(el, name) {
+    return el.ownerDocument.createElementNS(el.namespaceURI, el.prefix ? el.prefix + ":" + name : name);
+  }
+  function numericSort(a4, b) {
+    return a4.localeCompare(b, "en", { numeric: !0 });
+  }
+  function ownParagraph(node, target) {
+    for (let cur = node.parentElement; cur && cur !== target; cur = cur.parentElement)
+      if (cur.localName === "p" && cur.namespaceURI === target.namespaceURI) return !1;
+    return !0;
+  }
+
+  // src/documents/formats/docx.ts
+  var DOCX_PATH = /^word\/(document|footnotes|endnotes|header\d+|footer\d+)\.xml$/, docxAdapter = {
+    paths(files) {
+      return Object.keys(files).filter((name) => DOCX_PATH.test(name)).sort(numericSort);
+    },
+    units(doc) {
+      return tags(doc, "p").filter((el) => el.namespaceURI?.includes("wordprocessingml")).map((el) => {
+        let original = tags(el, "t").filter(
+          (n2) => n2.namespaceURI === el.namespaceURI && ownParagraph(n2, el)
+        );
+        return {
+          text: original.map((t3) => t3.textContent ?? "").join(""),
+          write(dst, dual) {
+            if (!dual) {
+              original.forEach((node, index2) => {
+                node.textContent = index2 === 0 ? dst : "";
+              });
+              return;
+            }
+            let run = makeElement(el, "r"), text = makeElement(el, "t");
+            run.append(makeElement(el, "br")), text.textContent = dst, run.append(text), el.append(run);
+          }
+        };
+      });
+    }
+  };
+
+  // src/documents/formats/epub.ts
+  var BLOCK_CONTAINERS = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div", BLOCK_BOUNDARY = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div,ul,ol,dl,section,article,aside,header,footer,main,nav,table,thead,tbody,tfoot,tr,figure,pre,hr,address,form,fieldset,details,summary", EXCLUDED_ANCESTORS = "nav,script,style,pre,code,[translate=no],.notranslate,[hidden]", EXCLUDED_INLINE = "nav,script,style,pre,code,math,rt,rp,rtc,[translate=no],.notranslate,[hidden]", RUBY_ANNOTATIONS = /* @__PURE__ */ new Set(["rt", "rp", "rtc"]), RUBY_CONTAINERS = /* @__PURE__ */ new Set(["ruby", "rb"]);
+  function resolvePath(href, base) {
+    try {
+      let pathname = new URL(href, base).pathname.slice(1);
+      try {
+        return decodeURIComponent(pathname);
+      } catch {
+        return pathname.split("/").map((segment) => {
+          try {
+            return decodeURIComponent(segment);
+          } catch {
+            return segment;
+          }
+        }).join("/");
+      }
+    } catch {
+      return href.replace(/^\/+/, "");
+    }
+  }
+  function chapterPaths(files, parseXml) {
+    let container = parseXml(files["META-INF/container.xml"]), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
+    if (!path) throw new Error("invalid");
+    let packageDoc = parseXml(files[path]), base = "https://book.invalid/" + path.split("/").map((segment) => encodeURIComponent(segment)).join("/"), manifest = new Map(
+      tags(packageDoc, "item").map((item) => [item.getAttribute("id"), item.getAttribute("href")])
+    ), chapters = /* @__PURE__ */ new Set();
+    for (let ref of tags(packageDoc, "itemref")) {
+      let href = manifest.get(ref.getAttribute("idref"));
+      if (!href || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href.trim())) continue;
+      let name = resolvePath(href, base);
+      Object.hasOwn(files, name) && chapters.add(name);
+    }
+    if (files["META-INF/encryption.xml"] && tags(parseXml(files["META-INF/encryption.xml"]), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => resolvePath(uri, "https://book.invalid/")).some((name) => chapters.has(name)))
+      throw new Error("encrypted");
+    if (!chapters.size) throw new Error("invalid");
+    return [...chapters];
+  }
+  function collectOwned(el) {
+    let textNodes = [], rubyAnnotations = [], rubyContainers = [], state = {
+      lastMeaningful: null,
+      lastOwned: null
+    }, walk = (node, directChild) => {
+      for (let child of Array.from(node.childNodes)) {
+        let topChild = directChild ?? child;
+        if (child.nodeType === Node.TEXT_NODE)
+          textNodes.push(child), state.lastOwned = topChild, child.textContent?.trim() && (state.lastMeaningful = topChild);
+        else if (child.nodeType === Node.ELEMENT_NODE) {
+          let childEl = child, local = childEl.localName.toLowerCase();
+          if (childEl.matches(BLOCK_BOUNDARY)) continue;
+          if (RUBY_ANNOTATIONS.has(local)) {
+            rubyAnnotations.push(childEl);
+            continue;
+          }
+          if (childEl.matches(EXCLUDED_INLINE)) continue;
+          RUBY_CONTAINERS.has(local) && rubyContainers.push(childEl), walk(childEl, topChild);
+        }
+      }
+    };
+    walk(el, null);
+    let anchorChild = state.lastMeaningful ?? state.lastOwned, anchor = anchorChild ? anchorChild.nextSibling : null;
+    return { textNodes, rubyAnnotations, rubyContainers, anchor };
+  }
+  function unwrapElement(el) {
+    let parent = el.parentNode;
+    if (parent) {
+      for (; el.firstChild; ) parent.insertBefore(el.firstChild, el);
+      parent.removeChild(el);
+    }
+  }
+  var epubAdapter = {
+    paths: chapterPaths,
+    units(doc) {
+      return Array.from(doc.querySelectorAll(BLOCK_CONTAINERS)).filter((el) => !(el.closest(EXCLUDED_ANCESTORS) || el.localName.toLowerCase() === "div" && el.querySelector(BLOCK_BOUNDARY))).map((el) => {
+        let { textNodes, rubyAnnotations, rubyContainers, anchor } = collectOwned(el);
+        return {
+          text: textNodes.map((n2) => n2.textContent ?? "").join(""),
+          write(dst, dual, lang) {
+            if (!dual) {
+              textNodes.forEach((node, index2) => {
+                node.textContent = index2 === 0 ? dst : "";
+              });
+              for (let annotation of rubyAnnotations) annotation.remove();
+              for (let i4 = rubyContainers.length - 1; i4 >= 0; i4--)
+                unwrapElement(rubyContainers[i4]);
+              return;
+            }
+            let span = makeElement(el, "span");
+            span.setAttribute("lang", lang), span.setAttribute("dir", "auto"), span.textContent = dst, el.insertBefore(makeElement(el, "br"), anchor), el.insertBefore(span, anchor);
+          }
+        };
+      });
+    }
+  };
+
+  // src/documents/formats/pptx.ts
+  var SLIDE_PATH = /^ppt\/slides\/slide\d+\.xml$/, pptxAdapter = {
+    paths(files) {
+      return Object.keys(files).filter((name) => SLIDE_PATH.test(name)).sort(numericSort);
+    },
+    units(doc) {
+      return tags(doc, "p").filter((el) => el.namespaceURI?.includes("drawingml")).map((el) => {
+        let original = tags(el, "t").filter(
+          (n2) => n2.namespaceURI === el.namespaceURI && ownParagraph(n2, el)
+        );
+        return {
+          text: original.map((t3) => t3.textContent ?? "").join(""),
+          write(dst, dual) {
+            if (!dual) {
+              original.forEach((node, index2) => {
+                node.textContent = index2 === 0 ? dst : "";
+              });
+              return;
+            }
+            let run = makeElement(el, "r"), text = makeElement(el, "t");
+            text.textContent = dst, run.append(text);
+            let end = tags(el, "endParaRPr").find((n2) => n2.parentNode === el) ?? null;
+            el.insertBefore(makeElement(el, "br"), end), el.insertBefore(run, end);
+          }
+        };
+      });
+    }
+  };
+
+  // src/documents/formats/xlsx.ts
+  var XLSX_PATH = /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/;
+  function visibleTextNodes(container) {
+    let nodes = [];
+    for (let child of Array.from(container.childNodes)) {
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      let el = child;
+      if (el.namespaceURI === container.namespaceURI) {
+        if (el.localName === "t")
+          nodes.push(el);
+        else if (el.localName === "r")
+          for (let runChild of Array.from(el.childNodes)) {
+            if (runChild.nodeType !== Node.ELEMENT_NODE) continue;
+            let t3 = runChild;
+            t3.localName === "t" && t3.namespaceURI === container.namespaceURI && nodes.push(t3);
+          }
+      }
+    }
+    return nodes;
+  }
+  function removePhonetics(container) {
+    for (let child of Array.from(container.childNodes)) {
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      let el = child;
+      el.namespaceURI === container.namespaceURI && (el.localName === "rPh" || el.localName === "phoneticPr") && el.remove();
+    }
+  }
+  function preserveSpace(el, value) {
+    /^\s|\s$|\n/.test(value) && el.setAttribute("xml:space", "preserve");
+  }
+  var xlsxAdapter = {
+    paths(files) {
+      return Object.keys(files).filter((name) => XLSX_PATH.test(name)).sort(numericSort);
+    },
+    units(doc) {
+      return [...tags(doc, "si"), ...tags(doc, "is")].map((el) => {
+        let visible = visibleTextNodes(el);
+        return {
+          text: visible.map((t3) => t3.textContent ?? "").join(""),
+          write(dst, dual) {
+            if (!dual) {
+              visible.forEach((node, index2) => {
+                let next = index2 === 0 ? dst : "";
+                node.textContent = next, index2 === 0 && preserveSpace(node, next);
+              }), removePhonetics(el);
+              return;
+            }
+            let last = visible.at(-1);
+            if (last) {
+              let next = (last.textContent ?? "") + `
+` + dst;
+              last.textContent = next, preserveSpace(last, next);
+            }
+          }
+        };
+      });
+    }
+  };
+
+  // src/documents/formats/index.ts
+  var archiveAdapters = {
+    epub: epubAdapter,
+    docx: docxAdapter,
+    pptx: pptxAdapter,
+    xlsx: xlsxAdapter
+  };
+
   // src/documents/model.ts
+  var MAX_BYTES = 40 * 1024 * 1024, MAX_ROWS = 16e3, MAX_ROW_CHARS = 3e4, MAX_TOTAL_CHARS = 2e6;
   function createRowLimiter() {
     let count = 0, total = 0;
     return {
       add(source) {
-        if (count++, total += source.length, count > 16e3 || source.length > 3e4 || total > 2e6)
+        if (count++, total += source.length, count > MAX_ROWS || source.length > MAX_ROW_CHARS || total > MAX_TOTAL_CHARS)
           throw new Error("large");
       },
       finish() {
@@ -18265,9 +20039,9 @@ registerProcessor(
           if (pending--, parts.length === 0) files[name] = new Uint8Array(0);
           else if (parts.length === 1) files[name] = parts[0];
           else {
-            let out = new Uint8Array(entrySize), offset = 0;
+            let out = new Uint8Array(entrySize), offset2 = 0;
             for (let part of parts)
-              out.set(part, offset), offset += part.byteLength;
+              out.set(part, offset2), offset2 += part.byteLength;
             files[name] = out;
           }
           parts.length = 0;
@@ -18280,11 +20054,11 @@ registerProcessor(
       }
     });
     unzip.register(UnzipPassThrough), unzip.register(UnzipInflate);
-    for (let offset = 0; offset < bytes.byteLength; offset += INFLATE_BYTES) {
+    for (let offset2 = 0; offset2 < bytes.byteLength; offset2 += INFLATE_BYTES) {
       if (signal?.aborted) throw new Error("cancelled");
-      let end = Math.min(offset + INFLATE_BYTES, bytes.byteLength);
+      let end = Math.min(offset2 + INFLATE_BYTES, bytes.byteLength);
       try {
-        unzip.push(bytes.subarray(offset, end), end >= bytes.byteLength);
+        unzip.push(bytes.subarray(offset2, end), end >= bytes.byteLength);
       } catch {
         throw failure ?? new Error("invalid");
       }
@@ -18311,13 +20085,13 @@ registerProcessor(
       if (zip.add(stream), !data.byteLength)
         stream.push(data, !0);
       else
-        for (let offset2 = 0; offset2 < data.byteLength; offset2 += CHUNK_BYTES) {
+        for (let offset3 = 0; offset3 < data.byteLength; offset3 += CHUNK_BYTES) {
           if (signal?.aborted)
             throw zip.terminate(), new Error("cancelled");
-          let end = Math.min(offset2 + CHUNK_BYTES, data.byteLength);
-          if (stream.push(data.subarray(offset2, end), end >= data.byteLength), failure)
+          let end = Math.min(offset3 + CHUNK_BYTES, data.byteLength);
+          if (stream.push(data.subarray(offset3, end), end >= data.byteLength), failure)
             throw zip.terminate(), failure;
-          sinceYield += end - offset2, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
+          sinceYield += end - offset3, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
         }
       if (failure)
         throw zip.terminate(), failure;
@@ -18327,9 +20101,9 @@ registerProcessor(
       throw zip.terminate(), new Error("cancelled");
     if (zip.end(), failure) throw failure;
     if (chunks2.length === 1) return chunks2[0];
-    let out = new Uint8Array(total), offset = 0;
+    let out = new Uint8Array(total), offset2 = 0;
     for (let chunk of chunks2)
-      out.set(chunk, offset), offset += chunk.byteLength;
+      out.set(chunk, offset2), offset2 += chunk.byteLength;
     return out;
   }
   var xhtmlEntities = {
@@ -18474,132 +20248,64 @@ registerProcessor(
     le: 8804,
     ge: 8805
   };
-  function xml(bytes) {
+  function xml(bytes, expandEntities = !1) {
     if (!bytes) throw new Error("invalid");
     let raw = strFromU8(bytes);
     if (/<!ENTITY/i.test(raw)) throw new Error("invalid");
-    let normalized = raw.replace(
+    let source = expandEntities ? raw.replace(
       /<!\[CDATA\[[\s\S]*?\]\]>|&([a-zA-Z][a-zA-Z0-9]*);/g,
       (match, name) => name && Object.hasOwn(xhtmlEntities, name) ? `&#${xhtmlEntities[name]};` : match
-    ), doc = new DOMParser().parseFromString(normalized, "application/xml");
+    ) : raw, doc = new DOMParser().parseFromString(source, "application/xml");
     if (doc.getElementsByTagName("parsererror").length) throw new Error("invalid");
     return doc;
   }
-  function tags(doc, name) {
-    return Array.from(doc.getElementsByTagNameNS("*", name));
-  }
-  function chapterPaths(files) {
-    let container = xml(files["META-INF/container.xml"]), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
-    if (!path) throw new Error("invalid");
-    let packageDoc = xml(files[path]), manifest = new Map(
-      tags(packageDoc, "item").map((item) => [item.getAttribute("id"), item.getAttribute("href")])
-    ), chapters = [];
-    for (let ref of tags(packageDoc, "itemref")) {
-      let href = manifest.get(ref.getAttribute("idref"));
-      if (!href || /^(https?:|data:|\/\/)/i.test(href)) continue;
-      let name = decodeURIComponent(new URL(href, "https://book.invalid/" + path).pathname.slice(1));
-      files[name] && !chapters.includes(name) && chapters.push(name);
-    }
-    if (files["META-INF/encryption.xml"]) {
-      let paths = tags(xml(files["META-INF/encryption.xml"]), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => {
-        try {
-          return decodeURIComponent(new URL(uri, "https://book.invalid/").pathname.slice(1));
-        } catch {
-          return uri.replace(/^\/+/, "");
-        }
-      });
-      if (chapters.some((name) => paths.includes(name))) throw new Error("encrypted");
-    }
-    if (!chapters.length) throw new Error("invalid");
-    return chapters;
-  }
-  function pathsFor(kind, files) {
-    if (kind === "epub") return chapterPaths(files);
-    let pattern = {
-      docx: /^word\/(document|footnotes|endnotes|header\d+|footer\d+)\.xml$/,
-      pptx: /^ppt\/slides\/slide\d+\.xml$/,
-      xlsx: /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/
-    }[kind];
-    return Object.keys(files).filter((name) => pattern.test(name)).sort((a4, b) => a4.localeCompare(b, "en", { numeric: !0 }));
-  }
-  var paragraphs2 = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption";
-  function locations(kind, doc) {
-    if (kind === "epub")
-      return Array.from(doc.querySelectorAll(paragraphs2)).filter(
-        (el) => !el.querySelector(paragraphs2) && !el.closest("nav,script,style,pre,code,[translate=no],.notranslate,[hidden]")
-      );
-    if (kind === "xlsx") return [...tags(doc, "si"), ...tags(doc, "is")];
-    let ns = kind === "docx" ? "wordprocessingml" : "drawingml";
-    return tags(doc, "p").filter((el) => el.namespaceURI?.includes(ns));
-  }
-  function ownParagraph(node, target) {
-    for (let cur = node.parentElement; cur && cur !== target; cur = cur.parentElement)
-      if (cur.localName === "p" && cur.namespaceURI === target.namespaceURI) return !1;
-    return !0;
-  }
-  function textNodes(kind, el) {
-    if (kind !== "epub")
-      return tags(el, "t").filter(
-        (n2) => n2.namespaceURI === el.namespaceURI && (kind === "xlsx" || ownParagraph(n2, el))
-      );
-    let walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode())
-      node.parentElement?.closest("script,style,code,math,[translate=no],.notranslate,[hidden]") || nodes.push(node);
-    return nodes;
-  }
-  function insert(kind, el, dst, dual, lang) {
-    let doc = el.ownerDocument, make = (name) => doc.createElementNS(el.namespaceURI, el.prefix ? el.prefix + ":" + name : name), original = textNodes(kind, el);
-    if (!dual) {
-      original.forEach((node, index2) => {
-        node.textContent = index2 === 0 ? dst : "";
-      });
-      return;
-    }
-    if (kind === "epub") {
-      let span = make("span");
-      span.setAttribute("lang", lang), span.setAttribute("dir", "auto"), span.textContent = dst, el.append(make("br"), span);
-    } else if (kind === "xlsx") {
-      let last = original.at(-1);
-      last && (last.textContent += `
-` + dst);
-    } else {
-      let run = make("r"), text = make("t");
-      if (kind === "docx" && run.append(make("br")), text.textContent = dst, run.append(text), kind === "pptx") {
-        let end = tags(el, "endParaRPr")[0] ?? null;
-        el.insertBefore(make("br"), end), el.insertBefore(run, end);
-      } else el.append(run);
-    }
-  }
   async function bookDocument(bytes, kind, signal) {
-    let files = await unpack2(bytes, signal), paths = pathsFor(kind, files), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map();
+    let files = await unpack2(bytes, signal), adapter = archiveAdapters[kind], paths = adapter.paths(files, (bytes2) => xml(bytes2, kind === "epub")), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map(), expandEntities = kind === "epub", sinceYield = 0;
     for (let [index2, path] of paths.entries()) {
       if (signal?.aborted) throw new Error("cancelled");
-      let doc = xml(files[path]), at = /* @__PURE__ */ new Map();
-      for (let [n2, el] of locations(kind, doc).entries()) {
-        let source = compact(
-          textNodes(kind, el).map((t3) => t3.textContent).join("")
-        );
+      let data = files[path], doc = xml(data, expandEntities), at = /* @__PURE__ */ new Map();
+      for (let [n2, unit2] of adapter.units(doc).entries()) {
+        let source = compact(unit2.text);
         hasWords(source) && (limit.add(source), at.set(n2, rows.push({ source, section: index2 + 1 }) - 1));
       }
-      at.size && refs.set(path, at);
+      if (at.size && refs.set(path, at), sinceYield += data?.byteLength ?? 0, signal?.aborted) throw new Error("cancelled");
+      if ((index2 + 1 < paths.length || sinceYield >= CHUNK_BYTES) && (sinceYield = 0, await tick(), signal?.aborted))
+        throw new Error("cancelled");
     }
-    return limit.finish(), {
+    limit.finish();
+    let disposed = !1;
+    return {
       rows,
-      async serialize(values, mode, lang, exportSignal) {
-        let updated = /* @__PURE__ */ new Map();
-        for (let [path, indexes] of refs) {
-          if (exportSignal?.aborted) throw new Error("cancelled");
-          let doc = xml(files[path]), items = locations(kind, doc);
-          for (let [n2, index2] of indexes) {
-            let text = values[index2];
-            text && insert(kind, items[n2], text, mode === "dual", lang);
-          }
-          updated.set(path, strToU8(new XMLSerializer().serializeToString(doc)));
+      dispose() {
+        if (!disposed) {
+          disposed = !0, refs.clear();
+          for (let name of Object.keys(files)) delete files[name];
         }
-        let entries = [];
-        kind === "epub" && entries.push({ name: "mimetype", data: strToU8(media.epub), store: !0 });
-        for (let name of Object.keys(files))
-          name !== "mimetype" && entries.push({ name, data: updated.get(name) ?? files[name] });
+      },
+      async serialize(values, mode, lang, exportSignal) {
+        if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+        let updated = /* @__PURE__ */ new Map(), entries = [];
+        try {
+          let processed = 0, exportSinceYield = 0;
+          for (let [path, indexes] of refs) {
+            if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+            let data = files[path], doc = xml(data, expandEntities), items = adapter.units(doc);
+            for (let [n2, index2] of indexes) {
+              let text = values[index2];
+              text && items[n2].write(text, mode === "dual", lang);
+            }
+            let serialized = strToU8(new XMLSerializer().serializeToString(doc));
+            if (updated.set(path, serialized), processed++, exportSinceYield += (data?.byteLength ?? 0) + serialized.byteLength, disposed || exportSignal?.aborted) throw new Error("cancelled");
+            if ((processed < refs.size || exportSinceYield >= CHUNK_BYTES) && (exportSinceYield = 0, await tick(), disposed || exportSignal?.aborted))
+              throw new Error("cancelled");
+          }
+          if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+          kind === "epub" && entries.push({ name: "mimetype", data: strToU8(media.epub), store: !0 });
+          for (let name of Object.keys(files))
+            name !== "mimetype" && entries.push({ name, data: updated.get(name) ?? files[name] });
+        } finally {
+          updated.clear();
+        }
         return {
           mime: media[kind],
           extension: kind,
@@ -18645,11 +20351,29 @@ registerProcessor(
       let current3 = this.iter.next();
       return current3.done ? void 0 : current3.value;
     }
-  }, ASCII_PUNCT = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
-  function scanCodeSpan(text, start) {
+  }, ASCII_PUNCT = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/, AUTOLINK_RE = /(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/y, EXISTING_MARKER_RE = /⟦\d+⟧/y, YIELD_LINES = 4096, YIELD_CHARS = 256 * 1024, tick2 = () => new Promise((resolve) => setTimeout(resolve, 0));
+  function buildBacktickIndex(text, from) {
+    let runs2 = /* @__PURE__ */ new Map(), i4 = text.indexOf("`", from);
+    for (; i4 >= 0; ) {
+      let end = i4 + 1;
+      for (; end < text.length && text.charCodeAt(end) === 96; ) end++;
+      let len = end - i4, list = runs2.get(len);
+      list || (list = [], runs2.set(len, list)), list.push(i4), i4 = text.indexOf("`", end);
+    }
+    return { runs: runs2, cursors: /* @__PURE__ */ new Map() };
+  }
+  function scanCodeSpan(text, start, index2) {
     let tickEnd = start;
     for (; tickEnd < text.length && text.charCodeAt(tickEnd) === 96; ) tickEnd++;
-    let tickLen = tickEnd - start, i4 = tickEnd;
+    let tickLen = tickEnd - start;
+    if (index2) {
+      let list = index2.runs.get(tickLen);
+      if (!list) return -1;
+      let cursor = index2.cursors.get(tickLen) ?? 0;
+      for (; cursor < list.length && list[cursor] < tickEnd; ) cursor++;
+      return index2.cursors.set(tickLen, cursor), cursor < list.length ? list[cursor] + tickLen : -1;
+    }
+    let i4 = tickEnd;
     for (; i4 < text.length; )
       if (text.charCodeAt(i4) === 96) {
         let runEnd = i4;
@@ -18683,8 +20407,7 @@ registerProcessor(
       return -1;
     }
     if (!/[A-Za-z/]/.test(next) || next === "/" && !/[A-Za-z]/.test(text[start + 2] ?? "")) return -1;
-    let autolinkMatch = text.slice(start).match(/^(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/);
-    if (autolinkMatch) return start + autolinkMatch[0].length;
+    if (AUTOLINK_RE.lastIndex = start, AUTOLINK_RE.exec(text)) return AUTOLINK_RE.lastIndex;
     let quote2 = "";
     for (let i4 = start + 1; i4 < text.length; i4++) {
       let ch = text[i4];
@@ -18701,9 +20424,49 @@ registerProcessor(
     }
     return -1;
   }
-  function scanInlineDestination(text, start) {
+  function buildParenRunCache(text, runStart) {
+    let matchParen = /* @__PURE__ */ new Map(), stack = [], k3 = runStart;
+    for (; k3 < text.length; ) {
+      let ch = text[k3];
+      if (ch === " " || ch === "	") break;
+      if (ch === "\\" && k3 + 1 < text.length) {
+        k3 += 2;
+        continue;
+      }
+      ch === "(" ? stack.push(k3) : ch === ")" && stack.length > 0 && matchParen.set(stack.pop(), k3), k3++;
+    }
+    return {
+      start: runStart,
+      end: k3,
+      matchParen,
+      topAtEnd: stack.length > 0 ? stack[stack.length - 1] : -1
+    };
+  }
+  function findUnescapedDelim(text, delim, from, state) {
+    let cached = state?.titleClose?.[delim];
+    if (cached && from >= cached.from && (cached.pos < 0 || from <= cached.pos))
+      return cached.pos;
+    let j2 = from, found = -1;
+    for (; j2 < text.length; ) {
+      let ch = text[j2];
+      if (ch === "\\" && j2 + 1 < text.length) {
+        j2 += 2;
+        continue;
+      }
+      if (ch === delim) {
+        found = j2;
+        break;
+      }
+      j2++;
+    }
+    return state && (state.titleClose ??= /* @__PURE__ */ Object.create(null), state.titleClose[delim] = { from, pos: found }), found;
+  }
+  function scanInlineDestination(text, start, state) {
+    if (state && (state.lastCloseParen === void 0 && (state.lastCloseParen = text.lastIndexOf(")")), start + 2 > state.lastCloseParen))
+      return -1;
     let j2 = start + 2;
     for (; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
+    let normalStart = -1;
     if (j2 < text.length && text[j2] === "<") {
       j2++;
       let closed = !1;
@@ -18722,48 +20485,48 @@ registerProcessor(
       }
       if (!closed) return -1;
     } else {
-      let parenDepth = 0;
-      for (; j2 < text.length; ) {
-        let ch = text[j2];
-        if (ch === "\\" && j2 + 1 < text.length) {
-          j2 += 2;
-          continue;
+      let openPos = start + 1, run = state?.parenRun;
+      if (run && j2 === start + 2 && openPos >= run.start && openPos < run.end) {
+        let closePos = run.matchParen.get(openPos);
+        if (closePos !== void 0)
+          j2 = closePos;
+        else if (run.topAtEnd === openPos)
+          j2 = run.end;
+        else
+          return -1;
+      } else {
+        normalStart = j2;
+        let parenDepth = 0;
+        for (; j2 < text.length; ) {
+          let ch = text[j2];
+          if (ch === "\\" && j2 + 1 < text.length) {
+            j2 += 2;
+            continue;
+          }
+          if (ch === "(") {
+            parenDepth++, j2++;
+            continue;
+          }
+          if (ch === ")") {
+            if (parenDepth === 0) break;
+            parenDepth--, j2++;
+            continue;
+          }
+          if (ch === " " || ch === "	") break;
+          j2++;
         }
-        if (ch === "(") {
-          parenDepth++, j2++;
-          continue;
-        }
-        if (ch === ")") {
-          if (parenDepth === 0) break;
-          parenDepth--, j2++;
-          continue;
-        }
-        if (ch === " " || ch === "	") break;
-        j2++;
+        if (parenDepth !== 0)
+          return state && (state.parenRun = buildParenRunCache(text, normalStart === start + 2 ? openPos : normalStart)), -1;
       }
-      if (parenDepth !== 0) return -1;
     }
+    let destinationEnd = j2;
     for (; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
     if (j2 < text.length && (text[j2] === '"' || text[j2] === "'" || text[j2] === "(")) {
-      let closeDelim = text[j2] === "(" ? ")" : text[j2];
-      j2++;
-      let closedTitle = !1;
-      for (; j2 < text.length; ) {
-        let ch = text[j2];
-        if (ch === "\\" && j2 + 1 < text.length) {
-          j2 += 2;
-          continue;
-        }
-        if (ch === closeDelim) {
-          j2++, closedTitle = !0;
-          break;
-        }
-        j2++;
-      }
-      if (!closedTitle) return -1;
-      for (; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
+      let closeDelim = text[j2] === "(" ? ")" : text[j2], closePos = findUnescapedDelim(text, closeDelim, j2 + 1, state);
+      if (closePos < 0) return -1;
+      for (j2 = closePos + 1; j2 < text.length && (text[j2] === " " || text[j2] === "	"); ) j2++;
     }
-    return j2 < text.length && text[j2] === ")" ? j2 + 1 : -1;
+    return j2 < text.length && text[j2] === ")" ? j2 + 1 : (state && normalStart >= 0 && destinationEnd - normalStart > 32 && (state.parenRun = buildParenRunCache(text, normalStart === start + 2 ? start + 1 : normalStart)), -1);
   }
   function scanReferenceLabel(text, start) {
     let j2 = start + 2;
@@ -18781,65 +20544,39 @@ registerProcessor(
   }
   function protectMarkdown(text, inTableCell = !1) {
     if (!/[⟦`<\\\]]/u.test(text)) return { source: text, restore: stripMarkers };
-    let literals = [], mask = (value) => `⟦${literals.push(value) - 1}⟧`, source = "", i4 = 0;
+    let literals = [], backtickIndex, scanState = {}, source = "", literalStart = 0, i4 = 0;
     for (; i4 < text.length; ) {
-      let ch = text[i4];
-      if (ch === "⟦") {
-        let existing = text.slice(i4).match(/^⟦\d+⟧/);
-        if (existing) {
-          source += mask(existing[0]), i4 += existing[0].length;
+      let ch = text[i4], end = -1;
+      if (ch === "⟦")
+        EXISTING_MARKER_RE.lastIndex = i4, EXISTING_MARKER_RE.test(text) && (end = EXISTING_MARKER_RE.lastIndex);
+      else if (ch === "\\" && i4 + 1 < text.length && ASCII_PUNCT.test(text[i4 + 1])) {
+        if (!inTableCell || text[i4 + 1] !== "|") {
+          i4 += 2;
           continue;
         }
-      }
-      if (ch === "\\" && i4 + 1 < text.length && ASCII_PUNCT.test(text[i4 + 1])) {
-        let pair3 = text.slice(i4, i4 + 2);
-        source += inTableCell && text[i4 + 1] === "|" ? mask(pair3) : pair3, i4 += 2;
+        end = i4 + 2;
+      } else if (ch === "`") {
+        if (backtickIndex ??= buildBacktickIndex(text, i4), end = scanCodeSpan(text, i4, backtickIndex), end < 0) {
+          for (; i4 < text.length && text.charCodeAt(i4) === 96; ) i4++;
+          continue;
+        }
+      } else ch === "<" ? end = scanHtmlOrAutolink(text, i4) : ch === "]" && (text[i4 + 1] === "(" ? end = scanInlineDestination(text, i4, scanState) : text[i4 + 1] === "[" && (end = scanReferenceLabel(text, i4)));
+      if (end <= i4) {
+        i4++;
         continue;
       }
-      if (ch === "`") {
-        let end = scanCodeSpan(text, i4);
-        if (end > 0) {
-          source += mask(text.slice(i4, end)), i4 = end;
-          continue;
-        }
-        let runEnd = i4;
-        for (; runEnd < text.length && text.charCodeAt(runEnd) === 96; ) runEnd++;
-        source += text.slice(i4, runEnd), i4 = runEnd;
-        continue;
-      }
-      if (ch === "<") {
-        let end = scanHtmlOrAutolink(text, i4);
-        if (end > 0) {
-          source += mask(text.slice(i4, end)), i4 = end;
-          continue;
-        }
-      }
-      if (ch === "]") {
-        if (text[i4 + 1] === "(") {
-          let end = scanInlineDestination(text, i4);
-          if (end > 0) {
-            source += mask(text.slice(i4, end)), i4 = end;
-            continue;
-          }
-        } else if (text[i4 + 1] === "[") {
-          let end = scanReferenceLabel(text, i4);
-          if (end > 0) {
-            source += mask(text.slice(i4, end)), i4 = end;
-            continue;
-          }
-        }
-      }
-      source += ch, i4++;
+      let id = literals.push(text.slice(i4, end)) - 1;
+      source += text.slice(literalStart, i4) + `⟦${id}⟧`, i4 = end, literalStart = end;
     }
     return {
-      source,
+      source: source + text.slice(literalStart),
       restore: (result) => result.replace(marker, (_3, id) => literals[Number(id)] ?? "")
     };
   }
   function parseTableRow(line) {
     if (!line.includes("|")) return null;
-    if (line.length > 3e4) throw new Error("large");
-    let pipes = [], i4 = 0;
+    if (line.length > MAX_ROW_CHARS) throw new Error("large");
+    let pipes = [], backtickIndex, i4 = 0;
     for (; i4 < line.length; ) {
       let ch = line[i4];
       if (ch === "\\" && i4 + 1 < line.length) {
@@ -18847,7 +20584,8 @@ registerProcessor(
         continue;
       }
       if (ch === "`") {
-        let end = scanCodeSpan(line, i4);
+        backtickIndex ??= buildBacktickIndex(line, i4);
+        let end = scanCodeSpan(line, i4, backtickIndex);
         if (end > 0) {
           i4 = end;
           continue;
@@ -18873,27 +20611,81 @@ registerProcessor(
   function isDelimiterRow(parsed) {
     return parsed !== null && parsed.cells.length > 0 && parsed.cells.every((cell) => /^:?-{1,}:?$/.test(cell.trim()));
   }
-  function matchOpeningFence(line) {
-    let match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+  function matchOpeningFence(rest) {
+    let match = rest.match(/^(`{3,}|~{3,})/);
     if (!match) return null;
-    let fence = match[1], info = match[2];
-    return fence[0] === "`" && info.includes("`") ? null : { char: fence[0], len: fence.length };
+    let fence = match[1];
+    return fence[0] === "`" && rest.indexOf("`", match[0].length) >= 0 ? null : { char: fence[0], len: fence.length };
   }
-  function isClosingFence(line, fence) {
+  function isTopLevelClosingFence(line, fence) {
     let match = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
     return !!match && match[1][0] === fence.char && match[1].length >= fence.len;
   }
-  function isIndentedCode(line) {
-    return /^(?:    |\t)/.test(line);
+  function measureIndent(line, startIdx = 0, startCol = 0) {
+    let idx = startIdx, col = startCol;
+    for (; idx < line.length; ) {
+      let ch = line.charCodeAt(idx);
+      if (ch === 32)
+        col++, idx++;
+      else if (ch === 9)
+        col += 4 - (col & 3), idx++;
+      else
+        break;
+    }
+    return { idx, col };
   }
-  function isLinkRefDef(line) {
-    return /^ {0,3}\[(?:[^\]\\]|\\.)+\]:/.test(line);
+  function isClosingFence(line, fence) {
+    if (fence.quotes === 0 && fence.maxIndent === 3) return isTopLevelClosingFence(line, fence);
+    let idx = 0, col = 0;
+    for (let q2 = 0; q2 < fence.quotes; q2++) {
+      let m4 = measureIndent(line, idx, col);
+      if (m4.col >= 4 || line[m4.idx] !== ">") return !1;
+      idx = m4.idx + 1, col = m4.col + 1, line[idx] === " " ? (idx++, col = 0) : line[idx] === "	" ? (col = 4 - (col & 3) - 1, idx++) : col = 0;
+    }
+    let m3 = measureIndent(line, idx, col);
+    if (m3.col > fence.maxIndent) return !1;
+    let match = line.slice(m3.idx).match(/^(`{3,}|~{3,})[ \t]*$/);
+    return !!match && match[1][0] === fence.char && match[1].length >= fence.len;
   }
-  function isAtxHeading(line) {
-    return /^ {0,3}(?:>[ \t]?)*#{1,6}(?:[ \t]|$)/.test(line);
+  function isLinkRefDef(rest) {
+    return /^\[(?!\^[^\s\]]+\]:)(?:[^\]\\]|\\.)+\]:/.test(rest);
   }
-  function isBlockStarter(line) {
-    return !line.trim() || isIndentedCode(line) || matchOpeningFence(line) !== null || /^ {0,3}<!--/.test(line) || isLinkRefDef(line) || isAtxHeading(line) || /^ {0,3}>/.test(line) || /^ {0,3}(?:[-+*] |\d+[.)] )/.test(line) || /^ {0,3}(?:[-*_][ \t]*){3,}$/.test(line);
+  function matchFootnoteDef(rest) {
+    let match = rest.match(/^(\[\^[^\s\]]+\]:)([ \t]*)/);
+    return match ? { label: match[1], spaces: match[2] } : null;
+  }
+  function isThematicBreak(rest) {
+    return /^(?:-[ \t]*){3,}$|^(?:\*[ \t]*){3,}$|^(?:_[ \t]*){3,}$/.test(rest);
+  }
+  function isAtxHeading(rest) {
+    return /^#{1,6}(?:[ \t]|$)/.test(rest);
+  }
+  function matchListMarker(rest, startCol) {
+    let match = rest.match(/^([-+*]|\d{1,9}[.)])(?:([ \t]+)|$)/);
+    if (!match) return null;
+    let marker2 = match[1], ws = match[2] ?? "", afterMarkerCol = startCol + marker2.length, wsCol = afterMarkerCol;
+    for (let i4 = 0; i4 < ws.length; i4++)
+      wsCol += ws.charCodeAt(i4) === 9 ? 4 - (wsCol & 3) : 1;
+    let wsWidth = wsCol - afterMarkerCol, contentCol = !rest.slice(marker2.length + ws.length) || wsWidth >= 5 ? afterMarkerCol + 1 : afterMarkerCol + wsWidth, markerLen = marker2.length + (wsWidth >= 5 ? 1 : ws.length), taskMatch = rest.slice(markerLen).match(/^\[[ xX]\] /), taskLen = taskMatch ? taskMatch[0].length : 0;
+    return { markerLen, contentCol, taskLen, taskCols: taskLen };
+  }
+  function isRestBlockStarter(rest) {
+    return !rest.trim() || matchOpeningFence(rest) !== null || rest.startsWith("<!--") || isLinkRefDef(rest) || matchFootnoteDef(rest) !== null || isAtxHeading(rest) || rest[0] === ">" || isThematicBreak(rest) || matchListMarker(rest, 0) !== null;
+  }
+  function stripHardBreak(body) {
+    let spaceMatch = body.match(/( {2,})$/);
+    if (spaceMatch)
+      return {
+        text: body.slice(0, -spaceMatch[1].length),
+        hardBreak: !0,
+        trimLen: spaceMatch[1].length
+      };
+    let slashMatch = body.match(/(\\+)$/);
+    return slashMatch && slashMatch[1].length % 2 === 1 ? {
+      text: body.slice(0, -1),
+      hardBreak: !0,
+      trimLen: 1
+    } : { text: body, hardBreak: !1, trimLen: 0 };
   }
   function sanitizeTableCellTranslation(raw) {
     return raw.replace(
@@ -18901,15 +20693,18 @@ registerProcessor(
       (_3, slashes, pipe) => slashes.length % 2 === 0 ? slashes + "\\" + pipe : slashes + pipe
     ).replace(/\r?\n/g, "<br>");
   }
-  function markdownDocument(text, extension = "md") {
+  function* markdownDocumentSteps(text, extension = "md") {
     let docNewline = text.includes(`\r
 `) ? `\r
 ` : `
 `, rows = [], limit = createRowLimiter(), spans = [];
-    function add(start, body, separator, cell = !1) {
+    function addSpan(start, end, body, separator, cell = !1) {
       if (!body) return;
       let mask = protectMarkdown(body, cell);
-      hasWords(mask.source) && (limit.add(mask.source), spans.push({ start, end: start + body.length, separator, cell }), rows.push({ source: mask.source, display: mask.restore }));
+      hasWords(mask.source) && (limit.add(mask.source), spans.push({ start, end, separator, cell }), rows.push({ source: mask.source, display: mask.restore }));
+    }
+    function add(start, body, separator, cell = !1) {
+      addSpan(start, start + body.length, body, separator, cell);
     }
     function addTableRow(parsed, start) {
       let pos = start + parsed.offset;
@@ -18918,9 +20713,68 @@ registerProcessor(
         add(pos + lead, cell.trim(), "<br>", !0), pos += cell.length + 1;
       }
     }
-    let stream = new LineStream(text), inFrontMatter = !1, fence = null, inHtmlComment = !1;
-    for (let entry = stream.next(); entry; entry = stream.next()) {
-      let { index: index2, text: line, eol, start } = entry;
+    let activeParagraph = null, containers = [];
+    function flushParagraph() {
+      if (!activeParagraph) return;
+      let p3 = activeParagraph;
+      activeParagraph = null;
+      let joined = p3.lines.length === 1 ? p3.lines[0] : p3.lines.join(" "), lineSep = p3.eol || docNewline;
+      addSpan(p3.start, p3.end, joined, "  " + lineSep + p3.dualPrefix);
+    }
+    function appendParagraphLine(lineStart, rawBody, eol, dualPrefix) {
+      let { text: cleanBody, hardBreak, trimLen } = stripHardBreak(rawBody), bodyEnd = lineStart + rawBody.length - trimLen;
+      if (activeParagraph && activeParagraph.chars + cleanBody.length + 1 > MAX_ROW_CHARS && flushParagraph(), !activeParagraph)
+        activeParagraph = {
+          start: lineStart,
+          end: bodyEnd,
+          eol,
+          dualPrefix,
+          lines: [cleanBody],
+          chars: cleanBody.length
+        };
+      else {
+        let prev = activeParagraph.lines[activeParagraph.lines.length - 1];
+        (prev.endsWith(" ") || prev.endsWith("	")) && (activeParagraph.lines[activeParagraph.lines.length - 1] = prev.trimEnd());
+        let nextText = cleanBody.trimStart();
+        activeParagraph.chars += nextText.length + 1, activeParagraph.lines.push(nextText), activeParagraph.end = bodyEnd, activeParagraph.eol = eol;
+      }
+      hardBreak && flushParagraph();
+    }
+    function matchContainers(line) {
+      let idx = 0, col = 0, activeIndent = 0, matched = 0, quoteCount = 0;
+      for (let i4 = 0; i4 < containers.length; i4++) {
+        let c3 = containers[i4], m3 = measureIndent(line, idx, col);
+        if (c3.kind === "blockquote") {
+          if (m3.col - activeIndent >= 4 || line[m3.idx] !== ">") break;
+          idx = m3.idx + 1, col = m3.col + 1, line[idx] === " " ? (idx++, col = 0) : line[idx] === "	" ? (col = 4 - (col & 3) - 1, idx++) : col = 0, activeIndent = 0, quoteCount++, matched++;
+        } else {
+          if (m3.col < c3.indent) break;
+          activeIndent = c3.indent, matched++;
+        }
+      }
+      let after = measureIndent(line, idx, col);
+      return {
+        matched,
+        idx: after.idx,
+        col: after.col,
+        activeIndent,
+        quoteCount
+      };
+    }
+    function stripContainerPrefixForTable(line, targetQuotes, targetIndent) {
+      let idx = 0, col = 0;
+      for (let q2 = 0; q2 < targetQuotes; q2++) {
+        let m4 = measureIndent(line, idx, col);
+        if (m4.col >= 4 || line[m4.idx] !== ">") return null;
+        idx = m4.idx + 1, col = m4.col + 1, line[idx] === " " ? (idx++, col = 0) : line[idx] === "	" ? (col = 4 - (col & 3) - 1, idx++) : col = 0;
+      }
+      let m3 = measureIndent(line, idx, col);
+      return m3.col < targetIndent || m3.col - targetIndent >= 4 ? null : { offset: m3.idx, rest: line.slice(m3.idx) };
+    }
+    let stream = new LineStream(text), inFrontMatter = !1, fence = null, inHtmlComment = !1, sinceYieldLines = 0, sinceYieldChars = 0;
+    for (let entry2 = stream.next(); entry2; entry2 = stream.next()) {
+      sinceYieldLines++, sinceYieldChars += entry2.end - entry2.start + 1, (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
+      let { index: index2, text: line, eol, start } = entry2;
       if (index2 === 0 && /^---[ \t]*$/.test(line)) {
         inFrontMatter = !0;
         continue;
@@ -18937,39 +20791,111 @@ registerProcessor(
         line.includes("-->") && (inHtmlComment = !1);
         continue;
       }
-      if (!line.trim() || isIndentedCode(line) || (fence = matchOpeningFence(line), fence)) continue;
-      if (line.lastIndexOf("<!--") > line.lastIndexOf("-->")) {
-        inHtmlComment = !0;
+      if (!line.trim()) {
+        flushParagraph();
+        let firstQuote = containers.findIndex((c3) => c3.kind === "blockquote");
+        firstQuote >= 0 && (containers.length = firstQuote);
         continue;
       }
-      if (/^ {0,3}<!--/.test(line) || isLinkRefDef(line)) continue;
-      if (line.length > 3e4) throw new Error("large");
-      if (line.includes("|") && !isBlockStarter(line)) {
-        let next = stream.peek(), divider = next && !isIndentedCode(next.text) ? parseTableRow(next.text) : null;
+      if (line.lastIndexOf("<!--") > line.lastIndexOf("-->")) {
+        flushParagraph(), inHtmlComment = !0;
+        continue;
+      }
+      let { matched, idx, col, activeIndent, quoteCount } = matchContainers(line), rest = line.slice(idx);
+      if (!rest) {
+        flushParagraph(), containers.length = matched;
+        continue;
+      }
+      if (!(matched === containers.length)) {
+        if (activeParagraph !== null && col - activeIndent < 4 && !isRestBlockStarter(rest) && !(rest.includes("|") && (() => {
+          let next = stream.peek(), stripped = next ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent) : null;
+          return stripped ? isDelimiterRow(parseTableRow(stripped.rest)) : !1;
+        })())) {
+          if (line.length > MAX_ROW_CHARS) throw new Error("large");
+          appendParagraphLine(start + idx, rest, eol, activeParagraph.dualPrefix);
+          continue;
+        }
+        flushParagraph(), containers.length = matched;
+      }
+      let openedContainer = !1, dualPrefix = line.slice(0, idx);
+      for (; col - activeIndent < 4 && rest; ) {
+        if (rest[0] === ">") {
+          flushParagraph(), openedContainer = !0, containers.push({ kind: "blockquote" }), quoteCount++, idx++, col++, line[idx] === " " ? (idx++, col = 0) : line[idx] === "	" ? (col = 4 - (col & 3) - 1, idx++) : col = 0, activeIndent = 0;
+          let after = measureIndent(line, idx, col);
+          idx = after.idx, col = after.col, rest = line.slice(idx), dualPrefix = line.slice(0, idx);
+          continue;
+        }
+        if (isThematicBreak(rest)) break;
+        let listMatch = matchListMarker(rest, col);
+        if (listMatch) {
+          flushParagraph(), openedContainer = !0, containers.push({ kind: "list", indent: listMatch.contentCol });
+          let rawBeforeMarker = line.slice(0, idx);
+          idx += listMatch.markerLen + listMatch.taskLen, activeIndent = listMatch.contentCol;
+          let afterMarker = measureIndent(line, idx, listMatch.contentCol), extraSpaces = afterMarker.idx - idx;
+          idx = afterMarker.idx, col = afterMarker.col, rest = line.slice(idx), dualPrefix = rawBeforeMarker + " ".repeat(listMatch.markerLen + listMatch.taskLen + extraSpaces);
+          continue;
+        }
+        let fnMatch = matchFootnoteDef(rest);
+        if (fnMatch) {
+          flushParagraph(), openedContainer = !0;
+          let fnIndent = col + 4;
+          containers.push({ kind: "footnote", indent: fnIndent });
+          let rawBeforeFn = line.slice(0, idx);
+          idx += fnMatch.label.length + fnMatch.spaces.length, activeIndent = fnIndent, col = fnIndent, rest = line.slice(idx), dualPrefix = rawBeforeFn + "    ";
+          continue;
+        }
+        break;
+      }
+      if (!rest || col - activeIndent >= 4 && !activeParagraph) continue;
+      let openingFence = col - activeIndent < 4 ? matchOpeningFence(rest) : null;
+      if (openingFence) {
+        flushParagraph(), fence = {
+          char: openingFence.char,
+          len: openingFence.len,
+          quotes: quoteCount,
+          maxIndent: activeIndent + 3
+        };
+        continue;
+      }
+      if (col - activeIndent < 4 && (rest.startsWith("<!--") || isLinkRefDef(rest) || isThematicBreak(rest))) {
+        flushParagraph();
+        continue;
+      }
+      if (line.length > MAX_ROW_CHARS) throw new Error("large");
+      if (col - activeIndent < 4 && rest.includes("|") && !isRestBlockStarter(rest)) {
+        let next = stream.peek(), nextStripped = next ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent) : null, divider = nextStripped ? parseTableRow(nextStripped.rest) : null;
         if (isDelimiterRow(divider)) {
-          let header = parseTableRow(line);
+          let header = parseTableRow(rest);
           if (header && header.cells.length === divider.cells.length) {
-            for (addTableRow(header, start), stream.next(); ; ) {
+            for (flushParagraph(), addTableRow(header, start + idx), stream.next(); ; ) {
               let body = stream.peek();
-              if (!body || isBlockStarter(body.text) || body.text.includes("<!--")) break;
-              let parsed = parseTableRow(body.text);
+              if (!body || body.text.includes("<!--")) break;
+              let bodyStripped = stripContainerPrefixForTable(body.text, quoteCount, activeIndent);
+              if (!bodyStripped || isRestBlockStarter(bodyStripped.rest)) break;
+              let parsed = parseTableRow(bodyStripped.rest);
               if (!parsed) break;
-              stream.next(), addTableRow(parsed, body.start);
+              stream.next(), addTableRow(parsed, body.start + bodyStripped.offset), sinceYieldLines++, sinceYieldChars += body.end - body.start + 1, (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
             }
             continue;
           }
         }
       }
-      let heading2 = line.match(/^( {0,3}(?:>[ \t]?)*#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/), lineSep = eol || docNewline;
-      if (heading2) {
-        let [, prefix2, body, suffix = ""] = heading2;
-        add(start + prefix2.length, body, suffix + lineSep + prefix2);
-        continue;
+      if (col - activeIndent < 4) {
+        let heading2 = rest.match(/^(#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/);
+        if (heading2) {
+          flushParagraph();
+          let [, hashes, body, suffix = ""] = heading2, lineSep = eol || docNewline, headingPrefix = (openedContainer ? dualPrefix : line.slice(0, idx)) + hashes;
+          add(start + idx + hashes.length, body, suffix + lineSep + headingPrefix);
+          continue;
+        }
+        if (isAtxHeading(rest)) {
+          flushParagraph();
+          continue;
+        }
       }
-      let prefix = line.match(/^([ \t]*(?:>[ \t]?)*)((?:[-+*] |\d+[.)] )(?:\[[ xX]\] )?)?/), quote2 = prefix?.[1] ?? "", list = prefix?.[2] ?? "", offset = quote2.length + list.length;
-      add(start + offset, line.slice(offset), "  " + lineSep + quote2 + " ".repeat(list.length));
+      appendParagraphLine(start + idx, rest, eol, dualPrefix);
     }
-    return limit.finish(), {
+    return flushParagraph(), limit.finish(), {
       rows,
       serialize(values, mode) {
         let out = [], pos = 0;
@@ -18983,8 +20909,192 @@ registerProcessor(
       }
     };
   }
+  async function markdownDocumentAsync(text, extension = "md", signal) {
+    if (signal?.aborted) throw new Error("cancelled");
+    let gen = markdownDocumentSteps(text, extension), step = gen.next();
+    for (; !step.done; ) {
+      if (await tick2(), signal?.aborted) throw new Error("cancelled");
+      step = gen.next();
+    }
+    return step.value;
+  }
+
+  // src/documents/ass.ts
+  var DEFAULT_FORMAT = {
+    startIndex: 1,
+    endIndex: 2,
+    textIndex: 9,
+    fieldCount: 10
+  }, DUAL_STRIP_TAG = /^\\(?:pos|move|org|an|a|fade?|i?clip|p|pbo|k[fot]?)(?![A-Za-z])/i, DRAWING_MODE_TAG = /^\\p(\d*)(?![A-Za-z])/i;
+  function splitOverrideTags(tagSection) {
+    let tags2 = [], start = 0, parenDepth = 0;
+    for (let i4 = 1; i4 < tagSection.length; i4++) {
+      let ch = tagSection[i4];
+      ch === "(" ? parenDepth++ : ch === ")" ? parenDepth > 0 && parenDepth-- : ch === "\\" && parenDepth === 0 && (tags2.push(tagSection.slice(start, i4)), start = i4);
+    }
+    return tags2.push(tagSection.slice(start)), tags2;
+  }
+  function analyzeBraceBlock(raw, drawing) {
+    let inner = raw.slice(1, -1);
+    if (!inner) return { only: "", dual: "", drawing };
+    let firstSlash = inner.indexOf("\\");
+    if (firstSlash < 0)
+      return { only: raw, dual: "", drawing };
+    let tags2 = splitOverrideTags(inner.slice(firstSlash)), nextDrawing = drawing, keptDual = [];
+    for (let tag of tags2) {
+      let pMatch = DRAWING_MODE_TAG.exec(tag);
+      pMatch && (nextDrawing = pMatch[1].length > 0 && Number(pMatch[1]) > 0), DUAL_STRIP_TAG.test(tag) || keptDual.push(tag);
+    }
+    let dual = keptDual.length > 0 ? `{${keptDual.join("")}}` : "";
+    return { only: raw, dual, drawing: nextDrawing };
+  }
+  function collapseSpacesOutsideBraces(text) {
+    if (!text.includes("  ") && !text.includes("	")) return text;
+    let out = "", lastBrace = text.lastIndexOf("}"), i4 = 0;
+    for (; i4 < text.length; ) {
+      if (text[i4] === "{" && i4 < lastBrace) {
+        let close = text.indexOf("}", i4 + 1);
+        if (close >= 0) {
+          out += text.slice(i4, close + 1), i4 = close + 1;
+          continue;
+        }
+      }
+      if (text[i4] === " " || text[i4] === "	") {
+        for (; i4 < text.length && (text[i4] === " " || text[i4] === "	"); ) i4++;
+        out += " ";
+        continue;
+      }
+      out += text[i4], i4++;
+    }
+    return out;
+  }
+  function protectAss(text) {
+    let tokens = [], mask = (token) => `⟦${tokens.push(token) - 1}⟧`, source = "", drawing = !1, lastBrace = text.lastIndexOf("}"), i4 = 0;
+    for (; i4 < text.length; ) {
+      let ch = text[i4];
+      if (ch === "⟦") {
+        let existing = text.slice(i4).match(/^⟦\d+⟧/);
+        if (existing) {
+          source += mask({ kind: "literal", raw: existing[0] }), i4 += existing[0].length;
+          continue;
+        }
+      }
+      if (ch === "{" && i4 < lastBrace) {
+        let close = text.indexOf("}", i4 + 1);
+        if (close >= 0) {
+          let raw = text.slice(i4, close + 1), analyzed = analyzeBraceBlock(raw, drawing);
+          drawing = analyzed.drawing, source += mask({ kind: "block", only: analyzed.only, dual: analyzed.dual }), i4 = close + 1;
+          continue;
+        }
+      }
+      if (drawing) {
+        let nextBrace = i4 < lastBrace ? text.indexOf("{", i4 + 1) : -1, end = nextBrace >= 0 ? nextBrace : text.length;
+        source += mask({ kind: "drawing", raw: text.slice(i4, end) }), i4 = end;
+        continue;
+      }
+      if (ch === "\\" && i4 + 1 < text.length) {
+        let next = text[i4 + 1];
+        if (next === "N" || next === "n" || next === "h") {
+          for (source.endsWith(" ") || (source += " "), i4 += 2; i4 < text.length && (text[i4] === " " || text[i4] === "	"); ) i4++;
+          continue;
+        }
+      }
+      source += ch, i4++;
+    }
+    let display = (value) => value.replace(marker, (_3, id) => {
+      let token = tokens[Number(id)];
+      return token?.kind === "literal" ? token.raw : "";
+    }).replace(/[ \t]{2,}/g, " ").trim(), escapeText = (value) => value.replace(/\r\n?|\n/g, " ").replace(/\{/g, "｛").replace(/\}/g, "｝").replace(/\\/g, "＼");
+    return { source, display, restoreOnly: (value) => escapeText(value).replace(marker, (_3, id) => {
+      let token = tokens[Number(id)];
+      return token ? token.kind === "block" ? token.only : token.raw : "";
+    }).trim(), restoreDual: (value) => {
+      let restored = escapeText(value).replace(marker, (_3, id) => {
+        let token = tokens[Number(id)];
+        return token ? token.kind === "literal" ? token.raw : token.kind === "block" ? token.dual : "" : "";
+      });
+      return collapseSpacesOutsideBraces(restored).trim();
+    } };
+  }
+  function parseEventFormat(line) {
+    let match = /^\s*Format\s*:(.*)$/i.exec(line);
+    if (!match) return null;
+    let fields2 = match[1].split(",").map((f4) => f4.trim().toLowerCase());
+    return {
+      startIndex: fields2.indexOf("start"),
+      endIndex: fields2.indexOf("end"),
+      textIndex: fields2.indexOf("text"),
+      fieldCount: fields2.length
+    };
+  }
+  function parseDialogueLine(line, format) {
+    if (format.textIndex < 0 || format.textIndex !== format.fieldCount - 1) return null;
+    let prefixMatch = /^\s*Dialogue\s*:\s*/i.exec(line);
+    if (!prefixMatch) return null;
+    let textStart = prefixMatch[0].length, fields2 = [];
+    for (let i4 = 0; i4 < format.textIndex; i4++) {
+      let comma = line.indexOf(",", textStart);
+      if (comma < 0) return null;
+      fields2.push(line.slice(textStart, comma)), textStart = comma + 1;
+    }
+    let textEnd = line.length, startVal = format.startIndex >= 0 ? fields2[format.startIndex]?.trim() : "", endVal = format.endIndex >= 0 ? fields2[format.endIndex]?.trim() : "", label = startVal && endVal ? `${startVal} → ${endVal}` : void 0;
+    return { textStart, textEnd, label };
+  }
+  function* assDocumentSteps(text, extension = "ass") {
+    let rows = [], spans = [], limit = createRowLimiter(), section = "", format = DEFAULT_FORMAT, lines = 0, chars = 0;
+    for (let { index: index2, text: line, start } of eachLine(text)) {
+      if (line.length > MAX_ROW_CHARS * 4) throw new Error("large");
+      lines++, chars += line.length + 1, (lines >= 4096 || chars >= 256 * 1024) && (lines = chars = 0, yield);
+      let bom = index2 === 0 && line.charCodeAt(0) === 65279 ? 1 : 0, candidate = bom ? line.slice(1) : line, trimmed = candidate.trim();
+      if (!trimmed || trimmed.startsWith(";")) continue;
+      let sectionMatch = /^\[([^\]]+)\]$/.exec(trimmed);
+      if (sectionMatch) {
+        section = sectionMatch[1].trim().toLowerCase(), section === "events" && (format = DEFAULT_FORMAT);
+        continue;
+      }
+      if (section === "events") {
+        let parsedFormat = parseEventFormat(candidate);
+        if (parsedFormat) {
+          format = parsedFormat;
+          continue;
+        }
+      }
+      if (section !== "" && section !== "events") continue;
+      let dialogue = parseDialogueLine(candidate, format);
+      if (!dialogue) continue;
+      let rawText = candidate.slice(dialogue.textStart, dialogue.textEnd), masked = protectAss(rawText);
+      if (!hasWords(masked.source)) continue;
+      limit.add(masked.source);
+      let row = rows.length;
+      rows.push({ source: masked.source, display: masked.display, label: dialogue.label }), spans.push({
+        start: start + bom + dialogue.textStart,
+        end: start + bom + dialogue.textEnd,
+        row,
+        restoreOnly: masked.restoreOnly,
+        restoreDual: masked.restoreDual
+      });
+    }
+    return limit.finish(), {
+      rows,
+      serialize(values, mode) {
+        let dual = mode === "dual", out = [], cursor = 0;
+        for (let span of spans) {
+          let value = values[span.row];
+          if (!value) continue;
+          let dst = dual ? span.restoreDual(value) : span.restoreOnly(value), original = text.slice(span.start, span.end), replacement = outputRow(original, dst, dual ? "dual" : "only", "\\N");
+          span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
+        }
+        return cursor < text.length && out.push(text.slice(cursor)), {
+          mime: "text/x-ssa;charset=utf-8",
+          extension,
+          content: out.join("")
+        };
+      }
+    };
+  }
 
   // src/documents/plain.ts
+  var MAX_RAW_ROW_CHARS = MAX_ROW_CHARS * 4, YIELD_LINES2 = 4096, YIELD_CHARS2 = 256 * 1024, tick3 = () => new Promise((resolve) => setTimeout(resolve, 0));
   function isHorizontalBlank(text, start, end) {
     for (let i4 = start; i4 < end; i4++) {
       let code = text.charCodeAt(i4);
@@ -18992,7 +21102,16 @@ registerProcessor(
     }
     return !0;
   }
-  var cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/, vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/;
+  function isWhitespaceCode(code) {
+    return code <= 32 ? code === 32 || code >= 9 && code <= 13 : code < 160 ? !1 : code === 160 || code === 5760 || code >= 8192 && code <= 8202 || code === 8232 || code === 8233 || code === 8239 || code === 8287 || code === 12288 || code === 65279;
+  }
+  function trimmedBounds(text, from = 0) {
+    let start = from, end = text.length;
+    for (; start < end && isWhitespaceCode(text.charCodeAt(start)); ) start++;
+    for (; end > start && isWhitespaceCode(text.charCodeAt(end - 1)); ) end--;
+    return [start, end];
+  }
+  var cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/, vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/, lrcTimestampPrefix = /^(?:\[\d+:\d+(?:[.:]\d+)?\])+/;
   function decode(bytes) {
     if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder("utf-16le").decode(bytes);
     if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder("utf-16be").decode(bytes);
@@ -19015,32 +21134,31 @@ registerProcessor(
   }
   var mime = {
     srt: "application/x-subrip",
-    vtt: "text/vtt",
-    ass: "text/x-ssa"
+    vtt: "text/vtt"
   };
-  function plainDocument(text, extension) {
-    if (extension === "md" || extension === "markdown") return markdownDocument(text, extension);
-    let newline = text.includes(`\r
-`) ? `\r
-` : `
-`, rows = [], spans = [], limit = createRowLimiter();
-    function segment(start, end, body, prefix = "", sep = newline, kind = "text", label) {
+  function* plainDocumentSteps(text, extension) {
+    if (extension === "ass" || extension === "ssa") return yield* assDocumentSteps(text, extension);
+    let hasCrlf = !1, rows = [], spans = [], limit = createRowLimiter();
+    function segment(start, end, body, prefix = "", sep = "", kind = "text", label) {
+      if (body.length > MAX_RAW_ROW_CHARS) throw new Error("large");
       let masked = protect(body);
       if (!hasWords(masked.source)) return;
       limit.add(masked.source);
       let row = rows.length;
       rows.push({ source: masked.source, display: masked.restore, label }), spans.push({ start, end, row, prefix, sep, kind });
     }
+    let sinceYieldLines = 0, sinceYieldChars = 0;
     if (extension === "srt" || extension === "vtt") {
-      let inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spoken = [], flushBlock = () => {
+      let inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spokenChars = 0, spoken = [], flushBlock = () => {
         if (inBlock && !skipBlock && timestampFound && spokenStart >= 0) {
           let joined = spoken.length === 1 ? spoken[0] : spoken.join(" ");
-          segment(spokenStart, spokenEnd, compact(joined), "", newline, "subtitle", label);
+          segment(spokenStart, spokenEnd, compact(joined), "", "", "subtitle", label);
         }
-        inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spoken.length = 0;
+        inBlock = !1, skipBlock = !1, timestampFound = !1, label = "", spokenStart = -1, spokenEnd = -1, spokenChars = 0, spoken.length = 0;
       };
-      for (let { text: line, start, end } of eachLine(text)) {
-        if (isHorizontalBlank(text, start, end)) {
+      for (let { text: line, start, end, eol } of eachLine(text)) {
+        if (eol === `\r
+` && (hasCrlf = !0), sinceYieldLines++, sinceYieldChars += end - start + 1, (sinceYieldLines >= YIELD_LINES2 || sinceYieldChars >= YIELD_CHARS2) && (sinceYieldLines = 0, sinceYieldChars = 0, yield), isHorizontalBlank(text, start, end)) {
           inBlock && flushBlock();
           continue;
         }
@@ -19056,41 +21174,56 @@ registerProcessor(
           }
         }
         if (!timestampFound) {
-          if (line.includes("-->")) {
+          if (line.length <= MAX_ROW_CHARS && line.includes("-->")) {
             let match = cueTimestamp.exec(line.trim());
             match && (timestampFound = !0, label = match[1] + " → " + match[2]);
           }
           continue;
         }
+        let [trimStart, trimEnd] = trimmedBounds(line), trimmedLen = trimEnd - trimStart;
+        if (trimmedLen > 0 && (spokenChars += (spokenChars > 0 ? 1 : 0) + trimmedLen, spokenChars > MAX_RAW_ROW_CHARS))
+          throw new Error("large");
         spokenStart < 0 && (spokenStart = start), spokenEnd = end, spoken.push(line);
       }
       inBlock && flushBlock();
     } else
-      for (let { text: line, start, end } of eachLine(text))
-        if (line.trim())
-          if (extension === "ass" || extension === "ssa") {
-            let match = line.match(/^(Dialogue:\s*(?:[^,]*,){9})(.*)$/i);
-            if (!match) continue;
-            let label = match[1].split(",").slice(1, 3).map((v3) => v3.trim()).join(" → ");
-            segment(start + match[1].length, end, match[2].replace(/\\[Nn]/g, " "), "", "\\N", "ass", label);
-          } else if (extension === "lrc") {
-            let match = line.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)(.+)$/);
-            if (!match) continue;
-            segment(start + match[1].length, end, match[2], "", " / ", "lrc", match[1]);
+      for (let { text: line, start, end, eol } of eachLine(text)) {
+        eol === `\r
+` && (hasCrlf = !0), sinceYieldLines++, sinceYieldChars += end - start + 1, (sinceYieldLines >= YIELD_LINES2 || sinceYieldChars >= YIELD_CHARS2) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
+        let [trimStart, trimEnd] = trimmedBounds(line);
+        if (!(trimStart >= trimEnd))
+          if (extension === "lrc") {
+            if (line.charCodeAt(0) !== 91) continue;
+            let match = lrcTimestampPrefix.exec(line);
+            if (!match || match[0].length === line.length) continue;
+            let prefixLen = match[0].length, [bodyStart, bodyEnd] = trimmedBounds(line, prefixLen);
+            if (bodyEnd - bodyStart > MAX_RAW_ROW_CHARS) throw new Error("large");
+            segment(start + prefixLen, end, line.slice(prefixLen), "", " / ", "lrc", match[0]);
           } else {
-            let prefix = line.match(/^\s*/)?.[0] ?? "";
-            segment(start, end, line.trim(), prefix);
+            if (trimEnd - trimStart > MAX_RAW_ROW_CHARS) throw new Error("large");
+            let prefix = line.slice(0, trimStart);
+            segment(start, end, line.slice(trimStart, trimEnd), prefix);
           }
-    return limit.finish(), {
+      }
+    limit.finish();
+    let newline = hasCrlf ? `\r
+` : `
+`;
+    return {
       rows,
       serialize(values, mode) {
         let dual = mode === "dual", out = [], cursor = 0;
         for (let span of spans) {
           let value = values[span.row];
           if (!value) continue;
-          let restore = rows[span.row].display, dst = restore(value).trim();
-          (span.kind === "subtitle" || span.kind === "ass" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
-          let original = text.slice(span.start, span.end), replacement = outputRow(original, span.prefix + dst, dual ? "dual" : "only", span.sep);
+          let restore2 = rows[span.row].display, dst = restore2(value).trim();
+          (span.kind === "subtitle" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
+          let original = text.slice(span.start, span.end), replacement = outputRow(
+            original,
+            span.prefix + dst,
+            dual ? "dual" : "only",
+            span.sep || newline
+          );
           span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
         }
         return cursor < text.length && out.push(text.slice(cursor)), {
@@ -19101,19 +21234,85 @@ registerProcessor(
       }
     };
   }
+  async function plainDocumentAsync(text, extension, signal) {
+    if (extension === "md" || extension === "markdown")
+      return markdownDocumentAsync(text, extension, signal);
+    if (signal?.aborted) throw new Error("cancelled");
+    let gen = plainDocumentSteps(text, extension), step = gen.next();
+    for (; !step.done; ) {
+      if (await tick3(), signal?.aborted) throw new Error("cancelled");
+      step = gen.next();
+    }
+    return step.value;
+  }
+
+  // src/documents/runner.ts
+  var NON_FATAL_ROW_ERRORS = ["markers", "length", "empty"];
+  function previousRowSource(rows, index2) {
+    return index2 > 0 && rows[index2 - 1].section === rows[index2].section ? rows[index2 - 1].source : void 0;
+  }
+  function startBatchTranslation(options) {
+    let id = (options.createGroup ?? newGroup)(), translateFn = options.translate ?? translate, cancelFn = options.cancel ?? cancel, now = options.now ?? (() => Date.now()), concurrency = Math.max(1, options.concurrency ?? 1), throttleMs = options.throttleMs ?? 130, nonFatal = new Set(options.nonFatalErrors ?? NON_FATAL_ROW_ERRORS), values = Array.from({ length: options.rows.length }, (_3, i4) => options.initialValues?.[i4] ?? ""), errors = { ...options.initialErrors ?? {} }, work = (options.indices ?? options.rows.map((_3, i4) => i4)).filter((i4) => i4 >= 0 && i4 < options.rows.length && !values[i4]), cursor = 0, active2 = !0, stopped = !1, halted = !1, cancelled = !1, fatalError, lastCommit = 0, dirty = !1, snapshot2 = () => ({
+      values: values.slice(),
+      errors: { ...errors }
+    }), commit = () => {
+      dirty = !1, lastCommit = now(), options.onCommit?.(snapshot2());
+    }, cancelOnce = () => {
+      cancelled || (cancelled = !0, cancelFn(id));
+    };
+    function stop({ flush }) {
+      active2 && (flush && dirty && commit(), active2 = !1, stopped = !0, cancelOnce());
+    }
+    let promise = (async () => {
+      try {
+        if (options.prepare && (await options.prepare(), !active2))
+          return { ...snapshot2(), stopped, halted, fatalError };
+        if (work.length > 0) {
+          let workerCount = Math.min(concurrency, work.length);
+          async function worker() {
+            for (; cursor < work.length && active2 && !halted; ) {
+              let i4 = work[cursor++], row = options.rows[i4], previous = options.previousSource ? options.previousSource(i4) : previousRowSource(options.rows, i4);
+              try {
+                let text = await translateFn(options.settings, row.source, id, { previous });
+                if (!active2) return;
+                values[i4] = text, delete errors[i4], dirty = !0;
+              } catch (err2) {
+                if (!active2) return;
+                let code = codeOf(err2);
+                if (halted || code === "cancelled") return;
+                if (nonFatal.has(code))
+                  errors[i4] = explain(err2, options.settings.locale), dirty = !0;
+                else {
+                  halted = !0, fatalError = err2, errors[i4] = explain(err2, options.settings.locale), dirty = !0, cancelOnce(), options.onFatal?.(err2, i4);
+                  return;
+                }
+              }
+              active2 && dirty && now() - lastCommit > throttleMs && commit();
+            }
+          }
+          await Promise.all(Array.from({ length: workerCount }, worker));
+        }
+        active2 && (dirty && commit(), active2 = !1);
+      } catch (err2) {
+        active2 && !halted && codeOf(err2) !== "cancelled" && (halted = !0, fatalError = err2, cancelOnce(), options.onFatal?.(err2)), active2 = !1;
+      }
+      return { ...snapshot2(), stopped, halted, fatalError };
+    })();
+    return { id, promise, stop };
+  }
 
   // src/userscript/files.tsx
   var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"];
   function Files() {
-    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), token = _2(""), fileTask = _2(void 0), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
-    function cancelWork() {
-      fileTask.current?.abort(), fileTask.current = void 0, token.current && cancel(token.current), token.current = "";
+    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), runner = _2(null), fileTask = _2(void 0), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
+    function cancelWork(flush = !1) {
+      fileTask.current?.abort(), fileTask.current = void 0, runner.current?.stop({ flush }), runner.current = null;
     }
-    y2(() => cancelWork, []), y2(() => {
-      cancelWork(), working(!1), setValues([]);
-    }, [s3.source, s3.target, s3.connectionId, s3.enhance, s3.tone]);
+    y2(() => () => cancelWork(!1), []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
+      cancelWork(!1), working(!1), setValues([]);
+    }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]);
     async function withFileTask(task) {
-      if (busy || fileTask.current || token.current) return;
+      if (busy || fileTask.current || runner.current) return;
       let controller = new AbortController();
       fileTask.current = controller, working(!0);
       try {
@@ -19128,30 +21327,38 @@ registerProcessor(
       file && await withFileTask(async (signal) => {
         let dot = file.name.lastIndexOf("."), ext = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
         if (!types.includes(ext) || !file.size) throw new Error("invalid");
-        if (file.size > 41943040) throw new Error("large");
+        if (file.size > MAX_BYTES) throw new Error("large");
         let bytes = new Uint8Array(await file.arrayBuffer());
         if (signal.aborted) return;
-        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? markdownDocument(decode(bytes), ext) : plainDocument(decode(bytes), ext);
+        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? await markdownDocumentAsync(decode(bytes), ext, signal) : await plainDocumentAsync(decode(bytes), ext, signal);
         signal.aborted || (setDoc(model2), setName(file.name), setValues([]), show(0));
       });
     }
     async function start() {
-      if (!doc || busy || token.current || fileTask.current) return;
-      let id = token.current = newGroup(), next = values.slice(), last = 0;
+      if (!doc || busy || runner.current || fileTask.current) return;
       working(!0);
-      try {
-        config.approved || await confirmProvider(s3);
-        for (let i4 = 0; i4 < doc.rows.length; i4++) {
-          if (token.current !== id) return;
-          if (next[i4]) continue;
-          let entry = doc.rows[i4], previous = i4 > 0 && doc.rows[i4 - 1].section === entry.section ? doc.rows[i4 - 1].source : void 0, result = await translate(s3, entry.source, id, { previous });
-          if (token.current !== id) return;
-          next[i4] = result, performance.now() - last > 150 && (setValues(next.slice()), last = performance.now());
+      let handle2 = startBatchTranslation({
+        settings: s3,
+        rows: doc.rows,
+        initialValues: values,
+        concurrency: 1,
+        throttleMs: 150,
+        nonFatalErrors: [],
+        prepare: config.approved ? void 0 : async () => {
+          await confirmProvider(s3);
+        },
+        onCommit: (snapshot2) => {
+          setValues(snapshot2.values);
+        },
+        onFatal: (err2) => {
+          error(err2);
         }
-      } catch (err2) {
-        token.current === id && error(err2);
+      });
+      runner.current = handle2;
+      try {
+        await handle2.promise;
       } finally {
-        token.current === id && (token.current = "", setValues(next), working(!1));
+        runner.current === handle2 && (runner.current = null, working(!1));
       }
     }
     async function exportFile() {
@@ -19170,7 +21377,7 @@ registerProcessor(
       {
         class: "secondary",
         onClick: () => {
-          cancelWork(), working(!1);
+          cancelWork(!0), working(!1);
         },
         children: t3("停止", "Stop")
       }
@@ -20001,19 +22208,152 @@ a.link {
 .text-pair {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--line);
 }
 .text-pair .pair {
+  flex: 1 1 320px;
   width: 100%;
   grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
 }
-.text-pair .select-wrap {
+.text-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-left: auto;
+}
+.text-control-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.text-control-item .select-wrap {
+  width: auto;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.text-control-item select.tone-select {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 5px 26px 5px 9px;
+}
+.stale-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stale-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--mint);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.segment-pending {
+  color: var(--faint);
+}
+.segment-error {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.segment-error-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.history-panel {
+  margin-top: 14px;
+  overflow: hidden;
+}
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+}
+.history-toggle {
+  color: var(--body);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 6px;
+  margin-left: -6px;
+}
+.history-toggle:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+.history-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--soft);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.history-list {
+  border-top: 1px solid var(--line);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.history-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+  padding: 10px 18px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.history-item:last-child {
+  border-bottom: 0;
+}
+.history-item:hover {
+  background: var(--soft);
+}
+.history-langs {
+  font-size: 11px;
+  color: var(--muted);
+}
+.history-source,
+.history-translation {
+  width: 100%;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-source {
+  color: var(--ink);
+}
+.history-translation {
+  color: var(--accent);
+}
+.text-pair .pair .select-wrap {
   width: min(100%, 230px);
   margin: auto;
 }
-.text-pair select {
+.text-pair .pair select {
   font-size: 15px;
 }
 .text-pair .swap {
@@ -20274,6 +22614,33 @@ select.control {
 .shortcuts .row + .row {
   padding-top: 18px;
   border-top: 1px solid var(--line);
+}
+.shortcut-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shortcut-control .primary,
+.shortcut-control .secondary {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.shortcut-empty {
+  font-size: 12px;
+  color: var(--muted);
+}
+.shortcut-recording {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--accent);
 }
 .options > .row > .select-wrap {
   max-width: 58%;
@@ -20549,7 +22916,21 @@ select.control {
     flex: 1;
   }
   .text-pair {
-    padding: 8px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .text-pair .pair {
+    flex-basis: 100%;
+  }
+  .text-controls {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+    gap: 8px 12px;
+  }
+  .history-header,
+  .history-item {
+    padding-inline: 14px;
   }
   .panes,
   .split-view,
@@ -20662,6 +23043,12 @@ select.control {
   }
   .preview {
     max-height: 48vh;
+  }
+  .split-handle {
+    display: none;
+  }
+  .preview-compare {
+    grid-template-columns: minmax(0, 1fr);
   }
   .extracted {
     padding: 0 16px;
@@ -21163,6 +23550,16 @@ select.control {
 .ot-app .links-grid {
   grid-template-columns: 1fr 1fr;
 }
+.ot-app .text-pair {
+  padding: 10px 14px;
+  gap: 8px 12px;
+}
+.ot-app .text-pair .pair {
+  flex-basis: 260px;
+}
+.ot-app .text-controls {
+  gap: 8px 12px;
+}
 .ot-app .ot-files textarea {
   resize: vertical;
 }
@@ -21286,6 +23683,7 @@ select.control {
 [data-ot-unclamp='true'] {
   -webkit-line-clamp: unset !important;
   line-clamp: unset !important;
+  max-height: none !important;
 }
 `;
 
@@ -21436,7 +23834,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.3";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.4";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);
@@ -21480,6 +23878,7 @@ lucide-preact/dist/esm/icons/check.mjs:
 lucide-preact/dist/esm/icons/chevron-down.mjs:
 lucide-preact/dist/esm/icons/chevron-left.mjs:
 lucide-preact/dist/esm/icons/chevron-right.mjs:
+lucide-preact/dist/esm/icons/chevron-up.mjs:
 lucide-preact/dist/esm/icons/chevrons-left-right.mjs:
 lucide-preact/dist/esm/icons/circle-check.mjs:
 lucide-preact/dist/esm/icons/circle-exclamation-point.mjs:
@@ -21488,6 +23887,7 @@ lucide-preact/dist/esm/icons/copy.mjs:
 lucide-preact/dist/esm/icons/corner-down-left.mjs:
 lucide-preact/dist/esm/icons/download.mjs:
 lucide-preact/dist/esm/icons/earth.mjs:
+lucide-preact/dist/esm/icons/external-link.mjs:
 lucide-preact/dist/esm/icons/eye-off.mjs:
 lucide-preact/dist/esm/icons/file-text.mjs:
 lucide-preact/dist/esm/icons/flask-conical.mjs:
@@ -21504,7 +23904,9 @@ lucide-preact/dist/esm/icons/pin-off.mjs:
 lucide-preact/dist/esm/icons/pin.mjs:
 lucide-preact/dist/esm/icons/plus.mjs:
 lucide-preact/dist/esm/icons/refresh-cw.mjs:
+lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs:
 lucide-preact/dist/esm/icons/rotate-ccw.mjs:
+lucide-preact/dist/esm/icons/rotate-cw.mjs:
 lucide-preact/dist/esm/icons/scan-line.mjs:
 lucide-preact/dist/esm/icons/scan-text.mjs:
 lucide-preact/dist/esm/icons/search.mjs:

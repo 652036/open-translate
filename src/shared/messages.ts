@@ -1,9 +1,9 @@
 import type { Bookmark, Settings, Rule } from './settings'
-import { webProvider, type EngineId } from './catalog'
+import type { EngineId } from './catalog'
 import type { Lang, Source } from './languages'
-import { localTranslate } from './native'
-import { needsSense, senseHints, type SelectionFrame, type LocalWindow } from './senses'
+import type { SelectionFrame } from './senses'
 import { isUserscript, scriptBridge } from './platform'
+import type { CommandBindings } from './shortcuts'
 
 export type Page =
   'text' | 'documents' | 'library' | 'glossary' | 'settings' | 'services' | 'sites' | 'privacy'
@@ -34,6 +34,7 @@ export type Action =
   | 'settings'
   | 'retry'
   | 'screenshot'
+  | 'mode'
 export type PageMessage = { action: Action; approved?: boolean }
 export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
 export type Translation = { text: string; detected?: Lang }
@@ -54,10 +55,15 @@ export type Batch = Connection & {
   frame?: SelectionFrame
   group: string
 }
+export type TabState = Pick<
+  PageState,
+  'running' | 'busy' | 'done' | 'total' | 'failed' | 'lastError' | 'captions' | 'blocked'
+>
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
 export interface Protocol {
   speechWorker: [undefined, string]
   config: [undefined, Config]
+  commands: [undefined, CommandBindings]
   save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
   approve: [Connection, boolean]
   revoke: [undefined, Config]
@@ -73,6 +79,7 @@ export interface Protocol {
   capture: [undefined, string]
   sendImage: [string, boolean]
   pdf: [number, boolean]
+  tabState: [TabState, boolean]
 }
 export type Message<K extends keyof Protocol = keyof Protocol> = { type: K; data: Protocol[K][0] }
 export type ResponseEnvelope<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -93,68 +100,28 @@ export async function rpc<K extends keyof Protocol>(
 export function confirmProvider({ provider, connectionId }: Settings) {
   return rpc('approve', { provider, connectionId })
 }
-export async function testSavedService(s: Settings, group: string) {
-  const target = s.target === 'en' ? 'zh-CN' : s.target
-  if (s.provider === 'native')
-    return localTranslate({ ...s, glossary: [], enhance: false }, serviceSample, 'en', target)
-  const result = await rpc('translate', {
-    provider: s.provider,
-    connectionId: s.connectionId,
-    source: 'en',
-    target,
-    text: serviceSample,
-    group,
-    serviceTest: true,
-  })
-  return result.text
-}
-export async function translate(...args: Parameters<typeof translateWithSource>) {
-  return (await translateWithSource(...args)).text
-}
-export async function translateWithSource(
-  s: Settings,
-  text: string,
+const nativeGroups = new Map<string, { controller: AbortController; users: number }>()
+
+export async function withNativeGroup<T>(
   group: string,
-  options: Partial<
-    Pick<
-      Batch,
-      | 'source'
-      | 'target'
-      | 'hint'
-      | 'previous'
-      | 'webPrevious'
-      | 'webLabel'
-      | 'webBio'
-      | 'frame'
-      | 'senses'
-      | 'realtime'
-    >
-  > & { localContext?: string | LocalWindow } = {},
-): Promise<Translation> {
-  const { source = s.source, target = s.target, hint } = options
-  if (text.length > 30000) throw new Error('length')
-  if (s.provider === 'native') return { text: await localTranslate(s, text, source, target, hint) }
-  return rpc('translate', {
-    text,
-    group,
-    hint,
-    realtime: options.realtime,
-    previous: s.profiles[s.provider]?.context ? options.previous : undefined,
-    webPrevious: s.profiles[s.provider]?.pageContext ? options.webPrevious : undefined,
-    webLabel: options.webLabel,
-    webBio: options.webBio,
-    frame: s.profiles[s.provider]?.selectionContext ? options.frame : undefined,
-    senses:
-      s.enhance && webProvider(s.provider) && needsSense(text, source, target)
-        ? (options.senses ?? senseHints(text, options.localContext ?? options.previous))
-        : undefined,
-    provider: s.provider,
-    connectionId: s.connectionId,
-    source,
-    target,
-  })
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const record = nativeGroups.get(group) ?? { controller: new AbortController(), users: 0 }
+  nativeGroups.set(group, record)
+  record.users++
+  try {
+    return await run(record.controller.signal)
+  } finally {
+    if (--record.users === 0 && nativeGroups.get(group) === record) nativeGroups.delete(group)
+  }
 }
+
 export function cancel(group: string) {
+  const record = nativeGroups.get(group)
+  if (record) {
+    nativeGroups.delete(group)
+    record.controller.abort()
+  }
   rpc('cancel', group).catch(() => {})
 }
 export function newGroup() {

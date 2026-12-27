@@ -1,57 +1,33 @@
 import type { Rule, Settings } from '../shared/settings'
-import { cancel, newGroup, translate } from '../shared/messages'
-import { own, validSelector } from './segments'
-import { compact } from '../shared/text'
+import { cancel, newGroup } from '../shared/messages'
+import { translate } from '../shared/translate'
+import { validSelector } from './segments'
+import { compact, unspacedScript } from '../shared/text-utils'
 import { twitter } from './twitter'
 import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './media'
 import { CaptionBuffer, cueText, translatable } from './caption-buffer'
-import { players, meetings, xCaptions } from './caption-selectors'
+import { players, meetingSelector, xCaptions } from './caption-selectors'
 
 export function supportsPageCaptions(rule?: Rule) {
   return (
     !rule?.captionSelector &&
-    !Object.hasOwn(meetings, location.hostname) &&
-    !/(?:^|\.)(?:zoom\.us|teams\.cloud\.microsoft|webex\.com)$/.test(location.hostname)
+    !meetingSelector(location.hostname) &&
+    !/(?:^|\.)webex\.com$/i.test(location.hostname)
   )
 }
 export function hasCaptionSource(rule?: Rule, linked = false) {
   if (document.querySelector('video')) return true
   if (linked) return false
-  if (Object.hasOwn(meetings, location.hostname)) return true
+  if (meetingSelector(location.hostname)) return true
   return !!(rule?.captionSelector && validSelector(rule.captionSelector))
 }
-function isOwnElement(node: unknown) {
-  if (!node || typeof node !== 'object') return false
-  const el = node as Partial<HTMLElement>
-  if (el.dataset?.openTranslate !== undefined) return true
-  if (typeof el.hasAttribute === 'function' && el.hasAttribute('data-open-translate')) return true
-  if (typeof el.closest === 'function' && el.closest(own)) return true
-  return false
-}
-function containsVideo(node: unknown) {
-  if (!node || typeof node !== 'object') return false
-  const el = node as Partial<HTMLElement>
-  if (typeof el.tagName !== 'string') return false
-  if (isOwnElement(el)) return false
-  if (el.tagName.toUpperCase() === 'VIDEO') return true
-  return typeof el.querySelector === 'function' && !!el.querySelector('video')
-}
-function hasAddedVideo(records: MutationRecord[]) {
-  for (const record of records) {
-    if (record.type && record.type !== 'childList') continue
-    if (isOwnElement(record.target)) continue
-    const added = record.addedNodes
-    if (!added?.length) continue
-    for (const node of Array.from(added)) {
-      if (containsVideo(node)) return true
-    }
-  }
-  return false
+function showingCaptionTrack(track: TextTrack) {
+  return track.mode === 'showing' && (track.kind === 'captions' || track.kind === 'subtitles')
 }
 function activeText(video: HTMLVideoElement): Cue | undefined {
   let gap: Cue | undefined
   for (const track of Array.from(video.textTracks)) {
-    if (track.mode !== 'showing' || !['captions', 'subtitles'].includes(track.kind)) continue
+    if (!showingCaptionTrack(track)) continue
     let cues: TextTrackCue[]
     try {
       cues = Array.from(track.activeCues ?? [])
@@ -200,6 +176,9 @@ function ownerOf(el: Element) {
     if (p === scope) return null
   }
 }
+const PLAYER_CONTAINERS =
+  '[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr,.bpx-player-container,.bilibili-player-video-wrap,.dplayer'
+
 const captionSubtrees =
   '.ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]'
 
@@ -207,17 +186,28 @@ function currentRoute() {
   return location.pathname + location.search
 }
 
-function currentCue(rule?: Rule, linked = false, manual = false): Cue | undefined {
+function currentCue(
+  rule?: Rule,
+  linked = false,
+  manual = false,
+  allowPaused = false,
+  observed?: Element,
+): Cue | undefined {
   const skip = rule?.exclude
   const include = linked && rule?.include
   if (include && !validSelector(include)) return
   const selectorOverride = rule?.captionSelector
   if ((skip && !validSelector(skip)) || (selectorOverride && !validSelector(selectorOverride))) return
   const rawVideos = Array.from(document.querySelectorAll('video'))
-  const meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : undefined
-  if (!rawVideos.length && (linked || (!manual && !meeting && !selectorOverride))) return
+  const meeting = meetingSelector(location.hostname)
+  const alwaysScan = manual || !!meeting || !!selectorOverride
+  if (!rawVideos.length && (linked || !alwaysScan)) return
+  const allowIdle = !linked && (alwaysScan || allowPaused)
   const videos = rawVideos.filter(
     (video) =>
+      (allowIdle ||
+        (!video.ended &&
+          (!video.paused || (linked && Array.from(video.textTracks).some(showingCaptionTrack))))) &&
       (!linked || !video.srcObject) &&
       (!include || video.closest(include)) &&
       (!skip || !video.closest(skip)) &&
@@ -237,37 +227,69 @@ function currentCue(rule?: Rule, linked = false, manual = false): Cue | undefine
       gap ??= cue
     }
   }
+  // A paused linked player can expose a native track, but must not trigger a DOM scan.
+  if (linked && !playing.length) return gap
+  const canScanPlayers = manual || allowPaused || playing.length > 0
   const selectors = selectorOverride
     ? [selectorOverride]
     : twitter
-      ? [xCaptions, ...players]
+      ? canScanPlayers
+        ? [xCaptions, ...players]
+        : []
       : meeting
-        ? [meeting, ...players]
-        : players
-  for (const selector of selectors) {
-    const parts = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(visibleRect)
-    if (!parts.length) continue
+        ? canScanPlayers
+          ? [meeting, ...players]
+          : [meeting]
+        : canScanPlayers
+          ? players
+          : []
+  const scopedRoots: Element[] = []
+  if (observed && observed.isConnected !== false && selected.length) {
+    scopedRoots.push(observed)
+  }
+  for (const video of selected) {
+    const player = video.closest(PLAYER_CONTAINERS)
+    if (player && !scopedRoots.includes(player)) scopedRoots.push(player)
+  }
+  const collectCue = (selector: string, roots: Array<ParentNode>): Cue | undefined => {
+    const seen = new Set<HTMLElement>()
+    const parts: HTMLElement[] = []
+    for (const root of roots) {
+      if (
+        root !== document &&
+        typeof (root as Element).matches === 'function' &&
+        (root as Element).matches(selector)
+      ) {
+        const self = root as HTMLElement
+        if (!seen.has(self)) {
+          seen.add(self)
+          if (visibleRect(self)) parts.push(self)
+        }
+      }
+      for (const el of Array.from(root.querySelectorAll<HTMLElement>(selector))) {
+        if (seen.has(el)) continue
+        seen.add(el)
+        if (visibleRect(el)) parts.push(el)
+      }
+    }
+    if (!parts.length) return
     let video: HTMLVideoElement | undefined
     let container: Element | undefined
     let originalTop: number | undefined
     const lines: string[] = []
+    const pageLevel = !linked && (meeting === selector || !!selectorOverride)
     for (const el of meeting === selector ? parts.slice(-1) : parts) {
       if (meeting !== selector && el.parentElement?.closest(selector)) continue
       if (include && !el.closest(include)) continue
-      const owner = ownerOf(el)
+      const detected = ownerOf(el)
+      const owner = detected === null && pageLevel ? undefined : detected
       if (owner === null || (owner && !selected.includes(owner))) continue
-      if (
-        !owner &&
-        (linked ||
-          (twitter && !selectorOverride) ||
-          (videos.length > 1 && !selectorOverride && meeting !== selector))
-      )
-        continue
+      if (!owner && !pageLevel && (linked || twitter || videos.length > 1)) continue
       if (lines.length && owner !== video) continue
       const line = captionText(el, skip)
       if (!line.trim()) continue
       video = owner
-      if (owner) originalTop = Math.min(originalTop ?? Infinity, el.getBoundingClientRect().top)
+      originalTop = Math.min(originalTop ?? Infinity, el.getBoundingClientRect().top)
       container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el
       lines.push(line)
     }
@@ -281,12 +303,19 @@ function currentCue(rule?: Rule, linked = false, manual = false): Cue | undefine
         rect: video?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight),
       }
   }
+  for (const selector of selectors) {
+    const useScoped = selector !== meeting && selector !== selectorOverride && scopedRoots.length > 0
+    if (useScoped) {
+      const scoped = collectCue(selector, scopedRoots)
+      if (scoped) return scoped
+    }
+    const found = collectCue(selector, [document])
+    if (found) return found
+  }
   if (gap) return gap
   const video = selected[0]
   if (video) {
-    const player = video.closest(
-      '[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr',
-    )
+    const player = video.closest(PLAYER_CONTAINERS)
     return {
       text: '',
       video,
@@ -296,6 +325,9 @@ function currentCue(rule?: Rule, linked = false, manual = false): Cue | undefine
   }
 }
 
+const ACTIVE_POLL_MS = 180
+const SAFETY_POLL_MS = 1000
+const DISCOVERY_FAST_CHECKS = 5
 const DISCRETE_SETTLE_MS = 40
 const ROLLING_CADENCE_MS = 300
 const STABILIZE_PAUSE_MS = 1200
@@ -307,8 +339,25 @@ function normalizeCaption(text: string) {
     .trim()
 }
 
+let wordSegmenter: Intl.Segmenter | undefined
+
+function getWordSegmenter() {
+  if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') return undefined
+  return (wordSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' }))
+}
+
 function captionWords(text: string) {
-  return normalizeCaption(text).match(/[\p{L}\p{N}]+/gu) ?? []
+  const normalized = normalizeCaption(text)
+  if (!normalized) return []
+  const segmenter = getWordSegmenter()
+  if (segmenter) {
+    const words: string[] = []
+    for (const { segment, isWordLike } of segmenter.segment(normalized)) {
+      if (isWordLike) words.push(segment)
+    }
+    return words
+  }
+  return normalized.match(/[\p{L}\p{N}]+/gu) ?? []
 }
 
 function commonPrefixLength(a: string, b: string) {
@@ -363,10 +412,13 @@ export function isRollingUpdate(previous: string, next: string) {
       if (shared >= 3 && shared / Math.min(wa.length, wb.length) >= 0.6) return true
     }
   }
-  if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a) && /[^\x00-\x7f]/.test(b)) {
-    const minChars = Math.max(4, Math.ceil(a.length * 0.4))
-    for (let k = Math.min(a.length, b.length); k >= minChars; k--) {
-      if (b.startsWith(a.slice(-k))) return true
+  if (unspacedScript.test(a) && unspacedScript.test(b)) {
+    const ca = a.replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
+    const cb = b.replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
+    const shorter = Math.min(ca.length, cb.length)
+    const minChars = Math.max(4, Math.ceil(shorter * 0.4))
+    for (let k = shorter; k >= minChars; k--) {
+      if (cb.startsWith(ca.slice(-k))) return true
     }
   }
   return false
@@ -378,10 +430,7 @@ export class Captions {
   private mode: CaptionMode = 'off'
   private timer = 0
   private timerDue = 0
-  private standbyObserver = new MutationObserver((records) => {
-    if (hasAddedVideo(records)) this.scheduleCoalesced(0)
-  })
-  private standingBy = false
+  private discoveryMisses = 0
   // Coalesce idle player churn, but process changes to an active cue immediately.
   private observer = new MutationObserver(() => this.scheduleCoalesced(this.source ? 0 : 60))
   private observed?: Element
@@ -411,23 +460,56 @@ export class Captions {
     last: number
     text: string
   }
+  // A playing video can enter the viewport without another play event, particularly
+  // when a feed reuses an existing player. Watch only players that are advancing.
+  private standingBy = false
+  private visibility?: IntersectionObserver
+  private nextFallback = 0
+  private playback = (event: Event) => {
+    if (!this.standingBy || document.hidden) return
+    const video = event.target as HTMLVideoElement | null
+    if (video?.tagName !== 'VIDEO' || video.paused || video.ended) return
+    if (typeof IntersectionObserver === 'undefined') {
+      const now = performance.now()
+      if (now >= this.nextFallback) {
+        this.nextFallback = now + SAFETY_POLL_MS
+        this.scheduleCoalesced(0)
+      }
+      return
+    }
+    this.visibility ??= new IntersectionObserver((entries, observer) => {
+      if (!this.standingBy || observer !== this.visibility || document.hidden) return
+      for (const entry of entries) {
+        if (!entry.target.isConnected) observer.unobserve(entry.target)
+        else if (entry.isIntersecting) this.scheduleCoalesced(0)
+      }
+    })
+    this.visibility.observe(video)
+  }
+  private stopStandby() {
+    this.standingBy = false
+    this.visibility?.disconnect()
+    this.visibility = undefined
+  }
   private wake = (event: Event) => {
     if (!this.enabled) return
     if (document.hidden) {
       this.cancelTimer()
-      this.stopStandby()
       this.reset()
       return
     }
     if (event.target === this.focus?.video && ['seeking', 'emptied', 'loadstart'].includes(event.type))
       this.reset()
+    this.discoveryMisses = 0
     this.schedule(0)
   }
   private events = [
-    'seeking',
-    'seeked',
+    'play',
     'playing',
     'pause',
+    'ended',
+    'seeking',
+    'seeked',
     'emptied',
     'loadstart',
     'loadedmetadata',
@@ -461,12 +543,17 @@ export class Captions {
     if (mode === this.mode && !restart) return
     const before = this.enabled
     this.mode = mode
-    this.stopStandby()
+    this.discoveryMisses = 0
     this.reset()
     this.cancelTimer()
     if (before !== this.enabled) {
-      if (this.enabled) window.addEventListener('resize', this.wake)
-      else window.removeEventListener('resize', this.wake)
+      if (this.enabled) {
+        window.addEventListener('resize', this.wake)
+        document.addEventListener('timeupdate', this.playback, true)
+      } else {
+        window.removeEventListener('resize', this.wake)
+        document.removeEventListener('timeupdate', this.playback, true)
+      }
       for (const event of this.events) {
         if (this.enabled) document.addEventListener(event, this.wake, true)
         else document.removeEventListener(event, this.wake, true)
@@ -475,24 +562,20 @@ export class Captions {
     }
     if (this.enabled && !document.hidden) this.update()
   }
-  private shouldStandby() {
-    return (this.mode === 'auto' || this.mode === 'page') && !hasCaptionSource(this.rule, this.linked)
+  private alwaysActive() {
+    if (this.mode === 'manual') return true
+    if (this.linked) return false
+    if (meetingSelector(location.hostname)) return true
+    return !!(this.rule?.captionSelector && validSelector(this.rule.captionSelector))
+  }
+  private hasActiveOverlay() {
+    return Boolean(this.line.textContent || this.group)
   }
   private enterStandby() {
     this.cancelTimer()
+    if (this.standingBy) return
     this.reset()
-    if (!this.standingBy && document.documentElement) {
-      this.standbyObserver.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-      })
-      this.standingBy = true
-    }
-  }
-  private stopStandby() {
-    if (!this.standingBy) return
-    this.standbyObserver.disconnect()
-    this.standingBy = false
+    this.standingBy = true
   }
   private cancelTimer() {
     clearTimeout(this.timer)
@@ -558,14 +641,43 @@ export class Captions {
     this.anchor.remove()
   }
   private reset() {
+    this.stopStandby()
     this.watch()
     this.focus = undefined
     this.missingSince = 0
+    this.discoveryMisses = 0
     this.buffer.clear()
     this.clear()
   }
   private current() {
-    return document.hidden ? undefined : currentCue(this.rule, this.linked, this.mode === 'manual')
+    return document.hidden
+      ? undefined
+      : currentCue(
+          this.rule,
+          this.linked,
+          this.mode === 'manual',
+          this.mode === 'manual' || this.hasActiveOverlay(),
+          this.observed,
+        )
+  }
+  private nextPollDelay(cue?: Cue) {
+    if (this.boundTrack || this.observed) {
+      this.discoveryMisses = 0
+      return SAFETY_POLL_MS
+    }
+    if (cue?.text) {
+      this.discoveryMisses = 0
+      return ACTIVE_POLL_MS
+    }
+    if (this.alwaysActive()) {
+      this.discoveryMisses = 0
+      return ACTIVE_POLL_MS
+    }
+    if (cue?.video && (cue.video.paused || cue.video.ended)) {
+      return SAFETY_POLL_MS
+    }
+    this.discoveryMisses++
+    return this.discoveryMisses <= DISCOVERY_FAST_CHECKS ? ACTIVE_POLL_MS : SAFETY_POLL_MS
   }
   private position(cue: Cue) {
     this.anchor.place(
@@ -581,20 +693,21 @@ export class Captions {
     if (!this.enabled) return
     if (document.hidden) {
       this.cancelTimer()
-      this.stopStandby()
       this.reset()
       return
     }
-    if (this.shouldStandby()) {
+    const persistent = this.alwaysActive()
+    if (!persistent && !document.querySelector('video')) {
+      this.enterStandby()
+      return
+    }
+    const cue = this.current()
+    const video = cue?.video
+    if (!persistent && !cue) {
       this.enterStandby()
       return
     }
     this.stopStandby()
-    // Events handle timed cues and DOM edits. The timer is a fallback for
-    // newly mounted players, scroll, layout and sites replacing their controls.
-    this.schedule(180)
-    const cue = this.current()
-    const video = cue?.video
     const now = performance.now()
     const route = currentRoute()
     const focus = this.focus
@@ -641,6 +754,15 @@ export class Captions {
         this.changed = now
       }
     }
+    if (this.linked && video?.paused && cue?.track) {
+      // Keep cuechange subscribed across gaps, without polling a paused player.
+      this.cancelTimer()
+    } else if (!persistent && (!video || video.paused || video.ended) && !this.hasActiveOverlay()) {
+      this.enterStandby()
+      return
+    } else {
+      this.schedule(this.nextPollDelay(cue))
+    }
     if (!cue) return
     if (video) {
       this.focus ??= {
@@ -678,14 +800,14 @@ export class Captions {
     } else if (eligible) {
       if (this.line.textContent) this.position(cue)
       if (this.focus) this.focus.last = now
-      if (
-        !track &&
-        this.focus &&
-        !this.group &&
-        this.source === this.dispatchedSource &&
-        now - this.changed >= STABILIZE_PAUSE_MS
-      ) {
-        this.focus.text = text.slice(-240)
+      if (!track && this.focus && !this.group && this.source === this.dispatchedSource) {
+        const elapsed = now - this.changed
+        const snapshotText = text.slice(-240)
+        if (elapsed >= STABILIZE_PAUSE_MS) {
+          this.focus.text = snapshotText
+        } else if (this.focus.text !== snapshotText) {
+          this.scheduleCoalesced(Math.ceil(STABILIZE_PAUSE_MS - elapsed))
+        }
       }
       if (!this.group && text !== this.dispatchedSource) {
         // Live regions may assemble a single sentence in several DOM writes.

@@ -1,7 +1,8 @@
-import { cancel, newGroup, translate } from '../shared/messages'
+import { cancel, newGroup } from '../shared/messages'
+import { translate } from '../shared/translate'
 import { isTargetText } from '../shared/languages'
 import type { Settings } from '../shared/settings'
-import { compact, hasWords } from '../shared/text'
+import { compact, hasWords } from '../shared/text-utils'
 
 function fragmentText(node: Node): string {
   if (node.nodeType === 3) return node.textContent ?? ''

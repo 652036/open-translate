@@ -147,6 +147,8 @@ export class ManagerRuntime {
     switch (type) {
       case 'config':
         return this.config
+      case 'commands':
+        return {}
       case 'save':
         return this.save(data as Protocol['save'][0])
       case 'approve': {

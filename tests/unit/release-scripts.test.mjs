@@ -54,7 +54,7 @@ function makeMinimalBundle(browser, pkg, overrides = {}) {
     'app.html': Buffer.from('<html></html>'),
     'app.js': Buffer.from('import "./chunks/chunk-A.js";import "./chunks/chunk-B.js";'),
     'popup.html': Buffer.from('<html></html>'),
-    'popup.js': Buffer.from('import "./chunks/chunk-A.js";'),
+    'popup.js': Buffer.from('console.log("popup")'),
     'background.js': Buffer.from('console.log("bg")'),
     'content.js': Buffer.from('console.log("content")'),
     'content.css': Buffer.from('body{}'),
@@ -186,6 +186,20 @@ test('validateExtensionBundle rejects inline sourcemaps and missing OCR, PDF, an
     pkg,
     siteNotices: TEST_NOTICES,
   })
+
+  assert.throws(
+    () =>
+      validateExtensionBundle({
+        browser: 'chromium',
+        contents: makeMinimalBundle('chromium', pkg, {
+          'popup.js': Buffer.from('import "./chunks/chunk-A.js";'),
+        }),
+        version: pkg.version,
+        pkg,
+        siteNotices: TEST_NOTICES,
+      }),
+    /popup must not eagerly import/,
+  )
 
   // Inline sourcemap in .js and .mjs rejected.
   assert.throws(
@@ -463,12 +477,25 @@ test('build.mjs --watch rebuilds public, manifest, package.json, and speech-work
       await cp(join(REPO_ROOT, item), join(root, item), { recursive: true })
     }
 
-    const startWatch = () => {
+    // Exercise the real esbuild contexts with small entry points. The full build is
+    // verified separately, so watch shutdown need not wait on the entire PDF graph.
+    for (const entry of ['background/index.ts', 'content/index.ts', 'ui/app.tsx', 'ui/popup.tsx']) {
+      await writeFile(join(root, 'src', entry), 'console.log("watch fixture")')
+    }
+
+    const startWatch = async () => {
       const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/build.mjs', '--watch'], {
         cwd: root,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['ignore', 'pipe', 'inherit'],
       })
       children.push(child)
+      // Output files can exist before the file watchers and signal handlers are installed.
+      let output = ''
+      child.stdout.setEncoding('utf8')
+      child.stdout.on('data', (data) => {
+        output += data
+      })
+      await waitFor(() => output.includes('Watching Open Translate sources'))
       return child
     }
 
@@ -484,7 +511,7 @@ test('build.mjs --watch rebuilds public, manifest, package.json, and speech-work
         })
       })
 
-    const child1 = startWatch()
+    const child1 = await startWatch()
     // Wait for initial build outputs (with inline sourcemaps from --watch).
     await waitFor(async () => {
       const content = await readFile(join(root, 'dist/chromium/content.js'), 'utf8')
@@ -534,14 +561,15 @@ test('build.mjs --watch rebuilds public, manifest, package.json, and speech-work
     })
 
     // 5. SIGINT exits cleanly with exit code 0 (zero leaked handles).
+    const finished1 = waitForExit(child1)
     child1.kill('SIGINT')
-    const exit1 = await waitForExit(child1)
+    const exit1 = await finished1
     assert.equal(exit1.code, 0)
     assert.equal(exit1.signal, null)
 
     // 6. SIGTERM also exits cleanly with exit code 0.
     await rm(join(root, 'dist/chromium/manifest.json'), { force: true })
-    const child2 = startWatch()
+    const child2 = await startWatch()
     await waitFor(async () => {
       const m = JSON.parse(await readFile(join(root, 'dist/chromium/manifest.json'), 'utf8'))
       return m.version === '0.7.99'
@@ -551,8 +579,9 @@ test('build.mjs --watch rebuilds public, manifest, package.json, and speech-work
       const content = await readFile(join(root, 'dist/firefox/content.js'), 'utf8')
       return content.includes('sourceMappingURL=data:')
     })
+    const finished2 = waitForExit(child2)
     child2.kill('SIGTERM')
-    const exit2 = await waitForExit(child2)
+    const exit2 = await finished2
     assert.equal(exit2.code, 0)
     assert.equal(exit2.signal, null)
   } finally {

@@ -5,6 +5,7 @@ import { isIdentity, protectIdentities } from '../shared/quality'
 import { isTargetText } from '../shared/languages'
 import {
   profileExcluded,
+  longPostBody,
   readableTweet,
   tweetBodies,
   tweetBodyAt,
@@ -12,7 +13,7 @@ import {
   twitter,
 } from './twitter'
 import { profileBio } from './twitter-profile'
-import { players, meetings, xCaptions } from './caption-selectors'
+import { players, meetingSelector, xCaptions } from './caption-selectors'
 
 export const own = '[data-open-translate]'
 const modalHidden = '[hidden],[inert],[aria-hidden=true]'
@@ -111,7 +112,7 @@ function buildExcluded(base: string, rule?: Rule, keepLinks = false, bio = false
   const captions = rule?.captionSelector
   const value = [
     base,
-    twitter ? xCaptions : Object.hasOwn(meetings, host) && meetings[host],
+    twitter ? xCaptions : meetingSelector(host),
     literal,
     twitter ? (bio ? profileExcluded : tweetExcluded) : siteExclusions(),
     rule?.exclude,
@@ -168,7 +169,7 @@ export function isWebLabel(item: Segment) {
 function blockSelector(include: string) {
   return include ? structural + ',' + include : structural
 }
-function hidden(element: HTMLElement) {
+export function hidden(element: HTMLElement) {
   const style = getComputedStyle(element)
   if (
     style.display === 'none' ||
@@ -363,6 +364,19 @@ function hasDirectInlineContent(el: HTMLElement, blocks: string, skip: string) {
   }
   return false
 }
+
+// A long post can fit X's character limit yet exceed a single transport
+// payload after links, emoji and line breaks have become structural markers.
+// Keep bounded discovery and split only at the reader/transport boundary.
+function fitsSegment(parent: HTMLElement, text: string, marks: Mark[]) {
+  return (
+    fitsRequest(text, marks) || (text.length <= 120000 && marks.length <= 4096 && longPostBody(parent))
+  )
+}
+export function fitsRequest(text: string, marks: Mark[]) {
+  return text.length <= 30000 && marks.length <= 500
+}
+
 export function segments(
   parent: HTMLElement,
   s: Settings,
@@ -407,7 +421,7 @@ export function segments(
     run = []
     if (!nodes.length) return
     const { text, marks } = serialize(nodes, skip, s.enhance, !!post)
-    if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
+    if (!hasWords(text) || !fitsSegment(parent, text, marks)) return
     if (!manual && skipTarget(text, s, hint)) return
     if (/^(https?:\/\/|www\.)\S+$/i.test(text)) return
     result.push({ parent, nodes, text, marks, hint, bio })
@@ -527,7 +541,7 @@ export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | 
     twitter || (s.enhance && postParagraph(parent) === parent),
     true,
   )
-  if (!hasWords(text) || text.length > 30000 || marks.length > 500) return
+  if (!hasWords(text) || !fitsSegment(parent, text, marks)) return
   if (skipTarget(text, s, hint)) return
   return { ...segment, text, marks, textNodes }
 }

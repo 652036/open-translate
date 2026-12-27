@@ -28,6 +28,7 @@ import {
   type Action,
 } from '../shared/messages'
 import { matchingRule } from '../shared/settings'
+import { formatCompactShortcut, readExtensionCommands, type CommandBindings } from '../shared/shortcuts'
 import { engine } from '../shared/catalog'
 import { explain } from '../shared/errors'
 
@@ -47,6 +48,7 @@ export function Popup() {
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [storeError, setError] = useState('')
+  const [commands, setCommands] = useState<CommandBindings>({})
   const page = parseTabUrl(tab?.url)
   const domain = page?.hostname ?? state?.host ?? ''
   const pdf = page?.pathname.toLowerCase().endsWith('.pdf')
@@ -61,6 +63,13 @@ export function Popup() {
   useEffect(() => {
     let closed = false
     let interval = 0
+    const refreshCommands = () => {
+      void readExtensionCommands().then((next) => {
+        if (!closed) setCommands(next)
+      })
+    }
+    refreshCommands()
+    window.addEventListener('focus', refreshCommands)
     chrome.tabs
       .query({ active: true, currentWindow: true })
       .then(async ([current]) => {
@@ -84,6 +93,7 @@ export function Popup() {
       .catch(() => setLoaded(true))
     return () => {
       closed = true
+      window.removeEventListener('focus', refreshCommands)
       clearInterval(interval)
     }
   }, [])
@@ -214,7 +224,9 @@ export function Popup() {
             <Languages size={19} />
           )}
           {blocked ? t('恢复此站翻译', 'Enable on this site') : label}
-          {!blocked && !pdf && <kbd>Alt A</kbd>}
+          {!blocked && !pdf && formatCompactShortcut(commands.toggle) ? (
+            <kbd key="toggle-key">{formatCompactShortcut(commands.toggle)}</kbd>
+          ) : null}
         </button>
         {loaded && unavailable ? (
           <div class="fine">{explain('unavailable', s.locale)}</div>

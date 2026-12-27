@@ -115,10 +115,11 @@ function esbuildPlans(root = '.') {
       format: 'iife',
     },
     {
-      entryPoints: {
-        popup: join(root, 'src/ui/popup.tsx'),
-        app: join(root, 'src/ui/app.tsx'),
-      },
+      entryPoints: { popup: join(root, 'src/ui/popup.tsx') },
+      format: 'esm',
+    },
+    {
+      entryPoints: { app: join(root, 'src/ui/app.tsx') },
       format: 'esm',
       external: ['./pdf/pdf.min.mjs'],
       splitting: true,
@@ -322,4 +323,5 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(imp
 if (isMain) {
   const dev = process.argv.includes('--watch')
   await startBuild({ watch: dev, registerSignals: dev })
+  if (dev) console.log('Watching Open Translate sources')
 }

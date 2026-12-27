@@ -119,6 +119,11 @@ export function validateExtensionBundle({ browser, contents, version, pkg, siteN
     assert.ok(contents[path]?.length, 'Missing file ' + path)
   }
 
+  assert.ok(
+    !strFromU8(contents['popup.js']).includes('./chunks/'),
+    'The popup must not eagerly import shared workspace chunks',
+  )
+
   const chunkFiles = paths.filter(
     (path) => path.startsWith('chunks/') && path.endsWith('.js') && contents[path]?.length > 0,
   )

@@ -1,6 +1,7 @@
 import { choose, type Settings, type Rule } from '../shared/settings'
-import { cancel, newGroup, translate } from '../shared/messages'
-import { compact, hasWords } from '../shared/text'
+import { cancel, newGroup } from '../shared/messages'
+import { translate } from '../shared/translate'
+import { compact, hasWords } from '../shared/text-utils'
 import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './media'
 import { validSelector } from './segments'
 import { englishModel, recognitionWorker, prepareWorklet } from './speech-engine'
@@ -172,6 +173,8 @@ export class Voice {
     const signal = this.ctrl.signal
     const stop = () => this.close()
     window.addEventListener('pagehide', stop, { signal })
+    window.addEventListener('resize', () => this.position(), { signal })
+    document.addEventListener('fullscreenchange', () => this.position(), { signal })
     document.addEventListener(
       'visibilitychange',
       () => {

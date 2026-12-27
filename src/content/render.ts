@@ -11,10 +11,11 @@ import {
   tweetControls,
   twitter,
 } from './twitter'
-import { compact } from '../shared/text'
+import { compact } from '../shared/text-utils'
 
 export interface Rendered {
   host?: HTMLElement
+  intact?: () => boolean
   restore: () => void
 }
 
@@ -22,7 +23,6 @@ const originalTexts = new WeakMap<Text, string>()
 
 type ParentLayout = {
   isGrid: boolean
-  isFlex: boolean
   isFlexRow: boolean
   isFlexNowrap: boolean
   placeAfter: boolean
@@ -117,13 +117,18 @@ function insertInParent(parent: HTMLElement, host: HTMLElement, index?: number) 
 
 // A title or comment with one text slot does not need a wrapper. Keep the
 // original element, its events and its box metrics, and respect edits on undo.
-function replaceSimpleText(item: Segment, result: string) {
+function simpleTextNode(item: Segment, result: string) {
   if (item.nodes.length !== 1 || item.marks.length || !result.trim()) return
   let node = item.nodes[0]
   while (node instanceof HTMLElement && node.childNodes.length === 1) node = node.firstChild!
   if (!(node instanceof Text) || compact(node.data) !== item.text || /[\r\n]/.test(node.data.trim()))
     return
-  const text = node
+  return node
+}
+
+function replaceSimpleText(item: Segment, result: string) {
+  const text = simpleTextNode(item, result)
+  if (!text) return
   const before = originalTexts.get(text) ?? text.data
   originalTexts.set(text, before)
   const after =
@@ -131,8 +136,16 @@ function replaceSimpleText(item: Segment, result: string) {
     result.trim() +
     before.slice(before.trimEnd().length)
   text.data = after
+  let restored = false
   return {
+    intact() {
+      if (restored || !text.isConnected || text.data !== after) return false
+      let cur: Node = item.nodes[0]
+      while (cur instanceof HTMLElement && cur.childNodes.length === 1) cur = cur.firstChild!
+      return cur === text
+    },
     restore() {
+      restored = true
       const stored = originalTexts.get(text)
       originalTexts.delete(text)
       if (stored !== undefined && text.data === after) text.data = stored
@@ -173,18 +186,108 @@ function labelInPlace(parent: HTMLElement, label?: string) {
   }
 }
 
-export function renderSegment(
+const segmentStyle = `
+  a {color:inherit;text-underline-offset:.15em}
+  .twitter a {color:var(--ot-link,inherit)}
+  code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
+  .text{display:block;margin-block-start:.35em}
+  .text.only{display:inline;margin-block-start:0}
+  .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
+  .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
+  .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
+  .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
+  .blur:is(:hover,:focus){filter:none}
+  ${sourceStyle}
+  @media print{.blur{filter:none}}
+`
+
+type MeasuredLayout = Omit<ParentLayout, 'count' | 'restoreWrap'>
+
+export interface PreparedSegment {
+  item: Segment
+  result: string
+  label?: string
+  s: Settings
+  index?: number
+  only: boolean
+  simpleText: boolean
+  size: number
+  twitterLineHeight?: string
+  linkColor?: string
+  layout?: MeasuredLayout
+}
+
+export function measureSegment(
   item: Segment,
   translation: Translation,
   s: Settings,
   index?: number,
-): Rendered {
+): PreparedSegment {
   let result = translation.text
   const label = sourceLabel(item, translation, s)
   if (twitter || item.bio) result = alignTweetBreaks(item, result)
   const parent = item.parent
   const only = s.mode === 'only'
-  if (!twitter && only && s.scale === 100) {
+  if (!twitter && only && s.scale === 100 && simpleTextNode(item, result)) {
+    return { item, result, label, s, index, only, simpleText: true, size: 16 }
+  }
+  const font = getComputedStyle(parent)
+  const fontSize = Number.parseFloat(font.fontSize) || 16
+  const size = (fontSize * s.scale) / 100
+  let layout: MeasuredLayout | undefined
+  if (!twitter && !only) {
+    const existing = parentLayouts.get(parent)
+    if (existing) {
+      layout = {
+        isGrid: existing.isGrid,
+        isFlexRow: existing.isFlexRow,
+        isFlexNowrap: existing.isFlexNowrap,
+        placeAfter: existing.placeAfter,
+      }
+    } else {
+      const parentDisplay = font.display
+      const grid = parentDisplay === 'grid' || parentDisplay === 'inline-grid'
+      const flex = parentDisplay === 'flex' || parentDisplay === 'inline-flex'
+      const flexRow = flex && font.flexDirection !== 'column' && font.flexDirection !== 'column-reverse'
+      const flexNowrap = flexRow && font.flexWrap === 'nowrap'
+      layout = {
+        isGrid: grid,
+        isFlexRow: flexRow,
+        isFlexNowrap: flexNowrap,
+        placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
+      }
+    }
+  }
+  let twitterLineHeight: string | undefined
+  let linkColor: string | undefined
+  if (twitter) {
+    if (s.scale !== 100) {
+      twitterLineHeight = String(
+        Number.parseFloat(font.lineHeight) / Number.parseFloat(font.fontSize) || 1.35,
+      )
+    }
+    const link = parent.querySelector('a[href]')
+    if (link) linkColor = getComputedStyle(link).color
+  }
+  return {
+    item,
+    result,
+    label,
+    s,
+    index,
+    only,
+    simpleText: false,
+    size,
+    twitterLineHeight,
+    linkColor,
+    layout,
+  }
+}
+
+export function commitSegment(prepared: PreparedSegment): Rendered {
+  const { item, result, label, s, index, only, size, twitterLineHeight, linkColor } = prepared
+  const parent = item.parent
+  if (prepared.simpleText) {
     const rendered = replaceSimpleText(item, result)
     if (rendered) return rendered
   }
@@ -207,34 +310,19 @@ export function renderSegment(
   host.translate = false
   host.lang = s.target
   host.dir = 'auto'
-  const font = getComputedStyle(parent)
-  const size = ((Number.parseFloat(font.fontSize) || 16) * s.scale) / 100
   const display = only ? 'inline' : 'block'
   const undo: Array<() => void> = []
   let isGrid = false
-  let isFlex = false
   let isFlexRow = false
   let isFlexNowrap = false
   let placeAfter = false
-  if (!twitter && !only) {
+  if (!twitter && !only && prepared.layout) {
     let layout = parentLayouts.get(parent)
     if (!layout) {
-      const parentDisplay = font.display
-      const grid = parentDisplay === 'grid' || parentDisplay === 'inline-grid'
-      const flex = parentDisplay === 'flex' || parentDisplay === 'inline-flex'
-      const flexRow = flex && font.flexDirection !== 'column' && font.flexDirection !== 'column-reverse'
-      const flexNowrap = flexRow && font.flexWrap === 'nowrap'
-      layout = {
-        isGrid: grid,
-        isFlex: flex,
-        isFlexRow: flexRow,
-        isFlexNowrap: flexNowrap,
-        placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
-        count: 0,
-      }
+      layout = { ...prepared.layout, count: 0 }
       parentLayouts.set(parent, layout)
     }
-    ;({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout)
+    ;({ isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout)
     layout.count++
     const trackedLayout = layout
     undo.push(() => {
@@ -246,26 +334,28 @@ export function renderSegment(
       }
     })
   }
-  let layoutStyle = 'flex-basis:100%;'
-  if (placeAfter || (isFlex && !isFlexRow)) {
-    layoutStyle = ''
-  } else if (isGrid) {
-    layoutStyle = 'grid-column:1 / -1!important;'
-  } else if (isFlexNowrap) {
-    layoutStyle = 'flex-basis:100%!important;flex-shrink:0!important;'
-    const trackedLayout = parentLayouts.get(parent)
-    if (trackedLayout && !trackedLayout.restoreWrap) {
-      const hadStyle = parent.hasAttribute('style')
-      const prevWrap = parent.style.getPropertyValue('flex-wrap')
-      const prevPriority = parent.style.getPropertyPriority('flex-wrap')
-      parent.style.setProperty('flex-wrap', 'wrap', 'important')
-      trackedLayout.restoreWrap = () => {
-        if (parent.style.getPropertyValue('flex-wrap') === 'wrap') {
-          if (prevWrap) parent.style.setProperty('flex-wrap', prevWrap, prevPriority)
-          else parent.style.removeProperty('flex-wrap')
-          if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+  let layoutStyle = ''
+  if (!placeAfter) {
+    if (isGrid) {
+      layoutStyle = 'grid-column:1 / -1!important;'
+    } else if (isFlexNowrap) {
+      layoutStyle = 'flex-basis:100%!important;flex-shrink:0!important;'
+      const trackedLayout = parentLayouts.get(parent)
+      if (trackedLayout && !trackedLayout.restoreWrap) {
+        const hadStyle = parent.hasAttribute('style')
+        const prevWrap = parent.style.getPropertyValue('flex-wrap')
+        const prevPriority = parent.style.getPropertyPriority('flex-wrap')
+        parent.style.setProperty('flex-wrap', 'wrap', 'important')
+        trackedLayout.restoreWrap = () => {
+          if (parent.style.getPropertyValue('flex-wrap') === 'wrap') {
+            if (prevWrap) parent.style.setProperty('flex-wrap', prevWrap, prevPriority)
+            else parent.style.removeProperty('flex-wrap')
+            if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+          }
         }
       }
+    } else if (isFlexRow) {
+      layoutStyle = 'flex-basis:100%;'
     }
   }
   if (!twitter)
@@ -274,38 +364,19 @@ export function renderSegment(
     // Mixed markup or reordered runs may require a separate layer. Keep it
     // inside the source box, inheriting the native font, spacing and line height.
     host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`
-    if (s.scale !== 100)
-      host.style.setProperty(
-        'line-height',
-        String(Number.parseFloat(font.lineHeight) / Number.parseFloat(font.fontSize) || 1.35),
-        'important',
-      )
-    const link = parent.querySelector('a[href]')
-    if (link) host.style.setProperty('--ot-link', getComputedStyle(link).color)
+    if (twitterLineHeight) host.style.setProperty('line-height', twitterLineHeight, 'important')
+    if (linkColor) host.style.setProperty('--ot-link', linkColor)
     host.addEventListener('click', (event) => {
       if (event.composedPath().some((el) => el instanceof HTMLAnchorElement)) event.stopPropagation()
     })
   }
   const root = host.attachShadow({ mode: 'open' })
-  addSheet(
-    root,
-    `
-    a {color:${twitter ? 'var(--ot-link,inherit)' : 'inherit'};text-underline-offset:.15em}
-    code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
-    .text{display:${display};margin-block-start:${only ? '0' : '.35em'};--accent:${s.accent}}
-    .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
-    .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
-    .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
-    .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
-    .blur:is(:hover,:focus){filter:none}
-    ${label ? sourceStyle : ''}
-    @media print{.blur{filter:none}}
-  `,
-  )
+  addSheet(root, segmentStyle)
   const content = document.createElement('span')
   if (twitter) content.dir = 'auto'
   if (label) content.dataset.otSource = label
-  content.className = 'text ' + (only ? 'plain' : s.style)
+  content.className = 'text ' + (only ? 'only plain' : s.style) + (twitter ? ' twitter' : '')
+  content.style.setProperty('--accent', s.accent)
   if (s.style === 'blur' && !only) content.tabIndex = 0
   richText(content, result, item.marks)
   root.append(content)
@@ -321,8 +392,10 @@ export function renderSegment(
     parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1)!.nextSibling)
   }
 
+  const checks: Array<() => boolean> = []
   // Keep original nodes, parentage and event handlers alive without reparenting text nodes.
   if (only) {
+    checks.push(() => host.isConnected && host.parentNode === parent)
     const shadow = parent.getRootNode() instanceof ShadowRoot
     const conceal = (node: Node) => {
       if (node instanceof HTMLElement) {
@@ -335,6 +408,7 @@ export function renderSegment(
         }
         const previous = node.getAttribute('data-ot-concealed')
         node.dataset.otConcealed = 'true'
+        const expectedText = node.textContent
         // The document-level stylesheet cannot cross a shadow boundary.
         if (shadow) {
           const hadStyle = node.hasAttribute('style')
@@ -349,6 +423,13 @@ export function renderSegment(
             }
           })
         }
+        checks.push(
+          () =>
+            node.isConnected &&
+            node.dataset.otConcealed === 'true' &&
+            (!shadow || node.style.display === 'none') &&
+            node.textContent === expectedText,
+        )
         undo.push(() => {
           if (previous === null) delete node.dataset.otConcealed
           else node.setAttribute('data-ot-concealed', previous)
@@ -358,6 +439,7 @@ export function renderSegment(
         const before = originalTexts.get(text) ?? text.data
         originalTexts.set(text, before)
         text.data = ''
+        checks.push(() => text.isConnected && text.data === '')
         undo.push(() => {
           const stored = originalTexts.get(text)
           originalTexts.delete(text)
@@ -372,6 +454,7 @@ export function renderSegment(
   let restored = false
   return {
     host,
+    ...(only ? { intact: () => !restored && checks.every((check) => check()) } : {}),
     restore() {
       if (restored) return
       restored = true
@@ -379,4 +462,13 @@ export function renderSegment(
       for (const action of undo) action()
     },
   }
+}
+
+export function renderSegment(
+  item: Segment,
+  translation: Translation,
+  s: Settings,
+  index?: number,
+): Rendered {
+  return commitSegment(measureSegment(item, translation, s, index))
 }

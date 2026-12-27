@@ -15,10 +15,10 @@ type TabRemovedListener = (tabId: number) => void
 type TabUpdatedListener = (tabId: number, info: { status?: string }) => void
 type InstalledListener = () => void
 type ContextMenuClickListener = (
-  info: { menuItemId: string; srcUrl?: string },
-  tab?: { id?: number },
+  info: { menuItemId: string; srcUrl?: string; linkUrl?: string; pageUrl?: string },
+  tab?: { id?: number; url?: string },
 ) => void
-type CommandListener = (name: string, tab?: { id?: number }) => void
+type CommandListener = (name: string, tab?: { id?: number; url?: string }) => void
 
 function cloneValue<T>(value: T): T {
   return value === undefined ? value : structuredClone(value)
@@ -49,6 +49,13 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
   const createdTabs: Array<{ url?: string }> = []
   const tabMessages: Array<{ tabId: number; message: unknown }> = []
   const createdMenus: Array<Record<string, unknown>> = []
+  const badgeText = new Map<number, string>()
+  const badgeColor = new Map<number, string>()
+  const actionTitle = new Map<number, string>()
+  const actionCalls: Array<{
+    method: 'setBadgeText' | 'setBadgeBackgroundColor' | 'setTitle'
+    details: Record<string, unknown>
+  }> = []
   let grantedOrigins = new Set<string>()
   let allowPermissionRequest = true
   let tabsList: Array<Partial<chrome.tabs.Tab>> = []
@@ -56,6 +63,7 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
   let removeAllError: Error | null = null
   let localGetError: Error | null = null
   let messagesMap: Record<string, string> = {}
+  let commandsList: chrome.commands.Command[] = []
   let runtimeSendHandler: ((message: unknown) => unknown | Promise<unknown>) | null = null
   let tabSendHandler: ((tabId: number, message: unknown) => unknown | Promise<unknown>) | null = null
 
@@ -232,10 +240,27 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
       },
     },
     commands: {
+      async getAll() {
+        return commandsList.map((c) => ({ ...c }))
+      },
       onCommand: {
         addListener(listener: CommandListener) {
           commandListeners.add(listener)
         },
+      },
+    },
+    action: {
+      async setBadgeText(details: { tabId?: number; text?: string }) {
+        actionCalls.push({ method: 'setBadgeText', details: { ...details } })
+        if (details.tabId !== undefined) badgeText.set(details.tabId, details.text ?? '')
+      },
+      async setBadgeBackgroundColor(details: { tabId?: number; color: string }) {
+        actionCalls.push({ method: 'setBadgeBackgroundColor', details: { ...details } })
+        if (details.tabId !== undefined) badgeColor.set(details.tabId, details.color)
+      },
+      async setTitle(details: { tabId?: number; title: string }) {
+        actionCalls.push({ method: 'setTitle', details: { ...details } })
+        if (details.tabId !== undefined) actionTitle.set(details.tabId, details.title)
       },
     },
     i18n: {
@@ -256,6 +281,10 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     createdTabs,
     tabMessages,
     createdMenus,
+    badgeText,
+    badgeColor,
+    actionTitle,
+    actionCalls,
     setUILanguage(lang: string) {
       uiLanguage = lang
     },
@@ -282,6 +311,9 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     },
     setMessages(map: Record<string, string>) {
       messagesMap = { ...map }
+    },
+    setCommands(list: chrome.commands.Command[]) {
+      commandsList = list.map((c) => ({ ...c }))
     },
     setRuntimeSendHandler(handler: ((message: unknown) => unknown | Promise<unknown>) | null) {
       runtimeSendHandler = handler
@@ -320,10 +352,13 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     emitInstalled() {
       for (const listener of installedListeners) listener()
     },
-    emitContextMenuClicked(info: { menuItemId: string; srcUrl?: string }, tab?: { id?: number }) {
+    emitContextMenuClicked(
+      info: { menuItemId: string; srcUrl?: string; linkUrl?: string; pageUrl?: string },
+      tab?: { id?: number; url?: string },
+    ) {
       for (const listener of contextMenuClickListeners) listener(info, tab)
     },
-    emitCommand(name: string, tab?: { id?: number }) {
+    emitCommand(name: string, tab?: { id?: number; url?: string }) {
       for (const listener of commandListeners) listener(name, tab)
     },
     resetData() {
@@ -336,6 +371,10 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
       createdTabs.length = 0
       tabMessages.length = 0
       createdMenus.length = 0
+      badgeText.clear()
+      badgeColor.clear()
+      actionTitle.clear()
+      actionCalls.length = 0
       grantedOrigins = new Set()
       allowPermissionRequest = true
       tabsList = []
@@ -343,6 +382,7 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
       removeAllError = null
       localGetError = null
       messagesMap = {}
+      commandsList = []
       runtimeSendHandler = null
       tabSendHandler = null
       sessionQuotaBytes = options.sessionQuotaBytes ?? 10 * 1024 * 1024
