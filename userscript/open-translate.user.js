@@ -15513,6 +15513,12 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     let width = Math.max(1, Math.min(half * 2, audio ? 560 : Math.max(140, rect.width * 0.94), 1120)), font = Math.max(14, Math.min(30, (audio ? width : rect.width) / 42)) * scale / 100;
     return { x: x4, top, width, font };
   }
+  function isMediaFullscreen(node) {
+    if (!node) return !1;
+    if (typeof HTMLMediaElement < "u" && node instanceof HTMLMediaElement || typeof HTMLVideoElement < "u" && node instanceof HTMLVideoElement || typeof HTMLAudioElement < "u" && node instanceof HTMLAudioElement) return !0;
+    let tag = node.tagName?.toUpperCase();
+    return tag === "VIDEO" || tag === "AUDIO";
+  }
   var CaptionAnchor = class {
     constructor(host, line) {
       this.host = host;
@@ -15520,6 +15526,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     }
     host;
     line;
+    topLayerFullscreen;
     fallback;
     // No suitable wrapper (for example a static container or a scaled player).
     // Only read the selected video and move the layer. Scrolling must not run
@@ -15541,12 +15548,31 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     unbind() {
       this.fallback && (window.removeEventListener("scroll", this.onScroll, !0), this.fallback = void 0);
     }
+    resetTopLayer() {
+      if (this.topLayerFullscreen) {
+        this.topLayerFullscreen = void 0;
+        try {
+          this.host.hidePopover?.();
+        } catch {
+        }
+        this.host.removeAttribute("popover");
+      }
+    }
+    showTopLayer(fullscreen) {
+      if (typeof this.host.showPopover == "function")
+        try {
+          if (this.topLayerFullscreen === fullscreen && this.host.matches(":popover-open")) return;
+          this.resetTopLayer(), this.host.setAttribute("popover", "manual"), this.host.showPopover(), this.topLayerFullscreen = fullscreen;
+        } catch {
+          this.resetTopLayer(), this.host.removeAttribute("popover");
+        }
+    }
     remove() {
-      this.unbind(), this.host.remove();
+      this.resetTopLayer(), this.unbind(), this.host.remove();
     }
     place(media2, rect, scale, control, mode, originalTop) {
-      let fullscreen = document.fullscreenElement, video = !fullscreen && mode !== "audio" ? media2 : void 0, local = video && playerBox(video, rect), { x: x4, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop), parent = local?.parent ?? fullscreen ?? document.documentElement;
-      video && !local ? (this.fallback || window.addEventListener("scroll", this.onScroll, { passive: !0, capture: !0 }), this.fallback = { media: video, x: x4 - rect.left, y: top - rect.top }) : this.unbind(), this.host.style.setProperty("position", local ? "absolute" : "fixed", "important"), this.host.style.setProperty("width", width + "px", "important"), this.line.style.fontSize = font + "px", this.move(x4 - (local?.left ?? 0), top - (local?.top ?? 0)), this.host.parentElement !== parent && parent.append(this.host);
+      let fullscreen = document.fullscreenElement, video = !fullscreen && mode !== "audio" ? media2 : void 0, local = video && playerBox(video, rect), { x: x4, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop), mediaFullscreen = isMediaFullscreen(fullscreen), parent = local?.parent ?? (mediaFullscreen ? document.documentElement : fullscreen ?? document.documentElement);
+      mediaFullscreen || this.resetTopLayer(), video && !local ? (this.fallback || window.addEventListener("scroll", this.onScroll, { passive: !0, capture: !0 }), this.fallback = { media: video, x: x4 - rect.left, y: top - rect.top }) : this.unbind(), this.host.style.setProperty("position", local ? "absolute" : "fixed", "important"), this.host.style.setProperty("width", width + "px", "important"), this.line.style.fontSize = font + "px", this.move(x4 - (local?.left ?? 0), top - (local?.top ?? 0)), this.host.parentElement !== parent && parent.append(this.host), mediaFullscreen && fullscreen && this.showTopLayer(fullscreen);
     }
   };
 
@@ -16397,7 +16423,7 @@ registerProcessor(
     async start() {
       if (!this.valid()) return this.close("speechMedia");
       let media2 = this.player, signal = this.ctrl.signal, stop = () => this.close();
-      window.addEventListener("pagehide", stop, { signal }), document.addEventListener(
+      window.addEventListener("pagehide", stop, { signal }), window.addEventListener("resize", () => this.position(), { signal }), document.addEventListener("fullscreenchange", () => this.position(), { signal }), document.addEventListener(
         "visibilitychange",
         () => {
           document.hidden && stop();
