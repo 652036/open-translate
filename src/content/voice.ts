@@ -109,7 +109,7 @@ export class Voice {
     const root = host.attachShadow({ mode: 'closed' })
     this.line.dir = 'auto'
     this.line.style.cssText =
-      'width:fit-content;max-width:100%;margin-inline:auto;color:#fff;line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none;pointer-events:auto;touch-action:none;cursor:ns-resize;user-select:none'
+      'color:#fff;line-height:1.46;font-family:system-ui,sans-serif;font-weight:550;text-shadow:0 1px 1px #000;display:none'
     this.status.type = 'button'
     this.status.style.cssText =
       'display:block;margin:0 auto 4px;border:1px solid #fff3;color:white;background:#0a2724ed;pointer-events:auto;padding:3px 9px;cursor:pointer;border-radius:15px;font:12px/1.5 system-ui,sans-serif'
@@ -164,15 +164,7 @@ export class Voice {
     if (!this.valid()) return this.close()
     const rect = this.player.getBoundingClientRect()
     const audio = this.player instanceof HTMLAudioElement || rect.height < 108
-    this.anchor.place(
-      this.player,
-      rect,
-      this.s.captionScale,
-      this.control,
-      audio ? 'audio' : 'voice',
-      undefined,
-      this.s.captionOffset,
-    )
+    this.anchor.place(this.player, rect, this.s.captionScale, this.control, audio ? 'audio' : 'voice')
   }
   async start() {
     if (!this.valid()) return this.close('speechMedia')

@@ -72,6 +72,63 @@ test('action popup, smart extraction, consent, formatting, deduplication, switch
   assert.equal(await page.locator('body').innerHTML(), source)
   assert.equal(await app.evaluate(() => typeof chrome.runtime.id), 'string')
 })
+test('Back and forward keep separate translated paragraphs even when two entries share a URL', async (t) => {
+  const { site, save } = await setup(t)
+  await save({ mode: 'dual', scope: 'full' })
+  const { page, command } = await site(`<!doctype html><html lang=en>
+  <style>html{overflow-anchor:none}p{margin:0;height:160px}</style>
+  <main></main></html>`)
+  await page.evaluate(() => {
+    history.replaceState({ chapter: 1 }, '', location.href)
+    history.scrollRestoration = 'manual'
+    window.chapter = (chapter, pad = 0) => {
+      const main = document.querySelector('main')
+      main.style.paddingTop = pad + 'px'
+      main.innerHTML = Array.from(
+        { length: 18 },
+        (_, i) => '<p id="row' + i + '">We arrived at station ' + i + ' in chapter ' + chapter + '.</p>',
+      ).join('')
+      scrollTo(0, 0)
+    }
+    window.chapter(1)
+    addEventListener('popstate', (event) => window.chapter(event.state.chapter, 140))
+  })
+  await command('start')
+  const place = async (id, y) => {
+    await page.locator('#row' + id + ' ' + tr).waitFor()
+    await page.evaluate(
+      ([id, y]) => scrollBy(0, document.querySelector('#row' + id).getBoundingClientRect().top - y),
+      [id, y],
+    )
+  }
+  const verify = async (id, y) => {
+    await page.locator('#row' + id + ' ' + tr).waitFor()
+    await eventually(
+      async () =>
+        Math.abs(
+          (await page.locator('#row' + id).evaluate((el) => el.getBoundingClientRect().top)) - y,
+        ) < 2,
+    )
+  }
+  await place(4, 208)
+  await page.evaluate(() => {
+    history.pushState({ chapter: 2 }, '', location.href)
+    window.chapter(2)
+  })
+  await page.locator('#row0 ' + tr).waitFor()
+  assert.equal(await page.evaluate(() => scrollY), 0)
+  await place(7, 238)
+  await page.goBack()
+  await verify(4, 208)
+  await page.goForward()
+  await verify(7, 238)
+  await command('stop')
+  await page.goBack()
+  await page.waitForFunction(() => history.state.chapter === 1)
+  await delay(240)
+  assert.equal(await page.evaluate(() => scrollY), 0)
+})
+
 test('changes, lazy loading and provider output rendered as inert text', async (t) => {
   const { site, save, stub, calls } = await setup(t)
   await save({ glossary: [{ from: 'morning', to: '清晨', target: 'zh-CN' }] })
@@ -314,7 +371,7 @@ test('native HTML5 subtitle tracks translate only showing cues and clear on trac
   await overlay.waitFor({ state: 'detached' })
   await command('captions')
 })
-test('native HTML5 video fullscreen uses top-layer popover and supports vertical caption dragging with dblclick reset', async (t) => {
+test('native HTML5 video fullscreen keeps bilingual captions centered and lets player clicks through', async (t) => {
   const { site, save } = await setup(t)
   await save()
   const { page, command } = await site(
@@ -338,13 +395,13 @@ test('native HTML5 video fullscreen uses top-layer popover and supports vertical
     ctx.fillRect(0, 0, 720, 400)
     const track = video.addTextTrack('subtitles', 'English', 'en')
     track.mode = 'showing'
-    track.addCue(new VTTCue(0, 60, 'Fullscreen draggable caption'))
+    track.addCue(new VTTCue(0, 60, 'Fullscreen caption'))
     await video.play()
   })
   await command('captions')
   const host = page.locator('[data-open-translate=captions]')
   const overlay = page.locator('[data-open-translate=captions] div')
-  await overlay.filter({ hasText: 'Fullscreen draggable caption' }).waitFor()
+  await overlay.filter({ hasText: 'Fullscreen caption' }).waitFor()
 
   // Enter native <video> fullscreen via user gesture
   await page.locator('#fs').click()
@@ -362,54 +419,21 @@ test('native HTML5 video fullscreen uses top-layer popover and supports vertical
   const fsBoxBefore = await overlay.boundingBox()
   assert.ok(fsBoxBefore && fsBoxBefore.width > 0 && fsBoxBefore.height > 0)
 
-  // Drag the caption box upward in fullscreen
-  const startX = fsBoxBefore.x + fsBoxBefore.width / 2
-  const startY = fsBoxBefore.y + fsBoxBefore.height / 2
-  await page.mouse.move(startX, startY)
-  await page.mouse.down()
-  await page.mouse.move(startX, startY - 220, { steps: 6 })
-  await page.mouse.up()
-
-  const fsBoxAfter = await overlay.boundingBox()
-  assert.ok(fsBoxAfter && fsBoxAfter.y < fsBoxBefore.y - 180)
-  assert.equal(await page.evaluate(() => window.videoClicks), 0)
-
-  // Clicking the video outside the caption text still reaches the video element
-  await page.mouse.click(40, 40)
+  const center = fsBoxBefore.x + fsBoxBefore.width / 2
+  assert.ok(Math.abs(center - (await page.evaluate(() => innerWidth)) / 2) < 2)
+  await page.mouse.click(center, fsBoxBefore.y + fsBoxBefore.height / 2)
   assert.equal(await page.evaluate(() => window.videoClicks), 1)
-
-  // Cue update in fullscreen preserves dragged height
-  await page.locator('video').evaluate((video) => {
-    const track = video.textTracks[0]
-    for (const cue of Array.from(track.cues ?? [])) track.removeCue(cue)
-    track.addCue(new VTTCue(0, 60, 'Second fullscreen cue'))
-  })
-  await overlay.filter({ hasText: 'Second fullscreen cue' }).waitFor()
-  const fsBoxSecondCue = await overlay.boundingBox()
-  assert.ok(fsBoxSecondCue && Math.abs(fsBoxSecondCue.y - fsBoxAfter.y) < 12)
-
-  // Exit fullscreen -> popover removed, windowed playerBox restored, dragged ratio preserved
   await page.evaluate(() => document.exitFullscreen())
   await eventually(() => page.evaluate(() => document.fullscreenElement === null))
   await eventually(() => host.evaluate((el) => !el.hasAttribute('popover')))
-  const windowedVideoBox = await page.locator('video').boundingBox()
-  const windowedDraggedBox = await overlay.boundingBox()
-  assert.ok(
-    windowedDraggedBox &&
-      windowedDraggedBox.y + windowedDraggedBox.height <
-        windowedVideoBox.y + windowedVideoBox.height * 0.65,
-  )
-
-  // Double-click caption box -> resets to default 0.78 ratio
-  await overlay.dblclick()
-  await eventually(async () => {
-    const resetBox = await overlay.boundingBox()
-    if (!resetBox) return false
-    const bottomRatio = (resetBox.y + resetBox.height - windowedVideoBox.y) / windowedVideoBox.height
-    return Math.abs(bottomRatio - 0.78) < 0.05
-  })
+  const windowedVideo = await page.locator('video').boundingBox()
+  const windowedCaption = await overlay.boundingBox()
+  assert.ok(windowedVideo && windowedCaption)
+  const bottom = windowedCaption.y + windowedCaption.height - windowedVideo.y
+  assert.ok(Math.abs(bottom / windowedVideo.height - 0.78) < 0.05)
   await command('captions')
 })
+
 test('site-specific reading style and custom caption rules respect excluded regions and invisible text', async (t) => {
   const { site, save, calls } = await setup(t)
   await save({
@@ -766,8 +790,32 @@ test('Microsoft web translation shares its cap between article and video and res
   await save({ provider: 'bing', minuteLimits: { bing: 1, google: 1 } })
   await app.evaluate(() => chrome.storage.session.set({ 'ot.google.starts.v1': [Date.now()] }))
   const { command, page } = await site(
-    '<main lang=en><p>This is a public paragraph.</p><div><video></video><span class="dplayer-subtitle">Translate this subtitle.</span></div></main>',
+    '<main lang=en><p>This is a public paragraph.</p><div><video muted playsinline width="320" height="180"></video><span class="dplayer-subtitle">Translate this subtitle.</span></div></main>',
   )
+  await page.evaluate(async () => {
+    const video = document.querySelector('video')
+    const canvas = document.createElement('canvas')
+    canvas.width = 16
+    canvas.height = 16
+    const ctx = canvas.getContext('2d')
+    const stream = canvas.captureStream(10)
+    const rec = new MediaRecorder(stream)
+    const chunks = []
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+    const done = new Promise((resolve) => (rec.onstop = resolve))
+    rec.start()
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 ? '#111' : '#000'
+      ctx.fillRect(0, 0, 16, 16)
+      await new Promise((r) => setTimeout(r, 80))
+    }
+    rec.stop()
+    await done
+    stream.getTracks().forEach((t) => t.stop())
+    video.src = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || 'video/webm' }))
+    video.playbackRate = 0.0625
+    await video.play()
+  })
   await command('start')
   await eventually(() => sent.length === 1)
   await delay(340)

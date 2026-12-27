@@ -594,3 +594,104 @@ test('Enhanced translation protects product names and handles at the provider bo
       assert.ok(output.includes(term), provider + ' did not restore ' + term)
   }
 })
+
+test('provider key validation rejects CR/LF and oversized keys across paid and model engines', () => {
+  const paidAndModelProviders = [
+    'deepl',
+    'deeplPro',
+    'microsoft',
+    'googleCloud',
+    'openai',
+    'claude',
+    'gemini',
+    'qwenMt',
+    'custom',
+  ] as const
+  const maxKey = 'k'.repeat(4096)
+  for (const provider of paidAndModelProviders) {
+    assert.doesNotThrow(() => buildRequest({ ...job, provider, key: maxKey }), provider + ':4096')
+    for (const badKey of ['key\r\nX-Injected: 1', 'key\n', 'key\r', 'k'.repeat(4097)]) {
+      assert.throws(() => buildRequest({ ...job, provider, key: badKey }), /^Error: key$/, provider)
+    }
+  }
+})
+
+test('extract rejects empty post-processed outputs, decodes uppercase HTML entities, joins Claude blocks, and preserves non-LLM think tags', () => {
+  // <think>-only LLM outputs fail fast with Error('response')
+  assert.throws(
+    () => extract('openai', { choices: [{ message: { content: '<think>reasoning only</think>' } }] }),
+    /^Error: response$/,
+  )
+  assert.throws(
+    () =>
+      extract('openai', {
+        choices: [{ message: { content: '  <THINK>step 1</THINK>   ' } }],
+      }),
+    /^Error: response$/,
+  )
+  assert.throws(
+    () => extract('claude', { content: [{ type: 'text', text: '<think>only thinking</think>' }] }),
+    /^Error: response$/,
+  )
+  assert.throws(
+    () =>
+      extract('gemini', {
+        candidates: [{ content: { parts: [{ text: '<think>only thinking</think>' }] } }],
+      }),
+    /^Error: response$/,
+  )
+
+  // Whitespace-only HTML entities fail fast with Error('response')
+  for (const entity of ['&nbsp;', '&NBSP;', '&#32;', '&#x20;', '&nbsp; &#32;']) {
+    assert.throws(
+      () => extract('mymemory', { responseStatus: 200, responseData: { translatedText: entity } }),
+      /^Error: response$/,
+      'mymemory:' + entity,
+    )
+    assert.throws(
+      () => extract('googleCloud', { data: { translations: [{ translatedText: entity }] } }),
+      /^Error: response$/,
+      'googleCloud:' + entity,
+    )
+  }
+
+  // Uppercase named and hex HTML entities decode accurately
+  const encoded = 'Tom &AMP; &QUOT;Co.&#X27; &#X41;'
+  assert.equal(
+    extract('mymemory', { responseStatus: 200, responseData: { translatedText: encoded } }),
+    'Tom & "Co.\' A',
+  )
+  assert.equal(
+    extract('googleCloud', { data: { translations: [{ translatedText: encoded }] } }),
+    'Tom & "Co.\' A',
+  )
+
+  // Non-LLM engines preserve literal <think>...</think> text
+  const literalThink = '<think>keep me</think> hello'
+  assert.equal(extract('google', [[[literalThink]]]), literalThink)
+  assert.equal(extract('bing', [{ translations: [{ text: literalThink }] }]), literalThink)
+  assert.equal(extract('deepl', { translations: [{ text: literalThink }] }), literalThink)
+  assert.equal(extract('deeplPro', { translations: [{ text: literalThink }] }), literalThink)
+  assert.equal(extract('microsoft', [{ translations: [{ text: literalThink }] }]), literalThink)
+  assert.equal(extract('libre', { translatedText: literalThink }), literalThink)
+  assert.equal(extract('qwenMt', { choices: [{ message: { content: literalThink } }] }), literalThink)
+
+  // Multi-block Claude responses concatenate all text blocks in order and ignore non-text blocks
+  assert.equal(
+    extract('claude', {
+      content: [
+        { type: 'thinking', thinking: 'internal' },
+        { type: 'text', text: '第一段' },
+        { type: 'tool_use', id: 'tool_1', name: 'noop' },
+        { type: 'text', text: 123 },
+        null,
+        { type: 'text', text: '第二段' },
+      ],
+    }),
+    '第一段第二段',
+  )
+  assert.throws(
+    () => extract('claude', { content: [{ type: 'thinking', thinking: 'internal' }] }),
+    /^Error: response$/,
+  )
+})

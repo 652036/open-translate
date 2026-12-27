@@ -9,7 +9,7 @@ import {
   withSettings,
   type State,
 } from '../../src/shared/state'
-import { normalizeSettings } from '../../src/shared/settings'
+import { defaults, importPreferences, normalizeSettings } from '../../src/shared/settings'
 
 function baseState(overrides: Partial<State> = {}): State {
   return {
@@ -154,4 +154,25 @@ test('withBookmark deduplicates, validates length, and enforces collection limit
       }),
     /large/,
   )
+})
+
+test('autoTranslate defaults to false, normalizes booleans, and is preserved across importPreferences', () => {
+  assert.equal(defaults('en-US').autoTranslate, false)
+  assert.equal(normalizeSettings({ autoTranslate: true }, 'en-US').autoTranslate, true)
+  assert.equal(normalizeSettings({ autoTranslate: 'yes' }, 'en-US').autoTranslate, false)
+
+  const localOff = defaults('en-US')
+  const importedFromRemoteOn = importPreferences(
+    { version: 1, preferences: { autoTranslate: true, tone: 'concise' } },
+    localOff,
+  )
+  assert.equal(importedFromRemoteOn.autoTranslate, false)
+  assert.equal(importedFromRemoteOn.tone, 'concise')
+
+  const localOn = { ...defaults('en-US'), autoTranslate: true }
+  const importedFromRemoteOff = importPreferences(
+    { version: 1, preferences: { autoTranslate: false } },
+    localOn,
+  )
+  assert.equal(importedFromRemoteOff.autoTranslate, true)
 })

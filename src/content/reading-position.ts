@@ -3,7 +3,7 @@ import type { Rendered } from './render'
 import { twitter } from './twitter'
 
 type Block = { item: Segment; rendered?: Rendered }
-type Tasks = ReadonlyMap<HTMLElement, readonly Block[]>
+export type Tasks = ReadonlyMap<HTMLElement, readonly Block[]>
 
 function parentOf(el: Element) {
   return el.parentElement ?? shadowHost(el)
@@ -24,6 +24,10 @@ function atPoint(tasks: Tasks, x: number, y: number) {
     if (!child || child === hit || child.getRootNode() !== hit.shadowRoot) break
     hit = child
   }
+  return readingNode(tasks, hit)
+}
+
+export function readingNode(tasks: Tasks, hit: Element | null) {
   for (let el = hit; el; el = parentOf(el)) {
     if (!(el instanceof HTMLElement)) continue
     if (el.dataset.openTranslate === 'translation') {
@@ -43,19 +47,19 @@ function atPoint(tasks: Tasks, x: number, y: number) {
   }
 }
 
-function scrollContainer(parent: HTMLElement) {
+export function scrollContainer(parent: HTMLElement, allowTop = false) {
   const root = document.scrollingElement
   for (let node: HTMLElement | null = parent; node && node !== root; node = parentOf(node)) {
     const css = getComputedStyle(node)
     if (
       /^(auto|scroll|overlay)$/.test(css.overflowY) &&
       node.scrollHeight > node.clientHeight &&
-      node.scrollTop > 0
+      (allowTop || node.scrollTop > 0)
     )
       return node
     if (css.position === 'fixed' || css.position === 'sticky') return
   }
-  return root && root.scrollTop > 0 ? root : undefined
+  return root && (allowTop || root.scrollTop > 0) ? root : undefined
 }
 
 // Adding a bilingual copy changes the height of the paragraph, even if
@@ -141,9 +145,7 @@ function followLayout(parent: HTMLElement, scroller: Element, adjust: () => void
   })
 }
 
-// Measure around each mutation, not when a network request was dispatched.
-// Compensate only for movement left after the browser's own scroll anchoring.
-export function readingPosition(tasks: Tasks, changing?: HTMLElement) {
+export function readingBlock(tasks: Tasks, changing?: HTMLElement) {
   if (!tasks.size || !document.elementFromPoint || !document.scrollingElement || document.hidden) return
   const view = window.visualViewport
   const height = view?.height ?? innerHeight
@@ -157,7 +159,15 @@ export function readingPosition(tasks: Tasks, changing?: HTMLElement) {
     atPoint(tasks, x, y - 48) ??
     atPoint(tasks, x - width * 0.2, y) ??
     atPoint(tasks, x + width * 0.2, y)
-  if (!block) return
+  if (block) return { block, y }
+}
+
+// Measure around each mutation, not when a network request was dispatched.
+// Compensate only for movement left after the browser's own scroll anchoring.
+export function readingPosition(tasks: Tasks, changing?: HTMLElement) {
+  const hit = readingBlock(tasks, changing)
+  if (!hit) return
+  const { block, y } = hit
   const { item } = block
   const parent = item.parent
   const scroller = scrollContainer(parent)
@@ -209,6 +219,6 @@ export function readingPosition(tasks: Tasks, changing?: HTMLElement) {
   }
   return () => {
     adjust()
-    if (twitter && !changing && parent.isConnected) followLayout(parent, scroller, adjust)
+    if ((!changing || twitter) && parent.isConnected) followLayout(parent, scroller, adjust)
   }
 }
