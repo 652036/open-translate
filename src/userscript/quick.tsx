@@ -26,6 +26,11 @@ import {
 } from 'lucide-preact'
 import { engine } from '../shared/catalog'
 import { matchingRule, type Rule } from '../shared/settings'
+import {
+  effectiveUserscriptBinding,
+  formatCompactShortcut,
+  formatShortcutText,
+} from '../shared/shortcuts'
 import type { Page, PageState, Action } from '../shared/messages'
 import { Pair, Tabs, ProviderSelect, Toggle, useSession } from '../ui/common'
 import { explain } from '../shared/errors'
@@ -49,6 +54,9 @@ export function Quick({
   const target = rule?.target ?? s.target
   const auto = rule?.action === 'auto'
   const disabled = rule?.action === 'never'
+  const toggleKey = formatCompactShortcut(
+    effectiveUserscriptBinding(s.shortcuts, 'toggle', rule?.disableShortcuts),
+  )
   const autoLabel = t('总是翻译此网站', 'Always translate this site')
   const captionLabel = t('双语字幕', 'Bilingual captions')
   const enhanceLabel = t('增强翻译', 'Translation enhancements')
@@ -136,7 +144,7 @@ export function Quick({
           <button type="button" class="primary big" onClick={() => run('toggle')}>
             <ActionIcon size={18} />
             {page.running ? t('显示原文', 'Show original') : t('翻译此页', 'Translate page')}
-            <kbd>Alt A</kbd>
+            {toggleKey ? <kbd key="toggle-key">{toggleKey}</kbd> : null}
           </button>
         )}
         {!config.approved && !disabled && (
@@ -240,16 +248,19 @@ export function Quick({
 }
 
 export function More({ open, run }: { open: Open; run: (action: Action) => void }) {
-  const { t } = useSession()
+  const { s, t } = useSession()
+  const siteDisabled = matchingRule(s.rules, location.hostname)?.disableShortcuts
+  const keyFor = (cmd: 'full' | 'selection' | 'input') =>
+    formatCompactShortcut(effectiveUserscriptBinding(s.shortcuts, cmd, siteDisabled))
   const links = [
     [
       ArrowDownToLine,
       t('翻译整个页面 / 显示原文', 'Translate entire page / Restore'),
       () => run('full'),
-      'Alt W',
+      keyFor('full'),
     ],
-    [Languages, t('翻译选中文字', 'Translate selection'), () => run('selection'), 'Alt Q'],
-    [TextCursorInput, t('输入翻译', 'Translate input'), () => run('input'), 'Alt I'],
+    [Languages, t('翻译选中文字', 'Translate selection'), () => run('selection'), keyFor('selection')],
+    [TextCursorInput, t('输入翻译', 'Translate input'), () => run('input'), keyFor('input')],
     [SlidersHorizontal, t('翻译服务', 'Translation services'), () => open('services')],
     [BookOpen, t('术语库', 'Glossary'), () => open('glossary')],
     [Settings2, t('阅读与交互', 'Reading & controls'), () => open('settings')],
@@ -281,8 +292,10 @@ export function Hide({
   hideHere: () => void
   close: () => void
 }) {
-  const { save, t, error } = useSession()
+  const { s, save, t, error } = useSession()
   const site = location.hostname
+  const siteDisabled = matchingRule(s.rules, site)?.disableShortcuts
+  const toggleText = formatShortcutText(effectiveUserscriptBinding(s.shortcuts, 'toggle', siteDisabled))
   return (
     <div class="ot-list">
       <button onClick={hideHere}>
@@ -303,10 +316,12 @@ export function Hide({
         <span>{t('在所有网站隐藏', 'Hide everywhere')}</span>
       </button>
       <p class="ot-note">
-        {t(
-          '可通过油猴菜单「显示悬浮球」恢复。Alt+A 仍可翻译。',
-          'Restore from the userscript menu. Alt+A still translates.',
-        )}
+        {toggleText
+          ? t(
+              `可通过油猴菜单「显示悬浮球」恢复。${toggleText} 仍可翻译。`,
+              `Restore from the userscript menu. ${toggleText} still translates.`,
+            )
+          : t('可通过油猴菜单「显示悬浮球」恢复。', 'Restore from the userscript menu.')}
       </p>
     </div>
   )

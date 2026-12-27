@@ -1,7 +1,7 @@
 export function manifest(version, firefox) {
   const icons = Object.fromEntries([16, 32, 48, 128].map((size) => [size, `icons/${size}.png`]))
-  const command = (key, description) => ({
-    suggested_key: { default: key },
+  const command = (letter, description) => ({
+    suggested_key: { default: `Alt+${letter}`, mac: `MacCtrl+Shift+${letter}` },
     description: '__MSG_' + description + '__',
   })
   return {
@@ -60,12 +60,13 @@ export function manifest(version, firefox) {
         "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; base-uri 'none'; img-src 'self' data: blob:",
     },
     commands: {
-      toggle: command('Alt+A', 'translatePage'),
-      full: command('Alt+W', 'translateFull'),
-      input: command('Alt+I', 'translateInput'),
-      selection: command('Alt+Q', 'translateSelection'),
+      toggle: command('A', 'translatePage'),
+      full: command('W', 'translateFull'),
+      input: command('I', 'translateInput'),
+      selection: command('Q', 'translateSelection'),
       captions: { description: '__MSG_toggleCaptions__' },
       screenshot: { description: '__MSG_translateScreenshot__' },
+      mode: { description: '__MSG_toggleMode__' },
     },
   }
 }

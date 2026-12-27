@@ -1,5 +1,5 @@
 import { isUserscript, scrollPanelToTop } from '../shared/platform'
-import { useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import {
   Plus,
@@ -12,14 +12,29 @@ import {
   Keyboard,
   Search,
   Info,
+  ExternalLink,
+  RotateCcw,
+  X,
 } from 'lucide-preact'
 import {
   importPreferences,
+  matchingRule,
   normalizeDomain,
   portable,
   type Rule,
   type Settings,
 } from '../shared/settings'
+import {
+  effectiveUserscriptBinding,
+  eventToShortcut,
+  extensionCommands,
+  formatShortcutParts,
+  readExtensionCommands,
+  userscriptCommands,
+  type CommandBindings,
+  type ExtensionCommand,
+  type UserscriptCommand,
+} from '../shared/shortcuts'
 import { confirmProvider, rpc } from '../shared/messages'
 import { codeOf } from '../shared/errors'
 import { engine } from '../shared/catalog'
@@ -55,9 +70,163 @@ function styleOptions(t: (zh: string, en: string) => string): [Settings['style']
   ]
 }
 
-export function SettingsPage() {
-  const { s, t, error, save } = useSession()
+function ShortcutKeys({ binding, empty }: { binding?: string; empty: string }) {
+  const parts = formatShortcutParts(binding)
+  if (!parts.length) return <span class="shortcut-empty">{empty}</span>
+  return (
+    <span class="shortcut-keys">
+      {parts.map((part, i) => (
+        <span key={part + '-' + i}>
+          {i > 0 ? ' + ' : ''}
+          <kbd>{part}</kbd>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+export function SettingsPage({ userscript = isUserscript }: { userscript?: boolean } = {}) {
+  const { s, t, error, save, toast } = useSession()
+  const [commands, setCommands] = useState<CommandBindings>({})
+  const [recording, setRecording] = useState<UserscriptCommand | null>(null)
   const set = (patch: Partial<Settings>) => save(patch).catch(error)
+  useEffect(() => {
+    if (userscript) return
+    let active = true
+    const refresh = () => {
+      void readExtensionCommands().then((next) => {
+        if (active) setCommands(next)
+      })
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [userscript])
+  useEffect(() => {
+    if (!userscript || !recording) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      e.stopImmediatePropagation()
+      if (e.key === 'Escape') {
+        setRecording(null)
+        return
+      }
+      const res = eventToShortcut(e)
+      if (res.ignore) return
+      if (res.error === 'modifier') {
+        toast(
+          t('请使用包含 Ctrl、Alt 或 Meta 的组合键。', 'Include Ctrl, Alt, or Meta in the shortcut.'),
+          true,
+        )
+        return
+      }
+      if (res.error === 'reserved') {
+        toast(
+          t('该组合键为浏览器保留快捷键，请换一个。', 'That combination is reserved by the browser.'),
+          true,
+        )
+        return
+      }
+      if (res.error || !res.shortcut) {
+        toast(
+          t(
+            '不支持此按键，请尝试字母、数字或功能键。',
+            'Unsupported key. Try a letter, number, or function key.',
+          ),
+          true,
+        )
+        return
+      }
+      const conflict = userscriptCommands.find(
+        (cmd) =>
+          cmd !== recording &&
+          effectiveUserscriptBinding({ enabled: true, bindings: s.shortcuts.bindings }, cmd, false) ===
+            res.shortcut,
+      )
+      if (conflict) {
+        toast(
+          t(
+            '该快捷键已分配给其他操作，请先清除或更换。',
+            'This shortcut is already assigned to another action.',
+          ),
+          true,
+        )
+        return
+      }
+      const nextBindings = { ...s.shortcuts.bindings, [recording]: res.shortcut }
+      setRecording(null)
+      void save({ shortcuts: { ...s.shortcuts, bindings: nextBindings } })
+        .then(() => toast(t('快捷键已更新', 'Shortcut updated')))
+        .catch(error)
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [userscript, recording, s.shortcuts])
+  async function openBrowserShortcuts() {
+    const browserApi = (
+      globalThis as typeof globalThis & {
+        browser?: { commands?: { openShortcutSettings?: () => Promise<void> } }
+      }
+    ).browser
+    if (typeof browserApi?.commands?.openShortcutSettings === 'function') {
+      try {
+        await browserApi.commands.openShortcutSettings()
+        return
+      } catch {
+        // Fall through to fallback message.
+      }
+    }
+    const isFirefox = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent)
+    if (!isFirefox && typeof chrome !== 'undefined' && chrome.tabs?.create) {
+      try {
+        await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' })
+        return
+      } catch {
+        // Fall through to fallback message.
+      }
+    }
+    toast(
+      t(
+        '请在浏览器的扩展管理页面中打开快捷键设置。',
+        'Open your browser’s extension shortcut settings manually.',
+      ),
+      true,
+    )
+  }
+  const commandLabels: Record<ExtensionCommand | UserscriptCommand, string> = {
+    toggle: t('翻译 / 显示原文', 'Translate / Restore'),
+    full: t('翻译整个页面', 'Translate full page'),
+    selection: t('翻译选中内容', 'Translate selection'),
+    input: t('翻译输入框', 'Translate input'),
+    captions: t('开关双语字幕', 'Toggle bilingual captions'),
+    screenshot: t('截图翻译', 'Translate screenshot'),
+    mode: t('切换双语对照 / 仅译文', 'Toggle bilingual / translation-only'),
+    panel: t('打开 / 收起翻译面板', 'Open / Close translation panel'),
+  }
+  const currentHost =
+    userscript && typeof location !== 'undefined' ? normalizeDomain(location.hostname) : ''
+  const currentRule = currentHost ? matchingRule(s.rules, currentHost) : undefined
+  const siteShortcutsOff = currentRule?.disableShortcuts === true
+  function toggleSiteShortcuts(disableShortcuts: boolean) {
+    if (!currentHost) return
+    const existing = s.rules.find((r) => r.domain === currentHost)
+    const nextRule: Rule = {
+      action: existing?.action ?? currentRule?.action ?? 'manual',
+      ...existing,
+      domain: currentHost,
+      disableShortcuts: disableShortcuts ? true : undefined,
+    }
+    void set({ rules: [nextRule, ...s.rules.filter((r) => r.domain !== currentHost)] })
+  }
   const switches = [
     [
       'floating',
@@ -285,42 +454,135 @@ export function SettingsPage() {
       <section class="card stack shortcuts">
         <h2>
           <Keyboard size={20} />
-          {t('默认快捷键', 'Default shortcuts')}
+          {t('快捷键', 'Shortcuts')}
         </h2>
-        {['A', 'W', 'Q', 'I'].map((letter, i) => (
-          <Option
-            key={letter}
-            title={
-              [
-                t('翻译 / 显示原文', 'Translate / Restore'),
-                t('翻译整个页面', 'Translate full page'),
-                t('翻译选中内容', 'Translate selection'),
-                t('翻译输入框', 'Translate input'),
-              ][i]
-            }
-          >
-            <div>
-              <kbd>Alt</kbd> + <kbd>{letter}</kbd>
-            </div>
-          </Option>
-        ))}
-        <small>
-          {isUserscript
-            ? t(
-                '油猴版可用 Alt+S 打开翻译面板，快捷键可能与网站冲突。',
-                'Alt+S opens the panel. Sites may override these shortcuts.',
-              )
-            : t(
-                '在浏览器的扩展快捷键管理页面可修改组合键。',
-                'Edit these bindings in your browser’s extension shortcut settings.',
+        {userscript ? (
+          <>
+            <Option
+              title={t('启用快捷键', 'Enable shortcuts')}
+              hint={t(
+                '关闭后将停止监听网页键盘快捷键，Esc 仍可关闭面板。',
+                'Disable all userscript keyboard shortcuts. Esc still closes panels.',
               )}
-        </small>
+            >
+              <Toggle
+                label={t('启用快捷键', 'Enable shortcuts')}
+                checked={s.shortcuts.enabled}
+                onChange={(enabled) => {
+                  setRecording(null)
+                  void set({ shortcuts: { ...s.shortcuts, enabled } })
+                }}
+              />
+            </Option>
+            {currentHost ? (
+              <Option
+                key="site-shortcuts"
+                title={t('在当前网站禁用快捷键', 'Disable shortcuts on this site')}
+                hint={currentHost}
+              >
+                <Toggle
+                  label={t('在当前网站禁用快捷键', 'Disable shortcuts on this site')}
+                  checked={siteShortcutsOff}
+                  onChange={toggleSiteShortcuts}
+                />
+              </Option>
+            ) : null}
+            {userscriptCommands.map((cmd) => {
+              const binding = effectiveUserscriptBinding(
+                { enabled: true, bindings: s.shortcuts.bindings },
+                cmd,
+                false,
+              )
+              const active = recording === cmd
+              return (
+                <Option key={cmd} title={commandLabels[cmd]}>
+                  <div class="shortcut-control">
+                    {active ? (
+                      <span class="shortcut-recording" role="status">
+                        {t('请按下组合键…', 'Press shortcut…')}
+                      </span>
+                    ) : (
+                      <ShortcutKeys binding={binding} empty={t('未设置', 'Not set')} />
+                    )}
+                    <button
+                      type="button"
+                      class={active ? 'primary' : 'secondary'}
+                      onClick={() => setRecording(active ? null : cmd)}
+                    >
+                      {active ? t('取消', 'Cancel') : t('修改', 'Rebind')}
+                    </button>
+                    {binding ? (
+                      <button
+                        type="button"
+                        class="icon-button"
+                        title={t('清除快捷键', 'Clear shortcut')}
+                        aria-label={t('清除快捷键', 'Clear shortcut')}
+                        onClick={() => {
+                          if (active) setRecording(null)
+                          void set({
+                            shortcuts: {
+                              ...s.shortcuts,
+                              bindings: { ...s.shortcuts.bindings, [cmd]: '' },
+                            },
+                          })
+                        }}
+                      >
+                        <X size={15} />
+                      </button>
+                    ) : null}
+                  </div>
+                </Option>
+              )
+            })}
+            <div class="foot-row">
+              <small>
+                {t(
+                  '需包含 Ctrl、Alt 或 Meta 修饰键，自动跳过浏览器保留组合键。',
+                  'Use Ctrl, Alt, or Meta with a key. Browser-reserved combinations are rejected.',
+                )}
+              </small>
+              <button
+                type="button"
+                class="secondary"
+                onClick={() => {
+                  setRecording(null)
+                  void save({ shortcuts: { enabled: true, bindings: {} } })
+                    .then(() => toast(t('已恢复默认快捷键', 'Shortcuts reset to defaults')))
+                    .catch(error)
+                }}
+              >
+                <RotateCcw size={15} />
+                {t('恢复默认', 'Reset defaults')}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {extensionCommands.map((cmd) => (
+              <Option key={cmd} title={commandLabels[cmd]}>
+                <ShortcutKeys binding={commands[cmd]} empty={t('未设置', 'Not set')} />
+              </Option>
+            ))}
+            <div class="foot-row">
+              <small>
+                {t(
+                  '快捷键由浏览器管理。若按钮无法打开，请在 Chromium 访问 chrome://extensions/shortcuts，或在 Firefox 附加组件管理中打开「管理扩展快捷键」。',
+                  'Managed by your browser. If the button does not open, visit chrome://extensions/shortcuts in Chromium or Manage Extension Shortcuts in Firefox Add-ons.',
+                )}
+              </small>
+              <button type="button" class="secondary" onClick={() => void openBrowserShortcuts()}>
+                <ExternalLink size={15} />
+                {t('修改浏览器快捷键', 'Manage browser shortcuts')}
+              </button>
+            </div>
+          </>
+        )}
       </section>
     </>
   )
 }
 const blank: Rule = { domain: '', action: 'manual', include: '', exclude: '' }
-export function Sites() {
+export function Sites({ userscript = isUserscript }: { userscript?: boolean } = {}) {
   const { s, save, toast, t, error, config } = useSession()
   const [form, set] = useState<Rule>(blank)
   const [edit, setEdit] = useState('')
@@ -451,14 +713,32 @@ export function Sites() {
             />
           </label>
         </div>
-        {form.captionSelector && (
-          <small>
+        {form.captionSelector ? (
+          <small key="caption-hint">
             {t(
               '双语字幕开启时，此选择器匹配的可见文字会交给翻译服务。请只选中当前字幕。',
               'While captions are on, matching visible text goes to the provider. Limit this to the active cue.',
             )}
           </small>
-        )}
+        ) : null}
+        {userscript ? (
+          <Option
+            key="rule-shortcuts"
+            title={t('在此网站禁用快捷键', 'Disable shortcuts on this site')}
+            hint={t(
+              '避免油猴快捷键与该网站自身按键冲突。',
+              'Prevent userscript shortcuts from conflicting with this site.',
+            )}
+          >
+            <Toggle
+              label={t('在此网站禁用快捷键', 'Disable shortcuts on this site')}
+              checked={form.disableShortcuts === true}
+              onChange={(disableShortcuts) =>
+                set({ ...form, disableShortcuts: disableShortcuts ? true : undefined })
+              }
+            />
+          </Option>
+        ) : null}
         <div class="foot-row">
           <small>
             {form.action === 'auto'
@@ -519,6 +799,7 @@ export function Sites() {
                   {r.target ? ' · ' + languageName(r.target, s.locale) : ''}
                   {r.style ? ' · ' + styleOptions(t).find(([v]) => v === r.style)?.[1] : ''}
                   {r.captionSelector ? ' · ' + t('字幕', 'Captions') : ''}
+                  {r.disableShortcuts ? ' · ' + t('禁用快捷键', 'Shortcuts off') : ''}
                 </small>
               </div>
               <div class="actions">

@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decode, plainDocument } from '../../src/documents/plain'
-import { markdownDocument } from '../../src/documents/markdown'
+import { assDocument } from '../../src/documents/ass'
+import { decode, plainDocument, plainDocumentAsync } from '../../src/documents/plain'
+import { markdownDocument, markdownDocumentAsync, protectMarkdown } from '../../src/documents/markdown'
 import {
+  asText,
   createRowLimiter,
   htmlExport,
   MAX_ROW_CHARS,
@@ -11,7 +13,7 @@ import {
   toBlob,
 } from '../../src/documents/model'
 import { bookDocument } from '../../src/documents/books'
-import { fileType, transferredFile } from '../../src/documents/index'
+import { fileType, parseFile, transferredFile } from '../../src/documents/index'
 import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
 import { addTextLayer } from '../../src/documents/pdf-layer'
 import { PDFDocument } from 'pdf-lib'
@@ -29,9 +31,14 @@ test('image and PDF overlays respect dark backgrounds and CJK punctuation', () =
   assert.deepEqual(labelPalette({ width: 16, height: 10, data }, 0, 1, 16, 8), {
     background: 'rgb(17,49,55)',
     foreground: 'rgb(255,249,239)',
+    backgroundRgb: [17, 49, 55],
+    foregroundRgb: [255, 249, 239],
   })
   data.set(Array.from({ length: 160 }, () => [235, 235, 235, 255]).flat())
-  assert.equal(labelPalette({ width: 16, height: 10, data }, 1, 1, 11, 8).foreground, '#000')
+  const lightFallback = labelPalette({ width: 16, height: 10, data }, 1, 1, 11, 8)
+  assert.equal(lightFallback.foreground, '#000')
+  assert.deepEqual(lightFallback.foregroundRgb, [0, 0, 0])
+  assert.deepEqual(lightFallback.backgroundRgb, [235, 235, 235])
   for (const text of [
     '风吹起了《自然笔记》，月亮只有一个。',
     '「月」はどこですか？',
@@ -266,8 +273,11 @@ test('Markdown keeps pipeless GFM table delimiters immediately after the header 
 test('Markdown inline scanner protects reference links, balanced parenthesized URLs, multi-backtick code, HTML tags and markers', () => {
   const source = [
     'Read [the guide][arch-doc] and ![diagram][arch-img].',
+    '',
     'See [Wiki](https://example.org/Foo_(bar)) and [Nested](https://example.org/a_(b_(c)) "Title (1)").',
+    '',
     'Run ``outer `inner` code`` and ```triple ``double`` end``` here.',
+    '',
     'Keep <span title="a > b">HTML</span>, <!-- note -->, <https://example.org>, and ⟦0⟧ intact.',
     '',
     '[arch-doc]: https://example.org/arch',
@@ -298,8 +308,11 @@ test('Markdown inline scanner protects reference links, balanced parenthesized U
     out.content,
     [
       '阅读[指南][arch-doc]和![图表][arch-img]。',
+      '',
       '参见[维基](https://example.org/Foo_(bar))和[嵌套](https://example.org/a_(b_(c)) "Title (1)")。',
+      '',
       '在这里运行 ``outer `inner` code`` 和 ```triple ``double`` end```。',
+      '',
       '保持 <span title="a > b">HTML</span>、<!-- note -->、<https://example.org> 和 ⟦0⟧ 完整。',
       '',
       '[arch-doc]: https://example.org/arch',
@@ -593,6 +606,193 @@ test('interleaved two-column PDF prose reads down each column and respects full-
     pdfParagraphs(table),
     table.map((row) => row.str),
   )
+})
+
+test('PDF extraction keeps source order on dense rows of disjoint cells', () => {
+  const items = Array.from({ length: 6000 }, (_, i) => ({
+    str: 'Cell' + i,
+    transform: [1, 0, 0, 1, i * 40, 100],
+    width: 10,
+    height: 10,
+    hasEOL: true,
+  }))
+  assert.deepEqual(pdfParagraphs(items), items.map((item) => item.str))
+})
+
+test('PDF extraction keeps inline superscripts and subscripts inside host paragraphs and preserves body lineHeight', () => {
+  const item = (str: string, x: number, y: number, width: number, height = 12, hasEOL = false) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width,
+    height,
+    hasEOL,
+  })
+  const viewport = {
+    width: 612,
+    height: 792,
+    convertToViewportPoint: (x: number, y: number) => [x, 792 - y],
+  }
+
+  // Two-line 12pt paragraph with a 6pt inline superscript (even when hasEOL is set around it).
+  const superscriptItems = [
+    item('Recent climate models show rapid warming', 72, 700, 210, 12, true),
+    item('1', 282, 705, 4, 6, true),
+    item('across polar regions', 289, 700, 105, 12, true),
+    item('over the past three decades of observation.', 72, 685, 220, 12, true),
+  ]
+  assert.deepEqual(pdfParagraphs(superscriptItems), [
+    'Recent climate models show rapid warming1 across polar regions over the past three decades of observation.',
+  ])
+  const supRows = pdfRows(superscriptItems, viewport, 1)
+  assert.equal(supRows.length, 1)
+  assert.ok(supRows[0].box?.lineHeight)
+  assert.ok(
+    Math.abs(supRows[0].box.lineHeight - 12 / 792) < 1e-4,
+    `expected ~${(12 / 792).toFixed(4)} body lineHeight, got ${supRows[0].box.lineHeight}`,
+  )
+
+  // Inline chemical subscript stays attached to its host sentence and keeps 12pt body lineHeight.
+  const subscriptItems = [
+    item('Liquid H', 72, 620, 46, 12, false),
+    item('2', 118, 617, 5, 7, false),
+    item('O absorbs infrared radiation', 123, 620, 145, 12, true),
+    item('throughout the lower atmosphere.', 72, 605, 170, 12, true),
+  ]
+  assert.deepEqual(pdfParagraphs(subscriptItems), [
+    'Liquid H2O absorbs infrared radiation throughout the lower atmosphere.',
+  ])
+  const subRows = pdfRows(subscriptItems, viewport, 1)
+  assert.equal(subRows.length, 1)
+  assert.ok(subRows[0].box?.lineHeight)
+  assert.ok(Math.abs(subRows[0].box.lineHeight - 12 / 792) < 1e-4)
+
+  // Leading footnote superscript before body text adopts the body baseline and font height.
+  const leadingSup = [
+    item('2', 72, 545, 4, 6, false),
+    item('Footnote explanation continues on the body baseline.', 79, 540, 260, 12, true),
+  ]
+  assert.deepEqual(pdfParagraphs(leadingSup), ['2 Footnote explanation continues on the body baseline.'])
+  const leadRows = pdfRows(leadingSup, viewport, 1)
+  assert.equal(leadRows.length, 1)
+  assert.ok(Math.abs(leadRows[0].box!.lineHeight! - 12 / 792) < 1e-4)
+})
+
+test('PDF extraction assembles logical and visual RTL lines and tracks right margins symmetrically', () => {
+  const item = (
+    str: string,
+    x: number,
+    y: number,
+    width: number,
+    height = 12,
+    hasEOL = false,
+    dir?: string,
+  ) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width,
+    height,
+    hasEOL,
+    ...(dir ? { dir } : {}),
+  })
+
+  // Four-word Arabic line emitted in logical RTL order (decreasing x) without explicit dir.
+  const logicalRtl = [
+    item('الذكاء', 450, 700, 48),
+    item('الاصطناعي', 376, 700, 68),
+    item('يغير', 340, 700, 30),
+    item('العالم.', 290, 700, 44, 12, true),
+  ]
+  assert.deepEqual(pdfParagraphs(logicalRtl), ['الذكاء الاصطناعي يغير العالم.'])
+
+  // Same Arabic line emitted with explicit dir: 'rtl'.
+  const explicitRtl = logicalRtl.map((w) => ({ ...w, dir: 'rtl' }))
+  assert.deepEqual(pdfParagraphs(explicitRtl), ['الذكاء الاصطناعي يغير العالم.'])
+
+  // Same Arabic line emitted in visual order (increasing x).
+  const visualRtl = [...logicalRtl].reverse().map((w, i, arr) => ({
+    ...w,
+    hasEOL: i === arr.length - 1,
+  }))
+  assert.deepEqual(pdfParagraphs(visualRtl), ['الذكاء الاصطناعي يغير العالم.'])
+
+  // RTL paragraphs with 1.5em right-edge first-line indents and short last lines.
+  const rtlParagraphs = [
+    // Paragraph 1: line 1 indented 18pt inward from right margin 520 (right = 502)
+    item('تبدأ الفقرة الأولى هنا مع مسافة بادئة', 260, 700, 242, 12, true, 'rtl'),
+    // Line 2 returns to right margin 520 (left = 260, right = 520)
+    item('وتعود السطور التالية إلى الهامش الأيمن', 260, 685, 260, 12, true, 'rtl'),
+    // Short final line aligned to right margin 520 (left = 410, right = 520)
+    item('بشكل طبيعي.', 410, 670, 110, 12, true, 'rtl'),
+    // Paragraph 2: line 1 indented 18pt inward from right margin 520 (right = 502)
+    item('الفقرة الثانية تبدأ أيضا بمسافة بادئة', 260, 655, 242, 12, true, 'rtl'),
+    // Line 2 returns to right margin 520
+    item('وتستمر على الهامش الأيمن الكامل.', 280, 640, 240, 12, true, 'rtl'),
+  ]
+  assert.deepEqual(pdfParagraphs(rtlParagraphs), [
+    'تبدأ الفقرة الأولى هنا مع مسافة بادئة وتعود السطور التالية إلى الهامش الأيمن بشكل طبيعي.',
+    'الفقرة الثانية تبدأ أيضا بمسافة بادئة وتستمر على الهامش الأيمن الكامل.',
+  ])
+})
+
+test('PDF extraction reads three-column, asymmetric 30/70, and RTL multi-column pages cleanly', () => {
+  const line = (str: string, x: number, y: number, width: number, height = 11, dir?: string) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width,
+    height,
+    hasEOL: true,
+    ...(dir ? { dir } : {}),
+  })
+
+  // Three-column page with 9 interleaved lines and a full-width section heading.
+  const threeCol = [
+    line('Quarterly Research Digest', 30, 720, 540, 20),
+    line('First column opens with', 30, 680, 160),
+    line('Second column explains the', 220, 680, 160),
+    line('Third column summarizes key', 410, 680, 160),
+    line('background context about', 30, 665, 155),
+    line('experimental design and', 220, 665, 155),
+    line('findings for practitioners', 410, 665, 155),
+    line('the regional survey.', 30, 650, 120),
+    line('sampling protocol.', 220, 650, 115),
+    line('in the field.', 410, 650, 95),
+    line('Conclusion and outlook', 30, 610, 540, 18),
+  ]
+  assert.deepEqual(pdfParagraphs(threeCol), [
+    'Quarterly Research Digest',
+    'First column opens with background context about the regional survey.',
+    'Second column explains the experimental design and sampling protocol.',
+    'Third column summarizes key findings for practitioners in the field.',
+    'Conclusion and outlook',
+  ])
+
+  // Asymmetric 30/70 two-column page (narrow left sidebar + wide right prose).
+  const asymmetric = [
+    line('Sidebar highlights', 30, 680, 148),
+    line('Main article prose occupies seventy percent of the page', 210, 680, 355),
+    line('summarize key facts', 30, 665, 145),
+    line('width and continues across the midpoint without ever', 210, 665, 350),
+    line('for quick review.', 30, 650, 110),
+    line('colliding with the narrow sidebar on the left.', 210, 650, 290),
+  ]
+  assert.deepEqual(pdfParagraphs(asymmetric), [
+    'Sidebar highlights summarize key facts for quick review.',
+    'Main article prose occupies seventy percent of the page width and continues across the midpoint without ever colliding with the narrow sidebar on the left.',
+  ])
+
+  // RTL two-column page reads right column before left column.
+  const rtlTwoCol = [
+    line('العمود الأيسر يكمل النقاش', 40, 680, 200, 11, 'rtl'),
+    line('العمود الأيمن يبدأ المقال', 320, 680, 200, 11, 'rtl'),
+    line('بتفاصيل إضافية مهمة حول', 40, 665, 200, 11, 'rtl'),
+    line('بمقدمة واضحة تشرح أهداف', 320, 665, 200, 11, 'rtl'),
+    line('النتائج النهائية.', 120, 650, 120, 11, 'rtl'),
+    line('الدراسة الحالية.', 400, 650, 120, 11, 'rtl'),
+  ]
+  assert.deepEqual(pdfParagraphs(rtlTwoCol), [
+    'العمود الأيمن يبدأ المقال بمقدمة واضحة تشرح أهداف الدراسة الحالية.',
+    'العمود الأيسر يكمل النقاش بتفاصيل إضافية مهمة حول النتائج النهائية.',
+  ])
 })
 
 test('createRowLimiter enforces row count, per-row length, total length, and non-empty constraints', () => {
@@ -1261,4 +1461,587 @@ test('Markdown omits multiline comments even after prose, keeps mixed newlines a
     doc.serialize(['前', '', '', '', '世界|你好'], 'only', 'zh-CN').content,
     source.replace('Before', '前').replace('World', '世界\\|你好'),
   )
+})
+
+// Charge these short synchronous scans for CPU time, excluding time descheduled
+// while other test files run. Retain the same bounds for both Node versions.
+function parserCpuMs() {
+  const { user, system } = process.threadCpuUsage?.() ?? process.cpuUsage()
+  return (user + system) / 1000
+}
+
+test('protectMarkdown and parseTableRow stay linear on repeated unclosed ]( tokens and distinct backtick runs', () => {
+  // 28,998 chars of repeated unclosed `](a` sequences
+  const unclosedLinks = '](a'.repeat(9666)
+  assert.equal(unclosedLinks.length, 28998)
+  const linkStart = parserCpuMs()
+  const maskedLinks = protectMarkdown(unclosedLinks)
+  const linkElapsedMs = parserCpuMs() - linkStart
+  assert.equal(maskedLinks.source, unclosedLinks)
+  assert.ok(
+    linkElapsedMs < 20,
+    `expected unclosed ]( scan under 20ms, took ${linkElapsedMs.toFixed(2)}ms`,
+  )
+
+  // Unclosed `](a` chain with a single closing `)` at the end: only the final `](a)` is valid
+  const trailingClosed = '](a'.repeat(5000) + ')'
+  const trailingStart = parserCpuMs()
+  const maskedTrailing = protectMarkdown(trailingClosed)
+  const trailingElapsedMs = parserCpuMs() - trailingStart
+  assert.equal(maskedTrailing.source, '](a'.repeat(4999) + '⟦0⟧')
+  assert.equal(maskedTrailing.restore(maskedTrailing.source), trailingClosed)
+  assert.ok(
+    trailingElapsedMs < 20,
+    `expected trailing-closed ]( scan under 20ms, took ${trailingElapsedMs.toFixed(2)}ms`,
+  )
+
+  // Unclosed parenthesized titles `](a (` with a single trailing `)` stay linear
+  const unclosedTitles = '](a ('.repeat(4000) + ')'
+  const titleStart = parserCpuMs()
+  const maskedTitles = protectMarkdown(unclosedTitles)
+  const titleElapsedMs = parserCpuMs() - titleStart
+  assert.equal(maskedTitles.source, unclosedTitles)
+  assert.ok(
+    titleElapsedMs < 20,
+    `expected unclosed title scan under 20ms, took ${titleElapsedMs.toFixed(2)}ms`,
+  )
+
+  // ~28,919 chars of distinct unclosed backtick runs (` a `` a ``` a ...)
+  const parts: string[] = []
+  let totalLen = 0
+  for (let n = 1; totalLen + n + 2 <= 28919; n++) {
+    const chunk = '`'.repeat(n) + ' a'
+    parts.push(chunk)
+    totalLen += chunk.length
+  }
+  const distinctTicks = parts.join('')
+  assert.ok(distinctTicks.length >= 28500 && distinctTicks.length <= 28919)
+
+  const tickStart = parserCpuMs()
+  const maskedTicks = protectMarkdown(distinctTicks)
+  const tickElapsedMs = parserCpuMs() - tickStart
+  assert.equal(maskedTicks.source, distinctTicks)
+  assert.ok(
+    tickElapsedMs < 10,
+    `expected distinct backtick scan under 10ms, took ${tickElapsedMs.toFixed(2)}ms`,
+  )
+
+  // Exercise parseTableRow with distinct unclosed backtick runs in a GFM table cell
+  const tableMd = `| Col A | Col B |\n| --- | --- |\n| Hello | ${distinctTicks} |\n`
+  const tableStart = parserCpuMs()
+  const tableDoc = markdownDocument(tableMd, 'md')
+  const tableElapsedMs = parserCpuMs() - tableStart
+  assert.equal(tableDoc.rows.length, 4)
+  assert.equal(tableDoc.rows[3].source, distinctTicks)
+  assert.ok(
+    tableElapsedMs < 10,
+    `expected table distinct backtick scan under 10ms, took ${tableElapsedMs.toFixed(2)}ms`,
+  )
+})
+
+test('plainDocument rejects oversized single-line txt/ass/lrc and blank-line-free srt/vtt early while preserving borderline lines', () => {
+  // 19 MiB single-line .txt (flat string as produced by decode())
+  const hugeTxt = Buffer.from('Hello world '.repeat(1_661_000)).toString('utf8')
+  assert.ok(hugeTxt.length > 19 * 1024 * 1024)
+  const txtStart = parserCpuMs()
+  assert.throws(() => plainDocument(hugeTxt, 'txt'), /large/)
+  const txtElapsedMs = parserCpuMs() - txtStart
+  assert.ok(
+    txtElapsedMs < 50,
+    `expected 19 MiB single-line .txt rejection under 50ms, took ${txtElapsedMs.toFixed(2)}ms`,
+  )
+
+  // 20 MiB blank-line-free .srt
+  const srtLine = 'Hello world from a very long subtitle line.\n'
+  const hugeSrt = Buffer.from('1\n00:00:01,000 --> 00:00:02,000\n' + srtLine.repeat(480_000)).toString(
+    'utf8',
+  )
+  assert.ok(hugeSrt.length > 20 * 1024 * 1024)
+  const srtStart = parserCpuMs()
+  assert.throws(() => plainDocument(hugeSrt, 'srt'), /large/)
+  const srtElapsedMs = parserCpuMs() - srtStart
+  assert.ok(
+    srtElapsedMs < 50,
+    `expected 20 MiB blank-line-free .srt rejection under 50ms, took ${srtElapsedMs.toFixed(2)}ms`,
+  )
+
+  // Oversized blank-line-free .vtt, single-line .ass, and single-line .lrc
+  const hugeVtt = Buffer.from(
+    'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n' + srtLine.repeat(480_000),
+  ).toString('utf8')
+  const vttStart = parserCpuMs()
+  assert.throws(() => plainDocument(hugeVtt, 'vtt'), /large/)
+  assert.ok(parserCpuMs() - vttStart < 50, 'expected oversized .vtt rejection under 50ms')
+
+  const hugeAss = '[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,' + 'a'.repeat(1_000_000)
+  const assStart = parserCpuMs()
+  assert.throws(() => plainDocument(hugeAss, 'ass'), /large/)
+  assert.ok(parserCpuMs() - assStart < 50, 'expected oversized .ass rejection under 50ms')
+
+  const hugeLrc = '[00:01.00]' + 'a'.repeat(1_000_000)
+  const lrcStart = parserCpuMs()
+  assert.throws(() => plainDocument(hugeLrc, 'lrc'), /large/)
+  assert.ok(parserCpuMs() - lrcStart < 50, 'expected oversized .lrc rejection under 50ms')
+
+  // Borderline line: raw length > MAX_ROW_CHARS, but whitespace trimming or tag masking brings it below MAX_ROW_CHARS
+  const paddedTxt = ' '.repeat(MAX_ROW_CHARS + 500) + 'Hello world'
+  const paddedDoc = plainDocument(paddedTxt, 'txt')
+  assert.deepEqual(
+    paddedDoc.rows.map((r) => r.source),
+    ['Hello world'],
+  )
+
+  const taggedTxt = `<span data="${'x'.repeat(MAX_ROW_CHARS + 500)}">Hello</span>`
+  const taggedDoc = plainDocument(taggedTxt, 'txt')
+  assert.deepEqual(
+    taggedDoc.rows.map((r) => r.source),
+    ['⟦0⟧Hello⟦1⟧'],
+  )
+  assert.equal(
+    taggedDoc.serialize(['⟦0⟧你好⟦1⟧'], 'only', 'zh-CN').content,
+    taggedTxt.replace('Hello', '你好'),
+  )
+})
+
+test('markdownDocumentAsync, plainDocumentAsync, and parseFile yield cooperatively and honor AbortSignal', async () => {
+  const bigFencedMd = 'Intro\n```\n' + 'code line\n'.repeat(200_000) + '```\nOutro\n'
+
+  // Pre-aborted signal rejects immediately
+  const preAborted = new AbortController()
+  preAborted.abort()
+  await assert.rejects(() => markdownDocumentAsync(bigFencedMd, 'md', preAborted.signal), /cancelled/)
+  await assert.rejects(() => plainDocumentAsync('Hello\n', 'txt', preAborted.signal), /cancelled/)
+
+  // Cooperative yielding allows a queued timer to fire during large Markdown scan
+  let timerFired = false
+  const timer = setTimeout(() => {
+    timerFired = true
+  }, 0)
+  const mdDoc = await markdownDocumentAsync(bigFencedMd, 'md')
+  clearTimeout(timer)
+  assert.equal(timerFired, true, 'expected large Markdown scan to yield to the event loop')
+  assert.deepEqual(
+    mdDoc.rows.map((r) => r.source),
+    ['Intro', 'Outro'],
+  )
+
+  // Mid-scan cancellation aborts large Markdown parseFile cleanly
+  const midAbort = new AbortController()
+  const file = new File([bigFencedMd], 'large.md', { type: 'text/markdown' })
+  setTimeout(() => midAbort.abort(), 0)
+  await assert.rejects(() => parseFile(file, 'eng', () => {}, midAbort.signal), /cancelled/)
+
+  // Mid-scan cancellation aborts large plain-text blank-line flood cleanly
+  const bigBlankTxt = 'First\n' + '\n'.repeat(300_000) + 'Last\n'
+  const txtAbort = new AbortController()
+  const txtFile = new File([bigBlankTxt], 'large.txt', { type: 'text/plain' })
+  setTimeout(() => txtAbort.abort(), 0)
+  await assert.rejects(() => parseFile(txtFile, 'eng', () => {}, txtAbort.signal), /cancelled/)
+})
+
+test('Markdown extracts nested lists, tab-indented items, continuations, wrapped paragraphs, and footnotes without interleaving', () => {
+  const source = [
+    '- Top-level list item',
+    '    - Four-space nested item',
+    '\t- Tab-indented nested item',
+    '',
+    '    Continuation paragraph for the list item.',
+    '',
+    'First line of a wrapped',
+    'paragraph sentence.',
+    '',
+    '[^1]: Footnote definition text',
+    '    with a wrapped continuation line.',
+    '',
+    '[ref]: https://example.org/ref',
+    '',
+    '    standaloneIndentedCode()',
+    '',
+  ].join('\n')
+
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Top-level list item',
+      'Four-space nested item',
+      'Tab-indented nested item',
+      'Continuation paragraph for the list item.',
+      'First line of a wrapped paragraph sentence.',
+      'Footnote definition text with a wrapped continuation line.',
+    ],
+  )
+
+  const translations = [
+    '顶层列表项',
+    '四空格嵌套项',
+    '制表符嵌套项',
+    '列表项的续行段落。',
+    '换行段落句子的第一行和第二行。',
+    '带有换行续行的脚注定义文本。',
+  ]
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN')
+  assert.equal(
+    dual.content,
+    [
+      '- Top-level list item  ',
+      '  顶层列表项',
+      '    - Four-space nested item  ',
+      '      四空格嵌套项',
+      '\t- Tab-indented nested item  ',
+      '\t  制表符嵌套项',
+      '',
+      '    Continuation paragraph for the list item.  ',
+      '    列表项的续行段落。',
+      '',
+      'First line of a wrapped',
+      'paragraph sentence.  ',
+      '换行段落句子的第一行和第二行。',
+      '',
+      '[^1]: Footnote definition text',
+      '    with a wrapped continuation line.  ',
+      '    带有换行续行的脚注定义文本。',
+      '',
+      '[ref]: https://example.org/ref',
+      '',
+      '    standaloneIndentedCode()',
+      '',
+    ].join('\n'),
+  )
+
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    [
+      '- 顶层列表项',
+      '    - 四空格嵌套项',
+      '\t- 制表符嵌套项',
+      '',
+      '    列表项的续行段落。',
+      '',
+      '换行段落句子的第一行和第二行。',
+      '',
+      '[^1]: 带有换行续行的脚注定义文本。',
+      '',
+      '[ref]: https://example.org/ref',
+      '',
+      '    standaloneIndentedCode()',
+      '',
+    ].join('\n'),
+  )
+})
+
+test('Markdown handles multi-paragraph footnotes, long labels, task lists, hard line breaks, blockquotes, and indented code', () => {
+  const source = [
+    '- [x] Completed task item',
+    '  with a wrapped line.',
+    '',
+    '      codeInsideListItem()',
+    '',
+    '> Quoted first line',
+    '> quoted second line.',
+    '>',
+    '> Second quoted paragraph.',
+    '',
+    'Line with trailing spaces  ',
+    'Next hard-broken line\\',
+    'Final line.',
+    '',
+    '[^long-footnote-label]: First footnote paragraph.',
+    '',
+    '    Second footnote paragraph.',
+    '',
+    '        codeInsideFootnote()',
+    '',
+    'Normal closing paragraph.',
+    '',
+    '    standaloneCodeAtEnd()',
+    '',
+  ].join('\r\n')
+
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Completed task item with a wrapped line.',
+      'Quoted first line quoted second line.',
+      'Second quoted paragraph.',
+      'Line with trailing spaces',
+      'Next hard-broken line',
+      'Final line.',
+      'First footnote paragraph.',
+      'Second footnote paragraph.',
+      'Normal closing paragraph.',
+    ],
+  )
+
+  const translations = [
+    '已完成的任务项及换行内容。',
+    '引用第一行和第二行。',
+    '第二段引用。',
+    '带尾随空格的行',
+    '下一个硬换行',
+    '最后一行。',
+    '第一段脚注。',
+    '第二段脚注。',
+    '正常结尾段落。',
+  ]
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN')
+  assert.equal(
+    dual.content,
+    [
+      '- [x] Completed task item',
+      '  with a wrapped line.  ',
+      '      已完成的任务项及换行内容。',
+      '',
+      '      codeInsideListItem()',
+      '',
+      '> Quoted first line',
+      '> quoted second line.  ',
+      '> 引用第一行和第二行。',
+      '>',
+      '> Second quoted paragraph.  ',
+      '> 第二段引用。',
+      '',
+      'Line with trailing spaces  ',
+      '带尾随空格的行  ',
+      'Next hard-broken line  ',
+      '下一个硬换行\\',
+      'Final line.  ',
+      '最后一行。',
+      '',
+      '[^long-footnote-label]: First footnote paragraph.  ',
+      '    第一段脚注。',
+      '',
+      '    Second footnote paragraph.  ',
+      '    第二段脚注。',
+      '',
+      '        codeInsideFootnote()',
+      '',
+      'Normal closing paragraph.  ',
+      '正常结尾段落。',
+      '',
+      '    standaloneCodeAtEnd()',
+      '',
+    ].join('\r\n'),
+  )
+
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    [
+      '- [x] 已完成的任务项及换行内容。',
+      '',
+      '      codeInsideListItem()',
+      '',
+      '> 引用第一行和第二行。',
+      '>',
+      '> 第二段引用。',
+      '',
+      '带尾随空格的行  ',
+      '下一个硬换行\\',
+      '最后一行。',
+      '',
+      '[^long-footnote-label]: 第一段脚注。',
+      '',
+      '    第二段脚注。',
+      '',
+      '        codeInsideFootnote()',
+      '',
+      '正常结尾段落。',
+      '',
+      '    standaloneCodeAtEnd()',
+      '',
+    ].join('\r\n'),
+  )
+})
+
+test('Markdown splits long runs of wrapped prose at the row limit without losing source lines', () => {
+  const line = 'One line of soft-wrapped prose. '.repeat(500).trimEnd()
+  const input = [line, line, line].join('\r\n')
+  const doc = plainDocument(input, 'md')
+  assert.ok(doc.rows.length > 1)
+  assert.ok(doc.rows.every((r) => r.source.length <= MAX_ROW_CHARS))
+  assert.equal(doc.rows.map((r) => r.source).join(' '), [line, line, line].join(' '))
+})
+
+test('ASS skips vector drawing lines, masks inline comments, and normalizes \\h escapes', () => {
+  const script = [
+    '[Script Info]',
+    '; Preserve header verbatim',
+    'Title: Fansub Sample',
+    'ScriptType: v4.00+',
+    '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour',
+    'Style: Default,Arial,20,&H00FFFFFF',
+    '',
+    '[Events]',
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    'Comment: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,Translator comment line',
+    'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\pos(100,200)\\p1}m 0 0 l 100 0 100 100 0 100{\\p0}',
+    'Dialogue: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,{\\an7\\p2}m 0 0 b 10 10 20 20 30 0',
+    'Dialogue: 0,0:00:03.00,0:00:05.00,Default,,0,0,0,,{TL note: keep casual}Hello\\hworld\\Nnext\\nline',
+    'Dialogue: 0,0:00:05.00,0:00:07.00,Default,,0,0,0,,{\\p1}m 0 0 l 10 10{\\p0}Sign\\htitle{}',
+    '',
+  ].join('\r\n')
+
+  const doc = plainDocument(script, 'ass')
+  assert.equal(doc.rows.length, 2)
+  assert.equal(doc.rows[0].label, '0:00:03.00 → 0:00:05.00')
+  assert.equal(doc.rows[0].source, '⟦0⟧Hello world next line')
+  assert.doesNotMatch(doc.rows[0].source, /TL note|\\h|\\N|\\n/)
+  assert.equal(doc.rows[1].label, '0:00:05.00 → 0:00:07.00')
+  assert.equal(doc.rows[1].source, '⟦0⟧⟦1⟧⟦2⟧Sign title⟦3⟧')
+  assert.doesNotMatch(doc.rows[1].source, /\bm\b|\bl\b|\\p1|\\h/)
+
+  // Preview display strips ASS tags, comments, and drawings for readable UI/HTML/TXT output
+  assert.equal(doc.rows[0].display?.(doc.rows[0].source), 'Hello world next line')
+  assert.equal(doc.rows[1].display?.(doc.rows[1].source), 'Sign title')
+  const txtOut = asText(doc.rows, ['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'], 'dual')
+  assert.equal(txtOut.content, 'Hello world next line\n你好世界 下一行\n\nSign title\n招牌标题')
+  const htmlOut = htmlExport(
+    'ep01.ass',
+    doc.rows,
+    ['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'],
+    'only',
+    'zh-CN',
+  )
+  assert.doesNotMatch(htmlOut.content, /TL note|\\p1|m 0 0/)
+  assert.match(htmlOut.content, /你好世界 下一行/)
+
+  // Translation-only mode restores valid override tags, drawings, and inline comments without empty {}
+  const only = doc.serialize(['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'], 'only', 'zh-CN')
+  assert.equal(only.mime, 'text/x-ssa;charset=utf-8')
+  assert.equal(only.extension, 'ass')
+  assert.equal(
+    only.content,
+    script
+      .replace(
+        '{TL note: keep casual}Hello\\hworld\\Nnext\\nline',
+        '{TL note: keep casual}你好世界 下一行',
+      )
+      .replace('{\\p1}m 0 0 l 10 10{\\p0}Sign\\htitle{}', '{\\p1}m 0 0 l 10 10{\\p0}招牌标题'),
+  )
+
+  // Bilingual mode keeps original half intact and strips comments, drawings, and \p tags after \N
+  const dual = doc.serialize(['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'], 'dual', 'zh-CN')
+  assert.equal(
+    dual.content,
+    script
+      .replace(
+        '{TL note: keep casual}Hello\\hworld\\Nnext\\nline',
+        '{TL note: keep casual}Hello\\hworld\\Nnext\\nline\\N你好世界 下一行',
+      )
+      .replace(
+        '{\\p1}m 0 0 l 10 10{\\p0}Sign\\htitle{}',
+        '{\\p1}m 0 0 l 10 10{\\p0}Sign\\htitle{}\\N招牌标题',
+      ),
+  )
+
+  // Drawing-only file produces zero translatable rows
+  const drawingOnly =
+    '[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\p1}m 0 0 l 100 0 100 100{\\p0}\n'
+  assert.throws(() => plainDocument(drawingOnly, 'ass'), /noText/)
+})
+
+test('ASS dual mode strips non-repeatable layout, drawing, and karaoke tags without empty braces while keeping inline styles', () => {
+  const source = [
+    '[Events]',
+    'Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,{\\pos(320,240)\\an8\\fad(200,300)\\i1\\alpha&H80&}Styled {\\move(0,0,10,10)\\org(1,1)\\a6\\fade(255,0,255,0,1,2,3)\\clip(0,0,10,10)\\iclip(1,1,5,5)}word{\\i0}',
+    'Dialogue: 0,0:00:04.00,0:00:08.00,Default,,0,0,0,,{\\k40}Ka{\\K30}ra{\\kf20}o{\\ko25}ke{\\kt10} {\\t(0,500,\\fscx120)\\b1}song{\\b0}',
+    'Dialogue: 0,0:00:08.00,0:00:10.00,Default,,0,0,0,,{inline note\\an5\\c&H00FF00&}Green {pure comment}text',
+  ].join('\n')
+
+  const doc = assDocument(source, 'ass')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['⟦0⟧Styled ⟦1⟧word⟦2⟧', '⟦0⟧Ka⟦1⟧ra⟦2⟧o⟦3⟧ke⟦4⟧ ⟦5⟧song⟦6⟧', '⟦0⟧Green ⟦1⟧text'],
+  )
+
+  const translations = ['⟦0⟧样式 ⟦1⟧文字⟦2⟧', '⟦0⟧卡⟦1⟧拉⟦2⟧O⟦3⟧K⟦4⟧ ⟦5⟧歌曲⟦6⟧', '⟦0⟧绿色 ⟦1⟧文本']
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN').content as string
+  const lines = dual.split('\n').slice(1)
+
+  const afterLine1 = lines[0].split('\\N')[1]
+  assert.equal(afterLine1, '{\\i1\\alpha&H80&}样式 文字{\\i0}')
+  assert.doesNotMatch(afterLine1, /\\(?:pos|move|org|an|a\d|fade?|i?clip|p\d|k[fot]?)|\{\}/i)
+
+  const afterLine2 = lines[1].split('\\N')[1]
+  assert.equal(afterLine2, '卡拉OK {\\t(0,500,\\fscx120)\\b1}歌曲{\\b0}')
+  assert.doesNotMatch(afterLine2, /\\k[fot]?|\{\}/i)
+
+  const afterLine3 = lines[2].split('\\N')[1]
+  assert.equal(afterLine3, '{\\c&H00FF00&}绿色 文本')
+  assert.doesNotMatch(afterLine3, /inline note|pure comment|\\an5|\{\}/)
+
+  // Translation-only mode restores all original tags and comments intact
+  const only = doc.serialize(translations, 'only', 'zh-CN').content as string
+  assert.match(only, /\{\\pos\(320,240\)\\an8\\fad\(200,300\)\\i1\\alpha&H80&\}样式/)
+  assert.match(only, /\{\\k40\}卡\{\\K30\}拉\{\\kf20\}O\{\\ko25\}K\{\\kt10\}/)
+  assert.match(only, /\{inline note\\an5\\c&H00FF00&\}绿色 \{pure comment\}文本/)
+})
+
+test('ASS and SSA parse custom [Events] Format headers and serialize with text/x-ssa MIME type across loaders', async () => {
+  const ssa = [
+    '[Script Info]',
+    'ScriptType: v4.00',
+    '',
+    '[V4 Styles]',
+    'Format: Name, Fontname, Fontsize',
+    'Style: Default,Arial,20',
+    '',
+    '[Events]',
+    'Format: Style, End, Start, Text',
+    'Dialogue: Default,0:00:05.00,0:00:01.00,Hello, from SSA!',
+    '',
+  ].join('\n')
+
+  for (const ext of ['ass', 'ssa'] as const) {
+    const file = new File([ssa], `episode.${ext}`, { type: 'text/plain' })
+    const fromIndex = await parseFile(file, 'eng', () => {}, new AbortController().signal)
+    const fromPlain = plainDocument(ssa, ext)
+    const fromAss = assDocument(ssa, ext)
+
+    for (const model of [fromIndex, fromPlain, fromAss]) {
+      assert.equal(model.rows.length, 1)
+      assert.equal(model.rows[0].label, '0:00:01.00 → 0:00:05.00')
+      assert.equal(model.rows[0].source, 'Hello, from SSA!')
+      const out = await model.serialize(['你好，来自 SSA！'], 'dual', 'zh-CN')
+      assert.equal(out.mime, 'text/x-ssa;charset=utf-8')
+      assert.equal(out.extension, ext)
+      assert.equal(out.content, ssa.replace('Hello, from SSA!', 'Hello, from SSA!\\N你好，来自 SSA！'))
+    }
+  }
+})
+
+test('ASS handles an unclosed drawing block and ignores ambiguous event fields', () => {
+  const head = '[Events]\nFormat: Start, End, Text\nDialogue: 0,1,'
+  assert.throws(() => assDocument(head + '{\\p1}m 0 0 {' + '{'.repeat(10000)), /noText/)
+  const dialogue = 'Dialogue: Word, with comma,0,1'
+  const bad = '[Events]\nFormat: Text, Start, End\n' + dialogue + '\n'
+  const doc = assDocument(bad + head + 'Good, morning')
+  assert.deepEqual(doc.rows.map((r) => r.source), ['Good, morning'])
+  assert.equal(doc.serialize(['早上好'], 'only', 'zh-CN').content, bad + head + '早上好')
+})
+
+test('ASS restores only original overrides and neutralizes instructions in service output', () => {
+  const head = '[Events]\nFormat: Start, End, Text\nDialogue: 0,1,'
+  const doc = assDocument(head + '{\\i1}Good')
+  for (const mode of ['only', 'dual'] as const) {
+    const text = doc.serialize(['⟦0⟧好{\\pos(5,6)}\\N\rDialogue: injected'], mode, 'zh-CN')
+    assert.ok(String(text.content).endsWith('{\\i1}好｛＼pos(5,6)｝＼N Dialogue: injected'))
+  }
+})
+
+test('ASS scanning large sections yields and respects cancellation', async () => {
+  const controller = new AbortController()
+  const text = '[Events]\n' + '; Heading\n'.repeat(10000) + 'Dialogue: 0,0,1,Style,,0,0,0,,Hi'
+  const pending = plainDocumentAsync(text, 'ssa', controller.signal)
+  controller.abort()
+  await assert.rejects(pending, /cancelled/)
+  assert.equal((await plainDocumentAsync(text, 'ssa')).rows[0].source, 'Hi')
 })
