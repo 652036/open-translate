@@ -1753,14 +1753,14 @@
     kana: new RegExp("(?=\\p{L})(?:\\p{Script=Hiragana}|\\p{Script=Katakana}|ー)", "gu"),
     hangul: new RegExp("(?=\\p{L})\\p{Script=Hangul}", "gu"),
     han: new RegExp("(?=\\p{L})\\p{Script=Han}", "gu"),
-    cyrillic: new RegExp("(?=\\p{L})\\p{Script=Cyrillic}", "gu"),
-    arabic: new RegExp("(?=\\p{L})\\p{Script=Arabic}", "gu"),
-    devanagari: new RegExp("(?=\\p{L})\\p{Script=Devanagari}", "gu"),
+    cyrillic: new RegExp("(?:(?=\\p{L})\\p{Script=Cyrillic}\\p{M}*)+", "gu"),
+    arabic: new RegExp("(?:(?=\\p{L})\\p{Script=Arabic}\\p{M}*)+", "gu"),
+    devanagari: new RegExp("(?:(?=\\p{L})\\p{Script=Devanagari}\\p{M}*)+", "gu"),
     thai: new RegExp("(?=\\p{L})\\p{Script=Thai}", "gu"),
-    hebrew: new RegExp("(?=\\p{L})\\p{Script=Hebrew}", "gu"),
-    greek: new RegExp("(?=\\p{L})\\p{Script=Greek}", "gu"),
-    latin: new RegExp("(?=\\p{L})\\p{Script=Latin}", "gu")
-  }, SCRIPT_LANGS = {
+    hebrew: new RegExp("(?:(?=\\p{L})\\p{Script=Hebrew}\\p{M}*)+", "gu"),
+    greek: new RegExp("(?:(?=\\p{L})\\p{Script=Greek}\\p{M}*)+", "gu"),
+    latin: new RegExp("(?:(?=\\p{L})\\p{Script=Latin}\\p{M}*)+", "gu")
+  }, OTHER_SCRIPT_PATTERN = new RegExp("(?:(?=\\p{L})(?!\\p{Script=Hiragana}|\\p{Script=Katakana}|ー|\\p{Script=Hangul}|\\p{Script=Han}|\\p{Script=Cyrillic}|\\p{Script=Arabic}|\\p{Script=Devanagari}|\\p{Script=Thai}|\\p{Script=Hebrew}|\\p{Script=Greek}|\\p{Script=Latin})\\p{L}\\p{M}*)+", "gu"), SCRIPT_LANGS = {
     kana: /* @__PURE__ */ new Set(["ja"]),
     hangul: /* @__PURE__ */ new Set(["ko"]),
     han: /* @__PURE__ */ new Set(["zh-CN", "zh-TW", "ja"]),
@@ -1821,33 +1821,37 @@
     "greek",
     "latin"
   ];
-  function countLetters(text, pattern) {
+  function countUnits(text, pattern) {
     return text.match(pattern)?.length ?? 0;
   }
   function scriptProfile(text) {
+    let kana = countUnits(text, SCRIPT_PATTERNS.kana), hangul = countUnits(text, SCRIPT_PATTERNS.hangul), han = countUnits(text, SCRIPT_PATTERNS.han), cyrillic = countUnits(text, SCRIPT_PATTERNS.cyrillic), arabic = countUnits(text, SCRIPT_PATTERNS.arabic), devanagari = countUnits(text, SCRIPT_PATTERNS.devanagari), thai = countUnits(text, SCRIPT_PATTERNS.thai), hebrew = countUnits(text, SCRIPT_PATTERNS.hebrew), greek = countUnits(text, SCRIPT_PATTERNS.greek), latin = countUnits(text, SCRIPT_PATTERNS.latin), other = countUnits(text, OTHER_SCRIPT_PATTERN);
     return {
-      kana: countLetters(text, SCRIPT_PATTERNS.kana),
-      hangul: countLetters(text, SCRIPT_PATTERNS.hangul),
-      han: countLetters(text, SCRIPT_PATTERNS.han),
-      cyrillic: countLetters(text, SCRIPT_PATTERNS.cyrillic),
-      arabic: countLetters(text, SCRIPT_PATTERNS.arabic),
-      devanagari: countLetters(text, SCRIPT_PATTERNS.devanagari),
-      thai: countLetters(text, SCRIPT_PATTERNS.thai),
-      hebrew: countLetters(text, SCRIPT_PATTERNS.hebrew),
-      greek: countLetters(text, SCRIPT_PATTERNS.greek),
-      latin: countLetters(text, SCRIPT_PATTERNS.latin),
-      total: countLetters(text, new RegExp("\\p{L}", "gu"))
+      kana,
+      hangul,
+      han,
+      cyrillic,
+      arabic,
+      devanagari,
+      thai,
+      hebrew,
+      greek,
+      latin,
+      total: kana + hangul + han + cyrillic + arabic + devanagari + thai + hebrew + greek + latin + other
     };
   }
   function dominantScript(text) {
     let counts = scriptProfile(text), { kana, hangul, han, total } = counts;
     if (total === 0) return;
     let ja = kana > 0 ? kana + han : 0;
-    if (ja > 0 && ja >= Math.max(1, (total - ja) / 2) && ja >= hangul) return "kana";
-    if (hangul > 0 && hangul >= Math.max(1, (total - hangul) / 2) && hangul >= han) return "hangul";
-    if (han > 0 && han >= Math.max(1, (total - han) / 2)) return "han";
-    for (let family of MAJORITY_SCRIPTS)
-      if (counts[family] * 2 > total) return family;
+    if (ja > 0 && ja >= total - ja && ja >= hangul) return "kana";
+    if (hangul > 0 && hangul >= total - hangul && hangul >= han) return "hangul";
+    if (han > 0 && han >= total - han) return "han";
+    let hasCjk = kana + hangul + han > 0;
+    for (let family of MAJORITY_SCRIPTS) {
+      let count = counts[family];
+      if (hasCjk ? count >= (total - count) * 2 : count * 2 > total) return family;
+    }
   }
   function isScriptCompatible(script, lang) {
     return SCRIPT_LANGS[script].has(lang);
@@ -1868,7 +1872,7 @@
   var traditionalHan = /[這個們來時會為說國對學進過還從點關問題樣經機現開見讓給應該實際動業網絡電腦軟碼語譯簡體麼沒與無將當發髮後裡裏頭長門間東車馬風飛氣魚鳥龍華萬億兩幾號數據圖書畫寫讀聽視頻樂聲響話詞訊資檔頁連結鏈鍵盤標籤註冊錄儲設計訂評論謝請議講認識記許證試詩調談課誰諸諾謀謊謎謙謹變彎灣臺廣廠廳廢慶庫廟張彈歸彙總綠維綱線練組細終紹統繼續繪絕約級紀純紙紛納縱織繞縮績編緩緊縣義習聯職肅勝臉腳脫脈臟臨舉舊興節藝範葉藍藥蘇補裝製複規覺覽觀親觸買賣質貴費貼貸貿賀賦賞賠賴賺購賽贊贈贏趕趙趨躍轉輪輕較載輔輛輝輩輸輯辦辭農遠違適選遲遺邁邊邏達運陸陳險隨隱難雖雙雜離靈靜頂項順須預領頗額顏願類顧顯飯飲飾養館駕駛驗驚黨齊齒齡專導尋層屬岡島峽嶺師帳帶幫幣幹並僅傳傷傾優價儀備條係倫偽偉側偵傑傘兒軍淨減凍劇創劃劑劍勞勢務勵勸區醫協單衛卻壓厭參敘嘆嗎員啟啞喚喪噴嚴圍園圓團場塊堅報執壞壘處夢獎奪奮婦媽娛孫審寬寶寵爾塵歲異棄徵徹態懷懇惡惱愛憂憲憑慣懶戰戲擴掃揚換損擔擁擇擊擋擬擱擾擺攝攤攬敵斷晉曉暫術殺權楊極構檢樓樹橋欄歐歡歷殘毀畢濟測湯溝漢漲漸潔潛潤潰潑濁濃濕濫濱濾災熱營燈燒爺牆牽猶獨獄獵環產療監盧盡眾睜確礙礦禮種稱積穩窮競筆築籌糧紅綜罰羅艙討訪詳誤譜護讚]/, simplifiedHan = /[这个们来时会为说国对学进过还从点关问题样经机现开见让给应该实际动业网络电脑软码语译简体么没与无将当发头长门间东车马风飞气鱼鸟龙华万亿两号数据图书画写读听视频乐声响话词讯资档页连结链键盘标签册录储设计订评论谢请议讲认识记许证试诗调谈课谁诸诺谋谎谜谦谨变弯湾广厂厅废庆库庙张弹归汇总绿维纲线练组细终绍统继续绘绝约级纪纯纸纷纳纵织绕缩绩编缓紧县义习联职肃胜脸脚脱脉脏临举旧兴节艺蓝药苏补装复规觉览观亲触买卖质贵费贴贷贸贺赋赏赔赖赚购赛赞赠赢赶赵趋跃转轮轻较载辅辆辉辈输辑办辞农远违适选迟遗迈边逻达运陆陈险随隐难虽双杂离灵静顶项顺须预领颇额颜愿类顾显饭饮饰养馆驾驶验惊党齐齿龄专导寻层属冈岛峡岭师帐带帮币仅传伤倾优价仪备条伦伪伟侧侦伞儿军净减冻剧创剂剑劳势务励劝区医协单卫却压厌参叙叹吗员启哑唤丧喷严围园圆团场块坚报执坏垒处梦奖夺奋妇妈娱孙审宽宝宠尔尘岁异弃彻态怀恳恶恼爱忧宪凭惯懒战戏扩扫扬换损担拥择击挡拟搁扰摆摄摊揽敌断晋晓暂术杀权杨极构检楼树桥栏欧欢历残毁毕济测汤沟汉涨渐洁潜润溃泼浊浓湿滥滨滤灾热营灯烧爷墙牵犹独狱猎环产疗监卢尽众睁确碍矿礼种称积稳穷竞笔筑筹粮红综罚罗舱讨访详误谱护]/;
   function isTargetText(text, target, hint) {
     let page = normalizeLang(hint), script = dominantScript(text);
-    return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" && page !== "zh-TW" ? traditionalHan.test(text) && !simplifiedHan.test(text) : !(target === "zh-CN" && traditionalHan.test(text)) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
+    return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" ? simplifiedHan.test(text) ? !1 : page === "zh-TW" || traditionalHan.test(text) : !traditionalHan.test(text) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
   }
 
   // third_party/brands/catalog.json
@@ -8563,13 +8567,13 @@
   }
 
   // src/shared/trends.ts
-  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,10}(?:[·/][a-zA-Z]{1,6})?)`, pair2 = new RegExp(
+  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,20}(?:[·/][a-zA-Z]{1,10})?)`, pair2 = new RegExp(
     String.raw`\bfrom[ \t]+([$€£¥]?)(${number})(?:[ \t]*(${unit}))?[ \t]+to[ \t]+([$€£¥]?)(${number})(?![.:,]\d|[\d/])`,
     "gi"
   ), direction = new RegExp(
-    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,10}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
+    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,20}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
     "gu"
-  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
+  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), trailingScale = /^[ \t]*(?:k|m|b|t|thousand|million|billion|trillion)(?![a-zA-Z/·])/i, trailingOrdinal = /^[ \t]*(?:st|nd|rd|th)\b/i, englishClauseBoundary = /[.!?;\n,]/, englishRanking = /\b(?:rank(?:ings?|ed|s)?|leaderboards?|standings|position|seed|place|odds)\b/i, chineseClauseBoundary = /[。！？；，.!?;,\n]/, chineseRanking = /排名|排行|积分榜|積分榜|榜单|榜單|名次|位次|顺位|順位/u, numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
     k: 3,
     thousand: 3,
     m: 6,
@@ -8617,11 +8621,10 @@
       let [phrase, leftCurrency, start, first, rightCurrency, end] = match, a4 = numeric(start), b = numeric(end), key = a4 + ":" + b, seen = changes.has(key);
       if (changes.set(key, void 0), seen || leftCurrency !== rightCurrency || a4 === b || !Number.isFinite(a4) || !Number.isFinite(b))
         continue;
-      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(/[.!?;\n,]/).at(-1);
-      if (/\b(?:rank(?:ing|ed|s)?|leaderboard|standings|position|seed|place|odds)\b/i.test(prefix))
-        continue;
-      let rest = source.slice(match.index + phrase.length, match.index + phrase.length + 24), second = trailingUnit.exec(rest)?.[1];
-      if (!(first && first !== second) && !(!first && second && /^(?:k|m|b|t|thousand|million|billion|trillion)$/i.test(second)) && !(/^[ \t]*(?:st|nd|rd|th)\b/i.test(rest) || /^[ \t]*[a-zA-Z]/.test(rest) && !second)) {
+      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(englishClauseBoundary).at(-1), rest = source.slice(match.index + phrase.length, match.index + phrase.length + 65), suffix = rest.split(englishClauseBoundary)[0];
+      if (englishRanking.test(prefix) || englishRanking.test(suffix)) continue;
+      let second = trailingUnit.exec(rest)?.[1];
+      if (!(first && first !== second) && !(!first && trailingScale.test(rest)) && !trailingOrdinal.test(rest)) {
         if (leftCurrency && (!first || Object.hasOwn(powers, first.toLowerCase()))) {
           let amount = moneyKey(leftCurrency, start, first ?? "", end, first ?? "");
           amounts.set(amount, amounts.has(amount) ? void 0 : a4 > b);
@@ -8641,7 +8644,9 @@
         if (!a4 || !b || a4.name !== b.name) return whole;
         down = amounts.get(moneyKey(a4.currency, start, a4.unit, end, b.unit));
       } else if (/[万萬亿億]/u.test(unitA) || /^[ \t]*[万萬亿億]/u.test(unitB)) return whole;
-      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before)) return whole;
+      let zhBefore = output.slice(Math.max(0, offset2 - 65), offset2).split(chineseClauseBoundary).at(-1), zhAfter = output.slice(offset2 + whole.length, offset2 + whole.length + 65).split(chineseClauseBoundary)[0];
+      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before) || /^[ \t]*[名位]/u.test(unitB) || chineseRanking.test(zhBefore) || chineseRanking.test(before) || chineseRanking.test(zhAfter))
+        return whole;
       let corrected = down ? "下降" : "上升";
       return verb.length === 1 ? corrected = down ? "降" : "升" : down && verb === "增加" && (corrected = traditional ? "減少" : "减少"), before + corrected + after;
     })) : output;
@@ -8841,37 +8846,43 @@
   function topics(input, options) {
     return Array.from(options).filter((topic) => clues[topic].test(input));
   }
+  function stripMarkerTokens(input) {
+    return input.replace(/⟦\s*\d+\s*⟧/gu, "");
+  }
   function verbSense(word2, { before, after }) {
-    let hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
-      before
+    let left = stripMarkerTokens(before), right = stripMarkerTokens(after), hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
+      left
     );
     switch (word2.toLowerCase()) {
       case "bank":
-        return hasModal && /^\s+on\b/i.test(after);
+        return hasModal && /^\s+on\b/i.test(right);
       case "thread":
-        return (hasModal || !before.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(right);
       case "bug":
-        return (hasModal || !before.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(right);
       case "port":
         return hasModal && /^\s+(?:(?:a|the|this|that|my|your|our)\s+)?(?:software|app|library|code|game|project)\b/i.test(
-          after
+          right
         );
       case "taste":
-        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(before) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(after);
+        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(left) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(right);
       default:
         return !1;
     }
   }
   function senseHints(text, context) {
     if (!context || !testWord.test(text)) return;
-    if (typeof context != "string" && verbSense(text, context)) return ["verb"];
-    if (typeof context != "string" && text.toLowerCase() === "bank") {
-      if (/\b(?:river|creek|canal)\s*$/i.test(context.before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(context.after))
-        return ["river"];
-      if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
-        context.after
-      ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(context.before))
-        return ["finance"];
+    if (typeof context != "string") {
+      let before = stripMarkerTokens(context.before), after = stripMarkerTokens(context.after);
+      if (verbSense(text, { before, after })) return ["verb"];
+      if (text.toLowerCase() === "bank") {
+        if (/\b(?:river|creek|canal)\s*$/i.test(before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(after))
+          return ["river"];
+        if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
+          after
+        ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(before))
+          return ["finance"];
+      }
     }
     let candidates2 = /* @__PURE__ */ new Set();
     for (let [word2] of clean(text).matchAll(words))
@@ -9245,7 +9256,7 @@
       options.senses
     )), masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, protectName, target, options.senses, names)), masked = protectNames(
       masked,
-      webChinese ? protectName : token,
+      options.webMT ? protectName : token,
       options.source,
       target,
       names,
@@ -9280,7 +9291,7 @@
 `);
     }
     let aliases = /* @__PURE__ */ new Map();
-    if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked))
+    if (options?.webMT && !/OTX\s*\d+\s*Q/i.test(masked))
       for (let [key] of parts.body.matchAll(marker)) {
         let value = plain(key);
         if (!value || !values.has(key) || aliases.has(key)) continue;
@@ -9309,13 +9320,15 @@
   function markerList(text) {
     return [...text.matchAll(marker)].map((m3) => m3[1]).join(",");
   }
-  async function translatePiece(input, translate2, protection, allowSplit = !0) {
+  async function translatePiece(input, translate2, protection, allowSplit = !0, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
     if (!hasWords(input)) return input;
     let core = input.trim(), { aliases, fixed } = protection, sent = /* @__PURE__ */ new Map(), payload = core.replace(marker, (key) => {
       let word2 = aliases.get(key);
       return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
     }), output = "", markerError = !1;
     try {
+      if (signal?.aborted) throw new Error("cancelled");
       output = (await translate2(payload)).trim();
     } catch (err2) {
       if (err2 instanceof Error && err2.message === "markers") markerError = !0;
@@ -9351,15 +9364,19 @@
       let runs2 = input.split(/(⟦\s*\d+\s*⟧)/gu);
       if (runs2.length > 121) throw new Error("markers");
       if (sent.size && (runs2.length >= 5 || runs2.filter(hasWords).length > 1))
-        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() });
+        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() }, !0, signal);
       let translated = [];
-      for (let run of runs2) translated.push(await translatePiece(run, translate2, protection, !1));
+      for (let run of runs2) {
+        if (signal?.aborted) throw new Error("cancelled");
+        translated.push(await translatePiece(run, translate2, protection, !1, signal));
+      }
       return translated.join("");
     }
     let start = input.length - input.trimStart().length;
     return input.slice(0, start) + output.replace(marker, "⟦$1⟧") + input.slice(start + core.length);
   }
-  async function translateText(text, translate2, glossary, target, limit, options, webFrame) {
+  async function translateText(text, translate2, glossary, target, limit, options, webFrame, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
     let protection = maskTerms(text, glossary, target, options), { masked, restore: restore2, parts } = protection;
     if (options?.webMT && (options.source === "auto" || options.source === "en") && (target === "zh-CN" || target === "zh-TW") && masked.includes("⟦")) {
       let headline = companyHeadline(masked, (key) => stripMarkers(restore2(key)));
@@ -9375,12 +9392,14 @@
         return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
       }) : masked, input = [webFrame.before, `⟦${startId}⟧${payload}⟦${endId}⟧`, webFrame.after].filter(Boolean).join(" ");
       if (utf8.encode(input).length <= limit) {
+        if (signal?.aborted) throw new Error("cancelled");
         let output2;
         try {
           output2 = await translate2(input);
         } catch (err2) {
           if (!(err2 instanceof Error && err2.message === "markers")) throw err2;
         }
+        if (signal?.aborted) throw new Error("cancelled");
         if (output2 !== void 0) {
           let selected = new RegExp(
             `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
@@ -9397,8 +9416,10 @@
       }
     }
     let translated = [];
-    for (let chunk of chunks(parts.body, limit))
-      translated.push(await translatePiece(chunk, translate2, protection));
+    for (let chunk of chunks(parts.body, limit)) {
+      if (signal?.aborted) throw new Error("cancelled");
+      translated.push(await translatePiece(chunk, translate2, protection, !0, signal));
+    }
     let output = translated.join(""), body = parts.line ? connectChinese(output, parts.line) : output;
     return restore2(parts.prefix + body + parts.suffix);
   }
@@ -9417,61 +9438,138 @@
   }
 
   // src/shared/native.ts
-  var active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers"]);
+  var NATIVE_IDLE_MS = 5 * 6e4, active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers", "cancelled"]);
+  function abortError() {
+    return new Error("cancelled");
+  }
+  function isAbortError(err2) {
+    return err2 instanceof Error && (err2.message === "cancelled" || err2.name === "AbortError");
+  }
+  function throwIfAborted(signal) {
+    if (signal?.aborted) throw abortError();
+  }
+  function raceAbort(promise, signal) {
+    return signal ? signal.aborted ? (promise.catch(() => {
+    }), Promise.reject(abortError())) : new Promise((resolve, reject) => {
+      let onAbort = () => reject(abortError());
+      signal.addEventListener("abort", onAbort, { once: !0 }), promise.then(
+        (value) => {
+          signal.removeEventListener("abort", onAbort), resolve(value);
+        },
+        (err2) => {
+          signal.removeEventListener("abort", onAbort), reject(err2);
+        }
+      );
+    }) : promise;
+  }
   function nativeApi() {
     let api = globalThis.Translator;
     if ((typeof api == "object" || typeof api == "function") && api !== null && typeof api.availability == "function" && typeof api.create == "function")
       return api;
   }
-  function destroyInstance(entry2) {
-    entry2.then((instance) => instance.destroy?.()).catch(() => {
-    });
+  function clearIdleTimer(entry2) {
+    entry2.idleTimer !== void 0 && (clearTimeout(entry2.idleTimer), entry2.idleTimer = void 0);
+  }
+  function destroyEntry(entry2) {
+    if (!entry2.destroyed && (clearIdleTimer(entry2), !!entry2.instance)) {
+      entry2.destroyed = !0;
+      try {
+        entry2.instance.destroy?.();
+      } catch {
+      }
+    }
+  }
+  function scheduleIdle(entry2) {
+    if (clearIdleTimer(entry2), entry2.evicted || entry2.inFlight > 0 || active.get(entry2.key) !== entry2) return;
+    let timer = setTimeout(() => {
+      entry2.idleTimer = void 0, entry2.inFlight === 0 && evict(entry2.key, entry2);
+    }, NATIVE_IDLE_MS);
+    typeof timer == "object" && timer !== null && "unref" in timer && typeof timer.unref == "function" && timer.unref(), entry2.idleTimer = timer;
+  }
+  function acquire(entry2) {
+    clearIdleTimer(entry2), entry2.inFlight++;
+  }
+  function release(entry2) {
+    entry2.inFlight = Math.max(0, entry2.inFlight - 1), entry2.inFlight === 0 && (entry2.evicted ? destroyEntry(entry2) : entry2.instance && active.get(entry2.key) === entry2 && scheduleIdle(entry2));
   }
   function evict(key, entry2) {
-    active.get(key) === entry2 && (active.delete(key), destroyInstance(entry2));
+    clearIdleTimer(entry2), entry2.evicted = !0, active.get(key) === entry2 && active.delete(key), entry2.inFlight === 0 && destroyEntry(entry2);
   }
   function supportsNative() {
     return !!nativeApi();
   }
-  async function localTranslate(s3, text, source, target, hint) {
+  async function localTranslate(s3, text, source, target, hint, signal) {
+    throwIfAborted(signal);
     let api = nativeApi();
     if (!api) throw new Error("native");
-    let src = source === "auto" ? await identify(text, hint) : source;
-    if (src === target) return text;
+    let src = source === "auto" ? await raceAbort(Promise.resolve(identify(text, hint)), signal) : source;
+    if (throwIfAborted(signal), src === target) return text;
     let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry2 = active.get(key);
-    if (!entry2) {
-      let ready = (async () => {
+    if (entry2)
+      throwIfAborted(signal), acquire(entry2);
+    else {
+      throwIfAborted(signal);
+      let created = {
+        key,
+        promise: void 0,
+        inFlight: 0,
+        evicted: !1,
+        destroyed: !1
+      };
+      acquire(created), created.promise = (async () => {
         let status = await api.availability(config);
         if (status === "unavailable") throw new Error("native");
         if (status === "downloadable" && !navigator.userActivation?.isActive) throw new Error("download");
-        return api.create(config);
-      })();
-      entry2 = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
+        if (created.inFlight === 0)
+          throw evict(key, created), abortError();
+        let instance = await api.create(config);
+        return created.instance = instance, instance;
+      })(), active.set(key, created), created.promise.then(
+        () => {
+          created.evicted && created.inFlight === 0 ? destroyEntry(created) : !created.evicted && created.inFlight === 0 && active.get(key) === created && scheduleIdle(created);
+        },
+        () => {
+          evict(key, created);
+        }
+      ), entry2 = created;
     }
-    let current3 = entry2;
+    let current3 = entry2, released = !1, releaseOnce = () => {
+      released || (released = !0, release(current3));
+    };
     try {
-      let translator = await current3;
-      return await translateText(
+      let translator = await raceAbort(current3.promise, signal);
+      return throwIfAborted(signal), await translateText(
         text,
         async (input) => {
-          try {
-            return await translator.translate(input);
-          } catch (err2) {
-            throw evict(key, current3), err2;
-          }
+          throwIfAborted(signal), acquire(current3);
+          let tracked = (async () => {
+            try {
+              return await translator.translate(input);
+            } catch (err2) {
+              throw isAbortError(err2) || evict(key, current3), err2;
+            } finally {
+              release(current3);
+            }
+          })();
+          return await raceAbort(tracked, signal);
         },
         s3.glossary,
         target,
         3200,
-        s3.enhance ? { source: src } : void 0
+        s3.enhance ? { source: src } : void 0,
+        void 0,
+        signal
       );
     } catch (e3) {
-      throw e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+      throw signal?.aborted || isAbortError(e3) ? abortError() : e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+    } finally {
+      releaseOnce();
     }
   }
   function releaseTranslators() {
-    for (let promise of active.values()) destroyInstance(promise);
+    let entries = [...active.values()];
     active.clear();
+    for (let entry2 of entries) evict(entry2.key, entry2);
   }
 
   // src/shared/platform.ts
@@ -9501,9 +9599,29 @@
   function confirmProvider({ provider, connectionId }) {
     return rpc("approve", { provider, connectionId });
   }
+  var nativeGroups = /* @__PURE__ */ new Map();
+  async function withNativeGroup(group, run) {
+    let record3 = nativeGroups.get(group) ?? { controller: new AbortController(), users: 0 };
+    nativeGroups.set(group, record3), record3.users++;
+    try {
+      return await run(record3.controller.signal);
+    } finally {
+      --record3.users === 0 && nativeGroups.get(group) === record3 && nativeGroups.delete(group);
+    }
+  }
   async function testSavedService(s3, group) {
     let target = s3.target === "en" ? "zh-CN" : s3.target;
-    return s3.provider === "native" ? localTranslate({ ...s3, glossary: [], enhance: !1 }, serviceSample, "en", target) : (await rpc("translate", {
+    return s3.provider === "native" ? withNativeGroup(
+      group,
+      (signal) => localTranslate(
+        { ...s3, glossary: [], enhance: !1 },
+        serviceSample,
+        "en",
+        target,
+        void 0,
+        signal
+      )
+    ) : (await rpc("translate", {
       provider: s3.provider,
       connectionId: s3.connectionId,
       source: "en",
@@ -9519,7 +9637,12 @@
   async function translateWithSource(s3, text, group, options = {}) {
     let { source = s3.source, target = s3.target, hint } = options;
     if (text.length > 3e4) throw new Error("length");
-    return s3.provider === "native" ? { text: await localTranslate(s3, text, source, target, hint) } : rpc("translate", {
+    return s3.provider === "native" ? {
+      text: await withNativeGroup(
+        group,
+        (signal) => localTranslate(s3, text, source, target, hint, signal)
+      )
+    } : rpc("translate", {
       text,
       group,
       hint,
@@ -9537,7 +9660,8 @@
     });
   }
   function cancel(group) {
-    rpc("cancel", group).catch(() => {
+    let record3 = nativeGroups.get(group);
+    record3 && (nativeGroups.delete(group), record3.controller.abort()), rpc("cancel", group).catch(() => {
     });
   }
   function newGroup() {
@@ -11192,17 +11316,17 @@
                 if (check(signal), checkReady?.(), !urgent && this.serial.hasUrgent) return null;
                 continue;
               }
-              let release = await this.log?.reserve?.(signal, available, limit);
-              if (release !== null)
+              let release2 = await this.log?.reserve?.(signal, available, limit);
+              if (release2 !== null)
                 try {
-                  if (release && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
+                  if (release2 && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
                   check(signal), checkReady?.();
                   let response = send().finally(() => {
                     this.active--, this.active === this.concurrency - 1 && this.wake();
                   });
                   return this.active++, this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response };
                 } finally {
-                  release?.();
+                  release2?.();
                 }
             }
           },
@@ -11272,12 +11396,13 @@
   }
 
   // src/background/models.ts
+  function validateApiKey(provider, key) {
+    if (!key && !engine(provider).free) throw new Error("key");
+    if (key && (key.length > 4096 || /[\r\n]/.test(key))) throw new Error("key");
+  }
   function modelHeaders(provider, key) {
     let headers = {};
-    if (!key && !engine(provider).free) throw new Error("key");
-    if (!key) return headers;
-    if (key.length > 4096 || /[\r\n]/.test(key)) throw new Error("key");
-    return provider === "gemini" ? headers["x-goog-api-key"] = key : provider === "claude" ? (headers["x-api-key"] = key, headers["anthropic-version"] = "2023-06-01", headers["anthropic-dangerous-direct-browser-access"] = "true") : (headers.Authorization = "Bearer " + key, provider === "github" && (headers.Accept = "application/vnd.github+json", headers["X-GitHub-Api-Version"] = "2026-03-10")), headers;
+    return validateApiKey(provider, key), key && (provider === "gemini" ? headers["x-goog-api-key"] = key : provider === "claude" ? (headers["x-api-key"] = key, headers["anthropic-version"] = "2023-06-01", headers["anthropic-dangerous-direct-browser-access"] = "true") : (headers.Authorization = "Bearer " + key, provider === "github" && (headers.Accept = "application/vnd.github+json", headers["X-GitHub-Api-Version"] = "2026-03-10"))), headers;
   }
   function modelRequest(provider, endpoint2, key) {
     if (!engine(provider).model) throw new Error("modelsPath");
@@ -11333,8 +11458,9 @@
       "&nbsp;": " "
     };
     return text.replace(/&(?:amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[\da-f]{1,6});/gi, (s3) => {
-      if (values[s3]) return values[s3];
-      let n2 = s3[2] === "x" ? Number.parseInt(s3.slice(3, -1), 16) : Number(s3.slice(2, -1));
+      let entity = s3.toLowerCase();
+      if (values[entity]) return values[entity];
+      let n2 = entity[2] === "x" ? Number.parseInt(entity.slice(3, -1), 16) : Number(entity.slice(2, -1));
       return n2 >= 0 && n2 <= 1114111 ? String.fromCodePoint(n2) : s3;
     });
   }
@@ -11389,7 +11515,7 @@
   }
   function buildRequest(job) {
     let { provider, profile, key, text, source, target } = job, e3 = engine(provider), url = translationURL(provider, profile);
-    if (!key && !e3.free) throw new Error("key");
+    validateApiKey(provider, key);
     let headers = {
       "Content-Type": "application/json",
       ...e3.model && modelHeaders(provider, key)
@@ -11518,20 +11644,23 @@
         break;
       case "claude":
         if (data?.stop_reason === "max_tokens") throw new Error("length");
-        result = data?.content?.find?.((part) => part?.type === "text")?.text;
+        Array.isArray(data?.content) && (result = data.content.filter(
+          (part) => !!part && typeof part == "object" && part.type === "text" && typeof part.text == "string"
+        ).map((part) => part.text).join(""));
         break;
       case "gemini":
         if (data?.candidates?.[0]?.finishReason === "MAX_TOKENS") throw new Error("length");
         result = data?.candidates?.[0]?.content?.parts?.filter?.((part) => !part.thought)?.map?.((part) => part.text).join("");
         break;
     }
-    if (typeof result != "string" || !result.trim() || result.length > 5e4) throw new Error("response");
+    if (typeof result != "string" || result.length > 5e4) throw new Error("response");
+    let output = result;
     if (provider === "bing" && useMicrosoftMarkers(original)) {
-      let pattern = /[{}]/.test(original) ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi, restored = result.replace(pattern, "⟦$1⟧");
-      if (/OTM\s*\d+\s*Q/i.test(restored)) throw new Error("markers");
-      return restored;
-    }
-    return provider === "mymemory" || provider === "googleCloud" ? unescapeHtml(result) : result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, "");
+      let pattern = /[{}]/.test(original) ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi;
+      if (output = result.replace(pattern, "⟦$1⟧"), /OTM\s*\d+\s*Q/i.test(output)) throw new Error("markers");
+    } else provider === "mymemory" || provider === "googleCloud" ? output = unescapeHtml(result) : supportsPrompt(provider) && (output = result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, ""));
+    if (!output.trim() || output.length > 5e4) throw new Error("response");
+    return output;
   }
   function extractTranslation(job, raw) {
     let text = extract(job.provider, raw, job.text), data = raw, code;
@@ -12241,7 +12370,7 @@
     }
     y2(() => (reset(), () => {
       token.current && cancel(token.current);
-    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => {
+    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       let cancelled = !1;
       if (!input.trim()) {
         setDetected(void 0);
@@ -13589,8 +13718,17 @@
     let text = node, before = originalTexts.get(text) ?? text.data;
     originalTexts.set(text, before);
     let after = before.slice(0, before.length - before.trimStart().length) + result.trim() + before.slice(before.trimEnd().length);
-    return text.data = after, {
+    text.data = after;
+    let restored = !1;
+    return {
+      intact() {
+        if (restored || !text.isConnected || text.data !== after) return !1;
+        let cur = item.nodes[0];
+        for (; cur instanceof HTMLElement && cur.childNodes.length === 1; ) cur = cur.firstChild;
+        return cur === text;
+      },
       restore() {
+        restored = !0;
         let stored = originalTexts.get(text);
         originalTexts.delete(text), stored !== void 0 && text.data === after && (text.data = stored);
       }
@@ -13639,41 +13777,39 @@
     }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlex = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
+    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
     if (!twitter && !only) {
       let layout = parentLayouts.get(parent);
       if (!layout) {
-        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flex = parentDisplay === "flex" || parentDisplay === "inline-flex", flexRow = flex && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
+        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flexRow = (parentDisplay === "flex" || parentDisplay === "inline-flex") && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
         layout = {
           isGrid: grid,
-          isFlex: flex,
           isFlexRow: flexRow,
           isFlexNowrap: flexNowrap,
           placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
           count: 0
         }, parentLayouts.set(parent, layout);
       }
-      ({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
+      ({ isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
       let trackedLayout = layout;
       undo.push(() => {
         parentLayouts.get(parent) === trackedLayout && (trackedLayout.count--, trackedLayout.count <= 0 && (trackedLayout.restoreWrap?.(), parentLayouts.delete(parent)));
       });
     }
-    let layoutStyle = "flex-basis:100%;";
-    if (placeAfter || isFlex && !isFlexRow)
-      layoutStyle = "";
-    else if (isGrid)
-      layoutStyle = "grid-column:1 / -1!important;";
-    else if (isFlexNowrap) {
-      layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
-      let trackedLayout = parentLayouts.get(parent);
-      if (trackedLayout && !trackedLayout.restoreWrap) {
-        let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
-        parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
-          parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
-        };
-      }
-    }
+    let layoutStyle = "";
+    if (!placeAfter)
+      if (isGrid)
+        layoutStyle = "grid-column:1 / -1!important;";
+      else if (isFlexNowrap) {
+        layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
+        let trackedLayout = parentLayouts.get(parent);
+        if (trackedLayout && !trackedLayout.restoreWrap) {
+          let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
+          parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
+            parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
+          };
+        }
+      } else isFlexRow && (layoutStyle = "flex-basis:100%;");
     if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter) {
       host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.scale !== 100 && host.style.setProperty(
         "line-height",
@@ -13704,7 +13840,10 @@
     let content = document.createElement("span");
     twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
     let controls = twitter && parent.querySelector(tweetControls);
-    if (placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling), only) {
+    placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
+    let checks = [];
+    if (only) {
+      checks.push(() => host.isConnected && host.parentNode === parent);
       let shadow = parent.getRootNode() instanceof ShadowRoot, conceal = (node) => {
         if (node instanceof HTMLElement) {
           if (controls) {
@@ -13715,18 +13854,22 @@
             }
           }
           let previous = node.getAttribute("data-ot-concealed");
-          if (node.dataset.otConcealed = "true", shadow) {
+          node.dataset.otConcealed = "true";
+          let expectedText = node.textContent;
+          if (shadow) {
             let hadStyle = node.hasAttribute("style"), display2 = node.style.getPropertyValue("display"), priority = node.style.getPropertyPriority("display");
             node.style.setProperty("display", "none", "important"), undo.push(() => {
               node.style.display === "none" && (display2 ? node.style.setProperty("display", display2, priority) : node.style.removeProperty("display"), !hadStyle && !node.getAttribute("style") && node.removeAttribute("style"));
             });
           }
-          undo.push(() => {
+          checks.push(
+            () => node.isConnected && node.dataset.otConcealed === "true" && (!shadow || node.style.display === "none") && node.textContent === expectedText
+          ), undo.push(() => {
             previous === null ? delete node.dataset.otConcealed : node.setAttribute("data-ot-concealed", previous);
           });
         } else if (node.nodeType === Node.TEXT_NODE) {
           let text = node, before = originalTexts.get(text) ?? text.data;
-          originalTexts.set(text, before), text.data = "", undo.push(() => {
+          originalTexts.set(text, before), text.data = "", checks.push(() => text.isConnected && text.data === ""), undo.push(() => {
             let stored = originalTexts.get(text);
             originalTexts.delete(text), stored !== void 0 && text.data === "" && (text.data = stored);
           });
@@ -13739,6 +13882,7 @@
     let restored = !1;
     return {
       host,
+      ...only ? { intact: () => !restored && checks.every((check2) => check2()) } : {},
       restore() {
         if (!restored) {
           restored = !0, host.remove();
@@ -14070,7 +14214,7 @@
   }
 
   // src/content/reader.ts
-  var recoveryDelays = [2e3, 6e3, 15e3], attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
+  var recoveryDelays = [2e3, 6e3, 15e3], revealDelays = [150, 300, 600, 1200], maxDeferredParents = 100, attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
   function hasAncestorIn(el, set, includeSelf = !1) {
     for (let cur = includeSelf ? el : el.parentElement ?? shadowHost(el); cur; cur = cur.parentElement ?? shadowHost(cur))
       if (set.has(cur)) return !0;
@@ -14097,8 +14241,12 @@
     attempts = 0;
     probing = !1;
     nearby = /* @__PURE__ */ new WeakSet();
+    deferred = /* @__PURE__ */ new Map();
+    revealTimer = 0;
     include = "";
     path = "";
+    routePending = !1;
+    listeners;
     history;
     profile = twitter ? new ProfileLabels() : void 0;
     bio;
@@ -14113,7 +14261,7 @@
       (records) => {
         for (let record3 of records) {
           let parent = record3.target;
-          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : this.nearby.delete(parent);
+          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : (this.nearby.delete(parent), this.deferred.delete(parent));
         }
       },
       { rootMargin: "450px 0px" }
@@ -14133,12 +14281,96 @@
         scope: this.s.scope
       };
     }
+    routeKey() {
+      return (location.pathname ?? "") + (location.search ?? "") + (location.hash ?? "");
+    }
+    scheduleFlush() {
+      this.timer || (this.timer = window.setTimeout(() => this.flush(), 120));
+    }
+    onRoute = () => {
+      if (!this.running || !document.body) return;
+      let route = this.routeKey();
+      if (route !== this.path) {
+        if (this.path = route, this.routePending = !0, twitter) {
+          for (let parent of this.tasks.keys()) this.changes.add(parent);
+          for (let parent of this.changes) this.untrack(parent);
+          this.observer.takeRecords(), this.added.add(document.body);
+        }
+        this.scheduleFlush();
+      }
+    };
+    onReveal = () => {
+      !this.running || !this.deferred.size || this.checkDeferred(!1);
+    };
+    defer(parent) {
+      if (!(!this.running || !this.nearby.has(parent) || !parent.isConnected || !this.tasks.has(parent))) {
+        if (!this.deferred.has(parent)) {
+          if (this.deferred.size >= maxDeferredParents) return;
+          this.deferred.set(parent, 0);
+        }
+        this.scheduleReveal();
+      }
+    }
+    scheduleReveal() {
+      if (this.revealTimer || !this.running || !this.deferred.size) return;
+      let minAttempt = 1 / 0;
+      for (let attempts of this.deferred.values())
+        attempts < minAttempt && (minAttempt = attempts);
+      let delay2 = revealDelays[Math.min(minAttempt, revealDelays.length - 1)];
+      this.revealTimer = window.setTimeout(() => {
+        this.revealTimer = 0, this.checkDeferred(!0);
+      }, delay2);
+    }
+    checkDeferred(fromTimer = !1) {
+      if (!this.running || !this.deferred.size) {
+        this.deferred.clear();
+        return;
+      }
+      if (!this.paused) {
+        for (let [parent, attempts] of [...this.deferred]) {
+          let tasks = this.tasks.get(parent);
+          if (!tasks || !parent.isConnected || !this.nearby.has(parent)) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          let waiting = tasks.filter((t3) => !t3.removed && t3.state === "waiting");
+          if (!waiting.length) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          if (!this.changes.has(parent) && waiting.some((t3) => !!snapshot(t3.item, this.s, this.rule))) {
+            this.deferred.delete(parent), this.enqueue(parent);
+            continue;
+          }
+          fromTimer && (attempts + 1 >= revealDelays.length ? this.deferred.delete(parent) : this.deferred.set(parent, attempts + 1));
+        }
+        this.deferred.size && this.scheduleReveal();
+      }
+    }
+    applyInclude(next, added) {
+      if (next === this.include || next && !validSelector(next)) return !1;
+      if (this.include = next, next)
+        for (let parent of this.tasks.keys())
+          parent !== this.bio && (composedClosest(parent, next) || this.untrack(parent));
+      return document.body && added.add(document.body), !0;
+    }
+    refreshRegion(routePending, added) {
+      if (!this.running || twitter || (routePending && document.body && added.add(document.body), this.s.scope !== "article" || this.rule?.include)) return;
+      let fixed = siteRegion();
+      if (fixed) {
+        routePending && this.applyInclude(fixed, added);
+        return;
+      }
+      (routePending || !this.include && document.querySelector("main,[role=main],article") || this.include && !document.querySelector(this.include)) && this.applyInclude(region(this.s, this.rule), added);
+    }
     start(scope = this.s.scope) {
-      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname + location.search, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
+      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = this.routeKey(), this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.history = readingHistory(this.tasks), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
+      this.running = !0, this.history = readingHistory(this.tasks);
+      let controller = this.listeners = new AbortController(), { signal } = controller;
+      typeof window.addEventListener == "function" && (window.addEventListener("hashchange", this.onRoute, { signal }), window.addEventListener("popstate", this.onRoute, { signal })), typeof document.addEventListener == "function" && (document.addEventListener("transitionend", this.onReveal, { capture: !0, signal }), document.addEventListener("animationend", this.onReveal, { capture: !0, signal })), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
     }
     syncProfile() {
       if (!this.profile) return;
@@ -14236,7 +14468,10 @@
         "form,nav,aside,[role=feed],[data-testid=tweetText],.comment,.comments,.reply,.status__content__text,.tweet-content,.quote-text"
       ))
         return;
-      let sibling = (previous, following = !1) => {
+      let sibling = (start, following = !1) => {
+        let previous = start;
+        for (; previous?.matches(own); )
+          previous = following ? previous.nextElementSibling : previous.previousElementSibling;
         if (!(previous instanceof HTMLElement) || !previous.matches(following ? "p" : "p,h1,h2,h3,h4,h5,h6") || this.changes.has(previous))
           return;
         let list = this.tasks.get(previous);
@@ -14244,8 +14479,8 @@
         let task = list[0];
         if (task.removed || !local && task.state !== "working" && task.state !== "done" || task.item.hint !== item.hint)
           return;
-        if (local && this.s.mode === "only" && task.rendered && !previous.isContentEditable && previous.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) && task.item.nodes.every((n2) => previous.contains(n2)))
-          return task.item.text;
+        if (this.s.mode === "only" && task.rendered)
+          return previous.isConnected && !composedClosest(previous, excluded(this.rule, !1, task.item.bio)) && !previous.isContentEditable && !hidden(previous) && task.item.nodes.every((n2) => n2.parentNode === previous) && task.rendered.intact?.() ? task.item.text : void 0;
         let check2 = snapshot(task.item, this.s, this.rule);
         if (check2 && check2.text === task.item.text) return check2.text;
       }, before = sibling(parent.previousElementSibling);
@@ -14256,7 +14491,7 @@
     async execute(task) {
       let item = snapshot(task.item, this.s, this.rule);
       if (!item || this.changes.has(item.parent)) {
-        task.state = "waiting";
+        task.state = "waiting", !item && !task.removed && !this.changes.has(task.item.parent) && this.defer(task.item.parent);
         return;
       }
       task.item = item, task.state = "working";
@@ -14273,7 +14508,15 @@
         else {
           let parts = [];
           for (let part of chunks(item.text, 12e3)) {
-            if (task.removed || !item.parent.isConnected || this.changes.has(item.parent)) return;
+            if (task.removed) return;
+            if (!item.parent.isConnected || item.bio && profileBio() !== item.parent) {
+              task.state = "waiting", this.untrack(item.parent);
+              return;
+            }
+            if (this.changes.has(item.parent)) {
+              task.state = "waiting";
+              return;
+            }
             parts.push(
               hasWords(part) ? await translateWithSource(this.s, part, group, options) : { text: part }
             );
@@ -14284,7 +14527,15 @@
             detected: languages2.size === 1 ? languages2.values().next().value : void 0
           };
         }
-        if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return;
+        if (task.removed) return;
+        if (!item.parent.isConnected || item.bio && profileBio() !== item.parent) {
+          task.state = "waiting", this.untrack(item.parent);
+          return;
+        }
+        if (item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent)) {
+          task.state = "waiting";
+          return;
+        }
         if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
           task.state = "done", this.feedback();
           return;
@@ -14297,7 +14548,10 @@
           }
           let resume = readingPosition(this.tasks, item.parent);
           task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.(), this.history?.changed();
-        }), stale) return;
+        }), stale) {
+          task.removed || (task.state = "waiting", (!item.parent.isConnected || item.bio && profileBio() !== item.parent) && this.untrack(item.parent));
+          return;
+        }
         task.state = "done", this.feedback();
       } catch (e3) {
         if (task.removed) return;
@@ -14393,7 +14647,7 @@
       tree instanceof ShadowRoot && this.observeShadow(tree);
     }
     untrack(parent) {
-      this.nearby.delete(parent), this.previews.get(parent)?.disconnect(), this.previews.delete(parent), this.viewport.unobserve(parent);
+      this.nearby.delete(parent), this.deferred.delete(parent), this.previews.get(parent)?.disconnect(), this.previews.delete(parent), this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
         task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
@@ -14401,13 +14655,10 @@
     onMutation(records) {
       if (!records.length) return;
       this.history?.changed();
-      let route = location.pathname + location.search;
-      if (this.running && this.path !== route && document.body) {
-        this.path = route;
-        let include = twitter ? this.include : region(this.s, this.rule);
-        if (twitter)
-          for (let parent of this.tasks.keys()) this.changes.add(parent);
-        (twitter || include !== this.include) && (this.include = include, this.added.add(document.body));
+      let route = this.routeKey();
+      if (this.running && this.path !== route && document.body && (this.path = route, this.routePending = !0, twitter)) {
+        for (let parent of this.tasks.keys()) this.changes.add(parent);
+        this.added.add(document.body);
       }
       let removed = !1;
       for (let record3 of records) {
@@ -14437,10 +14688,12 @@
         for (let parent of this.changes) this.untrack(parent);
         this.observer.takeRecords();
       }
-      !this.timer && (this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && (this.timer = window.setTimeout(() => this.flush(), 120));
+      !this.timer && (this.routePending || this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && this.scheduleFlush();
     }
     flush() {
       this.timer = 0;
+      let routePending = this.routePending;
+      this.routePending = !1;
       let changes = this.changes, added = this.added, attrs = this.attrs;
       this.changes = /* @__PURE__ */ new Set(), this.added = /* @__PURE__ */ new Set(), this.attrs = /* @__PURE__ */ new Set(), this.mutate(() => {
         for (let parent of this.tasks.keys())
@@ -14462,7 +14715,7 @@
               root.isConnected ? this.observe(root) : this.roots.delete(root);
           } else
             this.roots.clear();
-        this.running && this.syncProfile();
+        this.running && (this.syncProfile(), this.refreshRegion(routePending, added));
         for (let parent of changes)
           parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule)));
         if (this.running) {
@@ -14478,12 +14731,12 @@
               hasAncestorIn(el, eligibleAttrs) || this.collect(el);
           }
         }
-        this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
-      });
+        this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear(), this.bio = void 0);
+      }), this.running && this.checkDeferred(!1);
     }
     stop() {
-      let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
-      this.clearRecovery(), this.attempts = 0, this.running = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      let resume = this.path === this.routeKey() || !this.running ? readingPosition(this.tasks) : void 0;
+      this.clearRecovery(), this.listeners?.abort(), this.listeners = void 0, this.attempts = 0, this.running = !1, this.routePending = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, clearTimeout(this.revealTimer), this.revealTimer = 0, this.deferred.clear(), this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -15176,8 +15429,22 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   function normalizeCaption(text) {
     return compact(text).toLowerCase().replace(/[.!?,;:…，。！？；：]+$/u, "").trim();
   }
+  var wordSegmenter;
+  function getWordSegmenter() {
+    if (!(typeof Intl > "u" || typeof Intl.Segmenter != "function"))
+      return wordSegmenter ??= new Intl.Segmenter(void 0, { granularity: "word" });
+  }
   function captionWords(text) {
-    return normalizeCaption(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+    let normalized = normalizeCaption(text);
+    if (!normalized) return [];
+    let segmenter = getWordSegmenter();
+    if (segmenter) {
+      let words2 = [];
+      for (let { segment, isWordLike } of segmenter.segment(normalized))
+        isWordLike && words2.push(segment);
+      return words2;
+    }
+    return normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
   }
   function commonPrefixLength(a4, b) {
     let limit = Math.min(a4.length, b.length), i4 = 0;
@@ -15218,10 +15485,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (shared2 >= 3 && shared2 / Math.min(wa.length, wb.length) >= 0.6) return !0;
       }
     }
-    if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a4) && /[^\x00-\x7f]/.test(b)) {
-      let minChars = Math.max(4, Math.ceil(a4.length * 0.4));
-      for (let k3 = Math.min(a4.length, b.length); k3 >= minChars; k3--)
-        if (b.startsWith(a4.slice(-k3))) return !0;
+    if (unspacedScript.test(a4) && unspacedScript.test(b)) {
+      let ca = a4.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), cb = b.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), shorter = Math.min(ca.length, cb.length), minChars = Math.max(4, Math.ceil(shorter * 0.4));
+      for (let k3 = shorter; k3 >= minChars; k3--)
+        if (cb.startsWith(ca.slice(-k3))) return !0;
     }
     return !1;
   }
@@ -15523,10 +15790,10 @@ registerProcessor(
     signal.throwIfAborted();
     let url = URL.createObjectURL(new Blob([blob], { type: "application/javascript" }));
     try {
-      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release = () => {
+      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release2 = () => {
         worker.terminate(), URL.revokeObjectURL(url);
       };
-      return signal.addEventListener("abort", release, { once: !0 }), worker;
+      return signal.addEventListener("abort", release2, { once: !0 }), worker;
     } catch (e3) {
       throw URL.revokeObjectURL(url), e3;
     }
@@ -15930,16 +16197,16 @@ registerProcessor(
       if (parent && (!rule?.include || parent.closest(rule.include)) && !parent.matches("main,article,section,body")) {
         let node = range.startContainer, segment = segments(parent, s3, "", rule, { manual: !0 }).find(
           (part) => part.nodes.some((n2) => n2.contains(node)) || node === parent && part.nodes.some((n2) => range.intersectsNode(n2))
-        ), source = segment && snapshot(segment, s3, rule)?.text;
+        ), snapped = segment && snapshot(segment, s3, rule), source = snapped && originalText(snapped);
         if (source) {
-          let position2 = source.indexOf(text);
-          if (position2 !== source.lastIndexOf(text)) {
+          let needle = compact(text), position2 = source.indexOf(needle), length = needle.length;
+          if (position2 !== source.lastIndexOf(needle)) {
             if (!(node instanceof Text) || node !== range.endContainer || !source.includes(compact(node.data)))
               return { text, rect };
-            if (source = node.data, position2 = source.indexOf(text, range.startOffset), position2 + text.length > range.endOffset) return { text, rect };
+            if (source = node.data, position2 = source.indexOf(text, range.startOffset), length = text.length, position2 < 0 || position2 + length > range.endOffset) return { text, rect };
           }
           if (position2 >= 0) {
-            let end = position2 + text.length;
+            let end = position2 + length;
             return {
               text,
               rect,
@@ -16444,7 +16711,7 @@ registerProcessor(
       }
       return { times, reserved: reserved2 };
     }
-    function release() {
+    function release2() {
       pending !== void 0 && (pending = void 0, publish());
     }
     return {
@@ -16458,7 +16725,7 @@ registerProcessor(
             let next = announced ? await snapshot2(signal) : [];
             if (signal.aborted) throw new Error("cancelled");
             if (!next.some((page) => page?.key === key && page.pending === now))
-              return release(), await delay(300 + Math.random() * 200, signal), null;
+              return release2(), await delay(300 + Math.random() * 200, signal), null;
             active2 = next;
           } else
             await delay(available <= 2 ? 135 : 28, signal);
@@ -16468,9 +16735,9 @@ registerProcessor(
             Date.now(),
             limit
           ).available;
-          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release : (release(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
+          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release2 : (release2(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
         } catch (err2) {
-          throw release(), err2;
+          throw release2(), err2;
         }
       },
       write(all) {
@@ -18688,40 +18955,52 @@ registerProcessor(
     le: 8804,
     ge: 8805
   };
-  function xml(bytes) {
+  function xml(bytes, expandEntities = !1) {
     if (!bytes) throw new Error("invalid");
     let raw = strFromU8(bytes);
     if (/<!ENTITY/i.test(raw)) throw new Error("invalid");
-    let normalized = raw.replace(
+    let source = expandEntities ? raw.replace(
       /<!\[CDATA\[[\s\S]*?\]\]>|&([a-zA-Z][a-zA-Z0-9]*);/g,
       (match, name) => name && Object.hasOwn(xhtmlEntities, name) ? `&#${xhtmlEntities[name]};` : match
-    ), doc = new DOMParser().parseFromString(normalized, "application/xml");
+    ) : raw, doc = new DOMParser().parseFromString(source, "application/xml");
     if (doc.getElementsByTagName("parsererror").length) throw new Error("invalid");
     return doc;
   }
   function tags(doc, name) {
     return Array.from(doc.getElementsByTagNameNS("*", name));
   }
+  function resolvePath(href, base) {
+    try {
+      let pathname = new URL(href, base).pathname.slice(1);
+      try {
+        return decodeURIComponent(pathname);
+      } catch {
+        return pathname.split("/").map((segment) => {
+          try {
+            return decodeURIComponent(segment);
+          } catch {
+            return segment;
+          }
+        }).join("/");
+      }
+    } catch {
+      return href.replace(/^\/+/, "");
+    }
+  }
   function chapterPaths(files) {
-    let container = xml(files["META-INF/container.xml"]), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
+    let container = xml(files["META-INF/container.xml"], !0), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
     if (!path) throw new Error("invalid");
-    let packageDoc = xml(files[path]), manifest = new Map(
+    let packageDoc = xml(files[path], !0), base = "https://book.invalid/" + path.split("/").map((segment) => encodeURIComponent(segment)).join("/"), manifest = new Map(
       tags(packageDoc, "item").map((item) => [item.getAttribute("id"), item.getAttribute("href")])
     ), chapters = [];
     for (let ref of tags(packageDoc, "itemref")) {
       let href = manifest.get(ref.getAttribute("idref"));
       if (!href || /^(https?:|data:|\/\/)/i.test(href)) continue;
-      let name = decodeURIComponent(new URL(href, "https://book.invalid/" + path).pathname.slice(1));
+      let name = resolvePath(href, base);
       files[name] && !chapters.includes(name) && chapters.push(name);
     }
     if (files["META-INF/encryption.xml"]) {
-      let paths = tags(xml(files["META-INF/encryption.xml"]), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => {
-        try {
-          return decodeURIComponent(new URL(uri, "https://book.invalid/").pathname.slice(1));
-        } catch {
-          return uri.replace(/^\/+/, "");
-        }
-      });
+      let paths = tags(xml(files["META-INF/encryption.xml"], !0), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => resolvePath(uri, "https://book.invalid/"));
       if (chapters.some((name) => paths.includes(name))) throw new Error("encrypted");
     }
     if (!chapters.length) throw new Error("invalid");
@@ -18785,35 +19064,54 @@ registerProcessor(
     }
   }
   async function bookDocument(bytes, kind, signal) {
-    let files = await unpack2(bytes, signal), paths = pathsFor(kind, files), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map();
+    let files = await unpack2(bytes, signal), paths = pathsFor(kind, files), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map(), expandEntities = kind === "epub", sinceYield = 0;
     for (let [index2, path] of paths.entries()) {
       if (signal?.aborted) throw new Error("cancelled");
-      let doc = xml(files[path]), at = /* @__PURE__ */ new Map();
+      let data = files[path], doc = xml(data, expandEntities), at = /* @__PURE__ */ new Map();
       for (let [n2, el] of locations(kind, doc).entries()) {
         let source = compact(
           textNodes(kind, el).map((t3) => t3.textContent).join("")
         );
         hasWords(source) && (limit.add(source), at.set(n2, rows.push({ source, section: index2 + 1 }) - 1));
       }
-      at.size && refs.set(path, at);
+      if (at.size && refs.set(path, at), sinceYield += data?.byteLength ?? 0, signal?.aborted) throw new Error("cancelled");
+      if ((index2 + 1 < paths.length || sinceYield >= CHUNK_BYTES) && (sinceYield = 0, await tick(), signal?.aborted))
+        throw new Error("cancelled");
     }
-    return limit.finish(), {
+    limit.finish();
+    let disposed = !1;
+    return {
       rows,
-      async serialize(values, mode, lang, exportSignal) {
-        let updated = /* @__PURE__ */ new Map();
-        for (let [path, indexes] of refs) {
-          if (exportSignal?.aborted) throw new Error("cancelled");
-          let doc = xml(files[path]), items = locations(kind, doc);
-          for (let [n2, index2] of indexes) {
-            let text = values[index2];
-            text && insert(kind, items[n2], text, mode === "dual", lang);
-          }
-          updated.set(path, strToU8(new XMLSerializer().serializeToString(doc)));
+      dispose() {
+        if (!disposed) {
+          disposed = !0, refs.clear();
+          for (let name of Object.keys(files)) delete files[name];
         }
-        let entries = [];
-        kind === "epub" && entries.push({ name: "mimetype", data: strToU8(media.epub), store: !0 });
-        for (let name of Object.keys(files))
-          name !== "mimetype" && entries.push({ name, data: updated.get(name) ?? files[name] });
+      },
+      async serialize(values, mode, lang, exportSignal) {
+        if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+        let updated = /* @__PURE__ */ new Map(), entries = [];
+        try {
+          let processed = 0, exportSinceYield = 0;
+          for (let [path, indexes] of refs) {
+            if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+            let data = files[path], doc = xml(data, expandEntities), items = locations(kind, doc);
+            for (let [n2, index2] of indexes) {
+              let text = values[index2];
+              text && insert(kind, items[n2], text, mode === "dual", lang);
+            }
+            let serialized = strToU8(new XMLSerializer().serializeToString(doc));
+            if (updated.set(path, serialized), processed++, exportSinceYield += (data?.byteLength ?? 0) + serialized.byteLength, disposed || exportSignal?.aborted) throw new Error("cancelled");
+            if ((processed < refs.size || exportSinceYield >= CHUNK_BYTES) && (exportSinceYield = 0, await tick(), disposed || exportSignal?.aborted))
+              throw new Error("cancelled");
+          }
+          if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+          kind === "epub" && entries.push({ name: "mimetype", data: strToU8(media.epub), store: !0 });
+          for (let name of Object.keys(files))
+            name !== "mimetype" && entries.push({ name, data: updated.get(name) ?? files[name] });
+        } finally {
+          updated.clear();
+        }
         return {
           mime: media[kind],
           extension: kind,
@@ -19378,9 +19676,9 @@ registerProcessor(
     function cancelWork(flush = !1) {
       fileTask.current?.abort(), fileTask.current = void 0, runner.current?.stop({ flush }), runner.current = null;
     }
-    y2(() => () => cancelWork(!1), []), y2(() => {
+    y2(() => () => cancelWork(!1), []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       cancelWork(!1), working(!1), setValues([]);
-    }, [s3.source, s3.target, s3.connectionId, s3.enhance, s3.tone]);
+    }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]);
     async function withFileTask(task) {
       if (busy || fileTask.current || runner.current) return;
       let controller = new AbortController();

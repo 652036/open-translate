@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
 } from 'lucide-preact'
 import { confirmProvider, cancel, newGroup, translate } from '../shared/messages'
+import { releaseTranslators } from '../shared/native'
 import { identify, type Lang } from '../shared/languages'
 import { explain } from '../shared/errors'
 import {
@@ -49,6 +50,7 @@ export function TextPage() {
       if (token.current) cancel(token.current)
     }
   }, [s.source, s.target, s.provider, s.connectionId, s.enhance, s.tone])
+  useEffect(() => () => releaseTranslators(), [s.provider])
   useEffect(() => {
     let cancelled = false
     if (!input.trim()) {
