@@ -22,6 +22,10 @@ import {
   ShieldCheck,
   ArrowRight,
   RefreshCw,
+  Copy,
+  ZoomIn,
+  ZoomOut,
+  Columns2,
   Eye,
   EyeOff,
 } from 'lucide-preact'
@@ -38,6 +42,7 @@ import {
   MAX_TOTAL_CHARS,
   asText,
   htmlExport,
+  outputRow,
   toBlob,
 } from '../documents/model'
 import { startBatchTranslation, type BatchTranslationHandle } from '../documents/runner'
@@ -102,6 +107,39 @@ function isCustomOverlayStyle(style: OverlayStyle) {
   )
 }
 
+export const ZOOM_STEPS = ['fit', 1, 1.5, 2] as const
+export type ZoomLevel = (typeof ZOOM_STEPS)[number]
+export type PreviewView = 'source' | 'translated' | 'compare'
+
+export function stepZoom(current: ZoomLevel, delta: -1 | 1): ZoomLevel {
+  const index = ZOOM_STEPS.indexOf(current)
+  const next = Math.max(0, Math.min(ZOOM_STEPS.length - 1, (index < 0 ? 0 : index) + delta))
+  return ZOOM_STEPS[next]
+}
+
+export function rowCopyText(row: Row, value: string): string {
+  return value ? display(row, value) : display(row, row.source)
+}
+
+export function pageCopyText(
+  entries: Array<{ r: Row; i: number }>,
+  values: string[],
+  mode: Mode,
+): string {
+  return entries
+    .map(({ r, i }) => outputRow(display(r, r.source), values[i] ? display(r, values[i]) : '', mode))
+    .join('\n\n')
+}
+
+export function dataUrlToBlob(url: string): Blob {
+  const [header, body = ''] = url.split(',', 2)
+  const mime = /^data:([^;,]+)/i.exec(header)?.[1] || 'image/png'
+  const binary = atob(body)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return new Blob([bytes], { type: mime })
+}
+
 export function Preview({
   model,
   page,
@@ -112,6 +150,13 @@ export function Preview({
   style = DEFAULT_OVERLAY_STYLE,
   onStyleChange,
   renderOverlay = overlayImage,
+  activeRow = null,
+  hoveredRow = null,
+  scrollSignal = null,
+  onSelectRow,
+  onHoverRow,
+  widePreview = false,
+  onToggleWide,
 }: {
   model: DocumentModel
   page: number
@@ -122,11 +167,24 @@ export function Preview({
   style?: OverlayStyle
   onStyleChange?: (style: OverlayStyle) => void
   renderOverlay?: typeof overlayImage
+  activeRow?: number | null
+  hoveredRow?: number | null
+  scrollSignal?: { index: number; seq: number } | null
+  onSelectRow?: (index: number) => void
+  onHoverRow?: (index: number | null) => void
+  widePreview?: boolean
+  onToggleWide?: () => void
 }) {
-  const { t, error } = useSession()
+  const { t, error, toast } = useSession()
   const [image, setImage] = useState('')
-  const [view, setView] = useState<'source' | 'translated'>('source')
+  const [view, setView] = useState<PreviewView>('source')
   const [overlay, setOverlay] = useState('')
+  const [zoom, setZoom] = useState<ZoomLevel>('fit')
+  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null)
+  const sourcePaneRef = useRef<HTMLDivElement>(null)
+  const overlayPaneRef = useRef<HTMLDivElement>(null)
+  const syncingScroll = useRef<'source' | 'overlay' | null>(null)
+  const boxRefs = useRef<Map<number, HTMLButtonElement>>(new Map())
   const pageEntries = useMemo(() => pageOverlayEntries(rows, page), [rows, page])
   const pageKey = pageOverlaySignature(pageEntries.indices, values, muted)
   const styleKey = JSON.stringify(style)
@@ -139,12 +197,16 @@ export function Preview({
     [pageEntries.indices, pageKey],
   )
   const hasBoxes = useMemo(() => pageValues.some(Boolean), [pageValues])
+  const effectiveView: PreviewView = hasBoxes ? view : 'source'
+  const needsOverlay = effectiveView === 'translated' || effectiveView === 'compare'
+
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
     setImage('')
     setOverlay('')
     setView('source')
+    setNaturalSize(null)
     model
       .image?.(page, signal)
       .then((data) => {
@@ -157,22 +219,30 @@ export function Preview({
       controller.abort()
     }
   }, [model, page])
+
+  useEffect(() => {
+    if (!hasBoxes && view !== 'source') setView('source')
+  }, [hasBoxes, view])
+
   useEffect(() => {
     let active = true
-    if (image && view === 'translated' && hasBoxes) {
+    setOverlay('')
+    if (image && needsOverlay && hasBoxes) {
       const options =
         isCustomOverlayStyle(style) || pageMuted.some(Boolean) ? { style, muted: pageMuted } : undefined
       renderOverlay(image, pageEntries.rows, pageValues, !!model.layoutPdf, options)
         .then((data) => {
           if (active) setOverlay(data)
         })
-        .catch(error)
+        .catch((reason) => {
+          if (active) error(reason)
+        })
     }
     return () => {
       active = false
     }
   }, [
-    view,
+    needsOverlay,
     image,
     pageEntries.rows,
     pageValues,
@@ -185,27 +255,211 @@ export function Preview({
   const updateStyle = (patch: Partial<OverlayStyle>) => {
     onStyleChange?.({ ...style, ...patch })
   }
+
+  useEffect(() => {
+    if (!scrollSignal) return
+    const target = boxRefs.current.get(scrollSignal.index)
+    target?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+  }, [scrollSignal])
+
+  const canvasStyle = useMemo(() => {
+    if (zoom === 'fit') return { width: '100%' }
+    if (naturalSize && naturalSize.width > 0) {
+      return { width: Math.round(naturalSize.width * zoom) + 'px' }
+    }
+    return { width: Math.round(zoom * 100) + '%' }
+  }, [zoom, naturalSize])
+
+  function syncCompareScroll(from: 'source' | 'overlay') {
+    if (syncingScroll.current && syncingScroll.current !== from) return
+    const src = from === 'source' ? sourcePaneRef.current : overlayPaneRef.current
+    const dst = from === 'source' ? overlayPaneRef.current : sourcePaneRef.current
+    if (!src || !dst) return
+    syncingScroll.current = from
+    dst.scrollLeft = src.scrollLeft
+    dst.scrollTop = src.scrollTop
+    window.requestAnimationFrame(() => {
+      if (syncingScroll.current === from) syncingScroll.current = null
+    })
+  }
+
+  async function copyOverlayPng() {
+    if (!overlay) return
+    if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+      toast(
+        t(
+          '当前浏览器不支持复制图片，请使用 PNG 下载。',
+          'Image copy is unavailable here. Download the PNG instead.',
+        ),
+        true,
+      )
+      return
+    }
+    try {
+      const blob = dataUrlToBlob(overlay)
+      await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })])
+      toast(t('译图已复制', 'Overlay image copied'))
+    } catch {
+      toast(
+        t(
+          '复制图片失败，请检查剪贴板权限或使用 PNG 下载。',
+          'Failed to copy image. Check clipboard permissions or download PNG.',
+        ),
+        true,
+      )
+    }
+  }
+
+  function renderCanvas(src: string, alt: string, trackRefs: boolean) {
+    return (
+      <div class="preview-canvas" style={canvasStyle} data-zoom={String(zoom)}>
+        <img
+          alt={alt}
+          src={src}
+          onLoad={(e) => {
+            const img = e.currentTarget
+            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+              setNaturalSize((cur) =>
+                cur && cur.width === img.naturalWidth && cur.height === img.naturalHeight
+                  ? cur
+                  : { width: img.naturalWidth, height: img.naturalHeight },
+              )
+            }
+          }}
+        />
+        {pageEntries.rows.length > 0 && (
+          <div class="preview-boxes" aria-label={t('文本区域标注', 'Text region boxes')}>
+            {pageEntries.rows.map((row, idx) => {
+              const rowIndex = pageEntries.indices[idx]
+              const box = row.box!
+              const isActive = activeRow === rowIndex
+              const isHovered = hoveredRow === rowIndex
+              return (
+                <button
+                  key={rowIndex}
+                  type="button"
+                  ref={
+                    trackRefs
+                      ? (el) => {
+                          if (el) boxRefs.current.set(rowIndex, el)
+                          else boxRefs.current.delete(rowIndex)
+                        }
+                      : undefined
+                  }
+                  class={
+                    'preview-box' + (isActive ? ' is-active' : '') + (isHovered ? ' is-hovered' : '')
+                  }
+                  data-row-index={rowIndex}
+                  aria-pressed={isActive}
+                  aria-label={t(`定位段落 #${rowIndex + 1}`, `Jump to segment #${rowIndex + 1}`)}
+                  title={`#${rowIndex + 1}`}
+                  style={{
+                    left: `${box.x * 100}%`,
+                    top: `${box.y * 100}%`,
+                    width: `${box.width * 100}%`,
+                    height: `${box.height * 100}%`,
+                  }}
+                  onMouseEnter={() => onHoverRow?.(rowIndex)}
+                  onMouseLeave={() => onHoverRow?.(null)}
+                  onFocus={() => onHoverRow?.(rowIndex)}
+                  onBlur={() => onHoverRow?.(null)}
+                  onClick={() => onSelectRow?.(rowIndex)}
+                />
+              )
+            })}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div class="preview">
-      {hasBoxes && (
-        <div class="row">
+      <div class="preview-toolbar">
+        {hasBoxes && (
           <Tabs
-            value={view}
+            value={effectiveView}
             label={t('图片预览', 'Image preview')}
             items={[
               ['source', t('原图', 'Original')],
               ['translated', t('译图', 'Overlay')],
+              ['compare', t('对比', 'Compare')],
             ]}
             onSelect={setView}
           />
-          {view === 'translated' && overlay && (
-            <a href={overlay} download={name + '-' + page + '.png'} class="link">
-              <Download size={15} /> PNG
-            </a>
+        )}
+        <div class="preview-controls">
+          <div class="zoom-controls" role="group" aria-label={t('缩放预览', 'Preview zoom')}>
+            <button
+              type="button"
+              class="icon-button"
+              disabled={zoom === 'fit'}
+              title={t('缩小', 'Zoom out')}
+              aria-label={t('缩小', 'Zoom out')}
+              onClick={() => setZoom((z) => stepZoom(z, -1))}
+            >
+              <ZoomOut size={15} />
+            </button>
+            {ZOOM_STEPS.map((level) => (
+              <button
+                key={String(level)}
+                type="button"
+                class="zoom-pill"
+                aria-pressed={zoom === level}
+                onClick={() => setZoom(level)}
+              >
+                {level === 'fit' ? t('适应', 'Fit') : Math.round(level * 100) + '%'}
+              </button>
+            ))}
+            <button
+              type="button"
+              class="icon-button"
+              disabled={zoom === 2}
+              title={t('放大', 'Zoom in')}
+              aria-label={t('放大', 'Zoom in')}
+              onClick={() => setZoom((z) => stepZoom(z, 1))}
+            >
+              <ZoomIn size={15} />
+            </button>
+          </div>
+          {onToggleWide && (
+            <button
+              type="button"
+              class="icon-button"
+              aria-pressed={widePreview}
+              title={
+                widePreview
+                  ? t('恢复等宽分栏', 'Reset equal split')
+                  : t('加宽预览栏', 'Widen preview pane')
+              }
+              aria-label={
+                widePreview
+                  ? t('恢复等宽分栏', 'Reset equal split')
+                  : t('加宽预览栏', 'Widen preview pane')
+              }
+              onClick={onToggleWide}
+            >
+              <Columns2 size={15} />
+            </button>
+          )}
+          {needsOverlay && overlay && (
+            <div class="preview-export-actions">
+              <button
+                type="button"
+                class="link"
+                title={t('复制译图 PNG', 'Copy overlay PNG')}
+                onClick={() => void copyOverlayPng()}
+              >
+                <Copy size={14} /> {t('复制 PNG', 'Copy PNG')}
+              </button>
+              <a href={overlay} download={name + '-' + page + '.png'} class="link">
+                <Download size={15} /> PNG
+              </a>
+            </div>
           )}
         </div>
-      )}
-      {hasBoxes && view === 'translated' && onStyleChange && (
+      </div>
+      {hasBoxes && needsOverlay && onStyleChange && (
         <div class="overlay-style-bar" role="region" aria-label={t('译图样式', 'Overlay style')}>
           <label class="overlay-style-field">
             <span>{t('背景', 'Fill')}</span>
@@ -325,12 +579,46 @@ export function Preview({
         </div>
       )}
       {image ? (
-        <img
-          alt={t('原文件预览', 'File preview')}
-          src={view === 'translated' && hasBoxes ? overlay || image : image}
-        />
+        effectiveView === 'compare' ? (
+          <div class="preview-compare">
+            <div class="preview-compare-col">
+              <div class="preview-caption">{t('原图', 'Original')}</div>
+              <div
+                ref={sourcePaneRef}
+                class="preview-viewport"
+                data-compare-pane="source"
+                onScroll={() => syncCompareScroll('source')}
+              >
+                {renderCanvas(image, t('原文件预览', 'Original preview'), true)}
+              </div>
+            </div>
+            <div class="preview-compare-col">
+              <div class="preview-caption">{t('译图', 'Overlay')}</div>
+              <div
+                ref={overlayPaneRef}
+                class="preview-viewport"
+                data-compare-pane="overlay"
+                onScroll={() => syncCompareScroll('overlay')}
+              >
+                {renderCanvas(overlay || image, t('译文叠加预览', 'Translated overlay preview'), false)}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div class="preview-viewport">
+            {renderCanvas(
+              effectiveView === 'translated' ? overlay || image : image,
+              effectiveView === 'translated'
+                ? t('译文叠加预览', 'Translated overlay preview')
+                : t('原文件预览', 'File preview'),
+              true,
+            )}
+          </div>
+        )
       ) : (
-        <LoaderCircle size={21} class="spin" />
+        <div class="preview-loading">
+          <LoaderCircle size={21} class="spin" />
+        </div>
       )}
     </div>
   )
@@ -373,10 +661,19 @@ export function Documents({
   const [overlayStyle, setOverlayStyle] = useState<OverlayStyle>(DEFAULT_OVERLAY_STYLE)
   const [dragging, drag] = useState(false)
   const [printing, print] = useState(false)
+  const [activeRow, setActiveRow] = useState<number | null>(null)
+  const [hoveredRow, setHoveredRow] = useState<number | null>(null)
+  const [previewScrollSignal, setPreviewScrollSignal] = useState<{ index: number; seq: number } | null>(
+    null,
+  )
+  const [splitRatio, setSplitRatio] = useState(50)
   const picker = useRef<HTMLInputElement>(null)
   const runner = useRef<BatchTranslationHandle | null>(null)
   const parsing = useRef<AbortController>(null)
   const langPair = useRef<[typeof s.source, typeof s.target]>([s.source, s.target])
+  const splitViewRef = useRef<HTMLDivElement>(null)
+  const rowRefs = useRef<Map<number, HTMLDivElement>>(new Map())
+  const scrollSeq = useRef(0)
   const busy = status !== 'idle' || editing !== undefined || editingSource !== undefined
   const rows = useMemo(() => {
     const baseRows = model?.rows ?? emptyRows
@@ -515,6 +812,9 @@ export function Documents({
     setFailure('')
     setValues([])
     setErrors({})
+    setActiveRow(null)
+    setHoveredRow(null)
+    setPreviewScrollSignal(null)
     setStale(new Set())
     if (clearDocumentEdits) {
       setSourceEdits({})
@@ -522,6 +822,37 @@ export function Documents({
       setOverlayStyle(DEFAULT_OVERLAY_STYLE)
     }
     go(1)
+  }
+  useEffect(() => {
+    setActiveRow(null)
+    setHoveredRow(null)
+    setPreviewScrollSignal(null)
+  }, [page, model])
+  async function copyText(text: string, successMessage: string) {
+    if (!text) return
+    try {
+      await navigator.clipboard.writeText(text)
+      toast(successMessage)
+    } catch {
+      toast(t('复制失败，请手动选中复制。', 'Copy failed. Select the text to copy manually.'), true)
+    }
+  }
+  function selectRowFromPreview(index: number) {
+    setActiveRow(index)
+    rowRefs.current.get(index)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }
+  function selectRowFromList(index: number) {
+    setActiveRow(index)
+    scrollSeq.current += 1
+    setPreviewScrollSignal({ index, seq: scrollSeq.current })
+  }
+  function clampSplit(value: number) {
+    return Math.max(35, Math.min(75, Math.round(value)))
+  }
+  function resizeSplit(clientX: number) {
+    const rect = splitViewRef.current?.getBoundingClientRect()
+    if (!rect || rect.width <= 0) return
+    setSplitRatio(clampSplit(((clientX - rect.left) / rect.width) * 100))
   }
   function close() {
     reset(true)
@@ -649,81 +980,46 @@ export function Documents({
     }
   }
 
-  async function translateRow(i: number) {
-    if (!model || busy || muted.has(i)) return
-    const row = rows[i]
-    if (!row) return
-    setStatus('translate')
-    setFailure('')
-    const nextStale = new Set(stale)
-    const handle = startBatchTranslation({
-      settings: s,
-      rows,
-      indices: [i],
-      initialValues: values,
-      initialErrors: errors,
-      concurrency: 1,
-      throttleMs: 0,
-      shouldTranslate: () => true,
-      previousSource: (_rows, idx) => previousSource(idx),
-      prepare: config.approved
-        ? undefined
-        : async () => {
-            await confirmProvider(s)
-            await reload()
-          },
-      onRowTranslated: (idx) => {
-        nextStale.delete(idx)
-      },
-      onCommit: (snapshot) => {
-        setValues(snapshot.values)
-        setErrors(snapshot.errors)
-        setStale(new Set(nextStale))
-      },
-      onFatal: (e) => {
-        setFailure(explain(e, s.locale))
-      },
-    })
-    runner.current = handle
-    try {
-      await handle.promise
-    } finally {
-      if (runner.current === handle) {
-        runner.current = null
-        setStatus('idle')
-      }
-    }
-  }
-
-  async function start(onlyPage = false) {
+  async function start(onlyPage = false, single?: number) {
     if (!model || busy) return
+    const indices = (onlyPage ? visible : indexed)
+      .filter(
+        ({ i }) =>
+          (single === undefined || single === i) && !muted.has(i) && (!values[i] || stale.has(i)),
+      )
+      .map(({ i }) => i)
+    if (!indices.length) return
+    // Retain the last result while edits are pending. A stopped or failed
+    // retranslation must not erase a user's reviewed output.
+    const initialValues = values.slice()
+    for (const i of indices) initialValues[i] = ''
     setStatus('translate')
     setFailure('')
-    const nextStale = new Set(stale)
-    const indices = (onlyPage ? visible : indexed).filter(({ i }) => !muted.has(i)).map(({ i }) => i)
     const handle = startBatchTranslation({
       settings: s,
       rows,
       indices,
-      initialValues: values,
+      previousSource,
+      initialValues,
       initialErrors: errors,
       concurrency: s.provider === 'native' ? 1 : 3,
       throttleMs: 130,
-      shouldTranslate: (i, value) => !value || stale.has(i),
-      previousSource: (_rows, i) => previousSource(i),
       prepare: config.approved
         ? undefined
         : async () => {
             await confirmProvider(s)
             await reload()
           },
-      onRowTranslated: (i) => {
-        nextStale.delete(i)
-      },
       onCommit: (snapshot) => {
-        setValues(snapshot.values)
+        const next = snapshot.values.slice()
+        const remainingStale = new Set(stale)
+        for (const i of indices) {
+          if (next[i]) remainingStale.delete(i)
+          else next[i] = values[i] ?? ''
+        }
+        setValues(next)
+        setStale(remainingStale)
         setErrors(snapshot.errors)
-        setStale(new Set(nextStale))
       },
       onFatal: (e) => {
         setFailure(explain(e, s.locale))
@@ -736,7 +1032,7 @@ export function Documents({
       if (
         !result.stopped &&
         !result.halted &&
-        !Object.keys(result.errors).length &&
+        !Object.keys(result.errors).some((key) => !muted.has(Number(key))) &&
         activeCount > 0 &&
         rows.every((_, i) => muted.has(i) || Boolean(result.values[i]))
       )
@@ -1084,6 +1380,26 @@ export function Documents({
             />
             <div class="actions">
               <button
+                type="button"
+                class="secondary copy-page-btn"
+                disabled={!visible.length}
+                title={t('复制本页内容', 'Copy current page')}
+                onClick={() =>
+                  void copyText(
+                    pageCopyText(
+                      visible.filter(({ i }) => !muted.has(i)),
+                      values,
+                      mode,
+                    ),
+                    t('本页内容已复制', 'Page text copied'),
+                  )
+                }
+              >
+                <Copy size={14} />
+                {t('复制本页', 'Copy page')}
+              </button>
+              <button
+                type="button"
                 class="icon-button"
                 disabled={page === 1 || editing !== undefined || editingSource !== undefined}
                 title={t('上一页', 'Previous')}
@@ -1095,6 +1411,7 @@ export function Documents({
                 {page} / {pages}
               </span>
               <button
+                type="button"
                 class="icon-button"
                 title={t('下一页', 'Next')}
                 disabled={page === pages || editing !== undefined || editingSource !== undefined}
@@ -1104,18 +1421,68 @@ export function Documents({
               </button>
             </div>
           </div>
-          <div class={'card doc-view' + (model.image ? ' split-view' : '')}>
+          <div
+            ref={splitViewRef}
+            class={'card doc-view' + (model.image ? ' split-view' : '')}
+            style={model.image ? { '--split': splitRatio + '%' } : undefined}
+          >
             {model.image && (
-              <Preview
-                model={model}
-                page={page}
-                values={values}
-                name={base}
-                rows={rows}
-                muted={muted}
-                style={overlayStyle}
-                onStyleChange={setOverlayStyle}
-              />
+              <>
+                <Preview
+                  model={model}
+                  page={page}
+                  values={values}
+                  name={base}
+                  rows={rows}
+                  muted={muted}
+                  style={overlayStyle}
+                  onStyleChange={setOverlayStyle}
+                  activeRow={activeRow}
+                  hoveredRow={hoveredRow}
+                  scrollSignal={previewScrollSignal}
+                  onSelectRow={selectRowFromPreview}
+                  onHoverRow={setHoveredRow}
+                  widePreview={splitRatio > 50}
+                  onToggleWide={() => setSplitRatio((r) => (r > 50 ? 50 : 66))}
+                />
+                <div
+                  class="split-handle"
+                  role="separator"
+                  tabIndex={0}
+                  aria-orientation="vertical"
+                  aria-label={t('调整预览栏宽度', 'Resize preview pane')}
+                  aria-valuemin={35}
+                  aria-valuemax={75}
+                  aria-valuenow={splitRatio}
+                  title={t('拖动或按方向键调整预览宽度', 'Drag or use arrow keys to resize preview')}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0 || !e.isPrimary) return
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                  }}
+                  onPointerMove={(e) => {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) resizeSplit(e.clientX)
+                  }}
+                  onDblClick={() => setSplitRatio(50)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowLeft') {
+                      e.preventDefault()
+                      setSplitRatio((r) => clampSplit(r - 5))
+                    } else if (e.key === 'ArrowRight') {
+                      e.preventDefault()
+                      setSplitRatio((r) => clampSplit(r + 5))
+                    } else if (e.key === 'Home') {
+                      e.preventDefault()
+                      setSplitRatio(35)
+                    } else if (e.key === 'End') {
+                      e.preventDefault()
+                      setSplitRatio(75)
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setSplitRatio((r) => (r > 50 ? 50 : 66))
+                    }
+                  }}
+                />
+              </>
             )}
             <div class="extracted">
               {!visible.length && (
@@ -1130,7 +1497,27 @@ export function Documents({
                   editingSource !== i &&
                   (isStale || (Object.hasOwn(sourceEdits, i) && !values[i]))
                 return (
-                  <div class={'doc-row' + (isMuted ? ' muted' : '')} key={i}>
+                  <div
+                    class={
+                      'doc-row' +
+                      (isMuted ? ' muted' : '') +
+                      (activeRow === i ? ' is-active' : '') +
+                      (hoveredRow === i ? ' is-hovered' : '')
+                    }
+                    key={i}
+                    data-row-index={i}
+                    ref={(el) => {
+                      if (el) rowRefs.current.set(i, el)
+                      else rowRefs.current.delete(i)
+                    }}
+                    onMouseEnter={() => setHoveredRow(i)}
+                    onMouseLeave={() => setHoveredRow((cur) => (cur === i ? null : cur))}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement | null
+                      if (target?.closest?.('button, textarea, a, input')) return
+                      selectRowFromList(i)
+                    }}
+                  >
                     <div class="row">
                       <small>
                         {r.section && !model.image ? t('章节 ', 'Section ') + r.section + '  ·  ' : ''}#
@@ -1147,6 +1534,29 @@ export function Documents({
                         ) : null}
                       </small>
                       <div class="actions">
+                        {!isMuted && editing !== i && editingSource !== i && (
+                          <button
+                            type="button"
+                            class="icon-button"
+                            title={
+                              values[i] ? t('复制译文', 'Copy translation') : t('复制原文', 'Copy text')
+                            }
+                            aria-label={
+                              values[i] ? t('复制译文', 'Copy translation') : t('复制原文', 'Copy text')
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              void copyText(
+                                rowCopyText(r, values[i] ?? ''),
+                                values[i]
+                                  ? t('译文已复制', 'Translation copied')
+                                  : t('原文已复制', 'Text copied'),
+                              )
+                            }}
+                          >
+                            <Copy size={15} />
+                          </button>
+                        )}
                         {errors[i] && !isMuted && (
                           <button class="link" disabled={busy} onClick={() => start(true)}>
                             <RefreshCw size={14} />
@@ -1154,7 +1564,7 @@ export function Documents({
                           </button>
                         )}
                         {canTranslateRow && (
-                          <button class="link" disabled={busy} onClick={() => translateRow(i)}>
+                          <button class="link" disabled={busy} onClick={() => start(false, i)}>
                             <Languages size={14} />
                             {values[i] ? t('重译此段', 'Re-translate') : t('翻译此段', 'Translate row')}
                           </button>

@@ -30,15 +30,13 @@ export type BatchTranslationOptions = {
   settings: Settings
   rows: readonly Row[]
   indices?: readonly number[]
+  previousSource?: (index: number) => string | undefined
   initialValues?: readonly string[]
   initialErrors?: Readonly<Record<number, string>>
   concurrency?: number
   throttleMs?: number
   nonFatalErrors?: readonly string[]
   prepare?: () => Promise<void>
-  shouldTranslate?: (index: number, currentValue: string) => boolean
-  previousSource?: (rows: readonly Row[], index: number) => string | undefined
-  onRowTranslated?: (index: number, value: string) => void
   onCommit?: (snapshot: BatchTranslationSnapshot) => void
   onFatal?: (error: unknown, index?: number) => void
   translate?: (
@@ -66,14 +64,10 @@ export function startBatchTranslation(options: BatchTranslationOptions): BatchTr
   const concurrency = Math.max(1, options.concurrency ?? 1)
   const throttleMs = options.throttleMs ?? 130
   const nonFatal = new Set<string>(options.nonFatalErrors ?? NON_FATAL_ROW_ERRORS)
-  const shouldTranslate = options.shouldTranslate ?? ((_i: number, value: string) => !value)
-  const getPreviousSource = options.previousSource ?? previousRowSource
   const values = Array.from({ length: options.rows.length }, (_, i) => options.initialValues?.[i] ?? '')
   const errors: Record<number, string> = { ...(options.initialErrors ?? {}) }
   const sourceIndices = options.indices ?? options.rows.map((_, i) => i)
-  const work = sourceIndices.filter(
-    (i) => i >= 0 && i < options.rows.length && shouldTranslate(i, values[i]),
-  )
+  const work = sourceIndices.filter((i) => i >= 0 && i < options.rows.length && !values[i])
 
   let cursor = 0
   let active = true
@@ -121,14 +115,15 @@ export function startBatchTranslation(options: BatchTranslationOptions): BatchTr
           while (cursor < work.length && active && !halted) {
             const i = work[cursor++]
             const row = options.rows[i]
-            const previous = getPreviousSource(options.rows, i)
+            const previous = options.previousSource
+              ? options.previousSource(i)
+              : previousRowSource(options.rows, i)
             try {
               const text = await translateFn(options.settings, row.source, id, { previous })
               if (!active) return
               values[i] = text
               delete errors[i]
               dirty = true
-              options.onRowTranslated?.(i, text)
             } catch (err) {
               if (!active) return
               const code = codeOf(err)

@@ -371,6 +371,69 @@ test('native HTML5 subtitle tracks translate only showing cues and clear on trac
   await overlay.waitFor({ state: 'detached' })
   await command('captions')
 })
+test('native HTML5 video fullscreen keeps bilingual captions centered and lets player clicks through', async (t) => {
+  const { site, save } = await setup(t)
+  await save()
+  const { page, command } = await site(
+    '<div style="position:relative;width:720px;height:400px;margin:40px auto"><video id="video" muted width="720" height="400" style="display:block;width:720px;height:400px"></video></div><button id="fs" type="button">Fullscreen</button>',
+  )
+  await page.evaluate(async () => {
+    window.videoClicks = 0
+    const video = document.querySelector('video')
+    video.addEventListener('click', () => {
+      window.videoClicks++
+    })
+    document.querySelector('#fs').addEventListener('click', () => {
+      void video.requestFullscreen()
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = 720
+    canvas.height = 400
+    const ctx = canvas.getContext('2d')
+    video.srcObject = canvas.captureStream(3)
+    ctx.fillStyle = '#182430'
+    ctx.fillRect(0, 0, 720, 400)
+    const track = video.addTextTrack('subtitles', 'English', 'en')
+    track.mode = 'showing'
+    track.addCue(new VTTCue(0, 60, 'Fullscreen caption'))
+    await video.play()
+  })
+  await command('captions')
+  const host = page.locator('[data-open-translate=captions]')
+  const overlay = page.locator('[data-open-translate=captions] div')
+  await overlay.filter({ hasText: 'Fullscreen caption' }).waitFor()
+
+  // Enter native <video> fullscreen via user gesture
+  await page.locator('#fs').click()
+  await eventually(() =>
+    page.evaluate(() => document.fullscreenElement === document.querySelector('video')),
+  )
+  await eventually(() =>
+    host.evaluate(
+      (el) =>
+        el.parentElement === document.documentElement &&
+        el.getAttribute('popover') === 'manual' &&
+        el.matches(':popover-open'),
+    ),
+  )
+  const fsBoxBefore = await overlay.boundingBox()
+  assert.ok(fsBoxBefore && fsBoxBefore.width > 0 && fsBoxBefore.height > 0)
+
+  const center = fsBoxBefore.x + fsBoxBefore.width / 2
+  assert.ok(Math.abs(center - (await page.evaluate(() => innerWidth)) / 2) < 2)
+  await page.mouse.click(center, fsBoxBefore.y + fsBoxBefore.height / 2)
+  assert.equal(await page.evaluate(() => window.videoClicks), 1)
+  await page.evaluate(() => document.exitFullscreen())
+  await eventually(() => page.evaluate(() => document.fullscreenElement === null))
+  await eventually(() => host.evaluate((el) => !el.hasAttribute('popover')))
+  const windowedVideo = await page.locator('video').boundingBox()
+  const windowedCaption = await overlay.boundingBox()
+  assert.ok(windowedVideo && windowedCaption)
+  const bottom = windowedCaption.y + windowedCaption.height - windowedVideo.y
+  assert.ok(Math.abs(bottom / windowedVideo.height - 0.78) < 0.05)
+  await command('captions')
+})
+
 test('site-specific reading style and custom caption rules respect excluded regions and invisible text', async (t) => {
   const { site, save, calls } = await setup(t)
   await save({

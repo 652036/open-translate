@@ -25,5 +25,29 @@
   },
   "toggleCaptions": {
     "message": "開關雙語字幕"
+  },
+  "modeDual": {
+    "message": "顯示模式：雙語對照"
+  },
+  "modeOnly": {
+    "message": "顯示模式：僅譯文"
+  },
+  "translatePdf": {
+    "message": "翻譯 PDF 連結"
+  },
+  "badgeBusy": {
+    "message": "Open Translate · 開譯 — 正在翻譯..."
+  },
+  "badgeActive": {
+    "message": "Open Translate · 開譯 — 已翻譯"
+  },
+  "badgeCaptions": {
+    "message": "Open Translate · 開譯 — 雙語字幕已開啟"
+  },
+  "badgeBlocked": {
+    "message": "Open Translate · 開譯 — 此站已停用翻譯"
+  },
+  "badgeError": {
+    "message": "Open Translate · 開譯 — 翻譯出錯"
   }
 }

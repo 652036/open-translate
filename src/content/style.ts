@@ -1,9 +1,28 @@
+const sheets = new WeakMap<object, Map<string, CSSStyleSheet>>()
+
+function getSheet(doc: object, text: string): CSSStyleSheet {
+  let byText = sheets.get(doc)
+  let style = byText?.get(text)
+  if (!style) {
+    style = new CSSStyleSheet()
+    style.replaceSync(text)
+    if (!byText) {
+      byText = new Map()
+      sheets.set(doc, byText)
+    }
+    byText.set(text, style)
+  }
+  return style
+}
+
 /** Constructed styles also work on pages that forbid inline style elements. */
 export function addSheet(target: ShadowRoot | Document, text: string) {
   try {
-    const style = new CSSStyleSheet()
-    style.replaceSync(text)
-    target.adoptedStyleSheets = [...target.adoptedStyleSheets, style]
+    const adopted = target.adoptedStyleSheets
+    if (!adopted) throw new Error('adoptedStyleSheets unavailable')
+    const doc = (target instanceof Document ? target : target.ownerDocument) ?? document
+    const style = getSheet(doc, text)
+    if (!adopted.includes(style)) target.adoptedStyleSheets = [...adopted, style]
   } catch {
     const style = document.createElement('style')
     style.textContent = text
