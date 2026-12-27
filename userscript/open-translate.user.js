@@ -11272,12 +11272,13 @@
   }
 
   // src/background/models.ts
+  function validateApiKey(provider, key) {
+    if (!key && !engine(provider).free) throw new Error("key");
+    if (key && (key.length > 4096 || /[\r\n]/.test(key))) throw new Error("key");
+  }
   function modelHeaders(provider, key) {
     let headers = {};
-    if (!key && !engine(provider).free) throw new Error("key");
-    if (!key) return headers;
-    if (key.length > 4096 || /[\r\n]/.test(key)) throw new Error("key");
-    return provider === "gemini" ? headers["x-goog-api-key"] = key : provider === "claude" ? (headers["x-api-key"] = key, headers["anthropic-version"] = "2023-06-01", headers["anthropic-dangerous-direct-browser-access"] = "true") : (headers.Authorization = "Bearer " + key, provider === "github" && (headers.Accept = "application/vnd.github+json", headers["X-GitHub-Api-Version"] = "2026-03-10")), headers;
+    return validateApiKey(provider, key), key && (provider === "gemini" ? headers["x-goog-api-key"] = key : provider === "claude" ? (headers["x-api-key"] = key, headers["anthropic-version"] = "2023-06-01", headers["anthropic-dangerous-direct-browser-access"] = "true") : (headers.Authorization = "Bearer " + key, provider === "github" && (headers.Accept = "application/vnd.github+json", headers["X-GitHub-Api-Version"] = "2026-03-10"))), headers;
   }
   function modelRequest(provider, endpoint2, key) {
     if (!engine(provider).model) throw new Error("modelsPath");
@@ -11333,8 +11334,9 @@
       "&nbsp;": " "
     };
     return text.replace(/&(?:amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[\da-f]{1,6});/gi, (s3) => {
-      if (values[s3]) return values[s3];
-      let n2 = s3[2] === "x" ? Number.parseInt(s3.slice(3, -1), 16) : Number(s3.slice(2, -1));
+      let entity = s3.toLowerCase();
+      if (values[entity]) return values[entity];
+      let n2 = entity[2] === "x" ? Number.parseInt(entity.slice(3, -1), 16) : Number(entity.slice(2, -1));
       return n2 >= 0 && n2 <= 1114111 ? String.fromCodePoint(n2) : s3;
     });
   }
@@ -11389,7 +11391,7 @@
   }
   function buildRequest(job) {
     let { provider, profile, key, text, source, target } = job, e3 = engine(provider), url = translationURL(provider, profile);
-    if (!key && !e3.free) throw new Error("key");
+    validateApiKey(provider, key);
     let headers = {
       "Content-Type": "application/json",
       ...e3.model && modelHeaders(provider, key)
@@ -11518,20 +11520,23 @@
         break;
       case "claude":
         if (data?.stop_reason === "max_tokens") throw new Error("length");
-        result = data?.content?.find?.((part) => part?.type === "text")?.text;
+        Array.isArray(data?.content) && (result = data.content.filter(
+          (part) => !!part && typeof part == "object" && part.type === "text" && typeof part.text == "string"
+        ).map((part) => part.text).join(""));
         break;
       case "gemini":
         if (data?.candidates?.[0]?.finishReason === "MAX_TOKENS") throw new Error("length");
         result = data?.candidates?.[0]?.content?.parts?.filter?.((part) => !part.thought)?.map?.((part) => part.text).join("");
         break;
     }
-    if (typeof result != "string" || !result.trim() || result.length > 5e4) throw new Error("response");
+    if (typeof result != "string" || result.length > 5e4) throw new Error("response");
+    let output = result;
     if (provider === "bing" && useMicrosoftMarkers(original)) {
-      let pattern = /[{}]/.test(original) ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi, restored = result.replace(pattern, "⟦$1⟧");
-      if (/OTM\s*\d+\s*Q/i.test(restored)) throw new Error("markers");
-      return restored;
-    }
-    return provider === "mymemory" || provider === "googleCloud" ? unescapeHtml(result) : result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, "");
+      let pattern = /[{}]/.test(original) ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi;
+      if (output = result.replace(pattern, "⟦$1⟧"), /OTM\s*\d+\s*Q/i.test(output)) throw new Error("markers");
+    } else provider === "mymemory" || provider === "googleCloud" ? output = unescapeHtml(result) : supportsPrompt(provider) && (output = result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, ""));
+    if (!output.trim() || output.length > 5e4) throw new Error("response");
+    return output;
   }
   function extractTranslation(job, raw) {
     let text = extract(job.provider, raw, job.text), data = raw, code;
