@@ -1151,6 +1151,59 @@ test('auto and page modes stay idle with zero timers for paused, ended, or off-s
   }
 })
 
+test('page mode follows a paused showing track across gaps without polling or prefetching', async () => {
+  resetStandbyEnv('www.youtube.com')
+  const sent: string[] = []
+  const handler = fakeChromeHandler!
+  fakeChromeHandler = (msg) => {
+    if (msg.type === 'translate') sent.push((msg.data as { text: string }).text)
+    return handler(msg)
+  }
+  const cues = [
+    { startTime: 1, endTime: 2, text: 'First line.' },
+    { startTime: 2, endTime: 3, text: 'Second line.' },
+  ]
+  const track = Object.assign(new EventTarget(), {
+    mode: 'showing',
+    kind: 'subtitles',
+    language: 'en',
+    cues,
+    activeCues: cues.slice(0, 0),
+  })
+  fakeVideo = new FakeVideo()
+  fakeVideo.paused = true
+  fakeVideo.currentTime = 0
+  fakeVideo.textTracks = [track as unknown as TextTrack]
+  fakeBody.children = [fakeVideo]
+  const captions = new Captions(
+    { ...defaults(), provider: 'google', target: 'zh-CN', captionPreload: true },
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const line = (captions as unknown as { line: FakeElement }).line
+  captions.setMode('page')
+  await advanceTo(1000)
+  assert.equal(timers.size, 0)
+  assert.deepEqual(sent, [])
+
+  fakeVideo.currentTime = 1.25
+  track.activeCues = [cues[0]]
+  track.dispatchEvent(new Event('cuechange'))
+  await advanceTo(2000)
+  assert.equal(line.textContent, '译:First line.')
+  assert.deepEqual(sent, ['First line.'])
+  assert.equal(timers.size, 0)
+
+  track.activeCues = []
+  track.dispatchEvent(new Event('cuechange'))
+  await advanceTo(3000)
+  assert.equal(line.textContent, '')
+  assert.equal(timers.size, 0)
+  assert.deepEqual(sent, ['First line.'])
+  captions.setMode('off')
+})
+
 test('a playing video that scrolls into view wakes captions without another play event', async () => {
   resetStandbyEnv('www.youtube.com')
   const original = globalThis.IntersectionObserver

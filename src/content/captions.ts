@@ -20,10 +20,13 @@ export function hasCaptionSource(rule?: Rule, linked = false) {
   if (Object.hasOwn(meetings, location.hostname)) return true
   return !!(rule?.captionSelector && validSelector(rule.captionSelector))
 }
+function showingCaptionTrack(track: TextTrack) {
+  return track.mode === 'showing' && (track.kind === 'captions' || track.kind === 'subtitles')
+}
 function activeText(video: HTMLVideoElement): Cue | undefined {
   let gap: Cue | undefined
   for (const track of Array.from(video.textTracks)) {
-    if (track.mode !== 'showing' || !['captions', 'subtitles'].includes(track.kind)) continue
+    if (!showingCaptionTrack(track)) continue
     let cues: TextTrackCue[]
     try {
       cues = Array.from(track.activeCues ?? [])
@@ -198,10 +201,12 @@ function currentCue(
   const meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : undefined
   const alwaysScan = manual || !!meeting || !!selectorOverride
   if (!rawVideos.length && (linked || !alwaysScan)) return
-  const needPlayingOnly = !alwaysScan && !allowPaused
+  const allowIdle = !linked && (alwaysScan || allowPaused)
   const videos = rawVideos.filter(
     (video) =>
-      (!needPlayingOnly || (!video.paused && !video.ended)) &&
+      (allowIdle ||
+        (!video.ended &&
+          (!video.paused || (linked && Array.from(video.textTracks).some(showingCaptionTrack))))) &&
       (!linked || !video.srcObject) &&
       (!include || video.closest(include)) &&
       (!skip || !video.closest(skip)) &&
@@ -221,6 +226,8 @@ function currentCue(
       gap ??= cue
     }
   }
+  // A paused linked player can expose a native track, but must not trigger a DOM scan.
+  if (linked && !playing.length) return gap
   const canScanPlayers = manual || allowPaused || playing.length > 0
   const selectors = selectorOverride
     ? [selectorOverride]
@@ -750,13 +757,15 @@ export class Captions {
         this.changed = now
       }
     }
-    if (!persistent && (!video || video.paused || video.ended) && !this.hasActiveOverlay()) {
+    if (this.linked && video?.paused && cue?.track) {
+      // Keep cuechange subscribed across gaps, without polling a paused player.
+      this.cancelTimer()
+    } else if (!persistent && (!video || video.paused || video.ended) && !this.hasActiveOverlay()) {
       this.enterStandby()
       return
+    } else {
+      this.schedule(this.nextPollDelay(cue))
     }
-    // Events handle timed cues and DOM edits. The fallback timer uses a slow
-    // safety interval when event-driven or after initial discovery misses.
-    this.schedule(this.nextPollDelay(cue))
     if (!cue) return
     if (video) {
       this.focus ??= {
