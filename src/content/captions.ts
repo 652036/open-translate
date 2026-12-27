@@ -5,19 +5,19 @@ import { compact, unspacedScript } from '../shared/text'
 import { twitter } from './twitter'
 import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './media'
 import { CaptionBuffer, cueText, translatable } from './caption-buffer'
-import { players, meetings, xCaptions } from './caption-selectors'
+import { players, meetingSelector, xCaptions } from './caption-selectors'
 
 export function supportsPageCaptions(rule?: Rule) {
   return (
     !rule?.captionSelector &&
-    !Object.hasOwn(meetings, location.hostname) &&
-    !/(?:^|\.)(?:zoom\.us|teams\.cloud\.microsoft|webex\.com)$/.test(location.hostname)
+    !meetingSelector(location.hostname) &&
+    !/(?:^|\.)webex\.com$/i.test(location.hostname)
   )
 }
 export function hasCaptionSource(rule?: Rule, linked = false) {
   if (document.querySelector('video')) return true
   if (linked) return false
-  if (Object.hasOwn(meetings, location.hostname)) return true
+  if (meetingSelector(location.hostname)) return true
   return !!(rule?.captionSelector && validSelector(rule.captionSelector))
 }
 function showingCaptionTrack(track: TextTrack) {
@@ -198,7 +198,7 @@ function currentCue(
   const selectorOverride = rule?.captionSelector
   if ((skip && !validSelector(skip)) || (selectorOverride && !validSelector(selectorOverride))) return
   const rawVideos = Array.from(document.querySelectorAll('video'))
-  const meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : undefined
+  const meeting = meetingSelector(location.hostname)
   const alwaysScan = manual || !!meeting || !!selectorOverride
   if (!rawVideos.length && (linked || !alwaysScan)) return
   const allowIdle = !linked && (alwaysScan || allowPaused)
@@ -276,23 +276,19 @@ function currentCue(
     let container: Element | undefined
     let originalTop: number | undefined
     const lines: string[] = []
+    const pageLevel = !linked && (meeting === selector || !!selectorOverride)
     for (const el of meeting === selector ? parts.slice(-1) : parts) {
       if (meeting !== selector && el.parentElement?.closest(selector)) continue
       if (include && !el.closest(include)) continue
-      const owner = ownerOf(el)
+      const detected = ownerOf(el)
+      const owner = detected === null && pageLevel ? undefined : detected
       if (owner === null || (owner && !selected.includes(owner))) continue
-      if (
-        !owner &&
-        (linked ||
-          (twitter && !selectorOverride) ||
-          (videos.length > 1 && !selectorOverride && meeting !== selector))
-      )
-        continue
+      if (!owner && !pageLevel && (linked || twitter || videos.length > 1)) continue
       if (lines.length && owner !== video) continue
       const line = captionText(el, skip)
       if (!line.trim()) continue
       video = owner
-      if (owner) originalTop = Math.min(originalTop ?? Infinity, el.getBoundingClientRect().top)
+      originalTop = Math.min(originalTop ?? Infinity, el.getBoundingClientRect().top)
       container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el
       lines.push(line)
     }
@@ -568,7 +564,7 @@ export class Captions {
   private alwaysActive() {
     if (this.mode === 'manual') return true
     if (this.linked) return false
-    if (Object.hasOwn(meetings, location.hostname)) return true
+    if (meetingSelector(location.hostname)) return true
     return !!(this.rule?.captionSelector && validSelector(this.rule.captionSelector))
   }
   private hasActiveOverlay() {
