@@ -6,6 +6,7 @@ import {
   type Mode,
   type Output,
   type Row,
+  MAX_ROW_CHARS,
   createRowLimiter,
   outputRow,
 } from './model'
@@ -84,9 +85,10 @@ function analyzeBraceBlock(
 function collapseSpacesOutsideBraces(text: string): string {
   if (!text.includes('  ') && !text.includes('\t')) return text
   let out = ''
+  const lastBrace = text.lastIndexOf('}')
   let i = 0
   while (i < text.length) {
-    if (text[i] === '{') {
+    if (text[i] === '{' && i < lastBrace) {
       const close = text.indexOf('}', i + 1)
       if (close >= 0) {
         out += text.slice(i, close + 1)
@@ -117,6 +119,7 @@ export function protectAss(text: string) {
   const mask = (token: MaskedToken) => `⟦${tokens.push(token) - 1}⟧`
   let source = ''
   let drawing = false
+  const lastBrace = text.lastIndexOf('}')
   let i = 0
 
   while (i < text.length) {
@@ -133,7 +136,7 @@ export function protectAss(text: string) {
     }
 
     // Brace block `{...}` (override tags or inline comment)
-    if (ch === '{') {
+    if (ch === '{' && i < lastBrace) {
       const close = text.indexOf('}', i + 1)
       if (close >= 0) {
         const raw = text.slice(i, close + 1)
@@ -147,7 +150,7 @@ export function protectAss(text: string) {
 
     // Vector drawing commands between `\p<n>` (n > 0) and `\p0` (or end of line)
     if (drawing) {
-      const nextBrace = text.indexOf('{', i)
+      const nextBrace = i < lastBrace ? text.indexOf('{', i + 1) : -1
       const end = nextBrace >= 0 ? nextBrace : text.length
       source += mask({ kind: 'drawing', raw: text.slice(i, end) })
       i = end
@@ -178,18 +181,25 @@ export function protectAss(text: string) {
       .replace(/[ \t]{2,}/g, ' ')
       .trim()
 
-  const restoreOnly = (value: string) =>
+  // Only protected tokens from the original subtitle may introduce ASS instructions.
+  const escapeText = (value: string) =>
     value
+      .replace(/\r\n?|\n/g, ' ')
+      .replace(/\{/g, '｛')
+      .replace(/\}/g, '｝')
+      .replace(/\\/g, '＼')
+
+  const restoreOnly = (value: string) =>
+    escapeText(value)
       .replace(marker, (_, id) => {
         const token = tokens[Number(id)]
         if (!token) return ''
         return token.kind === 'block' ? token.only : token.raw
       })
-      .replace(/\r?\n/g, ' ')
       .trim()
 
   const restoreDual = (value: string) => {
-    const restored = value
+    const restored = escapeText(value)
       .replace(marker, (_, id) => {
         const token = tokens[Number(id)]
         if (!token) return ''
@@ -197,7 +207,6 @@ export function protectAss(text: string) {
         if (token.kind === 'block') return token.dual
         return ''
       })
-      .replace(/\r?\n/g, ' ')
     return collapseSpacesOutsideBraces(restored).trim()
   }
 
@@ -220,62 +229,19 @@ function parseDialogueLine(
   line: string,
   format: EventFormat,
 ): { textStart: number; textEnd: number; label?: string } | null {
-  if (format.textIndex < 0) return null
+  // Only the final field may contain commas. Leave ambiguous custom formats untouched.
+  if (format.textIndex < 0 || format.textIndex !== format.fieldCount - 1) return null
   const prefixMatch = /^\s*Dialogue\s*:\s*/i.exec(line)
   if (!prefixMatch) return null
-
-  let pos = prefixMatch[0].length
+  let textStart = prefixMatch[0].length
   const fields: string[] = []
-  let fieldIndex = 0
-  let textStart = -1
-  let textEnd = line.length
-
-  if (format.textIndex === 0) {
-    textStart = pos
-    if (format.fieldCount > 1) {
-      const comma = line.indexOf(',', pos)
-      if (comma < 0) return null
-      textEnd = comma
-      pos = comma + 1
-      fieldIndex = 1
-      fields.push(line.slice(textStart, textEnd))
-    }
-  }
-
-  while (fieldIndex < format.textIndex) {
-    const comma = line.indexOf(',', pos)
+  for (let i = 0; i < format.textIndex; i++) {
+    const comma = line.indexOf(',', textStart)
     if (comma < 0) return null
-    fields.push(line.slice(pos, comma))
-    pos = comma + 1
-    fieldIndex++
+    fields.push(line.slice(textStart, comma))
+    textStart = comma + 1
   }
-
-  if (textStart < 0) {
-    textStart = pos
-    if (format.textIndex < format.fieldCount - 1) {
-      const comma = line.indexOf(',', pos)
-      if (comma < 0) return null
-      textEnd = comma
-      fields.push(line.slice(textStart, textEnd))
-      pos = comma + 1
-      fieldIndex++
-    }
-  }
-
-  // If Start or End appears after Text in a custom Format header, collect remaining fields for label extraction.
-  if (format.startIndex > format.textIndex || format.endIndex > format.textIndex) {
-    while (fieldIndex < format.fieldCount) {
-      const comma = line.indexOf(',', pos)
-      if (comma < 0) {
-        fields.push(line.slice(pos))
-        break
-      }
-      fields.push(line.slice(pos, comma))
-      pos = comma + 1
-      fieldIndex++
-    }
-  }
-
+  const textEnd = line.length
   const startVal = format.startIndex >= 0 ? fields[format.startIndex]?.trim() : ''
   const endVal = format.endIndex >= 0 ? fields[format.endIndex]?.trim() : ''
   const label = startVal && endVal ? `${startVal} → ${endVal}` : undefined
@@ -291,12 +257,14 @@ type AssSpan = {
   restoreDual: (value: string) => string
 }
 
-export function assDocument(
+type AssModel = Omit<DocumentModel, 'serialize'> & {
+  serialize: (values: string[], mode: Mode, lang: Lang) => Output
+}
+
+export function* assDocumentSteps(
   text: string,
   extension = 'ass',
-): Omit<DocumentModel, 'serialize'> & {
-  serialize: (values: string[], mode: Mode, lang: Lang) => Output
-} {
+): Generator<void, AssModel, void> {
   const rows: Row[] = []
   const spans: AssSpan[] = []
   const limit = createRowLimiter()
@@ -304,7 +272,16 @@ export function assDocument(
   let section = ''
   let format: EventFormat = DEFAULT_FORMAT
 
+  let lines = 0
+  let chars = 0
   for (const { index, text: line, start } of eachLine(text)) {
+    if (line.length > MAX_ROW_CHARS * 4) throw new Error('large')
+    lines++
+    chars += line.length + 1
+    if (lines >= 4096 || chars >= 256 * 1024) {
+      lines = chars = 0
+      yield
+    }
     const bom = index === 0 && line.charCodeAt(0) === 0xfeff ? 1 : 0
     const candidate = bom ? line.slice(1) : line
     const trimmed = candidate.trim()
@@ -372,4 +349,11 @@ export function assDocument(
       }
     },
   }
+}
+
+export function assDocument(text: string, extension = 'ass'): AssModel {
+  const steps = assDocumentSteps(text, extension)
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  return step.value
 }

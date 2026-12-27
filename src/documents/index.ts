@@ -1,8 +1,7 @@
-import { assDocument } from './ass'
 import { bookDocument, type ArchiveKind } from './books'
-import { markdownDocument } from './markdown'
+import { markdownDocumentAsync } from './markdown'
 import { MAX_BYTES, type DocumentModel } from './model'
-import { plainDocument, decode } from './plain'
+import { plainDocumentAsync, decode } from './plain'
 import { pdfDocument } from './pdf'
 import { imageDocument, type Progress, type OCRLanguage } from './vision'
 import { originPattern } from '../shared/catalog'
@@ -32,9 +31,8 @@ export async function parseFile(
   if (ext === 'pdf') return pdfDocument(bytes, lang, progress, signal, forceOCR)
   if (['epub', 'docx', 'pptx', 'xlsx'].includes(ext))
     return bookDocument(bytes, ext as ArchiveKind, signal)
-  if (ext === 'md' || ext === 'markdown') return markdownDocument(decode(bytes), ext)
-  if (ext === 'ass' || ext === 'ssa') return assDocument(decode(bytes), ext)
-  return plainDocument(decode(bytes), ext)
+  if (ext === 'md' || ext === 'markdown') return markdownDocumentAsync(decode(bytes), ext, signal)
+  return plainDocumentAsync(decode(bytes), ext, signal)
 }
 
 export async function transferredFile(item: Handoff, signal?: AbortSignal) {
