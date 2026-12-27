@@ -22,7 +22,6 @@ const originalTexts = new WeakMap<Text, string>()
 
 type ParentLayout = {
   isGrid: boolean
-  isFlex: boolean
   isFlexRow: boolean
   isFlexNowrap: boolean
   placeAfter: boolean
@@ -212,7 +211,6 @@ export function renderSegment(
   const display = only ? 'inline' : 'block'
   const undo: Array<() => void> = []
   let isGrid = false
-  let isFlex = false
   let isFlexRow = false
   let isFlexNowrap = false
   let placeAfter = false
@@ -226,7 +224,6 @@ export function renderSegment(
       const flexNowrap = flexRow && font.flexWrap === 'nowrap'
       layout = {
         isGrid: grid,
-        isFlex: flex,
         isFlexRow: flexRow,
         isFlexNowrap: flexNowrap,
         placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
@@ -234,7 +231,7 @@ export function renderSegment(
       }
       parentLayouts.set(parent, layout)
     }
-    ;({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout)
+    ;({ isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout)
     layout.count++
     const trackedLayout = layout
     undo.push(() => {
@@ -246,26 +243,28 @@ export function renderSegment(
       }
     })
   }
-  let layoutStyle = 'flex-basis:100%;'
-  if (placeAfter || (isFlex && !isFlexRow)) {
-    layoutStyle = ''
-  } else if (isGrid) {
-    layoutStyle = 'grid-column:1 / -1!important;'
-  } else if (isFlexNowrap) {
-    layoutStyle = 'flex-basis:100%!important;flex-shrink:0!important;'
-    const trackedLayout = parentLayouts.get(parent)
-    if (trackedLayout && !trackedLayout.restoreWrap) {
-      const hadStyle = parent.hasAttribute('style')
-      const prevWrap = parent.style.getPropertyValue('flex-wrap')
-      const prevPriority = parent.style.getPropertyPriority('flex-wrap')
-      parent.style.setProperty('flex-wrap', 'wrap', 'important')
-      trackedLayout.restoreWrap = () => {
-        if (parent.style.getPropertyValue('flex-wrap') === 'wrap') {
-          if (prevWrap) parent.style.setProperty('flex-wrap', prevWrap, prevPriority)
-          else parent.style.removeProperty('flex-wrap')
-          if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+  let layoutStyle = ''
+  if (!placeAfter) {
+    if (isGrid) {
+      layoutStyle = 'grid-column:1 / -1!important;'
+    } else if (isFlexNowrap) {
+      layoutStyle = 'flex-basis:100%!important;flex-shrink:0!important;'
+      const trackedLayout = parentLayouts.get(parent)
+      if (trackedLayout && !trackedLayout.restoreWrap) {
+        const hadStyle = parent.hasAttribute('style')
+        const prevWrap = parent.style.getPropertyValue('flex-wrap')
+        const prevPriority = parent.style.getPropertyPriority('flex-wrap')
+        parent.style.setProperty('flex-wrap', 'wrap', 'important')
+        trackedLayout.restoreWrap = () => {
+          if (parent.style.getPropertyValue('flex-wrap') === 'wrap') {
+            if (prevWrap) parent.style.setProperty('flex-wrap', prevWrap, prevPriority)
+            else parent.style.removeProperty('flex-wrap')
+            if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+          }
         }
       }
+    } else if (isFlexRow) {
+      layoutStyle = 'flex-basis:100%;'
     }
   }
   if (!twitter)
