@@ -1,3 +1,4 @@
+import { assDocumentSteps } from './ass'
 import { eachLine } from './lines'
 import { markdownDocument, markdownDocumentAsync } from './markdown'
 import type { Lang } from '../shared/languages'
@@ -52,25 +53,11 @@ function trimmedBounds(text: string, from = 0): [number, number] {
   return [start, end]
 }
 
-function findAssDialoguePrefixEnd(line: string): number {
-  if (line.length < 10) return -1
-  const first = line.charCodeAt(0)
-  if (first !== 68 && first !== 100) return -1
-  if (line.slice(0, 9).toLowerCase() !== 'dialogue:') return -1
-  let pos = 9
-  for (let i = 0; i < 9; i++) {
-    const comma = line.indexOf(',', pos)
-    if (comma < 0) return -1
-    pos = comma + 1
-  }
-  return pos
-}
-
 const cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/
 const vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/
 const lrcTimestampPrefix = /^(?:\[\d+:\d+(?:[.:]\d+)?\])+/
 
-type SpanKind = 'text' | 'subtitle' | 'ass' | 'lrc'
+type SpanKind = 'text' | 'subtitle' | 'lrc'
 
 type Span = {
   start: number
@@ -106,7 +93,6 @@ function protect(line: string) {
 const mime: Record<string, string> = {
   srt: 'application/x-subrip',
   vtt: 'text/vtt',
-  ass: 'text/x-ssa',
 }
 
 type PlainDocumentModel = Omit<DocumentModel, 'serialize'> & {
@@ -117,6 +103,7 @@ function* plainDocumentSteps(
   text: string,
   extension: string,
 ): Generator<void, PlainDocumentModel, void> {
+  if (extension === 'ass' || extension === 'ssa') return yield* assDocumentSteps(text, extension)
   let hasCrlf = false
   const rows: Row[] = []
   const spans: Span[] = []
@@ -219,27 +206,7 @@ function* plainDocumentSteps(
       }
       const [trimStart, trimEnd] = trimmedBounds(line)
       if (trimStart >= trimEnd) continue
-      if (extension === 'ass' || extension === 'ssa') {
-        const prefixEnd = findAssDialoguePrefixEnd(line)
-        if (prefixEnd < 0) continue
-        const [bodyStart, bodyEnd] = trimmedBounds(line, prefixEnd)
-        if (bodyEnd - bodyStart > MAX_RAW_ROW_CHARS) throw new Error('large')
-        const header = line.slice(0, prefixEnd)
-        const label = header
-          .split(',')
-          .slice(1, 3)
-          .map((v) => v.trim())
-          .join(' → ')
-        segment(
-          start + prefixEnd,
-          end,
-          line.slice(prefixEnd).replace(/\\[Nn]/g, ' '),
-          '',
-          '\\N',
-          'ass',
-          label,
-        )
-      } else if (extension === 'lrc') {
+      if (extension === 'lrc') {
         if (line.charCodeAt(0) !== 91) continue
         const match = lrcTimestampPrefix.exec(line)
         if (!match || match[0].length === line.length) continue
@@ -267,8 +234,7 @@ function* plainDocumentSteps(
         if (!value) continue
         const restore = rows[span.row].display!
         let dst = restore(value).trim()
-        if (span.kind === 'subtitle' || span.kind === 'ass' || span.kind === 'lrc')
-          dst = dst.replace(/\r?\n/g, ' ')
+        if (span.kind === 'subtitle' || span.kind === 'lrc') dst = dst.replace(/\r?\n/g, ' ')
         if (span.kind === 'subtitle') dst = dst.replace(/-->/g, '→')
         const original = text.slice(span.start, span.end)
         const replacement = outputRow(

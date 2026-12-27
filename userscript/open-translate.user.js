@@ -67,7 +67,7 @@
   // <define:__OT_UPDATE__>
   var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.4", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
 
-  // ../open-translate/node_modules/preact/dist/preact.mjs
+  // node_modules/preact/dist/preact.mjs
   var n, t, r, i, f, u, o, e, l, c, a, s, h = /* @__PURE__ */ Symbol.for("pv"), p = {}, y = [], v = /^m(i|n|o|s|text|space)$/, w = Array.isArray, d = y.slice, _ = Object.assign;
   function g(n2) {
     n2 && n2.parentNode && n2.remove();
@@ -343,7 +343,7 @@
     return n2.__v.__b - t3.__v.__b;
   }, e = /* @__PURE__ */ Symbol(), l = /(PointerCapture)$|Capture$/i, c = 0, a = {}, s = 0;
 
-  // ../open-translate/node_modules/preact/hooks/dist/hooks.mjs
+  // node_modules/preact/hooks/dist/hooks.mjs
   var t2, r2, u2, o2 = Object.is, i2 = 0, f2 = [], c2 = [], e2 = n, a2 = e2.__r, v2 = e2.diffed, l2 = e2.__c, h2 = e2.unmount;
   function m2(n2) {
     var u3 = t2++;
@@ -484,10 +484,10 @@
     return typeof t3 == "function" ? t3(n2) : t3;
   }
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/toKebabCase.mjs
+  // node_modules/lucide-preact/dist/esm/shared/src/utils/toKebabCase.mjs
   var toKebabCase = (value) => (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/toLucideIconData.mjs
+  // node_modules/lucide-preact/dist/esm/shared/src/utils/toLucideIconData.mjs
   function toLucideIconData(iconName, iconNode, aliases = []) {
     if (iconNode == null)
       throw new Error("[lucide]: iconNode is required when icon name is used");
@@ -499,7 +499,7 @@
     };
   }
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/toCamelCase.mjs
+  // node_modules/lucide-preact/dist/esm/shared/src/utils/toCamelCase.mjs
   var toCamelCase = (string) => {
     let out = "", upperNext = !1;
     for (let ch of string) {
@@ -512,13 +512,13 @@
     return out;
   };
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/toPascalCase.mjs
+  // node_modules/lucide-preact/dist/esm/shared/src/utils/toPascalCase.mjs
   var toPascalCase = (string) => {
     let camelCase = toCamelCase(string);
     return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
   };
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/build/defaultAttributes.mjs
+  // node_modules/lucide-preact/dist/esm/shared/src/build/defaultAttributes.mjs
   var defaultAttributes = {
     xmlns: "http://www.w3.org/2000/svg",
     width: 24,
@@ -531,7 +531,7 @@
     "stroke-linejoin": "round"
   };
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/mergeClasses.mjs
+  // node_modules/lucide-preact/dist/esm/shared/src/utils/mergeClasses.mjs
   var mergeClasses = (...classes) => {
     let tokens = /* @__PURE__ */ new Set();
     for (let cls of classes)
@@ -541,7 +541,7 @@
     return [...tokens].join(" ");
   };
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/build/buildLucideIconNode.mjs
+  // node_modules/lucide-preact/dist/esm/shared/src/build/buildLucideIconNode.mjs
   function isDefined(value) {
     return value != null;
   }
@@ -585,7 +585,7 @@
     ];
   }
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/hasA11yProp.mjs
+  // node_modules/lucide-preact/dist/esm/shared/src/utils/hasA11yProp.mjs
   var hasA11yProp = (props) => {
     if (props == null || typeof props != "object")
       return !1;
@@ -595,7 +595,7 @@
     return !1;
   };
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/context.mjs
+  // node_modules/lucide-preact/dist/esm/context.mjs
   var LucideContext = Q({
     size: 24,
     color: "currentColor",
@@ -606,7 +606,7 @@
   });
   var useLucideContext = () => T2(LucideContext);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/Icon.mjs
+  // node_modules/lucide-preact/dist/esm/Icon.mjs
   var resolveClassName = (value) => typeof value == "object" ? value?.value : value, Icon = ({
     color,
     size: size2,
@@ -650,7 +650,7 @@
     ]);
   };
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/createLucideIcon.mjs
+  // node_modules/lucide-preact/dist/esm/createLucideIcon.mjs
   function createLucideIcon(iconDataOrName, iconNode, aliases = []) {
     let iconData = typeof iconDataOrName == "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName, Component = ({ children, ...props }) => k(
       Icon,
@@ -663,7 +663,7 @@
     return iconData.name && (Component.displayName = toPascalCase(iconData.name)), Component;
   }
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-down-to-line.mjs
+  // node_modules/lucide-preact/dist/esm/icons/arrow-down-to-line.mjs
   var __iconData = {
     name: "arrow-down-to-line",
     size: 24,
@@ -676,7 +676,7 @@
   __iconData.node;
   var ArrowDownToLine = createLucideIcon(__iconData);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-left-right.mjs
+  // node_modules/lucide-preact/dist/esm/icons/arrow-left-right.mjs
   var __iconData2 = {
     name: "arrow-left-right",
     size: 24,
@@ -690,7 +690,7 @@
   __iconData2.node;
   var ArrowLeftRight = createLucideIcon(__iconData2);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-left.mjs
+  // node_modules/lucide-preact/dist/esm/icons/arrow-left.mjs
   var __iconData3 = {
     name: "arrow-left",
     size: 24,
@@ -702,7 +702,7 @@
   __iconData3.node;
   var ArrowLeft = createLucideIcon(__iconData3);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-right.mjs
+  // node_modules/lucide-preact/dist/esm/icons/arrow-right.mjs
   var __iconData4 = {
     name: "arrow-right",
     size: 24,
@@ -714,7 +714,7 @@
   __iconData4.node;
   var ArrowRight = createLucideIcon(__iconData4);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-up-right.mjs
+  // node_modules/lucide-preact/dist/esm/icons/arrow-up-right.mjs
   var __iconData5 = {
     name: "arrow-up-right",
     size: 24,
@@ -726,7 +726,7 @@
   __iconData5.node;
   var ArrowUpRight = createLucideIcon(__iconData5);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/audio-lines.mjs
+  // node_modules/lucide-preact/dist/esm/icons/audio-lines.mjs
   var __iconData6 = {
     name: "audio-lines",
     size: 24,
@@ -742,7 +742,7 @@
   __iconData6.node;
   var AudioLines = createLucideIcon(__iconData6);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/book-open.mjs
+  // node_modules/lucide-preact/dist/esm/icons/book-open.mjs
   var __iconData7 = {
     name: "book-open",
     size: 24,
@@ -760,7 +760,7 @@
   __iconData7.node;
   var BookOpen = createLucideIcon(__iconData7);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/captions.mjs
+  // node_modules/lucide-preact/dist/esm/icons/captions.mjs
   var __iconData8 = {
     name: "captions",
     size: 24,
@@ -773,7 +773,7 @@
   __iconData8.node;
   var Captions = createLucideIcon(__iconData8);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/check.mjs
+  // node_modules/lucide-preact/dist/esm/icons/check.mjs
   var __iconData9 = {
     name: "check",
     size: 24,
@@ -782,7 +782,7 @@
   __iconData9.node;
   var Check = createLucideIcon(__iconData9);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevron-down.mjs
+  // node_modules/lucide-preact/dist/esm/icons/chevron-down.mjs
   var __iconData10 = {
     name: "chevron-down",
     size: 24,
@@ -791,7 +791,7 @@
   __iconData10.node;
   var ChevronDown = createLucideIcon(__iconData10);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevron-left.mjs
+  // node_modules/lucide-preact/dist/esm/icons/chevron-left.mjs
   var __iconData11 = {
     name: "chevron-left",
     size: 24,
@@ -800,7 +800,7 @@
   __iconData11.node;
   var ChevronLeft = createLucideIcon(__iconData11);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevron-right.mjs
+  // node_modules/lucide-preact/dist/esm/icons/chevron-right.mjs
   var __iconData12 = {
     name: "chevron-right",
     size: 24,
@@ -809,7 +809,7 @@
   __iconData12.node;
   var ChevronRight = createLucideIcon(__iconData12);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
+  // node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
   var __iconData13 = {
     name: "chevron-up",
     size: 24,
@@ -818,7 +818,7 @@
   __iconData13.node;
   var ChevronUp = createLucideIcon(__iconData13);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
   var __iconData14 = {
     name: "chevrons-left-right",
     size: 24,
@@ -830,7 +830,7 @@
   __iconData14.node;
   var ChevronsLeftRight = createLucideIcon(__iconData14);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
+  // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
   var __iconData15 = {
     name: "circle-check",
     size: 24,
@@ -843,7 +843,7 @@
   __iconData15.node;
   var CircleCheck = createLucideIcon(__iconData15);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
+  // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
   var __iconData16 = {
     name: "circle-exclamation-point",
     size: 24,
@@ -857,7 +857,7 @@
   __iconData16.node;
   var CircleExclamationPoint = createLucideIcon(__iconData16);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
+  // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
   var __iconData17 = {
     name: "clipboard",
     size: 24,
@@ -875,7 +875,7 @@
   __iconData17.node;
   var Clipboard = createLucideIcon(__iconData17);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/copy.mjs
+  // node_modules/lucide-preact/dist/esm/icons/copy.mjs
   var __iconData18 = {
     name: "copy",
     size: 24,
@@ -887,7 +887,7 @@
   __iconData18.node;
   var Copy = createLucideIcon(__iconData18);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
+  // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
   var __iconData19 = {
     name: "corner-down-left",
     size: 24,
@@ -899,7 +899,7 @@
   __iconData19.node;
   var CornerDownLeft = createLucideIcon(__iconData19);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/download.mjs
+  // node_modules/lucide-preact/dist/esm/icons/download.mjs
   var __iconData20 = {
     name: "download",
     size: 24,
@@ -912,7 +912,7 @@
   __iconData20.node;
   var Download = createLucideIcon(__iconData20);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/earth.mjs
+  // node_modules/lucide-preact/dist/esm/icons/earth.mjs
   var __iconData21 = {
     name: "earth",
     size: 24,
@@ -936,7 +936,7 @@
   __iconData21.node;
   var Earth = createLucideIcon(__iconData21);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
+  // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
   var __iconData22 = {
     name: "eye-off",
     size: 24,
@@ -962,7 +962,7 @@
   __iconData22.node;
   var EyeOff = createLucideIcon(__iconData22);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/file-text.mjs
+  // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
   var __iconData23 = {
     name: "file-text",
     size: 24,
@@ -983,7 +983,7 @@
   __iconData23.node;
   var FileText = createLucideIcon(__iconData23);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
+  // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
   var __iconData24 = {
     name: "flask-conical",
     size: 24,
@@ -1002,7 +1002,7 @@
   __iconData24.node;
   var FlaskConical = createLucideIcon(__iconData24);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/info.mjs
+  // node_modules/lucide-preact/dist/esm/icons/info.mjs
   var __iconData25 = {
     name: "info",
     size: 24,
@@ -1015,7 +1015,7 @@
   __iconData25.node;
   var Info = createLucideIcon(__iconData25);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/key-round.mjs
+  // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
   var __iconData26 = {
     name: "key-round",
     size: 24,
@@ -1033,7 +1033,7 @@
   __iconData26.node;
   var KeyRound = createLucideIcon(__iconData26);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
+  // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
   var __iconData27 = {
     name: "keyboard",
     size: 24,
@@ -1052,7 +1052,7 @@
   __iconData27.node;
   var Keyboard = createLucideIcon(__iconData27);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/languages.mjs
+  // node_modules/lucide-preact/dist/esm/icons/languages.mjs
   var __iconData28 = {
     name: "languages",
     size: 24,
@@ -1068,7 +1068,7 @@
   __iconData28.node;
   var Languages = createLucideIcon(__iconData28);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
+  // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
   var __iconData29 = {
     name: "list-filter",
     size: 24,
@@ -1081,7 +1081,7 @@
   __iconData29.node;
   var ListFilter = createLucideIcon(__iconData29);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
+  // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
   var __iconData30 = {
     name: "loader-circle",
     size: 24,
@@ -1091,7 +1091,7 @@
   __iconData30.node;
   var LoaderCircle = createLucideIcon(__iconData30);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/monitor.mjs
+  // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
   var __iconData31 = {
     name: "monitor",
     size: 24,
@@ -1104,7 +1104,7 @@
   __iconData31.node;
   var Monitor = createLucideIcon(__iconData31);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
+  // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
   var __iconData32 = {
     name: "mouse-pointer-2",
     size: 24,
@@ -1121,7 +1121,7 @@
   __iconData32.node;
   var MousePointer2 = createLucideIcon(__iconData32);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/pencil.mjs
+  // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
   var __iconData33 = {
     name: "pencil",
     size: 24,
@@ -1139,7 +1139,7 @@
   __iconData33.node;
   var Pencil = createLucideIcon(__iconData33);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
+  // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
   var __iconData34 = {
     name: "pin-off",
     size: 24,
@@ -1159,7 +1159,7 @@
   __iconData34.node;
   var PinOff = createLucideIcon(__iconData34);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/pin.mjs
+  // node_modules/lucide-preact/dist/esm/icons/pin.mjs
   var __iconData35 = {
     name: "pin",
     size: 24,
@@ -1177,7 +1177,7 @@
   __iconData35.node;
   var Pin = createLucideIcon(__iconData35);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/plus.mjs
+  // node_modules/lucide-preact/dist/esm/icons/plus.mjs
   var __iconData36 = {
     name: "plus",
     size: 24,
@@ -1189,7 +1189,7 @@
   __iconData36.node;
   var Plus = createLucideIcon(__iconData36);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
+  // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
   var __iconData37 = {
     name: "refresh-cw",
     size: 24,
@@ -1203,7 +1203,7 @@
   __iconData37.node;
   var RefreshCw = createLucideIcon(__iconData37);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
+  // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
   var __iconData38 = {
     name: "rotate-ccw-clock",
     size: 24,
@@ -1217,7 +1217,7 @@
   __iconData38.node;
   var RotateCcwClock = createLucideIcon(__iconData38);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
+  // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
   var __iconData39 = {
     name: "rotate-ccw",
     size: 24,
@@ -1229,7 +1229,7 @@
   __iconData39.node;
   var RotateCcw = createLucideIcon(__iconData39);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
+  // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
   var __iconData40 = {
     name: "rotate-cw",
     size: 24,
@@ -1241,7 +1241,7 @@
   __iconData40.node;
   var RotateCw = createLucideIcon(__iconData40);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
+  // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
   var __iconData41 = {
     name: "scan-line",
     size: 24,
@@ -1256,7 +1256,7 @@
   __iconData41.node;
   var ScanLine = createLucideIcon(__iconData41);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
+  // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
   var __iconData42 = {
     name: "scan-text",
     size: 24,
@@ -1273,7 +1273,7 @@
   __iconData42.node;
   var ScanText = createLucideIcon(__iconData42);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/search.mjs
+  // node_modules/lucide-preact/dist/esm/icons/search.mjs
   var __iconData43 = {
     name: "search",
     size: 24,
@@ -1285,7 +1285,7 @@
   __iconData43.node;
   var Search = createLucideIcon(__iconData43);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
+  // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
   var __iconData44 = {
     name: "settings-2",
     size: 24,
@@ -1299,7 +1299,7 @@
   __iconData44.node;
   var Settings2 = createLucideIcon(__iconData44);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/settings.mjs
+  // node_modules/lucide-preact/dist/esm/icons/settings.mjs
   var __iconData45 = {
     name: "settings",
     size: 24,
@@ -1317,7 +1317,7 @@
   __iconData45.node;
   var Settings = createLucideIcon(__iconData45);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
+  // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
   var __iconData46 = {
     name: "shield-check",
     size: 24,
@@ -1335,7 +1335,7 @@
   __iconData46.node;
   var ShieldCheck = createLucideIcon(__iconData46);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
+  // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
   var __iconData47 = {
     name: "sliders-horizontal",
     size: 24,
@@ -1354,7 +1354,7 @@
   __iconData47.node;
   var SlidersHorizontal = createLucideIcon(__iconData47);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/square.mjs
+  // node_modules/lucide-preact/dist/esm/icons/square.mjs
   var __iconData48 = {
     name: "square",
     size: 24,
@@ -1363,7 +1363,7 @@
   __iconData48.node;
   var Square = createLucideIcon(__iconData48);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/star.mjs
+  // node_modules/lucide-preact/dist/esm/icons/star.mjs
   var __iconData49 = {
     name: "star",
     size: 24,
@@ -1380,7 +1380,7 @@
   __iconData49.node;
   var Star = createLucideIcon(__iconData49);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
+  // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
   var __iconData50 = {
     name: "text-cursor-input",
     size: 24,
@@ -1395,7 +1395,7 @@
   __iconData50.node;
   var TextCursorInput = createLucideIcon(__iconData50);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/trash.mjs
+  // node_modules/lucide-preact/dist/esm/icons/trash.mjs
   var __iconData51 = {
     name: "trash",
     size: 24,
@@ -1411,7 +1411,7 @@
   __iconData51.node;
   var Trash = createLucideIcon(__iconData51);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/upload.mjs
+  // node_modules/lucide-preact/dist/esm/icons/upload.mjs
   var __iconData52 = {
     name: "upload",
     size: 24,
@@ -1424,7 +1424,7 @@
   __iconData52.node;
   var Upload = createLucideIcon(__iconData52);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
+  // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
   var __iconData53 = {
     name: "volume-2",
     size: 24,
@@ -1443,7 +1443,7 @@
   __iconData53.node;
   var Volume2 = createLucideIcon(__iconData53);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
+  // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
   var __iconData54 = {
     name: "wand-sparkles",
     size: 24,
@@ -1468,7 +1468,7 @@
   __iconData54.node;
   var WandSparkles = createLucideIcon(__iconData54);
 
-  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/x.mjs
+  // node_modules/lucide-preact/dist/esm/icons/x.mjs
   var __iconData55 = {
     name: "x",
     size: 24,
@@ -9826,7 +9826,7 @@
     return labels2[code] ? labels2[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
   }
 
-  // ../open-translate/node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
+  // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
   var f3 = /* @__PURE__ */ Symbol.for("pv"), o3 = 0;
   function a3(t3, e3, n2, u3, a4, i4) {
     e3 || (e3 = {});
@@ -18206,7 +18206,7 @@ registerProcessor(
     ] });
   }
 
-  // ../open-translate/node_modules/fflate/esm/browser.js
+  // node_modules/fflate/esm/browser.js
   var u8 = Uint8Array, u16 = Uint16Array, i32 = Int32Array, fleb = new u8([
     0,
     0,
@@ -20123,6 +20123,180 @@ registerProcessor(
     return step.value;
   }
 
+  // src/documents/ass.ts
+  var DEFAULT_FORMAT = {
+    startIndex: 1,
+    endIndex: 2,
+    textIndex: 9,
+    fieldCount: 10
+  }, DUAL_STRIP_TAG = /^\\(?:pos|move|org|an|a|fade?|i?clip|p|pbo|k[fot]?)(?![A-Za-z])/i, DRAWING_MODE_TAG = /^\\p(\d*)(?![A-Za-z])/i;
+  function splitOverrideTags(tagSection) {
+    let tags2 = [], start = 0, parenDepth = 0;
+    for (let i4 = 1; i4 < tagSection.length; i4++) {
+      let ch = tagSection[i4];
+      ch === "(" ? parenDepth++ : ch === ")" ? parenDepth > 0 && parenDepth-- : ch === "\\" && parenDepth === 0 && (tags2.push(tagSection.slice(start, i4)), start = i4);
+    }
+    return tags2.push(tagSection.slice(start)), tags2;
+  }
+  function analyzeBraceBlock(raw, drawing) {
+    let inner = raw.slice(1, -1);
+    if (!inner) return { only: "", dual: "", drawing };
+    let firstSlash = inner.indexOf("\\");
+    if (firstSlash < 0)
+      return { only: raw, dual: "", drawing };
+    let tags2 = splitOverrideTags(inner.slice(firstSlash)), nextDrawing = drawing, keptDual = [];
+    for (let tag of tags2) {
+      let pMatch = DRAWING_MODE_TAG.exec(tag);
+      pMatch && (nextDrawing = pMatch[1].length > 0 && Number(pMatch[1]) > 0), DUAL_STRIP_TAG.test(tag) || keptDual.push(tag);
+    }
+    let dual = keptDual.length > 0 ? `{${keptDual.join("")}}` : "";
+    return { only: raw, dual, drawing: nextDrawing };
+  }
+  function collapseSpacesOutsideBraces(text) {
+    if (!text.includes("  ") && !text.includes("	")) return text;
+    let out = "", lastBrace = text.lastIndexOf("}"), i4 = 0;
+    for (; i4 < text.length; ) {
+      if (text[i4] === "{" && i4 < lastBrace) {
+        let close = text.indexOf("}", i4 + 1);
+        if (close >= 0) {
+          out += text.slice(i4, close + 1), i4 = close + 1;
+          continue;
+        }
+      }
+      if (text[i4] === " " || text[i4] === "	") {
+        for (; i4 < text.length && (text[i4] === " " || text[i4] === "	"); ) i4++;
+        out += " ";
+        continue;
+      }
+      out += text[i4], i4++;
+    }
+    return out;
+  }
+  function protectAss(text) {
+    let tokens = [], mask = (token) => `⟦${tokens.push(token) - 1}⟧`, source = "", drawing = !1, lastBrace = text.lastIndexOf("}"), i4 = 0;
+    for (; i4 < text.length; ) {
+      let ch = text[i4];
+      if (ch === "⟦") {
+        let existing = text.slice(i4).match(/^⟦\d+⟧/);
+        if (existing) {
+          source += mask({ kind: "literal", raw: existing[0] }), i4 += existing[0].length;
+          continue;
+        }
+      }
+      if (ch === "{" && i4 < lastBrace) {
+        let close = text.indexOf("}", i4 + 1);
+        if (close >= 0) {
+          let raw = text.slice(i4, close + 1), analyzed = analyzeBraceBlock(raw, drawing);
+          drawing = analyzed.drawing, source += mask({ kind: "block", only: analyzed.only, dual: analyzed.dual }), i4 = close + 1;
+          continue;
+        }
+      }
+      if (drawing) {
+        let nextBrace = i4 < lastBrace ? text.indexOf("{", i4 + 1) : -1, end = nextBrace >= 0 ? nextBrace : text.length;
+        source += mask({ kind: "drawing", raw: text.slice(i4, end) }), i4 = end;
+        continue;
+      }
+      if (ch === "\\" && i4 + 1 < text.length) {
+        let next = text[i4 + 1];
+        if (next === "N" || next === "n" || next === "h") {
+          for (source.endsWith(" ") || (source += " "), i4 += 2; i4 < text.length && (text[i4] === " " || text[i4] === "	"); ) i4++;
+          continue;
+        }
+      }
+      source += ch, i4++;
+    }
+    let display = (value) => value.replace(marker, (_3, id) => {
+      let token = tokens[Number(id)];
+      return token?.kind === "literal" ? token.raw : "";
+    }).replace(/[ \t]{2,}/g, " ").trim(), escapeText = (value) => value.replace(/\r\n?|\n/g, " ").replace(/\{/g, "｛").replace(/\}/g, "｝").replace(/\\/g, "＼");
+    return { source, display, restoreOnly: (value) => escapeText(value).replace(marker, (_3, id) => {
+      let token = tokens[Number(id)];
+      return token ? token.kind === "block" ? token.only : token.raw : "";
+    }).trim(), restoreDual: (value) => {
+      let restored = escapeText(value).replace(marker, (_3, id) => {
+        let token = tokens[Number(id)];
+        return token ? token.kind === "literal" ? token.raw : token.kind === "block" ? token.dual : "" : "";
+      });
+      return collapseSpacesOutsideBraces(restored).trim();
+    } };
+  }
+  function parseEventFormat(line) {
+    let match = /^\s*Format\s*:(.*)$/i.exec(line);
+    if (!match) return null;
+    let fields2 = match[1].split(",").map((f4) => f4.trim().toLowerCase());
+    return {
+      startIndex: fields2.indexOf("start"),
+      endIndex: fields2.indexOf("end"),
+      textIndex: fields2.indexOf("text"),
+      fieldCount: fields2.length
+    };
+  }
+  function parseDialogueLine(line, format) {
+    if (format.textIndex < 0 || format.textIndex !== format.fieldCount - 1) return null;
+    let prefixMatch = /^\s*Dialogue\s*:\s*/i.exec(line);
+    if (!prefixMatch) return null;
+    let textStart = prefixMatch[0].length, fields2 = [];
+    for (let i4 = 0; i4 < format.textIndex; i4++) {
+      let comma = line.indexOf(",", textStart);
+      if (comma < 0) return null;
+      fields2.push(line.slice(textStart, comma)), textStart = comma + 1;
+    }
+    let textEnd = line.length, startVal = format.startIndex >= 0 ? fields2[format.startIndex]?.trim() : "", endVal = format.endIndex >= 0 ? fields2[format.endIndex]?.trim() : "", label = startVal && endVal ? `${startVal} → ${endVal}` : void 0;
+    return { textStart, textEnd, label };
+  }
+  function* assDocumentSteps(text, extension = "ass") {
+    let rows = [], spans = [], limit = createRowLimiter(), section = "", format = DEFAULT_FORMAT, lines = 0, chars = 0;
+    for (let { index: index2, text: line, start } of eachLine(text)) {
+      if (line.length > 3e4 * 4) throw new Error("large");
+      lines++, chars += line.length + 1, (lines >= 4096 || chars >= 256 * 1024) && (lines = chars = 0, yield);
+      let bom = index2 === 0 && line.charCodeAt(0) === 65279 ? 1 : 0, candidate = bom ? line.slice(1) : line, trimmed = candidate.trim();
+      if (!trimmed || trimmed.startsWith(";")) continue;
+      let sectionMatch = /^\[([^\]]+)\]$/.exec(trimmed);
+      if (sectionMatch) {
+        section = sectionMatch[1].trim().toLowerCase(), section === "events" && (format = DEFAULT_FORMAT);
+        continue;
+      }
+      if (section === "events") {
+        let parsedFormat = parseEventFormat(candidate);
+        if (parsedFormat) {
+          format = parsedFormat;
+          continue;
+        }
+      }
+      if (section !== "" && section !== "events") continue;
+      let dialogue = parseDialogueLine(candidate, format);
+      if (!dialogue) continue;
+      let rawText = candidate.slice(dialogue.textStart, dialogue.textEnd), masked = protectAss(rawText);
+      if (!hasWords(masked.source)) continue;
+      limit.add(masked.source);
+      let row = rows.length;
+      rows.push({ source: masked.source, display: masked.display, label: dialogue.label }), spans.push({
+        start: start + bom + dialogue.textStart,
+        end: start + bom + dialogue.textEnd,
+        row,
+        restoreOnly: masked.restoreOnly,
+        restoreDual: masked.restoreDual
+      });
+    }
+    return limit.finish(), {
+      rows,
+      serialize(values, mode) {
+        let dual = mode === "dual", out = [], cursor = 0;
+        for (let span of spans) {
+          let value = values[span.row];
+          if (!value) continue;
+          let dst = dual ? span.restoreDual(value) : span.restoreOnly(value), original = text.slice(span.start, span.end), replacement = outputRow(original, dst, dual ? "dual" : "only", "\\N");
+          span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
+        }
+        return cursor < text.length && out.push(text.slice(cursor)), {
+          mime: "text/x-ssa;charset=utf-8",
+          extension,
+          content: out.join("")
+        };
+      }
+    };
+  }
+
   // src/documents/plain.ts
   var MAX_RAW_ROW_CHARS = 3e4 * 4, YIELD_LINES2 = 4096, YIELD_CHARS2 = 256 * 1024, tick3 = () => new Promise((resolve) => setTimeout(resolve, 0));
   function isHorizontalBlank(text, start, end) {
@@ -20140,18 +20314,6 @@ registerProcessor(
     for (; start < end && isWhitespaceCode(text.charCodeAt(start)); ) start++;
     for (; end > start && isWhitespaceCode(text.charCodeAt(end - 1)); ) end--;
     return [start, end];
-  }
-  function findAssDialoguePrefixEnd(line) {
-    if (line.length < 10) return -1;
-    let first = line.charCodeAt(0);
-    if (first !== 68 && first !== 100 || line.slice(0, 9).toLowerCase() !== "dialogue:") return -1;
-    let pos = 9;
-    for (let i4 = 0; i4 < 9; i4++) {
-      let comma = line.indexOf(",", pos);
-      if (comma < 0) return -1;
-      pos = comma + 1;
-    }
-    return pos;
   }
   var cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/, vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/, lrcTimestampPrefix = /^(?:\[\d+:\d+(?:[.:]\d+)?\])+/;
   function decode(bytes) {
@@ -20176,10 +20338,10 @@ registerProcessor(
   }
   var mime = {
     srt: "application/x-subrip",
-    vtt: "text/vtt",
-    ass: "text/x-ssa"
+    vtt: "text/vtt"
   };
   function* plainDocumentSteps(text, extension) {
+    if (extension === "ass" || extension === "ssa") return yield* assDocumentSteps(text, extension);
     let hasCrlf = !1, rows = [], spans = [], limit = createRowLimiter();
     function segment(start, end, body, prefix = "", sep = "", kind = "text", label) {
       if (body.length > MAX_RAW_ROW_CHARS) throw new Error("large");
@@ -20234,22 +20396,7 @@ registerProcessor(
 ` && (hasCrlf = !0), sinceYieldLines++, sinceYieldChars += end - start + 1, (sinceYieldLines >= YIELD_LINES2 || sinceYieldChars >= YIELD_CHARS2) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
         let [trimStart, trimEnd] = trimmedBounds(line);
         if (!(trimStart >= trimEnd))
-          if (extension === "ass" || extension === "ssa") {
-            let prefixEnd = findAssDialoguePrefixEnd(line);
-            if (prefixEnd < 0) continue;
-            let [bodyStart, bodyEnd] = trimmedBounds(line, prefixEnd);
-            if (bodyEnd - bodyStart > MAX_RAW_ROW_CHARS) throw new Error("large");
-            let label = line.slice(0, prefixEnd).split(",").slice(1, 3).map((v3) => v3.trim()).join(" → ");
-            segment(
-              start + prefixEnd,
-              end,
-              line.slice(prefixEnd).replace(/\\[Nn]/g, " "),
-              "",
-              "\\N",
-              "ass",
-              label
-            );
-          } else if (extension === "lrc") {
+          if (extension === "lrc") {
             if (line.charCodeAt(0) !== 91) continue;
             let match = lrcTimestampPrefix.exec(line);
             if (!match || match[0].length === line.length) continue;
@@ -20274,7 +20421,7 @@ registerProcessor(
           let value = values[span.row];
           if (!value) continue;
           let restore2 = rows[span.row].display, dst = restore2(value).trim();
-          (span.kind === "subtitle" || span.kind === "ass" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
+          (span.kind === "subtitle" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
           let original = text.slice(span.start, span.end), replacement = outputRow(
             original,
             span.prefix + dst,
