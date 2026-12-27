@@ -335,6 +335,120 @@ test('isRollingUpdate distinguishes rolling growth, revisions and scrolling from
   assert.equal(isRollingUpdate('Hello', 'Hello'), false)
 })
 
+test('isRollingUpdate handles Japanese, Chinese, Thai, mixed-script scrolls and ASR revisions', () => {
+  // Two-line <br> scrolls rendered via captionText (spaces inserted at <br> boundaries)
+  const makeTwoLine = (first: string, second: string) => {
+    const el = new FakeElement('SPAN')
+    el.append(first, new FakeElement('BR'), second)
+    return captionText(el as unknown as HTMLElement)
+  }
+
+  assert.equal(
+    isRollingUpdate(
+      makeTwoLine('今日の会議では字幕について話します', '明日は新しい機能をテストします'),
+      makeTwoLine('明日は新しい機能をテストします', '最後に質疑応答を行います'),
+    ),
+    true,
+  )
+  assert.equal(
+    isRollingUpdate(
+      makeTwoLine('欢迎来到今天的会议', '我们讨论实时字幕翻译'),
+      makeTwoLine('我们讨论实时字幕翻译', '以及接下来的发布计划'),
+    ),
+    true,
+  )
+
+  // Comma-split (、 and ，) CJK scrolls
+  assert.equal(
+    isRollingUpdate(
+      '今日の会議では、字幕の品質を改善します',
+      '字幕の品質を改善します、次の課題に進みます',
+    ),
+    true,
+  )
+  assert.equal(
+    isRollingUpdate('欢迎来到今天的会议，我们讨论字幕', '我们讨论字幕，以及接下来的计划'),
+    true,
+  )
+
+  // Mixed CJK-plus-English scrolls
+  assert.equal(
+    isRollingUpdate(
+      '本日はOpenAIのAPIについて説明します 次のスライドを見てください',
+      '次のスライドを見てください Reactのフックを使います',
+    ),
+    true,
+  )
+  assert.equal(
+    isRollingUpdate('今天演示TypeScript字幕处理 我们先看核心逻辑', '我们先看核心逻辑 然后运行单元测试'),
+    true,
+  )
+
+  // Thai unspaced-script two-line scroll
+  assert.equal(
+    isRollingUpdate(
+      'วันนี้เราจะทดสอบคำบรรยายสด พรุ่งนี้เราจะปล่อยเวอร์ชันใหม่',
+      'พรุ่งนี้เราจะปล่อยเวอร์ชันใหม่ ขอบคุณทุกคนที่มาร่วมงาน',
+    ),
+    true,
+  )
+
+  // Mid-sentence CJK ASR revisions
+  assert.equal(
+    isRollingUpdate('今日の会議では字幕について話します', '今日の会議では翻訳について話します'),
+    true,
+  )
+  assert.equal(isRollingUpdate('今天主要讨论实时字幕的翻译问题', '今天主要探讨实时字幕的翻译问题'), true)
+
+  // Short two-line scroll where overlapping second line is 4 chars (caught by unspaced char fallback)
+  assert.equal(isRollingUpdate('欢迎来到直播间 我们开始', '我们开始 今天的分享'), true)
+
+  // Discrete unrelated Japanese and Chinese cue switches, including shared common endings
+  assert.equal(isRollingUpdate('今日は晴れです', '明日は雨です'), false)
+  assert.equal(isRollingUpdate('これはテストです', 'それは本番です'), false)
+  assert.equal(isRollingUpdate('よろしくお願いします', '失礼いたします'), false)
+  assert.equal(isRollingUpdate('とても嬉しいです', 'すごく楽しいです'), false)
+  assert.equal(isRollingUpdate('火车准点到达。', '第一站是市中心。'), false)
+  assert.equal(isRollingUpdate('车门即将关闭。', '祝您旅途愉快。'), false)
+  assert.equal(isRollingUpdate('谢谢大家的观看', '明天见'), false)
+})
+
+test('isRollingUpdate falls back cleanly when Intl.Segmenter is unavailable', () => {
+  const originalSegmenter = Intl.Segmenter
+  Object.defineProperty(Intl, 'Segmenter', { value: undefined, configurable: true, writable: true })
+  try {
+    // Two-line <br> and comma-split CJK scrolls still match via compacted unspaced character fallback
+    assert.equal(
+      isRollingUpdate(
+        '今日の会議では字幕について話します 明日は新しい機能をテストします',
+        '明日は新しい機能をテストします 最後に質疑応答を行います',
+      ),
+      true,
+    )
+    assert.equal(
+      isRollingUpdate('欢迎来到今天的会议，我们讨论字幕', '我们讨论字幕，以及接下来的计划'),
+      true,
+    )
+
+    // Spaced English rolling update still works via regex tokenizer fallback
+    assert.equal(
+      isRollingUpdate('welcome to the session today we will', 'today we will cover captions'),
+      true,
+    )
+
+    // Unrelated short CJK cues sharing common particles/endings still return false
+    assert.equal(isRollingUpdate('今日は晴れです', '明日は雨です'), false)
+    assert.equal(isRollingUpdate('よろしくお願いします', '失礼いたします'), false)
+    assert.equal(isRollingUpdate('火车准点到达。', '第一站是市中心。'), false)
+  } finally {
+    Object.defineProperty(Intl, 'Segmenter', {
+      value: originalSegmenter,
+      configurable: true,
+      writable: true,
+    })
+  }
+})
+
 test('hasSentenceBoundary detects sentence-ending punctuation', () => {
   assert.equal(hasSentenceBoundary('The train is on time.'), true)
   assert.equal(hasSentenceBoundary('Are you ready?'), true)
@@ -465,6 +579,143 @@ for (const latency of [350, 800]) {
     assert.equal(host.parentElement, null)
     assert.equal(line.textContent, '')
 
+    captions.setMode('off')
+  })
+}
+
+for (const scenario of [
+  {
+    label: 'Japanese',
+    lines: [
+      '今日の会議では字幕について話します',
+      '明日は新しい機能をテストします',
+      '来週のリリースに向けて準備を進めます',
+      '最後に質疑応答の時間があります',
+    ],
+  },
+  {
+    label: 'Chinese',
+    lines: [
+      '欢迎来到今天的直播会议',
+      '我们主要讨论实时字幕的翻译效果',
+      '接下来展示多行滚动字幕的处理',
+      '最后进入大家的问答环节',
+    ],
+  },
+]) {
+  test(`multi-line <br> scrolling ${scenario.label} DOM caption stream has zero blanks, zero cancellations, and progressive updates`, async () => {
+    fakeNow = 0
+    timers.clear()
+    docListeners = new Map()
+    fakeDocElement.children = [fakeBody]
+    fakeCaptionSelector = '.ytp-caption-segment'
+
+    const player = new FakeElement('DIV')
+    fakeVideo = new FakeVideo()
+    fakeCaptionContainer = new FakeElement('DIV')
+    fakeCaptionEl = new FakeElement('SPAN')
+    fakeCaptionEl.parentElement = fakeCaptionContainer
+    fakeCaptionContainer.parentElement = player
+    fakeVideo.parentElement = player
+    player.children = [fakeVideo, fakeCaptionContainer]
+    fakeBody.children = [player]
+
+    let inFlight = 0
+    let maxInFlight = 0
+    let cancelled = 0
+    const active = new Map<string, { timerId: number }>()
+    const latency = 350
+
+    fakeChromeHandler = (msg) => {
+      if (msg.type === 'cancel') {
+        const group = msg.data as string
+        if (active.has(group)) {
+          cancelled++
+          timers.delete(active.get(group)!.timerId)
+          active.delete(group)
+          inFlight--
+        }
+        return Promise.resolve({ ok: true, value: true })
+      }
+      if (msg.type === 'translate') {
+        const batch = msg.data as { text: string; group: string }
+        inFlight++
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        return new Promise((resolve) => {
+          const timerId = globalThis.window.setTimeout(() => {
+            active.delete(batch.group)
+            inFlight--
+            resolve({ ok: true, value: { text: 'TR:' + batch.text } })
+          }, latency)
+          active.set(batch.group, { timerId })
+        })
+      }
+      return Promise.resolve({ ok: true, value: true })
+    }
+
+    const settings = { ...defaults(), provider: 'google' as const, target: 'en' as const }
+    const captions = new Captions(
+      settings,
+      () => {},
+      () => undefined,
+      () => {},
+    )
+    const host = (captions as unknown as { host: FakeElement }).host
+    const line = (captions as unknown as { line: FakeElement }).line
+
+    let seenFirst = false
+    let blankTransitions = 0
+    const displayed: string[] = []
+    onDomMutation = () => {
+      const mounted = host.parentElement !== null
+      const text = line.textContent
+      if (mounted && text) {
+        seenFirst = true
+        if (displayed[displayed.length - 1] !== text) displayed.push(text)
+      } else if (seenFirst) {
+        blankTransitions++
+      }
+    }
+
+    const setTwoLineCaption = (first: string, second?: string) => {
+      fakeCaptionEl!.textContent = ''
+      fakeCaptionEl!.append(first)
+      if (second) {
+        fakeCaptionEl!.append(new FakeElement('BR'), second)
+      }
+    }
+
+    // Build rolling two-line windows: [0], [0,1], [1,2], [2,3]
+    const windows: Array<[string, string?]> = [
+      [scenario.lines[0]],
+      [scenario.lines[0], scenario.lines[1]],
+      [scenario.lines[1], scenario.lines[2]],
+      [scenario.lines[2], scenario.lines[3]],
+    ]
+
+    captions.setMode('manual')
+    let displayedBeforeEnd = 0
+
+    for (let i = 0; i < windows.length; i++) {
+      await advanceTo(i * 600)
+      setTwoLineCaption(windows[i][0], windows[i][1])
+      observerCallback?.()
+      await flushMicrotasks()
+      if (i === windows.length - 1) displayedBeforeEnd = displayed.length
+    }
+
+    await advanceTo(windows.length * 600 + latency + 1000)
+
+    assert.equal(blankTransitions, 0, `${scenario.label} rolling stream must never blank`)
+    assert.equal(cancelled, 0, `${scenario.label} rolling stream must cancel zero requests`)
+    assert.equal(maxInFlight, 1, 'Must keep at most one in-flight request at a time')
+    assert.ok(
+      displayedBeforeEnd >= 2,
+      `Expected progressive updates before stream end, got ${displayedBeforeEnd}: ${JSON.stringify(displayed)}`,
+    )
+    assert.equal(displayed[displayed.length - 1], 'TR:' + scenario.lines[2] + ' ' + scenario.lines[3])
+
+    onDomMutation = null
     captions.setMode('off')
   })
 }

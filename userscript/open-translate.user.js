@@ -809,8 +809,17 @@
   __iconData12.node;
   var ChevronRight = createLucideIcon(__iconData12);
 
-  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  // node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
   var __iconData13 = {
+    name: "chevron-up",
+    size: 24,
+    node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
+  };
+  __iconData13.node;
+  var ChevronUp = createLucideIcon(__iconData13);
+
+  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  var __iconData14 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -818,11 +827,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData13.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData13);
+  __iconData14.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData14);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData14 = {
+  var __iconData15 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -831,11 +840,11 @@
     ],
     aliases: ["check-circle-2"]
   };
-  __iconData14.node;
-  var CircleCheck = createLucideIcon(__iconData14);
+  __iconData15.node;
+  var CircleCheck = createLucideIcon(__iconData15);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
-  var __iconData15 = {
+  var __iconData16 = {
     name: "circle-exclamation-point",
     size: 24,
     node: [
@@ -845,11 +854,11 @@
     ],
     aliases: ["alert-circle", "circle-alert"]
   };
-  __iconData15.node;
-  var CircleExclamationPoint = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var CircleExclamationPoint = createLucideIcon(__iconData16);
 
   // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
-  var __iconData16 = {
+  var __iconData17 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -863,11 +872,11 @@
       ]
     ]
   };
-  __iconData16.node;
-  var Clipboard = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var Clipboard = createLucideIcon(__iconData17);
 
   // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData17 = {
+  var __iconData18 = {
     name: "copy",
     size: 24,
     node: [
@@ -875,11 +884,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData17.node;
-  var Copy = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var Copy = createLucideIcon(__iconData18);
 
   // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData18 = {
+  var __iconData19 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -887,11 +896,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData18.node;
-  var CornerDownLeft = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var CornerDownLeft = createLucideIcon(__iconData19);
 
   // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData19 = {
+  var __iconData20 = {
     name: "download",
     size: 24,
     node: [
@@ -900,11 +909,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData19.node;
-  var Download = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var Download = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData20 = {
+  var __iconData21 = {
     name: "earth",
     size: 24,
     node: [
@@ -924,11 +933,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData20.node;
-  var Earth = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var Earth = createLucideIcon(__iconData21);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData21 = {
+  var __iconData22 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -950,11 +959,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData21.node;
-  var EyeOff = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var EyeOff = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData22 = {
+  var __iconData23 = {
     name: "file-text",
     size: 24,
     node: [
@@ -971,11 +980,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData22.node;
-  var FileText = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var FileText = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -990,11 +999,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData23.node;
-  var FlaskConical = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var FlaskConical = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "info",
     size: 24,
     node: [
@@ -1003,11 +1012,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData24.node;
-  var Info = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var Info = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1021,11 +1030,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData25.node;
-  var KeyRound = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var KeyRound = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1040,11 +1049,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData26.node;
-  var Keyboard = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Keyboard = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "languages",
     size: 24,
     node: [
@@ -1056,11 +1065,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData27.node;
-  var Languages = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var Languages = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1069,21 +1078,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData28.node;
-  var ListFilter = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var ListFilter = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData29.node;
-  var LoaderCircle = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var LoaderCircle = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1092,11 +1101,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData30.node;
-  var Monitor = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var Monitor = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1109,11 +1118,11 @@
       ]
     ]
   };
-  __iconData31.node;
-  var MousePointer2 = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var MousePointer2 = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1127,11 +1136,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData32.node;
-  var Pencil = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var Pencil = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1147,11 +1156,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var PinOff = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var PinOff = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "pin",
     size: 24,
     node: [
@@ -1165,11 +1174,11 @@
       ]
     ]
   };
-  __iconData34.node;
-  var Pin = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pin = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "plus",
     size: 24,
     node: [
@@ -1177,11 +1186,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData35.node;
-  var Plus = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var Plus = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1191,11 +1200,25 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData36.node;
-  var RefreshCw = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var RefreshCw = createLucideIcon(__iconData37);
+
+  // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
+  var __iconData38 = {
+    name: "rotate-ccw-clock",
+    size: 24,
+    node: [
+      ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }],
+      ["path", { d: "M3 3v5h5", key: "1xhq8a" }],
+      ["path", { d: "M12 7v5l4 2", key: "1fdv2h" }]
+    ],
+    aliases: ["history"]
+  };
+  __iconData38.node;
+  var RotateCcwClock = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData37 = {
+  var __iconData39 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1203,11 +1226,23 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData37.node;
-  var RotateCcw = createLucideIcon(__iconData37);
+  __iconData39.node;
+  var RotateCcw = createLucideIcon(__iconData39);
+
+  // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
+  var __iconData40 = {
+    name: "rotate-cw",
+    size: 24,
+    node: [
+      ["path", { d: "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8", key: "1p45f6" }],
+      ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
+    ]
+  };
+  __iconData40.node;
+  var RotateCw = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData38 = {
+  var __iconData41 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1218,11 +1253,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData38.node;
-  var ScanLine = createLucideIcon(__iconData38);
+  __iconData41.node;
+  var ScanLine = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData39 = {
+  var __iconData42 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1235,11 +1270,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData39.node;
-  var ScanText = createLucideIcon(__iconData39);
+  __iconData42.node;
+  var ScanText = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData40 = {
+  var __iconData43 = {
     name: "search",
     size: 24,
     node: [
@@ -1247,11 +1282,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData40.node;
-  var Search = createLucideIcon(__iconData40);
+  __iconData43.node;
+  var Search = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData41 = {
+  var __iconData44 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1261,11 +1296,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData41.node;
-  var Settings2 = createLucideIcon(__iconData41);
+  __iconData44.node;
+  var Settings2 = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData42 = {
+  var __iconData45 = {
     name: "settings",
     size: 24,
     node: [
@@ -1279,11 +1314,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData42.node;
-  var Settings = createLucideIcon(__iconData42);
+  __iconData45.node;
+  var Settings = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData43 = {
+  var __iconData46 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1297,11 +1332,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData43.node;
-  var ShieldCheck = createLucideIcon(__iconData43);
+  __iconData46.node;
+  var ShieldCheck = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData44 = {
+  var __iconData47 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1316,20 +1351,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData44.node;
-  var SlidersHorizontal = createLucideIcon(__iconData44);
+  __iconData47.node;
+  var SlidersHorizontal = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData45 = {
+  var __iconData48 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData45.node;
-  var Square = createLucideIcon(__iconData45);
+  __iconData48.node;
+  var Square = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData46 = {
+  var __iconData49 = {
     name: "star",
     size: 24,
     node: [
@@ -1342,11 +1377,11 @@
       ]
     ]
   };
-  __iconData46.node;
-  var Star = createLucideIcon(__iconData46);
+  __iconData49.node;
+  var Star = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData47 = {
+  var __iconData50 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1357,11 +1392,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData47.node;
-  var TextCursorInput = createLucideIcon(__iconData47);
+  __iconData50.node;
+  var TextCursorInput = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData48 = {
+  var __iconData51 = {
     name: "trash",
     size: 24,
     node: [
@@ -1373,11 +1408,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData48.node;
-  var Trash = createLucideIcon(__iconData48);
+  __iconData51.node;
+  var Trash = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData49 = {
+  var __iconData52 = {
     name: "upload",
     size: 24,
     node: [
@@ -1386,11 +1421,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData49.node;
-  var Upload = createLucideIcon(__iconData49);
+  __iconData52.node;
+  var Upload = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData50 = {
+  var __iconData53 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1405,11 +1440,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData50.node;
-  var Volume2 = createLucideIcon(__iconData50);
+  __iconData53.node;
+  var Volume2 = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData51 = {
+  var __iconData54 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1430,11 +1465,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData51.node;
-  var WandSparkles = createLucideIcon(__iconData51);
+  __iconData54.node;
+  var WandSparkles = createLucideIcon(__iconData54);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData52 = {
+  var __iconData55 = {
     name: "x",
     size: 24,
     node: [
@@ -1442,8 +1477,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData52.node;
-  var X = createLucideIcon(__iconData52);
+  __iconData55.node;
+  var X = createLucideIcon(__iconData55);
 
   // src/shared/catalog.ts
   var engines = {
@@ -8567,13 +8602,13 @@
   }
 
   // src/shared/trends.ts
-  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,10}(?:[·/][a-zA-Z]{1,6})?)`, pair2 = new RegExp(
+  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,20}(?:[·/][a-zA-Z]{1,10})?)`, pair2 = new RegExp(
     String.raw`\bfrom[ \t]+([$€£¥]?)(${number})(?:[ \t]*(${unit}))?[ \t]+to[ \t]+([$€£¥]?)(${number})(?![.:,]\d|[\d/])`,
     "gi"
   ), direction = new RegExp(
-    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,10}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
+    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,20}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
     "gu"
-  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
+  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), trailingScale = /^[ \t]*(?:k|m|b|t|thousand|million|billion|trillion)(?![a-zA-Z/·])/i, trailingOrdinal = /^[ \t]*(?:st|nd|rd|th)\b/i, englishClauseBoundary = /[.!?;\n,]/, englishRanking = /\b(?:rank(?:ings?|ed|s)?|leaderboards?|standings|position|seed|place|odds)\b/i, chineseClauseBoundary = /[。！？；，.!?;,\n]/, chineseRanking = /排名|排行|积分榜|積分榜|榜单|榜單|名次|位次|顺位|順位/u, numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
     k: 3,
     thousand: 3,
     m: 6,
@@ -8621,11 +8656,10 @@
       let [phrase, leftCurrency, start, first, rightCurrency, end] = match, a4 = numeric(start), b = numeric(end), key = a4 + ":" + b, seen = changes.has(key);
       if (changes.set(key, void 0), seen || leftCurrency !== rightCurrency || a4 === b || !Number.isFinite(a4) || !Number.isFinite(b))
         continue;
-      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(/[.!?;\n,]/).at(-1);
-      if (/\b(?:rank(?:ing|ed|s)?|leaderboard|standings|position|seed|place|odds)\b/i.test(prefix))
-        continue;
-      let rest = source.slice(match.index + phrase.length, match.index + phrase.length + 24), second = trailingUnit.exec(rest)?.[1];
-      if (!(first && first !== second) && !(!first && second && /^(?:k|m|b|t|thousand|million|billion|trillion)$/i.test(second)) && !(/^[ \t]*(?:st|nd|rd|th)\b/i.test(rest) || /^[ \t]*[a-zA-Z]/.test(rest) && !second)) {
+      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(englishClauseBoundary).at(-1), rest = source.slice(match.index + phrase.length, match.index + phrase.length + 65), suffix = rest.split(englishClauseBoundary)[0];
+      if (englishRanking.test(prefix) || englishRanking.test(suffix)) continue;
+      let second = trailingUnit.exec(rest)?.[1];
+      if (!(first && first !== second) && !(!first && trailingScale.test(rest)) && !trailingOrdinal.test(rest)) {
         if (leftCurrency && (!first || Object.hasOwn(powers, first.toLowerCase()))) {
           let amount = moneyKey(leftCurrency, start, first ?? "", end, first ?? "");
           amounts.set(amount, amounts.has(amount) ? void 0 : a4 > b);
@@ -8645,7 +8679,9 @@
         if (!a4 || !b || a4.name !== b.name) return whole;
         down = amounts.get(moneyKey(a4.currency, start, a4.unit, end, b.unit));
       } else if (/[万萬亿億]/u.test(unitA) || /^[ \t]*[万萬亿億]/u.test(unitB)) return whole;
-      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before)) return whole;
+      let zhBefore = output.slice(Math.max(0, offset2 - 65), offset2).split(chineseClauseBoundary).at(-1), zhAfter = output.slice(offset2 + whole.length, offset2 + whole.length + 65).split(chineseClauseBoundary)[0];
+      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before) || /^[ \t]*[名位]/u.test(unitB) || chineseRanking.test(zhBefore) || chineseRanking.test(before) || chineseRanking.test(zhAfter))
+        return whole;
       let corrected = down ? "下降" : "上升";
       return verb.length === 1 ? corrected = down ? "降" : "升" : down && verb === "增加" && (corrected = traditional ? "減少" : "减少"), before + corrected + after;
     })) : output;
@@ -8845,37 +8881,43 @@
   function topics(input, options) {
     return Array.from(options).filter((topic) => clues[topic].test(input));
   }
+  function stripMarkerTokens(input) {
+    return input.replace(/⟦\s*\d+\s*⟧/gu, "");
+  }
   function verbSense(word2, { before, after }) {
-    let hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
-      before
+    let left = stripMarkerTokens(before), right = stripMarkerTokens(after), hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
+      left
     );
     switch (word2.toLowerCase()) {
       case "bank":
-        return hasModal && /^\s+on\b/i.test(after);
+        return hasModal && /^\s+on\b/i.test(right);
       case "thread":
-        return (hasModal || !before.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(right);
       case "bug":
-        return (hasModal || !before.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(right);
       case "port":
         return hasModal && /^\s+(?:(?:a|the|this|that|my|your|our)\s+)?(?:software|app|library|code|game|project)\b/i.test(
-          after
+          right
         );
       case "taste":
-        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(before) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(after);
+        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(left) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(right);
       default:
         return !1;
     }
   }
   function senseHints(text, context) {
     if (!context || !testWord.test(text)) return;
-    if (typeof context != "string" && verbSense(text, context)) return ["verb"];
-    if (typeof context != "string" && text.toLowerCase() === "bank") {
-      if (/\b(?:river|creek|canal)\s*$/i.test(context.before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(context.after))
-        return ["river"];
-      if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
-        context.after
-      ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(context.before))
-        return ["finance"];
+    if (typeof context != "string") {
+      let before = stripMarkerTokens(context.before), after = stripMarkerTokens(context.after);
+      if (verbSense(text, { before, after })) return ["verb"];
+      if (text.toLowerCase() === "bank") {
+        if (/\b(?:river|creek|canal)\s*$/i.test(before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(after))
+          return ["river"];
+        if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
+          after
+        ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(before))
+          return ["finance"];
+      }
     }
     let candidates2 = /* @__PURE__ */ new Set();
     for (let [word2] of clean(text).matchAll(words))
@@ -9249,7 +9291,7 @@
       options.senses
     )), masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, protectName, target, options.senses, names)), masked = protectNames(
       masked,
-      webChinese ? protectName : token,
+      options.webMT ? protectName : token,
       options.source,
       target,
       names,
@@ -9284,7 +9326,7 @@
 `);
     }
     let aliases = /* @__PURE__ */ new Map();
-    if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked))
+    if (options?.webMT && !/OTX\s*\d+\s*Q/i.test(masked))
       for (let [key] of parts.body.matchAll(marker)) {
         let value = plain(key);
         if (!value || !values.has(key) || aliases.has(key)) continue;
@@ -9313,13 +9355,15 @@
   function markerList(text) {
     return [...text.matchAll(marker)].map((m3) => m3[1]).join(",");
   }
-  async function translatePiece(input, translate2, protection, allowSplit = !0) {
+  async function translatePiece(input, translate2, protection, allowSplit = !0, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
     if (!hasWords(input)) return input;
     let core = input.trim(), { aliases, fixed } = protection, sent = /* @__PURE__ */ new Map(), payload = core.replace(marker, (key) => {
       let word2 = aliases.get(key);
       return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
     }), output = "", markerError = !1;
     try {
+      if (signal?.aborted) throw new Error("cancelled");
       output = (await translate2(payload)).trim();
     } catch (err2) {
       if (err2 instanceof Error && err2.message === "markers") markerError = !0;
@@ -9355,15 +9399,19 @@
       let runs2 = input.split(/(⟦\s*\d+\s*⟧)/gu);
       if (runs2.length > 121) throw new Error("markers");
       if (sent.size && (runs2.length >= 5 || runs2.filter(hasWords).length > 1))
-        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() });
+        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() }, !0, signal);
       let translated = [];
-      for (let run of runs2) translated.push(await translatePiece(run, translate2, protection, !1));
+      for (let run of runs2) {
+        if (signal?.aborted) throw new Error("cancelled");
+        translated.push(await translatePiece(run, translate2, protection, !1, signal));
+      }
       return translated.join("");
     }
     let start = input.length - input.trimStart().length;
     return input.slice(0, start) + output.replace(marker, "⟦$1⟧") + input.slice(start + core.length);
   }
-  async function translateText(text, translate2, glossary, target, limit, options, webFrame) {
+  async function translateText(text, translate2, glossary, target, limit, options, webFrame, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
     let protection = maskTerms(text, glossary, target, options), { masked, restore: restore2, parts } = protection;
     if (options?.webMT && (options.source === "auto" || options.source === "en") && (target === "zh-CN" || target === "zh-TW") && masked.includes("⟦")) {
       let headline = companyHeadline(masked, (key) => stripMarkers(restore2(key)));
@@ -9379,12 +9427,14 @@
         return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
       }) : masked, input = [webFrame.before, `⟦${startId}⟧${payload}⟦${endId}⟧`, webFrame.after].filter(Boolean).join(" ");
       if (utf8.encode(input).length <= limit) {
+        if (signal?.aborted) throw new Error("cancelled");
         let output2;
         try {
           output2 = await translate2(input);
         } catch (err2) {
           if (!(err2 instanceof Error && err2.message === "markers")) throw err2;
         }
+        if (signal?.aborted) throw new Error("cancelled");
         if (output2 !== void 0) {
           let selected = new RegExp(
             `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
@@ -9401,8 +9451,10 @@
       }
     }
     let translated = [];
-    for (let chunk of chunks(parts.body, limit))
-      translated.push(await translatePiece(chunk, translate2, protection));
+    for (let chunk of chunks(parts.body, limit)) {
+      if (signal?.aborted) throw new Error("cancelled");
+      translated.push(await translatePiece(chunk, translate2, protection, !0, signal));
+    }
     let output = translated.join(""), body = parts.line ? connectChinese(output, parts.line) : output;
     return restore2(parts.prefix + body + parts.suffix);
   }
@@ -9421,61 +9473,138 @@
   }
 
   // src/shared/native.ts
-  var active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers"]);
+  var NATIVE_IDLE_MS = 5 * 6e4, active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers", "cancelled"]);
+  function abortError() {
+    return new Error("cancelled");
+  }
+  function isAbortError(err2) {
+    return err2 instanceof Error && (err2.message === "cancelled" || err2.name === "AbortError");
+  }
+  function throwIfAborted(signal) {
+    if (signal?.aborted) throw abortError();
+  }
+  function raceAbort(promise, signal) {
+    return signal ? signal.aborted ? (promise.catch(() => {
+    }), Promise.reject(abortError())) : new Promise((resolve, reject) => {
+      let onAbort = () => reject(abortError());
+      signal.addEventListener("abort", onAbort, { once: !0 }), promise.then(
+        (value) => {
+          signal.removeEventListener("abort", onAbort), resolve(value);
+        },
+        (err2) => {
+          signal.removeEventListener("abort", onAbort), reject(err2);
+        }
+      );
+    }) : promise;
+  }
   function nativeApi() {
     let api = globalThis.Translator;
     if ((typeof api == "object" || typeof api == "function") && api !== null && typeof api.availability == "function" && typeof api.create == "function")
       return api;
   }
-  function destroyInstance(entry2) {
-    entry2.then((instance) => instance.destroy?.()).catch(() => {
-    });
+  function clearIdleTimer(entry2) {
+    entry2.idleTimer !== void 0 && (clearTimeout(entry2.idleTimer), entry2.idleTimer = void 0);
+  }
+  function destroyEntry(entry2) {
+    if (!entry2.destroyed && (clearIdleTimer(entry2), !!entry2.instance)) {
+      entry2.destroyed = !0;
+      try {
+        entry2.instance.destroy?.();
+      } catch {
+      }
+    }
+  }
+  function scheduleIdle(entry2) {
+    if (clearIdleTimer(entry2), entry2.evicted || entry2.inFlight > 0 || active.get(entry2.key) !== entry2) return;
+    let timer = setTimeout(() => {
+      entry2.idleTimer = void 0, entry2.inFlight === 0 && evict(entry2.key, entry2);
+    }, NATIVE_IDLE_MS);
+    typeof timer == "object" && timer !== null && "unref" in timer && typeof timer.unref == "function" && timer.unref(), entry2.idleTimer = timer;
+  }
+  function acquire(entry2) {
+    clearIdleTimer(entry2), entry2.inFlight++;
+  }
+  function release(entry2) {
+    entry2.inFlight = Math.max(0, entry2.inFlight - 1), entry2.inFlight === 0 && (entry2.evicted ? destroyEntry(entry2) : entry2.instance && active.get(entry2.key) === entry2 && scheduleIdle(entry2));
   }
   function evict(key, entry2) {
-    active.get(key) === entry2 && (active.delete(key), destroyInstance(entry2));
+    clearIdleTimer(entry2), entry2.evicted = !0, active.get(key) === entry2 && active.delete(key), entry2.inFlight === 0 && destroyEntry(entry2);
   }
   function supportsNative() {
     return !!nativeApi();
   }
-  async function localTranslate(s3, text, source, target, hint) {
+  async function localTranslate(s3, text, source, target, hint, signal) {
+    throwIfAborted(signal);
     let api = nativeApi();
     if (!api) throw new Error("native");
-    let src = source === "auto" ? await identify(text, hint) : source;
-    if (src === target) return text;
+    let src = source === "auto" ? await raceAbort(Promise.resolve(identify(text, hint)), signal) : source;
+    if (throwIfAborted(signal), src === target) return text;
     let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry2 = active.get(key);
-    if (!entry2) {
-      let ready = (async () => {
+    if (entry2)
+      throwIfAborted(signal), acquire(entry2);
+    else {
+      throwIfAborted(signal);
+      let created = {
+        key,
+        promise: void 0,
+        inFlight: 0,
+        evicted: !1,
+        destroyed: !1
+      };
+      acquire(created), created.promise = (async () => {
         let status = await api.availability(config);
         if (status === "unavailable") throw new Error("native");
         if (status === "downloadable" && !navigator.userActivation?.isActive) throw new Error("download");
-        return api.create(config);
-      })();
-      entry2 = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
+        if (created.inFlight === 0)
+          throw evict(key, created), abortError();
+        let instance = await api.create(config);
+        return created.instance = instance, instance;
+      })(), active.set(key, created), created.promise.then(
+        () => {
+          created.evicted && created.inFlight === 0 ? destroyEntry(created) : !created.evicted && created.inFlight === 0 && active.get(key) === created && scheduleIdle(created);
+        },
+        () => {
+          evict(key, created);
+        }
+      ), entry2 = created;
     }
-    let current3 = entry2;
+    let current3 = entry2, released = !1, releaseOnce = () => {
+      released || (released = !0, release(current3));
+    };
     try {
-      let translator = await current3;
-      return await translateText(
+      let translator = await raceAbort(current3.promise, signal);
+      return throwIfAborted(signal), await translateText(
         text,
         async (input) => {
-          try {
-            return await translator.translate(input);
-          } catch (err2) {
-            throw evict(key, current3), err2;
-          }
+          throwIfAborted(signal), acquire(current3);
+          let tracked = (async () => {
+            try {
+              return await translator.translate(input);
+            } catch (err2) {
+              throw isAbortError(err2) || evict(key, current3), err2;
+            } finally {
+              release(current3);
+            }
+          })();
+          return await raceAbort(tracked, signal);
         },
         s3.glossary,
         target,
         3200,
-        s3.enhance ? { source: src } : void 0
+        s3.enhance ? { source: src } : void 0,
+        void 0,
+        signal
       );
     } catch (e3) {
-      throw e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+      throw signal?.aborted || isAbortError(e3) ? abortError() : e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+    } finally {
+      releaseOnce();
     }
   }
   function releaseTranslators() {
-    for (let promise of active.values()) destroyInstance(promise);
+    let entries = [...active.values()];
     active.clear();
+    for (let entry2 of entries) evict(entry2.key, entry2);
   }
 
   // src/shared/platform.ts
@@ -9505,9 +9634,29 @@
   function confirmProvider({ provider, connectionId }) {
     return rpc("approve", { provider, connectionId });
   }
+  var nativeGroups = /* @__PURE__ */ new Map();
+  async function withNativeGroup(group, run) {
+    let record3 = nativeGroups.get(group) ?? { controller: new AbortController(), users: 0 };
+    nativeGroups.set(group, record3), record3.users++;
+    try {
+      return await run(record3.controller.signal);
+    } finally {
+      --record3.users === 0 && nativeGroups.get(group) === record3 && nativeGroups.delete(group);
+    }
+  }
   async function testSavedService(s3, group) {
     let target = s3.target === "en" ? "zh-CN" : s3.target;
-    return s3.provider === "native" ? localTranslate({ ...s3, glossary: [], enhance: !1 }, serviceSample, "en", target) : (await rpc("translate", {
+    return s3.provider === "native" ? withNativeGroup(
+      group,
+      (signal) => localTranslate(
+        { ...s3, glossary: [], enhance: !1 },
+        serviceSample,
+        "en",
+        target,
+        void 0,
+        signal
+      )
+    ) : (await rpc("translate", {
       provider: s3.provider,
       connectionId: s3.connectionId,
       source: "en",
@@ -9523,7 +9672,12 @@
   async function translateWithSource(s3, text, group, options = {}) {
     let { source = s3.source, target = s3.target, hint } = options;
     if (text.length > 3e4) throw new Error("length");
-    return s3.provider === "native" ? { text: await localTranslate(s3, text, source, target, hint) } : rpc("translate", {
+    return s3.provider === "native" ? {
+      text: await withNativeGroup(
+        group,
+        (signal) => localTranslate(s3, text, source, target, hint, signal)
+      )
+    } : rpc("translate", {
       text,
       group,
       hint,
@@ -9541,7 +9695,8 @@
     });
   }
   function cancel(group) {
-    rpc("cancel", group).catch(() => {
+    let record3 = nativeGroups.get(group);
+    record3 && (nativeGroups.delete(group), record3.controller.abort()), rpc("cancel", group).catch(() => {
     });
   }
   function newGroup() {
@@ -9777,13 +9932,14 @@
     source,
     target,
     onChange,
+    onSwap,
     detected,
     disabled = !1
   }) {
     let { s: s3, t: t3 } = useSession();
     function swap() {
-      let to = source === "auto" ? detected : source;
-      onChange(target, to && to !== target ? to : target === "en" ? "zh-CN" : "en");
+      let to = source === "auto" ? detected : source, nextTarget = to && to !== target ? to : target === "en" ? "zh-CN" : "en";
+      onSwap ? onSwap(target, nextTarget) : onChange(target, nextTarget);
     }
     return /* @__PURE__ */ a3("div", { class: "pair", children: [
       /* @__PURE__ */ a3(
@@ -9963,6 +10119,7 @@
       skipTarget: !0,
       enhance: !0,
       cache: !0,
+      autoTranslate: !1,
       rules: [],
       glossary: []
     };
@@ -10010,7 +10167,8 @@
       "captionPreload",
       "skipTarget",
       "enhance",
-      "cache"
+      "cache",
+      "autoTranslate"
     ])
       typeof value[key] == "boolean" && (result[key] = value[key]);
     if (record(value.profiles))
@@ -10070,7 +10228,7 @@
       action: r3.action === "auto" ? "manual" : r3.action,
       // A remote settings file cannot convert page text into an automatic caption feed.
       captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
+    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.autoTranslate = current3.autoTranslate, s3.minuteLimits = current3.minuteLimits, s3;
   }
   function choose(s3, zh2, en) {
     return s3.locale === "zh" ? zh2 : en;
@@ -11196,17 +11354,17 @@
                 if (check(signal), checkReady?.(), !urgent && this.serial.hasUrgent) return null;
                 continue;
               }
-              let release = await this.log?.reserve?.(signal, available, limit);
-              if (release !== null)
+              let release2 = await this.log?.reserve?.(signal, available, limit);
+              if (release2 !== null)
                 try {
-                  if (release && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
+                  if (release2 && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
                   check(signal), checkReady?.();
                   let response = send().finally(() => {
                     this.active--, this.active === this.concurrency - 1 && this.wake();
                   });
                   return this.active++, this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response };
                 } finally {
-                  release?.();
+                  release2?.();
                 }
             }
           },
@@ -12243,14 +12401,89 @@
   }
 
   // src/ui/text.tsx
-  function TextPage() {
-    let { s: s3, config, t: t3, error, save, reload } = useSession(), [input, setInput] = s2(""), [result, setResult] = s2(""), [failure, setFailure] = s2(""), [busy, setBusy] = s2(!1), [detected, setDetected] = s2(), token = _2(""), editor = _2(null);
-    function reset() {
-      token.current && cancel(token.current), token.current = "", setFailure(""), setBusy(!1), setResult("");
+  var HISTORY_LIMIT = 20, AUTO_TRANSLATE_DELAY_MS = 700;
+  function splitSegments(text) {
+    let lines = text.split(/(\n+)/, 201), pieces = lines.length > 200 ? [text] : lines, segments2 = [], id = 0;
+    for (let i4 = 0; i4 < pieces.length; i4 += 2) {
+      let source = pieces[i4] ?? "", delimiter = pieces[i4 + 1] ?? "";
+      if (!source && !delimiter) continue;
+      let blank2 = !source.trim();
+      segments2.push({
+        id: id++,
+        source,
+        delimiter,
+        translated: blank2 ? source : "",
+        error: "",
+        status: blank2 ? "done" : "idle"
+      });
     }
-    y2(() => (reset(), () => {
-      token.current && cancel(token.current);
-    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => {
+    return segments2;
+  }
+  function joinedTranslation(segments2) {
+    let parts = [], delimiter = "";
+    for (let seg of segments2)
+      seg.translated && (delimiter && parts.push(delimiter), parts.push(seg.translated), delimiter = seg.delimiter);
+    return parts.join("");
+  }
+  function isMacPlatform(nav) {
+    let target = nav ?? (typeof navigator < "u" ? navigator : void 0);
+    return target ? /mac/i.test(`${target.platform ?? ""} ${target.userAgent ?? ""}`) : !1;
+  }
+  function pushHistory(list, entry2, max2 = HISTORY_LIMIT) {
+    let filtered = list.filter(
+      (item) => !(item.input === entry2.input && item.source === entry2.source && item.target === entry2.target && item.translation === entry2.translation)
+    );
+    return [entry2, ...filtered].slice(0, max2);
+  }
+  function translationKey(text, settings) {
+    return JSON.stringify([
+      text.trim(),
+      settings.source,
+      settings.target,
+      settings.provider,
+      settings.connectionId ?? "",
+      settings.enhance,
+      settings.tone
+    ]);
+  }
+  function TextPage() {
+    let { s: s3, config, t: t3, error, save, reload } = useSession(), [input, setInput] = s2(""), [segments2, setSegments] = s2([]), [stale, setStale] = s2(!1), [busy, setBusy] = s2(!1), [detected, setDetected] = s2(), [history, setHistory] = s2([]), [historyOpen, setHistoryOpen] = s2(!1), token = _2(""), editor = _2(null), mounted = _2(!1), suppressStale = _2(!1), segmentsRef = _2([]);
+    segmentsRef.current = segments2;
+    let autoTimer = _2(void 0), lastTranslatedKey = _2(""), autoKey = _2(""), historySeq = _2(0), startRef = _2(async () => {
+    }), translatedText = joinedTranslation(segments2), hasOutput = segments2.some((seg) => seg.translated.trim() || seg.error), supportsTone = !!(engine(s3.provider).model && s3.provider !== "qwenMt"), mac = isMacPlatform();
+    function stop() {
+      clearTimeout(autoTimer.current), autoTimer.current = void 0, token.current && cancel(token.current), token.current = "", setBusy(!1), setSegments(
+        (prev) => prev.some((seg) => seg.status === "pending") ? prev.map((seg) => seg.status === "pending" ? { ...seg, status: "idle" } : seg) : prev
+      );
+    }
+    function recordHistory(sourceText, finalSegments) {
+      if (!finalSegments.length || finalSegments.some((seg) => seg.status !== "done")) return;
+      let translation = joinedTranslation(finalSegments);
+      if (!translation.trim()) return;
+      let entry2 = {
+        id: ++historySeq.current,
+        source: s3.source,
+        target: s3.target,
+        input: sourceText,
+        translation,
+        segments: finalSegments.map((seg) => ({ ...seg })),
+        provider: s3.provider
+      };
+      setHistory((prev) => pushHistory(prev, entry2));
+    }
+    y2(() => {
+      if (!mounted.current) {
+        mounted.current = !0;
+        return;
+      }
+      if (stop(), suppressStale.current) {
+        suppressStale.current = !1;
+        return;
+      }
+      segmentsRef.current.some((seg) => seg.translated.trim() || seg.error) && setStale(!0);
+    }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => () => {
+      clearTimeout(autoTimer.current), token.current && cancel(token.current);
+    }, []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       let cancelled = !1;
       if (!input.trim()) {
         setDetected(void 0);
@@ -12266,25 +12499,105 @@
       };
     }, [input]);
     function edit(value) {
-      reset(), setInput(value);
+      stop(), autoKey.current = s3.autoTranslate && config.approved ? translationKey(value, s3) : "", setInput(value), value.trim() ? segmentsRef.current.some((seg) => seg.translated.trim() || seg.error) && setStale(!0) : (setSegments([]), setStale(!1), lastTranslatedKey.current = "");
     }
     async function start() {
       let text = input.trim();
       if (!text || busy) return;
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
       let group = token.current = newGroup();
-      setBusy(!0), setResult(""), setFailure("");
+      autoKey.current = "", lastTranslatedKey.current = translationKey(text, s3);
+      let next = splitSegments(text);
+      setBusy(!0), setStale(!1), setSegments(next);
       try {
         config.approved || (await confirmProvider(s3), await reload());
-        let pieces = text.split(/(\n+)/), output = [], previous;
-        for (let piece of pieces) {
+        let previous;
+        for (let i4 = 0; i4 < next.length; i4++) {
           if (token.current !== group) return;
-          output.push(piece.trim() ? await translate(s3, piece, group, { previous }) : piece), piece.trim() && (previous = piece), token.current === group && setResult(output.join(""));
+          let seg = next[i4];
+          if (seg.source.trim()) {
+            next[i4] = { ...seg, status: "pending", error: "" }, setSegments([...next]);
+            try {
+              let translated = await translate(s3, seg.source, group, { previous });
+              if (token.current !== group) return;
+              previous = seg.source, next[i4] = { ...seg, translated, error: "", status: "done" }, setSegments([...next]);
+            } catch (e3) {
+              if (token.current !== group) return;
+              previous = seg.source, next[i4] = { ...seg, error: explain(e3, s3.locale), status: "error" }, setSegments([...next]);
+            }
+          }
         }
+        token.current === group && recordHistory(text, next);
       } catch (e3) {
-        token.current === group && setFailure(explain(e3, s3.locale));
+        if (token.current === group) {
+          lastTranslatedKey.current = "";
+          let message = explain(e3, s3.locale);
+          next.length && (next[0] = { ...next[0], error: message, status: "error" }, setSegments([...next]));
+        }
       } finally {
         token.current === group && (token.current = "", setBusy(!1));
       }
+    }
+    startRef.current = start, y2(() => {
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
+      let text = input.trim();
+      if (!s3.autoTranslate || !config.approved || !text) return;
+      let key = translationKey(text, s3);
+      if (!(key !== autoKey.current || key === lastTranslatedKey.current))
+        return autoTimer.current = setTimeout(() => {
+          autoTimer.current = void 0, !(autoKey.current !== key || !editor.current || editor.current.closest("[hidden]") || document.hidden) && startRef.current();
+        }, AUTO_TRANSLATE_DELAY_MS), () => {
+          clearTimeout(autoTimer.current), autoTimer.current = void 0;
+        };
+    }, [
+      input,
+      s3.source,
+      s3.target,
+      s3.provider,
+      s3.connectionId,
+      s3.enhance,
+      s3.tone,
+      s3.autoTranslate,
+      config.approved
+    ]);
+    async function retrySegment(index2) {
+      if (busy || stale) return;
+      let current3 = segmentsRef.current, targetSeg = current3[index2];
+      if (!targetSeg || !targetSeg.source.trim()) return;
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
+      let group = token.current = newGroup(), next = current3.map(
+        (seg, i4) => i4 === index2 ? { ...seg, error: "", status: "pending" } : seg
+      );
+      setBusy(!0), setSegments(next);
+      try {
+        if (config.approved || (await confirmProvider(s3), await reload()), token.current !== group) return;
+        let previous = next.slice(0, index2).reverse().find((seg) => seg.source.trim())?.source, translated = await translate(s3, targetSeg.source, group, { previous });
+        if (token.current !== group) return;
+        let updated = next.map(
+          (seg, i4) => i4 === index2 ? { ...seg, translated, error: "", status: "done" } : seg
+        );
+        setSegments(updated), stale || recordHistory(input.trim(), updated);
+      } catch (e3) {
+        if (token.current !== group) return;
+        let message = explain(e3, s3.locale);
+        setSegments(
+          next.map((seg, i4) => i4 === index2 ? { ...seg, error: message, status: "error" } : seg)
+        );
+      } finally {
+        token.current === group && (token.current = "", setBusy(!1));
+      }
+    }
+    function handleSwap(nextSource, nextTarget) {
+      autoKey.current = "", !stale && translatedText.trim() && translatedText.length <= 3e4 && segments2.every((seg) => seg.status === "done" && (!seg.source.trim() || seg.translated.trim())) && (stop(), setInput(translatedText), setSegments([]), setStale(!1), lastTranslatedKey.current = ""), save({ source: nextSource, target: nextTarget }).catch(error);
+    }
+    function restoreHistory(entry2) {
+      stop(), autoKey.current = "";
+      let cloned = entry2.segments.map((seg) => ({ ...seg }));
+      setInput(entry2.input), setSegments(cloned), setStale(!1), lastTranslatedKey.current = translationKey(entry2.input, {
+        ...s3,
+        source: entry2.source,
+        target: entry2.target
+      }), (entry2.source !== s3.source || entry2.target !== s3.target) && (suppressStale.current = !0, save({ source: entry2.source, target: entry2.target }).catch(error));
     }
     async function paste() {
       try {
@@ -12328,21 +12641,70 @@
         /* @__PURE__ */ a3(ServicePicker, { disabled: busy })
       ] }),
       /* @__PURE__ */ a3("section", { class: "card text-editor", children: [
-        /* @__PURE__ */ a3("div", { class: "text-pair", children: /* @__PURE__ */ a3(
-          Pair,
-          {
-            source: s3.source,
-            target: s3.target,
-            detected,
-            onChange: (source, target) => save({ source, target }).catch(error),
-            disabled: busy
-          }
-        ) }),
+        /* @__PURE__ */ a3("div", { class: "text-pair", children: [
+          /* @__PURE__ */ a3(
+            Pair,
+            {
+              source: s3.source,
+              target: s3.target,
+              detected,
+              onChange: (source, target) => save({ source, target }).catch(error),
+              onSwap: handleSwap,
+              disabled: busy
+            }
+          ),
+          /* @__PURE__ */ a3("div", { class: "text-controls", children: [
+            supportsTone ? /* @__PURE__ */ a3("div", { class: "text-control-item", children: [
+              /* @__PURE__ */ a3("span", { class: "text-control-label", children: t3("风格", "Tone") }),
+              /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+                /* @__PURE__ */ a3(
+                  "select",
+                  {
+                    class: "tone-select",
+                    "aria-label": t3("译文风格", "Tone"),
+                    value: s3.tone,
+                    disabled: busy,
+                    onChange: (e3) => save({ tone: e3.currentTarget.value }).catch(error),
+                    children: [
+                      /* @__PURE__ */ a3("option", { value: "natural", children: t3("自然流畅", "Natural") }),
+                      /* @__PURE__ */ a3("option", { value: "academic", children: t3("学术严谨", "Academic") }),
+                      /* @__PURE__ */ a3("option", { value: "concise", children: t3("简洁", "Concise") }),
+                      /* @__PURE__ */ a3("option", { value: "literal", children: t3("直译", "Literal") })
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ a3(ChevronDown, { size: 14 })
+              ] })
+            ] }) : null,
+            /* @__PURE__ */ a3("div", { class: "text-control-item", children: [
+              /* @__PURE__ */ a3("span", { class: "text-control-label", children: t3("自动翻译", "Auto-translate") }),
+              /* @__PURE__ */ a3(
+                Toggle,
+                {
+                  label: t3("自动翻译", "Auto-translate"),
+                  checked: s3.autoTranslate,
+                  onChange: (autoTranslate) => {
+                    autoKey.current = autoTranslate && config.approved ? translationKey(input, s3) : "", save({ autoTranslate }).catch(error);
+                  }
+                }
+              )
+            ] })
+          ] })
+        ] }),
         /* @__PURE__ */ a3("div", { class: "panes", children: [
           /* @__PURE__ */ a3("div", { class: "pane", children: [
             /* @__PURE__ */ a3("div", { class: "pane-label", children: [
               /* @__PURE__ */ a3("span", { children: s3.source === "auto" && detected ? t3("检测为", "Detected") + " " + languageName(detected, s3.locale) : t3("原文", "Original") }),
-              input && /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("清空", "Clear"), onClick: () => edit(""), children: /* @__PURE__ */ a3(X, { size: 17 }) })
+              input ? /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("清空", "Clear"),
+                  onClick: () => edit(""),
+                  children: /* @__PURE__ */ a3(X, { size: 17 })
+                }
+              ) : null
             ] }),
             /* @__PURE__ */ a3(
               "textarea",
@@ -12366,6 +12728,7 @@
               input && "speechSynthesis" in window ? /* @__PURE__ */ a3(
                 "button",
                 {
+                  type: "button",
                   class: "icon-button",
                   title: t3("朗读原文", "Listen to original"),
                   onClick: () => {
@@ -12374,11 +12737,12 @@
                   },
                   children: /* @__PURE__ */ a3(Volume2, { size: 18 })
                 }
-              ) : /* @__PURE__ */ a3("button", { class: "link", onClick: paste, children: [
+              ) : null,
+              /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: paste, children: [
                 /* @__PURE__ */ a3(Clipboard, { size: 15 }),
                 t3("粘贴", "Paste")
               ] }),
-              !input && /* @__PURE__ */ a3("button", { class: "link", onClick: example, children: [
+              input ? null : /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: example, children: [
                 t3("试试例句", "Try an example"),
                 /* @__PURE__ */ a3(ArrowRight, { size: 13 })
               ] }),
@@ -12391,41 +12755,140 @@
           /* @__PURE__ */ a3("div", { class: "pane output", children: [
             /* @__PURE__ */ a3("div", { class: "pane-label", children: [
               /* @__PURE__ */ a3("span", { children: t3("译文", "Translation") }),
-              busy && /* @__PURE__ */ a3(LoaderCircle, { size: 18, class: "spin" })
+              busy ? /* @__PURE__ */ a3(LoaderCircle, { size: 18, class: "spin" }) : stale && hasOutput ? /* @__PURE__ */ a3("span", { class: "stale-bar", children: [
+                /* @__PURE__ */ a3("span", { class: "stale-badge", children: t3("已过期", "Outdated") }),
+                /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    type: "button",
+                    class: "link",
+                    disabled: !input.trim(),
+                    onClick: () => {
+                      start();
+                    },
+                    children: [
+                      /* @__PURE__ */ a3(RotateCw, { size: 13 }),
+                      t3("重新翻译", "Re-translate")
+                    ]
+                  }
+                )
+              ] }) : null
             ] }),
-            failure ? /* @__PURE__ */ a3("p", { class: "warning", children: [
-              failure,
-              " ",
-              /* @__PURE__ */ a3("button", { class: "link", onClick: () => changePage("services"), children: t3("检查设置", "Check settings") })
-            ] }) : /* @__PURE__ */ a3(
+            /* @__PURE__ */ a3(
               "div",
               {
-                class: "translation" + (result ? "" : " placeholder"),
+                class: "translation" + (hasOutput || busy ? "" : " placeholder"),
                 dir: "auto",
                 lang: s3.target,
                 "aria-live": "polite",
-                children: result || (busy ? t3("正在翻译…", "Translating…") : t3("译文将在这里显示", "Your translation will appear here"))
+                children: segments2.length ? segments2.map((seg, i4) => seg.status === "error" ? /* @__PURE__ */ a3("div", { class: "segment-error warning", role: "alert", children: [
+                  /* @__PURE__ */ a3("span", { children: seg.error }),
+                  /* @__PURE__ */ a3("span", { class: "segment-error-actions", children: [
+                    /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "link",
+                        disabled: busy || stale,
+                        onClick: () => {
+                          retrySegment(i4);
+                        },
+                        children: [
+                          /* @__PURE__ */ a3(RotateCw, { size: 13 }),
+                          t3("重试", "Retry")
+                        ]
+                      }
+                    ),
+                    /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: () => changePage("services"), children: t3("检查设置", "Check settings") })
+                  ] })
+                ] }, seg.id) : seg.status === "done" ? /* @__PURE__ */ a3("span", { class: "segment-text", children: [
+                  seg.translated,
+                  seg.delimiter
+                ] }, seg.id) : seg.status === "pending" && busy ? /* @__PURE__ */ a3("span", { class: "segment-pending", children: [
+                  t3("正在翻译…", "Translating…"),
+                  seg.delimiter
+                ] }, seg.id) : null) : busy ? t3("正在翻译…", "Translating…") : t3("译文将在这里显示", "Your translation will appear here")
               }
             ),
-            /* @__PURE__ */ a3("div", { class: "pane-footer", children: result && !busy && /* @__PURE__ */ a3(TextActions, { original: input, result, source: s3.source, target: s3.target }) })
+            /* @__PURE__ */ a3("div", { class: "pane-footer", children: translatedText.trim() && !busy ? /* @__PURE__ */ a3(
+              TextActions,
+              {
+                original: input,
+                result: translatedText,
+                source: s3.source,
+                target: s3.target
+              }
+            ) : null })
           ] })
         ] }),
         /* @__PURE__ */ a3("footer", { class: "tool-footer", children: [
           /* @__PURE__ */ a3("small", { children: /* @__PURE__ */ a3(Processing, { provider: s3.provider }) }),
-          busy ? /* @__PURE__ */ a3("button", { class: "secondary", onClick: reset, children: [
+          busy ? /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: stop, children: [
             /* @__PURE__ */ a3(Square, { size: 15 }),
             t3("停止", "Stop")
-          ] }) : /* @__PURE__ */ a3("button", { class: "primary", disabled: !input.trim(), onClick: start, children: [
+          ] }) : /* @__PURE__ */ a3("button", { type: "button", class: "primary", disabled: !input.trim(), onClick: start, children: [
             /* @__PURE__ */ a3(Languages, { size: 18 }),
             t3("翻译", "Translate"),
             /* @__PURE__ */ a3("kbd", { children: [
-              "Ctrl ",
+              mac ? "⌘" : "Ctrl",
+              " ",
               /* @__PURE__ */ a3(CornerDownLeft, { size: 11 })
             ] })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ a3("div", { class: "links-grid", children: buttons.filter((item) => !!0 || item.icon !== ScanLine).map(({ icon: Icon2, title, sub, action }) => /* @__PURE__ */ a3("button", { class: "card tool-link", onClick: action, children: [
+      history.length > 0 ? /* @__PURE__ */ a3("section", { class: "card history-panel", children: [
+        /* @__PURE__ */ a3("div", { class: "history-header", children: [
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "history-toggle",
+              "aria-expanded": historyOpen,
+              onClick: () => setHistoryOpen((open) => !open),
+              children: [
+                /* @__PURE__ */ a3(RotateCcwClock, { size: 15 }),
+                /* @__PURE__ */ a3("span", { children: t3("最近翻译", "Recent translations") }),
+                /* @__PURE__ */ a3("span", { class: "history-count", children: history.length }),
+                historyOpen ? /* @__PURE__ */ a3(ChevronUp, { size: 15 }) : /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+              ]
+            }
+          ),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "link",
+              onClick: () => {
+                setHistory([]), setHistoryOpen(!1);
+              },
+              children: [
+                /* @__PURE__ */ a3(Trash, { size: 13 }),
+                t3("清空", "Clear")
+              ]
+            }
+          )
+        ] }),
+        historyOpen ? /* @__PURE__ */ a3("div", { class: "history-list", children: history.map((entry2) => /* @__PURE__ */ a3(
+          "button",
+          {
+            type: "button",
+            class: "history-item",
+            onClick: () => restoreHistory(entry2),
+            children: [
+              /* @__PURE__ */ a3("span", { class: "history-langs", children: [
+                languageName(entry2.source, s3.locale),
+                " → ",
+                languageName(entry2.target, s3.locale)
+              ] }),
+              /* @__PURE__ */ a3("span", { class: "history-source", children: entry2.input }),
+              /* @__PURE__ */ a3("span", { class: "history-translation", children: entry2.translation })
+            ]
+          },
+          entry2.id
+        )) }) : null
+      ] }) : null,
+      /* @__PURE__ */ a3("div", { class: "links-grid", children: buttons.filter((item) => !!0 || item.icon !== ScanLine).map(({ icon: Icon2, title, sub, action }) => /* @__PURE__ */ a3("button", { type: "button", class: "card tool-link", onClick: action, children: [
         /* @__PURE__ */ a3("span", { class: "tile", children: /* @__PURE__ */ a3(Icon2, { size: 20 }) }),
         /* @__PURE__ */ a3("div", { children: [
           /* @__PURE__ */ a3("b", { children: title }),
@@ -13598,8 +14061,17 @@
     let text = node, before = originalTexts.get(text) ?? text.data;
     originalTexts.set(text, before);
     let after = before.slice(0, before.length - before.trimStart().length) + result.trim() + before.slice(before.trimEnd().length);
-    return text.data = after, {
+    text.data = after;
+    let restored = !1;
+    return {
+      intact() {
+        if (restored || !text.isConnected || text.data !== after) return !1;
+        let cur = item.nodes[0];
+        for (; cur instanceof HTMLElement && cur.childNodes.length === 1; ) cur = cur.firstChild;
+        return cur === text;
+      },
       restore() {
+        restored = !0;
         let stored = originalTexts.get(text);
         originalTexts.delete(text), stored !== void 0 && text.data === after && (text.data = stored);
       }
@@ -13648,41 +14120,39 @@
     }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlex = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
+    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
     if (!twitter && !only) {
       let layout = parentLayouts.get(parent);
       if (!layout) {
-        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flex = parentDisplay === "flex" || parentDisplay === "inline-flex", flexRow = flex && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
+        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flexRow = (parentDisplay === "flex" || parentDisplay === "inline-flex") && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
         layout = {
           isGrid: grid,
-          isFlex: flex,
           isFlexRow: flexRow,
           isFlexNowrap: flexNowrap,
           placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
           count: 0
         }, parentLayouts.set(parent, layout);
       }
-      ({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
+      ({ isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
       let trackedLayout = layout;
       undo.push(() => {
         parentLayouts.get(parent) === trackedLayout && (trackedLayout.count--, trackedLayout.count <= 0 && (trackedLayout.restoreWrap?.(), parentLayouts.delete(parent)));
       });
     }
-    let layoutStyle = "flex-basis:100%;";
-    if (placeAfter || isFlex && !isFlexRow)
-      layoutStyle = "";
-    else if (isGrid)
-      layoutStyle = "grid-column:1 / -1!important;";
-    else if (isFlexNowrap) {
-      layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
-      let trackedLayout = parentLayouts.get(parent);
-      if (trackedLayout && !trackedLayout.restoreWrap) {
-        let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
-        parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
-          parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
-        };
-      }
-    }
+    let layoutStyle = "";
+    if (!placeAfter)
+      if (isGrid)
+        layoutStyle = "grid-column:1 / -1!important;";
+      else if (isFlexNowrap) {
+        layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
+        let trackedLayout = parentLayouts.get(parent);
+        if (trackedLayout && !trackedLayout.restoreWrap) {
+          let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
+          parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
+            parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
+          };
+        }
+      } else isFlexRow && (layoutStyle = "flex-basis:100%;");
     if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter) {
       host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.scale !== 100 && host.style.setProperty(
         "line-height",
@@ -13713,7 +14183,10 @@
     let content = document.createElement("span");
     twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
     let controls = twitter && parent.querySelector(tweetControls);
-    if (placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling), only) {
+    placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
+    let checks = [];
+    if (only) {
+      checks.push(() => host.isConnected && host.parentNode === parent);
       let shadow = parent.getRootNode() instanceof ShadowRoot, conceal = (node) => {
         if (node instanceof HTMLElement) {
           if (controls) {
@@ -13724,18 +14197,22 @@
             }
           }
           let previous = node.getAttribute("data-ot-concealed");
-          if (node.dataset.otConcealed = "true", shadow) {
+          node.dataset.otConcealed = "true";
+          let expectedText = node.textContent;
+          if (shadow) {
             let hadStyle = node.hasAttribute("style"), display2 = node.style.getPropertyValue("display"), priority = node.style.getPropertyPriority("display");
             node.style.setProperty("display", "none", "important"), undo.push(() => {
               node.style.display === "none" && (display2 ? node.style.setProperty("display", display2, priority) : node.style.removeProperty("display"), !hadStyle && !node.getAttribute("style") && node.removeAttribute("style"));
             });
           }
-          undo.push(() => {
+          checks.push(
+            () => node.isConnected && node.dataset.otConcealed === "true" && (!shadow || node.style.display === "none") && node.textContent === expectedText
+          ), undo.push(() => {
             previous === null ? delete node.dataset.otConcealed : node.setAttribute("data-ot-concealed", previous);
           });
         } else if (node.nodeType === Node.TEXT_NODE) {
           let text = node, before = originalTexts.get(text) ?? text.data;
-          originalTexts.set(text, before), text.data = "", undo.push(() => {
+          originalTexts.set(text, before), text.data = "", checks.push(() => text.isConnected && text.data === ""), undo.push(() => {
             let stored = originalTexts.get(text);
             originalTexts.delete(text), stored !== void 0 && text.data === "" && (text.data = stored);
           });
@@ -13748,6 +14225,7 @@
     let restored = !1;
     return {
       host,
+      ...only ? { intact: () => !restored && checks.every((check2) => check2()) } : {},
       restore() {
         if (!restored) {
           restored = !0, host.remove();
@@ -14079,7 +14557,7 @@
   }
 
   // src/content/reader.ts
-  var recoveryDelays = [2e3, 6e3, 15e3], attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
+  var recoveryDelays = [2e3, 6e3, 15e3], revealDelays = [150, 300, 600, 1200], maxDeferredParents = 100, attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
   function hasAncestorIn(el, set, includeSelf = !1) {
     for (let cur = includeSelf ? el : el.parentElement ?? shadowHost(el); cur; cur = cur.parentElement ?? shadowHost(cur))
       if (set.has(cur)) return !0;
@@ -14106,8 +14584,12 @@
     attempts = 0;
     probing = !1;
     nearby = /* @__PURE__ */ new WeakSet();
+    deferred = /* @__PURE__ */ new Map();
+    revealTimer = 0;
     include = "";
     path = "";
+    routePending = !1;
+    listeners;
     history;
     profile = twitter ? new ProfileLabels() : void 0;
     bio;
@@ -14122,7 +14604,7 @@
       (records) => {
         for (let record3 of records) {
           let parent = record3.target;
-          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : this.nearby.delete(parent);
+          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : (this.nearby.delete(parent), this.deferred.delete(parent));
         }
       },
       { rootMargin: "450px 0px" }
@@ -14142,12 +14624,96 @@
         scope: this.s.scope
       };
     }
+    routeKey() {
+      return (location.pathname ?? "") + (location.search ?? "") + (location.hash ?? "");
+    }
+    scheduleFlush() {
+      this.timer || (this.timer = window.setTimeout(() => this.flush(), 120));
+    }
+    onRoute = () => {
+      if (!this.running || !document.body) return;
+      let route = this.routeKey();
+      if (route !== this.path) {
+        if (this.path = route, this.routePending = !0, twitter) {
+          for (let parent of this.tasks.keys()) this.changes.add(parent);
+          for (let parent of this.changes) this.untrack(parent);
+          this.observer.takeRecords(), this.added.add(document.body);
+        }
+        this.scheduleFlush();
+      }
+    };
+    onReveal = () => {
+      !this.running || !this.deferred.size || this.checkDeferred(!1);
+    };
+    defer(parent) {
+      if (!(!this.running || !this.nearby.has(parent) || !parent.isConnected || !this.tasks.has(parent))) {
+        if (!this.deferred.has(parent)) {
+          if (this.deferred.size >= maxDeferredParents) return;
+          this.deferred.set(parent, 0);
+        }
+        this.scheduleReveal();
+      }
+    }
+    scheduleReveal() {
+      if (this.revealTimer || !this.running || !this.deferred.size) return;
+      let minAttempt = 1 / 0;
+      for (let attempts of this.deferred.values())
+        attempts < minAttempt && (minAttempt = attempts);
+      let delay2 = revealDelays[Math.min(minAttempt, revealDelays.length - 1)];
+      this.revealTimer = window.setTimeout(() => {
+        this.revealTimer = 0, this.checkDeferred(!0);
+      }, delay2);
+    }
+    checkDeferred(fromTimer = !1) {
+      if (!this.running || !this.deferred.size) {
+        this.deferred.clear();
+        return;
+      }
+      if (!this.paused) {
+        for (let [parent, attempts] of [...this.deferred]) {
+          let tasks = this.tasks.get(parent);
+          if (!tasks || !parent.isConnected || !this.nearby.has(parent)) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          let waiting = tasks.filter((t3) => !t3.removed && t3.state === "waiting");
+          if (!waiting.length) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          if (!this.changes.has(parent) && waiting.some((t3) => !!snapshot(t3.item, this.s, this.rule))) {
+            this.deferred.delete(parent), this.enqueue(parent);
+            continue;
+          }
+          fromTimer && (attempts + 1 >= revealDelays.length ? this.deferred.delete(parent) : this.deferred.set(parent, attempts + 1));
+        }
+        this.deferred.size && this.scheduleReveal();
+      }
+    }
+    applyInclude(next, added) {
+      if (next === this.include || next && !validSelector(next)) return !1;
+      if (this.include = next, next)
+        for (let parent of this.tasks.keys())
+          parent !== this.bio && (composedClosest(parent, next) || this.untrack(parent));
+      return document.body && added.add(document.body), !0;
+    }
+    refreshRegion(routePending, added) {
+      if (!this.running || twitter || (routePending && document.body && added.add(document.body), this.s.scope !== "article" || this.rule?.include)) return;
+      let fixed = siteRegion();
+      if (fixed) {
+        routePending && this.applyInclude(fixed, added);
+        return;
+      }
+      (routePending || !this.include && document.querySelector("main,[role=main],article") || this.include && !document.querySelector(this.include)) && this.applyInclude(region(this.s, this.rule), added);
+    }
     start(scope = this.s.scope) {
-      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname + location.search, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
+      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = this.routeKey(), this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.history = readingHistory(this.tasks), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
+      this.running = !0, this.history = readingHistory(this.tasks);
+      let controller = this.listeners = new AbortController(), { signal } = controller;
+      typeof window.addEventListener == "function" && (window.addEventListener("hashchange", this.onRoute, { signal }), window.addEventListener("popstate", this.onRoute, { signal })), typeof document.addEventListener == "function" && (document.addEventListener("transitionend", this.onReveal, { capture: !0, signal }), document.addEventListener("animationend", this.onReveal, { capture: !0, signal })), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
     }
     syncProfile() {
       if (!this.profile) return;
@@ -14245,7 +14811,10 @@
         "form,nav,aside,[role=feed],[data-testid=tweetText],.comment,.comments,.reply,.status__content__text,.tweet-content,.quote-text"
       ))
         return;
-      let sibling = (previous, following = !1) => {
+      let sibling = (start, following = !1) => {
+        let previous = start;
+        for (; previous?.matches(own); )
+          previous = following ? previous.nextElementSibling : previous.previousElementSibling;
         if (!(previous instanceof HTMLElement) || !previous.matches(following ? "p" : "p,h1,h2,h3,h4,h5,h6") || this.changes.has(previous))
           return;
         let list = this.tasks.get(previous);
@@ -14253,8 +14822,8 @@
         let task = list[0];
         if (task.removed || !local && task.state !== "working" && task.state !== "done" || task.item.hint !== item.hint)
           return;
-        if (local && this.s.mode === "only" && task.rendered && !previous.isContentEditable && previous.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) && task.item.nodes.every((n2) => previous.contains(n2)))
-          return task.item.text;
+        if (this.s.mode === "only" && task.rendered)
+          return previous.isConnected && !composedClosest(previous, excluded(this.rule, !1, task.item.bio)) && !previous.isContentEditable && !hidden(previous) && task.item.nodes.every((n2) => n2.parentNode === previous) && task.rendered.intact?.() ? task.item.text : void 0;
         let check2 = snapshot(task.item, this.s, this.rule);
         if (check2 && check2.text === task.item.text) return check2.text;
       }, before = sibling(parent.previousElementSibling);
@@ -14265,7 +14834,7 @@
     async execute(task) {
       let item = snapshot(task.item, this.s, this.rule);
       if (!item || this.changes.has(item.parent)) {
-        task.state = "waiting";
+        task.state = "waiting", !item && !task.removed && !this.changes.has(task.item.parent) && this.defer(task.item.parent);
         return;
       }
       task.item = item, task.state = "working";
@@ -14282,7 +14851,15 @@
         else {
           let parts = [];
           for (let part of chunks(item.text, 12e3)) {
-            if (task.removed || !item.parent.isConnected || this.changes.has(item.parent)) return;
+            if (task.removed) return;
+            if (!item.parent.isConnected || item.bio && profileBio() !== item.parent) {
+              task.state = "waiting", this.untrack(item.parent);
+              return;
+            }
+            if (this.changes.has(item.parent)) {
+              task.state = "waiting";
+              return;
+            }
             parts.push(
               hasWords(part) ? await translateWithSource(this.s, part, group, options) : { text: part }
             );
@@ -14293,7 +14870,15 @@
             detected: languages2.size === 1 ? languages2.values().next().value : void 0
           };
         }
-        if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return;
+        if (task.removed) return;
+        if (!item.parent.isConnected || item.bio && profileBio() !== item.parent) {
+          task.state = "waiting", this.untrack(item.parent);
+          return;
+        }
+        if (item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent)) {
+          task.state = "waiting";
+          return;
+        }
         if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
           task.state = "done", this.feedback();
           return;
@@ -14306,7 +14891,10 @@
           }
           let resume = readingPosition(this.tasks, item.parent);
           task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.(), this.history?.changed();
-        }), stale) return;
+        }), stale) {
+          task.removed || (task.state = "waiting", (!item.parent.isConnected || item.bio && profileBio() !== item.parent) && this.untrack(item.parent));
+          return;
+        }
         task.state = "done", this.feedback();
       } catch (e3) {
         if (task.removed) return;
@@ -14402,7 +14990,7 @@
       tree instanceof ShadowRoot && this.observeShadow(tree);
     }
     untrack(parent) {
-      this.nearby.delete(parent), this.previews.get(parent)?.disconnect(), this.previews.delete(parent), this.viewport.unobserve(parent);
+      this.nearby.delete(parent), this.deferred.delete(parent), this.previews.get(parent)?.disconnect(), this.previews.delete(parent), this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
         task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
@@ -14410,13 +14998,10 @@
     onMutation(records) {
       if (!records.length) return;
       this.history?.changed();
-      let route = location.pathname + location.search;
-      if (this.running && this.path !== route && document.body) {
-        this.path = route;
-        let include = twitter ? this.include : region(this.s, this.rule);
-        if (twitter)
-          for (let parent of this.tasks.keys()) this.changes.add(parent);
-        (twitter || include !== this.include) && (this.include = include, this.added.add(document.body));
+      let route = this.routeKey();
+      if (this.running && this.path !== route && document.body && (this.path = route, this.routePending = !0, twitter)) {
+        for (let parent of this.tasks.keys()) this.changes.add(parent);
+        this.added.add(document.body);
       }
       let removed = !1;
       for (let record3 of records) {
@@ -14446,10 +15031,12 @@
         for (let parent of this.changes) this.untrack(parent);
         this.observer.takeRecords();
       }
-      !this.timer && (this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && (this.timer = window.setTimeout(() => this.flush(), 120));
+      !this.timer && (this.routePending || this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && this.scheduleFlush();
     }
     flush() {
       this.timer = 0;
+      let routePending = this.routePending;
+      this.routePending = !1;
       let changes = this.changes, added = this.added, attrs = this.attrs;
       this.changes = /* @__PURE__ */ new Set(), this.added = /* @__PURE__ */ new Set(), this.attrs = /* @__PURE__ */ new Set(), this.mutate(() => {
         for (let parent of this.tasks.keys())
@@ -14471,7 +15058,7 @@
               root.isConnected ? this.observe(root) : this.roots.delete(root);
           } else
             this.roots.clear();
-        this.running && this.syncProfile();
+        this.running && (this.syncProfile(), this.refreshRegion(routePending, added));
         for (let parent of changes)
           parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule)));
         if (this.running) {
@@ -14487,12 +15074,12 @@
               hasAncestorIn(el, eligibleAttrs) || this.collect(el);
           }
         }
-        this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
-      });
+        this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear(), this.bio = void 0);
+      }), this.running && this.checkDeferred(!1);
     }
     stop() {
-      let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
-      this.clearRecovery(), this.attempts = 0, this.running = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      let resume = this.path === this.routeKey() || !this.running ? readingPosition(this.tasks) : void 0;
+      this.clearRecovery(), this.listeners?.abort(), this.listeners = void 0, this.attempts = 0, this.running = !1, this.routePending = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, clearTimeout(this.revealTimer), this.revealTimer = 0, this.deferred.clear(), this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -15185,8 +15772,22 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   function normalizeCaption(text) {
     return compact(text).toLowerCase().replace(/[.!?,;:…，。！？；：]+$/u, "").trim();
   }
+  var wordSegmenter;
+  function getWordSegmenter() {
+    if (!(typeof Intl > "u" || typeof Intl.Segmenter != "function"))
+      return wordSegmenter ??= new Intl.Segmenter(void 0, { granularity: "word" });
+  }
   function captionWords(text) {
-    return normalizeCaption(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+    let normalized = normalizeCaption(text);
+    if (!normalized) return [];
+    let segmenter = getWordSegmenter();
+    if (segmenter) {
+      let words2 = [];
+      for (let { segment, isWordLike } of segmenter.segment(normalized))
+        isWordLike && words2.push(segment);
+      return words2;
+    }
+    return normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
   }
   function commonPrefixLength(a4, b) {
     let limit = Math.min(a4.length, b.length), i4 = 0;
@@ -15227,10 +15828,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (shared2 >= 3 && shared2 / Math.min(wa.length, wb.length) >= 0.6) return !0;
       }
     }
-    if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a4) && /[^\x00-\x7f]/.test(b)) {
-      let minChars = Math.max(4, Math.ceil(a4.length * 0.4));
-      for (let k3 = Math.min(a4.length, b.length); k3 >= minChars; k3--)
-        if (b.startsWith(a4.slice(-k3))) return !0;
+    if (unspacedScript.test(a4) && unspacedScript.test(b)) {
+      let ca = a4.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), cb = b.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), shorter = Math.min(ca.length, cb.length), minChars = Math.max(4, Math.ceil(shorter * 0.4));
+      for (let k3 = shorter; k3 >= minChars; k3--)
+        if (cb.startsWith(ca.slice(-k3))) return !0;
     }
     return !1;
   }
@@ -15532,10 +16133,10 @@ registerProcessor(
     signal.throwIfAborted();
     let url = URL.createObjectURL(new Blob([blob], { type: "application/javascript" }));
     try {
-      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release = () => {
+      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release2 = () => {
         worker.terminate(), URL.revokeObjectURL(url);
       };
-      return signal.addEventListener("abort", release, { once: !0 }), worker;
+      return signal.addEventListener("abort", release2, { once: !0 }), worker;
     } catch (e3) {
       throw URL.revokeObjectURL(url), e3;
     }
@@ -15939,16 +16540,16 @@ registerProcessor(
       if (parent && (!rule?.include || parent.closest(rule.include)) && !parent.matches("main,article,section,body")) {
         let node = range.startContainer, segment = segments(parent, s3, "", rule, { manual: !0 }).find(
           (part) => part.nodes.some((n2) => n2.contains(node)) || node === parent && part.nodes.some((n2) => range.intersectsNode(n2))
-        ), source = segment && snapshot(segment, s3, rule)?.text;
+        ), snapped = segment && snapshot(segment, s3, rule), source = snapped && originalText(snapped);
         if (source) {
-          let position2 = source.indexOf(text);
-          if (position2 !== source.lastIndexOf(text)) {
+          let needle = compact(text), position2 = source.indexOf(needle), length = needle.length;
+          if (position2 !== source.lastIndexOf(needle)) {
             if (!(node instanceof Text) || node !== range.endContainer || !source.includes(compact(node.data)))
               return { text, rect };
-            if (source = node.data, position2 = source.indexOf(text, range.startOffset), position2 + text.length > range.endOffset) return { text, rect };
+            if (source = node.data, position2 = source.indexOf(text, range.startOffset), length = text.length, position2 < 0 || position2 + length > range.endOffset) return { text, rect };
           }
           if (position2 >= 0) {
-            let end = position2 + text.length;
+            let end = position2 + length;
             return {
               text,
               rect,
@@ -16453,7 +17054,7 @@ registerProcessor(
       }
       return { times, reserved: reserved2 };
     }
-    function release() {
+    function release2() {
       pending !== void 0 && (pending = void 0, publish());
     }
     return {
@@ -16467,7 +17068,7 @@ registerProcessor(
             let next = announced ? await snapshot2(signal) : [];
             if (signal.aborted) throw new Error("cancelled");
             if (!next.some((page) => page?.key === key && page.pending === now))
-              return release(), await delay(300 + Math.random() * 200, signal), null;
+              return release2(), await delay(300 + Math.random() * 200, signal), null;
             active2 = next;
           } else
             await delay(available <= 2 ? 135 : 28, signal);
@@ -16477,9 +17078,9 @@ registerProcessor(
             Date.now(),
             limit
           ).available;
-          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release : (release(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
+          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release2 : (release2(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
         } catch (err2) {
-          throw release(), err2;
+          throw release2(), err2;
         }
       },
       write(all) {
@@ -18456,26 +19057,38 @@ registerProcessor(
 
   // src/documents/formats/epub.ts
   var BLOCK_CONTAINERS = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div", BLOCK_BOUNDARY = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div,ul,ol,dl,section,article,aside,header,footer,main,nav,table,thead,tbody,tfoot,tr,figure,pre,hr,address,form,fieldset,details,summary", EXCLUDED_ANCESTORS = "nav,script,style,pre,code,[translate=no],.notranslate,[hidden]", EXCLUDED_INLINE = "nav,script,style,pre,code,math,rt,rp,rtc,[translate=no],.notranslate,[hidden]", RUBY_ANNOTATIONS = /* @__PURE__ */ new Set(["rt", "rp", "rtc"]), RUBY_CONTAINERS = /* @__PURE__ */ new Set(["ruby", "rb"]);
+  function resolvePath(href, base) {
+    try {
+      let pathname = new URL(href, base).pathname.slice(1);
+      try {
+        return decodeURIComponent(pathname);
+      } catch {
+        return pathname.split("/").map((segment) => {
+          try {
+            return decodeURIComponent(segment);
+          } catch {
+            return segment;
+          }
+        }).join("/");
+      }
+    } catch {
+      return href.replace(/^\/+/, "");
+    }
+  }
   function chapterPaths(files, parseXml) {
     let container = parseXml(files["META-INF/container.xml"]), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
     if (!path) throw new Error("invalid");
-    let packageDoc = parseXml(files[path]), manifest = new Map(
+    let packageDoc = parseXml(files[path]), base = "https://book.invalid/" + path.split("/").map((segment) => encodeURIComponent(segment)).join("/"), manifest = new Map(
       tags(packageDoc, "item").map((item) => [item.getAttribute("id"), item.getAttribute("href")])
     ), chapters = [];
     for (let ref of tags(packageDoc, "itemref")) {
       let href = manifest.get(ref.getAttribute("idref"));
       if (!href || /^(https?:|data:|\/\/)/i.test(href)) continue;
-      let name = decodeURIComponent(new URL(href, "https://book.invalid/" + path).pathname.slice(1));
+      let name = resolvePath(href, base);
       files[name] && !chapters.includes(name) && chapters.push(name);
     }
     if (files["META-INF/encryption.xml"]) {
-      let paths = tags(parseXml(files["META-INF/encryption.xml"]), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => {
-        try {
-          return decodeURIComponent(new URL(uri, "https://book.invalid/").pathname.slice(1));
-        } catch {
-          return uri.replace(/^\/+/, "");
-        }
-      });
+      let paths = tags(parseXml(files["META-INF/encryption.xml"]), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => resolvePath(uri, "https://book.invalid/"));
       if (chapters.some((name) => paths.includes(name))) throw new Error("encrypted");
     }
     if (!chapters.length) throw new Error("invalid");
@@ -18921,45 +19534,64 @@ registerProcessor(
     le: 8804,
     ge: 8805
   };
-  function xml(bytes) {
+  function xml(bytes, expandEntities = !1) {
     if (!bytes) throw new Error("invalid");
     let raw = strFromU8(bytes);
     if (/<!ENTITY/i.test(raw)) throw new Error("invalid");
-    let normalized = raw.replace(
+    let source = expandEntities ? raw.replace(
       /<!\[CDATA\[[\s\S]*?\]\]>|&([a-zA-Z][a-zA-Z0-9]*);/g,
       (match, name) => name && Object.hasOwn(xhtmlEntities, name) ? `&#${xhtmlEntities[name]};` : match
-    ), doc = new DOMParser().parseFromString(normalized, "application/xml");
+    ) : raw, doc = new DOMParser().parseFromString(source, "application/xml");
     if (doc.getElementsByTagName("parsererror").length) throw new Error("invalid");
     return doc;
   }
   async function bookDocument(bytes, kind, signal) {
-    let files = await unpack2(bytes, signal), adapter = archiveAdapters[kind], paths = adapter.paths(files, xml), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map();
+    let files = await unpack2(bytes, signal), adapter = archiveAdapters[kind], expandEntities = kind === "epub", paths = adapter.paths(files, (data) => xml(data, expandEntities)), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map(), sinceYield = 0;
     for (let [index2, path] of paths.entries()) {
       if (signal?.aborted) throw new Error("cancelled");
-      let doc = xml(files[path]), at = /* @__PURE__ */ new Map();
+      let data = files[path], doc = xml(data, expandEntities), at = /* @__PURE__ */ new Map();
       for (let [n2, unit2] of adapter.units(doc).entries()) {
         let source = compact(unit2.text);
         hasWords(source) && (limit.add(source), at.set(n2, rows.push({ source, section: index2 + 1 }) - 1));
       }
-      at.size && refs.set(path, at);
+      if (at.size && refs.set(path, at), sinceYield += data?.byteLength ?? 0, signal?.aborted) throw new Error("cancelled");
+      if ((index2 + 1 < paths.length || sinceYield >= CHUNK_BYTES) && (sinceYield = 0, await tick(), signal?.aborted))
+        throw new Error("cancelled");
     }
-    return limit.finish(), {
+    limit.finish();
+    let disposed = !1;
+    return {
       rows,
-      async serialize(values, mode, lang, exportSignal) {
-        let updated = /* @__PURE__ */ new Map();
-        for (let [path, indexes] of refs) {
-          if (exportSignal?.aborted) throw new Error("cancelled");
-          let doc = xml(files[path]), items = adapter.units(doc);
-          for (let [n2, index2] of indexes) {
-            let text = values[index2];
-            text && items[n2]?.write(text, mode === "dual", lang);
-          }
-          updated.set(path, strToU8(new XMLSerializer().serializeToString(doc)));
+      dispose() {
+        if (!disposed) {
+          disposed = !0, refs.clear();
+          for (let name of Object.keys(files)) delete files[name];
         }
-        let entries = [];
-        kind === "epub" && entries.push({ name: "mimetype", data: strToU8(media.epub), store: !0 });
-        for (let name of Object.keys(files))
-          name !== "mimetype" && entries.push({ name, data: updated.get(name) ?? files[name] });
+      },
+      async serialize(values, mode, lang, exportSignal) {
+        if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+        let updated = /* @__PURE__ */ new Map(), entries = [];
+        try {
+          let processed = 0, exportSinceYield = 0;
+          for (let [path, indexes] of refs) {
+            if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+            let data = files[path], doc = xml(data, expandEntities), items = adapter.units(doc);
+            for (let [n2, index2] of indexes) {
+              let text = values[index2];
+              text && items[n2]?.write(text, mode === "dual", lang);
+            }
+            let serialized = strToU8(new XMLSerializer().serializeToString(doc));
+            if (updated.set(path, serialized), processed++, exportSinceYield += (data?.byteLength ?? 0) + serialized.byteLength, disposed || exportSignal?.aborted) throw new Error("cancelled");
+            if ((processed < refs.size || exportSinceYield >= CHUNK_BYTES) && (exportSinceYield = 0, await tick(), disposed || exportSignal?.aborted))
+              throw new Error("cancelled");
+          }
+          if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+          kind === "epub" && entries.push({ name: "mimetype", data: strToU8(media.epub), store: !0 });
+          for (let name of Object.keys(files))
+            name !== "mimetype" && entries.push({ name, data: updated.get(name) ?? files[name] });
+        } finally {
+          updated.clear();
+        }
         return {
           mime: media[kind],
           extension: kind,
@@ -19469,9 +20101,9 @@ registerProcessor(
     function cancelWork() {
       fileTask.current?.abort(), fileTask.current = void 0, token.current && cancel(token.current), token.current = "";
     }
-    y2(() => cancelWork, []), y2(() => {
+    y2(() => cancelWork, []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       cancelWork(), working(!1), setValues([]);
-    }, [s3.source, s3.target, s3.connectionId, s3.enhance, s3.tone]);
+    }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]);
     async function withFileTask(task) {
       if (busy || fileTask.current || token.current) return;
       let controller = new AbortController();
@@ -20361,19 +20993,152 @@ a.link {
 .text-pair {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--line);
 }
 .text-pair .pair {
+  flex: 1 1 320px;
   width: 100%;
   grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
 }
-.text-pair .select-wrap {
+.text-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-left: auto;
+}
+.text-control-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.text-control-item .select-wrap {
+  width: auto;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.text-control-item select.tone-select {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 5px 26px 5px 9px;
+}
+.stale-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stale-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--mint);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.segment-pending {
+  color: var(--faint);
+}
+.segment-error {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.segment-error-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.history-panel {
+  margin-top: 14px;
+  overflow: hidden;
+}
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+}
+.history-toggle {
+  color: var(--body);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 6px;
+  margin-left: -6px;
+}
+.history-toggle:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+.history-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--soft);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.history-list {
+  border-top: 1px solid var(--line);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.history-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+  padding: 10px 18px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.history-item:last-child {
+  border-bottom: 0;
+}
+.history-item:hover {
+  background: var(--soft);
+}
+.history-langs {
+  font-size: 11px;
+  color: var(--muted);
+}
+.history-source,
+.history-translation {
+  width: 100%;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-source {
+  color: var(--ink);
+}
+.history-translation {
+  color: var(--accent);
+}
+.text-pair .pair .select-wrap {
   width: min(100%, 230px);
   margin: auto;
 }
-.text-pair select {
+.text-pair .pair select {
   font-size: 15px;
 }
 .text-pair .swap {
@@ -20909,7 +21674,21 @@ select.control {
     flex: 1;
   }
   .text-pair {
-    padding: 8px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .text-pair .pair {
+    flex-basis: 100%;
+  }
+  .text-controls {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+    gap: 8px 12px;
+  }
+  .history-header,
+  .history-item {
+    padding-inline: 14px;
   }
   .panes,
   .split-view,
@@ -21523,6 +22302,16 @@ select.control {
 .ot-app .links-grid {
   grid-template-columns: 1fr 1fr;
 }
+.ot-app .text-pair {
+  padding: 10px 14px;
+  gap: 8px 12px;
+}
+.ot-app .text-pair .pair {
+  flex-basis: 260px;
+}
+.ot-app .text-controls {
+  gap: 8px 12px;
+}
 .ot-app .ot-files textarea {
   resize: vertical;
 }
@@ -21841,6 +22630,7 @@ lucide-preact/dist/esm/icons/check.mjs:
 lucide-preact/dist/esm/icons/chevron-down.mjs:
 lucide-preact/dist/esm/icons/chevron-left.mjs:
 lucide-preact/dist/esm/icons/chevron-right.mjs:
+lucide-preact/dist/esm/icons/chevron-up.mjs:
 lucide-preact/dist/esm/icons/chevrons-left-right.mjs:
 lucide-preact/dist/esm/icons/circle-check.mjs:
 lucide-preact/dist/esm/icons/circle-exclamation-point.mjs:
@@ -21865,7 +22655,9 @@ lucide-preact/dist/esm/icons/pin-off.mjs:
 lucide-preact/dist/esm/icons/pin.mjs:
 lucide-preact/dist/esm/icons/plus.mjs:
 lucide-preact/dist/esm/icons/refresh-cw.mjs:
+lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs:
 lucide-preact/dist/esm/icons/rotate-ccw.mjs:
+lucide-preact/dist/esm/icons/rotate-cw.mjs:
 lucide-preact/dist/esm/icons/scan-line.mjs:
 lucide-preact/dist/esm/icons/scan-text.mjs:
 lucide-preact/dist/esm/icons/search.mjs:

@@ -9,11 +9,39 @@ const EXCLUDED_INLINE = 'nav,script,style,pre,code,math,rt,rp,rtc,[translate=no]
 const RUBY_ANNOTATIONS = new Set(['rt', 'rp', 'rtc'])
 const RUBY_CONTAINERS = new Set(['ruby', 'rb'])
 
+function resolvePath(href: string, base: string) {
+  try {
+    const pathname = new URL(href, base).pathname.slice(1)
+    try {
+      return decodeURIComponent(pathname)
+    } catch {
+      return pathname
+        .split('/')
+        .map((segment) => {
+          try {
+            return decodeURIComponent(segment)
+          } catch {
+            return segment
+          }
+        })
+        .join('/')
+    }
+  } catch {
+    return href.replace(/^\/+/, '')
+  }
+}
+
 function chapterPaths(files: Unzipped, parseXml: XmlParser): string[] {
   const container = parseXml(files['META-INF/container.xml'])
   const path = tags(container, 'rootfile')[0]?.getAttribute('full-path')
   if (!path) throw new Error('invalid')
   const packageDoc = parseXml(files[path])
+  const base =
+    'https://book.invalid/' +
+    path
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/')
   const manifest = new Map(
     tags(packageDoc, 'item').map((item) => [item.getAttribute('id'), item.getAttribute('href')]),
   )
@@ -21,20 +49,14 @@ function chapterPaths(files: Unzipped, parseXml: XmlParser): string[] {
   for (const ref of tags(packageDoc, 'itemref')) {
     const href = manifest.get(ref.getAttribute('idref'))
     if (!href || /^(https?:|data:|\/\/)/i.test(href)) continue
-    const name = decodeURIComponent(new URL(href, 'https://book.invalid/' + path).pathname.slice(1))
+    const name = resolvePath(href, base)
     if (files[name] && !chapters.includes(name)) chapters.push(name)
   }
   if (files['META-INF/encryption.xml']) {
     const paths = tags(parseXml(files['META-INF/encryption.xml']), 'CipherReference')
       .map((e) => e.getAttribute('URI'))
       .filter((uri): uri is string => !!uri)
-      .map((uri) => {
-        try {
-          return decodeURIComponent(new URL(uri, 'https://book.invalid/').pathname.slice(1))
-        } catch {
-          return uri.replace(/^\/+/, '')
-        }
-      })
+      .map((uri) => resolvePath(uri, 'https://book.invalid/'))
     if (chapters.some((name) => paths.includes(name))) throw new Error('encrypted')
   }
   if (!chapters.length) throw new Error('invalid')
