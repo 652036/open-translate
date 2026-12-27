@@ -25,7 +25,8 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-preact'
-import { confirmProvider, newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
+import { confirmProvider, rpc, type Handoff } from '../shared/messages'
+import { releaseTranslators } from '../shared/native'
 import { markerList } from '../shared/text'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
@@ -39,6 +40,7 @@ import {
   htmlExport,
   toBlob,
 } from '../documents/model'
+import { startBatchTranslation, type BatchTranslationHandle } from '../documents/runner'
 import {
   DEFAULT_OVERLAY_STYLE,
   ocrLanguages,
@@ -372,7 +374,7 @@ export function Documents({
   const [dragging, drag] = useState(false)
   const [printing, print] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
-  const group = useRef('')
+  const runner = useRef<BatchTranslationHandle | null>(null)
   const parsing = useRef<AbortController>(null)
   const langPair = useRef<[typeof s.source, typeof s.target]>([s.source, s.target])
   const busy = status !== 'idle' || editing !== undefined || editingSource !== undefined
@@ -436,10 +438,10 @@ export function Documents({
     'txt',
   ].includes(ext)
 
-  function stop() {
+  function stop(flush = false) {
     parsing.current?.abort()
-    if (group.current) cancel(group.current)
-    group.current = ''
+    runner.current?.stop({ flush })
+    runner.current = null
     setStatus('idle')
   }
   function saveEdit(i: number) {
@@ -505,7 +507,7 @@ export function Documents({
     return undefined
   }
   function reset(clearDocumentEdits = false) {
-    stop()
+    stop(false)
     setEditing(undefined)
     setDraft('')
     setEditingSource(undefined)
@@ -542,7 +544,7 @@ export function Documents({
       editingSource !== undefined ||
       Boolean(draft.trim()) ||
       Boolean(sourceDraft.trim())
-    stop()
+    stop(false)
     if (!hasWork) {
       reset()
       return
@@ -558,16 +560,18 @@ export function Documents({
       reset()
   }, [s.source, s.target])
   useEffect(() => {
-    if (group.current) stop()
+    if (runner.current) stop(false)
   }, [s.provider, s.connectionId])
   useEffect(() => () => model?.dispose?.(), [model])
   useEffect(
     () => () => {
       parsing.current?.abort()
-      if (group.current) cancel(group.current)
+      runner.current?.stop({ flush: false })
+      runner.current = null
     },
     [],
   )
+  useEffect(() => () => releaseTranslators(), [s.provider])
   useEffect(() => {
     if (!token) return
     rpc('consume', token)
@@ -649,42 +653,43 @@ export function Documents({
     if (!model || busy || muted.has(i)) return
     const row = rows[i]
     if (!row) return
-    const id = (group.current = newGroup())
     setStatus('translate')
     setFailure('')
+    const nextStale = new Set(stale)
+    const handle = startBatchTranslation({
+      settings: s,
+      rows,
+      indices: [i],
+      initialValues: values,
+      initialErrors: errors,
+      concurrency: 1,
+      throttleMs: 0,
+      shouldTranslate: () => true,
+      previousSource: (_rows, idx) => previousSource(idx),
+      prepare: config.approved
+        ? undefined
+        : async () => {
+            await confirmProvider(s)
+            await reload()
+          },
+      onRowTranslated: (idx) => {
+        nextStale.delete(idx)
+      },
+      onCommit: (snapshot) => {
+        setValues(snapshot.values)
+        setErrors(snapshot.errors)
+        setStale(new Set(nextStale))
+      },
+      onFatal: (e) => {
+        setFailure(explain(e, s.locale))
+      },
+    })
+    runner.current = handle
     try {
-      if (!config.approved) {
-        await confirmProvider(s)
-        await reload()
-      }
-      const result = await translate(s, row.source, id, { previous: previousSource(i) })
-      if (group.current !== id) return
-      setValues((prev) => {
-        const next = prev.slice()
-        next[i] = result
-        return next
-      })
-      setErrors((prev) => {
-        if (!prev[i]) return prev
-        const next = { ...prev }
-        delete next[i]
-        return next
-      })
-      setStale((prev) => {
-        if (!prev.has(i)) return prev
-        const next = new Set(prev)
-        next.delete(i)
-        return next
-      })
-    } catch (e) {
-      if (group.current === id) {
-        const message = explain(e, s.locale)
-        setErrors((prev) => ({ ...prev, [i]: message }))
-        if (!['markers', 'length', 'empty'].includes(codeOf(e))) setFailure(message)
-      }
+      await handle.promise
     } finally {
-      if (group.current === id) {
-        group.current = ''
+      if (runner.current === handle) {
+        runner.current = null
         setStatus('idle')
       }
     }
@@ -692,63 +697,53 @@ export function Documents({
 
   async function start(onlyPage = false) {
     if (!model || busy) return
-    const id = (group.current = newGroup())
-    const work = (onlyPage ? visible : indexed).filter(
-      ({ i }) => !muted.has(i) && (!values[i] || stale.has(i)),
-    )
-    const results = values.slice()
-    const failed = { ...errors }
-    const nextStale = new Set(stale)
-    let next = 0,
-      halt = false,
-      lastRender = 0
-    const refresh = () => {
-      setValues(results.slice())
-      setErrors({ ...failed })
-      setStale(new Set(nextStale))
-    }
     setStatus('translate')
     setFailure('')
+    const nextStale = new Set(stale)
+    const indices = (onlyPage ? visible : indexed).filter(({ i }) => !muted.has(i)).map(({ i }) => i)
+    const handle = startBatchTranslation({
+      settings: s,
+      rows,
+      indices,
+      initialValues: values,
+      initialErrors: errors,
+      concurrency: s.provider === 'native' ? 1 : 3,
+      throttleMs: 130,
+      shouldTranslate: (i, value) => !value || stale.has(i),
+      previousSource: (_rows, i) => previousSource(i),
+      prepare: config.approved
+        ? undefined
+        : async () => {
+            await confirmProvider(s)
+            await reload()
+          },
+      onRowTranslated: (i) => {
+        nextStale.delete(i)
+      },
+      onCommit: (snapshot) => {
+        setValues(snapshot.values)
+        setErrors(snapshot.errors)
+        setStale(new Set(nextStale))
+      },
+      onFatal: (e) => {
+        setFailure(explain(e, s.locale))
+      },
+    })
+    runner.current = handle
     try {
-      if (!config.approved) {
-        await confirmProvider(s)
-        await reload()
-      }
-      async function worker() {
-        while (next < work.length && group.current === id && !halt) {
-          const { r, i } = work[next++]
-          const previous = previousSource(i)
-          try {
-            results[i] = await translate(s, r.source, id, { previous })
-            delete failed[i]
-            nextStale.delete(i)
-          } catch (e) {
-            failed[i] = explain(e, s.locale)
-            if (!['markers', 'length', 'empty'].includes(codeOf(e))) {
-              halt = true
-              if (group.current === id) setFailure(failed[i])
-            }
-          }
-          if (group.current === id && Date.now() - lastRender > 130) {
-            refresh()
-            lastRender = Date.now()
-          }
-        }
-      }
-      await Promise.all(Array.from({ length: s.provider === 'native' ? 1 : 3 }, worker))
-      if (group.current !== id) return
-      refresh()
+      const result = await handle.promise
+      if (runner.current !== handle) return
       if (
-        !Object.keys(failed).length &&
-        rows.every((_, i) => muted.has(i) || Boolean(results[i])) &&
-        activeCount > 0
+        !result.stopped &&
+        !result.halted &&
+        !Object.keys(result.errors).length &&
+        activeCount > 0 &&
+        rows.every((_, i) => muted.has(i) || Boolean(result.values[i]))
       )
         toast(t('翻译完成，可以导出了。', 'Translation complete. Ready to export.'))
-    } catch (e) {
-      if (group.current === id) setFailure(explain(e, s.locale))
     } finally {
-      if (group.current === id) {
-        group.current = ''
+      if (runner.current === handle) {
+        runner.current = null
         setStatus('idle')
       }
     }
@@ -1031,7 +1026,7 @@ export function Documents({
               />
               <div class="button-group">
                 {status === 'translate' || status === 'export' ? (
-                  <button class="secondary" onClick={stop}>
+                  <button class="secondary" onClick={() => stop(true)}>
                     <Square size={15} />
                     {t('停止', 'Stop')}
                   </button>
@@ -1344,7 +1339,7 @@ export function Documents({
                 <option value="print">{t('打印 / PDF', 'Print / PDF')}</option>
               </select>
               {status === 'export' ? (
-                <button class="secondary" onClick={stop}>
+                <button class="secondary" onClick={() => stop(false)}>
                   <Square size={15} />
                   {t('取消', 'Cancel')}
                 </button>

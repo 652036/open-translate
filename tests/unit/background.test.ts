@@ -16,6 +16,23 @@ function googleOkResponse(translated: string) {
   })
 }
 
+function libreOkResponse(translated: string) {
+  return new Response(JSON.stringify({ translatedText: translated }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
+function deferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
 describe('background storage and service worker', () => {
   let env: ReturnType<typeof installChromeFake>
   let storage: typeof import('../../src/background/storage')
@@ -232,6 +249,286 @@ describe('background storage and service worker', () => {
     assert.equal(signals[5].aborted, false)
     assert.equal((await fifthPromise).ok, false)
     void releasePending
+  })
+
+  test('cancel and tab navigation during pending readState() abort without calling fetch and allow group reuse', async () => {
+    const setup = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: { patch: { provider: 'google', cache: false, enhance: false }, approve: true },
+    })
+    assert.equal(setup.ok, true)
+    const connectionId = setup.value!.settings.connectionId!
+
+    let fetchCalls = 0
+    setMockFetch(async () => {
+      fetchCalls++
+      return googleOkResponse('ok-' + fetchCalls)
+    })
+
+    const tabSender = { url: 'https://example.com/a', tab: { id: 11 } as chrome.tabs.Tab }
+    const makeReq = (text: string) => ({
+      type: 'translate',
+      data: {
+        text,
+        provider: 'google',
+        connectionId,
+        source: 'en',
+        target: 'zh-CN',
+        hint: '',
+        group: 'page',
+      },
+    })
+
+    const originalGet = env.chrome.storage.local.get.bind(env.chrome.storage.local)
+    async function withGatedReadState(run: (release: () => void) => Promise<void>) {
+      // Invalidate the cached snapshot in storage.ts without rotating connectionId.
+      await env.chrome.storage.local.set({ preferences: env.localStore.get('preferences') })
+      const gate = deferred()
+      let gated = false
+      env.chrome.storage.local.get = (async (keys) => {
+        if (!gated) {
+          gated = true
+          await gate.promise
+        }
+        return originalGet(keys)
+      }) as typeof env.chrome.storage.local.get
+      try {
+        await run(() => gate.resolve())
+      } finally {
+        gate.resolve()
+        env.chrome.storage.local.get = originalGet
+      }
+    }
+
+    // 1) Explicit cancel sent immediately while readState() is pending.
+    await withGatedReadState(async (release) => {
+      const pending = env.dispatchMessage(makeReq('Cancel during readState'), tabSender)
+      const cancelRes = await env.dispatchMessage({ type: 'cancel', data: 'page' }, tabSender)
+      assert.equal(cancelRes.ok, true)
+      release()
+      const res = await pending
+      assert.equal(res.ok, false)
+      assert.equal(res.error, 'cancelled')
+      assert.equal(fetchCalls, 0)
+    })
+
+    const reusedAfterCancel = await env.dispatchMessage<{ text: string }>(
+      makeReq('Reuse after readState cancel'),
+      tabSender,
+    )
+    assert.equal(reusedAfterCancel.ok, true)
+    assert.equal(reusedAfterCancel.value?.text, 'ok-1')
+    assert.equal(fetchCalls, 1)
+
+    // 2) tabs.onUpdated('loading') emitted immediately while readState() is pending.
+    await withGatedReadState(async (release) => {
+      const pending = env.dispatchMessage(makeReq('Reload during readState'), tabSender)
+      env.emitTabUpdated(11, { status: 'loading' })
+      release()
+      const res = await pending
+      assert.equal(res.ok, false)
+      assert.equal(res.error, 'cancelled')
+      assert.equal(fetchCalls, 1)
+    })
+
+    const reusedAfterUpdate = await env.dispatchMessage<{ text: string }>(
+      makeReq('Reuse after readState reload'),
+      tabSender,
+    )
+    assert.equal(reusedAfterUpdate.ok, true)
+    assert.equal(reusedAfterUpdate.value?.text, 'ok-2')
+    assert.equal(fetchCalls, 2)
+
+    // 3) tabs.onRemoved emitted immediately while readState() is pending.
+    await withGatedReadState(async (release) => {
+      const pending = env.dispatchMessage(makeReq('Close during readState'), tabSender)
+      env.emitTabRemoved(11)
+      release()
+      const res = await pending
+      assert.equal(res.ok, false)
+      assert.equal(res.error, 'cancelled')
+      assert.equal(fetchCalls, 2)
+    })
+
+    const reusedAfterRemove = await env.dispatchMessage<{ text: string }>(
+      makeReq('Reuse after readState close'),
+      tabSender,
+    )
+    assert.equal(reusedAfterRemove.ok, true)
+    assert.equal(reusedAfterRemove.value?.text, 'ok-3')
+    assert.equal(fetchCalls, 3)
+  })
+
+  test('cancel, tab navigation, and connectionId rotation during pending chrome.permissions.contains() abort without calling fetch and allow group reuse', async () => {
+    const setup = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: { patch: { provider: 'libre', cache: false }, approve: true },
+    })
+    assert.equal(setup.ok, true)
+    const connectionId = setup.value!.settings.connectionId!
+    env.setGrantedOrigins(['http://localhost/*'])
+
+    let fetchCalls = 0
+    setMockFetch(async () => {
+      fetchCalls++
+      return libreOkResponse('libre-' + fetchCalls)
+    })
+
+    const tabSender = { url: 'https://example.com/b', tab: { id: 12 } as chrome.tabs.Tab }
+    const makeReq = (text: string, conn = connectionId) => ({
+      type: 'translate',
+      data: {
+        text,
+        provider: 'libre',
+        connectionId: conn,
+        source: 'en',
+        target: 'zh-CN',
+        hint: '',
+        group: 'page',
+      },
+    })
+
+    const originalContains = env.chrome.permissions.contains.bind(env.chrome.permissions)
+
+    // 1) Explicit cancel while permissions.contains() is pending, with overlapping group reuse.
+    {
+      const gates = [
+        { entered: deferred(), gate: deferred<boolean>() },
+        { entered: deferred(), gate: deferred<boolean>() },
+      ]
+      let callIndex = 0
+      env.chrome.permissions.contains = (async (query) => {
+        const current = gates[callIndex++]
+        if (!current) return originalContains(query)
+        current.entered.resolve()
+        return current.gate.promise
+      }) as typeof env.chrome.permissions.contains
+      try {
+        const first = env.dispatchMessage(makeReq('Cancel during permissions'), tabSender)
+        await gates[0].entered.promise
+
+        const cancelRes = await env.dispatchMessage({ type: 'cancel', data: 'page' }, tabSender)
+        assert.equal(cancelRes.ok, true)
+
+        // Start a second request reusing the same group before the first finishes unwinding.
+        const second = env.dispatchMessage<{ text: string }>(
+          makeReq('Reuse overlapping permissions'),
+          tabSender,
+        )
+        await gates[1].entered.promise
+
+        gates[0].gate.resolve(true)
+        const firstRes = await first
+        assert.equal(firstRes.ok, false)
+        assert.equal(firstRes.error, 'cancelled')
+        assert.equal(fetchCalls, 0)
+
+        gates[1].gate.resolve(true)
+        const secondRes = await second
+        assert.equal(secondRes.ok, true)
+        assert.equal(secondRes.value?.text, 'libre-1')
+        assert.equal(fetchCalls, 1)
+      } finally {
+        for (const item of gates) item.gate.resolve(true)
+        env.chrome.permissions.contains = originalContains
+      }
+    }
+
+    // 2) tabs.onUpdated('loading') while permissions.contains() is pending.
+    {
+      const entered = deferred()
+      const gate = deferred<boolean>()
+      let gated = false
+      env.chrome.permissions.contains = (async (query) => {
+        if (!gated) {
+          gated = true
+          entered.resolve()
+          return gate.promise
+        }
+        return originalContains(query)
+      }) as typeof env.chrome.permissions.contains
+      try {
+        const pending = env.dispatchMessage(makeReq('Reload during permissions'), tabSender)
+        await entered.promise
+        env.emitTabUpdated(12, { status: 'loading' })
+        gate.resolve(true)
+        const res = await pending
+        assert.equal(res.ok, false)
+        assert.equal(res.error, 'cancelled')
+        assert.equal(fetchCalls, 1)
+      } finally {
+        gate.resolve(true)
+        env.chrome.permissions.contains = originalContains
+      }
+
+      const reused = await env.dispatchMessage<{ text: string }>(
+        makeReq('Reuse after permissions reload'),
+        tabSender,
+      )
+      assert.equal(reused.ok, true)
+      assert.equal(reused.value?.text, 'libre-2')
+      assert.equal(fetchCalls, 2)
+    }
+
+    // 3) tabs.onRemoved while permissions.contains() is pending.
+    {
+      const entered = deferred()
+      const gate = deferred<boolean>()
+      let gated = false
+      env.chrome.permissions.contains = (async (query) => {
+        if (!gated) {
+          gated = true
+          entered.resolve()
+          return gate.promise
+        }
+        return originalContains(query)
+      }) as typeof env.chrome.permissions.contains
+      try {
+        const pending = env.dispatchMessage(makeReq('Close during permissions'), tabSender)
+        await entered.promise
+        env.emitTabRemoved(12)
+        gate.resolve(true)
+        const res = await pending
+        assert.equal(res.ok, false)
+        assert.equal(res.error, 'cancelled')
+        assert.equal(fetchCalls, 2)
+      } finally {
+        gate.resolve(true)
+        env.chrome.permissions.contains = originalContains
+      }
+
+      const reused = await env.dispatchMessage<{ text: string }>(
+        makeReq('Reuse after permissions close'),
+        tabSender,
+      )
+      assert.equal(reused.ok, true)
+      assert.equal(reused.value?.text, 'libre-3')
+      assert.equal(fetchCalls, 3)
+    }
+
+    // 4) connectionId rotation while permissions.contains() is pending still returns 'changed'.
+    {
+      const entered = deferred()
+      const gate = deferred<boolean>()
+      env.chrome.permissions.contains = (async () => {
+        entered.resolve()
+        return gate.promise
+      }) as typeof env.chrome.permissions.contains
+      try {
+        const pending = env.dispatchMessage(makeReq('Rotate during permissions'), tabSender)
+        await entered.promise
+        const revoked = await env.dispatchMessage({ type: 'revoke' })
+        assert.equal(revoked.ok, true)
+        gate.resolve(true)
+        const res = await pending
+        assert.equal(res.ok, false)
+        assert.equal(res.error, 'changed')
+        assert.equal(fetchCalls, 3)
+      } finally {
+        gate.resolve(true)
+        env.chrome.permissions.contains = originalContains
+      }
+    }
   })
 
   test('handoff avoids session.get(null), evicts older large screenshots before 10 MB quota, and cleans up on consume', async () => {

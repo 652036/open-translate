@@ -11,12 +11,14 @@ export const postText = [
   // X also serves a layout without tweetText on detail and embedded posts.
   ':is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)',
 ].join(',')
+const articleText =
+  ':is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body)'
 export const tweetBodies = [
   postText,
   description,
   ':is([data-testid="card.layoutSmall.detail"],[data-testid="card.layoutLarge.detail"],[data-testid=developerBuiltCardContainer]) > div:nth-child(2):not(:has([role=heading],h2,h3,[data-testid$=".title"]))',
   '[data-testid=twitterArticleTitle]',
-  ':is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)',
+  articleText + ' :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)',
   '[data-testid="card.layoutLarge.detail"] [data-testid$=".title"]',
   '[data-testid="card.layoutSmall.detail"] [data-testid$=".title"]',
   '[data-testid="card.wrapper"] :is(h2,h3,[role=heading])',
@@ -180,17 +182,74 @@ export function replaceTweetText(item: Segment, translated: string) {
   }
 }
 
-// Preserve the site's collapse affordance. Only unlock a clipped text box
-// with no native expansion control, and only for the lifetime of its translation.
-export function fitTweet(parent: HTMLElement) {
+export function longPostBody(parent: HTMLElement) {
+  return twitter && (parent.matches(postText) || !!parent.closest(articleText))
+}
+
+// Limit any extra space to a text-only wrapper. Never grow a shared card,
+// a timeline row, a media container or the whole article.
+function textWrapper(parent: HTMLElement) {
+  const box = parent.parentElement
   if (
-    parent.scrollHeight <= parent.clientHeight + 1 ||
-    !Number.parseInt(getComputedStyle(parent).webkitLineClamp) ||
-    parent.parentElement?.querySelector('[data-testid=tweet-text-show-more-link]')
+    box?.tagName === 'DIV' &&
+    box.childElementCount === 1 &&
+    !box.matches('[role],[data-testid]') &&
+    !Array.from(box.childNodes).some((node) => node instanceof Text && node.data.trim())
   )
-    return
-  parent.dataset.otUnclamp = 'true'
-  return () => {
-    delete parent.dataset.otUnclamp
+    return box
+}
+
+const moreControl = '[data-testid=tweet-text-show-more-link]'
+
+// Some previews reveal existing spans by changing only a class or inline
+// style. Observe these small text trees, not the virtual timeline's styles.
+export function watchPreview(parent: HTMLElement, refresh: () => void) {
+  if (!longPostBody(parent)) return
+  const wrapper = textWrapper(parent)
+  const more =
+    parent.querySelector(moreControl) ??
+    (wrapper ?? parent).parentElement?.querySelector(
+      ':scope > ' + moreControl + ',:scope > div > ' + moreControl,
+    )
+  if (!more) return
+  const observer = new MutationObserver((records) => {
+    // Hover and focus often restyle the control without changing the post.
+    if (
+      records.some(
+        (record) =>
+          record.attributeName === 'aria-expanded' ||
+          (record.target instanceof Element &&
+            !record.target.closest(tweetControls + ',[data-open-translate]')),
+      )
+    )
+      refresh()
+  })
+  const styles = { attributeFilter: ['style', 'class'] }
+  observer.observe(parent, { ...styles, subtree: true })
+  if (wrapper) observer.observe(wrapper, styles)
+  observer.observe(more, { attributeFilter: ['aria-expanded'] })
+  return observer
+}
+
+// Release only boxes clipping the rendered copy, undoing our own flags when
+// the source changes. Keep the site's controls and hidden spans intact.
+export function fitTweet(parent: HTMLElement) {
+  const post = longPostBody(parent)
+  const wrapper = post && textWrapper(parent)
+  const changed: HTMLElement[] = []
+  for (const box of [parent, wrapper]) {
+    if (!box || box.hasAttribute('data-ot-unclamp') || box.scrollHeight <= box.clientHeight + 1) continue
+    const style = getComputedStyle(box)
+    if (
+      Number.parseInt(style.webkitLineClamp) ||
+      (post && Number.parseFloat(style.maxHeight) > 0 && /^(hidden|clip)$/.test(style.overflowY))
+    ) {
+      box.dataset.otUnclamp = 'true'
+      changed.push(box)
+    }
   }
+  if (changed.length)
+    return () => {
+      for (const box of changed) delete box.dataset.otUnclamp
+    }
 }
