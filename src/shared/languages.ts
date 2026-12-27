@@ -101,14 +101,17 @@ const SCRIPT_PATTERNS: Record<ScriptFamily, RegExp> = {
   kana: /(?=\p{L})(?:\p{Script=Hiragana}|\p{Script=Katakana}|ー)/gu,
   hangul: /(?=\p{L})\p{Script=Hangul}/gu,
   han: /(?=\p{L})\p{Script=Han}/gu,
-  cyrillic: /(?=\p{L})\p{Script=Cyrillic}/gu,
-  arabic: /(?=\p{L})\p{Script=Arabic}/gu,
-  devanagari: /(?=\p{L})\p{Script=Devanagari}/gu,
+  cyrillic: /(?:(?=\p{L})\p{Script=Cyrillic}\p{M}*)+/gu,
+  arabic: /(?:(?=\p{L})\p{Script=Arabic}\p{M}*)+/gu,
+  devanagari: /(?:(?=\p{L})\p{Script=Devanagari}\p{M}*)+/gu,
   thai: /(?=\p{L})\p{Script=Thai}/gu,
-  hebrew: /(?=\p{L})\p{Script=Hebrew}/gu,
-  greek: /(?=\p{L})\p{Script=Greek}/gu,
-  latin: /(?=\p{L})\p{Script=Latin}/gu,
+  hebrew: /(?:(?=\p{L})\p{Script=Hebrew}\p{M}*)+/gu,
+  greek: /(?:(?=\p{L})\p{Script=Greek}\p{M}*)+/gu,
+  latin: /(?:(?=\p{L})\p{Script=Latin}\p{M}*)+/gu,
 }
+
+const OTHER_SCRIPT_PATTERN =
+  /(?:(?=\p{L})(?!\p{Script=Hiragana}|\p{Script=Katakana}|ー|\p{Script=Hangul}|\p{Script=Han}|\p{Script=Cyrillic}|\p{Script=Arabic}|\p{Script=Devanagari}|\p{Script=Thai}|\p{Script=Hebrew}|\p{Script=Greek}|\p{Script=Latin})\p{L}\p{M}*)+/gu
 
 const SCRIPT_LANGS: Record<ScriptFamily, ReadonlySet<Lang>> = {
   kana: new Set<Lang>(['ja']),
@@ -176,23 +179,34 @@ const MAJORITY_SCRIPTS: readonly ScriptFamily[] = [
   'latin',
 ]
 
-function countLetters(text: string, pattern: RegExp) {
+function countUnits(text: string, pattern: RegExp) {
   return text.match(pattern)?.length ?? 0
 }
 
 function scriptProfile(text: string): ScriptProfile {
+  const kana = countUnits(text, SCRIPT_PATTERNS.kana)
+  const hangul = countUnits(text, SCRIPT_PATTERNS.hangul)
+  const han = countUnits(text, SCRIPT_PATTERNS.han)
+  const cyrillic = countUnits(text, SCRIPT_PATTERNS.cyrillic)
+  const arabic = countUnits(text, SCRIPT_PATTERNS.arabic)
+  const devanagari = countUnits(text, SCRIPT_PATTERNS.devanagari)
+  const thai = countUnits(text, SCRIPT_PATTERNS.thai)
+  const hebrew = countUnits(text, SCRIPT_PATTERNS.hebrew)
+  const greek = countUnits(text, SCRIPT_PATTERNS.greek)
+  const latin = countUnits(text, SCRIPT_PATTERNS.latin)
+  const other = countUnits(text, OTHER_SCRIPT_PATTERN)
   return {
-    kana: countLetters(text, SCRIPT_PATTERNS.kana),
-    hangul: countLetters(text, SCRIPT_PATTERNS.hangul),
-    han: countLetters(text, SCRIPT_PATTERNS.han),
-    cyrillic: countLetters(text, SCRIPT_PATTERNS.cyrillic),
-    arabic: countLetters(text, SCRIPT_PATTERNS.arabic),
-    devanagari: countLetters(text, SCRIPT_PATTERNS.devanagari),
-    thai: countLetters(text, SCRIPT_PATTERNS.thai),
-    hebrew: countLetters(text, SCRIPT_PATTERNS.hebrew),
-    greek: countLetters(text, SCRIPT_PATTERNS.greek),
-    latin: countLetters(text, SCRIPT_PATTERNS.latin),
-    total: countLetters(text, /\p{L}/gu),
+    kana,
+    hangul,
+    han,
+    cyrillic,
+    arabic,
+    devanagari,
+    thai,
+    hebrew,
+    greek,
+    latin,
+    total: kana + hangul + han + cyrillic + arabic + devanagari + thai + hebrew + greek + latin + other,
   }
 }
 
@@ -201,11 +215,13 @@ function dominantScript(text: string): ScriptFamily | undefined {
   const { kana, hangul, han, total } = counts
   if (total === 0) return undefined
   const ja = kana > 0 ? kana + han : 0
-  if (ja > 0 && ja >= Math.max(1, (total - ja) / 2) && ja >= hangul) return 'kana'
-  if (hangul > 0 && hangul >= Math.max(1, (total - hangul) / 2) && hangul >= han) return 'hangul'
-  if (han > 0 && han >= Math.max(1, (total - han) / 2)) return 'han'
+  if (ja > 0 && ja >= total - ja && ja >= hangul) return 'kana'
+  if (hangul > 0 && hangul >= total - hangul && hangul >= han) return 'hangul'
+  if (han > 0 && han >= total - han) return 'han'
+  const hasCjk = kana + hangul + han > 0
   for (const family of MAJORITY_SCRIPTS) {
-    if (counts[family] * 2 > total) return family
+    const count = counts[family]
+    if (hasCjk ? count >= (total - count) * 2 : count * 2 > total) return family
   }
   return undefined
 }
@@ -262,11 +278,13 @@ export function isTargetText(text: string, target: Lang, hint?: string) {
   if (target === 'zh-CN' || target === 'zh-TW') {
     if (script !== 'han' || page === 'ja') return false
     if (page?.startsWith('zh-') && page !== target) return false
-    // With no explicit Chinese page hint, only suppress a Traditional
-    // translation when the text itself gives unambiguous evidence.
-    if (target === 'zh-TW' && page !== 'zh-TW')
-      return traditionalHan.test(text) && !simplifiedHan.test(text)
-    if (target === 'zh-CN' && traditionalHan.test(text)) return false
+    if (target === 'zh-TW') {
+      if (simplifiedHan.test(text)) return false
+      // With no explicit zh-TW page hint, only suppress a Traditional
+      // translation when the text itself gives unambiguous evidence.
+      return page === 'zh-TW' || traditionalHan.test(text)
+    }
+    if (traditionalHan.test(text)) return false
     return true
   }
   if (target === 'ja') return script === 'kana' || (page === 'ja' && script === 'han')

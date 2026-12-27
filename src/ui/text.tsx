@@ -20,6 +20,7 @@ import {
   ArrowUpRight,
 } from 'lucide-preact'
 import { confirmProvider, cancel, newGroup, translate } from '../shared/messages'
+import { releaseTranslators } from '../shared/native'
 import { identify, type Lang, type Source } from '../shared/languages'
 import { engine, type EngineId } from '../shared/catalog'
 import type { Settings } from '../shared/settings'
@@ -201,7 +202,6 @@ export function TextPage() {
       setStale(true)
     }
   }, [s.source, s.target, s.provider, s.connectionId, s.enhance, s.tone])
-
   useEffect(() => {
     return () => {
       clearTimeout(autoTimer.current)
@@ -209,6 +209,7 @@ export function TextPage() {
     }
   }, [])
 
+  useEffect(() => () => releaseTranslators(), [s.provider])
   useEffect(() => {
     let cancelled = false
     if (!input.trim()) {
