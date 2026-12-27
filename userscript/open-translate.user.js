@@ -13637,10 +13637,10 @@
     return selectors && validSelector(selectors) && (independent || document.querySelector(selectors)) ? selectors : document.querySelector("#mastodon") ? ".status__content__text,.status__content--text" : document.querySelector('meta[property="og:site_name"][content="Nitter"]') ? ".tweet-content,.quote-text" : "";
   }
   function articleRegion() {
-    let paragraphs3 = document.querySelectorAll("p");
-    if (paragraphs3.length < 3 || paragraphs3.length > 800) return "";
+    let paragraphs2 = document.querySelectorAll("p");
+    if (paragraphs2.length < 3 || paragraphs2.length > 800) return "";
     let totals = /* @__PURE__ */ new Map(), best = 0, total = 0, count = 0, seed;
-    for (let p3 of paragraphs3) {
+    for (let p3 of paragraphs2) {
       if (p3.closest(
         'aside,nav,footer,form,[role=navigation],[hidden],[aria-hidden=true],[contenteditable],[id*="comment" i],[class*="comment" i],[translate=no],.notranslate,.sidebar,[data-open-translate]'
       ))
@@ -13798,7 +13798,7 @@
     return post && !post.querySelector(blocksInsidePost) ? post : void 0;
   }
   function serialize(nodes, skip2, enhance, post, checkStyle = !1) {
-    let marks = [], textNodes2 = [];
+    let marks = [], textNodes = [];
     function token(mark) {
       return `⟦${marks.push(mark) - 1}⟧`;
     }
@@ -13806,7 +13806,7 @@
     function read2(node) {
       if (node.nodeType === Node.TEXT_NODE) {
         let value = (node.textContent ?? "").replace(marker, keep);
-        return twitter ? (checkStyle && value.trim() && textNodes2.push(node), value) : post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
+        return twitter ? (checkStyle && value.trim() && textNodes.push(node), value) : post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
       }
       if (!(node instanceof HTMLElement) || node.matches(own) || checkStyle && hidden(node)) return "";
       if (node.matches("code,kbd,samp,var")) return token({ type: "code", value: node.textContent ?? "" });
@@ -13815,9 +13815,9 @@
       if (post && node instanceof HTMLImageElement && node.alt.length <= 24 && /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(node.alt) && !new RegExp("\\p{L}", "u").test(node.alt))
         return token({ type: "emoji", value: node.alt });
       if (node instanceof HTMLAnchorElement && (twitter || /^https?:$/.test(node.protocol))) {
-        let safe = /^https?:$/.test(node.protocol), open = safe ? token({ type: "open", tag: "a", href: node.href }) : "", start = marks.length, editable = textNodes2.length, label2 = inner(node);
+        let safe = /^https?:$/.test(node.protocol), open = safe ? token({ type: "open", tag: "a", href: node.href }) : "", start = marks.length, editable = textNodes.length, label2 = inner(node);
         if (twitter) {
-          textNodes2.length = editable;
+          textNodes.length = editable;
           let visible = compact(
             label2.replace(marker, (_3, id) => {
               let mark = marks[Number(id)];
@@ -13849,7 +13849,7 @@
       (breaks) => " " + Array.from(breaks, () => token({ type: "newline" })).join("") + `
 `
     ).replace(marker, (key, id) => marks[Number(id)]?.type === "br" ? " " + key + `
-` : key), marks, textNodes: textNodes2 } : { text: compact(joined), marks, textNodes: void 0 };
+` : key), marks, textNodes } : { text: compact(joined), marks, textNodes: void 0 };
   }
   function richText(host, translated, marks) {
     let stack = [], current3 = () => stack.at(-1)?.el ?? host, cursor = 0;
@@ -13984,7 +13984,7 @@
     let { parent, nodes, hint } = segment;
     if (!parent.isConnected || twitter && ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule, !1, segment.bio)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
       return;
-    let { text, marks, textNodes: textNodes2 } = serialize(
+    let { text, marks, textNodes } = serialize(
       nodes,
       excluded(rule, twitter),
       s3.enhance,
@@ -13992,7 +13992,7 @@
       !0
     );
     if (!(!hasWords(text) || !fitsSegment(parent, text, marks)) && !skipTarget(text, s3, hint))
-      return { ...segment, text, marks, textNodes: textNodes2 };
+      return { ...segment, text, marks, textNodes };
   }
 
   // src/content/style.ts
@@ -19067,6 +19067,239 @@ registerProcessor(
     return files;
   }
 
+  // src/documents/formats/types.ts
+  function tags(doc, name) {
+    return Array.from(doc.getElementsByTagNameNS("*", name));
+  }
+  function makeElement(el, name) {
+    return el.ownerDocument.createElementNS(el.namespaceURI, el.prefix ? el.prefix + ":" + name : name);
+  }
+  function numericSort(a4, b) {
+    return a4.localeCompare(b, "en", { numeric: !0 });
+  }
+  function ownParagraph(node, target) {
+    for (let cur = node.parentElement; cur && cur !== target; cur = cur.parentElement)
+      if (cur.localName === "p" && cur.namespaceURI === target.namespaceURI) return !1;
+    return !0;
+  }
+
+  // src/documents/formats/docx.ts
+  var DOCX_PATH = /^word\/(document|footnotes|endnotes|header\d+|footer\d+)\.xml$/, docxAdapter = {
+    paths(files) {
+      return Object.keys(files).filter((name) => DOCX_PATH.test(name)).sort(numericSort);
+    },
+    units(doc) {
+      return tags(doc, "p").filter((el) => el.namespaceURI?.includes("wordprocessingml")).map((el) => {
+        let original = tags(el, "t").filter(
+          (n2) => n2.namespaceURI === el.namespaceURI && ownParagraph(n2, el)
+        );
+        return {
+          text: original.map((t3) => t3.textContent ?? "").join(""),
+          write(dst, dual) {
+            if (!dual) {
+              original.forEach((node, index2) => {
+                node.textContent = index2 === 0 ? dst : "";
+              });
+              return;
+            }
+            let run = makeElement(el, "r"), text = makeElement(el, "t");
+            run.append(makeElement(el, "br")), text.textContent = dst, run.append(text), el.append(run);
+          }
+        };
+      });
+    }
+  };
+
+  // src/documents/formats/epub.ts
+  var BLOCK_CONTAINERS = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div", BLOCK_BOUNDARY = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div,ul,ol,dl,section,article,aside,header,footer,main,nav,table,thead,tbody,tfoot,tr,figure,pre,hr,address,form,fieldset,details,summary", EXCLUDED_ANCESTORS = "nav,script,style,pre,code,[translate=no],.notranslate,[hidden]", EXCLUDED_INLINE = "nav,script,style,pre,code,math,rt,rp,rtc,[translate=no],.notranslate,[hidden]", RUBY_ANNOTATIONS = /* @__PURE__ */ new Set(["rt", "rp", "rtc"]), RUBY_CONTAINERS = /* @__PURE__ */ new Set(["ruby", "rb"]);
+  function resolvePath(href, base) {
+    try {
+      let pathname = new URL(href, base).pathname.slice(1);
+      try {
+        return decodeURIComponent(pathname);
+      } catch {
+        return pathname.split("/").map((segment) => {
+          try {
+            return decodeURIComponent(segment);
+          } catch {
+            return segment;
+          }
+        }).join("/");
+      }
+    } catch {
+      return href.replace(/^\/+/, "");
+    }
+  }
+  function chapterPaths(files, parseXml) {
+    let container = parseXml(files["META-INF/container.xml"]), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
+    if (!path) throw new Error("invalid");
+    let packageDoc = parseXml(files[path]), base = "https://book.invalid/" + path.split("/").map((segment) => encodeURIComponent(segment)).join("/"), manifest = new Map(
+      tags(packageDoc, "item").map((item) => [item.getAttribute("id"), item.getAttribute("href")])
+    ), chapters = /* @__PURE__ */ new Set();
+    for (let ref of tags(packageDoc, "itemref")) {
+      let href = manifest.get(ref.getAttribute("idref"));
+      if (!href || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href.trim())) continue;
+      let name = resolvePath(href, base);
+      Object.hasOwn(files, name) && chapters.add(name);
+    }
+    if (files["META-INF/encryption.xml"] && tags(parseXml(files["META-INF/encryption.xml"]), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => resolvePath(uri, "https://book.invalid/")).some((name) => chapters.has(name)))
+      throw new Error("encrypted");
+    if (!chapters.size) throw new Error("invalid");
+    return [...chapters];
+  }
+  function collectOwned(el) {
+    let textNodes = [], rubyAnnotations = [], rubyContainers = [], state = {
+      lastMeaningful: null,
+      lastOwned: null
+    }, walk = (node, directChild) => {
+      for (let child of Array.from(node.childNodes)) {
+        let topChild = directChild ?? child;
+        if (child.nodeType === Node.TEXT_NODE)
+          textNodes.push(child), state.lastOwned = topChild, child.textContent?.trim() && (state.lastMeaningful = topChild);
+        else if (child.nodeType === Node.ELEMENT_NODE) {
+          let childEl = child, local = childEl.localName.toLowerCase();
+          if (childEl.matches(BLOCK_BOUNDARY)) continue;
+          if (RUBY_ANNOTATIONS.has(local)) {
+            rubyAnnotations.push(childEl);
+            continue;
+          }
+          if (childEl.matches(EXCLUDED_INLINE)) continue;
+          RUBY_CONTAINERS.has(local) && rubyContainers.push(childEl), walk(childEl, topChild);
+        }
+      }
+    };
+    walk(el, null);
+    let anchorChild = state.lastMeaningful ?? state.lastOwned, anchor = anchorChild ? anchorChild.nextSibling : null;
+    return { textNodes, rubyAnnotations, rubyContainers, anchor };
+  }
+  function unwrapElement(el) {
+    let parent = el.parentNode;
+    if (parent) {
+      for (; el.firstChild; ) parent.insertBefore(el.firstChild, el);
+      parent.removeChild(el);
+    }
+  }
+  var epubAdapter = {
+    paths: chapterPaths,
+    units(doc) {
+      return Array.from(doc.querySelectorAll(BLOCK_CONTAINERS)).filter((el) => !(el.closest(EXCLUDED_ANCESTORS) || el.localName.toLowerCase() === "div" && el.querySelector(BLOCK_BOUNDARY))).map((el) => {
+        let { textNodes, rubyAnnotations, rubyContainers, anchor } = collectOwned(el);
+        return {
+          text: textNodes.map((n2) => n2.textContent ?? "").join(""),
+          write(dst, dual, lang) {
+            if (!dual) {
+              textNodes.forEach((node, index2) => {
+                node.textContent = index2 === 0 ? dst : "";
+              });
+              for (let annotation of rubyAnnotations) annotation.remove();
+              for (let i4 = rubyContainers.length - 1; i4 >= 0; i4--)
+                unwrapElement(rubyContainers[i4]);
+              return;
+            }
+            let span = makeElement(el, "span");
+            span.setAttribute("lang", lang), span.setAttribute("dir", "auto"), span.textContent = dst, el.insertBefore(makeElement(el, "br"), anchor), el.insertBefore(span, anchor);
+          }
+        };
+      });
+    }
+  };
+
+  // src/documents/formats/pptx.ts
+  var SLIDE_PATH = /^ppt\/slides\/slide\d+\.xml$/, pptxAdapter = {
+    paths(files) {
+      return Object.keys(files).filter((name) => SLIDE_PATH.test(name)).sort(numericSort);
+    },
+    units(doc) {
+      return tags(doc, "p").filter((el) => el.namespaceURI?.includes("drawingml")).map((el) => {
+        let original = tags(el, "t").filter(
+          (n2) => n2.namespaceURI === el.namespaceURI && ownParagraph(n2, el)
+        );
+        return {
+          text: original.map((t3) => t3.textContent ?? "").join(""),
+          write(dst, dual) {
+            if (!dual) {
+              original.forEach((node, index2) => {
+                node.textContent = index2 === 0 ? dst : "";
+              });
+              return;
+            }
+            let run = makeElement(el, "r"), text = makeElement(el, "t");
+            text.textContent = dst, run.append(text);
+            let end = tags(el, "endParaRPr").find((n2) => n2.parentNode === el) ?? null;
+            el.insertBefore(makeElement(el, "br"), end), el.insertBefore(run, end);
+          }
+        };
+      });
+    }
+  };
+
+  // src/documents/formats/xlsx.ts
+  var XLSX_PATH = /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/;
+  function visibleTextNodes(container) {
+    let nodes = [];
+    for (let child of Array.from(container.childNodes)) {
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      let el = child;
+      if (el.namespaceURI === container.namespaceURI) {
+        if (el.localName === "t")
+          nodes.push(el);
+        else if (el.localName === "r")
+          for (let runChild of Array.from(el.childNodes)) {
+            if (runChild.nodeType !== Node.ELEMENT_NODE) continue;
+            let t3 = runChild;
+            t3.localName === "t" && t3.namespaceURI === container.namespaceURI && nodes.push(t3);
+          }
+      }
+    }
+    return nodes;
+  }
+  function removePhonetics(container) {
+    for (let child of Array.from(container.childNodes)) {
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      let el = child;
+      el.namespaceURI === container.namespaceURI && (el.localName === "rPh" || el.localName === "phoneticPr") && el.remove();
+    }
+  }
+  function preserveSpace(el, value) {
+    /^\s|\s$|\n/.test(value) && el.setAttribute("xml:space", "preserve");
+  }
+  var xlsxAdapter = {
+    paths(files) {
+      return Object.keys(files).filter((name) => XLSX_PATH.test(name)).sort(numericSort);
+    },
+    units(doc) {
+      return [...tags(doc, "si"), ...tags(doc, "is")].map((el) => {
+        let visible = visibleTextNodes(el);
+        return {
+          text: visible.map((t3) => t3.textContent ?? "").join(""),
+          write(dst, dual) {
+            if (!dual) {
+              visible.forEach((node, index2) => {
+                let next = index2 === 0 ? dst : "";
+                node.textContent = next, index2 === 0 && preserveSpace(node, next);
+              }), removePhonetics(el);
+              return;
+            }
+            let last = visible.at(-1);
+            if (last) {
+              let next = (last.textContent ?? "") + `
+` + dst;
+              last.textContent = next, preserveSpace(last, next);
+            }
+          }
+        };
+      });
+    }
+  };
+
+  // src/documents/formats/index.ts
+  var archiveAdapters = {
+    epub: epubAdapter,
+    docx: docxAdapter,
+    pptx: pptxAdapter,
+    xlsx: xlsxAdapter
+  };
+
   // src/documents/model.ts
   function createRowLimiter() {
     let count = 0, total = 0;
@@ -19364,112 +19597,13 @@ registerProcessor(
     if (doc.getElementsByTagName("parsererror").length) throw new Error("invalid");
     return doc;
   }
-  function tags(doc, name) {
-    return Array.from(doc.getElementsByTagNameNS("*", name));
-  }
-  function resolvePath(href, base) {
-    try {
-      let pathname = new URL(href, base).pathname.slice(1);
-      try {
-        return decodeURIComponent(pathname);
-      } catch {
-        return pathname.split("/").map((segment) => {
-          try {
-            return decodeURIComponent(segment);
-          } catch {
-            return segment;
-          }
-        }).join("/");
-      }
-    } catch {
-      return href.replace(/^\/+/, "");
-    }
-  }
-  function chapterPaths(files) {
-    let container = xml(files["META-INF/container.xml"], !0), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
-    if (!path) throw new Error("invalid");
-    let packageDoc = xml(files[path], !0), base = "https://book.invalid/" + path.split("/").map((segment) => encodeURIComponent(segment)).join("/"), manifest = new Map(
-      tags(packageDoc, "item").map((item) => [item.getAttribute("id"), item.getAttribute("href")])
-    ), chapters = [];
-    for (let ref of tags(packageDoc, "itemref")) {
-      let href = manifest.get(ref.getAttribute("idref"));
-      if (!href || /^(https?:|data:|\/\/)/i.test(href)) continue;
-      let name = resolvePath(href, base);
-      files[name] && !chapters.includes(name) && chapters.push(name);
-    }
-    if (files["META-INF/encryption.xml"]) {
-      let paths = tags(xml(files["META-INF/encryption.xml"], !0), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => resolvePath(uri, "https://book.invalid/"));
-      if (chapters.some((name) => paths.includes(name))) throw new Error("encrypted");
-    }
-    if (!chapters.length) throw new Error("invalid");
-    return chapters;
-  }
-  function pathsFor(kind, files) {
-    if (kind === "epub") return chapterPaths(files);
-    let pattern = {
-      docx: /^word\/(document|footnotes|endnotes|header\d+|footer\d+)\.xml$/,
-      pptx: /^ppt\/slides\/slide\d+\.xml$/,
-      xlsx: /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/
-    }[kind];
-    return Object.keys(files).filter((name) => pattern.test(name)).sort((a4, b) => a4.localeCompare(b, "en", { numeric: !0 }));
-  }
-  var paragraphs2 = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption";
-  function locations(kind, doc) {
-    if (kind === "epub")
-      return Array.from(doc.querySelectorAll(paragraphs2)).filter(
-        (el) => !el.querySelector(paragraphs2) && !el.closest("nav,script,style,pre,code,[translate=no],.notranslate,[hidden]")
-      );
-    if (kind === "xlsx") return [...tags(doc, "si"), ...tags(doc, "is")];
-    let ns = kind === "docx" ? "wordprocessingml" : "drawingml";
-    return tags(doc, "p").filter((el) => el.namespaceURI?.includes(ns));
-  }
-  function ownParagraph(node, target) {
-    for (let cur = node.parentElement; cur && cur !== target; cur = cur.parentElement)
-      if (cur.localName === "p" && cur.namespaceURI === target.namespaceURI) return !1;
-    return !0;
-  }
-  function textNodes(kind, el) {
-    if (kind !== "epub")
-      return tags(el, "t").filter(
-        (n2) => n2.namespaceURI === el.namespaceURI && (kind === "xlsx" || ownParagraph(n2, el))
-      );
-    let walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode())
-      node.parentElement?.closest("script,style,code,math,[translate=no],.notranslate,[hidden]") || nodes.push(node);
-    return nodes;
-  }
-  function insert(kind, el, dst, dual, lang) {
-    let doc = el.ownerDocument, make = (name) => doc.createElementNS(el.namespaceURI, el.prefix ? el.prefix + ":" + name : name), original = textNodes(kind, el);
-    if (!dual) {
-      original.forEach((node, index2) => {
-        node.textContent = index2 === 0 ? dst : "";
-      });
-      return;
-    }
-    if (kind === "epub") {
-      let span = make("span");
-      span.setAttribute("lang", lang), span.setAttribute("dir", "auto"), span.textContent = dst, el.append(make("br"), span);
-    } else if (kind === "xlsx") {
-      let last = original.at(-1);
-      last && (last.textContent += `
-` + dst);
-    } else {
-      let run = make("r"), text = make("t");
-      if (kind === "docx" && run.append(make("br")), text.textContent = dst, run.append(text), kind === "pptx") {
-        let end = tags(el, "endParaRPr")[0] ?? null;
-        el.insertBefore(make("br"), end), el.insertBefore(run, end);
-      } else el.append(run);
-    }
-  }
   async function bookDocument(bytes, kind, signal) {
-    let files = await unpack2(bytes, signal), paths = pathsFor(kind, files), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map(), expandEntities = kind === "epub", sinceYield = 0;
+    let files = await unpack2(bytes, signal), adapter = archiveAdapters[kind], paths = adapter.paths(files, (bytes2) => xml(bytes2, kind === "epub")), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map(), expandEntities = kind === "epub", sinceYield = 0;
     for (let [index2, path] of paths.entries()) {
       if (signal?.aborted) throw new Error("cancelled");
       let data = files[path], doc = xml(data, expandEntities), at = /* @__PURE__ */ new Map();
-      for (let [n2, el] of locations(kind, doc).entries()) {
-        let source = compact(
-          textNodes(kind, el).map((t3) => t3.textContent).join("")
-        );
+      for (let [n2, unit2] of adapter.units(doc).entries()) {
+        let source = compact(unit2.text);
         hasWords(source) && (limit.add(source), at.set(n2, rows.push({ source, section: index2 + 1 }) - 1));
       }
       if (at.size && refs.set(path, at), sinceYield += data?.byteLength ?? 0, signal?.aborted) throw new Error("cancelled");
@@ -19493,10 +19627,10 @@ registerProcessor(
           let processed = 0, exportSinceYield = 0;
           for (let [path, indexes] of refs) {
             if (disposed || exportSignal?.aborted) throw new Error("cancelled");
-            let data = files[path], doc = xml(data, expandEntities), items = locations(kind, doc);
+            let data = files[path], doc = xml(data, expandEntities), items = adapter.units(doc);
             for (let [n2, index2] of indexes) {
               let text = values[index2];
-              text && insert(kind, items[n2], text, mode === "dual", lang);
+              text && items[n2].write(text, mode === "dual", lang);
             }
             let serialized = strToU8(new XMLSerializer().serializeToString(doc));
             if (updated.set(path, serialized), processed++, exportSinceYield += (data?.byteLength ?? 0) + serialized.byteLength, disposed || exportSignal?.aborted) throw new Error("cancelled");
