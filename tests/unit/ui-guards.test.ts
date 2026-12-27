@@ -976,6 +976,78 @@ test('Userscript Files passes doc.rows[i - 1].source as previous context across 
   )
 })
 
+test('TextPage, Documents, and userscript Files release native translators on provider change and unmount', async () => {
+  const originalTranslator = Object.getOwnPropertyDescriptor(globalThis, 'Translator')
+  let destroyCalls = 0
+  const seedCache = async () => {
+    await localTranslate({ ...defaults(), enhance: false }, 'Hello', 'en', 'zh-CN')
+  }
+
+  Object.defineProperty(globalThis, 'Translator', {
+    value: {
+      availability: async () => 'available',
+      create: async () => ({
+        translate: async (input: string) => `tr:${input}`,
+        destroy: () => {
+          destroyCalls++
+        },
+      }),
+    },
+    writable: true,
+    configurable: true,
+  })
+
+  try {
+    const fakeChrome = {
+      runtime: { sendMessage: async () => ({ ok: true, value: true }) },
+      i18n: { getUILanguage: () => 'en' },
+    }
+    const views = [
+      { name: 'TextPage', renderView: () => h(TextPage, null) },
+      { name: 'Documents', renderView: () => h(Documents, { images: false, active: true }) },
+      { name: 'Files', renderView: () => h(Files, null) },
+    ]
+
+    for (const view of views) {
+      await withFakeEnv(
+        async ({ root }) => {
+          await seedCache()
+          render(
+            h(Session.Provider, { value: makeSession({ provider: 'native' }) }, view.renderView()),
+            root as unknown as Element,
+          )
+          await flush()
+          assert.equal(destroyCalls, 0, `${view.name} must not release on initial mount`)
+
+          // Switching provider releases cached native translators.
+          render(
+            h(Session.Provider, { value: makeSession({ provider: 'google' }) }, view.renderView()),
+            root as unknown as Element,
+          )
+          await flush()
+          assert.equal(
+            destroyCalls,
+            1,
+            `${view.name} must release native translators on provider change`,
+          )
+
+          // Re-seed cache, then unmount -> releases again.
+          await seedCache()
+          render(null, root as unknown as Element)
+          await flush()
+          assert.equal(destroyCalls, 2, `${view.name} must release native translators on unmount`)
+          destroyCalls = 0
+        },
+        { chrome: fakeChrome },
+      )
+    }
+  } finally {
+    releaseTranslators()
+    if (originalTranslator) Object.defineProperty(globalThis, 'Translator', originalTranslator)
+    else Reflect.deleteProperty(globalThis, 'Translator')
+  }
+})
+
 test('Documents fatal error with 3 concurrent workers immediately cancels siblings, preserves fatal error, returns idle, and skips toast', async () => {
   const gates = new Map<string, ReturnType<typeof createDeferred<{ text: string }>>>()
   const cancelledGroups: string[] = []
@@ -1277,76 +1349,4 @@ test('Documents Close and Files unmount cancel active requests without flushing 
     },
     { chrome: fakeChrome },
   )
-})
-
-test('TextPage, Documents, and userscript Files release native translators on provider change and unmount', async () => {
-  const originalTranslator = Object.getOwnPropertyDescriptor(globalThis, 'Translator')
-  let destroyCalls = 0
-  const seedCache = async () => {
-    await localTranslate({ ...defaults(), enhance: false }, 'Hello', 'en', 'zh-CN')
-  }
-
-  Object.defineProperty(globalThis, 'Translator', {
-    value: {
-      availability: async () => 'available',
-      create: async () => ({
-        translate: async (input: string) => `tr:${input}`,
-        destroy: () => {
-          destroyCalls++
-        },
-      }),
-    },
-    writable: true,
-    configurable: true,
-  })
-
-  try {
-    const fakeChrome = {
-      runtime: { sendMessage: async () => ({ ok: true, value: true }) },
-      i18n: { getUILanguage: () => 'en' },
-    }
-    const views = [
-      { name: 'TextPage', renderView: () => h(TextPage, null) },
-      { name: 'Documents', renderView: () => h(Documents, { images: false, active: true }) },
-      { name: 'Files', renderView: () => h(Files, null) },
-    ]
-
-    for (const view of views) {
-      await withFakeEnv(
-        async ({ root }) => {
-          await seedCache()
-          render(
-            h(Session.Provider, { value: makeSession({ provider: 'native' }) }, view.renderView()),
-            root as unknown as Element,
-          )
-          await flush()
-          assert.equal(destroyCalls, 0, `${view.name} must not release on initial mount`)
-
-          // Switching provider releases cached native translators.
-          render(
-            h(Session.Provider, { value: makeSession({ provider: 'google' }) }, view.renderView()),
-            root as unknown as Element,
-          )
-          await flush()
-          assert.equal(
-            destroyCalls,
-            1,
-            `${view.name} must release native translators on provider change`,
-          )
-
-          // Re-seed cache, then unmount -> releases again.
-          await seedCache()
-          render(null, root as unknown as Element)
-          await flush()
-          assert.equal(destroyCalls, 2, `${view.name} must release native translators on unmount`)
-          destroyCalls = 0
-        },
-        { chrome: fakeChrome },
-      )
-    }
-  } finally {
-    releaseTranslators()
-    if (originalTranslator) Object.defineProperty(globalThis, 'Translator', originalTranslator)
-    else Reflect.deleteProperty(globalThis, 'Translator')
-  }
 })

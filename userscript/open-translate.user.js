@@ -67,7 +67,7 @@
   // <define:__OT_UPDATE__>
   var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.4", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
 
-  // node_modules/preact/dist/preact.mjs
+  // ../open-translate/node_modules/preact/dist/preact.mjs
   var n, t, r, i, f, u, o, e, l, c, a, s, h = /* @__PURE__ */ Symbol.for("pv"), p = {}, y = [], v = /^m(i|n|o|s|text|space)$/, w = Array.isArray, d = y.slice, _ = Object.assign;
   function g(n2) {
     n2 && n2.parentNode && n2.remove();
@@ -343,7 +343,7 @@
     return n2.__v.__b - t3.__v.__b;
   }, e = /* @__PURE__ */ Symbol(), l = /(PointerCapture)$|Capture$/i, c = 0, a = {}, s = 0;
 
-  // node_modules/preact/hooks/dist/hooks.mjs
+  // ../open-translate/node_modules/preact/hooks/dist/hooks.mjs
   var t2, r2, u2, o2 = Object.is, i2 = 0, f2 = [], c2 = [], e2 = n, a2 = e2.__r, v2 = e2.diffed, l2 = e2.__c, h2 = e2.unmount;
   function m2(n2) {
     var u3 = t2++;
@@ -484,10 +484,10 @@
     return typeof t3 == "function" ? t3(n2) : t3;
   }
 
-  // node_modules/lucide-preact/dist/esm/shared/src/utils/toKebabCase.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/toKebabCase.mjs
   var toKebabCase = (value) => (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
 
-  // node_modules/lucide-preact/dist/esm/shared/src/utils/toLucideIconData.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/toLucideIconData.mjs
   function toLucideIconData(iconName, iconNode, aliases = []) {
     if (iconNode == null)
       throw new Error("[lucide]: iconNode is required when icon name is used");
@@ -499,7 +499,7 @@
     };
   }
 
-  // node_modules/lucide-preact/dist/esm/shared/src/utils/toCamelCase.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/toCamelCase.mjs
   var toCamelCase = (string) => {
     let out = "", upperNext = !1;
     for (let ch of string) {
@@ -512,13 +512,13 @@
     return out;
   };
 
-  // node_modules/lucide-preact/dist/esm/shared/src/utils/toPascalCase.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/toPascalCase.mjs
   var toPascalCase = (string) => {
     let camelCase = toCamelCase(string);
     return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
   };
 
-  // node_modules/lucide-preact/dist/esm/shared/src/build/defaultAttributes.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/build/defaultAttributes.mjs
   var defaultAttributes = {
     xmlns: "http://www.w3.org/2000/svg",
     width: 24,
@@ -531,7 +531,7 @@
     "stroke-linejoin": "round"
   };
 
-  // node_modules/lucide-preact/dist/esm/shared/src/utils/mergeClasses.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/mergeClasses.mjs
   var mergeClasses = (...classes) => {
     let tokens = /* @__PURE__ */ new Set();
     for (let cls of classes)
@@ -541,7 +541,7 @@
     return [...tokens].join(" ");
   };
 
-  // node_modules/lucide-preact/dist/esm/shared/src/build/buildLucideIconNode.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/build/buildLucideIconNode.mjs
   function isDefined(value) {
     return value != null;
   }
@@ -585,7 +585,7 @@
     ];
   }
 
-  // node_modules/lucide-preact/dist/esm/shared/src/utils/hasA11yProp.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/shared/src/utils/hasA11yProp.mjs
   var hasA11yProp = (props) => {
     if (props == null || typeof props != "object")
       return !1;
@@ -595,7 +595,7 @@
     return !1;
   };
 
-  // node_modules/lucide-preact/dist/esm/context.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/context.mjs
   var LucideContext = Q({
     size: 24,
     color: "currentColor",
@@ -606,7 +606,7 @@
   });
   var useLucideContext = () => T2(LucideContext);
 
-  // node_modules/lucide-preact/dist/esm/Icon.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/Icon.mjs
   var resolveClassName = (value) => typeof value == "object" ? value?.value : value, Icon = ({
     color,
     size: size2,
@@ -650,7 +650,7 @@
     ]);
   };
 
-  // node_modules/lucide-preact/dist/esm/createLucideIcon.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/createLucideIcon.mjs
   function createLucideIcon(iconDataOrName, iconNode, aliases = []) {
     let iconData = typeof iconDataOrName == "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName, Component = ({ children, ...props }) => k(
       Icon,
@@ -663,7 +663,7 @@
     return iconData.name && (Component.displayName = toPascalCase(iconData.name)), Component;
   }
 
-  // node_modules/lucide-preact/dist/esm/icons/arrow-down-to-line.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-down-to-line.mjs
   var __iconData = {
     name: "arrow-down-to-line",
     size: 24,
@@ -676,7 +676,7 @@
   __iconData.node;
   var ArrowDownToLine = createLucideIcon(__iconData);
 
-  // node_modules/lucide-preact/dist/esm/icons/arrow-left-right.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-left-right.mjs
   var __iconData2 = {
     name: "arrow-left-right",
     size: 24,
@@ -690,7 +690,7 @@
   __iconData2.node;
   var ArrowLeftRight = createLucideIcon(__iconData2);
 
-  // node_modules/lucide-preact/dist/esm/icons/arrow-left.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-left.mjs
   var __iconData3 = {
     name: "arrow-left",
     size: 24,
@@ -702,7 +702,7 @@
   __iconData3.node;
   var ArrowLeft = createLucideIcon(__iconData3);
 
-  // node_modules/lucide-preact/dist/esm/icons/arrow-right.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-right.mjs
   var __iconData4 = {
     name: "arrow-right",
     size: 24,
@@ -714,7 +714,7 @@
   __iconData4.node;
   var ArrowRight = createLucideIcon(__iconData4);
 
-  // node_modules/lucide-preact/dist/esm/icons/arrow-up-right.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/arrow-up-right.mjs
   var __iconData5 = {
     name: "arrow-up-right",
     size: 24,
@@ -726,7 +726,7 @@
   __iconData5.node;
   var ArrowUpRight = createLucideIcon(__iconData5);
 
-  // node_modules/lucide-preact/dist/esm/icons/audio-lines.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/audio-lines.mjs
   var __iconData6 = {
     name: "audio-lines",
     size: 24,
@@ -742,7 +742,7 @@
   __iconData6.node;
   var AudioLines = createLucideIcon(__iconData6);
 
-  // node_modules/lucide-preact/dist/esm/icons/book-open.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/book-open.mjs
   var __iconData7 = {
     name: "book-open",
     size: 24,
@@ -760,7 +760,7 @@
   __iconData7.node;
   var BookOpen = createLucideIcon(__iconData7);
 
-  // node_modules/lucide-preact/dist/esm/icons/captions.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/captions.mjs
   var __iconData8 = {
     name: "captions",
     size: 24,
@@ -773,7 +773,7 @@
   __iconData8.node;
   var Captions = createLucideIcon(__iconData8);
 
-  // node_modules/lucide-preact/dist/esm/icons/check.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/check.mjs
   var __iconData9 = {
     name: "check",
     size: 24,
@@ -782,7 +782,7 @@
   __iconData9.node;
   var Check = createLucideIcon(__iconData9);
 
-  // node_modules/lucide-preact/dist/esm/icons/chevron-down.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevron-down.mjs
   var __iconData10 = {
     name: "chevron-down",
     size: 24,
@@ -791,7 +791,7 @@
   __iconData10.node;
   var ChevronDown = createLucideIcon(__iconData10);
 
-  // node_modules/lucide-preact/dist/esm/icons/chevron-left.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevron-left.mjs
   var __iconData11 = {
     name: "chevron-left",
     size: 24,
@@ -800,7 +800,7 @@
   __iconData11.node;
   var ChevronLeft = createLucideIcon(__iconData11);
 
-  // node_modules/lucide-preact/dist/esm/icons/chevron-right.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevron-right.mjs
   var __iconData12 = {
     name: "chevron-right",
     size: 24,
@@ -809,8 +809,17 @@
   __iconData12.node;
   var ChevronRight = createLucideIcon(__iconData12);
 
-  // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
   var __iconData13 = {
+    name: "chevron-up",
+    size: 24,
+    node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
+  };
+  __iconData13.node;
+  var ChevronUp = createLucideIcon(__iconData13);
+
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
+  var __iconData14 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -818,11 +827,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData13.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData13);
+  __iconData14.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData14);
 
-  // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData14 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
+  var __iconData15 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -831,11 +840,11 @@
     ],
     aliases: ["check-circle-2"]
   };
-  __iconData14.node;
-  var CircleCheck = createLucideIcon(__iconData14);
+  __iconData15.node;
+  var CircleCheck = createLucideIcon(__iconData15);
 
-  // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
-  var __iconData15 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
+  var __iconData16 = {
     name: "circle-exclamation-point",
     size: 24,
     node: [
@@ -845,11 +854,11 @@
     ],
     aliases: ["alert-circle", "circle-alert"]
   };
-  __iconData15.node;
-  var CircleExclamationPoint = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var CircleExclamationPoint = createLucideIcon(__iconData16);
 
-  // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
-  var __iconData16 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
+  var __iconData17 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -863,11 +872,11 @@
       ]
     ]
   };
-  __iconData16.node;
-  var Clipboard = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var Clipboard = createLucideIcon(__iconData17);
 
-  // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData17 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/copy.mjs
+  var __iconData18 = {
     name: "copy",
     size: 24,
     node: [
@@ -875,11 +884,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData17.node;
-  var Copy = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var Copy = createLucideIcon(__iconData18);
 
-  // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData18 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
+  var __iconData19 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -887,11 +896,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData18.node;
-  var CornerDownLeft = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var CornerDownLeft = createLucideIcon(__iconData19);
 
-  // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData19 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/download.mjs
+  var __iconData20 = {
     name: "download",
     size: 24,
     node: [
@@ -900,11 +909,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData19.node;
-  var Download = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var Download = createLucideIcon(__iconData20);
 
-  // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData20 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/earth.mjs
+  var __iconData21 = {
     name: "earth",
     size: 24,
     node: [
@@ -924,11 +933,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData20.node;
-  var Earth = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var Earth = createLucideIcon(__iconData21);
 
-  // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData21 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
+  var __iconData22 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -950,11 +959,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData21.node;
-  var EyeOff = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var EyeOff = createLucideIcon(__iconData22);
 
-  // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData22 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/file-text.mjs
+  var __iconData23 = {
     name: "file-text",
     size: 24,
     node: [
@@ -971,11 +980,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData22.node;
-  var FileText = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var FileText = createLucideIcon(__iconData23);
 
-  // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData23 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
+  var __iconData24 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -990,11 +999,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData23.node;
-  var FlaskConical = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var FlaskConical = createLucideIcon(__iconData24);
 
-  // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData24 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/info.mjs
+  var __iconData25 = {
     name: "info",
     size: 24,
     node: [
@@ -1003,11 +1012,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData24.node;
-  var Info = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var Info = createLucideIcon(__iconData25);
 
-  // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData25 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/key-round.mjs
+  var __iconData26 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1021,11 +1030,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData25.node;
-  var KeyRound = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var KeyRound = createLucideIcon(__iconData26);
 
-  // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData26 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
+  var __iconData27 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1040,11 +1049,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData26.node;
-  var Keyboard = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Keyboard = createLucideIcon(__iconData27);
 
-  // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData27 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/languages.mjs
+  var __iconData28 = {
     name: "languages",
     size: 24,
     node: [
@@ -1056,11 +1065,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData27.node;
-  var Languages = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var Languages = createLucideIcon(__iconData28);
 
-  // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData28 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
+  var __iconData29 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1069,21 +1078,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData28.node;
-  var ListFilter = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var ListFilter = createLucideIcon(__iconData29);
 
-  // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData29 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
+  var __iconData30 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData29.node;
-  var LoaderCircle = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var LoaderCircle = createLucideIcon(__iconData30);
 
-  // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData30 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/monitor.mjs
+  var __iconData31 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1092,11 +1101,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData30.node;
-  var Monitor = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var Monitor = createLucideIcon(__iconData31);
 
-  // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData31 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
+  var __iconData32 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1109,11 +1118,11 @@
       ]
     ]
   };
-  __iconData31.node;
-  var MousePointer2 = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var MousePointer2 = createLucideIcon(__iconData32);
 
-  // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData32 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/pencil.mjs
+  var __iconData33 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1127,11 +1136,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData32.node;
-  var Pencil = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var Pencil = createLucideIcon(__iconData33);
 
-  // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData33 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
+  var __iconData34 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1147,11 +1156,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var PinOff = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var PinOff = createLucideIcon(__iconData34);
 
-  // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData34 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/pin.mjs
+  var __iconData35 = {
     name: "pin",
     size: 24,
     node: [
@@ -1165,11 +1174,11 @@
       ]
     ]
   };
-  __iconData34.node;
-  var Pin = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pin = createLucideIcon(__iconData35);
 
-  // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData35 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/plus.mjs
+  var __iconData36 = {
     name: "plus",
     size: 24,
     node: [
@@ -1177,11 +1186,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData35.node;
-  var Plus = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var Plus = createLucideIcon(__iconData36);
 
-  // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData36 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
+  var __iconData37 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1191,11 +1200,25 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData36.node;
-  var RefreshCw = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var RefreshCw = createLucideIcon(__iconData37);
 
-  // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData37 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
+  var __iconData38 = {
+    name: "rotate-ccw-clock",
+    size: 24,
+    node: [
+      ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }],
+      ["path", { d: "M3 3v5h5", key: "1xhq8a" }],
+      ["path", { d: "M12 7v5l4 2", key: "1fdv2h" }]
+    ],
+    aliases: ["history"]
+  };
+  __iconData38.node;
+  var RotateCcwClock = createLucideIcon(__iconData38);
+
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
+  var __iconData39 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1203,11 +1226,23 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData37.node;
-  var RotateCcw = createLucideIcon(__iconData37);
+  __iconData39.node;
+  var RotateCcw = createLucideIcon(__iconData39);
 
-  // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData38 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
+  var __iconData40 = {
+    name: "rotate-cw",
+    size: 24,
+    node: [
+      ["path", { d: "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8", key: "1p45f6" }],
+      ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
+    ]
+  };
+  __iconData40.node;
+  var RotateCw = createLucideIcon(__iconData40);
+
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
+  var __iconData41 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1218,11 +1253,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData38.node;
-  var ScanLine = createLucideIcon(__iconData38);
+  __iconData41.node;
+  var ScanLine = createLucideIcon(__iconData41);
 
-  // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData39 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
+  var __iconData42 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1235,11 +1270,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData39.node;
-  var ScanText = createLucideIcon(__iconData39);
+  __iconData42.node;
+  var ScanText = createLucideIcon(__iconData42);
 
-  // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData40 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/search.mjs
+  var __iconData43 = {
     name: "search",
     size: 24,
     node: [
@@ -1247,11 +1282,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData40.node;
-  var Search = createLucideIcon(__iconData40);
+  __iconData43.node;
+  var Search = createLucideIcon(__iconData43);
 
-  // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData41 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
+  var __iconData44 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1261,11 +1296,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData41.node;
-  var Settings2 = createLucideIcon(__iconData41);
+  __iconData44.node;
+  var Settings2 = createLucideIcon(__iconData44);
 
-  // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData42 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/settings.mjs
+  var __iconData45 = {
     name: "settings",
     size: 24,
     node: [
@@ -1279,11 +1314,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData42.node;
-  var Settings = createLucideIcon(__iconData42);
+  __iconData45.node;
+  var Settings = createLucideIcon(__iconData45);
 
-  // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData43 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
+  var __iconData46 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1297,11 +1332,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData43.node;
-  var ShieldCheck = createLucideIcon(__iconData43);
+  __iconData46.node;
+  var ShieldCheck = createLucideIcon(__iconData46);
 
-  // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData44 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
+  var __iconData47 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1316,20 +1351,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData44.node;
-  var SlidersHorizontal = createLucideIcon(__iconData44);
+  __iconData47.node;
+  var SlidersHorizontal = createLucideIcon(__iconData47);
 
-  // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData45 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/square.mjs
+  var __iconData48 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData45.node;
-  var Square = createLucideIcon(__iconData45);
+  __iconData48.node;
+  var Square = createLucideIcon(__iconData48);
 
-  // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData46 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/star.mjs
+  var __iconData49 = {
     name: "star",
     size: 24,
     node: [
@@ -1342,11 +1377,11 @@
       ]
     ]
   };
-  __iconData46.node;
-  var Star = createLucideIcon(__iconData46);
+  __iconData49.node;
+  var Star = createLucideIcon(__iconData49);
 
-  // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData47 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
+  var __iconData50 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1357,11 +1392,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData47.node;
-  var TextCursorInput = createLucideIcon(__iconData47);
+  __iconData50.node;
+  var TextCursorInput = createLucideIcon(__iconData50);
 
-  // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData48 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/trash.mjs
+  var __iconData51 = {
     name: "trash",
     size: 24,
     node: [
@@ -1373,11 +1408,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData48.node;
-  var Trash = createLucideIcon(__iconData48);
+  __iconData51.node;
+  var Trash = createLucideIcon(__iconData51);
 
-  // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData49 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/upload.mjs
+  var __iconData52 = {
     name: "upload",
     size: 24,
     node: [
@@ -1386,11 +1421,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData49.node;
-  var Upload = createLucideIcon(__iconData49);
+  __iconData52.node;
+  var Upload = createLucideIcon(__iconData52);
 
-  // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData50 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
+  var __iconData53 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1405,11 +1440,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData50.node;
-  var Volume2 = createLucideIcon(__iconData50);
+  __iconData53.node;
+  var Volume2 = createLucideIcon(__iconData53);
 
-  // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData51 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
+  var __iconData54 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1430,11 +1465,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData51.node;
-  var WandSparkles = createLucideIcon(__iconData51);
+  __iconData54.node;
+  var WandSparkles = createLucideIcon(__iconData54);
 
-  // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData52 = {
+  // ../open-translate/node_modules/lucide-preact/dist/esm/icons/x.mjs
+  var __iconData55 = {
     name: "x",
     size: 24,
     node: [
@@ -1442,8 +1477,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData52.node;
-  var X = createLucideIcon(__iconData52);
+  __iconData55.node;
+  var X = createLucideIcon(__iconData55);
 
   // src/shared/catalog.ts
   var engines = {
@@ -9791,7 +9826,7 @@
     return labels2[code] ? labels2[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
   }
 
-  // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
+  // ../open-translate/node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
   var f3 = /* @__PURE__ */ Symbol.for("pv"), o3 = 0;
   function a3(t3, e3, n2, u3, a4, i4) {
     e3 || (e3 = {});
@@ -9897,13 +9932,14 @@
     source,
     target,
     onChange,
+    onSwap,
     detected,
     disabled = !1
   }) {
     let { s: s3, t: t3 } = useSession();
     function swap() {
-      let to = source === "auto" ? detected : source;
-      onChange(target, to && to !== target ? to : target === "en" ? "zh-CN" : "en");
+      let to = source === "auto" ? detected : source, nextTarget = to && to !== target ? to : target === "en" ? "zh-CN" : "en";
+      onSwap ? onSwap(target, nextTarget) : onChange(target, nextTarget);
     }
     return /* @__PURE__ */ a3("div", { class: "pair", children: [
       /* @__PURE__ */ a3(
@@ -10083,6 +10119,7 @@
       skipTarget: !0,
       enhance: !0,
       cache: !0,
+      autoTranslate: !1,
       rules: [],
       glossary: []
     };
@@ -10130,7 +10167,8 @@
       "captionPreload",
       "skipTarget",
       "enhance",
-      "cache"
+      "cache",
+      "autoTranslate"
     ])
       typeof value[key] == "boolean" && (result[key] = value[key]);
     if (record(value.profiles))
@@ -10190,7 +10228,7 @@
       action: r3.action === "auto" ? "manual" : r3.action,
       // A remote settings file cannot convert page text into an automatic caption feed.
       captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.minuteLimits = current3.minuteLimits, s3;
+    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.autoTranslate = current3.autoTranslate, s3.minuteLimits = current3.minuteLimits, s3;
   }
   function choose(s3, zh2, en) {
     return s3.locale === "zh" ? zh2 : en;
@@ -12363,14 +12401,89 @@
   }
 
   // src/ui/text.tsx
-  function TextPage() {
-    let { s: s3, config, t: t3, error, save, reload } = useSession(), [input, setInput] = s2(""), [result, setResult] = s2(""), [failure, setFailure] = s2(""), [busy, setBusy] = s2(!1), [detected, setDetected] = s2(), token = _2(""), editor = _2(null);
-    function reset() {
-      token.current && cancel(token.current), token.current = "", setFailure(""), setBusy(!1), setResult("");
+  var HISTORY_LIMIT = 20, AUTO_TRANSLATE_DELAY_MS = 700;
+  function splitSegments(text) {
+    let lines = text.split(/(\n+)/, 201), pieces = lines.length > 200 ? [text] : lines, segments2 = [], id = 0;
+    for (let i4 = 0; i4 < pieces.length; i4 += 2) {
+      let source = pieces[i4] ?? "", delimiter = pieces[i4 + 1] ?? "";
+      if (!source && !delimiter) continue;
+      let blank2 = !source.trim();
+      segments2.push({
+        id: id++,
+        source,
+        delimiter,
+        translated: blank2 ? source : "",
+        error: "",
+        status: blank2 ? "done" : "idle"
+      });
     }
-    y2(() => (reset(), () => {
-      token.current && cancel(token.current);
-    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
+    return segments2;
+  }
+  function joinedTranslation(segments2) {
+    let parts = [], delimiter = "";
+    for (let seg of segments2)
+      seg.translated && (delimiter && parts.push(delimiter), parts.push(seg.translated), delimiter = seg.delimiter);
+    return parts.join("");
+  }
+  function isMacPlatform(nav) {
+    let target = nav ?? (typeof navigator < "u" ? navigator : void 0);
+    return target ? /mac/i.test(`${target.platform ?? ""} ${target.userAgent ?? ""}`) : !1;
+  }
+  function pushHistory(list, entry2, max2 = HISTORY_LIMIT) {
+    let filtered = list.filter(
+      (item) => !(item.input === entry2.input && item.source === entry2.source && item.target === entry2.target && item.translation === entry2.translation)
+    );
+    return [entry2, ...filtered].slice(0, max2);
+  }
+  function translationKey(text, settings) {
+    return JSON.stringify([
+      text.trim(),
+      settings.source,
+      settings.target,
+      settings.provider,
+      settings.connectionId ?? "",
+      settings.enhance,
+      settings.tone
+    ]);
+  }
+  function TextPage() {
+    let { s: s3, config, t: t3, error, save, reload } = useSession(), [input, setInput] = s2(""), [segments2, setSegments] = s2([]), [stale, setStale] = s2(!1), [busy, setBusy] = s2(!1), [detected, setDetected] = s2(), [history, setHistory] = s2([]), [historyOpen, setHistoryOpen] = s2(!1), token = _2(""), editor = _2(null), mounted = _2(!1), suppressStale = _2(!1), segmentsRef = _2([]);
+    segmentsRef.current = segments2;
+    let autoTimer = _2(void 0), lastTranslatedKey = _2(""), autoKey = _2(""), historySeq = _2(0), startRef = _2(async () => {
+    }), translatedText = joinedTranslation(segments2), hasOutput = segments2.some((seg) => seg.translated.trim() || seg.error), supportsTone = !!(engine(s3.provider).model && s3.provider !== "qwenMt"), mac = isMacPlatform();
+    function stop() {
+      clearTimeout(autoTimer.current), autoTimer.current = void 0, token.current && cancel(token.current), token.current = "", setBusy(!1), setSegments(
+        (prev) => prev.some((seg) => seg.status === "pending") ? prev.map((seg) => seg.status === "pending" ? { ...seg, status: "idle" } : seg) : prev
+      );
+    }
+    function recordHistory(sourceText, finalSegments) {
+      if (!finalSegments.length || finalSegments.some((seg) => seg.status !== "done")) return;
+      let translation = joinedTranslation(finalSegments);
+      if (!translation.trim()) return;
+      let entry2 = {
+        id: ++historySeq.current,
+        source: s3.source,
+        target: s3.target,
+        input: sourceText,
+        translation,
+        segments: finalSegments.map((seg) => ({ ...seg })),
+        provider: s3.provider
+      };
+      setHistory((prev) => pushHistory(prev, entry2));
+    }
+    y2(() => {
+      if (!mounted.current) {
+        mounted.current = !0;
+        return;
+      }
+      if (stop(), suppressStale.current) {
+        suppressStale.current = !1;
+        return;
+      }
+      segmentsRef.current.some((seg) => seg.translated.trim() || seg.error) && setStale(!0);
+    }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => () => {
+      clearTimeout(autoTimer.current), token.current && cancel(token.current);
+    }, []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       let cancelled = !1;
       if (!input.trim()) {
         setDetected(void 0);
@@ -12386,25 +12499,105 @@
       };
     }, [input]);
     function edit(value) {
-      reset(), setInput(value);
+      stop(), autoKey.current = s3.autoTranslate && config.approved ? translationKey(value, s3) : "", setInput(value), value.trim() ? segmentsRef.current.some((seg) => seg.translated.trim() || seg.error) && setStale(!0) : (setSegments([]), setStale(!1), lastTranslatedKey.current = "");
     }
     async function start() {
       let text = input.trim();
       if (!text || busy) return;
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
       let group = token.current = newGroup();
-      setBusy(!0), setResult(""), setFailure("");
+      autoKey.current = "", lastTranslatedKey.current = translationKey(text, s3);
+      let next = splitSegments(text);
+      setBusy(!0), setStale(!1), setSegments(next);
       try {
         config.approved || (await confirmProvider(s3), await reload());
-        let pieces = text.split(/(\n+)/), output = [], previous;
-        for (let piece of pieces) {
+        let previous;
+        for (let i4 = 0; i4 < next.length; i4++) {
           if (token.current !== group) return;
-          output.push(piece.trim() ? await translate(s3, piece, group, { previous }) : piece), piece.trim() && (previous = piece), token.current === group && setResult(output.join(""));
+          let seg = next[i4];
+          if (seg.source.trim()) {
+            next[i4] = { ...seg, status: "pending", error: "" }, setSegments([...next]);
+            try {
+              let translated = await translate(s3, seg.source, group, { previous });
+              if (token.current !== group) return;
+              previous = seg.source, next[i4] = { ...seg, translated, error: "", status: "done" }, setSegments([...next]);
+            } catch (e3) {
+              if (token.current !== group) return;
+              previous = seg.source, next[i4] = { ...seg, error: explain(e3, s3.locale), status: "error" }, setSegments([...next]);
+            }
+          }
         }
+        token.current === group && recordHistory(text, next);
       } catch (e3) {
-        token.current === group && setFailure(explain(e3, s3.locale));
+        if (token.current === group) {
+          lastTranslatedKey.current = "";
+          let message = explain(e3, s3.locale);
+          next.length && (next[0] = { ...next[0], error: message, status: "error" }, setSegments([...next]));
+        }
       } finally {
         token.current === group && (token.current = "", setBusy(!1));
       }
+    }
+    startRef.current = start, y2(() => {
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
+      let text = input.trim();
+      if (!s3.autoTranslate || !config.approved || !text) return;
+      let key = translationKey(text, s3);
+      if (!(key !== autoKey.current || key === lastTranslatedKey.current))
+        return autoTimer.current = setTimeout(() => {
+          autoTimer.current = void 0, !(autoKey.current !== key || !editor.current || editor.current.closest("[hidden]") || document.hidden) && startRef.current();
+        }, AUTO_TRANSLATE_DELAY_MS), () => {
+          clearTimeout(autoTimer.current), autoTimer.current = void 0;
+        };
+    }, [
+      input,
+      s3.source,
+      s3.target,
+      s3.provider,
+      s3.connectionId,
+      s3.enhance,
+      s3.tone,
+      s3.autoTranslate,
+      config.approved
+    ]);
+    async function retrySegment(index2) {
+      if (busy || stale) return;
+      let current3 = segmentsRef.current, targetSeg = current3[index2];
+      if (!targetSeg || !targetSeg.source.trim()) return;
+      clearTimeout(autoTimer.current), autoTimer.current = void 0;
+      let group = token.current = newGroup(), next = current3.map(
+        (seg, i4) => i4 === index2 ? { ...seg, error: "", status: "pending" } : seg
+      );
+      setBusy(!0), setSegments(next);
+      try {
+        if (config.approved || (await confirmProvider(s3), await reload()), token.current !== group) return;
+        let previous = next.slice(0, index2).reverse().find((seg) => seg.source.trim())?.source, translated = await translate(s3, targetSeg.source, group, { previous });
+        if (token.current !== group) return;
+        let updated = next.map(
+          (seg, i4) => i4 === index2 ? { ...seg, translated, error: "", status: "done" } : seg
+        );
+        setSegments(updated), stale || recordHistory(input.trim(), updated);
+      } catch (e3) {
+        if (token.current !== group) return;
+        let message = explain(e3, s3.locale);
+        setSegments(
+          next.map((seg, i4) => i4 === index2 ? { ...seg, error: message, status: "error" } : seg)
+        );
+      } finally {
+        token.current === group && (token.current = "", setBusy(!1));
+      }
+    }
+    function handleSwap(nextSource, nextTarget) {
+      autoKey.current = "", !stale && translatedText.trim() && translatedText.length <= 3e4 && segments2.every((seg) => seg.status === "done" && (!seg.source.trim() || seg.translated.trim())) && (stop(), setInput(translatedText), setSegments([]), setStale(!1), lastTranslatedKey.current = ""), save({ source: nextSource, target: nextTarget }).catch(error);
+    }
+    function restoreHistory(entry2) {
+      stop(), autoKey.current = "";
+      let cloned = entry2.segments.map((seg) => ({ ...seg }));
+      setInput(entry2.input), setSegments(cloned), setStale(!1), lastTranslatedKey.current = translationKey(entry2.input, {
+        ...s3,
+        source: entry2.source,
+        target: entry2.target
+      }), (entry2.source !== s3.source || entry2.target !== s3.target) && (suppressStale.current = !0, save({ source: entry2.source, target: entry2.target }).catch(error));
     }
     async function paste() {
       try {
@@ -12448,21 +12641,70 @@
         /* @__PURE__ */ a3(ServicePicker, { disabled: busy })
       ] }),
       /* @__PURE__ */ a3("section", { class: "card text-editor", children: [
-        /* @__PURE__ */ a3("div", { class: "text-pair", children: /* @__PURE__ */ a3(
-          Pair,
-          {
-            source: s3.source,
-            target: s3.target,
-            detected,
-            onChange: (source, target) => save({ source, target }).catch(error),
-            disabled: busy
-          }
-        ) }),
+        /* @__PURE__ */ a3("div", { class: "text-pair", children: [
+          /* @__PURE__ */ a3(
+            Pair,
+            {
+              source: s3.source,
+              target: s3.target,
+              detected,
+              onChange: (source, target) => save({ source, target }).catch(error),
+              onSwap: handleSwap,
+              disabled: busy
+            }
+          ),
+          /* @__PURE__ */ a3("div", { class: "text-controls", children: [
+            supportsTone ? /* @__PURE__ */ a3("div", { class: "text-control-item", children: [
+              /* @__PURE__ */ a3("span", { class: "text-control-label", children: t3("风格", "Tone") }),
+              /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+                /* @__PURE__ */ a3(
+                  "select",
+                  {
+                    class: "tone-select",
+                    "aria-label": t3("译文风格", "Tone"),
+                    value: s3.tone,
+                    disabled: busy,
+                    onChange: (e3) => save({ tone: e3.currentTarget.value }).catch(error),
+                    children: [
+                      /* @__PURE__ */ a3("option", { value: "natural", children: t3("自然流畅", "Natural") }),
+                      /* @__PURE__ */ a3("option", { value: "academic", children: t3("学术严谨", "Academic") }),
+                      /* @__PURE__ */ a3("option", { value: "concise", children: t3("简洁", "Concise") }),
+                      /* @__PURE__ */ a3("option", { value: "literal", children: t3("直译", "Literal") })
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ a3(ChevronDown, { size: 14 })
+              ] })
+            ] }) : null,
+            /* @__PURE__ */ a3("div", { class: "text-control-item", children: [
+              /* @__PURE__ */ a3("span", { class: "text-control-label", children: t3("自动翻译", "Auto-translate") }),
+              /* @__PURE__ */ a3(
+                Toggle,
+                {
+                  label: t3("自动翻译", "Auto-translate"),
+                  checked: s3.autoTranslate,
+                  onChange: (autoTranslate) => {
+                    autoKey.current = autoTranslate && config.approved ? translationKey(input, s3) : "", save({ autoTranslate }).catch(error);
+                  }
+                }
+              )
+            ] })
+          ] })
+        ] }),
         /* @__PURE__ */ a3("div", { class: "panes", children: [
           /* @__PURE__ */ a3("div", { class: "pane", children: [
             /* @__PURE__ */ a3("div", { class: "pane-label", children: [
               /* @__PURE__ */ a3("span", { children: s3.source === "auto" && detected ? t3("检测为", "Detected") + " " + languageName(detected, s3.locale) : t3("原文", "Original") }),
-              input && /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("清空", "Clear"), onClick: () => edit(""), children: /* @__PURE__ */ a3(X, { size: 17 }) })
+              input ? /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("清空", "Clear"),
+                  onClick: () => edit(""),
+                  children: /* @__PURE__ */ a3(X, { size: 17 })
+                }
+              ) : null
             ] }),
             /* @__PURE__ */ a3(
               "textarea",
@@ -12486,6 +12728,7 @@
               input && "speechSynthesis" in window ? /* @__PURE__ */ a3(
                 "button",
                 {
+                  type: "button",
                   class: "icon-button",
                   title: t3("朗读原文", "Listen to original"),
                   onClick: () => {
@@ -12494,11 +12737,12 @@
                   },
                   children: /* @__PURE__ */ a3(Volume2, { size: 18 })
                 }
-              ) : /* @__PURE__ */ a3("button", { class: "link", onClick: paste, children: [
+              ) : null,
+              /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: paste, children: [
                 /* @__PURE__ */ a3(Clipboard, { size: 15 }),
                 t3("粘贴", "Paste")
               ] }),
-              !input && /* @__PURE__ */ a3("button", { class: "link", onClick: example, children: [
+              input ? null : /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: example, children: [
                 t3("试试例句", "Try an example"),
                 /* @__PURE__ */ a3(ArrowRight, { size: 13 })
               ] }),
@@ -12511,41 +12755,140 @@
           /* @__PURE__ */ a3("div", { class: "pane output", children: [
             /* @__PURE__ */ a3("div", { class: "pane-label", children: [
               /* @__PURE__ */ a3("span", { children: t3("译文", "Translation") }),
-              busy && /* @__PURE__ */ a3(LoaderCircle, { size: 18, class: "spin" })
+              busy ? /* @__PURE__ */ a3(LoaderCircle, { size: 18, class: "spin" }) : stale && hasOutput ? /* @__PURE__ */ a3("span", { class: "stale-bar", children: [
+                /* @__PURE__ */ a3("span", { class: "stale-badge", children: t3("已过期", "Outdated") }),
+                /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    type: "button",
+                    class: "link",
+                    disabled: !input.trim(),
+                    onClick: () => {
+                      start();
+                    },
+                    children: [
+                      /* @__PURE__ */ a3(RotateCw, { size: 13 }),
+                      t3("重新翻译", "Re-translate")
+                    ]
+                  }
+                )
+              ] }) : null
             ] }),
-            failure ? /* @__PURE__ */ a3("p", { class: "warning", children: [
-              failure,
-              " ",
-              /* @__PURE__ */ a3("button", { class: "link", onClick: () => changePage("services"), children: t3("检查设置", "Check settings") })
-            ] }) : /* @__PURE__ */ a3(
+            /* @__PURE__ */ a3(
               "div",
               {
-                class: "translation" + (result ? "" : " placeholder"),
+                class: "translation" + (hasOutput || busy ? "" : " placeholder"),
                 dir: "auto",
                 lang: s3.target,
                 "aria-live": "polite",
-                children: result || (busy ? t3("正在翻译…", "Translating…") : t3("译文将在这里显示", "Your translation will appear here"))
+                children: segments2.length ? segments2.map((seg, i4) => seg.status === "error" ? /* @__PURE__ */ a3("div", { class: "segment-error warning", role: "alert", children: [
+                  /* @__PURE__ */ a3("span", { children: seg.error }),
+                  /* @__PURE__ */ a3("span", { class: "segment-error-actions", children: [
+                    /* @__PURE__ */ a3(
+                      "button",
+                      {
+                        type: "button",
+                        class: "link",
+                        disabled: busy || stale,
+                        onClick: () => {
+                          retrySegment(i4);
+                        },
+                        children: [
+                          /* @__PURE__ */ a3(RotateCw, { size: 13 }),
+                          t3("重试", "Retry")
+                        ]
+                      }
+                    ),
+                    /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: () => changePage("services"), children: t3("检查设置", "Check settings") })
+                  ] })
+                ] }, seg.id) : seg.status === "done" ? /* @__PURE__ */ a3("span", { class: "segment-text", children: [
+                  seg.translated,
+                  seg.delimiter
+                ] }, seg.id) : seg.status === "pending" && busy ? /* @__PURE__ */ a3("span", { class: "segment-pending", children: [
+                  t3("正在翻译…", "Translating…"),
+                  seg.delimiter
+                ] }, seg.id) : null) : busy ? t3("正在翻译…", "Translating…") : t3("译文将在这里显示", "Your translation will appear here")
               }
             ),
-            /* @__PURE__ */ a3("div", { class: "pane-footer", children: result && !busy && /* @__PURE__ */ a3(TextActions, { original: input, result, source: s3.source, target: s3.target }) })
+            /* @__PURE__ */ a3("div", { class: "pane-footer", children: translatedText.trim() && !busy ? /* @__PURE__ */ a3(
+              TextActions,
+              {
+                original: input,
+                result: translatedText,
+                source: s3.source,
+                target: s3.target
+              }
+            ) : null })
           ] })
         ] }),
         /* @__PURE__ */ a3("footer", { class: "tool-footer", children: [
           /* @__PURE__ */ a3("small", { children: /* @__PURE__ */ a3(Processing, { provider: s3.provider }) }),
-          busy ? /* @__PURE__ */ a3("button", { class: "secondary", onClick: reset, children: [
+          busy ? /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: stop, children: [
             /* @__PURE__ */ a3(Square, { size: 15 }),
             t3("停止", "Stop")
-          ] }) : /* @__PURE__ */ a3("button", { class: "primary", disabled: !input.trim(), onClick: start, children: [
+          ] }) : /* @__PURE__ */ a3("button", { type: "button", class: "primary", disabled: !input.trim(), onClick: start, children: [
             /* @__PURE__ */ a3(Languages, { size: 18 }),
             t3("翻译", "Translate"),
             /* @__PURE__ */ a3("kbd", { children: [
-              "Ctrl ",
+              mac ? "⌘" : "Ctrl",
+              " ",
               /* @__PURE__ */ a3(CornerDownLeft, { size: 11 })
             ] })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ a3("div", { class: "links-grid", children: buttons.filter((item) => !!0 || item.icon !== ScanLine).map(({ icon: Icon2, title, sub, action }) => /* @__PURE__ */ a3("button", { class: "card tool-link", onClick: action, children: [
+      history.length > 0 ? /* @__PURE__ */ a3("section", { class: "card history-panel", children: [
+        /* @__PURE__ */ a3("div", { class: "history-header", children: [
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "history-toggle",
+              "aria-expanded": historyOpen,
+              onClick: () => setHistoryOpen((open) => !open),
+              children: [
+                /* @__PURE__ */ a3(RotateCcwClock, { size: 15 }),
+                /* @__PURE__ */ a3("span", { children: t3("最近翻译", "Recent translations") }),
+                /* @__PURE__ */ a3("span", { class: "history-count", children: history.length }),
+                historyOpen ? /* @__PURE__ */ a3(ChevronUp, { size: 15 }) : /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+              ]
+            }
+          ),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "link",
+              onClick: () => {
+                setHistory([]), setHistoryOpen(!1);
+              },
+              children: [
+                /* @__PURE__ */ a3(Trash, { size: 13 }),
+                t3("清空", "Clear")
+              ]
+            }
+          )
+        ] }),
+        historyOpen ? /* @__PURE__ */ a3("div", { class: "history-list", children: history.map((entry2) => /* @__PURE__ */ a3(
+          "button",
+          {
+            type: "button",
+            class: "history-item",
+            onClick: () => restoreHistory(entry2),
+            children: [
+              /* @__PURE__ */ a3("span", { class: "history-langs", children: [
+                languageName(entry2.source, s3.locale),
+                " → ",
+                languageName(entry2.target, s3.locale)
+              ] }),
+              /* @__PURE__ */ a3("span", { class: "history-source", children: entry2.input }),
+              /* @__PURE__ */ a3("span", { class: "history-translation", children: entry2.translation })
+            ]
+          },
+          entry2.id
+        )) }) : null
+      ] }) : null,
+      /* @__PURE__ */ a3("div", { class: "links-grid", children: buttons.filter((item) => !!0 || item.icon !== ScanLine).map(({ icon: Icon2, title, sub, action }) => /* @__PURE__ */ a3("button", { type: "button", class: "card tool-link", onClick: action, children: [
         /* @__PURE__ */ a3("span", { class: "tile", children: /* @__PURE__ */ a3(Icon2, { size: 20 }) }),
         /* @__PURE__ */ a3("div", { children: [
           /* @__PURE__ */ a3("b", { children: title }),
@@ -13333,8 +13676,16 @@
     "meet.google.com": ".iOzk7,.ygicle",
     "teams.microsoft.com": '[data-tid="closed-caption-text"]',
     "teams.live.com": '[data-tid="closed-caption-text"]',
+    "teams.cloud.microsoft": '[data-tid="closed-caption-text"]',
     "app.zoom.us": ".live-transcription-subtitle__item,.closed-caption-subtitle__item"
-  }, xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
+  };
+  function meetingSelector(host) {
+    let normalized = host.toLowerCase();
+    if (Object.hasOwn(meetings, normalized)) return meetings[normalized];
+    if (/(?:^|\.)teams\.cloud\.microsoft$/.test(normalized)) return meetings["teams.cloud.microsoft"];
+    if (/(?:^|\.)zoom\.us$/.test(normalized)) return meetings["app.zoom.us"];
+  }
+  var xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
 
   // src/content/segments.ts
   var own = "[data-open-translate]", modalHidden = "[hidden],[inert],[aria-hidden=true]", persistentForbidden = [
@@ -13406,7 +13757,7 @@
     if (cached !== void 0) return cached;
     let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector, value = [
       base,
-      twitter ? xCaptions : Object.hasOwn(meetings, host) && meetings[host],
+      twitter ? xCaptions : meetingSelector(host),
       literal,
       twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions(),
       rule?.exclude,
@@ -15223,36 +15574,15 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 
   // src/content/captions.ts
   function supportsPageCaptions(rule) {
-    return !rule?.captionSelector && !Object.hasOwn(meetings, location.hostname) && !/(?:^|\.)(?:zoom\.us|teams\.cloud\.microsoft|webex\.com)$/.test(location.hostname);
+    return !rule?.captionSelector && !meetingSelector(location.hostname) && !/(?:^|\.)webex\.com$/i.test(location.hostname);
   }
-  function hasCaptionSource(rule, linked = !1) {
-    return document.querySelector("video") ? !0 : linked ? !1 : Object.hasOwn(meetings, location.hostname) ? !0 : !!(rule?.captionSelector && validSelector(rule.captionSelector));
-  }
-  function isOwnElement(node) {
-    if (!node || typeof node != "object") return !1;
-    let el = node;
-    return !!(el.dataset?.openTranslate !== void 0 || typeof el.hasAttribute == "function" && el.hasAttribute("data-open-translate") || typeof el.closest == "function" && el.closest(own));
-  }
-  function containsVideo(node) {
-    if (!node || typeof node != "object") return !1;
-    let el = node;
-    return typeof el.tagName != "string" || isOwnElement(el) ? !1 : el.tagName.toUpperCase() === "VIDEO" ? !0 : typeof el.querySelector == "function" && !!el.querySelector("video");
-  }
-  function hasAddedVideo(records) {
-    for (let record3 of records) {
-      if (record3.type && record3.type !== "childList" || isOwnElement(record3.target)) continue;
-      let added = record3.addedNodes;
-      if (added?.length) {
-        for (let node of Array.from(added))
-          if (containsVideo(node)) return !0;
-      }
-    }
-    return !1;
+  function showingCaptionTrack(track) {
+    return track.mode === "showing" && (track.kind === "captions" || track.kind === "subtitles");
   }
   function activeText(video) {
     let gap;
     for (let track of Array.from(video.textTracks)) {
-      if (track.mode !== "showing" || !["captions", "subtitles"].includes(track.kind)) continue;
+      if (!showingCaptionTrack(track)) continue;
       let cues;
       try {
         cues = Array.from(track.activeCues ?? []);
@@ -15365,19 +15695,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       if (p3 === scope) return null;
     }
   }
-  var captionSubtrees = ".ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]";
+  var PLAYER_CONTAINERS = "[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr,.bpx-player-container,.bilibili-player-video-wrap,.dplayer", captionSubtrees = ".ytp-caption-window-container,.caption-window,.player-timedtext,.vjs-text-track-display,.bpx-player-subtitle-panel,.bilibili-player-video-subtitle-panel,.dplayer-subtitle,.plyr__captions,[data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles]";
   function currentRoute() {
     return location.pathname + location.search;
   }
-  function currentCue(rule, linked = !1, manual = !1) {
+  function currentCue(rule, linked = !1, manual = !1, allowPaused = !1, observed) {
     let skip2 = rule?.exclude, include = linked && rule?.include;
     if (include && !validSelector(include)) return;
     let selectorOverride = rule?.captionSelector;
     if (skip2 && !validSelector(skip2) || selectorOverride && !validSelector(selectorOverride)) return;
-    let rawVideos = Array.from(document.querySelectorAll("video")), meeting = Object.hasOwn(meetings, location.hostname) ? meetings[location.hostname] : void 0;
-    if (!rawVideos.length && (linked || !manual && !meeting && !selectorOverride)) return;
-    let videos = rawVideos.filter(
-      (video2) => (!linked || !video2.srcObject) && (!include || video2.closest(include)) && (!skip2 || !video2.closest(skip2)) && visibleRect(video2)
+    let rawVideos = Array.from(document.querySelectorAll("video")), meeting = meetingSelector(location.hostname), alwaysScan = manual || !!meeting || !!selectorOverride;
+    if (!rawVideos.length && (linked || !alwaysScan)) return;
+    let allowIdle = !linked && (alwaysScan || allowPaused), videos = rawVideos.filter(
+      (video2) => (allowIdle || !video2.ended && (!video2.paused || linked && Array.from(video2.textTracks).some(showingCaptionTrack))) && (!linked || !video2.srcObject) && (!include || video2.closest(include)) && (!skip2 || !video2.closest(skip2)) && visibleRect(video2)
     ), playing = videos.filter((v3) => !v3.paused && !v3.ended), audible = playing.filter((v3) => !v3.muted && v3.volume > 0), selected = (audible.length ? audible : playing.length ? playing : videos).filter(
       (v3) => !v3.seeking
     );
@@ -15389,17 +15719,31 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (cue?.text) return cue;
         gap ??= cue;
       }
-    let selectors = selectorOverride ? [selectorOverride] : twitter ? [xCaptions, ...players] : meeting ? [meeting, ...players] : players;
-    for (let selector of selectors) {
-      let parts = Array.from(document.querySelectorAll(selector)).filter(visibleRect);
-      if (!parts.length) continue;
-      let video2, container, originalTop, lines = [];
+    if (linked && !playing.length) return gap;
+    let canScanPlayers = manual || allowPaused || playing.length > 0, selectors = selectorOverride ? [selectorOverride] : twitter ? canScanPlayers ? [xCaptions, ...players] : [] : meeting ? canScanPlayers ? [meeting, ...players] : [meeting] : canScanPlayers ? players : [], scopedRoots = [];
+    observed && observed.isConnected !== !1 && selected.length && scopedRoots.push(observed);
+    for (let video2 of selected) {
+      let player = video2.closest(PLAYER_CONTAINERS);
+      player && !scopedRoots.includes(player) && scopedRoots.push(player);
+    }
+    let collectCue = (selector, roots) => {
+      let seen = /* @__PURE__ */ new Set(), parts = [];
+      for (let root of roots) {
+        if (root !== document && typeof root.matches == "function" && root.matches(selector)) {
+          let self = root;
+          seen.has(self) || (seen.add(self), visibleRect(self) && parts.push(self));
+        }
+        for (let el of Array.from(root.querySelectorAll(selector)))
+          seen.has(el) || (seen.add(el), visibleRect(el) && parts.push(el));
+      }
+      if (!parts.length) return;
+      let video2, container, originalTop, lines = [], pageLevel = !linked && (meeting === selector || !!selectorOverride);
       for (let el of meeting === selector ? parts.slice(-1) : parts) {
         if (meeting !== selector && el.parentElement?.closest(selector) || include && !el.closest(include)) continue;
-        let owner = ownerOf(el);
-        if (owner === null || owner && !selected.includes(owner) || !owner && (linked || twitter && !selectorOverride || videos.length > 1 && !selectorOverride && meeting !== selector) || lines.length && owner !== video2) continue;
+        let detected = ownerOf(el), owner = detected === null && pageLevel ? void 0 : detected;
+        if (owner === null || owner && !selected.includes(owner) || !owner && !pageLevel && (linked || twitter || videos.length > 1) || lines.length && owner !== video2) continue;
         let line = captionText(el, skip2);
-        line.trim() && (video2 = owner, owner && (originalTop = Math.min(originalTop ?? 1 / 0, el.getBoundingClientRect().top)), container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el, lines.push(line));
+        line.trim() && (video2 = owner, originalTop = Math.min(originalTop ?? 1 / 0, el.getBoundingClientRect().top), container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el, lines.push(line));
       }
       let text = compact(lines.join(" "));
       if (text)
@@ -15410,13 +15754,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           originalTop,
           rect: video2?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight)
         };
+    };
+    for (let selector of selectors) {
+      if (selector !== meeting && selector !== selectorOverride && scopedRoots.length > 0) {
+        let scoped = collectCue(selector, scopedRoots);
+        if (scoped) return scoped;
+      }
+      let found = collectCue(selector, [document]);
+      if (found) return found;
     }
     if (gap) return gap;
     let video = selected[0];
     if (video) {
-      let player = video.closest(
-        "[data-testid=videoPlayer],[data-testid=videoComponent],.html5-video-player,.video-js,.plyr"
-      );
+      let player = video.closest(PLAYER_CONTAINERS);
       return {
         text: "",
         video,
@@ -15425,7 +15775,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       };
     }
   }
-  var DISCRETE_SETTLE_MS = 40, ROLLING_CADENCE_MS = 300, STABILIZE_PAUSE_MS = 1200;
+  var ACTIVE_POLL_MS = 180, SAFETY_POLL_MS = 1e3, DISCOVERY_FAST_CHECKS = 5, DISCRETE_SETTLE_MS = 40, ROLLING_CADENCE_MS = 300, STABILIZE_PAUSE_MS = 1200;
   function normalizeCaption(text) {
     return compact(text).toLowerCase().replace(/[.!?,;:…，。！？；：]+$/u, "").trim();
   }
@@ -15507,10 +15857,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     mode = "off";
     timer = 0;
     timerDue = 0;
-    standbyObserver = new MutationObserver((records) => {
-      hasAddedVideo(records) && this.scheduleCoalesced(0);
-    });
-    standingBy = !1;
+    discoveryMisses = 0;
     // Coalesce idle player churn, but process changes to an active cue immediately.
     observer = new MutationObserver(() => this.scheduleCoalesced(this.source ? 0 : 60));
     observed;
@@ -15532,20 +15879,46 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     missingSince = 0;
     hinted = !1;
     focus;
+    // A playing video can enter the viewport without another play event, particularly
+    // when a feed reuses an existing player. Watch only players that are advancing.
+    standingBy = !1;
+    visibility;
+    nextFallback = 0;
+    playback = (event) => {
+      if (!this.standingBy || document.hidden) return;
+      let video = event.target;
+      if (!(video?.tagName !== "VIDEO" || video.paused || video.ended)) {
+        if (typeof IntersectionObserver > "u") {
+          let now = performance.now();
+          now >= this.nextFallback && (this.nextFallback = now + SAFETY_POLL_MS, this.scheduleCoalesced(0));
+          return;
+        }
+        this.visibility ??= new IntersectionObserver((entries, observer) => {
+          if (!(!this.standingBy || observer !== this.visibility || document.hidden))
+            for (let entry2 of entries)
+              entry2.target.isConnected ? entry2.isIntersecting && this.scheduleCoalesced(0) : observer.unobserve(entry2.target);
+        }), this.visibility.observe(video);
+      }
+    };
+    stopStandby() {
+      this.standingBy = !1, this.visibility?.disconnect(), this.visibility = void 0;
+    }
     wake = (event) => {
       if (this.enabled) {
         if (document.hidden) {
-          this.cancelTimer(), this.stopStandby(), this.reset();
+          this.cancelTimer(), this.reset();
           return;
         }
-        event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type) && this.reset(), this.schedule(0);
+        event.target === this.focus?.video && ["seeking", "emptied", "loadstart"].includes(event.type) && this.reset(), this.discoveryMisses = 0, this.schedule(0);
       }
     };
     events = [
-      "seeking",
-      "seeked",
+      "play",
       "playing",
       "pause",
+      "ended",
+      "seeking",
+      "seeked",
       "emptied",
       "loadstart",
       "loadedmetadata",
@@ -15562,25 +15935,22 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     setMode(mode, restart = !1) {
       if (mode === this.mode && !restart) return;
       let before = this.enabled;
-      if (this.mode = mode, this.stopStandby(), this.reset(), this.cancelTimer(), before !== this.enabled) {
-        this.enabled ? window.addEventListener("resize", this.wake) : window.removeEventListener("resize", this.wake);
+      if (this.mode = mode, this.discoveryMisses = 0, this.reset(), this.cancelTimer(), before !== this.enabled) {
+        this.enabled ? (window.addEventListener("resize", this.wake), document.addEventListener("timeupdate", this.playback, !0)) : (window.removeEventListener("resize", this.wake), document.removeEventListener("timeupdate", this.playback, !0));
         for (let event of this.events)
           this.enabled ? document.addEventListener(event, this.wake, !0) : document.removeEventListener(event, this.wake, !0);
         this.hinted = !1;
       }
       this.enabled && !document.hidden && this.update();
     }
-    shouldStandby() {
-      return (this.mode === "auto" || this.mode === "page") && !hasCaptionSource(this.rule, this.linked);
+    alwaysActive() {
+      return this.mode === "manual" ? !0 : this.linked ? !1 : meetingSelector(location.hostname) ? !0 : !!(this.rule?.captionSelector && validSelector(this.rule.captionSelector));
+    }
+    hasActiveOverlay() {
+      return !!(this.line.textContent || this.group);
     }
     enterStandby() {
-      this.cancelTimer(), this.reset(), !this.standingBy && document.documentElement && (this.standbyObserver.observe(document.documentElement, {
-        childList: !0,
-        subtree: !0
-      }), this.standingBy = !0);
-    }
-    stopStandby() {
-      this.standingBy && (this.standbyObserver.disconnect(), this.standingBy = !1);
+      this.cancelTimer(), !this.standingBy && (this.reset(), this.standingBy = !0);
     }
     cancelTimer() {
       clearTimeout(this.timer), this.timer = 0, this.timerDue = 0;
@@ -15614,10 +15984,19 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.cancelPending(), clearTimeout(this.staleTimer), this.source = "", this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = performance.now(), this.line.textContent = "", this.anchor.remove();
     }
     reset() {
-      this.watch(), this.focus = void 0, this.missingSince = 0, this.buffer.clear(), this.clear();
+      this.stopStandby(), this.watch(), this.focus = void 0, this.missingSince = 0, this.discoveryMisses = 0, this.buffer.clear(), this.clear();
     }
     current() {
-      return document.hidden ? void 0 : currentCue(this.rule, this.linked, this.mode === "manual");
+      return document.hidden ? void 0 : currentCue(
+        this.rule,
+        this.linked,
+        this.mode === "manual",
+        this.mode === "manual" || this.hasActiveOverlay(),
+        this.observed
+      );
+    }
+    nextPollDelay(cue) {
+      return this.boundTrack || this.observed ? (this.discoveryMisses = 0, SAFETY_POLL_MS) : cue?.text ? (this.discoveryMisses = 0, ACTIVE_POLL_MS) : this.alwaysActive() ? (this.discoveryMisses = 0, ACTIVE_POLL_MS) : cue?.video && (cue.video.paused || cue.video.ended) ? SAFETY_POLL_MS : (this.discoveryMisses++, this.discoveryMisses <= DISCOVERY_FAST_CHECKS ? ACTIVE_POLL_MS : SAFETY_POLL_MS);
     }
     position(cue) {
       this.anchor.place(
@@ -15632,20 +16011,33 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     update() {
       if (!this.enabled) return;
       if (document.hidden) {
-        this.cancelTimer(), this.stopStandby(), this.reset();
+        this.cancelTimer(), this.reset();
         return;
       }
-      if (this.shouldStandby()) {
+      let persistent = this.alwaysActive();
+      if (!persistent && !document.querySelector("video")) {
         this.enterStandby();
         return;
       }
-      this.stopStandby(), this.schedule(180);
-      let cue = this.current(), video = cue?.video, now = performance.now(), route = currentRoute(), focus = this.focus;
+      let cue = this.current(), video = cue?.video;
+      if (!persistent && !cue) {
+        this.enterStandby();
+        return;
+      }
+      this.stopStandby();
+      let now = performance.now(), route = currentRoute(), focus = this.focus;
       focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== route || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue);
       let nextText = cue?.text ?? "";
       if (this.source !== nextText && (nextText ? !cue?.track && this.source && isRollingUpdate(this.source, nextText) ? (this.source = nextText, this.changed = now, this.rolling = !0, this.pendingSince || (this.pendingSince = now)) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.cancelPending(), clearTimeout(this.staleTimer), cue?.track ? (this.line.textContent = "", this.anchor.remove()) : this.line.textContent && (this.staleTimer = window.setTimeout(() => {
         this.line.textContent = "", this.anchor.remove();
-      }, 500)), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), !cue) return;
+      }, 500)), this.source = nextText, this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = now) : (!cue?.track && this.source && this.focus && (this.focus.text = this.source.slice(-240)), this.clear())), this.linked && video?.paused && cue?.track)
+        this.cancelTimer();
+      else if (!persistent && (!video || video.paused || video.ended) && !this.hasActiveOverlay()) {
+        this.enterStandby();
+        return;
+      } else
+        this.schedule(this.nextPollDelay(cue));
+      if (!cue) return;
       video && (this.focus ??= {
         video,
         track: cue.track,
@@ -15658,17 +16050,23 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       let { text, hint, track, unit: unit2 } = cue, s3 = this.settings, eligible = translatable(text, s3, hint);
       if (text && !eligible)
         this.clear(), this.source = text;
-      else if (eligible && (this.line.textContent && this.position(cue), this.focus && (this.focus.last = now), !track && this.focus && !this.group && this.source === this.dispatchedSource && now - this.changed >= STABILIZE_PAUSE_MS && (this.focus.text = text.slice(-240)), !this.group && text !== this.dispatchedSource)) {
-        if (!track) {
-          let wait = this.rolling ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed)) : DISCRETE_SETTLE_MS - (now - this.changed);
-          if (wait > 0) return this.schedule(Math.ceil(wait));
+      else if (eligible) {
+        if (this.line.textContent && this.position(cue), this.focus && (this.focus.last = now), !track && this.focus && !this.group && this.source === this.dispatchedSource) {
+          let elapsed = now - this.changed, snapshotText = text.slice(-240);
+          elapsed >= STABILIZE_PAUSE_MS ? this.focus.text = snapshotText : this.focus.text !== snapshotText && this.scheduleCoalesced(Math.ceil(STABILIZE_PAUSE_MS - elapsed));
         }
-        let previous = this.focus?.text ?? "", preview = unit2 && this.buffer.take(unit2, text, hint ?? "", previous);
-        this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
-        let group = this.group = preview?.group ?? newGroup();
-        this.dispatchedSource = text, this.pendingSince = 0;
-        let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
-        this.display(cue, group, result);
+        if (!this.group && text !== this.dispatchedSource) {
+          if (!track) {
+            let wait = this.rolling ? ROLLING_CADENCE_MS - (now - (this.pendingSince || this.changed)) : DISCRETE_SETTLE_MS - (now - this.changed);
+            if (wait > 0) return this.schedule(Math.ceil(wait));
+          }
+          let previous = this.focus?.text ?? "", preview = unit2 && this.buffer.take(unit2, text, hint ?? "", previous);
+          this.focus && (track || hasSentenceBoundary(text)) && (this.focus.text = text.slice(-240));
+          let group = this.group = preview?.group ?? newGroup();
+          this.dispatchedSource = text, this.pendingSince = 0;
+          let result = preview?.result ?? translate(s3, text, group, { hint, localContext: previous, realtime: !0 });
+          this.display(cue, group, result);
+        }
       }
       video && track && this.mode !== "auto" && supportsPageCaptions(this.rule) ? this.buffer.fill(video, track, s3, this.focus?.text ?? "") : this.buffer.clear();
     }
@@ -17808,7 +18206,7 @@ registerProcessor(
     ] });
   }
 
-  // node_modules/fflate/esm/browser.js
+  // ../open-translate/node_modules/fflate/esm/browser.js
   var u8 = Uint8Array, u16 = Uint16Array, i32 = Int32Array, fleb = new u8([
     0,
     0,
@@ -20576,19 +20974,152 @@ a.link {
 .text-pair {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--line);
 }
 .text-pair .pair {
+  flex: 1 1 320px;
   width: 100%;
   grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
 }
-.text-pair .select-wrap {
+.text-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-left: auto;
+}
+.text-control-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.text-control-item .select-wrap {
+  width: auto;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.text-control-item select.tone-select {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 5px 26px 5px 9px;
+}
+.stale-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stale-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--mint);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.segment-pending {
+  color: var(--faint);
+}
+.segment-error {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.segment-error-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.history-panel {
+  margin-top: 14px;
+  overflow: hidden;
+}
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+}
+.history-toggle {
+  color: var(--body);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 6px;
+  margin-left: -6px;
+}
+.history-toggle:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+.history-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--soft);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.history-list {
+  border-top: 1px solid var(--line);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.history-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+  padding: 10px 18px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.history-item:last-child {
+  border-bottom: 0;
+}
+.history-item:hover {
+  background: var(--soft);
+}
+.history-langs {
+  font-size: 11px;
+  color: var(--muted);
+}
+.history-source,
+.history-translation {
+  width: 100%;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-source {
+  color: var(--ink);
+}
+.history-translation {
+  color: var(--accent);
+}
+.text-pair .pair .select-wrap {
   width: min(100%, 230px);
   margin: auto;
 }
-.text-pair select {
+.text-pair .pair select {
   font-size: 15px;
 }
 .text-pair .swap {
@@ -21124,7 +21655,21 @@ select.control {
     flex: 1;
   }
   .text-pair {
-    padding: 8px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .text-pair .pair {
+    flex-basis: 100%;
+  }
+  .text-controls {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+    gap: 8px 12px;
+  }
+  .history-header,
+  .history-item {
+    padding-inline: 14px;
   }
   .panes,
   .split-view,
@@ -21738,6 +22283,16 @@ select.control {
 .ot-app .links-grid {
   grid-template-columns: 1fr 1fr;
 }
+.ot-app .text-pair {
+  padding: 10px 14px;
+  gap: 8px 12px;
+}
+.ot-app .text-pair .pair {
+  flex-basis: 260px;
+}
+.ot-app .text-controls {
+  gap: 8px 12px;
+}
 .ot-app .ot-files textarea {
   resize: vertical;
 }
@@ -22056,6 +22611,7 @@ lucide-preact/dist/esm/icons/check.mjs:
 lucide-preact/dist/esm/icons/chevron-down.mjs:
 lucide-preact/dist/esm/icons/chevron-left.mjs:
 lucide-preact/dist/esm/icons/chevron-right.mjs:
+lucide-preact/dist/esm/icons/chevron-up.mjs:
 lucide-preact/dist/esm/icons/chevrons-left-right.mjs:
 lucide-preact/dist/esm/icons/circle-check.mjs:
 lucide-preact/dist/esm/icons/circle-exclamation-point.mjs:
@@ -22080,7 +22636,9 @@ lucide-preact/dist/esm/icons/pin-off.mjs:
 lucide-preact/dist/esm/icons/pin.mjs:
 lucide-preact/dist/esm/icons/plus.mjs:
 lucide-preact/dist/esm/icons/refresh-cw.mjs:
+lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs:
 lucide-preact/dist/esm/icons/rotate-ccw.mjs:
+lucide-preact/dist/esm/icons/rotate-cw.mjs:
 lucide-preact/dist/esm/icons/scan-line.mjs:
 lucide-preact/dist/esm/icons/scan-text.mjs:
 lucide-preact/dist/esm/icons/search.mjs:
