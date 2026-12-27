@@ -1235,3 +1235,382 @@ test('Reader probes one paragraph and stops after three network retries', async 
     Object.assign(globalThis, { window: priorWindow, document: priorDocument })
   }
 })
+
+test('Reader.paragraphContext populates webPrevious in translation-only mode after replaceSimpleText and conceal', async () => {
+  const priorSend = sendMessageImpl
+  try {
+    for (const provider of ['openai', 'deepl'] as const) {
+      const requests: Array<{ text: string; webPrevious?: string }> = []
+      sendMessageImpl = async (msg) => {
+        if (msg.type === 'translate') {
+          const data = msg.data as { text: string; webPrevious?: string }
+          requests.push({ text: data.text, webPrevious: data.webPrevious })
+          return { ok: true, value: { text: `ZH:${data.text}`, detected: 'en' } }
+        }
+        return { ok: true, value: undefined }
+      }
+
+      const p1 = el('p', {}, ['First plain paragraph for replacement.'])
+      const p2 = el('p', {}, ['Second ', el('em', {}, ['emphasized']), ' paragraph for conceal.'])
+      const p3 = el('p', {}, ['Third paragraph following concealed sibling.'])
+      resetBody(el('article', {}, [p1, p2, p3]))
+
+      const base = defaults()
+      const s = makeSettings({
+        mode: 'only' as const,
+        provider,
+        profiles: {
+          ...base.profiles,
+          [provider]: { ...base.profiles[provider], pageContext: true },
+        },
+      })
+
+      const reader = new Reader(s, undefined, () => {})
+      const io = intersectionObservers.at(-1)!
+      reader.start('full')
+
+      io.intersect(p1)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.equal(p1.querySelector('[data-open-translate]'), null, 'p1 should use replaceSimpleText')
+      assert.equal(p1.textContent, 'ZH:First plain paragraph for replacement.')
+
+      io.intersect(p2)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.ok(p2.querySelector('[data-open-translate]'), 'p2 should use conceal with host')
+      assert.equal(p2.querySelector('em')?.getAttribute('data-ot-concealed'), 'true')
+
+      io.intersect(p3)
+      await new Promise((r) => setTimeout(r, 20))
+
+      assert.equal(requests.length, 3)
+      assert.equal(requests[0].webPrevious, undefined)
+      assert.equal(
+        requests[1].webPrevious,
+        'First plain paragraph for replacement.',
+        `${provider} must receive verified replaceSimpleText source in webPrevious`,
+      )
+      assert.equal(
+        requests[2].webPrevious,
+        'Second ⟦0⟧emphasized⟦1⟧ paragraph for conceal.',
+        `${provider} must receive verified conceal source in webPrevious`,
+      )
+      reader.stop()
+    }
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader.paragraphContext skips placeAfter translation hosts for flex-nowrap and grid headings and paragraphs', async () => {
+  const priorSend = sendMessageImpl
+  try {
+    const headingStyles: Array<Record<string, string>> = [
+      { display: 'flex', flexDirection: 'row', flexWrap: 'nowrap' },
+      { display: 'grid' },
+    ]
+    for (const headingStyle of headingStyles) {
+      const llmRequests: Array<{ text: string; webPrevious?: string }> = []
+      sendMessageImpl = async (msg) => {
+        if (msg.type === 'translate') {
+          const data = msg.data as { text: string; webPrevious?: string }
+          llmRequests.push({ text: data.text, webPrevious: data.webPrevious })
+          return { ok: true, value: { text: `ZH:${data.text}`, detected: 'en' } }
+        }
+        return { ok: true, value: undefined }
+      }
+
+      const h2 = el('h2', {}, ['River kayaking guide'])
+      h2.computedStyle = headingStyle
+      const p1 = el('p', {}, ['The bank was muddy after rain.'])
+      const article = el('article', {}, [h2, p1])
+      article.computedStyle = { display: 'block' }
+      resetBody(article)
+
+      const base = defaults()
+      const llmSettings = makeSettings({
+        mode: 'dual' as const,
+        provider: 'openai' as const,
+        profiles: {
+          ...base.profiles,
+          openai: { ...base.profiles.openai, pageContext: true },
+        },
+      })
+      const llmReader = new Reader(llmSettings, undefined, () => {})
+      const llmIo = intersectionObservers.at(-1)!
+      llmReader.start('full')
+
+      llmIo.intersect(h2)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.equal(
+        (h2.nextElementSibling as FakeHTMLElement | null)?.dataset.openTranslate,
+        'translation',
+        'heading must render with placeAfter sibling host',
+      )
+
+      llmIo.intersect(p1)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.equal(llmRequests[1].webPrevious, 'River kayaking guide')
+      llmReader.stop()
+
+      // Verify web provider localContext and sense extraction after placeAfter heading.
+      const webRequests: Array<{ text: string; senses?: string[] }> = []
+      sendMessageImpl = async (msg) => {
+        if (msg.type === 'translate') {
+          const data = msg.data as { text: string; senses?: string[] }
+          webRequests.push({ text: data.text, senses: data.senses })
+          return { ok: true, value: { text: `ZH:${data.text}`, detected: 'en' } }
+        }
+        return { ok: true, value: undefined }
+      }
+
+      const webH2 = el('h2', {}, ['River kayaking guide'])
+      webH2.computedStyle = headingStyle
+      const webP1 = el('p', {}, ['The bank was muddy after rain.'])
+      const webArticle = el('article', {}, [webH2, webP1])
+      webArticle.computedStyle = { display: 'block' }
+      resetBody(webArticle)
+
+      const webReader = new Reader(
+        makeSettings({ mode: 'dual', provider: 'google', enhance: true }),
+        undefined,
+        () => {},
+      )
+      const webIo = intersectionObservers.at(-1)!
+      webReader.start('full')
+
+      webIo.intersect(webH2)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.equal(
+        (webH2.nextElementSibling as FakeHTMLElement | null)?.dataset.openTranslate,
+        'translation',
+      )
+
+      webIo.intersect(webP1)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.deepEqual(webRequests[1].senses, ['river'])
+      webReader.stop()
+    }
+
+    // Unrelated sibling elements still act as section boundaries and are not skipped.
+    const boundaryH2 = el('h2', {}, ['River kayaking guide'])
+    boundaryH2.computedStyle = { display: 'grid' }
+    const divider = el('div', {}, ['Section divider'])
+    const afterDivider = el('p', {}, ['The bank was steep.'])
+    const boundaryArticle = el('article', {}, [boundaryH2, divider, afterDivider])
+    boundaryArticle.computedStyle = { display: 'block' }
+    resetBody(boundaryArticle)
+
+    const base = defaults()
+    const boundaryRequests: Array<{ text: string; webPrevious?: string }> = []
+    sendMessageImpl = async (msg) => {
+      if (msg.type === 'translate') {
+        const data = msg.data as { text: string; webPrevious?: string }
+        boundaryRequests.push({ text: data.text, webPrevious: data.webPrevious })
+        return { ok: true, value: { text: `ZH:${data.text}`, detected: 'en' } }
+      }
+      return { ok: true, value: undefined }
+    }
+    const boundaryReader = new Reader(
+      makeSettings({
+        mode: 'dual',
+        provider: 'openai',
+        profiles: { ...base.profiles, openai: { ...base.profiles.openai, pageContext: true } },
+      }),
+      undefined,
+      () => {},
+    )
+    const boundaryIo = intersectionObservers.at(-1)!
+    boundaryReader.start('full')
+    boundaryIo.intersect(boundaryH2)
+    await new Promise((r) => setTimeout(r, 20))
+    boundaryIo.intersect(afterDivider)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(boundaryRequests[1].webPrevious, undefined)
+    boundaryReader.stop()
+
+    // When a rendered <p> itself uses placeAfter, following-sibling localContext skips its translation host.
+    sendMessageImpl = async (msg) => {
+      if (msg.type === 'translate') {
+        const text = (msg.data as { text: string }).text
+        return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+      }
+      return { ok: true, value: undefined }
+    }
+    const flexP1 = el('p', {}, ['The bank was steep.'])
+    flexP1.computedStyle = { display: 'flex', flexDirection: 'row', flexWrap: 'nowrap' }
+    const nextP2 = el('p', {}, ['The river flooded overnight.'])
+    const flexArticle = el('article', {}, [flexP1, nextP2])
+    flexArticle.computedStyle = { display: 'block' }
+    resetBody(flexArticle)
+
+    const followReader = new Reader(
+      makeSettings({ mode: 'dual', provider: 'google', enhance: true }),
+      undefined,
+      () => {},
+    )
+    const followIo = intersectionObservers.at(-1)!
+    followReader.start('full')
+    followIo.intersect(flexP1)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(
+      (flexP1.nextElementSibling as FakeHTMLElement | null)?.dataset.openTranslate,
+      'translation',
+      'flex-nowrap paragraph must render with placeAfter sibling host',
+    )
+
+    const p1Item = (
+      followReader as unknown as {
+        tasks: Map<HTMLElement, Array<{ item: unknown }>>
+        paragraphContext: (item: unknown) => { localContext?: string } | undefined
+      }
+    ).tasks.get(flexP1 as unknown as HTMLElement)![0].item
+    const ctx = (
+      followReader as unknown as {
+        paragraphContext: (item: unknown) => { localContext?: string } | undefined
+      }
+    ).paragraphContext(p1Item)
+    assert.equal(ctx?.localContext, 'The river flooded overnight.')
+    followReader.stop()
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader.paragraphContext omits mutated, hidden, excluded, or editable rendered siblings in translation-only mode', async () => {
+  const priorSend = sendMessageImpl
+  try {
+    sendMessageImpl = async (msg) => {
+      if (msg.type === 'translate') {
+        const text = (msg.data as { text: string }).text
+        return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+      }
+      return { ok: true, value: undefined }
+    }
+
+    const base = defaults()
+    const llmSettings = makeSettings({
+      mode: 'only' as const,
+      provider: 'openai' as const,
+      profiles: {
+        ...base.profiles,
+        openai: { ...base.profiles.openai, pageContext: true },
+      },
+    })
+    const rule = { domain: 'example.com', action: 'auto' as const, exclude: '.secret' }
+
+    const runCase = async (
+      makeSibling: () => FakeHTMLElement,
+      mutate: (sibling: FakeHTMLElement) => void,
+    ) => {
+      const p1 = makeSibling()
+      const p2 = el('p', {}, ['Following paragraph checking context.'])
+      resetBody(el('article', {}, [p1, p2]))
+
+      const reader = new Reader(llmSettings, rule, () => {})
+      const io = intersectionObservers.at(-1)!
+      reader.start('full')
+      io.intersect(p1)
+      await new Promise((r) => setTimeout(r, 20))
+
+      const p2Item = (
+        reader as unknown as {
+          tasks: Map<HTMLElement, Array<{ item: unknown }>>
+        }
+      ).tasks.get(p2 as unknown as HTMLElement)![0].item
+      const getCtx = () =>
+        (
+          reader as unknown as {
+            paragraphContext: (item: unknown) => { webPrevious?: string } | undefined
+          }
+        ).paragraphContext(p2Item)
+
+      // Control: before mutation, webPrevious is populated.
+      assert.ok(getCtx()?.webPrevious, 'control should populate webPrevious before mutation')
+
+      mutate(p1)
+      const after = getCtx()?.webPrevious
+      reader.stop()
+      return after
+    }
+
+    // 1. Overwriting a replaceSimpleText text node
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Simple replaced paragraph.']),
+        (p1) => {
+          ;(p1.firstChild as FakeText).data = 'Page overwrote this text.'
+        },
+      ),
+      undefined,
+    )
+
+    // 2. Editing a concealed text node
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Concealed ', el('em', {}, ['italic']), ' paragraph.']),
+        (p1) => {
+          ;(p1.firstChild as FakeText).data = 'Injected text'
+        },
+      ),
+      undefined,
+    )
+
+    // 3. Editing a concealed HTMLElement's text
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Concealed ', el('em', {}, ['italic']), ' paragraph.']),
+        (p1) => {
+          p1.querySelector('em')!.textContent = 'mutated'
+        },
+      ),
+      undefined,
+    )
+
+    // 4. Removing data-ot-concealed from a concealed HTMLElement
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Concealed ', el('em', {}, ['italic']), ' paragraph.']),
+        (p1) => {
+          p1.querySelector('em')!.removeAttribute('data-ot-concealed')
+        },
+      ),
+      undefined,
+    )
+
+    // 5. Marking rendered sibling hidden, aria-hidden, inert, translate=no, .notranslate, rule-excluded, or contenteditable
+    for (const mutate of [
+      (p1: FakeHTMLElement) => p1.setAttribute('hidden', ''),
+      (p1: FakeHTMLElement) => p1.setAttribute('aria-hidden', 'true'),
+      (p1: FakeHTMLElement) => p1.setAttribute('inert', ''),
+      (p1: FakeHTMLElement) => p1.setAttribute('translate', 'no'),
+      (p1: FakeHTMLElement) => p1.setAttribute('class', 'notranslate'),
+      (p1: FakeHTMLElement) => p1.setAttribute('class', 'secret'),
+      (p1: FakeHTMLElement) => p1.setAttribute('contenteditable', 'true'),
+      (p1: FakeHTMLElement) => {
+        p1.style.display = 'none'
+      },
+      (p1: FakeHTMLElement) => {
+        p1.style.visibility = 'hidden'
+      },
+      (p1: FakeHTMLElement) => {
+        p1.style.opacity = '0'
+      },
+    ]) {
+      assert.equal(await runCase(() => el('p', {}, ['Simple replaced paragraph.']), mutate), undefined)
+    }
+
+    // 6. display: contents remains eligible via shared hidden() helper
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Display contents paragraph.']),
+        (p1) => {
+          p1.style.display = 'contents'
+          p1.checkVisibility = () => false
+        },
+      ),
+      'Display contents paragraph.',
+    )
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})

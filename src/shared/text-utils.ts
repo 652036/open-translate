@@ -8,6 +8,8 @@ export function hasWords(text: string) {
 export function compact(text: string) {
   return text.replace(/\s+/gu, ' ').trim()
 }
+export const unspacedScript =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
 export function markerList(text: string) {
   return [...text.matchAll(marker)].map((m) => m[1]).join(',')
 }
