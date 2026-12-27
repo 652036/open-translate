@@ -328,7 +328,10 @@ export function effectiveUserscriptBinding(
   if (siteDisabled || shortcuts?.enabled === false) return ''
   const custom = shortcuts?.bindings?.[cmd]
   if (custom === '') return ''
-  if (typeof custom === 'string') return normalizeShortcut(custom)
+  if (typeof custom === 'string') {
+    const binding = normalizeShortcut(custom)
+    return isReservedShortcut(binding, mac) ? '' : binding
+  }
   return defaultUserscriptShortcut(cmd, mac)
 }
 

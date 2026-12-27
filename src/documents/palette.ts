@@ -1,8 +1,20 @@
-type Swatch = { n: number; r: number; g: number; b: number }
-function rgb(swatch: Swatch) {
-  return [swatch.r, swatch.g, swatch.b].map((channel) => Math.round(channel / swatch.n))
+export type RGB = [number, number, number]
+export type LabelPalette = {
+  background: string
+  foreground: string
+  backgroundRgb: RGB
+  foregroundRgb: RGB
 }
-function luminance([r, g, b]: number[]) {
+
+type Swatch = { n: number; r: number; g: number; b: number }
+function rgb(swatch: Swatch): RGB {
+  return [
+    Math.round(swatch.r / swatch.n),
+    Math.round(swatch.g / swatch.n),
+    Math.round(swatch.b / swatch.n),
+  ]
+}
+function luminance([r, g, b]: RGB) {
   const linear = (channel: number) => {
     const v = channel / 255
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
@@ -18,7 +30,7 @@ export function labelPalette(
   y: number,
   w: number,
   h: number,
-) {
+): LabelPalette {
   const { width, height, data } = image
   const colors = new Map<number, Swatch>()
   function sample(dx: number, dy: number, weight = 1) {
@@ -52,6 +64,12 @@ export function labelPalette(
     const v = luminance(rgb(color))
     return (Math.max(level, v) + 0.05) / (Math.min(level, v) + 0.05) >= 4.5
   })
-  const css = (c: number[]) => 'rgb(' + c.join(',') + ')'
-  return { background: css(paper), foreground: ink ? css(rgb(ink)) : level > 0.18 ? '#000' : '#fff' }
+  const inkRgb: RGB = ink ? rgb(ink) : level > 0.18 ? [0, 0, 0] : [255, 255, 255]
+  const css = (c: RGB) => 'rgb(' + c.join(',') + ')'
+  return {
+    background: css(paper),
+    foreground: ink ? css(inkRgb) : level > 0.18 ? '#000' : '#fff',
+    backgroundRgb: paper,
+    foregroundRgb: inkRgb,
+  }
 }

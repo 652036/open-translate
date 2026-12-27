@@ -272,6 +272,8 @@ export function importPreferences(input: unknown, current: Settings): Settings {
   s.pageCaptions = current.pageCaptions
   s.captionPreload = current.captionPreload
   s.autoTranslate = current.autoTranslate
+  // Keep the user's keyboard triggers when opening a settings file.
+  s.shortcuts = current.shortcuts
   s.minuteLimits = current.minuteLimits
   return s
 }

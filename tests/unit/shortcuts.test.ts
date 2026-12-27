@@ -203,3 +203,17 @@ test('userscript defaults, macOS defaults, matching, and settings backward compa
   assert.deepEqual(imported.shortcuts, { enabled: true, bindings: {} })
   assert.equal(imported.target, 'fr')
 })
+
+test('settings imports cannot enable keyboard actions or replace private bindings', () => {
+  const current = defaults('en-US')
+  current.shortcuts = { enabled: false, bindings: { panel: 'Alt+K' } }
+  const imported = importPreferences(
+    { version: 1, preferences: { shortcuts: { enabled: true, bindings: { input: 'Ctrl+C' } } } },
+    current,
+  )
+  assert.deepEqual(imported.shortcuts, { enabled: false, bindings: { panel: 'Alt+K' } })
+  assert.equal(
+    effectiveUserscriptBinding({ enabled: true, bindings: { input: 'Ctrl+W' } }, 'input', false, false),
+    '',
+  )
+})
