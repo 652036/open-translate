@@ -15,6 +15,7 @@ import { compact } from '../shared/text'
 
 export interface Rendered {
   host?: HTMLElement
+  intact?: () => boolean
   restore: () => void
 }
 
@@ -130,8 +131,16 @@ function replaceSimpleText(item: Segment, result: string) {
     result.trim() +
     before.slice(before.trimEnd().length)
   text.data = after
+  let restored = false
   return {
+    intact() {
+      if (restored || !text.isConnected || text.data !== after) return false
+      let cur: Node = item.nodes[0]
+      while (cur instanceof HTMLElement && cur.childNodes.length === 1) cur = cur.firstChild!
+      return cur === text
+    },
     restore() {
+      restored = true
       const stored = originalTexts.get(text)
       originalTexts.delete(text)
       if (stored !== undefined && text.data === after) text.data = stored
@@ -320,8 +329,10 @@ export function renderSegment(
     parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1)!.nextSibling)
   }
 
+  const checks: Array<() => boolean> = []
   // Keep original nodes, parentage and event handlers alive without reparenting text nodes.
   if (only) {
+    checks.push(() => host.isConnected && host.parentNode === parent)
     const shadow = parent.getRootNode() instanceof ShadowRoot
     const conceal = (node: Node) => {
       if (node instanceof HTMLElement) {
@@ -334,6 +345,7 @@ export function renderSegment(
         }
         const previous = node.getAttribute('data-ot-concealed')
         node.dataset.otConcealed = 'true'
+        const expectedText = node.textContent
         // The document-level stylesheet cannot cross a shadow boundary.
         if (shadow) {
           const hadStyle = node.hasAttribute('style')
@@ -348,6 +360,13 @@ export function renderSegment(
             }
           })
         }
+        checks.push(
+          () =>
+            node.isConnected &&
+            node.dataset.otConcealed === 'true' &&
+            (!shadow || node.style.display === 'none') &&
+            node.textContent === expectedText,
+        )
         undo.push(() => {
           if (previous === null) delete node.dataset.otConcealed
           else node.setAttribute('data-ot-concealed', previous)
@@ -357,6 +376,7 @@ export function renderSegment(
         const before = originalTexts.get(text) ?? text.data
         originalTexts.set(text, before)
         text.data = ''
+        checks.push(() => text.isConnected && text.data === '')
         undo.push(() => {
           const stored = originalTexts.get(text)
           originalTexts.delete(text)
@@ -371,6 +391,7 @@ export function renderSegment(
   let restored = false
   return {
     host,
+    ...(only ? { intact: () => !restored && checks.every((check) => check()) } : {}),
     restore() {
       if (restored) return
       restored = true
