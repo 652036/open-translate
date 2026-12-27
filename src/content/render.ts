@@ -15,6 +15,7 @@ import { compact } from '../shared/text'
 
 export interface Rendered {
   host?: HTMLElement
+  intact?: () => boolean
   restore: () => void
 }
 
@@ -22,7 +23,6 @@ const originalTexts = new WeakMap<Text, string>()
 
 type ParentLayout = {
   isGrid: boolean
-  isFlex: boolean
   isFlexRow: boolean
   isFlexNowrap: boolean
   placeAfter: boolean
@@ -131,8 +131,16 @@ function replaceSimpleText(item: Segment, result: string) {
     result.trim() +
     before.slice(before.trimEnd().length)
   text.data = after
+  let restored = false
   return {
+    intact() {
+      if (restored || !text.isConnected || text.data !== after) return false
+      let cur: Node = item.nodes[0]
+      while (cur instanceof HTMLElement && cur.childNodes.length === 1) cur = cur.firstChild!
+      return cur === text
+    },
     restore() {
+      restored = true
       const stored = originalTexts.get(text)
       originalTexts.delete(text)
       if (stored !== undefined && text.data === after) text.data = stored
@@ -190,7 +198,6 @@ const segmentStyle = `
 
 type MeasuredLayout = {
   isGrid: boolean
-  isFlex: boolean
   isFlexRow: boolean
   isFlexNowrap: boolean
   placeAfter: boolean
@@ -240,7 +247,6 @@ export function measureSegment(
     if (existing) {
       layout = {
         isGrid: existing.isGrid,
-        isFlex: existing.isFlex,
         isFlexRow: existing.isFlexRow,
         isFlexNowrap: existing.isFlexNowrap,
         placeAfter: existing.placeAfter,
@@ -253,7 +259,6 @@ export function measureSegment(
       const flexNowrap = flexRow && font.flexWrap === 'nowrap'
       layout = {
         isGrid: grid,
-        isFlex: flex,
         isFlexRow: flexRow,
         isFlexNowrap: flexNowrap,
         placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
@@ -315,7 +320,6 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
   const display = only ? 'inline' : 'block'
   const undo: Array<() => void> = []
   let isGrid = false
-  let isFlex = false
   let isFlexRow = false
   let isFlexNowrap = false
   let placeAfter = false
@@ -325,7 +329,7 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
       layout = { ...prepared.layout, count: 0 }
       parentLayouts.set(parent, layout)
     }
-    ;({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout)
+    ;({ isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout)
     layout.count++
     const trackedLayout = layout
     undo.push(() => {
@@ -337,26 +341,28 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
       }
     })
   }
-  let layoutStyle = 'flex-basis:100%;'
-  if (placeAfter || (isFlex && !isFlexRow)) {
-    layoutStyle = ''
-  } else if (isGrid) {
-    layoutStyle = 'grid-column:1 / -1!important;'
-  } else if (isFlexNowrap) {
-    layoutStyle = 'flex-basis:100%!important;flex-shrink:0!important;'
-    const trackedLayout = parentLayouts.get(parent)
-    if (trackedLayout && !trackedLayout.restoreWrap) {
-      const hadStyle = parent.hasAttribute('style')
-      const prevWrap = parent.style.getPropertyValue('flex-wrap')
-      const prevPriority = parent.style.getPropertyPriority('flex-wrap')
-      parent.style.setProperty('flex-wrap', 'wrap', 'important')
-      trackedLayout.restoreWrap = () => {
-        if (parent.style.getPropertyValue('flex-wrap') === 'wrap') {
-          if (prevWrap) parent.style.setProperty('flex-wrap', prevWrap, prevPriority)
-          else parent.style.removeProperty('flex-wrap')
-          if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+  let layoutStyle = ''
+  if (!placeAfter) {
+    if (isGrid) {
+      layoutStyle = 'grid-column:1 / -1!important;'
+    } else if (isFlexNowrap) {
+      layoutStyle = 'flex-basis:100%!important;flex-shrink:0!important;'
+      const trackedLayout = parentLayouts.get(parent)
+      if (trackedLayout && !trackedLayout.restoreWrap) {
+        const hadStyle = parent.hasAttribute('style')
+        const prevWrap = parent.style.getPropertyValue('flex-wrap')
+        const prevPriority = parent.style.getPropertyPriority('flex-wrap')
+        parent.style.setProperty('flex-wrap', 'wrap', 'important')
+        trackedLayout.restoreWrap = () => {
+          if (parent.style.getPropertyValue('flex-wrap') === 'wrap') {
+            if (prevWrap) parent.style.setProperty('flex-wrap', prevWrap, prevPriority)
+            else parent.style.removeProperty('flex-wrap')
+            if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+          }
         }
       }
+    } else if (isFlexRow) {
+      layoutStyle = 'flex-basis:100%;'
     }
   }
   if (!twitter)
@@ -393,8 +399,10 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
     parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1)!.nextSibling)
   }
 
+  const checks: Array<() => boolean> = []
   // Keep original nodes, parentage and event handlers alive without reparenting text nodes.
   if (only) {
+    checks.push(() => host.isConnected && host.parentNode === parent)
     const shadow = parent.getRootNode() instanceof ShadowRoot
     const conceal = (node: Node) => {
       if (node instanceof HTMLElement) {
@@ -407,6 +415,7 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
         }
         const previous = node.getAttribute('data-ot-concealed')
         node.dataset.otConcealed = 'true'
+        const expectedText = node.textContent
         // The document-level stylesheet cannot cross a shadow boundary.
         if (shadow) {
           const hadStyle = node.hasAttribute('style')
@@ -421,6 +430,13 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
             }
           })
         }
+        checks.push(
+          () =>
+            node.isConnected &&
+            node.dataset.otConcealed === 'true' &&
+            (!shadow || node.style.display === 'none') &&
+            node.textContent === expectedText,
+        )
         undo.push(() => {
           if (previous === null) delete node.dataset.otConcealed
           else node.setAttribute('data-ot-concealed', previous)
@@ -430,6 +446,7 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
         const before = originalTexts.get(text) ?? text.data
         originalTexts.set(text, before)
         text.data = ''
+        checks.push(() => text.isConnected && text.data === '')
         undo.push(() => {
           const stored = originalTexts.get(text)
           originalTexts.delete(text)
@@ -444,6 +461,7 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
   let restored = false
   return {
     host,
+    ...(only ? { intact: () => !restored && checks.every((check) => check()) } : {}),
     restore() {
       if (restored) return
       restored = true

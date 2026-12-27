@@ -83,7 +83,7 @@ test('the local grammar declines dates, unknown entities, URLs, other engines an
   await translateText(text, echo, [], 'fr', 1700, google)
   await translateText(text, echo, [], 'zh-CN', 1700, { source: 'fr', webMT: true })
   await translateText(text, echo, [], 'zh-CN', 1700)
-  assert.deepEqual(sent, ['Boycott ⟦0⟧.', 'Boycott ⟦0⟧.', text, text])
+  assert.deepEqual(sent, ['Boycott ⟦0⟧.', 'Boycott OTX0Q.', text, text])
 })
 
 test('catalogue uses product and business context without unconditionally locking ordinary words', () => {
