@@ -193,3 +193,184 @@ test('renderSegment covers simple text replacement, grid/flex layout placement, 
     await dom.restore()
   }
 })
+
+test('renderSegment scopes flex-basis layout overrides to dual mode and preserves intrinsic sizing in translation-only mode', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/' })
+  try {
+    const { renderSegment } = await import('../../src/content/render')
+    const baseSettings = defaults('en-US')
+
+    // 1. Translation-only mode inside flex-column container with an inline link
+    const flexCol = document.createElement('div')
+    flexCol.style.display = 'flex'
+    flexCol.style.flexDirection = 'column'
+    const colPrefix = document.createTextNode('Read the ')
+    const colLink = document.createElement('a')
+    colLink.href = 'https://example.com/docs'
+    colLink.textContent = 'documentation'
+    flexCol.append(colPrefix, colLink)
+    document.body.append(flexCol)
+
+    const colSeg = {
+      parent: flexCol,
+      nodes: [colPrefix, colLink],
+      text: 'Read the ⟦0⟧documentation⟦1⟧',
+      marks: [
+        { type: 'open' as const, tag: 'a' as const, href: 'https://example.com/docs' },
+        { type: 'close' as const },
+      ],
+      hint: 'en',
+    }
+    const colOnly = renderSegment(
+      colSeg,
+      { text: '阅读⟦0⟧文档⟦1⟧' },
+      { ...baseSettings, mode: 'only', scale: 100 },
+    )
+    assert.ok(colOnly.host)
+    assert.equal(colOnly.host.style.flexBasis, '')
+    assert.equal(colOnly.host.style.cssText.includes('flex-basis'), false)
+    assert.equal(colPrefix.data, '')
+    assert.equal(colLink.dataset.otConcealed, 'true')
+    colOnly.restore()
+    assert.equal(flexCol.querySelector('[data-open-translate]'), null)
+    assert.equal(colPrefix.data, 'Read the ')
+    assert.equal(colLink.dataset.otConcealed, undefined)
+
+    // 2. Translation-only mode inside flex-row container (wrap and nowrap) with an inline link
+    for (const wrap of ['wrap', 'nowrap'] as const) {
+      const flexRow = document.createElement('div')
+      flexRow.style.display = 'flex'
+      flexRow.style.flexDirection = 'row'
+      flexRow.style.flexWrap = wrap
+      const rowPrefix = document.createTextNode('Visit ')
+      const rowLink = document.createElement('a')
+      rowLink.href = 'https://example.com/home'
+      rowLink.textContent = 'home'
+      flexRow.append(rowPrefix, rowLink)
+      document.body.append(flexRow)
+
+      const rowOnly = renderSegment(
+        {
+          parent: flexRow,
+          nodes: [rowPrefix, rowLink],
+          text: 'Visit ⟦0⟧home⟦1⟧',
+          marks: [
+            { type: 'open' as const, tag: 'a' as const, href: 'https://example.com/home' },
+            { type: 'close' as const },
+          ],
+          hint: 'en',
+        },
+        { text: '访问⟦0⟧主页⟦1⟧' },
+        { ...baseSettings, mode: 'only', scale: 100 },
+      )
+      assert.ok(rowOnly.host)
+      assert.equal(rowOnly.host.style.flexBasis, '')
+      assert.equal(rowOnly.host.style.cssText.includes('flex-basis'), false)
+      assert.equal(flexRow.style.flexWrap, wrap, 'only mode must not mutate parent flex-wrap')
+      rowOnly.restore()
+      assert.equal(flexRow.querySelector('[data-open-translate]'), null)
+      assert.equal(rowPrefix.data, 'Visit ')
+      assert.equal(rowLink.dataset.otConcealed, undefined)
+      assert.equal(flexRow.style.flexWrap, wrap)
+    }
+
+    // 3. Translation-only mode inside plain-text flex container with custom font scale (scale: 95)
+    const scaledFlex = document.createElement('div')
+    scaledFlex.style.display = 'flex'
+    scaledFlex.style.flexDirection = 'row'
+    scaledFlex.style.flexWrap = 'wrap'
+    const scaledText = document.createTextNode('Navigation item')
+    scaledFlex.append(scaledText)
+    document.body.append(scaledFlex)
+
+    const scaledOnly = renderSegment(
+      {
+        parent: scaledFlex,
+        nodes: [scaledText],
+        text: 'Navigation item',
+        marks: [],
+        hint: 'en',
+      },
+      { text: '导航项' },
+      { ...baseSettings, mode: 'only', scale: 95 },
+    )
+    assert.ok(scaledOnly.host)
+    assert.equal(scaledOnly.host.style.flexBasis, '')
+    assert.equal(scaledOnly.host.style.cssText.includes('flex-basis'), false)
+    assert.equal(scaledText.data, '')
+    scaledOnly.restore()
+    assert.equal(scaledFlex.querySelector('[data-open-translate]'), null)
+    assert.equal(scaledText.data, 'Navigation item')
+
+    // 4. Dual mode: wrapping flex-row gets flex-basis:100%; flex-column and placeAfter get none
+    const wrapRow = document.createElement('div')
+    wrapRow.style.display = 'flex'
+    wrapRow.style.flexDirection = 'row'
+    wrapRow.style.flexWrap = 'wrap'
+    const wrapRowText = document.createTextNode('Wrapped row item')
+    wrapRow.append(wrapRowText)
+    document.body.append(wrapRow)
+
+    const wrapRowSeg = {
+      parent: wrapRow,
+      nodes: [wrapRowText],
+      text: 'Wrapped row item',
+      marks: [],
+      hint: 'en',
+    }
+    const wrapRowDual = renderSegment(
+      wrapRowSeg,
+      { text: '换行弹性项' },
+      { ...baseSettings, mode: 'dual', scale: 100 },
+    )
+    assert.ok(wrapRowDual.host)
+    assert.equal(wrapRowDual.host.style.flexBasis, '100%')
+
+    // Toggling dual -> only removes dual-mode flex-basis override cleanly
+    wrapRowDual.restore()
+    const wrapRowOnly = renderSegment(
+      wrapRowSeg,
+      { text: '换行弹性项' },
+      { ...baseSettings, mode: 'only', scale: 95 },
+    )
+    assert.ok(wrapRowOnly.host)
+    assert.equal(wrapRowOnly.host.style.flexBasis, '')
+    wrapRowOnly.restore()
+
+    // Dual mode in flex-column gets no flex-basis
+    const colDual = renderSegment(
+      colSeg,
+      { text: '阅读⟦0⟧文档⟦1⟧' },
+      { ...baseSettings, mode: 'dual', scale: 100 },
+    )
+    assert.ok(colDual.host)
+    assert.equal(colDual.host.style.flexBasis, '')
+    colDual.restore()
+
+    // Dual mode with placeAfter gets no flex-basis
+    const blockOuter = document.createElement('div')
+    blockOuter.style.display = 'block'
+    const nowrapRow = document.createElement('div')
+    nowrapRow.style.display = 'flex'
+    nowrapRow.style.flexWrap = 'nowrap'
+    nowrapRow.textContent = 'Nowrap row item'
+    blockOuter.append(nowrapRow)
+    document.body.append(blockOuter)
+    const placeAfterDual = renderSegment(
+      {
+        parent: nowrapRow,
+        nodes: [nowrapRow.firstChild!],
+        text: 'Nowrap row item',
+        marks: [],
+        hint: 'en',
+      },
+      { text: '不换行弹性项' },
+      { ...baseSettings, mode: 'dual', scale: 100 },
+    )
+    assert.equal(nowrapRow.nextSibling, placeAfterDual.host)
+    assert.equal(placeAfterDual.host?.style.flexBasis, '')
+    placeAfterDual.restore()
+  } finally {
+    await dom.restore()
+  }
+})
