@@ -230,3 +230,158 @@ test('mountContentBridge wires chrome.runtime.onMessage and validates sender and
     await dom.restore()
   }
 })
+
+test('selection uses originalText for inline markup, normalizes whitespace, and preserves repeated-word safety', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/article' })
+  const chromeEnv = installChromeFake()
+  try {
+    const base = defaults('en-US')
+    const config: Config = {
+      settings: {
+        ...base,
+        provider: 'google',
+        source: 'en',
+        target: 'zh-CN',
+        enhance: true,
+        selection: true,
+        profiles: {
+          ...base.profiles,
+          google: { selectionContext: true },
+        },
+      },
+      approved: true,
+      configured: [],
+    }
+    const translations: Array<{
+      text: string
+      senses?: string[]
+      frame?: { before: string; after: string }
+    }> = []
+    chromeEnv.setRuntimeSendHandler((msg) => {
+      const m = msg as { type: string; data: Record<string, unknown> }
+      if (m.type === 'config') return { ok: true, value: structuredClone(config) }
+      if (m.type === 'translate') {
+        translations.push({
+          text: m.data.text as string,
+          senses: m.data.senses as string[] | undefined,
+          frame: m.data.frame as { before: string; after: string } | undefined,
+        })
+        return { ok: true, value: { text: '译文' } }
+      }
+      return { ok: true, value: true }
+    })
+
+    document.documentElement.lang = 'en'
+    document.body.innerHTML = `
+      <style>main, p, em, strong, a, code { visibility: visible; }</style>
+      <main>
+        <p id="em-cross">We walked along the <em>river</em> bank.</p>
+        <p id="code-cross">Call <code>renderSegment</code> now.</p>
+        <p id="em-verb">You can <em>bank</em> on it.</p>
+        <p id="strong-noun">The <strong>bank</strong> of the river flooded.</p>
+        <p id="link-cross">Check the <a href="https://example.com/guide">river</a> bank trail.</p>
+        <p id="spaces">We walked along the   <em>river</em>   bank.</p>
+        <p id="repeat-single">The bank approved the loan. The river flooded the bank.</p>
+        <p id="repeat-cross">The <em>river</em> bank flooded. Later the <em>river</em> bank dried.</p>
+      </main>
+    `
+
+    const { mountPage } = await import('../../src/content/page')
+    const action = await mountPage()
+    assert.ok(action)
+
+    const selectRange = (startNode: Node, startOffset: number, endNode: Node, endOffset: number) => {
+      const range = document.createRange()
+      range.setStart(startNode, startOffset)
+      range.setEnd(endNode, endOffset)
+      range.getBoundingClientRect = () => new DOMRect(10, 20, 80, 20)
+      const sel = getSelection()!
+      sel.removeAllRanges()
+      sel.addRange(range)
+    }
+
+    // 1) Cross-tag <em> selection: "river bank"
+    const emCross = document.getElementById('em-cross')!
+    selectRange(emCross.querySelector('em')!.firstChild!, 0, emCross.lastChild!, 5)
+    await action('selection')
+    await flush(10)
+    const emRes = translations.at(-1)!
+    assert.equal(emRes.text, 'river bank')
+    assert.deepEqual(emRes.frame, { before: 'We walked along the ', after: '' })
+    assert.doesNotMatch(JSON.stringify(emRes.frame), /[⟦⟧]/)
+
+    // 2) Cross-tag <code> selection starting at offset 0: "Call renderSegment now"
+    const codeCross = document.getElementById('code-cross')!
+    selectRange(codeCross.firstChild!, 0, codeCross.lastChild!, 4)
+    await action('selection')
+    await flush(10)
+    const codeRes = translations.at(-1)!
+    assert.equal(codeRes.text, 'Call renderSegment now')
+    assert.deepEqual(codeRes.frame, { before: '', after: '' })
+    assert.doesNotMatch(JSON.stringify(codeRes.frame), /[⟦⟧]/)
+
+    // 3) Ambiguous verb wrapped in <em>: "bank" in "You can <em>bank</em> on it."
+    const emVerb = document.getElementById('em-verb')!
+    const verbText = emVerb.querySelector('em')!.firstChild!
+    selectRange(verbText, 0, verbText, 4)
+    await action('selection')
+    await flush(10)
+    const verbRes = translations.at(-1)!
+    assert.equal(verbRes.text, 'bank')
+    assert.deepEqual(verbRes.senses, ['verb'])
+    assert.deepEqual(verbRes.frame, { before: 'You can ', after: ' on it' })
+
+    // 4) Ambiguous noun wrapped in <strong>: "bank" in "The <strong>bank</strong> of the river flooded."
+    const strongNoun = document.getElementById('strong-noun')!
+    const strongText = strongNoun.querySelector('strong')!.firstChild!
+    selectRange(strongText, 0, strongText, 4)
+    await action('selection')
+    await flush(10)
+    const strongRes = translations.at(-1)!
+    assert.equal(strongRes.text, 'bank')
+    assert.deepEqual(strongRes.senses, ['river'])
+    assert.deepEqual(strongRes.frame, { before: 'The ', after: ' of the river flooded' })
+
+    // 5) Cross-tag <a> selection: "river bank"
+    const linkCross = document.getElementById('link-cross')!
+    selectRange(linkCross.querySelector('a')!.firstChild!, 0, linkCross.lastChild!, 5)
+    await action('selection')
+    await flush(10)
+    const linkRes = translations.at(-1)!
+    assert.equal(linkRes.text, 'river bank')
+    assert.deepEqual(linkRes.frame, { before: 'Check the ', after: ' trail' })
+    assert.doesNotMatch(JSON.stringify(linkRes.frame), /[⟦⟧]/)
+
+    // 6) Whitespace normalization matches compacted originalText()
+    const spaces = document.getElementById('spaces')!
+    selectRange(spaces.querySelector('em')!.firstChild!, 0, spaces.lastChild!, 7)
+    await action('selection')
+    await flush(10)
+    const spacesRes = translations.at(-1)!
+    assert.deepEqual(spacesRes.frame, { before: 'We walked along the ', after: '' })
+
+    // 7) Repeated-word safety: second occurrence in a single text node resolves to second occurrence
+    const repeatSingle = document.getElementById('repeat-single')!
+    const repeatNode = repeatSingle.firstChild as Text
+    const secondOffset = repeatNode.data.lastIndexOf('bank')
+    selectRange(repeatNode, secondOffset, repeatNode, secondOffset + 4)
+    await action('selection')
+    await flush(10)
+    const repeatSingleRes = translations.at(-1)!
+    assert.deepEqual(repeatSingleRes.senses, ['river'])
+    assert.deepEqual(repeatSingleRes.frame, { before: ' The river flooded the ', after: '' })
+
+    // 8) Repeated-word safety: cross-tag repeated selection abstains rather than matching first occurrence
+    const repeatCross = document.getElementById('repeat-cross')!
+    const secondEm = repeatCross.querySelectorAll('em')[1]!
+    selectRange(secondEm.firstChild!, 0, repeatCross.lastChild!, 5)
+    await action('selection')
+    await flush(10)
+    const repeatCrossRes = translations.at(-1)!
+    assert.equal(repeatCrossRes.frame, undefined)
+    assert.equal(repeatCrossRes.senses, undefined)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

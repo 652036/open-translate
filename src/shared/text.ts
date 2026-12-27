@@ -120,7 +120,7 @@ function compile(glossary: readonly Term[], target: Lang): Dictionary {
 
 const reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu
 const wordChar = /[\p{L}\p{M}\p{N}_]/u
-const unspacedScript =
+export const unspacedScript =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
 const word = (c: string | undefined) => !!c && wordChar.test(c) && !unspacedScript.test(c)
 function codePointAtIndex(text: string, index: number) {
@@ -247,7 +247,7 @@ export function maskTerms(
       masked = resolveSenses(masked, protectName, target, options.senses, names)
     masked = protectNames(
       masked,
-      webChinese ? protectName : token,
+      options.webMT ? protectName : token,
       options.source,
       target,
       names,
@@ -297,7 +297,7 @@ export function maskTerms(
   // A word-shaped alias behaves like a noun in web MT. Bracketed numbers
   // often end a clause. Keep ordinary markup markers intact for validation.
   const aliases = new Map<string, string>()
-  if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked)) {
+  if (options?.webMT && !/OTX\s*\d+\s*Q/i.test(masked)) {
     for (const [key] of parts.body.matchAll(marker)) {
       const value = plain(key)
       if (!value || !values.has(key) || aliases.has(key)) continue
