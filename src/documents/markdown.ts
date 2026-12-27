@@ -36,12 +36,49 @@ class LineStream {
 }
 
 const ASCII_PUNCT = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/
+const AUTOLINK_RE = /(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/y
+const EXISTING_MARKER_RE = /⟦\d+⟧/y
+
+const YIELD_LINES = 4096
+const YIELD_CHARS = 256 * 1024
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+type BacktickIndex = {
+  runs: Map<number, number[]>
+  cursors: Map<number, number>
+}
+
+function buildBacktickIndex(text: string, from: number): BacktickIndex {
+  const runs = new Map<number, number[]>()
+  let i = text.indexOf('`', from)
+  while (i >= 0) {
+    let end = i + 1
+    while (end < text.length && text.charCodeAt(end) === 96) end++
+    const len = end - i
+    let list = runs.get(len)
+    if (!list) {
+      list = []
+      runs.set(len, list)
+    }
+    list.push(i)
+    i = text.indexOf('`', end)
+  }
+  return { runs, cursors: new Map() }
+}
 
 /** Find the end index (exclusive) of a CommonMark code span starting at `start`, or -1 if unclosed. */
-function scanCodeSpan(text: string, start: number): number {
+function scanCodeSpan(text: string, start: number, index?: BacktickIndex): number {
   let tickEnd = start
   while (tickEnd < text.length && text.charCodeAt(tickEnd) === 96) tickEnd++
   const tickLen = tickEnd - start
+  if (index) {
+    const list = index.runs.get(tickLen)
+    if (!list) return -1
+    let cursor = index.cursors.get(tickLen) ?? 0
+    while (cursor < list.length && list[cursor] < tickEnd) cursor++
+    index.cursors.set(tickLen, cursor)
+    return cursor < list.length ? list[cursor] + tickLen : -1
+  }
   let i = tickEnd
   while (i < text.length) {
     if (text.charCodeAt(i) === 96) {
@@ -84,10 +121,8 @@ function scanHtmlOrAutolink(text: string, start: number): number {
   if (next === '/' && !/[A-Za-z]/.test(text[start + 2] ?? '')) return -1
 
   // Autolink: <scheme:...> or <email@domain>
-  const autolinkMatch = text
-    .slice(start)
-    .match(/^(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/)
-  if (autolinkMatch) return start + autolinkMatch[0].length
+  AUTOLINK_RE.lastIndex = start
+  if (AUTOLINK_RE.exec(text)) return AUTOLINK_RE.lastIndex
 
   // HTML tag (respecting quoted attribute values)
   let quote = ''
@@ -107,14 +142,90 @@ function scanHtmlOrAutolink(text: string, start: number): number {
   return -1
 }
 
+type ParenRunCache = {
+  start: number
+  end: number
+  matchParen: Map<number, number>
+  topAtEnd: number
+}
+
+type TitleDelimCache = {
+  from: number
+  pos: number
+}
+
+type InlineScanState = {
+  lastCloseParen?: number
+  parenRun?: ParenRunCache
+  titleClose?: Record<string, TitleDelimCache>
+}
+
+function buildParenRunCache(text: string, runStart: number): ParenRunCache {
+  const matchParen = new Map<number, number>()
+  const stack: number[] = []
+  let k = runStart
+  while (k < text.length) {
+    const ch = text[k]
+    if (ch === ' ' || ch === '\t') break
+    if (ch === '\\' && k + 1 < text.length) {
+      k += 2
+      continue
+    }
+    if (ch === '(') {
+      stack.push(k)
+    } else if (ch === ')') {
+      if (stack.length > 0) matchParen.set(stack.pop()!, k)
+    }
+    k++
+  }
+  return {
+    start: runStart,
+    end: k,
+    matchParen,
+    topAtEnd: stack.length > 0 ? stack[stack.length - 1] : -1,
+  }
+}
+
+function findUnescapedDelim(text: string, delim: string, from: number, state?: InlineScanState): number {
+  const cached = state?.titleClose?.[delim]
+  if (cached && from >= cached.from && (cached.pos < 0 || from <= cached.pos)) {
+    return cached.pos
+  }
+  let j = from
+  let found = -1
+  while (j < text.length) {
+    const ch = text[j]
+    if (ch === '\\' && j + 1 < text.length) {
+      j += 2
+      continue
+    }
+    if (ch === delim) {
+      found = j
+      break
+    }
+    j++
+  }
+  if (state) {
+    state.titleClose ??= Object.create(null)
+    state.titleClose![delim] = { from, pos: found }
+  }
+  return found
+}
+
 /**
  * Find the end index (exclusive) of an inline link/image destination `](...)` starting at `start` (`]`),
  * supporting balanced parentheses, angle-bracketed destinations, and optional titles.
  */
-function scanInlineDestination(text: string, start: number): number {
+function scanInlineDestination(text: string, start: number, state?: InlineScanState): number {
+  if (state) {
+    if (state.lastCloseParen === undefined) state.lastCloseParen = text.lastIndexOf(')')
+    if (start + 2 > state.lastCloseParen) return -1
+  }
+
   let j = start + 2 // skip `](`
   while (j < text.length && (text[j] === ' ' || text[j] === '\t')) j++
 
+  let normalStart = -1
   if (j < text.length && text[j] === '<') {
     // Angle-bracketed destination: <...>
     j++
@@ -136,54 +247,63 @@ function scanInlineDestination(text: string, start: number): number {
     if (!closed) return -1
   } else {
     // Normal destination with balanced parentheses
-    let parenDepth = 0
-    while (j < text.length) {
-      const ch = text[j]
-      if (ch === '\\' && j + 1 < text.length) {
-        j += 2
-        continue
+    const openPos = start + 1
+    const run = state?.parenRun
+    if (run && j === start + 2 && openPos >= run.start && openPos < run.end) {
+      const closePos = run.matchParen.get(openPos)
+      if (closePos !== undefined) {
+        j = closePos
+      } else if (run.topAtEnd === openPos) {
+        j = run.end
+      } else {
+        return -1
       }
-      if (ch === '(') {
-        parenDepth++
+    } else {
+      normalStart = j
+      let parenDepth = 0
+      while (j < text.length) {
+        const ch = text[j]
+        if (ch === '\\' && j + 1 < text.length) {
+          j += 2
+          continue
+        }
+        if (ch === '(') {
+          parenDepth++
+          j++
+          continue
+        }
+        if (ch === ')') {
+          if (parenDepth === 0) break
+          parenDepth--
+          j++
+          continue
+        }
+        if (ch === ' ' || ch === '\t') break
         j++
-        continue
       }
-      if (ch === ')') {
-        if (parenDepth === 0) break
-        parenDepth--
-        j++
-        continue
+      if (parenDepth !== 0) {
+        if (state)
+          state.parenRun = buildParenRunCache(text, normalStart === start + 2 ? openPos : normalStart)
+        return -1
       }
-      if (ch === ' ' || ch === '\t') break
-      j++
     }
-    if (parenDepth !== 0) return -1
   }
 
   // Optional whitespace + optional title before closing `)`
   while (j < text.length && (text[j] === ' ' || text[j] === '\t')) j++
   if (j < text.length && (text[j] === '"' || text[j] === "'" || text[j] === '(')) {
     const closeDelim = text[j] === '(' ? ')' : text[j]
-    j++
-    let closedTitle = false
-    while (j < text.length) {
-      const ch = text[j]
-      if (ch === '\\' && j + 1 < text.length) {
-        j += 2
-        continue
-      }
-      if (ch === closeDelim) {
-        j++
-        closedTitle = true
-        break
-      }
-      j++
-    }
-    if (!closedTitle) return -1
+    const closePos = findUnescapedDelim(text, closeDelim, j + 1, state)
+    if (closePos < 0) return -1
+    j = closePos + 1
     while (j < text.length && (text[j] === ' ' || text[j] === '\t')) j++
   }
 
-  return j < text.length && text[j] === ')' ? j + 1 : -1
+  if (j < text.length && text[j] === ')') return j + 1
+  if (state && normalStart >= 0 && j - normalStart > 32) {
+    state.parenRun = buildParenRunCache(text, normalStart === start + 2 ? start + 1 : normalStart)
+  }
+  return -1
 }
 
 /**
@@ -212,6 +332,8 @@ export function protectMarkdown(text: string, inTableCell = false) {
   if (!/[⟦`<\\\]]/u.test(text)) return { source: text, restore: stripMarkers }
   const literals: string[] = []
   const mask = (value: string) => `⟦${literals.push(value) - 1}⟧`
+  let backtickIndex: BacktickIndex | undefined
+  const scanState: InlineScanState = {}
   let source = ''
   let i = 0
 
@@ -220,10 +342,11 @@ export function protectMarkdown(text: string, inTableCell = false) {
 
     // Existing placeholder markers: ⟦123⟧
     if (ch === '⟦') {
-      const existing = text.slice(i).match(/^⟦\d+⟧/)
+      EXISTING_MARKER_RE.lastIndex = i
+      const existing = EXISTING_MARKER_RE.exec(text)
       if (existing) {
         source += mask(existing[0])
-        i += existing[0].length
+        i = EXISTING_MARKER_RE.lastIndex
         continue
       }
     }
@@ -238,7 +361,8 @@ export function protectMarkdown(text: string, inTableCell = false) {
 
     // Multi-backtick inline code spans
     if (ch === '`') {
-      const end = scanCodeSpan(text, i)
+      backtickIndex ??= buildBacktickIndex(text, i)
+      const end = scanCodeSpan(text, i, backtickIndex)
       if (end > 0) {
         source += mask(text.slice(i, end))
         i = end
@@ -265,7 +389,7 @@ export function protectMarkdown(text: string, inTableCell = false) {
     // Inline link/image destinations `](...)` and reference identifiers `][id]` / `][]`
     if (ch === ']') {
       if (text[i + 1] === '(') {
-        const end = scanInlineDestination(text, i)
+        const end = scanInlineDestination(text, i, scanState)
         if (end > 0) {
           source += mask(text.slice(i, end))
           i = end
@@ -304,6 +428,7 @@ function parseTableRow(line: string): ParsedTableRow | null {
   if (!line.includes('|')) return null
   if (line.length > MAX_ROW_CHARS) throw new Error('large')
   const pipes: number[] = []
+  let backtickIndex: BacktickIndex | undefined
   let i = 0
   while (i < line.length) {
     const ch = line[i]
@@ -312,7 +437,8 @@ function parseTableRow(line: string): ParsedTableRow | null {
       continue
     }
     if (ch === '`') {
-      const end = scanCodeSpan(line, i)
+      backtickIndex ??= buildBacktickIndex(line, i)
+      const end = scanCodeSpan(line, i, backtickIndex)
       if (end > 0) {
         i = end
         continue
@@ -366,12 +492,11 @@ function isDelimiterRow(parsed: ParsedTableRow | null): parsed is ParsedTableRow
 }
 
 function matchOpeningFence(line: string): { char: '`' | '~'; len: number } | null {
-  const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
+  const match = line.match(/^ {0,3}(`{3,}|~{3,})/)
   if (!match) return null
   const fence = match[1]
-  const info = match[2]
   // CommonMark: backtick fence info string cannot contain backticks
-  if (fence[0] === '`' && info.includes('`')) return null
+  if (fence[0] === '`' && line.indexOf('`', match[0].length) >= 0) return null
   return { char: fence[0] as '`' | '~', len: fence.length }
 }
 
@@ -415,12 +540,14 @@ function sanitizeTableCellTranslation(raw: string): string {
     .replace(/\r?\n/g, '<br>')
 }
 
-export function markdownDocument(
+type MarkdownDocumentModel = Omit<DocumentModel, 'serialize'> & {
+  serialize: (values: string[], mode: Mode, lang: Lang) => Output
+}
+
+function* markdownDocumentSteps(
   text: string,
   extension = 'md',
-): Omit<DocumentModel, 'serialize'> & {
-  serialize: (values: string[], mode: Mode, lang: Lang) => Output
-} {
+): Generator<void, MarkdownDocumentModel, void> {
   const docNewline = text.includes('\r\n') ? '\r\n' : '\n'
   const rows: Row[] = []
   const limit = createRowLimiter()
@@ -449,8 +576,17 @@ export function markdownDocument(
   let inFrontMatter = false
   let fence: ReturnType<typeof matchOpeningFence> = null
   let inHtmlComment = false
+  let sinceYieldLines = 0
+  let sinceYieldChars = 0
 
   for (let entry = stream.next(); entry; entry = stream.next()) {
+    sinceYieldLines++
+    sinceYieldChars += entry.end - entry.start + 1
+    if (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) {
+      sinceYieldLines = 0
+      sinceYieldChars = 0
+      yield
+    }
     const { index, text: line, eol, start } = entry
     if (index === 0 && /^---[ \t]*$/.test(line)) {
       inFrontMatter = true
@@ -495,6 +631,13 @@ export function markdownDocument(
             if (!parsed) break
             stream.next()
             addTableRow(parsed, body.start)
+            sinceYieldLines++
+            sinceYieldChars += body.end - body.start + 1
+            if (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) {
+              sinceYieldLines = 0
+              sinceYieldChars = 0
+              yield
+            }
           }
           continue
         }
@@ -538,4 +681,27 @@ export function markdownDocument(
       return { mime: 'text/markdown;charset=utf-8', extension, content: out.join('') }
     },
   }
+}
+
+export function markdownDocument(text: string, extension = 'md'): MarkdownDocumentModel {
+  const gen = markdownDocumentSteps(text, extension)
+  let step = gen.next()
+  while (!step.done) step = gen.next()
+  return step.value
+}
+
+export async function markdownDocumentAsync(
+  text: string,
+  extension = 'md',
+  signal?: AbortSignal,
+): Promise<MarkdownDocumentModel> {
+  if (signal?.aborted) throw new Error('cancelled')
+  const gen = markdownDocumentSteps(text, extension)
+  let step = gen.next()
+  while (!step.done) {
+    await tick()
+    if (signal?.aborted) throw new Error('cancelled')
+    step = gen.next()
+  }
+  return step.value
 }
