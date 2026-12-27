@@ -19407,11 +19407,12 @@ registerProcessor(
   };
 
   // src/documents/model.ts
+  var MAX_BYTES = 40 * 1024 * 1024, MAX_ROWS = 16e3, MAX_ROW_CHARS = 3e4, MAX_TOTAL_CHARS = 2e6;
   function createRowLimiter() {
     let count = 0, total = 0;
     return {
       add(source) {
-        if (count++, total += source.length, count > 16e3 || source.length > 3e4 || total > 2e6)
+        if (count++, total += source.length, count > MAX_ROWS || source.length > MAX_ROW_CHARS || total > MAX_TOTAL_CHARS)
           throw new Error("large");
       },
       finish() {
@@ -20019,7 +20020,7 @@ registerProcessor(
   }
   function parseTableRow(line) {
     if (!line.includes("|")) return null;
-    if (line.length > 3e4) throw new Error("large");
+    if (line.length > MAX_ROW_CHARS) throw new Error("large");
     let pipes = [], backtickIndex, i4 = 0;
     for (; i4 < line.length; ) {
       let ch = line[i4];
@@ -20167,7 +20168,7 @@ registerProcessor(
     }
     function appendParagraphLine(lineStart, rawBody, eol, dualPrefix) {
       let { text: cleanBody, hardBreak, trimLen } = stripHardBreak(rawBody), bodyEnd = lineStart + rawBody.length - trimLen;
-      if (activeParagraph && activeParagraph.chars + cleanBody.length + 1 > 3e4 && flushParagraph(), !activeParagraph)
+      if (activeParagraph && activeParagraph.chars + cleanBody.length + 1 > MAX_ROW_CHARS && flushParagraph(), !activeParagraph)
         activeParagraph = {
           start: lineStart,
           end: bodyEnd,
@@ -20255,7 +20256,7 @@ registerProcessor(
           let next = stream.peek(), stripped = next ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent) : null;
           return stripped ? isDelimiterRow(parseTableRow(stripped.rest)) : !1;
         })())) {
-          if (line.length > 3e4) throw new Error("large");
+          if (line.length > MAX_ROW_CHARS) throw new Error("large");
           appendParagraphLine(start + idx, rest, eol, activeParagraph.dualPrefix);
           continue;
         }
@@ -20305,7 +20306,7 @@ registerProcessor(
         flushParagraph();
         continue;
       }
-      if (line.length > 3e4) throw new Error("large");
+      if (line.length > MAX_ROW_CHARS) throw new Error("large");
       if (col - activeIndent < 4 && rest.includes("|") && !isRestBlockStarter(rest)) {
         let next = stream.peek(), nextStripped = next ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent) : null, divider = nextStripped ? parseTableRow(nextStripped.rest) : null;
         if (isDelimiterRow(divider)) {
@@ -20487,7 +20488,7 @@ registerProcessor(
   function* assDocumentSteps(text, extension = "ass") {
     let rows = [], spans = [], limit = createRowLimiter(), section = "", format = DEFAULT_FORMAT, lines = 0, chars = 0;
     for (let { index: index2, text: line, start } of eachLine(text)) {
-      if (line.length > 3e4 * 4) throw new Error("large");
+      if (line.length > MAX_ROW_CHARS * 4) throw new Error("large");
       lines++, chars += line.length + 1, (lines >= 4096 || chars >= 256 * 1024) && (lines = chars = 0, yield);
       let bom = index2 === 0 && line.charCodeAt(0) === 65279 ? 1 : 0, candidate = bom ? line.slice(1) : line, trimmed = candidate.trim();
       if (!trimmed || trimmed.startsWith(";")) continue;
@@ -20538,7 +20539,7 @@ registerProcessor(
   }
 
   // src/documents/plain.ts
-  var MAX_RAW_ROW_CHARS = 3e4 * 4, YIELD_LINES2 = 4096, YIELD_CHARS2 = 256 * 1024, tick3 = () => new Promise((resolve) => setTimeout(resolve, 0));
+  var MAX_RAW_ROW_CHARS = MAX_ROW_CHARS * 4, YIELD_LINES2 = 4096, YIELD_CHARS2 = 256 * 1024, tick3 = () => new Promise((resolve) => setTimeout(resolve, 0));
   function isHorizontalBlank(text, start, end) {
     for (let i4 = start; i4 < end; i4++) {
       let code = text.charCodeAt(i4);
@@ -20618,7 +20619,7 @@ registerProcessor(
           }
         }
         if (!timestampFound) {
-          if (line.length <= 3e4 && line.includes("-->")) {
+          if (line.length <= MAX_ROW_CHARS && line.includes("-->")) {
             let match = cueTimestamp.exec(line.trim());
             match && (timestampFound = !0, label = match[1] + " → " + match[2]);
           }
@@ -20715,7 +20716,7 @@ registerProcessor(
           let workerCount = Math.min(concurrency, work.length);
           async function worker() {
             for (; cursor < work.length && active2 && !halted; ) {
-              let i4 = work[cursor++], row = options.rows[i4], previous = previousRowSource(options.rows, i4);
+              let i4 = work[cursor++], row = options.rows[i4], previous = options.previousSource ? options.previousSource(i4) : previousRowSource(options.rows, i4);
               try {
                 let text = await translateFn(options.settings, row.source, id, { previous });
                 if (!active2) return;
@@ -20771,7 +20772,7 @@ registerProcessor(
       file && await withFileTask(async (signal) => {
         let dot = file.name.lastIndexOf("."), ext = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
         if (!types.includes(ext) || !file.size) throw new Error("invalid");
-        if (file.size > 41943040) throw new Error("large");
+        if (file.size > MAX_BYTES) throw new Error("large");
         let bytes = new Uint8Array(await file.arrayBuffer());
         if (signal.aborted) return;
         let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? await markdownDocumentAsync(decode(bytes), ext, signal) : await plainDocumentAsync(decode(bytes), ext, signal);

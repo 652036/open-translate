@@ -30,6 +30,7 @@ export type BatchTranslationOptions = {
   settings: Settings
   rows: readonly Row[]
   indices?: readonly number[]
+  previousSource?: (index: number) => string | undefined
   initialValues?: readonly string[]
   initialErrors?: Readonly<Record<number, string>>
   concurrency?: number
@@ -114,7 +115,9 @@ export function startBatchTranslation(options: BatchTranslationOptions): BatchTr
           while (cursor < work.length && active && !halted) {
             const i = work[cursor++]
             const row = options.rows[i]
-            const previous = previousRowSource(options.rows, i)
+            const previous = options.previousSource
+              ? options.previousSource(i)
+              : previousRowSource(options.rows, i)
             try {
               const text = await translateFn(options.settings, row.source, id, { previous })
               if (!active) return

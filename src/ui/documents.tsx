@@ -3,6 +3,7 @@ import {
   FileUp,
   Check,
   Pencil,
+  FilePenLine,
   FileText,
   BookOpen,
   Subtitles,
@@ -25,6 +26,8 @@ import {
   ZoomIn,
   ZoomOut,
   Columns2,
+  Eye,
+  EyeOff,
 } from 'lucide-preact'
 import { confirmProvider, rpc, type Handoff } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
@@ -35,13 +38,25 @@ import {
   type DocumentModel,
   type Mode,
   type Row,
+  MAX_ROW_CHARS,
+  MAX_TOTAL_CHARS,
   asText,
   htmlExport,
   outputRow,
   toBlob,
 } from '../documents/model'
 import { startBatchTranslation, type BatchTranslationHandle } from '../documents/runner'
-import { ocrLanguages, type OCRLanguage, overlayImage } from '../documents/vision'
+import {
+  DEFAULT_OVERLAY_STYLE,
+  ocrLanguages,
+  overlayImage,
+  type OCRLanguage,
+  type OverlayAlign,
+  type OverlayBackgroundMode,
+  type OverlayFontFamily,
+  type OverlayPadding,
+  type OverlayStyle,
+} from '../documents/vision'
 import { download, Pair, Processing, ServicePicker, Tabs, useSession } from './common'
 
 function display(row: Row, value: string) {
@@ -74,8 +89,22 @@ export function pageOverlayEntries(rows: Row[], page: number) {
   return { rows: pageRows, indices }
 }
 
-export function pageOverlaySignature(indices: number[], values: string[]) {
-  return JSON.stringify(indices.map((i) => values[i] ?? ''))
+export function pageOverlaySignature(indices: number[], values: string[], muted?: ReadonlySet<number>) {
+  if (!muted || muted.size === 0) return JSON.stringify(indices.map((i) => values[i] ?? ''))
+  return JSON.stringify(indices.map((i) => (muted.has(i) ? null : (values[i] ?? ''))))
+}
+
+function isCustomOverlayStyle(style: OverlayStyle) {
+  return (
+    style.background !== DEFAULT_OVERLAY_STYLE.background ||
+    style.opacity !== DEFAULT_OVERLAY_STYLE.opacity ||
+    style.fontFamily !== DEFAULT_OVERLAY_STYLE.fontFamily ||
+    style.fontScale !== DEFAULT_OVERLAY_STYLE.fontScale ||
+    style.padding !== DEFAULT_OVERLAY_STYLE.padding ||
+    style.align !== DEFAULT_OVERLAY_STYLE.align ||
+    Boolean(style.backgroundColor) ||
+    Boolean(style.textColor)
+  )
 }
 
 export const ZOOM_STEPS = ['fit', 1, 1.5, 2] as const
@@ -116,6 +145,10 @@ export function Preview({
   page,
   values,
   name,
+  rows = model.rows,
+  muted,
+  style = DEFAULT_OVERLAY_STYLE,
+  onStyleChange,
   renderOverlay = overlayImage,
   activeRow = null,
   hoveredRow = null,
@@ -129,6 +162,10 @@ export function Preview({
   page: number
   values: string[]
   name: string
+  rows?: Row[]
+  muted?: ReadonlySet<number>
+  style?: OverlayStyle
+  onStyleChange?: (style: OverlayStyle) => void
   renderOverlay?: typeof overlayImage
   activeRow?: number | null
   hoveredRow?: number | null
@@ -148,10 +185,15 @@ export function Preview({
   const overlayPaneRef = useRef<HTMLDivElement>(null)
   const syncingScroll = useRef<'source' | 'overlay' | null>(null)
   const boxRefs = useRef<Map<number, HTMLButtonElement>>(new Map())
-  const pageEntries = useMemo(() => pageOverlayEntries(model.rows, page), [model.rows, page])
-  const pageKey = pageOverlaySignature(pageEntries.indices, values)
+  const pageEntries = useMemo(() => pageOverlayEntries(rows, page), [rows, page])
+  const pageKey = pageOverlaySignature(pageEntries.indices, values, muted)
+  const styleKey = JSON.stringify(style)
   const pageValues = useMemo(
     () => pageEntries.indices.map((i) => values[i] ?? ''),
+    [pageEntries.indices, pageKey],
+  )
+  const pageMuted = useMemo(
+    () => pageEntries.indices.map((i) => Boolean(muted?.has(i))),
     [pageEntries.indices, pageKey],
   )
   const hasBoxes = useMemo(() => pageValues.some(Boolean), [pageValues])
@@ -186,7 +228,9 @@ export function Preview({
     let active = true
     setOverlay('')
     if (image && needsOverlay && hasBoxes) {
-      renderOverlay(image, pageEntries.rows, pageValues, !!model.layoutPdf)
+      const options =
+        isCustomOverlayStyle(style) || pageMuted.some(Boolean) ? { style, muted: pageMuted } : undefined
+      renderOverlay(image, pageEntries.rows, pageValues, !!model.layoutPdf, options)
         .then((data) => {
           if (active) setOverlay(data)
         })
@@ -197,7 +241,20 @@ export function Preview({
     return () => {
       active = false
     }
-  }, [needsOverlay, image, pageEntries.rows, pageValues, hasBoxes, model.layoutPdf, renderOverlay])
+  }, [
+    needsOverlay,
+    image,
+    pageEntries.rows,
+    pageValues,
+    pageMuted,
+    styleKey,
+    hasBoxes,
+    model.layoutPdf,
+    renderOverlay,
+  ])
+  const updateStyle = (patch: Partial<OverlayStyle>) => {
+    onStyleChange?.({ ...style, ...patch })
+  }
 
   useEffect(() => {
     if (!scrollSignal) return
@@ -402,6 +459,125 @@ export function Preview({
           )}
         </div>
       </div>
+      {hasBoxes && needsOverlay && onStyleChange && (
+        <div class="overlay-style-bar" role="region" aria-label={t('译图样式', 'Overlay style')}>
+          <label class="overlay-style-field">
+            <span>{t('背景', 'Fill')}</span>
+            <select
+              class="control"
+              aria-label={t('背景模式', 'Background mode')}
+              value={style.background}
+              onChange={(e) =>
+                updateStyle({ background: e.currentTarget.value as OverlayBackgroundMode })
+              }
+            >
+              <option value="opaque">{t('实色', 'Opaque')}</option>
+              <option value="translucent">{t('半透明', 'Translucent')}</option>
+              <option value="halo">{t('描边', 'Text halo')}</option>
+            </select>
+          </label>
+          {style.background !== 'opaque' && (
+            <label class="overlay-style-field overlay-style-range">
+              <span>
+                {t('透明', 'Opacity')} {Math.round(style.opacity * 100)}%
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                aria-label={t('背景不透明度', 'Background opacity')}
+                value={style.opacity}
+                onInput={(e) => updateStyle({ opacity: Number(e.currentTarget.value) })}
+              />
+            </label>
+          )}
+          <label class="overlay-style-field">
+            <span>{t('字体', 'Font')}</span>
+            <select
+              class="control"
+              aria-label={t('字体', 'Font family')}
+              value={style.fontFamily}
+              onChange={(e) => updateStyle({ fontFamily: e.currentTarget.value as OverlayFontFamily })}
+            >
+              <option value="sans-serif">{t('无衬线', 'Sans')}</option>
+              <option value="serif">{t('衬线', 'Serif')}</option>
+              <option value="monospace">{t('等宽', 'Mono')}</option>
+            </select>
+          </label>
+          <label class="overlay-style-field">
+            <span>{t('缩放', 'Scale')}</span>
+            <select
+              class="control"
+              aria-label={t('字号缩放', 'Font scale')}
+              value={String(style.fontScale)}
+              onChange={(e) => updateStyle({ fontScale: Number(e.currentTarget.value) })}
+            >
+              <option value="0.75">75%</option>
+              <option value="0.85">85%</option>
+              <option value="1">100%</option>
+              <option value="1.15">115%</option>
+              <option value="1.3">130%</option>
+            </select>
+          </label>
+          <label class="overlay-style-field">
+            <span>{t('边距', 'Pad')}</span>
+            <select
+              class="control"
+              aria-label={t('内边距', 'Padding')}
+              value={style.padding}
+              onChange={(e) => updateStyle({ padding: e.currentTarget.value as OverlayPadding })}
+            >
+              <option value="tight">{t('紧凑', 'Tight')}</option>
+              <option value="normal">{t('标准', 'Normal')}</option>
+              <option value="loose">{t('宽松', 'Loose')}</option>
+            </select>
+          </label>
+          <label class="overlay-style-field">
+            <span>{t('对齐', 'Align')}</span>
+            <select
+              class="control"
+              aria-label={t('对齐方式', 'Alignment')}
+              value={style.align}
+              onChange={(e) => updateStyle({ align: e.currentTarget.value as OverlayAlign })}
+            >
+              <option value="auto">{t('自动', 'Auto')}</option>
+              <option value="start">{t('靠边', 'Start')}</option>
+              <option value="center">{t('居中', 'Center')}</option>
+            </select>
+          </label>
+          <label
+            class="overlay-style-field overlay-style-color"
+            title={t('自定义底色', 'Background color')}
+          >
+            <span>{t('底色', 'Bg')}</span>
+            <input
+              type="color"
+              aria-label={t('自定义底色', 'Background color')}
+              value={style.backgroundColor ?? '#ffffff'}
+              onInput={(e) => updateStyle({ backgroundColor: e.currentTarget.value })}
+            />
+          </label>
+          <label class="overlay-style-field overlay-style-color" title={t('自定义字色', 'Text color')}>
+            <span>{t('字色', 'Ink')}</span>
+            <input
+              type="color"
+              aria-label={t('自定义字色', 'Text color')}
+              value={style.textColor ?? '#111111'}
+              onInput={(e) => updateStyle({ textColor: e.currentTarget.value })}
+            />
+          </label>
+          {isCustomOverlayStyle(style) && (
+            <button
+              class="icon-button"
+              title={t('重置样式', 'Reset overlay style')}
+              onClick={() => onStyleChange(DEFAULT_OVERLAY_STYLE)}
+            >
+              <RotateCcw size={14} />
+            </button>
+          )}
+        </div>
+      )}
       {image ? (
         effectiveView === 'compare' ? (
           <div class="preview-compare">
@@ -453,11 +629,13 @@ export function Documents({
   images,
   active,
   onSessionChange,
+  parse = parseFile,
 }: {
   token?: string
   images: boolean
   active: boolean
   onSessionChange?: (active: boolean) => void
+  parse?: typeof parseFile
 }) {
   const { s, t, error, save, reload, config, toast } = useSession()
   const [file, fileSet] = useState<File>()
@@ -475,6 +653,12 @@ export function Documents({
   const [exportAs, selectExport] = useState('original')
   const [editing, setEditing] = useState<number>()
   const [draft, setDraft] = useState('')
+  const [sourceEdits, setSourceEdits] = useState<Record<number, string>>({})
+  const [editingSource, setEditingSource] = useState<number>()
+  const [sourceDraft, setSourceDraft] = useState('')
+  const [stale, setStale] = useState<Set<number>>(() => new Set())
+  const [muted, setMuted] = useState<Set<number>>(() => new Set())
+  const [overlayStyle, setOverlayStyle] = useState<OverlayStyle>(DEFAULT_OVERLAY_STYLE)
   const [dragging, drag] = useState(false)
   const [printing, print] = useState(false)
   const [activeRow, setActiveRow] = useState<number | null>(null)
@@ -490,8 +674,14 @@ export function Documents({
   const splitViewRef = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<Map<number, HTMLDivElement>>(new Map())
   const scrollSeq = useRef(0)
-  const busy = status !== 'idle' || editing !== undefined
-  const rows = model?.rows ?? emptyRows
+  const busy = status !== 'idle' || editing !== undefined || editingSource !== undefined
+  const rows = useMemo(() => {
+    const baseRows = model?.rows ?? emptyRows
+    if (!Object.keys(sourceEdits).length) return baseRows
+    return baseRows.map((r, i) =>
+      Object.hasOwn(sourceEdits, i) ? { ...r, source: sourceEdits[i], lines: undefined } : r,
+    )
+  }, [model, sourceEdits])
   const indexed = useMemo(() => rows.map((r, i) => ({ r, i })), [rows])
   const pages = model?.pages ?? Math.ceil(rows.length / 24)
   const byPage = useMemo(() => {
@@ -512,8 +702,22 @@ export function Documents({
     () => (byPage ? (byPage.get(page) ?? []) : indexed.slice((page - 1) * 24, page * 24)),
     [byPage, indexed, page],
   )
-  const done = useMemo(() => values.filter(Boolean).length, [values])
-  const keepAlive = status !== 'idle' || editing !== undefined || done > 0
+  const activeCount = rows.length - muted.size
+  const done = useMemo(
+    () => rows.reduce((n, _, i) => n + (!muted.has(i) && values[i] ? 1 : 0), 0),
+    [rows, values, muted],
+  )
+  const remaining = useMemo(
+    () => rows.reduce((n, _, i) => n + (!muted.has(i) && (!values[i] || stale.has(i)) ? 1 : 0), 0),
+    [rows, values, muted, stale],
+  )
+  const keepAlive =
+    status !== 'idle' ||
+    editing !== undefined ||
+    editingSource !== undefined ||
+    done > 0 ||
+    Object.keys(sourceEdits).length > 0 ||
+    muted.size > 0
   const ext = file ? fileType(file.name) : ''
   const base = file?.name.replace(/\.[^.]+$/, '') ?? 'document'
   const formatted = [
@@ -544,22 +748,79 @@ export function Documents({
     const next = values.slice()
     next[i] = text
     setValues(next)
-    const remaining = { ...errors }
-    delete remaining[i]
-    setErrors(remaining)
+    const remainingErrors = { ...errors }
+    delete remainingErrors[i]
+    setErrors(remainingErrors)
+    if (stale.has(i)) {
+      const nextStale = new Set(stale)
+      nextStale.delete(i)
+      setStale(nextStale)
+    }
     setEditing(undefined)
     setDraft('')
   }
-  function reset() {
+  function saveSourceEdit(i: number) {
+    const text = sourceDraft.trim()
+    if (!text) return error('empty')
+    if (text.length > MAX_ROW_CHARS) return error('large')
+    const totalChars = rows.reduce(
+      (sum, row, idx) => sum + (idx === i ? text.length : row.source.length),
+      0,
+    )
+    if (totalChars > MAX_TOTAL_CHARS) return error('large')
+    if (text !== rows[i].source) {
+      setSourceEdits((prev) => ({ ...prev, [i]: text }))
+      if (values[i]) {
+        setStale((prev) => {
+          const next = new Set(prev)
+          next.add(i)
+          return next
+        })
+      }
+      if (errors[i]) {
+        const remainingErrors = { ...errors }
+        delete remainingErrors[i]
+        setErrors(remainingErrors)
+      }
+    }
+    setEditingSource(undefined)
+    setSourceDraft('')
+  }
+  function toggleMute(i: number) {
+    if (busy) return
+    setMuted((prev) => {
+      const next = new Set(prev)
+      if (next.has(i)) next.delete(i)
+      else next.add(i)
+      return next
+    })
+  }
+  function previousSource(i: number) {
+    const section = rows[i]?.section
+    for (let j = i - 1; j >= 0; j--) {
+      if (rows[j].section !== section) break
+      if (!muted.has(j)) return rows[j].source
+    }
+    return undefined
+  }
+  function reset(clearDocumentEdits = false) {
     stop(false)
     setEditing(undefined)
     setDraft('')
+    setEditingSource(undefined)
+    setSourceDraft('')
     setFailure('')
     setValues([])
     setErrors({})
     setActiveRow(null)
     setHoveredRow(null)
     setPreviewScrollSignal(null)
+    setStale(new Set())
+    if (clearDocumentEdits) {
+      setSourceEdits({})
+      setMuted(new Set())
+      setOverlayStyle(DEFAULT_OVERLAY_STYLE)
+    }
     go(1)
   }
   useEffect(() => {
@@ -594,7 +855,7 @@ export function Documents({
     setSplitRatio(clampSplit(((clientX - rect.left) / rect.width) * 100))
   }
   function close() {
-    reset()
+    reset(true)
     fileSet(undefined)
     setModel(undefined)
     receive(undefined)
@@ -607,7 +868,13 @@ export function Documents({
     const [prevSource, prevTarget] = langPair.current
     langPair.current = [s.source, s.target]
     if (!model || (prevSource === s.source && prevTarget === s.target)) return
-    const hasWork = status === 'translate' || done > 0 || editing !== undefined || Boolean(draft.trim())
+    const hasWork =
+      status === 'translate' ||
+      done > 0 ||
+      editing !== undefined ||
+      editingSource !== undefined ||
+      Boolean(draft.trim()) ||
+      Boolean(sourceDraft.trim())
     stop(false)
     if (!hasWork) {
       reset()
@@ -677,7 +944,7 @@ export function Documents({
     }
   }, [printing])
   async function load(source: File | Handoff) {
-    reset()
+    reset(true)
     setModel(undefined)
     fileSet(undefined)
     setStatus('parse')
@@ -689,7 +956,7 @@ export function Documents({
       if (controller.signal.aborted) return
       fileSet(file)
       receive(undefined)
-      const parsed = await parseFile(
+      const parsed = await parse(
         file,
         ocr,
         (p) => {
@@ -713,15 +980,27 @@ export function Documents({
     }
   }
 
-  async function start(onlyPage = false) {
+  async function start(onlyPage = false, single?: number) {
     if (!model || busy) return
+    const indices = (onlyPage ? visible : indexed)
+      .filter(
+        ({ i }) =>
+          (single === undefined || single === i) && !muted.has(i) && (!values[i] || stale.has(i)),
+      )
+      .map(({ i }) => i)
+    if (!indices.length) return
+    // Retain the last result while edits are pending. A stopped or failed
+    // retranslation must not erase a user's reviewed output.
+    const initialValues = values.slice()
+    for (const i of indices) initialValues[i] = ''
     setStatus('translate')
     setFailure('')
     const handle = startBatchTranslation({
       settings: s,
       rows,
-      indices: onlyPage ? visible.map(({ i }) => i) : undefined,
-      initialValues: values,
+      indices,
+      previousSource,
+      initialValues,
       initialErrors: errors,
       concurrency: s.provider === 'native' ? 1 : 3,
       throttleMs: 130,
@@ -732,7 +1011,14 @@ export function Documents({
             await reload()
           },
       onCommit: (snapshot) => {
-        setValues(snapshot.values)
+        const next = snapshot.values.slice()
+        const remainingStale = new Set(stale)
+        for (const i of indices) {
+          if (next[i]) remainingStale.delete(i)
+          else next[i] = values[i] ?? ''
+        }
+        setValues(next)
+        setStale(remainingStale)
         setErrors(snapshot.errors)
       },
       onFatal: (e) => {
@@ -746,9 +1032,9 @@ export function Documents({
       if (
         !result.stopped &&
         !result.halted &&
-        !Object.keys(result.errors).length &&
-        result.values.length > 0 &&
-        result.values.every(Boolean)
+        !Object.keys(result.errors).some((key) => !muted.has(Number(key))) &&
+        activeCount > 0 &&
+        rows.every((_, i) => muted.has(i) || Boolean(result.values[i]))
       )
         toast(t('翻译完成，可以导出了。', 'Translation complete. Ready to export.'))
     } finally {
@@ -776,6 +1062,7 @@ export function Documents({
           },
           signal,
           exportAs === 'layout',
+          { rows, style: overlayStyle, muted },
         )
         if (!signal.aborted) download(toBlob(output), filename + '.pdf')
       } catch (e) {
@@ -797,10 +1084,10 @@ export function Documents({
     try {
       const output =
         exportAs === 'html'
-          ? htmlExport(file.name, rows, values, mode, s.target)
+          ? htmlExport(file.name, rows, values, mode, s.target, muted)
           : exportAs === 'txt'
-            ? asText(rows, values, mode)
-            : await model.serialize(values, mode, s.target, signal)
+            ? asText(rows, values, mode, muted)
+            : await model.serialize(values, mode, s.target, signal, { rows, muted })
       if (!signal.aborted) download(toBlob(output), filename + '.' + output.extension)
     } catch (e) {
       if (!signal.aborted) error(e)
@@ -1044,19 +1331,21 @@ export function Documents({
                     {pages > 1 && (
                       <button
                         class="secondary"
-                        disabled={busy || visible.every(({ i }) => values[i])}
+                        disabled={
+                          busy || visible.every(({ i }) => muted.has(i) || (values[i] && !stale.has(i)))
+                        }
                         onClick={() => start(true)}
                       >
                         {t('翻译本页', 'This page')}
                       </button>
                     )}
-                    {done === rows.length ? (
-                      <button class="secondary" disabled={busy} onClick={reset}>
+                    {remaining === 0 && done > 0 ? (
+                      <button class="secondary" disabled={busy} onClick={() => reset()}>
                         <RotateCcw size={16} />
                         {t('清空译文', 'Clear translations')}
                       </button>
                     ) : (
-                      <button class="primary" disabled={busy} onClick={() => start()}>
+                      <button class="primary" disabled={busy || remaining === 0} onClick={() => start()}>
                         <Languages size={17} />
                         {done ? t('继续翻译', 'Resume') : t('翻译全文', 'Translate all')}
                       </button>
@@ -1070,17 +1359,19 @@ export function Documents({
                 <Processing provider={s.provider} />
               </small>
               <small>
-                {done} / {rows.length} {t('段', 'segments')}
+                {done} / {activeCount} {t('段', 'segments')}
+                {muted.size > 0 && ` · ${muted.size} ${t('已忽略', 'muted')}`}
               </small>
             </div>
-            <progress max={rows.length} value={done} />
+            <progress max={Math.max(1, activeCount)} value={done} />
           </section>
           <div class="row doc-nav">
             <Tabs
               label={t('导出模式', 'Export mode')}
               value={mode}
               onSelect={(mode) => {
-                if (status !== 'export' && editing === undefined) setMode(mode)
+                if (status !== 'export' && editing === undefined && editingSource === undefined)
+                  setMode(mode)
               }}
               items={[
                 ['dual', t('双语对照', 'Bilingual')],
@@ -1095,7 +1386,11 @@ export function Documents({
                 title={t('复制本页内容', 'Copy current page')}
                 onClick={() =>
                   void copyText(
-                    pageCopyText(visible, values, mode),
+                    pageCopyText(
+                      visible.filter(({ i }) => !muted.has(i)),
+                      values,
+                      mode,
+                    ),
                     t('本页内容已复制', 'Page text copied'),
                   )
                 }
@@ -1106,7 +1401,7 @@ export function Documents({
               <button
                 type="button"
                 class="icon-button"
-                disabled={page === 1 || editing !== undefined}
+                disabled={page === 1 || editing !== undefined || editingSource !== undefined}
                 title={t('上一页', 'Previous')}
                 onClick={() => go(page - 1)}
               >
@@ -1119,7 +1414,7 @@ export function Documents({
                 type="button"
                 class="icon-button"
                 title={t('下一页', 'Next')}
-                disabled={page === pages || editing !== undefined}
+                disabled={page === pages || editing !== undefined || editingSource !== undefined}
                 onClick={() => go(page + 1)}
               >
                 <ChevronRight size={17} />
@@ -1138,6 +1433,10 @@ export function Documents({
                   page={page}
                   values={values}
                   name={base}
+                  rows={rows}
+                  muted={muted}
+                  style={overlayStyle}
+                  onStyleChange={setOverlayStyle}
                   activeRow={activeRow}
                   hoveredRow={hoveredRow}
                   scrollSignal={previewScrollSignal}
@@ -1189,54 +1488,53 @@ export function Documents({
               {!visible.length && (
                 <div class="empty">{t('本页没有可翻译文字。', 'No text on this page.')}</div>
               )}
-              {visible.map(({ r, i }) => (
-                <div
-                  class={
-                    'doc-row' +
-                    (activeRow === i ? ' is-active' : '') +
-                    (hoveredRow === i ? ' is-hovered' : '')
-                  }
-                  key={i}
-                  data-row-index={i}
-                  ref={(el) => {
-                    if (el) rowRefs.current.set(i, el)
-                    else rowRefs.current.delete(i)
-                  }}
-                  onMouseEnter={() => setHoveredRow(i)}
-                  onMouseLeave={() => setHoveredRow((cur) => (cur === i ? null : cur))}
-                  onClick={(e) => {
-                    const target = e.target as HTMLElement | null
-                    if (target?.closest?.('button, textarea, a, input')) return
-                    selectRowFromList(i)
-                  }}
-                >
-                  <div class="row">
-                    <small>
-                      {r.section && !model.image ? t('章节 ', 'Section ') + r.section + '  ·  ' : ''}#
-                      {i + 1}
-                      {r.label && (
-                        <span class="timecode" dir="ltr">
-                          {r.label}
-                        </span>
-                      )}
-                    </small>
-                    <div class="actions">
-                      {errors[i] && (
-                        <button
-                          type="button"
-                          class="link"
-                          disabled={busy}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            void start(true)
-                          }}
-                        >
-                          <RefreshCw size={14} />
-                          {t('重试本页', 'Retry page')}
-                        </button>
-                      )}
-                      {editing !== i && (
-                        <>
+              {visible.map(({ r, i }) => {
+                const isMuted = muted.has(i)
+                const isStale = stale.has(i)
+                const canTranslateRow =
+                  !isMuted &&
+                  editing !== i &&
+                  editingSource !== i &&
+                  (isStale || (Object.hasOwn(sourceEdits, i) && !values[i]))
+                return (
+                  <div
+                    class={
+                      'doc-row' +
+                      (isMuted ? ' muted' : '') +
+                      (activeRow === i ? ' is-active' : '') +
+                      (hoveredRow === i ? ' is-hovered' : '')
+                    }
+                    key={i}
+                    data-row-index={i}
+                    ref={(el) => {
+                      if (el) rowRefs.current.set(i, el)
+                      else rowRefs.current.delete(i)
+                    }}
+                    onMouseEnter={() => setHoveredRow(i)}
+                    onMouseLeave={() => setHoveredRow((cur) => (cur === i ? null : cur))}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement | null
+                      if (target?.closest?.('button, textarea, a, input')) return
+                      selectRowFromList(i)
+                    }}
+                  >
+                    <div class="row">
+                      <small>
+                        {r.section && !model.image ? t('章节 ', 'Section ') + r.section + '  ·  ' : ''}#
+                        {i + 1}
+                        {r.label && (
+                          <span class="timecode" dir="ltr">
+                            {r.label}
+                          </span>
+                        )}
+                        {isMuted ? (
+                          <span class="row-badge muted">{t('已忽略', 'Muted')}</span>
+                        ) : isStale ? (
+                          <span class="row-badge stale">{t('原文已改', 'Stale')}</span>
+                        ) : null}
+                      </small>
+                      <div class="actions">
+                        {!isMuted && editing !== i && editingSource !== i && (
                           <button
                             type="button"
                             class="icon-button"
@@ -1258,72 +1556,154 @@ export function Documents({
                           >
                             <Copy size={15} />
                           </button>
+                        )}
+                        {errors[i] && !isMuted && (
+                          <button class="link" disabled={busy} onClick={() => start(true)}>
+                            <RefreshCw size={14} />
+                            {t('重试本页', 'Retry page')}
+                          </button>
+                        )}
+                        {canTranslateRow && (
+                          <button class="link" disabled={busy} onClick={() => start(false, i)}>
+                            <Languages size={14} />
+                            {values[i] ? t('重译此段', 'Re-translate') : t('翻译此段', 'Translate row')}
+                          </button>
+                        )}
+                        {r.box && (
                           <button
-                            type="button"
+                            class="icon-button"
+                            title={
+                              isMuted ? t('恢复此段', 'Restore segment') : t('忽略此段', 'Mute segment')
+                            }
+                            aria-pressed={isMuted}
+                            disabled={busy}
+                            onClick={() => toggleMute(i)}
+                          >
+                            {isMuted ? <Eye size={15} /> : <EyeOff size={15} />}
+                          </button>
+                        )}
+                        {model.image && editingSource !== i && editing !== i && (
+                          <button
+                            class="icon-button"
+                            title={t('编辑原文', 'Edit source')}
+                            disabled={busy || isMuted}
+                            onClick={() => {
+                              setEditingSource(i)
+                              setSourceDraft(r.source)
+                            }}
+                          >
+                            <FilePenLine size={15} />
+                          </button>
+                        )}
+                        {editing !== i && editingSource !== i && (
+                          <button
                             class="icon-button"
                             title={t('校对译文', 'Edit translation')}
-                            disabled={busy}
-                            onClick={(e) => {
-                              e.stopPropagation()
+                            disabled={busy || isMuted}
+                            onClick={() => {
                               setEditing(i)
                               setDraft(values[i] || (markerList(r.source) ? r.source : ''))
                             }}
                           >
                             <Pencil size={15} />
                           </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  {(mode === 'dual' || !values[i] || editing === i) && (
-                    <p dir="auto">{display(r, r.source)}</p>
-                  )}
-                  {editing === i ? (
-                    <div class="doc-edit">
-                      <textarea
-                        autoFocus
-                        aria-label={t('校对译文', 'Edit translation')}
-                        class="control"
-                        dir="auto"
-                        value={draft}
-                        rows={Math.min(8, Math.max(2, Math.ceil(draft.length / 45)))}
-                        maxLength={50000}
-                        onInput={(e) => setDraft(e.currentTarget.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') setEditing(undefined)
-                          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                            e.preventDefault()
-                            saveEdit(i)
-                          }
-                        }}
-                      />
-                      {markerList(r.source) && (
-                        <small>
-                          {t(
-                            '按原顺序保留所有 ⟦数字⟧ 格式标记。',
-                            'Keep every ⟦number⟧ formatting marker in its original order.',
-                          )}
-                        </small>
-                      )}
-                      <div class="button-group">
-                        <button class="secondary" onClick={() => setEditing(undefined)}>
-                          {t('取消', 'Cancel')}
-                        </button>
-                        <button class="primary" disabled={!draft.trim()} onClick={() => saveEdit(i)}>
-                          <Check size={15} />
-                          {t('保存校对', 'Apply edit')}
-                        </button>
+                        )}
                       </div>
                     </div>
-                  ) : values[i] ? (
-                    <p dir="auto" lang={s.target} class="translated">
-                      {display(r, values[i])}
-                    </p>
-                  ) : errors[i] ? (
-                    <small class="warning">{errors[i]}</small>
-                  ) : null}
-                </div>
-              ))}
+                    {editingSource === i ? (
+                      <div class="doc-edit">
+                        <textarea
+                          autoFocus
+                          aria-label={t('编辑原文', 'Edit source')}
+                          class="control"
+                          dir="auto"
+                          value={sourceDraft}
+                          rows={Math.min(8, Math.max(2, Math.ceil(sourceDraft.length / 45)))}
+                          maxLength={MAX_ROW_CHARS}
+                          onInput={(e) => setSourceDraft(e.currentTarget.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              setEditingSource(undefined)
+                              setSourceDraft('')
+                            }
+                            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                              e.preventDefault()
+                              saveSourceEdit(i)
+                            }
+                          }}
+                        />
+                        <div class="button-group">
+                          <button
+                            class="secondary"
+                            onClick={() => {
+                              setEditingSource(undefined)
+                              setSourceDraft('')
+                            }}
+                          >
+                            {t('取消', 'Cancel')}
+                          </button>
+                          <button
+                            class="primary"
+                            disabled={!sourceDraft.trim()}
+                            onClick={() => saveSourceEdit(i)}
+                          >
+                            <Check size={15} />
+                            {t('保存原文', 'Apply source')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      (mode === 'dual' || !values[i] || editing === i) && (
+                        <p dir="auto">{display(r, r.source)}</p>
+                      )
+                    )}
+                    {editing === i ? (
+                      <div class="doc-edit">
+                        <textarea
+                          autoFocus
+                          aria-label={t('校对译文', 'Edit translation')}
+                          class="control"
+                          dir="auto"
+                          value={draft}
+                          rows={Math.min(8, Math.max(2, Math.ceil(draft.length / 45)))}
+                          maxLength={50000}
+                          onInput={(e) => setDraft(e.currentTarget.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') setEditing(undefined)
+                            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                              e.preventDefault()
+                              saveEdit(i)
+                            }
+                          }}
+                        />
+                        {markerList(r.source) && (
+                          <small>
+                            {t(
+                              '按原顺序保留所有 ⟦数字⟧ 格式标记。',
+                              'Keep every ⟦number⟧ formatting marker in its original order.',
+                            )}
+                          </small>
+                        )}
+                        <div class="button-group">
+                          <button class="secondary" onClick={() => setEditing(undefined)}>
+                            {t('取消', 'Cancel')}
+                          </button>
+                          <button class="primary" disabled={!draft.trim()} onClick={() => saveEdit(i)}>
+                            <Check size={15} />
+                            {t('保存校对', 'Apply edit')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : values[i] ? (
+                      <p dir="auto" lang={s.target} class={'translated' + (isStale ? ' stale' : '')}>
+                        {display(r, values[i])}
+                      </p>
+                    ) : errors[i] ? (
+                      <small class="warning">{errors[i]}</small>
+                    ) : null}
+                  </div>
+                )
+              })}
             </div>
           </div>
           <section class="card foot-row doc-export">
@@ -1343,7 +1723,7 @@ export function Documents({
                         '仅保留页面图像，未译处保留原文。',
                         'Image only. Untranslated regions stay intact.',
                       )
-                    : done < rows.length
+                    : done < activeCount
                       ? t(
                           '未翻译的部分将保留原文。',
                           'Untranslated text stays in the original language.',
@@ -1386,13 +1766,15 @@ export function Documents({
       {printing && (
         <section class="print-only">
           <h1>{file?.name}</h1>
-          {rows.map((r, i) => (
-            <section key={i}>
-              {r.label && <small dir="ltr">{r.label}</small>}
-              {(mode === 'dual' || !values[i]) && <p dir="auto">{display(r, r.source)}</p>}
-              {values[i] && <p dir="auto">{display(r, values[i])}</p>}
-            </section>
-          ))}
+          {rows.map((r, i) =>
+            muted.has(i) ? null : (
+              <section key={i}>
+                {r.label && <small dir="ltr">{r.label}</small>}
+                {(mode === 'dual' || !values[i]) && <p dir="auto">{display(r, r.source)}</p>}
+                {values[i] && <p dir="auto">{display(r, values[i])}</p>}
+              </section>
+            ),
+          )}
         </section>
       )}
     </>
