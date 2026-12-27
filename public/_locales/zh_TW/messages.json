@@ -49,5 +49,8 @@
   },
   "badgeError": {
     "message": "Open Translate · 開譯 — 翻譯出錯"
+  },
+  "toggleMode": {
+    "message": "切換雙語對照 / 僅譯文"
   }
 }

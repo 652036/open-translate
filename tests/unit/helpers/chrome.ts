@@ -63,6 +63,7 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
   let removeAllError: Error | null = null
   let localGetError: Error | null = null
   let messagesMap: Record<string, string> = {}
+  let commandsList: chrome.commands.Command[] = []
   let runtimeSendHandler: ((message: unknown) => unknown | Promise<unknown>) | null = null
   let tabSendHandler: ((tabId: number, message: unknown) => unknown | Promise<unknown>) | null = null
 
@@ -239,6 +240,9 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
       },
     },
     commands: {
+      async getAll() {
+        return commandsList.map((c) => ({ ...c }))
+      },
       onCommand: {
         addListener(listener: CommandListener) {
           commandListeners.add(listener)
@@ -308,6 +312,9 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     setMessages(map: Record<string, string>) {
       messagesMap = { ...map }
     },
+    setCommands(list: chrome.commands.Command[]) {
+      commandsList = list.map((c) => ({ ...c }))
+    },
     setRuntimeSendHandler(handler: ((message: unknown) => unknown | Promise<unknown>) | null) {
       runtimeSendHandler = handler
     },
@@ -375,6 +382,7 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
       removeAllError = null
       localGetError = null
       messagesMap = {}
+      commandsList = []
       runtimeSendHandler = null
       tabSendHandler = null
       sessionQuotaBytes = options.sessionQuotaBytes ?? 10 * 1024 * 1024

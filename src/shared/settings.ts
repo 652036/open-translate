@@ -1,3 +1,4 @@
+import { normalizeShortcut, userscriptCommands, type ShortcutSettings } from './shortcuts'
 import { type Lang, type Source, langCodes } from './languages'
 import {
   type EngineId,
@@ -20,6 +21,7 @@ export type Rule = {
   captionSelector?: string
   style?: (typeof translationStyles)[number]
   target?: Lang
+  disableShortcuts?: boolean
 }
 export type Term = { from: string; to: string; target?: Lang }
 export type Bookmark = {
@@ -62,6 +64,7 @@ export type Settings = {
   autoTranslate: boolean
   rules: Rule[]
   glossary: Term[]
+  shortcuts: ShortcutSettings
 }
 export function defaults(locale = 'zh'): Settings {
   const chinese = locale.toLowerCase().startsWith('zh')
@@ -95,6 +98,7 @@ export function defaults(locale = 'zh'): Settings {
     autoTranslate: false,
     rules: [],
     glossary: [],
+    shortcuts: { enabled: true, bindings: {} },
   }
 }
 function pick<T extends string>(list: readonly T[], value: unknown, fallback: T): T {
@@ -210,7 +214,21 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
         captionSelector: clean(raw.captionSelector, 256) || undefined,
         style: translationStyles.find((v) => v === raw.style),
         target: langCodes.includes(raw.target as Lang) ? (raw.target as Lang) : undefined,
+        disableShortcuts: raw.disableShortcuts === true ? true : undefined,
       })
+    }
+  }
+  if (record(value.shortcuts)) {
+    if (typeof value.shortcuts.enabled === 'boolean') result.shortcuts.enabled = value.shortcuts.enabled
+    if (record(value.shortcuts.bindings)) {
+      for (const cmd of userscriptCommands) {
+        const raw = value.shortcuts.bindings[cmd]
+        if (raw === '') result.shortcuts.bindings[cmd] = ''
+        else if (typeof raw === 'string') {
+          const normalized = normalizeShortcut(raw)
+          if (normalized) result.shortcuts.bindings[cmd] = normalized
+        }
+      }
     }
   }
   if (Array.isArray(value.glossary)) {
@@ -254,6 +272,8 @@ export function importPreferences(input: unknown, current: Settings): Settings {
   s.pageCaptions = current.pageCaptions
   s.captionPreload = current.captionPreload
   s.autoTranslate = current.autoTranslate
+  // Keep the user's keyboard triggers when opening a settings file.
+  s.shortcuts = current.shortcuts
   s.minuteLimits = current.minuteLimits
   return s
 }

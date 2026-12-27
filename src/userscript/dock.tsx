@@ -3,6 +3,7 @@ import { Languages, RotateCcw, Settings2, Star, X } from 'lucide-preact'
 import type { PageState } from '../shared/messages'
 import { engine } from '../shared/catalog'
 import { matchingRule } from '../shared/settings'
+import { effectiveUserscriptBinding, formatShortcutText } from '../shared/shortcuts'
 import { languageName, useSession } from '../ui/common'
 import { dockKey, read } from './runtime'
 
@@ -71,12 +72,22 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
   const edge = options.side
   const top = Math.max(6, Math.min(height - size - 6, Math.round(center - size / 2)))
   const enabled = page.running
-  const target = matchingRule(s.rules, location.hostname)?.target ?? s.target
+  const rule = matchingRule(s.rules, location.hostname)
+  const target = rule?.target ?? s.target
   const label = enabled
     ? t('显示原文', 'Show original')
     : t('翻译成', 'Translate to ') + languageName(target, s.locale)
   const desc = options.click === 'panel' ? t('打开翻译面板', 'Open translation panel') : label
-  const shortcut = options.click === 'panel' ? 'Alt+S' : 'Alt+A'
+  const shortcut = formatShortcutText(
+    effectiveUserscriptBinding(
+      s.shortcuts,
+      options.click === 'panel' ? 'panel' : 'toggle',
+      rule?.disableShortcuts,
+    ),
+  )
+  const panelShortcut = formatShortcutText(
+    effectiveUserscriptBinding(s.shortcuts, 'panel', rule?.disableShortcuts),
+  )
   const disclosure =
     !config.approved && options.click === 'translate' && !enabled
       ? (s.pageCaptions
@@ -146,7 +157,7 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
         aria-description={disclosure}
         aria-busy={progress || false}
         aria-pressed={enabled}
-        aria-keyshortcuts={shortcut}
+        aria-keyshortcuts={shortcut || undefined}
         data-ot-ball=""
         onTouchStart={(e) => {
           // Pointer-up handles taps. Suppress the delayed compatibility click, which
@@ -238,7 +249,11 @@ export function Dock({ options, update, page, toggle, panel, close, opened, heig
         <div class="ot-tools" aria-hidden={!hot}>
           <button
             tabIndex={hot ? 0 : -1}
-            title={t('翻译面板', 'Translation panel') + ' · Alt+S'}
+            title={
+              panelShortcut
+                ? t('翻译面板', 'Translation panel') + ' · ' + panelShortcut
+                : t('翻译面板', 'Translation panel')
+            }
             aria-label={t('翻译面板', 'Translation panel')}
             onPointerEnter={(e) => {
               if (e.isTrusted && e.pointerType === 'mouse' && !e.buttons)

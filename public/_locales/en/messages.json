@@ -49,5 +49,8 @@
   },
   "badgeError": {
     "message": "Open Translate — Translation error"
+  },
+  "toggleMode": {
+    "message": "Toggle bilingual / translation-only mode"
   }
 }

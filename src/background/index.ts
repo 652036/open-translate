@@ -22,6 +22,7 @@ import { engine, endpoint, originPattern } from '../shared/catalog'
 import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
+import { readExtensionCommands } from '../shared/shortcuts'
 import { TranslatorQueue } from './queue'
 import { cooldownKey, startsKey, type CooldownStore, type StartLog } from './rate'
 import { TabBadgeController, parseTabState } from './badge'
@@ -171,9 +172,10 @@ function isHttpPdfUrl(url?: string): url is string {
     return false
   }
 }
-async function setDisplayMode(mode: 'dual' | 'only') {
+async function setDisplayMode(requested: 'dual' | 'only' | 'toggle') {
   await locked(async () => {
     const old = await readState()
+    const mode = requested === 'toggle' ? (old.settings.mode === 'dual' ? 'only' : 'dual') : requested
     const next = await saveState(old, { patch: { mode } })
     queue.setLimits(next.settings.minuteLimits)
     return publicConfig(next)
@@ -254,6 +256,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
     !trusted &&
     ![
       'config',
+      'commands',
       'approve',
       'translate',
       'cancel',
@@ -297,6 +300,8 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       }
       return config
     }
+    case 'commands':
+      return readExtensionCommands()
     case 'translate':
       return remote(data as Protocol['translate'][0], sender)
     case 'cancel': {
@@ -511,6 +516,15 @@ chrome.commands.onCommand.addListener(async (name, tab) => {
   const active =
     tab?.id !== undefined ? tab : (await chrome.tabs.query({ active: true, currentWindow: true }))[0]
   if (active?.id === undefined) return
+  if (name === 'mode') {
+    try {
+      await setDisplayMode('toggle')
+      await pageMessage(active.id, 'mode')
+    } catch (err) {
+      failTab(active.id, err)
+    }
+    return
+  }
   if (name === 'toggle' && isHttpPdfUrl(active.url)) {
     handoff({ name: 'document.pdf', kind: 'pdf', url: active.url }).catch((err) =>
       failTab(active.id, err),
