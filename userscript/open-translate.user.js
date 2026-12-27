@@ -9256,7 +9256,7 @@
       options.senses
     )), masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, protectName, target, options.senses, names)), masked = protectNames(
       masked,
-      webChinese ? protectName : token,
+      options.webMT ? protectName : token,
       options.source,
       target,
       names,
@@ -9291,7 +9291,7 @@
 `);
     }
     let aliases = /* @__PURE__ */ new Map();
-    if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked))
+    if (options?.webMT && !/OTX\s*\d+\s*Q/i.test(masked))
       for (let [key] of parts.body.matchAll(marker)) {
         let value = plain(key);
         if (!value || !values.has(key) || aliases.has(key)) continue;
