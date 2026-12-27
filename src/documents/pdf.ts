@@ -133,7 +133,7 @@ function assembleLineText(segments: Segment[], dir: Direction, height: number): 
     const curr = ordered[i]
     const gap =
       dir === 'rtl' && !(ltrRun[i - 1] && ltrRun[i]) ? prev.left - curr.right : curr.left - prev.right
-    const needsSpace = gap > height * 0.16 && !/\s$/.test(text) && !/^\s/.test(curr.text)
+    const needsSpace = gap > height * 0.16 && !/\s$/.test(prev.text) && !/^\s/.test(curr.text)
     text += (needsSpace ? ' ' : '') + curr.text
   }
   return text
@@ -159,6 +159,11 @@ function dominantLineHeight(lines: Line[]): number {
   return weighted[weighted.length - 1].height
 }
 
+// A glyph-heavy page can contain tens of thousands of unrelated items.
+// Bound geometric lookups and retain source order when the layout is ambiguous.
+const NEARBY_LINES = 96
+const MAX_COLUMNS = 8
+
 function buildLines(items: Word[]): Line[] {
   const lines: MutableLine[] = []
   let index = 0
@@ -173,7 +178,8 @@ function buildLines(items: Word[]): Line[] {
 
     let target: MutableLine | undefined
     let promoteHost = false
-    for (let i = lines.length - 1; i >= 0; i--) {
+    const oldest = Math.max(0, lines.length - NEARBY_LINES)
+    for (let i = lines.length - 1; i >= oldest; i--) {
       const candidate = lines[i]
       const refHeight = Math.max(candidate.height, height)
       if (x > candidate.right + refHeight * 1.8 || right < candidate.left - refHeight * 1.8) continue
@@ -243,7 +249,8 @@ function columnOrder(lines: Line[]): Line[] {
   const pageMedianHeight = median(lines.map((l) => l.height))
 
   function hasParallelSibling(target: Line, idx: number): boolean {
-    for (let i = 0; i < lines.length; i++) {
+    const end = Math.min(lines.length, idx + NEARBY_LINES + 1)
+    for (let i = Math.max(0, idx - NEARBY_LINES); i < end; i++) {
       if (i === idx) continue
       const other = lines[i]
       if (
@@ -280,7 +287,7 @@ function columnOrder(lines: Line[]): Line[] {
       else prev.right = Math.max(prev.right, iv.right)
     }
 
-    if (merged.length < 2) return []
+    if (merged.length < 2 || merged.length > MAX_COLUMNS) return []
     const cuts: number[] = []
     for (let i = 1; i < merged.length; i++) {
       cuts.push((merged[i - 1].right + merged[i].left) / 2)
@@ -418,7 +425,6 @@ function pdfBlocks(items: Word[]) {
       bodyMargin = row.dir === 'rtl' ? row.right : row.left
     } else {
       prior.lines.push(row)
-      prior.fontHeight = dominantLineHeight(prior.lines)
       if (returnedToBody) bodyMargin = rowMargin
       if (
         (hyphenatedEnd.test(prior.source) && /^\p{Ll}/u.test(text)) ||
@@ -435,6 +441,9 @@ function pdfBlocks(items: Word[]) {
       prior.top = Math.max(prior.top, top)
     }
     last = row
+  }
+  for (const paragraph of paragraphs) {
+    paragraph.fontHeight = dominantLineHeight(paragraph.lines)
   }
   return paragraphs.filter((r) => hasWords(r.source))
 }

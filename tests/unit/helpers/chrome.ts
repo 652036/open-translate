@@ -15,10 +15,10 @@ type TabRemovedListener = (tabId: number) => void
 type TabUpdatedListener = (tabId: number, info: { status?: string }) => void
 type InstalledListener = () => void
 type ContextMenuClickListener = (
-  info: { menuItemId: string; srcUrl?: string },
-  tab?: { id?: number },
+  info: { menuItemId: string; srcUrl?: string; linkUrl?: string; pageUrl?: string },
+  tab?: { id?: number; url?: string },
 ) => void
-type CommandListener = (name: string, tab?: { id?: number }) => void
+type CommandListener = (name: string, tab?: { id?: number; url?: string }) => void
 
 function cloneValue<T>(value: T): T {
   return value === undefined ? value : structuredClone(value)
@@ -49,6 +49,13 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
   const createdTabs: Array<{ url?: string }> = []
   const tabMessages: Array<{ tabId: number; message: unknown }> = []
   const createdMenus: Array<Record<string, unknown>> = []
+  const badgeText = new Map<number, string>()
+  const badgeColor = new Map<number, string>()
+  const actionTitle = new Map<number, string>()
+  const actionCalls: Array<{
+    method: 'setBadgeText' | 'setBadgeBackgroundColor' | 'setTitle'
+    details: Record<string, unknown>
+  }> = []
   let grantedOrigins = new Set<string>()
   let allowPermissionRequest = true
   let tabsList: Array<Partial<chrome.tabs.Tab>> = []
@@ -238,6 +245,20 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
         },
       },
     },
+    action: {
+      async setBadgeText(details: { tabId?: number; text?: string }) {
+        actionCalls.push({ method: 'setBadgeText', details: { ...details } })
+        if (details.tabId !== undefined) badgeText.set(details.tabId, details.text ?? '')
+      },
+      async setBadgeBackgroundColor(details: { tabId?: number; color: string }) {
+        actionCalls.push({ method: 'setBadgeBackgroundColor', details: { ...details } })
+        if (details.tabId !== undefined) badgeColor.set(details.tabId, details.color)
+      },
+      async setTitle(details: { tabId?: number; title: string }) {
+        actionCalls.push({ method: 'setTitle', details: { ...details } })
+        if (details.tabId !== undefined) actionTitle.set(details.tabId, details.title)
+      },
+    },
     i18n: {
       getUILanguage() {
         return uiLanguage
@@ -256,6 +277,10 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     createdTabs,
     tabMessages,
     createdMenus,
+    badgeText,
+    badgeColor,
+    actionTitle,
+    actionCalls,
     setUILanguage(lang: string) {
       uiLanguage = lang
     },
@@ -320,10 +345,13 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
     emitInstalled() {
       for (const listener of installedListeners) listener()
     },
-    emitContextMenuClicked(info: { menuItemId: string; srcUrl?: string }, tab?: { id?: number }) {
+    emitContextMenuClicked(
+      info: { menuItemId: string; srcUrl?: string; linkUrl?: string; pageUrl?: string },
+      tab?: { id?: number; url?: string },
+    ) {
       for (const listener of contextMenuClickListeners) listener(info, tab)
     },
-    emitCommand(name: string, tab?: { id?: number }) {
+    emitCommand(name: string, tab?: { id?: number; url?: string }) {
       for (const listener of commandListeners) listener(name, tab)
     },
     resetData() {
@@ -336,6 +364,10 @@ export function createChromeFake(options: ChromeFakeOptions = {}) {
       createdTabs.length = 0
       tabMessages.length = 0
       createdMenus.length = 0
+      badgeText.clear()
+      badgeColor.clear()
+      actionTitle.clear()
+      actionCalls.length = 0
       grantedOrigins = new Set()
       allowPermissionRequest = true
       tabsList = []

@@ -54,6 +54,10 @@ export type Batch = Connection & {
   frame?: SelectionFrame
   group: string
 }
+export type TabState = Pick<
+  PageState,
+  'running' | 'busy' | 'done' | 'total' | 'failed' | 'lastError' | 'captions' | 'blocked'
+>
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
 export interface Protocol {
   speechWorker: [undefined, string]
@@ -73,6 +77,7 @@ export interface Protocol {
   capture: [undefined, string]
   sendImage: [string, boolean]
   pdf: [number, boolean]
+  tabState: [TabState, boolean]
 }
 export type Message<K extends keyof Protocol = keyof Protocol> = { type: K; data: Protocol[K][0] }
 export type ResponseEnvelope<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -93,10 +98,32 @@ export async function rpc<K extends keyof Protocol>(
 export function confirmProvider({ provider, connectionId }: Settings) {
   return rpc('approve', { provider, connectionId })
 }
+const nativeGroups = new Map<string, { controller: AbortController; users: number }>()
+
+async function withNativeGroup<T>(group: string, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const record = nativeGroups.get(group) ?? { controller: new AbortController(), users: 0 }
+  nativeGroups.set(group, record)
+  record.users++
+  try {
+    return await run(record.controller.signal)
+  } finally {
+    if (--record.users === 0 && nativeGroups.get(group) === record) nativeGroups.delete(group)
+  }
+}
+
 export async function testSavedService(s: Settings, group: string) {
   const target = s.target === 'en' ? 'zh-CN' : s.target
   if (s.provider === 'native')
-    return localTranslate({ ...s, glossary: [], enhance: false }, serviceSample, 'en', target)
+    return withNativeGroup(group, (signal) =>
+      localTranslate(
+        { ...s, glossary: [], enhance: false },
+        serviceSample,
+        'en',
+        target,
+        undefined,
+        signal,
+      ),
+    )
   const result = await rpc('translate', {
     provider: s.provider,
     connectionId: s.connectionId,
@@ -133,7 +160,12 @@ export async function translateWithSource(
 ): Promise<Translation> {
   const { source = s.source, target = s.target, hint } = options
   if (text.length > 30000) throw new Error('length')
-  if (s.provider === 'native') return { text: await localTranslate(s, text, source, target, hint) }
+  if (s.provider === 'native')
+    return {
+      text: await withNativeGroup(group, (signal) =>
+        localTranslate(s, text, source, target, hint, signal),
+      ),
+    }
   return rpc('translate', {
     text,
     group,
@@ -155,6 +187,11 @@ export async function translateWithSource(
   })
 }
 export function cancel(group: string) {
+  const record = nativeGroups.get(group)
+  if (record) {
+    nativeGroups.delete(group)
+    record.controller.abort()
+  }
   rpc('cancel', group).catch(() => {})
 }
 export function newGroup() {

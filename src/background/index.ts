@@ -24,6 +24,7 @@ import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
 import { TranslatorQueue } from './queue'
 import { cooldownKey, startsKey, type CooldownStore, type StartLog } from './rate'
+import { TabBadgeController, parseTabState } from './badge'
 
 // One log per browser session, shared by all tabs and restored after MV3 worker suspension.
 function sessionLog(key: string): StartLog {
@@ -64,6 +65,7 @@ const queue = new TranslatorQueue(
 )
 let generation = 0
 const groups = new Map<string, { controller: AbortController; users: number }>()
+const badges = new TabBadgeController()
 const extension = chrome.runtime.getURL('')
 const access = chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })
 access?.catch(() => {})
@@ -161,6 +163,23 @@ async function notifyTabs() {
   const tabs = await chrome.tabs.query({})
   for (const tab of tabs) if (tab.id !== undefined) pageMessage(tab.id, 'settings').catch(() => {})
 }
+function isHttpPdfUrl(url?: string): url is string {
+  if (!url || !/^https?:\/\//i.test(url)) return false
+  try {
+    return new URL(url).pathname.toLowerCase().endsWith('.pdf')
+  } catch {
+    return false
+  }
+}
+async function setDisplayMode(mode: 'dual' | 'only') {
+  await locked(async () => {
+    const old = await readState()
+    const next = await saveState(old, { patch: { mode } })
+    queue.setLimits(next.settings.minuteLimits)
+    return publicConfig(next)
+  })
+  await notifyTabs()
+}
 async function remote(data: Protocol['translate'][0], sender: chrome.runtime.MessageSender) {
   const { text, provider, source, target, hint, group } = data
   if (data.serviceTest && (!sender.url?.startsWith(extension) || text !== serviceSample))
@@ -169,32 +188,36 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
   if (typeof text !== 'string' || text.length > 30000 || !text.trim()) throw new Error('length')
   if ((source !== 'auto' && !langCodes.includes(source)) || !langCodes.includes(target))
     throw new Error('invalid')
-  const state = await readState()
-  const s = state.settings
-  if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
-  if (!approved(state)) throw new Error('consent')
-  if (sender.url && !sender.url.startsWith(extension)) {
-    const rule = matchingRule(s.rules, new URL(sender.url).hostname)
-    if (rule?.action === 'never') throw new Error('blocked')
-  }
-  const profile = s.profiles[provider]
-  if (
-    (engine(provider).custom || engine(provider).optional) &&
-    !(await chrome.permissions.contains({ origins: [originPattern(endpoint(provider, profile))] }))
-  )
-    throw new Error('permission')
-  if (start !== generation) throw new Error('changed')
-  // Scope consent at the transport boundary. Enabling the workspace option
-  // never authorises a content script to attach neighbouring text.
-  const prior = sender.url?.startsWith(extension)
-    ? profile?.context && data.previous
-    : sender.url && profile?.pageContext && data.webPrevious
-  const previous = contextExcerpt(prior, s.glossary, target)
   const name = `${sender.tab?.id}::${group}`
   const record = groups.get(name) ?? { controller: new AbortController(), users: 0 }
   groups.set(name, record)
   record.users++
   try {
+    const state = await readState()
+    if (start !== generation) throw new Error('changed')
+    if (record.controller.signal.aborted) throw new Error('cancelled')
+    const s = state.settings
+    if (provider !== s.provider || data.connectionId !== state.connectionId) throw new Error('changed')
+    if (!approved(state)) throw new Error('consent')
+    if (sender.url && !sender.url.startsWith(extension)) {
+      const rule = matchingRule(s.rules, new URL(sender.url).hostname)
+      if (rule?.action === 'never') throw new Error('blocked')
+    }
+    const profile = s.profiles[provider]
+    if (engine(provider).custom || engine(provider).optional) {
+      const allowed = await chrome.permissions.contains({
+        origins: [originPattern(endpoint(provider, profile))],
+      })
+      if (start !== generation) throw new Error('changed')
+      if (record.controller.signal.aborted) throw new Error('cancelled')
+      if (!allowed) throw new Error('permission')
+    }
+    // Scope consent at the transport boundary. Enabling the workspace option
+    // never authorises a content script to attach neighbouring text.
+    const prior = sender.url?.startsWith(extension)
+      ? profile?.context && data.previous
+      : sender.url && profile?.pageContext && data.webPrevious
+    const previous = contextExcerpt(prior, s.glossary, target)
     return await queue.translateWithSource(
       {
         provider,
@@ -239,6 +262,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       'capture',
       'sendImage',
       'speechWorker',
+      'tabState',
     ].includes(type)
   )
     throw new Error('invalid')
@@ -369,6 +393,13 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       if (!tab.url || !/^https?:\/\//i.test(tab.url)) throw new Error('unavailable')
       return handoff({ name: 'document.pdf', kind: 'pdf', url: tab.url })
     }
+    case 'tabState': {
+      if (sender.frameId !== 0 || typeof sender.tab?.id !== 'number') throw new Error('invalid')
+      const parsed = parseTabState(data)
+      if (!parsed) throw new Error('invalid')
+      badges.update(sender.tab.id, parsed)
+      return true
+    }
     default:
       throw new Error('invalid')
   }
@@ -389,41 +420,102 @@ function cancelTab(id: number) {
     }
   }
 }
-chrome.tabs.onRemoved.addListener(cancelTab)
-chrome.tabs.onUpdated.addListener((id, info) => {
-  if (info.status === 'loading') cancelTab(id)
+chrome.tabs.onRemoved.addListener((id) => {
+  cancelTab(id)
+  badges.clear(id, false)
 })
-const menus = [
+chrome.tabs.onUpdated.addListener((id, info) => {
+  if (info.status === 'loading') {
+    cancelTab(id)
+    badges.clear(id, true)
+  }
+})
+const pdfTargetPatterns = [
+  'http://*/*.pdf',
+  'https://*/*.pdf',
+  'http://*/*.pdf?*',
+  'https://*/*.pdf?*',
+  'http://*/*.PDF',
+  'https://*/*.PDF',
+  'http://*/*.PDF?*',
+  'https://*/*.PDF?*',
+]
+type ContextType = `${chrome.contextMenus.ContextType}`
+type MenuSpec = readonly [
+  id: string,
+  label: string,
+  contexts: readonly [ContextType, ...ContextType[]],
+  targetUrlPatterns?: readonly string[],
+]
+const menus: readonly MenuSpec[] = [
   ['toggle', 'translatePage', ['page']],
+  ['full', 'translateFull', ['page']],
+  ['captions', 'toggleCaptions', ['page', 'video']],
+  ['dual', 'modeDual', ['page']],
+  ['only', 'modeOnly', ['page']],
   ['selection', 'translateSelection', ['selection']],
   ['input', 'translateInput', ['editable']],
   ['image', 'translateImage', ['image']],
   ['screenshot', 'translateScreenshot', ['page', 'image']],
-] as const
+  ['pdf', 'translatePdf', ['link'], pdfTargetPatterns],
+]
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus
     .removeAll()
     .then(() => {
-      for (const [id, label, contexts] of menus)
+      for (const [id, label, contexts, targetUrlPatterns] of menus)
         chrome.contextMenus.create({
           id,
           title: chrome.i18n.getMessage(label),
           contexts: [...contexts],
           documentUrlPatterns: ['http://*/*', 'https://*/*', 'file:///*'],
+          ...(targetUrlPatterns ? { targetUrlPatterns: [...targetUrlPatterns] } : {}),
         })
     })
     .catch(() => {})
 })
+function failTab(tabId: number | undefined, error: unknown) {
+  if (tabId !== undefined) badges.showError(tabId, error)
+}
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === 'image' && info.srcUrl) {
-    if (/^https?:\/\//i.test(info.srcUrl))
-      handoff({ kind: 'image', url: info.srcUrl, name: 'image.png' }).catch(() => {})
-    else if (tab?.id) pageMessage(tab.id, 'screenshot').catch(() => {})
+  const tabId = tab?.id
+  const id = String(info.menuItemId)
+  if (id === 'dual' || id === 'only') {
+    setDisplayMode(id).catch((err) => failTab(tabId, err))
     return
   }
-  if (tab?.id) pageMessage(tab.id, info.menuItemId as Action).catch(() => {})
+  if (id === 'pdf') {
+    if (isHttpPdfUrl(info.linkUrl))
+      handoff({ name: 'document.pdf', kind: 'pdf', url: info.linkUrl }).catch((err) =>
+        failTab(tabId, err),
+      )
+    else failTab(tabId, new Error('unavailable'))
+    return
+  }
+  if (id === 'toggle') {
+    const pageUrl = tab?.url ?? info.pageUrl
+    if (isHttpPdfUrl(pageUrl)) {
+      handoff({ name: 'document.pdf', kind: 'pdf', url: pageUrl }).catch((err) => failTab(tabId, err))
+      return
+    }
+  }
+  if (id === 'image' && info.srcUrl) {
+    if (/^https?:\/\//i.test(info.srcUrl))
+      handoff({ kind: 'image', url: info.srcUrl, name: 'image.png' }).catch((err) => failTab(tabId, err))
+    else if (tabId !== undefined) pageMessage(tabId, 'screenshot').catch((err) => failTab(tabId, err))
+    return
+  }
+  if (tabId !== undefined) pageMessage(tabId, id as Action).catch((err) => failTab(tabId, err))
 })
 chrome.commands.onCommand.addListener(async (name, tab) => {
-  const active = tab?.id ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id
-  if (active !== undefined) pageMessage(active, name as Action).catch(() => {})
+  const active =
+    tab?.id !== undefined ? tab : (await chrome.tabs.query({ active: true, currentWindow: true }))[0]
+  if (active?.id === undefined) return
+  if (name === 'toggle' && isHttpPdfUrl(active.url)) {
+    handoff({ name: 'document.pdf', kind: 'pdf', url: active.url }).catch((err) =>
+      failTab(active.id, err),
+    )
+    return
+  }
+  pageMessage(active.id, name as Action).catch((err) => failTab(active.id, err))
 })

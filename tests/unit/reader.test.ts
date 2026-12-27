@@ -187,6 +187,7 @@ function matchSimple(el: FakeElement, raw: string): boolean {
 
 let querySelectorCount = 0
 let fragmentCreationCount = 0
+let getClientRectsCount = 0
 
 class FakeStyleDeclaration {
   private props = new Map<string, { value: string; priority: string }>()
@@ -359,9 +360,22 @@ class FakeElement extends FakeNode {
   getBoundingClientRect() {
     return { top: 0, bottom: 20, left: 0, right: 100, width: 100, height: 20 }
   }
+  getClientRects() {
+    getClientRectsCount++
+    return this.style.display === 'none' ? [] : [this.getBoundingClientRect()]
+  }
 }
 
 class FakeHTMLElement extends FakeElement {
+  get id(): string {
+    return this.getAttribute('id') ?? ''
+  }
+  set id(v: string) {
+    this.setAttribute('id', v)
+  }
+  get classList(): string[] {
+    return (this.getAttribute('class') ?? '').split(/\s+/).filter(Boolean)
+  }
   get isContentEditable(): boolean {
     for (let cur: FakeElement | null = this; cur; cur = cur.parentElement) {
       if (cur.hasAttribute('contenteditable')) {
@@ -503,9 +517,15 @@ fakeHtml.setAttribute('lang', 'en')
 const fakeBody = new FakeHTMLElement('body')
 fakeHtml.appendChild(fakeBody)
 
+const fakeDocEvents = new EventTarget()
+const fakeWinEvents = new EventTarget()
+
 const fakeDocument = {
   documentElement: fakeHtml,
   body: fakeBody,
+  addEventListener: fakeDocEvents.addEventListener.bind(fakeDocEvents),
+  removeEventListener: fakeDocEvents.removeEventListener.bind(fakeDocEvents),
+  dispatchEvent: fakeDocEvents.dispatchEvent.bind(fakeDocEvents),
   createElement(tag: string) {
     const lower = tag.toLowerCase()
     if (lower === 'br') return new FakeBRElement()
@@ -549,10 +569,20 @@ Object.assign(globalThis, {
   MutationObserver: FakeMutationObserver,
   IntersectionObserver: FakeIntersectionObserver,
   document: fakeDocument,
-  location: { hostname: 'example.com', pathname: '/article', origin: 'https://example.com' },
+  location: {
+    hostname: 'example.com',
+    pathname: '/article',
+    search: '',
+    hash: '',
+    origin: 'https://example.com',
+  },
+  CSS: { escape: (s: string) => s },
   window: {
     setTimeout: globalThis.setTimeout.bind(globalThis),
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    addEventListener: fakeWinEvents.addEventListener.bind(fakeWinEvents),
+    removeEventListener: fakeWinEvents.removeEventListener.bind(fakeWinEvents),
+    dispatchEvent: fakeWinEvents.dispatchEvent.bind(fakeWinEvents),
   },
   innerHeight: 900,
   getComputedStyle(el: FakeElement) {
@@ -1233,5 +1263,1078 @@ test('Reader probes one paragraph and stops after three network retries', async 
     reader.stop()
     sendMessageImpl = priorSend
     Object.assign(globalThis, { window: priorWindow, document: priorDocument })
+  }
+})
+
+test('Reader.paragraphContext populates webPrevious in translation-only mode after replaceSimpleText and conceal', async () => {
+  const priorSend = sendMessageImpl
+  try {
+    for (const provider of ['openai', 'deepl'] as const) {
+      const requests: Array<{ text: string; webPrevious?: string }> = []
+      sendMessageImpl = async (msg) => {
+        if (msg.type === 'translate') {
+          const data = msg.data as { text: string; webPrevious?: string }
+          requests.push({ text: data.text, webPrevious: data.webPrevious })
+          return { ok: true, value: { text: `ZH:${data.text}`, detected: 'en' } }
+        }
+        return { ok: true, value: undefined }
+      }
+
+      const p1 = el('p', {}, ['First plain paragraph for replacement.'])
+      const p2 = el('p', {}, ['Second ', el('em', {}, ['emphasized']), ' paragraph for conceal.'])
+      const p3 = el('p', {}, ['Third paragraph following concealed sibling.'])
+      resetBody(el('article', {}, [p1, p2, p3]))
+
+      const base = defaults()
+      const s = makeSettings({
+        mode: 'only' as const,
+        provider,
+        profiles: {
+          ...base.profiles,
+          [provider]: { ...base.profiles[provider], pageContext: true },
+        },
+      })
+
+      const reader = new Reader(s, undefined, () => {})
+      const io = intersectionObservers.at(-1)!
+      reader.start('full')
+
+      io.intersect(p1)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.equal(p1.querySelector('[data-open-translate]'), null, 'p1 should use replaceSimpleText')
+      assert.equal(p1.textContent, 'ZH:First plain paragraph for replacement.')
+
+      io.intersect(p2)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.ok(p2.querySelector('[data-open-translate]'), 'p2 should use conceal with host')
+      assert.equal(p2.querySelector('em')?.getAttribute('data-ot-concealed'), 'true')
+
+      io.intersect(p3)
+      await new Promise((r) => setTimeout(r, 20))
+
+      assert.equal(requests.length, 3)
+      assert.equal(requests[0].webPrevious, undefined)
+      assert.equal(
+        requests[1].webPrevious,
+        'First plain paragraph for replacement.',
+        `${provider} must receive verified replaceSimpleText source in webPrevious`,
+      )
+      assert.equal(
+        requests[2].webPrevious,
+        'Second ⟦0⟧emphasized⟦1⟧ paragraph for conceal.',
+        `${provider} must receive verified conceal source in webPrevious`,
+      )
+      reader.stop()
+    }
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader.paragraphContext skips placeAfter translation hosts for flex-nowrap and grid headings and paragraphs', async () => {
+  const priorSend = sendMessageImpl
+  try {
+    const headingStyles: Array<Record<string, string>> = [
+      { display: 'flex', flexDirection: 'row', flexWrap: 'nowrap' },
+      { display: 'grid' },
+    ]
+    for (const headingStyle of headingStyles) {
+      const llmRequests: Array<{ text: string; webPrevious?: string }> = []
+      sendMessageImpl = async (msg) => {
+        if (msg.type === 'translate') {
+          const data = msg.data as { text: string; webPrevious?: string }
+          llmRequests.push({ text: data.text, webPrevious: data.webPrevious })
+          return { ok: true, value: { text: `ZH:${data.text}`, detected: 'en' } }
+        }
+        return { ok: true, value: undefined }
+      }
+
+      const h2 = el('h2', {}, ['River kayaking guide'])
+      h2.computedStyle = headingStyle
+      const p1 = el('p', {}, ['The bank was muddy after rain.'])
+      const article = el('article', {}, [h2, p1])
+      article.computedStyle = { display: 'block' }
+      resetBody(article)
+
+      const base = defaults()
+      const llmSettings = makeSettings({
+        mode: 'dual' as const,
+        provider: 'openai' as const,
+        profiles: {
+          ...base.profiles,
+          openai: { ...base.profiles.openai, pageContext: true },
+        },
+      })
+      const llmReader = new Reader(llmSettings, undefined, () => {})
+      const llmIo = intersectionObservers.at(-1)!
+      llmReader.start('full')
+
+      llmIo.intersect(h2)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.equal(
+        (h2.nextElementSibling as FakeHTMLElement | null)?.dataset.openTranslate,
+        'translation',
+        'heading must render with placeAfter sibling host',
+      )
+
+      llmIo.intersect(p1)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.equal(llmRequests[1].webPrevious, 'River kayaking guide')
+      llmReader.stop()
+
+      // Verify web provider localContext and sense extraction after placeAfter heading.
+      const webRequests: Array<{ text: string; senses?: string[] }> = []
+      sendMessageImpl = async (msg) => {
+        if (msg.type === 'translate') {
+          const data = msg.data as { text: string; senses?: string[] }
+          webRequests.push({ text: data.text, senses: data.senses })
+          return { ok: true, value: { text: `ZH:${data.text}`, detected: 'en' } }
+        }
+        return { ok: true, value: undefined }
+      }
+
+      const webH2 = el('h2', {}, ['River kayaking guide'])
+      webH2.computedStyle = headingStyle
+      const webP1 = el('p', {}, ['The bank was muddy after rain.'])
+      const webArticle = el('article', {}, [webH2, webP1])
+      webArticle.computedStyle = { display: 'block' }
+      resetBody(webArticle)
+
+      const webReader = new Reader(
+        makeSettings({ mode: 'dual', provider: 'google', enhance: true }),
+        undefined,
+        () => {},
+      )
+      const webIo = intersectionObservers.at(-1)!
+      webReader.start('full')
+
+      webIo.intersect(webH2)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.equal(
+        (webH2.nextElementSibling as FakeHTMLElement | null)?.dataset.openTranslate,
+        'translation',
+      )
+
+      webIo.intersect(webP1)
+      await new Promise((r) => setTimeout(r, 20))
+      assert.deepEqual(webRequests[1].senses, ['river'])
+      webReader.stop()
+    }
+
+    // Unrelated sibling elements still act as section boundaries and are not skipped.
+    const boundaryH2 = el('h2', {}, ['River kayaking guide'])
+    boundaryH2.computedStyle = { display: 'grid' }
+    const divider = el('div', {}, ['Section divider'])
+    const afterDivider = el('p', {}, ['The bank was steep.'])
+    const boundaryArticle = el('article', {}, [boundaryH2, divider, afterDivider])
+    boundaryArticle.computedStyle = { display: 'block' }
+    resetBody(boundaryArticle)
+
+    const base = defaults()
+    const boundaryRequests: Array<{ text: string; webPrevious?: string }> = []
+    sendMessageImpl = async (msg) => {
+      if (msg.type === 'translate') {
+        const data = msg.data as { text: string; webPrevious?: string }
+        boundaryRequests.push({ text: data.text, webPrevious: data.webPrevious })
+        return { ok: true, value: { text: `ZH:${data.text}`, detected: 'en' } }
+      }
+      return { ok: true, value: undefined }
+    }
+    const boundaryReader = new Reader(
+      makeSettings({
+        mode: 'dual',
+        provider: 'openai',
+        profiles: { ...base.profiles, openai: { ...base.profiles.openai, pageContext: true } },
+      }),
+      undefined,
+      () => {},
+    )
+    const boundaryIo = intersectionObservers.at(-1)!
+    boundaryReader.start('full')
+    boundaryIo.intersect(boundaryH2)
+    await new Promise((r) => setTimeout(r, 20))
+    boundaryIo.intersect(afterDivider)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(boundaryRequests[1].webPrevious, undefined)
+    boundaryReader.stop()
+
+    // When a rendered <p> itself uses placeAfter, following-sibling localContext skips its translation host.
+    sendMessageImpl = async (msg) => {
+      if (msg.type === 'translate') {
+        const text = (msg.data as { text: string }).text
+        return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+      }
+      return { ok: true, value: undefined }
+    }
+    const flexP1 = el('p', {}, ['The bank was steep.'])
+    flexP1.computedStyle = { display: 'flex', flexDirection: 'row', flexWrap: 'nowrap' }
+    const nextP2 = el('p', {}, ['The river flooded overnight.'])
+    const flexArticle = el('article', {}, [flexP1, nextP2])
+    flexArticle.computedStyle = { display: 'block' }
+    resetBody(flexArticle)
+
+    const followReader = new Reader(
+      makeSettings({ mode: 'dual', provider: 'google', enhance: true }),
+      undefined,
+      () => {},
+    )
+    const followIo = intersectionObservers.at(-1)!
+    followReader.start('full')
+    followIo.intersect(flexP1)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(
+      (flexP1.nextElementSibling as FakeHTMLElement | null)?.dataset.openTranslate,
+      'translation',
+      'flex-nowrap paragraph must render with placeAfter sibling host',
+    )
+
+    const p1Item = (
+      followReader as unknown as {
+        tasks: Map<HTMLElement, Array<{ item: unknown }>>
+        paragraphContext: (item: unknown) => { localContext?: string } | undefined
+      }
+    ).tasks.get(flexP1 as unknown as HTMLElement)![0].item
+    const ctx = (
+      followReader as unknown as {
+        paragraphContext: (item: unknown) => { localContext?: string } | undefined
+      }
+    ).paragraphContext(p1Item)
+    assert.equal(ctx?.localContext, 'The river flooded overnight.')
+    followReader.stop()
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader.paragraphContext omits mutated, hidden, excluded, or editable rendered siblings in translation-only mode', async () => {
+  const priorSend = sendMessageImpl
+  try {
+    sendMessageImpl = async (msg) => {
+      if (msg.type === 'translate') {
+        const text = (msg.data as { text: string }).text
+        return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+      }
+      return { ok: true, value: undefined }
+    }
+
+    const base = defaults()
+    const llmSettings = makeSettings({
+      mode: 'only' as const,
+      provider: 'openai' as const,
+      profiles: {
+        ...base.profiles,
+        openai: { ...base.profiles.openai, pageContext: true },
+      },
+    })
+    const rule = { domain: 'example.com', action: 'auto' as const, exclude: '.secret' }
+
+    const runCase = async (
+      makeSibling: () => FakeHTMLElement,
+      mutate: (sibling: FakeHTMLElement) => void,
+    ) => {
+      const p1 = makeSibling()
+      const p2 = el('p', {}, ['Following paragraph checking context.'])
+      resetBody(el('article', {}, [p1, p2]))
+
+      const reader = new Reader(llmSettings, rule, () => {})
+      const io = intersectionObservers.at(-1)!
+      reader.start('full')
+      io.intersect(p1)
+      await new Promise((r) => setTimeout(r, 20))
+
+      const p2Item = (
+        reader as unknown as {
+          tasks: Map<HTMLElement, Array<{ item: unknown }>>
+        }
+      ).tasks.get(p2 as unknown as HTMLElement)![0].item
+      const getCtx = () =>
+        (
+          reader as unknown as {
+            paragraphContext: (item: unknown) => { webPrevious?: string } | undefined
+          }
+        ).paragraphContext(p2Item)
+
+      // Control: before mutation, webPrevious is populated.
+      assert.ok(getCtx()?.webPrevious, 'control should populate webPrevious before mutation')
+
+      mutate(p1)
+      const after = getCtx()?.webPrevious
+      reader.stop()
+      return after
+    }
+
+    // 1. Overwriting a replaceSimpleText text node
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Simple replaced paragraph.']),
+        (p1) => {
+          ;(p1.firstChild as FakeText).data = 'Page overwrote this text.'
+        },
+      ),
+      undefined,
+    )
+
+    // 2. Editing a concealed text node
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Concealed ', el('em', {}, ['italic']), ' paragraph.']),
+        (p1) => {
+          ;(p1.firstChild as FakeText).data = 'Injected text'
+        },
+      ),
+      undefined,
+    )
+
+    // 3. Editing a concealed HTMLElement's text
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Concealed ', el('em', {}, ['italic']), ' paragraph.']),
+        (p1) => {
+          p1.querySelector('em')!.textContent = 'mutated'
+        },
+      ),
+      undefined,
+    )
+
+    // 4. Removing data-ot-concealed from a concealed HTMLElement
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Concealed ', el('em', {}, ['italic']), ' paragraph.']),
+        (p1) => {
+          p1.querySelector('em')!.removeAttribute('data-ot-concealed')
+        },
+      ),
+      undefined,
+    )
+
+    // 5. Marking rendered sibling hidden, aria-hidden, inert, translate=no, .notranslate, rule-excluded, or contenteditable
+    for (const mutate of [
+      (p1: FakeHTMLElement) => p1.setAttribute('hidden', ''),
+      (p1: FakeHTMLElement) => p1.setAttribute('aria-hidden', 'true'),
+      (p1: FakeHTMLElement) => p1.setAttribute('inert', ''),
+      (p1: FakeHTMLElement) => p1.setAttribute('translate', 'no'),
+      (p1: FakeHTMLElement) => p1.setAttribute('class', 'notranslate'),
+      (p1: FakeHTMLElement) => p1.setAttribute('class', 'secret'),
+      (p1: FakeHTMLElement) => p1.setAttribute('contenteditable', 'true'),
+      (p1: FakeHTMLElement) => {
+        p1.style.display = 'none'
+      },
+      (p1: FakeHTMLElement) => {
+        p1.style.visibility = 'hidden'
+      },
+      (p1: FakeHTMLElement) => {
+        p1.style.opacity = '0'
+      },
+    ]) {
+      assert.equal(await runCase(() => el('p', {}, ['Simple replaced paragraph.']), mutate), undefined)
+    }
+
+    // 6. display: contents remains eligible via shared hidden() helper
+    assert.equal(
+      await runCase(
+        () => el('p', {}, ['Display contents paragraph.']),
+        (p1) => {
+          p1.style.display = 'contents'
+          p1.checkVisibility = () => false
+        },
+      ),
+      'Display contents paragraph.',
+    )
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader recovers from loading skeleton, promotes include to main, and untracks non-article chrome', async () => {
+  const priorSend = sendMessageImpl
+  const calls: string[] = []
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      calls.push(text)
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+  try {
+    location.pathname = '/post-1'
+    location.search = ''
+    location.hash = ''
+
+    const banner = el('div', { class: 'site-banner' }, [
+      el('p', {}, ['Sitewide announcement banner outside main content.']),
+    ])
+    const oldMain = el('main', {}, [el('p', {}, ['Initial article paragraph on post one.'])])
+    resetBody(banner, oldMain)
+
+    const reader = new Reader(makeSettings({ scope: 'article' }), undefined, () => {})
+    const obs = observers.at(-1)!
+    const io = intersectionObservers.at(-1)!
+    const internal = reader as unknown as { include: string; tasks: Map<HTMLElement, unknown[]> }
+
+    reader.start('article')
+    assert.equal(internal.include, 'main,[role=main]')
+    assert.equal(reader.stats.total, 1)
+
+    // Navigate to /post-2 with a loading skeleton (< 3 paragraphs, no <main> or <article>).
+    location.pathname = '/post-2'
+    oldMain.remove()
+    const spinner = el('div', { class: 'skeleton' }, [el('p', {}, ['Loading next article...'])])
+    fakeBody.appendChild(spinner)
+    obs.emit([
+      {
+        type: 'childList',
+        target: fakeBody as unknown as Node,
+        addedNodes: [spinner] as unknown as NodeList,
+        removedNodes: [oldMain] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+
+    // During loading skeleton, include falls back to '' and non-article banner is temporarily tracked.
+    assert.equal(internal.include, '')
+    assert.ok(internal.tasks.has(banner.firstElementChild as unknown as HTMLElement))
+
+    // New <main> mounts and skeleton unmounts.
+    spinner.remove()
+    const p1 = el('p', {}, ['First paragraph of the second article after loading.'])
+    const p2 = el('p', {}, ['Second paragraph of the second article after loading.'])
+    const newMain = el('main', {}, [p1, p2])
+    fakeBody.appendChild(newMain)
+    obs.emit([
+      {
+        type: 'childList',
+        target: fakeBody as unknown as Node,
+        addedNodes: [newMain] as unknown as NodeList,
+        removedNodes: [spinner] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+
+    assert.equal(internal.include, 'main,[role=main]')
+    assert.equal(
+      internal.tasks.has(banner.firstElementChild as unknown as HTMLElement),
+      false,
+      'non-article banner task must be untracked once main mounts',
+    )
+    assert.equal(reader.stats.total, 2)
+
+    io.intersect(p1)
+    io.intersect(p2)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 2)
+    assert.deepEqual(calls, [
+      'First paragraph of the second article after loading.',
+      'Second paragraph of the second article after loading.',
+    ])
+    reader.stop()
+  } finally {
+    location.pathname = '/article'
+    location.search = ''
+    location.hash = ''
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader avoids synchronous region reflow and stale pre-unmount article lock-in', async () => {
+  const priorSend = sendMessageImpl
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+  try {
+    location.pathname = '/route-1'
+    location.search = ''
+    location.hash = ''
+
+    const oldArticle = el('article', {}, [
+      el('p', {}, ['Old article paragraph one with enough text to be substantial in length.']),
+      el('p', {}, ['Old article paragraph two with enough text to be substantial in length.']),
+      el('p', {}, ['Old article paragraph three with enough text to be substantial in length.']),
+    ])
+    resetBody(oldArticle)
+
+    const reader = new Reader(makeSettings({ scope: 'article' }), undefined, () => {})
+    const obs = observers.at(-1)!
+    const io = intersectionObservers.at(-1)!
+    const internal = reader as unknown as { include: string }
+
+    reader.start('article')
+    assert.equal(internal.include, 'article')
+
+    // Route changes and progress bar mutates BEFORE old <article> unmounts.
+    location.pathname = '/route-2'
+    const progressBar = el('div', { class: 'progress-bar' }, [])
+    fakeBody.appendChild(progressBar)
+    getClientRectsCount = 0
+    obs.emit([
+      {
+        type: 'childList',
+        target: fakeBody as unknown as Node,
+        addedNodes: [progressBar] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    assert.equal(
+      getClientRectsCount,
+      0,
+      'onMutation must not synchronously evaluate region() / getClientRects()',
+    )
+
+    // Before the debounce timer fires, old <article> unmounts and new <main> mounts.
+    oldArticle.remove()
+    const newP1 = el('p', {}, ['New route main paragraph one.'])
+    const newP2 = el('p', {}, ['New route main paragraph two.'])
+    const newMain = el('main', {}, [newP1, newP2])
+    fakeBody.appendChild(newMain)
+    obs.emit([
+      {
+        type: 'childList',
+        target: fakeBody as unknown as Node,
+        addedNodes: [newMain] as unknown as NodeList,
+        removedNodes: [oldArticle] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+
+    assert.equal(internal.include, 'main,[role=main]')
+    assert.equal(reader.stats.total, 2)
+    io.intersect(newP1)
+    io.intersect(newP2)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 2)
+
+    reader.stop()
+  } finally {
+    location.pathname = '/article'
+    location.search = ''
+    location.hash = ''
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader refreshes region on hash-only route transitions and detaches listeners on stop', async () => {
+  const priorSend = sendMessageImpl
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+  try {
+    location.pathname = '/spa'
+    location.search = ''
+    location.hash = '#/view-1'
+
+    const oldView = el('article', {}, [el('p', {}, ['First hash view paragraph.'])])
+    resetBody(oldView)
+
+    const reader = new Reader(makeSettings({ scope: 'article' }), undefined, () => {})
+    const io = intersectionObservers.at(-1)!
+    const internal = reader as unknown as { include: string; path: string }
+
+    reader.start('article')
+    assert.equal(internal.include, 'article')
+    assert.equal(internal.path, '/spa#/view-1')
+
+    // Hash-only route transition: swap DOM and fire hashchange without emitting MutationObserver records.
+    location.hash = '#/view-2'
+    oldView.remove()
+    const newP = el('p', {}, ['Second hash view paragraph inside main.'])
+    const newView = el('main', {}, [newP])
+    fakeBody.appendChild(newView)
+    window.dispatchEvent(new Event('hashchange'))
+    await waitFlush()
+
+    assert.equal(internal.path, '/spa#/view-2')
+    assert.equal(internal.include, 'main,[role=main]')
+    assert.equal(reader.stats.total, 1)
+    io.intersect(newP)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 1)
+
+    // After stop(), hashchange/popstate listeners must be detached.
+    reader.stop()
+    location.hash = '#/view-3'
+    window.dispatchEvent(new Event('hashchange'))
+    window.dispatchEvent(new Event('popstate'))
+    await waitFlush()
+    assert.equal(reader.stats.total, 0)
+    assert.equal(internal.path, '/spa#/view-2')
+  } finally {
+    location.pathname = '/article'
+    location.search = ''
+    location.hash = ''
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader retries CSS-hidden intersecting paragraphs on opacity/display reveal and caps permanently hidden polling', async () => {
+  const priorSend = sendMessageImpl
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+  try {
+    const fadeP = el('p', { style: 'opacity: 0' }, ['Fading in paragraph.'])
+    const expandP = el('p', { style: 'display: none' }, ['Expanding display paragraph.'])
+    resetBody(el('main', {}, [fadeP, expandP]))
+
+    const reader = new Reader(makeSettings({ scope: 'article' }), undefined, () => {})
+    const io = intersectionObservers.at(-1)!
+    const internal = reader as unknown as { deferred: Map<HTMLElement, number>; revealTimer: number }
+
+    reader.start('article')
+    assert.equal(reader.stats.total, 2)
+
+    // Both intersect while CSS-hidden -> deferred instead of stranded.
+    io.intersect(fadeP)
+    io.intersect(expandP)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 0)
+    assert.equal(internal.deferred.size, 2)
+
+    // Reveal expandP via display: block + transitionend -> translates immediately.
+    expandP.style.display = 'block'
+    document.dispatchEvent(new Event('transitionend'))
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 1)
+    assert.equal(internal.deferred.size, 1)
+
+    // Reveal fadeP via opacity: 1 without any DOM event -> bounded retry timer translates it automatically.
+    fadeP.style.opacity = '1'
+    await new Promise((r) => setTimeout(r, 220))
+    assert.equal(reader.stats.done, 2)
+    assert.equal(internal.deferred.size, 0)
+
+    // Permanently hidden element stops polling after bounded checks and leaves no timer after stop().
+    const permHidden = el('p', { style: 'display: none' }, ['Permanently hidden tab content.'])
+    fakeBody.firstElementChild!.appendChild(permHidden)
+    const obs = observers.at(-1)!
+    obs.emit([
+      {
+        type: 'childList',
+        target: fakeBody.firstElementChild as unknown as Node,
+        addedNodes: [permHidden] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+    io.intersect(permHidden)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(internal.deferred.size, 1)
+
+    // Simulate exhausting bounded timer checks by advancing attempt count and triggering final check.
+    internal.deferred.set(permHidden as unknown as HTMLElement, 3)
+    ;(reader as unknown as { checkDeferred: (fromTimer: boolean) => void }).checkDeferred(true)
+    assert.equal(internal.deferred.size, 0, 'permanently hidden element must be evicted after cap')
+
+    reader.stop()
+    assert.equal(internal.revealTimer, 0)
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader.execute resets post-await invalidated tasks and Reader.flush clears detached bio when idle', async () => {
+  const priorSend = sendMessageImpl
+  const resolvers: Array<(value: unknown) => void> = []
+  sendMessageImpl = (msg) => {
+    if (msg.type === 'translate') {
+      return new Promise((resolve) => {
+        resolvers.push(resolve)
+      })
+    }
+    return Promise.resolve({ ok: true, value: undefined })
+  }
+  try {
+    const detachedP = el('p', {}, ['Paragraph that will detach in flight.'])
+    const movedP = el('p', {}, ['Paragraph whose child text node will move in flight.'])
+    resetBody(detachedP, movedP)
+
+    const reader = new Reader(makeSettings({ scope: 'full' }), undefined, () => {})
+    const obs = observers.at(-1)!
+    const io = intersectionObservers.at(-1)!
+    const internal = reader as unknown as {
+      tasks: Map<HTMLElement, Array<{ state: string }>>
+      bio?: HTMLElement
+    }
+
+    reader.start('full')
+    io.intersect(detachedP)
+    io.intersect(movedP)
+    await new Promise((r) => setTimeout(r, 10))
+    assert.equal(resolvers.length, 2)
+
+    // Detach first paragraph and move child node out of second paragraph before responses resolve.
+    detachedP.remove()
+    const wrapper = el('span', {}, [])
+    wrapper.appendChild(movedP.firstChild!)
+    movedP.appendChild(wrapper)
+
+    for (const resolve of resolvers) resolve({ ok: true, value: { text: 'ZH:late', detected: 'en' } })
+    await new Promise((r) => setTimeout(r, 20))
+
+    assert.equal(
+      internal.tasks.has(detachedP as unknown as HTMLElement),
+      false,
+      'detached parent must be untracked after post-await invalidation',
+    )
+    const remainingStates = [...internal.tasks.values()].flat().map((t) => t.state)
+    assert.equal(
+      remainingStates.includes('working'),
+      false,
+      'no task may remain stuck in working after post-await invalidation',
+    )
+
+    // Stop reader, then verify flush() clears this.bio when !this.running && !this.tasks.size.
+    reader.stop()
+    const staleBio = el('div', {}, ['Detached bio element.'])
+    internal.bio = staleBio as unknown as HTMLElement
+    obs.emit([
+      {
+        type: 'childList',
+        target: fakeBody as unknown as Node,
+        addedNodes: [] as unknown as NodeList,
+        removedNodes: [staleBio] as unknown as NodeList,
+      },
+    ])
+    ;(reader as unknown as { flush: () => void }).flush()
+    assert.equal(internal.bio, undefined, 'flush() must clear this.bio when idle')
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader.restyle executes all restore() calls before getComputedStyle and all getComputedStyle calls before inserting hosts', async () => {
+  const priorSend = sendMessageImpl
+  const priorGetComputedStyle = globalThis.getComputedStyle
+  const origInsertBefore = FakeNode.prototype.insertBefore
+  const origAppendChild = FakeNode.prototype.appendChild
+  const origRemoveChild = FakeNode.prototype.removeChild
+
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+
+  const paragraphs = Array.from({ length: 5 }, (_, i) => el('p', {}, [`Restyle paragraph ${i}.`]))
+  resetBody(...paragraphs)
+
+  const reader = new Reader(makeSettings({ mode: 'dual', style: 'plain' }), undefined, () => {})
+  const io = intersectionObservers.at(-1)!
+  try {
+    reader.start('full')
+    for (const p of paragraphs) io.intersect(p)
+    await new Promise((r) => setTimeout(r, 30))
+    assert.equal(reader.stats.done, 5)
+
+    const phases: Array<'restore' | 'style' | 'insert'> = []
+    const isTranslationHost = (node: FakeNode) =>
+      node instanceof FakeHTMLElement && node.dataset.openTranslate === 'translation'
+
+    FakeNode.prototype.removeChild = function <T extends FakeNode>(this: FakeNode, child: T): T {
+      if (isTranslationHost(child)) phases.push('restore')
+      return origRemoveChild.call(this, child) as T
+    }
+    FakeNode.prototype.insertBefore = function <T extends FakeNode>(
+      this: FakeNode,
+      child: T,
+      ref: FakeNode | null,
+    ): T {
+      if (ref && isTranslationHost(child)) phases.push('insert')
+      return origInsertBefore.call(this, child, ref) as T
+    }
+    FakeNode.prototype.appendChild = function <T extends FakeNode>(this: FakeNode, child: T): T {
+      if (isTranslationHost(child)) phases.push('insert')
+      return origAppendChild.call(this, child) as T
+    }
+    Object.assign(globalThis, {
+      getComputedStyle(el: FakeElement) {
+        phases.push('style')
+        return priorGetComputedStyle(el as unknown as Element)
+      },
+    })
+
+    reader.restyle(makeSettings({ mode: 'dual', style: 'tint', accent: '#2563eb' }))
+
+    const restoreCount = phases.filter((p) => p === 'restore').length
+    const styleCount = phases.filter((p) => p === 'style').length
+    const insertCount = phases.filter((p) => p === 'insert').length
+    assert.equal(restoreCount, 5)
+    assert.ok(styleCount >= 5)
+    assert.equal(insertCount, 5)
+
+    const lastRestore = phases.lastIndexOf('restore')
+    const firstStyle = phases.indexOf('style')
+    const lastStyle = phases.lastIndexOf('style')
+    const firstInsert = phases.indexOf('insert')
+    assert.ok(
+      lastRestore < firstStyle,
+      `all restores must precede getComputedStyle: ${phases.join(',')}`,
+    )
+    assert.ok(lastStyle < firstInsert, `all getComputedStyle must precede inserts: ${phases.join(',')}`)
+  } finally {
+    FakeNode.prototype.insertBefore = origInsertBefore
+    FakeNode.prototype.appendChild = origAppendChild
+    FakeNode.prototype.removeChild = origRemoveChild
+    Object.assign(globalThis, { getComputedStyle: priorGetComputedStyle })
+    sendMessageImpl = priorSend
+    reader.stop()
+  }
+})
+
+test('Reader.execute batches up to 4 concurrent completions in one frame with one readingPosition and one resume scroll adjustment', async () => {
+  const priorSend = sendMessageImpl
+  const priorDocument = globalThis.document
+  const priorWindow = globalThis.window
+  const priorRaf = (globalThis as Record<string, unknown>).requestAnimationFrame
+  const priorCaf = (globalThis as Record<string, unknown>).cancelAnimationFrame
+  const priorInnerWidth = (globalThis as Record<string, unknown>).innerWidth
+
+  const rafQueue: Array<{ id: number; cb: FrameRequestCallback }> = []
+  let rafSeq = 0
+  let elementFromPointCalls = 0
+  const scrollByCalls: Array<{ top: number; behavior?: string }> = []
+
+  const paragraphs = Array.from({ length: 4 }, (_, i) => el('p', {}, [`Batch paragraph ${i}.`]))
+  resetBody(...paragraphs)
+
+  // Make each paragraph's bounding rect shift down by 20px once a translation host is inserted.
+  for (const p of paragraphs) {
+    p.getBoundingClientRect = () => {
+      const hasHost = p.childNodes.some(
+        (n) => n instanceof FakeHTMLElement && n.dataset.openTranslate === 'translation',
+      )
+      const top = hasHost ? 220 : 200
+      return { top, bottom: top + 40, left: 0, right: 400, width: 400, height: 40 }
+    }
+  }
+
+  const scroller = {
+    isConnected: true,
+    scrollTop: 500,
+    scrollHeight: 2000,
+    clientHeight: 900,
+    scrollBy(opts: { top: number; behavior?: string }) {
+      scrollByCalls.push(opts)
+    },
+  }
+
+  const resolvers = new Map<string, (value: unknown) => void>()
+  sendMessageImpl = (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return new Promise((resolve) => {
+        resolvers.set(text, resolve)
+      })
+    }
+    return Promise.resolve({ ok: true, value: undefined })
+  }
+
+  Object.assign(globalThis, {
+    innerWidth: 1000,
+    window: {
+      ...priorWindow,
+      addEventListener() {},
+      removeEventListener() {},
+    },
+    document: {
+      ...fakeDocument,
+      hidden: false,
+      scrollingElement: scroller,
+      elementFromPoint() {
+        elementFromPointCalls++
+        return paragraphs[0]
+      },
+    },
+    requestAnimationFrame(cb: FrameRequestCallback) {
+      const id = ++rafSeq
+      rafQueue.push({ id, cb })
+      return id
+    },
+    cancelAnimationFrame(id: number) {
+      const idx = rafQueue.findIndex((item) => item.id === id)
+      if (idx >= 0) rafQueue.splice(idx, 1)
+    },
+  })
+
+  const reader = new Reader(makeSettings({ mode: 'dual' }), undefined, () => {})
+  const io = intersectionObservers.at(-1)!
+  try {
+    reader.start('full')
+    for (const p of paragraphs) io.intersect(p)
+    await Promise.resolve()
+    assert.equal(resolvers.size, 4)
+
+    // Complete all 4 concurrent translations within the same frame.
+    for (const [text, resolve] of resolvers) {
+      resolve({ ok: true, value: { text: `ZH:${text}`, detected: 'en' } })
+    }
+    await new Promise((r) => setTimeout(r, 0))
+
+    assert.equal(rafQueue.length, 1, 'all 4 completions must coalesce into a single animation frame')
+    assert.equal(reader.stats.done, 0, 'commits must wait for the batched frame flush')
+
+    const frame = rafQueue.shift()!
+    frame.cb(16)
+    await new Promise((r) => setTimeout(r, 0))
+
+    assert.equal(reader.stats.done, 4)
+    assert.equal(elementFromPointCalls, 1, 'readingPosition must measure once for the entire batch')
+    assert.equal(scrollByCalls.length, 1, 'resume must adjust scroll once for the entire batch')
+    assert.equal(scrollByCalls[0].top, 20)
+  } finally {
+    reader.stop()
+    sendMessageImpl = priorSend
+    Object.assign(globalThis, {
+      document: priorDocument,
+      window: priorWindow,
+      requestAnimationFrame: priorRaf,
+      cancelAnimationFrame: priorCaf,
+      innerWidth: priorInnerWidth,
+    })
+  }
+})
+
+test('Reader.execute batch flush skips disconnected or changed segments and falls back to microtask when document is hidden', async () => {
+  const priorSend = sendMessageImpl
+  const priorDocument = globalThis.document
+  const priorRaf = (globalThis as Record<string, unknown>).requestAnimationFrame
+  const priorCaf = (globalThis as Record<string, unknown>).cancelAnimationFrame
+
+  const rafQueue: Array<{ id: number; cb: FrameRequestCallback }> = []
+  let rafSeq = 0
+
+  const pDisconnected = el('p', {}, ['Will disconnect while queued.'])
+  const pChanged = el('p', {}, ['Will mutate while queued.'])
+  const pValid = el('p', {}, ['Will render normally.'])
+  resetBody(pDisconnected, pChanged, pValid)
+
+  const resolvers = new Map<string, (value: unknown) => void>()
+  sendMessageImpl = (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return new Promise((resolve) => {
+        resolvers.set(text, resolve)
+      })
+    }
+    return Promise.resolve({ ok: true, value: undefined })
+  }
+
+  let hidden = false
+  Object.assign(globalThis, {
+    document: {
+      ...fakeDocument,
+      get hidden() {
+        return hidden
+      },
+    },
+    requestAnimationFrame(cb: FrameRequestCallback) {
+      const id = ++rafSeq
+      rafQueue.push({ id, cb })
+      return id
+    },
+    cancelAnimationFrame(id: number) {
+      const idx = rafQueue.findIndex((item) => item.id === id)
+      if (idx >= 0) rafQueue.splice(idx, 1)
+    },
+  })
+
+  const reader = new Reader(makeSettings({ mode: 'dual' }), undefined, () => {})
+  const obs = observers.at(-1)!
+  const io = intersectionObservers.at(-1)!
+  try {
+    reader.start('full')
+    io.intersect(pDisconnected)
+    io.intersect(pChanged)
+    io.intersect(pValid)
+    await Promise.resolve()
+
+    for (const [text, resolve] of resolvers) {
+      resolve({ ok: true, value: { text: `ZH:${text}`, detected: 'en' } })
+    }
+    await new Promise((r) => setTimeout(r, 0))
+    assert.equal(rafQueue.length, 1)
+
+    // Mutate state while queued in the render batch:
+    pDisconnected.remove()
+    obs.pending.push({
+      type: 'characterData',
+      target: pChanged.firstChild as unknown as Node,
+      addedNodes: [] as unknown as NodeList,
+      removedNodes: [] as unknown as NodeList,
+    } as MutationRecord)
+
+    rafQueue.shift()!.cb(16)
+    await new Promise((r) => setTimeout(r, 0))
+
+    assert.equal(pDisconnected.querySelector('[data-open-translate]'), null)
+    assert.equal(pChanged.querySelector('[data-open-translate]'), null)
+    assert.ok(pValid.querySelector('[data-open-translate="translation"]'))
+    assert.equal(reader.stats.done, 1)
+
+    // Hidden tab fallback: uses microtask instead of requestAnimationFrame.
+    reader.stop()
+    hidden = true
+    const pHidden = el('p', {}, ['Hidden tab paragraph.'])
+    resetBody(pHidden)
+    sendMessageImpl = async (msg) => {
+      if (msg.type === 'translate') {
+        const text = (msg.data as { text: string }).text
+        return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+      }
+      return { ok: true, value: undefined }
+    }
+    reader.start('full')
+    io.intersect(pHidden)
+    await new Promise((r) => setTimeout(r, 0))
+    assert.equal(rafQueue.length, 0, 'hidden tab must not wait on requestAnimationFrame')
+    assert.equal(reader.stats.done, 1)
+    assert.ok(pHidden.querySelector('[data-open-translate="translation"]'))
+
+    // A scheduled frame can be dropped when the user backgrounds or leaves the page.
+    reader.stop()
+    hidden = false
+    const pLeaving = el('p', {}, ['Leaving the page before the next frame.'])
+    resetBody(pLeaving)
+    reader.start('full')
+    io.intersect(pLeaving)
+    await new Promise((r) => setTimeout(r, 0))
+    const oldFrame = rafQueue[0]
+    assert.ok(oldFrame)
+    reader.stop()
+    assert.equal(rafQueue.length, 0)
+    const pDelayed = el('p', {}, ['A pending paragraph in the new page.'])
+    resetBody(pDelayed)
+    reader.start('full')
+    io.intersect(pDelayed)
+    await new Promise((r) => setTimeout(r, 0))
+    oldFrame.cb(32)
+    assert.equal(reader.stats.done, 0, 'old callback must not flush a different page')
+    hidden = true
+    await new Promise((r) => setTimeout(r, 200))
+    assert.equal(rafQueue.length, 0)
+    assert.equal(reader.stats.done, 1)
+    assert.equal(pLeaving.querySelector('[data-open-translate]'), null)
+    assert.ok(pDelayed.querySelector('[data-open-translate="translation"]'))
+  } finally {
+    reader.stop()
+    sendMessageImpl = priorSend
+    Object.assign(globalThis, {
+      document: priorDocument,
+      requestAnimationFrame: priorRaf,
+      cancelAnimationFrame: priorCaf,
+    })
   }
 })
