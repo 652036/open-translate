@@ -2379,6 +2379,355 @@ test('X stops following timeline layout immediately when the reader starts scrol
   )
 })
 
+// Simulate a router that remembers pixels but reconstructs different-height rows.
+// Leave the native history entries and scroll policy entirely under the site's control.
+async function returnToList(t, { x = false, legacy = false, interrupt = false, replaced = false } = {}) {
+  const { page, ball } = await fixture(t, {
+    url: x ? 'https://x.com/home' : 'https://example.org/library',
+    touch: true,
+    width: 390,
+    height: 762,
+    values: xSettings({ mode: x ? 'only' : 'dual', scope: 'full' }),
+    html: `<!doctype html><html lang=en>${readStyle}
+      <style>html,main{overflow-anchor:none}article{padding:8px 0}
+        ${x ? 'main{position:relative}article{width:100%;position:absolute;left:0}' : 'main{height:660px;overflow:auto}'}
+      </style><main>${readLines
+        .map(
+          (line, i) =>
+            `<article data-index="${i}"><a href="/reader/status/${100 + i}"><time>1h</time></a>
+         <p ${x ? 'data-testid="tweetText"' : ''}>${x ? readLines[0] : line}</p></article>`,
+        )
+        .join('')}</main></html>`,
+  })
+  await page.evaluate(
+    ({ x, legacy, interrupt, replaced }) => {
+      if (legacy) Object.defineProperty(window, 'navigation', { value: undefined, configurable: true })
+      history.replaceState({ list: true }, '', location.href)
+      history.scrollRestoration = 'manual'
+      const html = document.querySelector('main').outerHTML
+      const pane = () => (x ? document.scrollingElement : document.querySelector('main'))
+      let observer
+      function layout() {
+        if (!x) return
+        const main = document.querySelector('main')
+        const rows = [...main.querySelectorAll('article')]
+        const arrange = () => {
+          let y = main.querySelector('header')?.offsetHeight ?? 0
+          for (const row of rows) {
+            row.style.transform = 'translateY(' + y + 'px)'
+            y += row.offsetHeight
+          }
+          main.style.height = y + 'px'
+        }
+        arrange()
+        observer = new ResizeObserver(arrange)
+        rows.forEach((row) => observer.observe(row))
+      }
+      layout()
+      window.fixture.answer = (s) =>
+        s.replace(/Part (\d+) [^.]+\./g, '译文$1 ' + '从山间出发，傍晚抵达西海岸。'.repeat(5))
+      let saved = 0
+      document.addEventListener('click', (event) => {
+        const link = event.target.closest('a')
+        if (!link) return
+        event.preventDefault()
+        saved = pane().scrollTop
+        window.tappedAt = link.closest('article').getBoundingClientRect().top
+        history.pushState({ detail: true }, '', link.href)
+        observer?.disconnect()
+        document.querySelector('main').outerHTML = '<main><p>Details about the trip.</p></main>'
+        scrollTo({ top: 0, behavior: 'instant' })
+      })
+      window.addEventListener('popstate', () => {
+        if (!history.state?.list) return
+        document.querySelector('main').outerHTML = '<main></main>'
+        if (interrupt) window.dispatchEvent(new WheelEvent('wheel', { deltaY: 70 }))
+        setTimeout(() => {
+          document.querySelector('main').outerHTML = html
+          const main = document.querySelector('main')
+          main.insertAdjacentHTML('afterbegin', '<header style="height:118px"></header>')
+          layout()
+          // Some routers retain the outgoing detail page at a nonzero
+          // height. Its permalink must never override the actual list row.
+          if (x)
+            main.insertAdjacentHTML(
+              'beforebegin',
+              '<section aria-hidden="true" inert style="position:absolute;top:400px;visibility:hidden"><article><a href="/reader/status/104"><time>1h</time></a></article></section>',
+            )
+          if (replaced) main.querySelector('[data-index="4"] a').href = '/reader/status/900'
+          pane().scrollTo({ top: interrupt || replaced ? 0 : saved, behavior: 'instant' })
+          setTimeout(() => {
+            if (x) main.querySelector('article').style.paddingTop = '62px'
+            else main.querySelector('header').style.height = '166px'
+            window.rebuilt = true
+          }, 240)
+        }, 60)
+      })
+    },
+    { x, legacy, interrupt, replaced },
+  )
+  await ball.tap()
+  const target = page.locator('[data-index="4"]')
+  const ready = target.locator(x ? 'p' : '.text').filter({ hasText: '译文' })
+  await ready.waitFor()
+  // The text can arrive before the virtualizer has placed the preceding
+  // rows. Scroll only after that initial layout, as a reader would.
+  if (x) {
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('article p')]
+        .slice(0, 5)
+        .every((p) => p.textContent.includes('译文')),
+    )
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    )
+  }
+  await page.evaluate((x) => {
+    const pane = x ? document.scrollingElement : document.querySelector('main')
+    const row = document.querySelector('[data-index="4"]')
+    pane.scrollBy({ top: row.getBoundingClientRect().top - 123, behavior: 'instant' })
+  }, x)
+  const top = () => target.evaluate((row) => row.getBoundingClientRect().top)
+  await target.locator('time').tap()
+  await page.waitForURL('**/reader/status/104')
+  // Fonts can settle between the scroll request and the actual tap. Compare
+  // against what the site saw at the tap, not the earlier requested offset.
+  const before = await page.evaluate(() => window.tappedAt)
+  assert.ok(before > 0 && before < 400, 'initial position ' + before)
+  assert.equal(await page.evaluate(() => scrollY), 0)
+  await page.goBack()
+  await page.waitForFunction(() => window.rebuilt)
+  if (!interrupt && !replaced) await ready.waitFor()
+  await page.waitForTimeout(240)
+  assert.deepEqual(await page.evaluate(() => [history.state, history.scrollRestoration]), [
+    { list: true },
+    'manual',
+  ])
+  if (interrupt || replaced) assert.equal(await page.evaluate(() => scrollY), 0)
+  else
+    assert.ok(
+      Math.abs((await top()) - before) < 2,
+      'reader returned to ' + (await top()) + ' instead of ' + before,
+    )
+}
+
+test('X returns to the same permalink after a virtual feed is rebuilt with identical texts', async (t) => {
+  await returnToList(t, { x: true })
+})
+
+test('Reading position returns inside a replaced scroll pane without the Navigation API', async (t) => {
+  await returnToList(t, { legacy: true })
+})
+
+test('X leaves the new scroll position alone if the user moves before rows return', async (t) => {
+  await returnToList(t, { x: true, interrupt: true })
+})
+
+test('X skips a recycled row when the original permalink has left the timeline', async (t) => {
+  await returnToList(t, { x: true, replaced: true })
+})
+
+test('A clicked list title restores its position when a cover image fills the reading area', async (t) => {
+  const { page, ball } = await fixture(t, {
+    url: 'https://example.org/essays',
+    touch: true,
+    width: 390,
+    height: 762,
+    values: xSettings({ mode: 'dual', scope: 'full' }),
+    html: `<!doctype html><html lang=en>${readStyle}
+      <style>html{overflow-anchor:none}main{padding-bottom:1200px}</style>
+      <main><div id="cover" style="height:1040px"></div>
+      <p><a href="/essays/mountains">A journey to the mountains</a></p></main></html>`,
+  })
+  await page.evaluate(() => {
+    const main = document.querySelector('main')
+    const list = main.innerHTML
+    history.scrollRestoration = 'manual'
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest('a')
+      if (!link) return
+      event.preventDefault()
+      history.pushState({}, '', link.href)
+      main.innerHTML = '<p>We followed a small path.</p>'
+      scrollTo({ top: 0, behavior: 'instant' })
+    })
+    addEventListener('popstate', () => {
+      main.innerHTML = list
+      document.querySelector('#cover').style.height = '1190px'
+      scrollTo({ top: 0, behavior: 'instant' })
+    })
+  })
+  await ball.tap()
+  const title = page.locator('main p')
+  await title.locator('.text').waitFor()
+  await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }))
+  assert.equal(await page.evaluate(() => document.elementFromPoint(195, 230).id), 'cover')
+  const top = () => title.evaluate((el) => el.getBoundingClientRect().top)
+  const before = await top()
+  await title.locator('a').first().tap()
+  await page.waitForURL('**/essays/mountains')
+  await page.goBack()
+  await title.locator('.text').waitFor()
+  await page.waitForFunction(
+    (y) => Math.abs(document.querySelector('main p').getBoundingClientRect().top - y) < 2,
+    before,
+  )
+  assert.ok(Math.abs((await top()) - before) < 2)
+})
+
+test('X keeps every translated preview line visible and waits for native expansion', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    touch: true,
+    width: 390,
+    height: 762,
+    values: xSettings({ mode: 'dual', enhance: false }),
+    html: `<!doctype html><html lang=en>${readStyle}
+      <style>#excerpt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+      #excerpt:not(.open) .rest{display:none}</style>
+      <main><article><div id="excerpt" data-testid="tweetText"><span>Here are the first few lines.</span><span class="rest"> More of the story is now visible.</span></div>
+      <button data-testid="tweet-text-show-more-link" aria-expanded="false">Show more</button></article></main>`,
+  })
+  const body = page.locator('#excerpt')
+  const control = page.locator('article button')
+  const old = await body.innerHTML()
+  await page.evaluate(() => {
+    window.fixture.answer = (s) =>
+      s
+        .replace('Here are the first few lines.', '这是已经加载的预览内容。'.repeat(6))
+        .replace('More of the story is now visible.', '现在可以看到后面的正文。')
+    const button = document.querySelector('article button')
+    button.onclick = () => {
+      button.setAttribute('aria-expanded', 'true')
+      document.querySelector('#excerpt').classList.add('open')
+    }
+  })
+  await ball.tap()
+  await body.locator('.text').filter({ hasText: '这是已经加载的' }).waitFor()
+  assert.equal(await control.getAttribute('aria-expanded'), 'false')
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['Here are the first few lines.'],
+  )
+  const clipped = () => body.evaluate((el) => el.scrollHeight - el.clientHeight)
+  assert.ok((await clipped()) <= 1, 'preview translation is clipped by ' + (await clipped()) + 'px')
+  await control.tap()
+  await body.locator('.text').filter({ hasText: '后面的正文' }).waitFor()
+  assert.equal(await body.locator('.text').count(), 1)
+  assert.equal(await control.innerText(), 'Show more')
+  await ball.tap()
+  assert.equal(await body.innerHTML(), old)
+  assert.equal(await body.getAttribute('data-ot-unclamp'), null)
+})
+
+test('X replaces a pending collapsed preview after a class-only expansion in only mode', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    values: xSettings({ mode: 'only', enhance: false }),
+    html: `<!doctype html><html lang=en>${readStyle}<style>
+      [data-testid=tweetText]{max-height:24px;overflow:hidden} .collapsed{display:none}</style>
+      <main><article><div id="preview" data-testid="tweetText"><span>First sentence.</span><span class="collapsed"> Newly revealed ending.</span><span hidden>Private placeholder.</span></div>
+      <button data-testid="tweet-text-show-more-link">Show more</button></article></main></html>`,
+  })
+  await page.evaluate(() => {
+    Object.assign(window.fixture, {
+      hold: true,
+      late: true,
+      answer: (s) =>
+        s
+          .replace('First sentence.', '开头的第一句。')
+          .replace('Newly revealed ending.', '展开之后才能看到的结尾。'.repeat(4)),
+    })
+    document.querySelector('article button').onclick = () => {
+      document.querySelector('.collapsed').classList.remove('collapsed')
+      window.fixture.hold = false
+    }
+  })
+  await ball.click()
+  await page.waitForFunction(() => window.fixture.held.size === 1)
+  await page.locator('article button').click()
+  const preview = page.locator('#preview')
+  await preview.locator('.text').filter({ hasText: '才能看到的结尾' }).waitFor()
+  await page.evaluate(() => window.fixture.release())
+  await page.waitForTimeout(160)
+  assert.equal(await preview.locator('.text').count(), 1)
+  assert.ok(await preview.evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  assert.deepEqual(
+    (await requests()).map((r) => r.text),
+    ['First sentence.', 'First sentence. Newly revealed ending.'],
+  )
+  await ball.click()
+  assert.equal(await preview.getAttribute('data-ot-unclamp'), null)
+  assert.equal(await preview.locator('span').nth(1).textContent(), ' Newly revealed ending.')
+  assert.equal(await preview.locator('[data-ot-concealed]').count(), 0)
+})
+
+test('X article preview inside a clipped wrapper follows class-only expansion without exposing hidden text', async (t) => {
+  const { page, ball, requests } = await fixture(t, {
+    url: twitterUrl,
+    values: xSettings({ mode: 'dual', enhance: false }),
+    html: `<!doctype html><html lang=en>${readStyle}<style>
+       #box{max-height:28px;overflow:hidden;width:310px}
+       #box:not(.open) .later{display:none} #box.open{max-height:none}
+       </style><main><article>
+       <div data-testid="twitterArticleRichTextView">
+         <div id="box"><div data-block="true"><span>The long article starts here.</span><span class="later"> This is the newly released second half.</span><span aria-hidden="true">Private content.</span></div></div>
+         <button data-testid="tweet-text-show-more-link">Show more</button>
+       </div>
+       <div id="media" style="overflow:hidden;max-height:25px"><div data-testid="tweetText">A second item.</div><img height="300" alt=""></div>
+       </article></main></html>`,
+  })
+  const box = page.locator('#box')
+  const button = page.locator('article button')
+  await page.evaluate(() => {
+    window.fixture.answer = (text) =>
+      text
+        .replace('The long article starts here.', '这是文章开头的内容。'.repeat(5))
+        .replace('This is the newly released second half.', '这是新展开的后半部分。')
+    document.querySelector('article button').onclick = () =>
+      document.querySelector('#box').classList.add('open')
+  })
+  await ball.click()
+  await box.locator('.text').filter({ hasText: '文章开头' }).waitFor()
+  assert.ok(
+    await box.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+    'wrapper crops translation',
+  )
+  assert.ok((await requests()).every((r) => !/second half|Private/.test(r.text)))
+  await button.click()
+  await box.locator('.text').filter({ hasText: '新展开的后半部分' }).waitFor()
+  assert.equal(await box.locator('.text').count(), 1)
+  assert.ok((await requests()).every((r) => !/Private/.test(r.text)))
+  assert.equal(await page.locator('#media').getAttribute('data-ot-unclamp'), null)
+  await ball.click()
+  assert.equal(await page.locator('[data-ot-unclamp]').count(), 0)
+  assert.equal(await box.getAttribute('class'), 'open')
+  assert.equal(await button.innerText(), 'Show more')
+})
+
+test('X translates the end of a very long post with more than 500 line breaks', async (t) => {
+  const source =
+    'we set out along the river before the late afternoon rain.\n'.repeat(515) +
+    'the final sentence is here.'
+  const { page, ball } = await fixture(t, {
+    url: twitterUrl,
+    values: xSettings({ mode: 'dual', enhance: false }),
+    html: `<!doctype html><html lang=en><main><article><div data-testid="tweetText" style="white-space:pre-wrap">${source}</div></article></main></html>`,
+  })
+  await page.evaluate(() => {
+    window.fixture.answer = (s) =>
+      s.replaceAll('river', '河流').replace('the final sentence is here.', '最后一句。')
+  })
+  await ball.click()
+  const body = page.locator('[data-testid=tweetText]')
+  const text = body.locator('.text')
+  await text.filter({ hasText: '最后一句。' }).waitFor({ timeout: 20000 })
+  assert.equal((await text.innerText()).split('河流').length - 1, 515)
+  assert.equal(await text.locator('br').count(), 515)
+  await ball.click()
+  assert.equal(await body.textContent(), source)
+})
+
 test('X keeps measurement lines intact and limits slang hints to replies to the original post', async (t) => {
   const summary =
     'Is programming cooked?\n\nOn paper:\n~12% less energy than a Nova T2 (est)\nØ60 × 48 mm\nWe tested the motor and its CAN FD controller.'
