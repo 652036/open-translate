@@ -1,6 +1,6 @@
 import { maxCooldownMs } from './rate'
-import { engine, translationURL, type EngineId, type Profile } from '../shared/catalog'
-import { modelHeaders } from './models'
+import { engine, supportsPrompt, translationURL, type EngineId, type Profile } from '../shared/catalog'
+import { modelHeaders, validateApiKey } from './models'
 import { languages, normalizeLang, type Source, type Lang } from '../shared/languages'
 import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
@@ -33,8 +33,9 @@ function unescapeHtml(text: string) {
     '&nbsp;': ' ',
   }
   return text.replace(/&(?:amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[\da-f]{1,6});/gi, (s) => {
-    if (values[s]) return values[s]
-    const n = s[2] === 'x' ? Number.parseInt(s.slice(3, -1), 16) : Number(s.slice(2, -1))
+    const entity = s.toLowerCase()
+    if (values[entity]) return values[entity]
+    const n = entity[2] === 'x' ? Number.parseInt(entity.slice(3, -1), 16) : Number(entity.slice(2, -1))
     return n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : s
   })
 }
@@ -119,7 +120,7 @@ export function buildRequest(job: Job) {
   const { provider, profile, key, text, source, target } = job
   const e = engine(provider)
   const url = translationURL(provider, profile)
-  if (!key && !e.free) throw new Error('key')
+  validateApiKey(provider, key)
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(e.model && modelHeaders(provider, key)),
@@ -277,7 +278,17 @@ export function extract(provider: EngineId, raw: unknown, original = '') {
       break
     case 'claude':
       if (data?.stop_reason === 'max_tokens') throw new Error('length')
-      result = data?.content?.find?.((part: { type: string }) => part?.type === 'text')?.text
+      if (Array.isArray(data?.content))
+        result = data.content
+          .filter(
+            (part: unknown): part is { type: 'text'; text: string } =>
+              Boolean(part) &&
+              typeof part === 'object' &&
+              (part as { type?: unknown }).type === 'text' &&
+              typeof (part as { text?: unknown }).text === 'string',
+          )
+          .map((part: { text: string }) => part.text)
+          .join('')
       break
     case 'gemini':
       if (data?.candidates?.[0]?.finishReason === 'MAX_TOKENS') throw new Error('length')
@@ -287,19 +298,23 @@ export function extract(provider: EngineId, raw: unknown, original = '') {
         .join('')
       break
   }
-  if (typeof result !== 'string' || !result.trim() || result.length > 50000) throw new Error('response')
+  if (typeof result !== 'string' || result.length > 50000) throw new Error('response')
+  let output = result
   if (provider === 'bing' && useMicrosoftMarkers(original)) {
     // The service can duplicate a brace directly before an @mention.
     // Never trim a brace that could belong to the original text.
     const pattern = /[{}]/.test(original)
       ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi
       : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi
-    const restored = result.replace(pattern, '⟦$1⟧')
-    if (/OTM\s*\d+\s*Q/i.test(restored)) throw new Error('markers')
-    return restored
+    output = result.replace(pattern, '⟦$1⟧')
+    if (/OTM\s*\d+\s*Q/i.test(output)) throw new Error('markers')
+  } else if (provider === 'mymemory' || provider === 'googleCloud') {
+    output = unescapeHtml(result)
+  } else if (supportsPrompt(provider)) {
+    output = result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, '')
   }
-  if (provider === 'mymemory' || provider === 'googleCloud') return unescapeHtml(result)
-  return result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, '')
+  if (!output.trim() || output.length > 50000) throw new Error('response')
+  return output
 }
 // Use only the language field accompanying the translation. Never expose
 // arbitrary response strings to a page or make a second request to detect it.

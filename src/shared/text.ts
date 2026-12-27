@@ -120,7 +120,7 @@ function compile(glossary: readonly Term[], target: Lang): Dictionary {
 
 const reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu
 const wordChar = /[\p{L}\p{M}\p{N}_]/u
-const unspacedScript =
+export const unspacedScript =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
 const word = (c: string | undefined) => !!c && wordChar.test(c) && !unspacedScript.test(c)
 function codePointAtIndex(text: string, index: number) {
@@ -247,7 +247,7 @@ export function maskTerms(
       masked = resolveSenses(masked, protectName, target, options.senses, names)
     masked = protectNames(
       masked,
-      webChinese ? protectName : token,
+      options.webMT ? protectName : token,
       options.source,
       target,
       names,
@@ -297,7 +297,7 @@ export function maskTerms(
   // A word-shaped alias behaves like a noun in web MT. Bracketed numbers
   // often end a clause. Keep ordinary markup markers intact for validation.
   const aliases = new Map<string, string>()
-  if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked)) {
+  if (options?.webMT && !/OTX\s*\d+\s*Q/i.test(masked)) {
     for (const [key] of parts.body.matchAll(marker)) {
       const value = plain(key)
       if (!value || !values.has(key) || aliases.has(key)) continue
@@ -344,7 +344,9 @@ async function translatePiece(
   translate: TranslateFn,
   protection: Protection,
   allowSplit = true,
+  signal?: AbortSignal,
 ): Promise<string> {
+  if (signal?.aborted) throw new Error('cancelled')
   if (!hasWords(input)) return input
   const core = input.trim()
   const { aliases, fixed } = protection
@@ -358,6 +360,7 @@ async function translatePiece(
   let output = ''
   let markerError = false
   try {
+    if (signal?.aborted) throw new Error('cancelled')
     output = (await translate(payload)).trim()
   } catch (err) {
     if (err instanceof Error && err.message === 'markers') markerError = true
@@ -406,11 +409,14 @@ async function translatePiece(
     // On web services, try the complete sentence with ordinary
     // bracketed markers before losing context to multiple short requests.
     if (sent.size && (runs.length >= 5 || runs.filter(hasWords).length > 1)) {
-      return translatePiece(input, translate, { fixed, aliases: new Map() })
+      return translatePiece(input, translate, { fixed, aliases: new Map() }, true, signal)
     }
     // Other providers keep the existing bounded, readable-run fallback.
     const translated: string[] = []
-    for (const run of runs) translated.push(await translatePiece(run, translate, protection, false))
+    for (const run of runs) {
+      if (signal?.aborted) throw new Error('cancelled')
+      translated.push(await translatePiece(run, translate, protection, false, signal))
+    }
     return translated.join('')
   }
   const start = input.length - input.trimStart().length
@@ -424,7 +430,9 @@ export async function translateText(
   limit: number,
   options?: TranslationOptions,
   webFrame?: SelectionFrame,
+  signal?: AbortSignal,
 ) {
+  if (signal?.aborted) throw new Error('cancelled')
   const protection = maskTerms(text, glossary, target, options)
   const { masked, restore, parts } = protection
   if (
@@ -473,12 +481,14 @@ export async function translateText(
       .filter(Boolean)
       .join(' ')
     if (utf8.encode(input).length <= limit) {
+      if (signal?.aborted) throw new Error('cancelled')
       let output: string | undefined
       try {
         output = await translate(input)
       } catch (err) {
         if (!(err instanceof Error && err.message === 'markers')) throw err
       }
+      if (signal?.aborted) throw new Error('cancelled')
       if (output !== undefined) {
         const boundary = new RegExp(
           `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
@@ -511,8 +521,10 @@ export async function translateText(
     }
   }
   const translated: string[] = []
-  for (const chunk of chunks(parts.body, limit))
-    translated.push(await translatePiece(chunk, translate, protection))
+  for (const chunk of chunks(parts.body, limit)) {
+    if (signal?.aborted) throw new Error('cancelled')
+    translated.push(await translatePiece(chunk, translate, protection, true, signal))
+  }
   const output = translated.join('')
   const body = parts.line ? connectChinese(output, parts.line) : output
   return restore(parts.prefix + body + parts.suffix)

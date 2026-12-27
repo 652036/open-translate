@@ -1263,13 +1263,20 @@ test('Markdown omits multiline comments even after prose, keeps mixed newlines a
   )
 })
 
+// Charge these short synchronous scans for CPU time, excluding time descheduled
+// while other test files run. Retain the same bounds for both Node versions.
+function parserCpuMs() {
+  const { user, system } = process.threadCpuUsage?.() ?? process.cpuUsage()
+  return (user + system) / 1000
+}
+
 test('protectMarkdown and parseTableRow stay linear on repeated unclosed ]( tokens and distinct backtick runs', () => {
   // 28,998 chars of repeated unclosed `](a` sequences
   const unclosedLinks = '](a'.repeat(9666)
   assert.equal(unclosedLinks.length, 28998)
-  const linkStart = performance.now()
+  const linkStart = parserCpuMs()
   const maskedLinks = protectMarkdown(unclosedLinks)
-  const linkElapsedMs = performance.now() - linkStart
+  const linkElapsedMs = parserCpuMs() - linkStart
   assert.equal(maskedLinks.source, unclosedLinks)
   assert.ok(
     linkElapsedMs < 20,
@@ -1278,9 +1285,9 @@ test('protectMarkdown and parseTableRow stay linear on repeated unclosed ]( toke
 
   // Unclosed `](a` chain with a single closing `)` at the end: only the final `](a)` is valid
   const trailingClosed = '](a'.repeat(5000) + ')'
-  const trailingStart = performance.now()
+  const trailingStart = parserCpuMs()
   const maskedTrailing = protectMarkdown(trailingClosed)
-  const trailingElapsedMs = performance.now() - trailingStart
+  const trailingElapsedMs = parserCpuMs() - trailingStart
   assert.equal(maskedTrailing.source, '](a'.repeat(4999) + '⟦0⟧')
   assert.equal(maskedTrailing.restore(maskedTrailing.source), trailingClosed)
   assert.ok(
@@ -1290,9 +1297,9 @@ test('protectMarkdown and parseTableRow stay linear on repeated unclosed ]( toke
 
   // Unclosed parenthesized titles `](a (` with a single trailing `)` stay linear
   const unclosedTitles = '](a ('.repeat(4000) + ')'
-  const titleStart = performance.now()
+  const titleStart = parserCpuMs()
   const maskedTitles = protectMarkdown(unclosedTitles)
-  const titleElapsedMs = performance.now() - titleStart
+  const titleElapsedMs = parserCpuMs() - titleStart
   assert.equal(maskedTitles.source, unclosedTitles)
   assert.ok(
     titleElapsedMs < 20,
@@ -1310,9 +1317,9 @@ test('protectMarkdown and parseTableRow stay linear on repeated unclosed ]( toke
   const distinctTicks = parts.join('')
   assert.ok(distinctTicks.length >= 28500 && distinctTicks.length <= 28919)
 
-  const tickStart = performance.now()
+  const tickStart = parserCpuMs()
   const maskedTicks = protectMarkdown(distinctTicks)
-  const tickElapsedMs = performance.now() - tickStart
+  const tickElapsedMs = parserCpuMs() - tickStart
   assert.equal(maskedTicks.source, distinctTicks)
   assert.ok(
     tickElapsedMs < 10,
@@ -1321,9 +1328,9 @@ test('protectMarkdown and parseTableRow stay linear on repeated unclosed ]( toke
 
   // Exercise parseTableRow with distinct unclosed backtick runs in a GFM table cell
   const tableMd = `| Col A | Col B |\n| --- | --- |\n| Hello | ${distinctTicks} |\n`
-  const tableStart = performance.now()
+  const tableStart = parserCpuMs()
   const tableDoc = markdownDocument(tableMd, 'md')
-  const tableElapsedMs = performance.now() - tableStart
+  const tableElapsedMs = parserCpuMs() - tableStart
   assert.equal(tableDoc.rows.length, 4)
   assert.equal(tableDoc.rows[3].source, distinctTicks)
   assert.ok(
@@ -1336,9 +1343,9 @@ test('plainDocument rejects oversized single-line txt/ass/lrc and blank-line-fre
   // 19 MiB single-line .txt (flat string as produced by decode())
   const hugeTxt = Buffer.from('Hello world '.repeat(1_661_000)).toString('utf8')
   assert.ok(hugeTxt.length > 19 * 1024 * 1024)
-  const txtStart = performance.now()
+  const txtStart = parserCpuMs()
   assert.throws(() => plainDocument(hugeTxt, 'txt'), /large/)
-  const txtElapsedMs = performance.now() - txtStart
+  const txtElapsedMs = parserCpuMs() - txtStart
   assert.ok(
     txtElapsedMs < 50,
     `expected 19 MiB single-line .txt rejection under 50ms, took ${txtElapsedMs.toFixed(2)}ms`,
@@ -1350,9 +1357,9 @@ test('plainDocument rejects oversized single-line txt/ass/lrc and blank-line-fre
     'utf8',
   )
   assert.ok(hugeSrt.length > 20 * 1024 * 1024)
-  const srtStart = performance.now()
+  const srtStart = parserCpuMs()
   assert.throws(() => plainDocument(hugeSrt, 'srt'), /large/)
-  const srtElapsedMs = performance.now() - srtStart
+  const srtElapsedMs = parserCpuMs() - srtStart
   assert.ok(
     srtElapsedMs < 50,
     `expected 20 MiB blank-line-free .srt rejection under 50ms, took ${srtElapsedMs.toFixed(2)}ms`,
@@ -1362,19 +1369,19 @@ test('plainDocument rejects oversized single-line txt/ass/lrc and blank-line-fre
   const hugeVtt = Buffer.from(
     'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n' + srtLine.repeat(480_000),
   ).toString('utf8')
-  const vttStart = performance.now()
+  const vttStart = parserCpuMs()
   assert.throws(() => plainDocument(hugeVtt, 'vtt'), /large/)
-  assert.ok(performance.now() - vttStart < 50, 'expected oversized .vtt rejection under 50ms')
+  assert.ok(parserCpuMs() - vttStart < 50, 'expected oversized .vtt rejection under 50ms')
 
   const hugeAss = '[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,' + 'a'.repeat(1_000_000)
-  const assStart = performance.now()
+  const assStart = parserCpuMs()
   assert.throws(() => plainDocument(hugeAss, 'ass'), /large/)
-  assert.ok(performance.now() - assStart < 50, 'expected oversized .ass rejection under 50ms')
+  assert.ok(parserCpuMs() - assStart < 50, 'expected oversized .ass rejection under 50ms')
 
   const hugeLrc = '[00:01.00]' + 'a'.repeat(1_000_000)
-  const lrcStart = performance.now()
+  const lrcStart = parserCpuMs()
   assert.throws(() => plainDocument(hugeLrc, 'lrc'), /large/)
-  assert.ok(performance.now() - lrcStart < 50, 'expected oversized .lrc rejection under 50ms')
+  assert.ok(parserCpuMs() - lrcStart < 50, 'expected oversized .lrc rejection under 50ms')
 
   // Borderline line: raw length > MAX_ROW_CHARS, but whitespace trimming or tag masking brings it below MAX_ROW_CHARS
   const paddedTxt = ' '.repeat(MAX_ROW_CHARS + 500) + 'Hello world'
