@@ -202,6 +202,31 @@ describe('native translator', () => {
     assert.equal(secondDestroyed, 0)
   })
 
+  test('a synchronous native failure releases the lease and evicts the translator', async () => {
+    let destroyed = 0
+    let created = 0
+    setTranslator({
+      availability: async () => 'available',
+      create: async () => {
+        created++
+        return {
+          translate: (input: string) => {
+            if (created === 1) throw new Error('Translator was disposed')
+            return Promise.resolve(input)
+          },
+          destroy: () => {
+            destroyed++
+          },
+        }
+      },
+    })
+    const settings = { ...defaults(), enhance: false }
+    await assert.rejects(localTranslate(settings, 'Hello', 'en', 'ja'), /^Error: native$/)
+    assert.equal(destroyed, 1)
+    assert.equal(await localTranslate(settings, 'Hi', 'en', 'ja'), 'Hi')
+    assert.equal(created, 2)
+  })
+
   test('stale creation rejection after releaseTranslators does not evict a newer live instance', async () => {
     const settings = { ...defaults(), enhance: false }
     const first = deferred<MockTranslatorInstance>()

@@ -358,27 +358,54 @@ const xhtmlEntities: Record<string, number> = {
   le: 8804,
   ge: 8805,
 }
-function xml(bytes: Uint8Array) {
+function xml(bytes: Uint8Array, expandEntities = false) {
   if (!bytes) throw new Error('invalid')
   const raw = strFromU8(bytes)
   if (/<!ENTITY/i.test(raw)) throw new Error('invalid')
-  const normalized = raw.replace(
-    /<!\[CDATA\[[\s\S]*?\]\]>|&([a-zA-Z][a-zA-Z0-9]*);/g,
-    (match, name?: string) =>
-      name && Object.hasOwn(xhtmlEntities, name) ? `&#${xhtmlEntities[name]};` : match,
-  )
-  const doc = new DOMParser().parseFromString(normalized, 'application/xml')
+  const source = expandEntities
+    ? raw.replace(/<!\[CDATA\[[\s\S]*?\]\]>|&([a-zA-Z][a-zA-Z0-9]*);/g, (match, name?: string) =>
+        name && Object.hasOwn(xhtmlEntities, name) ? `&#${xhtmlEntities[name]};` : match,
+      )
+    : raw
+  const doc = new DOMParser().parseFromString(source, 'application/xml')
   if (doc.getElementsByTagName('parsererror').length) throw new Error('invalid')
   return doc
 }
 function tags(doc: Document | Element, name: string) {
   return Array.from(doc.getElementsByTagNameNS('*', name))
 }
+function resolvePath(href: string, base: string) {
+  try {
+    const pathname = new URL(href, base).pathname.slice(1)
+    try {
+      return decodeURIComponent(pathname)
+    } catch {
+      return pathname
+        .split('/')
+        .map((segment) => {
+          try {
+            return decodeURIComponent(segment)
+          } catch {
+            return segment
+          }
+        })
+        .join('/')
+    }
+  } catch {
+    return href.replace(/^\/+/, '')
+  }
+}
 function chapterPaths(files: Unzipped) {
-  const container = xml(files['META-INF/container.xml'])
+  const container = xml(files['META-INF/container.xml'], true)
   const path = tags(container, 'rootfile')[0]?.getAttribute('full-path')
   if (!path) throw new Error('invalid')
-  const packageDoc = xml(files[path])
+  const packageDoc = xml(files[path], true)
+  const base =
+    'https://book.invalid/' +
+    path
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/')
   const manifest = new Map(
     tags(packageDoc, 'item').map((item) => [item.getAttribute('id'), item.getAttribute('href')]),
   )
@@ -386,20 +413,14 @@ function chapterPaths(files: Unzipped) {
   for (const ref of tags(packageDoc, 'itemref')) {
     const href = manifest.get(ref.getAttribute('idref'))
     if (!href || /^(https?:|data:|\/\/)/i.test(href)) continue
-    const name = decodeURIComponent(new URL(href, 'https://book.invalid/' + path).pathname.slice(1))
+    const name = resolvePath(href, base)
     if (files[name] && !chapters.includes(name)) chapters.push(name)
   }
   if (files['META-INF/encryption.xml']) {
-    const paths = tags(xml(files['META-INF/encryption.xml']), 'CipherReference')
+    const paths = tags(xml(files['META-INF/encryption.xml'], true), 'CipherReference')
       .map((e) => e.getAttribute('URI'))
       .filter((uri): uri is string => !!uri)
-      .map((uri) => {
-        try {
-          return decodeURIComponent(new URL(uri, 'https://book.invalid/').pathname.slice(1))
-        } catch {
-          return uri.replace(/^\/+/, '')
-        }
-      })
+      .map((uri) => resolvePath(uri, 'https://book.invalid/'))
     if (chapters.some((name) => paths.includes(name))) throw new Error('encrypted')
   }
   if (!chapters.length) throw new Error('invalid')
@@ -493,9 +514,12 @@ export async function bookDocument(
   const rows: Row[] = []
   const limit = createRowLimiter()
   const refs = new Map<string, Map<number, number>>()
+  const expandEntities = kind === 'epub'
+  let sinceYield = 0
   for (const [index, path] of paths.entries()) {
     if (signal?.aborted) throw new Error('cancelled')
-    const doc = xml(files[path])
+    const data = files[path]
+    const doc = xml(data, expandEntities)
     const at = new Map<number, number>()
     for (const [n, el] of locations(kind, doc).entries()) {
       const source = compact(
@@ -508,26 +532,58 @@ export async function bookDocument(
       at.set(n, rows.push({ source, section: index + 1 }) - 1)
     }
     if (at.size) refs.set(path, at)
+    sinceYield += data?.byteLength ?? 0
+    if (signal?.aborted) throw new Error('cancelled')
+    if (index + 1 < paths.length || sinceYield >= CHUNK_BYTES) {
+      sinceYield = 0
+      await tick()
+      if (signal?.aborted) throw new Error('cancelled')
+    }
   }
   limit.finish()
+  let disposed = false
   return {
     rows,
+    dispose() {
+      if (disposed) return
+      disposed = true
+      refs.clear()
+      for (const name of Object.keys(files)) delete files[name]
+    },
     async serialize(values, mode, lang, exportSignal) {
+      if (disposed || exportSignal?.aborted) throw new Error('cancelled')
       const updated = new Map<string, Uint8Array>()
-      for (const [path, indexes] of refs) {
-        if (exportSignal?.aborted) throw new Error('cancelled')
-        const doc = xml(files[path])
-        const items = locations(kind, doc)
-        for (const [n, index] of indexes) {
-          const text = values[index]
-          if (text) insert(kind, items[n], text, mode === 'dual', lang)
-        }
-        updated.set(path, strToU8(new XMLSerializer().serializeToString(doc)))
-      }
       const entries: Array<{ name: string; data: Uint8Array; store?: boolean }> = []
-      if (kind === 'epub') entries.push({ name: 'mimetype', data: strToU8(media.epub), store: true })
-      for (const name of Object.keys(files)) {
-        if (name !== 'mimetype') entries.push({ name, data: updated.get(name) ?? files[name] })
+      try {
+        let processed = 0
+        let exportSinceYield = 0
+        for (const [path, indexes] of refs) {
+          if (disposed || exportSignal?.aborted) throw new Error('cancelled')
+          const data = files[path]
+          const doc = xml(data, expandEntities)
+          const items = locations(kind, doc)
+          for (const [n, index] of indexes) {
+            const text = values[index]
+            if (text) insert(kind, items[n], text, mode === 'dual', lang)
+          }
+          const serialized = strToU8(new XMLSerializer().serializeToString(doc))
+          updated.set(path, serialized)
+          processed++
+          exportSinceYield += (data?.byteLength ?? 0) + serialized.byteLength
+          if (disposed || exportSignal?.aborted) throw new Error('cancelled')
+          if (processed < refs.size || exportSinceYield >= CHUNK_BYTES) {
+            exportSinceYield = 0
+            await tick()
+            if (disposed || exportSignal?.aborted) throw new Error('cancelled')
+          }
+        }
+        if (disposed || exportSignal?.aborted) throw new Error('cancelled')
+        if (kind === 'epub') entries.push({ name: 'mimetype', data: strToU8(media.epub), store: true })
+        for (const name of Object.keys(files)) {
+          if (name !== 'mimetype') entries.push({ name, data: updated.get(name) ?? files[name] })
+        }
+      } finally {
+        updated.clear()
       }
       return {
         mime: media[kind],

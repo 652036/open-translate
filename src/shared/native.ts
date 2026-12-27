@@ -202,18 +202,18 @@ export async function localTranslate(
       async (input) => {
         throwIfAborted(signal)
         acquire(current)
-        const pending = translator.translate(input)
-        const tracked = pending.then(
-          (value) => {
-            release(current)
-            return value
-          },
-          (err) => {
+        // Keep the instance alive until the browser settles, even when the caller
+        // has already cancelled. A synchronous failure must release it as well.
+        const tracked = (async () => {
+          try {
+            return await translator.translate(input)
+          } catch (err) {
             if (!isAbortError(err)) evict(key, current)
-            release(current)
             throw err
-          },
-        )
+          } finally {
+            release(current)
+          }
+        })()
         return await raceAbort(tracked, signal)
       },
       s.glossary,
