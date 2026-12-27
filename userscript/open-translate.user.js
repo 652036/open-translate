@@ -13996,10 +13996,17 @@
   }
 
   // src/content/style.ts
+  var sheets = /* @__PURE__ */ new WeakMap();
+  function getSheet(doc, text) {
+    let byText = sheets.get(doc), style = byText?.get(text);
+    return style || (style = new CSSStyleSheet(), style.replaceSync(text), byText || (byText = /* @__PURE__ */ new Map(), sheets.set(doc, byText)), byText.set(text, style)), style;
+  }
   function addSheet(target, text) {
     try {
-      let style = new CSSStyleSheet();
-      style.replaceSync(text), target.adoptedStyleSheets = [...target.adoptedStyleSheets, style];
+      let adopted = target.adoptedStyleSheets;
+      if (!adopted) throw new Error("adoptedStyleSheets unavailable");
+      let doc = (target instanceof Document ? target : target.ownerDocument) ?? document, style = getSheet(doc, text);
+      adopted.includes(style) || (target.adoptedStyleSheets = [...adopted, style]);
     } catch {
       let style = document.createElement("style");
       style.textContent = text, target instanceof Document ? (target.head ?? target.documentElement).append(style) : target.append(style);
@@ -14060,13 +14067,17 @@
     }
     parent.append(host);
   }
-  function replaceSimpleText(item, result) {
+  function simpleTextNode(item, result) {
     if (item.nodes.length !== 1 || item.marks.length || !result.trim()) return;
     let node = item.nodes[0];
     for (; node instanceof HTMLElement && node.childNodes.length === 1; ) node = node.firstChild;
-    if (!(node instanceof Text) || compact(node.data) !== item.text || /[\r\n]/.test(node.data.trim()))
-      return;
-    let text = node, before = originalTexts.get(text) ?? text.data;
+    if (!(!(node instanceof Text) || compact(node.data) !== item.text || /[\r\n]/.test(node.data.trim())))
+      return node;
+  }
+  function replaceSimpleText(item, result) {
+    let text = simpleTextNode(item, result);
+    if (!text) return;
+    let before = originalTexts.get(text) ?? text.data;
     originalTexts.set(text, before);
     let after = before.slice(0, before.length - before.trimStart().length) + result.trim() + before.slice(before.trimEnd().length);
     text.data = after;
@@ -14107,11 +14118,71 @@
         parent.dataset.otSource === label && delete parent.dataset.otSource;
       };
   }
-  function renderSegment(item, translation, s3, index2) {
+  var segmentStyle = `
+  a {color:inherit;text-underline-offset:.15em}
+  .twitter a {color:var(--ot-link,inherit)}
+  code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
+  .text{display:block;margin-block-start:.35em}
+  .text.only{display:inline;margin-block-start:0}
+  .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
+  .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
+  .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
+  .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
+  .blur:is(:hover,:focus){filter:none}
+  ${sourceStyle}
+  @media print{.blur{filter:none}}
+`;
+  function measureSegment(item, translation, s3, index2) {
     let result = translation.text, label = sourceLabel(item, translation, s3);
     (twitter || item.bio) && (result = alignTweetBreaks(item, result));
     let parent = item.parent, only = s3.mode === "only";
-    if (!twitter && only && s3.scale === 100) {
+    if (!twitter && only && s3.scale === 100 && simpleTextNode(item, result))
+      return { item, result, label, s: s3, index: index2, only, simpleText: !0, size: 16 };
+    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, layout;
+    if (!twitter && !only) {
+      let existing = parentLayouts.get(parent);
+      if (existing)
+        layout = {
+          isGrid: existing.isGrid,
+          isFlexRow: existing.isFlexRow,
+          isFlexNowrap: existing.isFlexNowrap,
+          placeAfter: existing.placeAfter
+        };
+      else {
+        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flexRow = (parentDisplay === "flex" || parentDisplay === "inline-flex") && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
+        layout = {
+          isGrid: grid,
+          isFlexRow: flexRow,
+          isFlexNowrap: flexNowrap,
+          placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font)
+        };
+      }
+    }
+    let twitterLineHeight, linkColor;
+    if (twitter) {
+      s3.scale !== 100 && (twitterLineHeight = String(
+        Number.parseFloat(font.lineHeight) / Number.parseFloat(font.fontSize) || 1.35
+      ));
+      let link = parent.querySelector("a[href]");
+      link && (linkColor = getComputedStyle(link).color);
+    }
+    return {
+      item,
+      result,
+      label,
+      s: s3,
+      index: index2,
+      only,
+      simpleText: !1,
+      size: size2,
+      twitterLineHeight,
+      linkColor,
+      layout
+    };
+  }
+  function commitSegment(prepared) {
+    let { item, result, label, s: s3, index: index2, only, size: size2, twitterLineHeight, linkColor } = prepared, parent = item.parent;
+    if (prepared.simpleText) {
       let rendered = replaceSimpleText(item, result);
       if (rendered) return rendered;
     }
@@ -14128,20 +14199,10 @@
     }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
-    if (!twitter && !only) {
+    let display = only ? "inline" : "block", undo = [], isGrid = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
+    if (!twitter && !only && prepared.layout) {
       let layout = parentLayouts.get(parent);
-      if (!layout) {
-        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flexRow = (parentDisplay === "flex" || parentDisplay === "inline-flex") && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
-        layout = {
-          isGrid: grid,
-          isFlexRow: flexRow,
-          isFlexNowrap: flexNowrap,
-          placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
-          count: 0
-        }, parentLayouts.set(parent, layout);
-      }
-      ({ isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
+      layout || (layout = { ...prepared.layout, count: 0 }, parentLayouts.set(parent, layout)), { isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout, layout.count++;
       let trackedLayout = layout;
       undo.push(() => {
         parentLayouts.get(parent) === trackedLayout && (trackedLayout.count--, trackedLayout.count <= 0 && (trackedLayout.restoreWrap?.(), parentLayouts.delete(parent)));
@@ -14161,35 +14222,13 @@
           };
         }
       } else isFlexRow && (layoutStyle = "flex-basis:100%;");
-    if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter) {
-      host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.scale !== 100 && host.style.setProperty(
-        "line-height",
-        String(Number.parseFloat(font.lineHeight) / Number.parseFloat(font.fontSize) || 1.35),
-        "important"
-      );
-      let link = parent.querySelector("a[href]");
-      link && host.style.setProperty("--ot-link", getComputedStyle(link).color), host.addEventListener("click", (event) => {
-        event.composedPath().some((el) => el instanceof HTMLAnchorElement) && event.stopPropagation();
-      });
-    }
+    twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter && (host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, twitterLineHeight && host.style.setProperty("line-height", twitterLineHeight, "important"), linkColor && host.style.setProperty("--ot-link", linkColor), host.addEventListener("click", (event) => {
+      event.composedPath().some((el) => el instanceof HTMLAnchorElement) && event.stopPropagation();
+    }));
     let root = host.attachShadow({ mode: "open" });
-    addSheet(
-      root,
-      `
-    a {color:${twitter ? "var(--ot-link,inherit)" : "inherit"};text-underline-offset:.15em}
-    code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
-    .text{display:${display};margin-block-start:${only ? "0" : ".35em"};--accent:${s3.accent}}
-    .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
-    .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
-    .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
-    .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
-    .blur:is(:hover,:focus){filter:none}
-    ${label ? sourceStyle : ""}
-    @media print{.blur{filter:none}}
-  `
-    );
+    addSheet(root, segmentStyle);
     let content = document.createElement("span");
-    twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
+    twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "only plain" : s3.style) + (twitter ? " twitter" : ""), content.style.setProperty("--accent", s3.accent), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
     let controls = twitter && parent.querySelector(tweetControls);
     placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
     let checks = [];
@@ -14607,6 +14646,9 @@
     attrs = /* @__PURE__ */ new Set();
     observing = !1;
     timer = 0;
+    renderQueue = [];
+    renderFrame = 0;
+    renderTimeout;
     observer = new MutationObserver((records) => this.onMutation(records));
     viewport = new IntersectionObserver(
       (records) => {
@@ -14891,19 +14933,7 @@
           task.state = "done", this.feedback();
           return;
         }
-        let stale = !1;
-        if (this.mutate(() => {
-          if (task.removed || this.changes.has(item.parent) || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent)) {
-            stale = !0;
-            return;
-          }
-          let resume = readingPosition(this.tasks, item.parent);
-          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.(), this.history?.changed();
-        }), stale) {
-          task.removed || (task.state = "waiting", (!item.parent.isConnected || item.bio && profileBio() !== item.parent) && this.untrack(item.parent));
-          return;
-        }
-        task.state = "done", this.feedback();
+        await this.queueRender({ task, item, translated });
       } catch (e3) {
         if (task.removed) return;
         task.state = "failed";
@@ -14957,16 +14987,66 @@
       }
       this.feedback();
     }
+    queueRender(entry2) {
+      return new Promise((resolve, reject) => {
+        if (this.renderQueue.push({ ...entry2, resolve, reject }), this.renderQueue.length !== 1) return;
+        let pending = this.renderQueue, flush = () => {
+          pending === this.renderQueue && this.flushRender();
+        };
+        !document.hidden && typeof requestAnimationFrame == "function" ? (this.renderFrame = requestAnimationFrame(flush), this.renderTimeout = setTimeout(flush, 150)) : queueMicrotask(flush);
+      });
+    }
+    takeRenderBatch() {
+      this.renderFrame && typeof cancelAnimationFrame == "function" && cancelAnimationFrame(this.renderFrame), this.renderFrame = 0, clearTimeout(this.renderTimeout), this.renderTimeout = void 0;
+      let batch = this.renderQueue;
+      return this.renderQueue = [], batch;
+    }
+    flushRender() {
+      let batch = this.takeRenderBatch(), committed = !1;
+      try {
+        this.mutate(() => {
+          let valid = batch.filter(({ task, item }) => task.removed ? !1 : !item.parent.isConnected || item.bio && profileBio() !== item.parent ? (task.state = "waiting", this.untrack(item.parent), !1) : this.changes.has(item.parent) || item.nodes.some((n2) => n2.parentNode !== item.parent) ? (task.state = "waiting", !1) : !0);
+          if (!valid.length) return;
+          let parent = valid[0].item.parent, changing = valid.every(({ item }) => item.parent === parent) ? parent : void 0, resume = readingPosition(this.tasks, changing), prepared = [];
+          for (let entry2 of valid)
+            try {
+              let plan = measureSegment(entry2.item, entry2.translated, this.s, entry2.task.index);
+              prepared.push({ entry: entry2, plan });
+            } catch (e3) {
+              entry2.reject(e3);
+            }
+          for (let { entry: entry2, plan } of prepared)
+            try {
+              if (entry2.task.removed) continue;
+              entry2.task.rendered = commitSegment(plan), entry2.task.result = entry2.translated, entry2.task.state = "done", entry2.resolve(), committed = !0;
+            } catch (e3) {
+              entry2.reject(e3);
+            }
+          resume?.(), committed && this.history?.changed();
+        }), committed && this.feedback();
+      } catch (e3) {
+        for (let entry2 of batch) entry2.reject(e3);
+      } finally {
+        for (let entry2 of batch) entry2.resolve();
+      }
+    }
+    cancelRender() {
+      for (let entry2 of this.takeRenderBatch()) entry2.resolve();
+    }
     restyle(s3) {
       this.s = s3, this.mutate(() => {
-        let resume = readingPosition(this.tasks);
-        for (let tasks of this.tasks.values()) {
-          let ready = [];
+        let resume = readingPosition(this.tasks), ready = [];
+        for (let tasks of this.tasks.values())
           for (let task of tasks)
             task.state !== "done" || !task.result || !task.item.parent.isConnected || (task.rendered?.restore(), task.rendered = void 0, ready.push(task));
-          for (let task of ready)
-            task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && (task.rendered = renderSegment(task.item, task.result, s3, task.index));
-        }
+        let prepared = [];
+        for (let task of ready)
+          task.item.nodes.every((n2) => n2.parentNode === task.item.parent) && prepared.push({
+            task,
+            plan: measureSegment(task.item, task.result, s3, task.index)
+          });
+        for (let { task, plan } of prepared)
+          task.rendered = commitSegment(plan);
         resume?.();
       });
     }
@@ -15087,7 +15167,7 @@
     }
     stop() {
       let resume = this.path === this.routeKey() || !this.running ? readingPosition(this.tasks) : void 0;
-      this.clearRecovery(), this.listeners?.abort(), this.listeners = void 0, this.attempts = 0, this.running = !1, this.routePending = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, clearTimeout(this.revealTimer), this.revealTimer = 0, this.deferred.clear(), this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      this.clearRecovery(), this.listeners?.abort(), this.listeners = void 0, this.cancelRender(), this.attempts = 0, this.running = !1, this.routePending = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, clearTimeout(this.revealTimer), this.revealTimer = 0, this.deferred.clear(), this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
