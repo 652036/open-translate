@@ -23,6 +23,7 @@ import {
   RefreshCw,
 } from 'lucide-preact'
 import { confirmProvider, newGroup, cancel, rpc, translate, type Handoff } from '../shared/messages'
+import { releaseTranslators } from '../shared/native'
 import { markerList } from '../shared/text'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
@@ -294,6 +295,7 @@ export function Documents({
     },
     [],
   )
+  useEffect(() => () => releaseTranslators(), [s.provider])
   useEffect(() => {
     if (!token) return
     rpc('consume', token)

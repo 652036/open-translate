@@ -9320,13 +9320,15 @@
   function markerList(text) {
     return [...text.matchAll(marker)].map((m3) => m3[1]).join(",");
   }
-  async function translatePiece(input, translate2, protection, allowSplit = !0) {
+  async function translatePiece(input, translate2, protection, allowSplit = !0, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
     if (!hasWords(input)) return input;
     let core = input.trim(), { aliases, fixed } = protection, sent = /* @__PURE__ */ new Map(), payload = core.replace(marker, (key) => {
       let word2 = aliases.get(key);
       return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
     }), output = "", markerError = !1;
     try {
+      if (signal?.aborted) throw new Error("cancelled");
       output = (await translate2(payload)).trim();
     } catch (err2) {
       if (err2 instanceof Error && err2.message === "markers") markerError = !0;
@@ -9362,15 +9364,19 @@
       let runs2 = input.split(/(⟦\s*\d+\s*⟧)/gu);
       if (runs2.length > 121) throw new Error("markers");
       if (sent.size && (runs2.length >= 5 || runs2.filter(hasWords).length > 1))
-        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() });
+        return translatePiece(input, translate2, { fixed, aliases: /* @__PURE__ */ new Map() }, !0, signal);
       let translated = [];
-      for (let run of runs2) translated.push(await translatePiece(run, translate2, protection, !1));
+      for (let run of runs2) {
+        if (signal?.aborted) throw new Error("cancelled");
+        translated.push(await translatePiece(run, translate2, protection, !1, signal));
+      }
       return translated.join("");
     }
     let start = input.length - input.trimStart().length;
     return input.slice(0, start) + output.replace(marker, "⟦$1⟧") + input.slice(start + core.length);
   }
-  async function translateText(text, translate2, glossary, target, limit, options, webFrame) {
+  async function translateText(text, translate2, glossary, target, limit, options, webFrame, signal) {
+    if (signal?.aborted) throw new Error("cancelled");
     let protection = maskTerms(text, glossary, target, options), { masked, restore: restore2, parts } = protection;
     if (options?.webMT && (options.source === "auto" || options.source === "en") && (target === "zh-CN" || target === "zh-TW") && masked.includes("⟦")) {
       let headline = companyHeadline(masked, (key) => stripMarkers(restore2(key)));
@@ -9386,12 +9392,14 @@
         return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
       }) : masked, input = [webFrame.before, `⟦${startId}⟧${payload}⟦${endId}⟧`, webFrame.after].filter(Boolean).join(" ");
       if (utf8.encode(input).length <= limit) {
+        if (signal?.aborted) throw new Error("cancelled");
         let output2;
         try {
           output2 = await translate2(input);
         } catch (err2) {
           if (!(err2 instanceof Error && err2.message === "markers")) throw err2;
         }
+        if (signal?.aborted) throw new Error("cancelled");
         if (output2 !== void 0) {
           let selected = new RegExp(
             `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
@@ -9408,8 +9416,10 @@
       }
     }
     let translated = [];
-    for (let chunk of chunks(parts.body, limit))
-      translated.push(await translatePiece(chunk, translate2, protection));
+    for (let chunk of chunks(parts.body, limit)) {
+      if (signal?.aborted) throw new Error("cancelled");
+      translated.push(await translatePiece(chunk, translate2, protection, !0, signal));
+    }
     let output = translated.join(""), body = parts.line ? connectChinese(output, parts.line) : output;
     return restore2(parts.prefix + body + parts.suffix);
   }
@@ -9428,61 +9438,138 @@
   }
 
   // src/shared/native.ts
-  var active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers"]);
+  var NATIVE_IDLE_MS = 5 * 6e4, active = /* @__PURE__ */ new Map(), preservedErrors = /* @__PURE__ */ new Set(["download", "empty", "markers", "cancelled"]);
+  function abortError() {
+    return new Error("cancelled");
+  }
+  function isAbortError(err2) {
+    return err2 instanceof Error && (err2.message === "cancelled" || err2.name === "AbortError");
+  }
+  function throwIfAborted(signal) {
+    if (signal?.aborted) throw abortError();
+  }
+  function raceAbort(promise, signal) {
+    return signal ? signal.aborted ? (promise.catch(() => {
+    }), Promise.reject(abortError())) : new Promise((resolve, reject) => {
+      let onAbort = () => reject(abortError());
+      signal.addEventListener("abort", onAbort, { once: !0 }), promise.then(
+        (value) => {
+          signal.removeEventListener("abort", onAbort), resolve(value);
+        },
+        (err2) => {
+          signal.removeEventListener("abort", onAbort), reject(err2);
+        }
+      );
+    }) : promise;
+  }
   function nativeApi() {
     let api = globalThis.Translator;
     if ((typeof api == "object" || typeof api == "function") && api !== null && typeof api.availability == "function" && typeof api.create == "function")
       return api;
   }
-  function destroyInstance(entry2) {
-    entry2.then((instance) => instance.destroy?.()).catch(() => {
-    });
+  function clearIdleTimer(entry2) {
+    entry2.idleTimer !== void 0 && (clearTimeout(entry2.idleTimer), entry2.idleTimer = void 0);
+  }
+  function destroyEntry(entry2) {
+    if (!entry2.destroyed && (clearIdleTimer(entry2), !!entry2.instance)) {
+      entry2.destroyed = !0;
+      try {
+        entry2.instance.destroy?.();
+      } catch {
+      }
+    }
+  }
+  function scheduleIdle(entry2) {
+    if (clearIdleTimer(entry2), entry2.evicted || entry2.inFlight > 0 || active.get(entry2.key) !== entry2) return;
+    let timer = setTimeout(() => {
+      entry2.idleTimer = void 0, entry2.inFlight === 0 && evict(entry2.key, entry2);
+    }, NATIVE_IDLE_MS);
+    typeof timer == "object" && timer !== null && "unref" in timer && typeof timer.unref == "function" && timer.unref(), entry2.idleTimer = timer;
+  }
+  function acquire(entry2) {
+    clearIdleTimer(entry2), entry2.inFlight++;
+  }
+  function release(entry2) {
+    entry2.inFlight = Math.max(0, entry2.inFlight - 1), entry2.inFlight === 0 && (entry2.evicted ? destroyEntry(entry2) : entry2.instance && active.get(entry2.key) === entry2 && scheduleIdle(entry2));
   }
   function evict(key, entry2) {
-    active.get(key) === entry2 && (active.delete(key), destroyInstance(entry2));
+    clearIdleTimer(entry2), entry2.evicted = !0, active.get(key) === entry2 && active.delete(key), entry2.inFlight === 0 && destroyEntry(entry2);
   }
   function supportsNative() {
     return !!nativeApi();
   }
-  async function localTranslate(s3, text, source, target, hint) {
+  async function localTranslate(s3, text, source, target, hint, signal) {
+    throwIfAborted(signal);
     let api = nativeApi();
     if (!api) throw new Error("native");
-    let src = source === "auto" ? await identify(text, hint) : source;
-    if (src === target) return text;
+    let src = source === "auto" ? await raceAbort(Promise.resolve(identify(text, hint)), signal) : source;
+    if (throwIfAborted(signal), src === target) return text;
     let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry2 = active.get(key);
-    if (!entry2) {
-      let ready = (async () => {
+    if (entry2)
+      throwIfAborted(signal), acquire(entry2);
+    else {
+      throwIfAborted(signal);
+      let created = {
+        key,
+        promise: void 0,
+        inFlight: 0,
+        evicted: !1,
+        destroyed: !1
+      };
+      acquire(created), created.promise = (async () => {
         let status = await api.availability(config);
         if (status === "unavailable") throw new Error("native");
         if (status === "downloadable" && !navigator.userActivation?.isActive) throw new Error("download");
-        return api.create(config);
-      })();
-      entry2 = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
+        if (created.inFlight === 0)
+          throw evict(key, created), abortError();
+        let instance = await api.create(config);
+        return created.instance = instance, instance;
+      })(), active.set(key, created), created.promise.then(
+        () => {
+          created.evicted && created.inFlight === 0 ? destroyEntry(created) : !created.evicted && created.inFlight === 0 && active.get(key) === created && scheduleIdle(created);
+        },
+        () => {
+          evict(key, created);
+        }
+      ), entry2 = created;
     }
-    let current3 = entry2;
+    let current3 = entry2, released = !1, releaseOnce = () => {
+      released || (released = !0, release(current3));
+    };
     try {
-      let translator = await current3;
-      return await translateText(
+      let translator = await raceAbort(current3.promise, signal);
+      return throwIfAborted(signal), await translateText(
         text,
         async (input) => {
-          try {
-            return await translator.translate(input);
-          } catch (err2) {
-            throw evict(key, current3), err2;
-          }
+          throwIfAborted(signal), acquire(current3);
+          let tracked = (async () => {
+            try {
+              return await translator.translate(input);
+            } catch (err2) {
+              throw isAbortError(err2) || evict(key, current3), err2;
+            } finally {
+              release(current3);
+            }
+          })();
+          return await raceAbort(tracked, signal);
         },
         s3.glossary,
         target,
         3200,
-        s3.enhance ? { source: src } : void 0
+        s3.enhance ? { source: src } : void 0,
+        void 0,
+        signal
       );
     } catch (e3) {
-      throw e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+      throw signal?.aborted || isAbortError(e3) ? abortError() : e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
+    } finally {
+      releaseOnce();
     }
   }
   function releaseTranslators() {
-    for (let promise of active.values()) destroyInstance(promise);
+    let entries = [...active.values()];
     active.clear();
+    for (let entry2 of entries) evict(entry2.key, entry2);
   }
 
   // src/shared/platform.ts
@@ -9512,9 +9599,29 @@
   function confirmProvider({ provider, connectionId }) {
     return rpc("approve", { provider, connectionId });
   }
+  var nativeGroups = /* @__PURE__ */ new Map();
+  async function withNativeGroup(group, run) {
+    let record3 = nativeGroups.get(group) ?? { controller: new AbortController(), users: 0 };
+    nativeGroups.set(group, record3), record3.users++;
+    try {
+      return await run(record3.controller.signal);
+    } finally {
+      --record3.users === 0 && nativeGroups.get(group) === record3 && nativeGroups.delete(group);
+    }
+  }
   async function testSavedService(s3, group) {
     let target = s3.target === "en" ? "zh-CN" : s3.target;
-    return s3.provider === "native" ? localTranslate({ ...s3, glossary: [], enhance: !1 }, serviceSample, "en", target) : (await rpc("translate", {
+    return s3.provider === "native" ? withNativeGroup(
+      group,
+      (signal) => localTranslate(
+        { ...s3, glossary: [], enhance: !1 },
+        serviceSample,
+        "en",
+        target,
+        void 0,
+        signal
+      )
+    ) : (await rpc("translate", {
       provider: s3.provider,
       connectionId: s3.connectionId,
       source: "en",
@@ -9530,7 +9637,12 @@
   async function translateWithSource(s3, text, group, options = {}) {
     let { source = s3.source, target = s3.target, hint } = options;
     if (text.length > 3e4) throw new Error("length");
-    return s3.provider === "native" ? { text: await localTranslate(s3, text, source, target, hint) } : rpc("translate", {
+    return s3.provider === "native" ? {
+      text: await withNativeGroup(
+        group,
+        (signal) => localTranslate(s3, text, source, target, hint, signal)
+      )
+    } : rpc("translate", {
       text,
       group,
       hint,
@@ -9548,7 +9660,8 @@
     });
   }
   function cancel(group) {
-    rpc("cancel", group).catch(() => {
+    let record3 = nativeGroups.get(group);
+    record3 && (nativeGroups.delete(group), record3.controller.abort()), rpc("cancel", group).catch(() => {
     });
   }
   function newGroup() {
@@ -11203,17 +11316,17 @@
                 if (check(signal), checkReady?.(), !urgent && this.serial.hasUrgent) return null;
                 continue;
               }
-              let release = await this.log?.reserve?.(signal, available, limit);
-              if (release !== null)
+              let release2 = await this.log?.reserve?.(signal, available, limit);
+              if (release2 !== null)
                 try {
-                  if (release && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
+                  if (release2 && (await this.remaining()).wait > 0 || this.limit !== limit) continue;
                   check(signal), checkReady?.();
                   let response = send().finally(() => {
                     this.active--, this.active === this.concurrency - 1 && this.wake();
                   });
                   return this.active++, this.starts.unshift(Date.now()), this.log?.write([...this.starts]), { response };
                 } finally {
-                  release?.();
+                  release2?.();
                 }
             }
           },
@@ -12257,7 +12370,7 @@
     }
     y2(() => (reset(), () => {
       token.current && cancel(token.current);
-    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => {
+    }), [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       let cancelled = !1;
       if (!input.trim()) {
         setDetected(void 0);
@@ -14101,7 +14214,7 @@
   }
 
   // src/content/reader.ts
-  var recoveryDelays = [2e3, 6e3, 15e3], attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
+  var recoveryDelays = [2e3, 6e3, 15e3], revealDelays = [150, 300, 600, 1200], maxDeferredParents = 100, attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
   function hasAncestorIn(el, set, includeSelf = !1) {
     for (let cur = includeSelf ? el : el.parentElement ?? shadowHost(el); cur; cur = cur.parentElement ?? shadowHost(cur))
       if (set.has(cur)) return !0;
@@ -14128,8 +14241,12 @@
     attempts = 0;
     probing = !1;
     nearby = /* @__PURE__ */ new WeakSet();
+    deferred = /* @__PURE__ */ new Map();
+    revealTimer = 0;
     include = "";
     path = "";
+    routePending = !1;
+    listeners;
     history;
     profile = twitter ? new ProfileLabels() : void 0;
     bio;
@@ -14144,7 +14261,7 @@
       (records) => {
         for (let record3 of records) {
           let parent = record3.target;
-          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : this.nearby.delete(parent);
+          record3.isIntersecting ? (this.nearby.add(parent), this.enqueue(parent)) : (this.nearby.delete(parent), this.deferred.delete(parent));
         }
       },
       { rootMargin: "450px 0px" }
@@ -14164,12 +14281,96 @@
         scope: this.s.scope
       };
     }
+    routeKey() {
+      return (location.pathname ?? "") + (location.search ?? "") + (location.hash ?? "");
+    }
+    scheduleFlush() {
+      this.timer || (this.timer = window.setTimeout(() => this.flush(), 120));
+    }
+    onRoute = () => {
+      if (!this.running || !document.body) return;
+      let route = this.routeKey();
+      if (route !== this.path) {
+        if (this.path = route, this.routePending = !0, twitter) {
+          for (let parent of this.tasks.keys()) this.changes.add(parent);
+          for (let parent of this.changes) this.untrack(parent);
+          this.observer.takeRecords(), this.added.add(document.body);
+        }
+        this.scheduleFlush();
+      }
+    };
+    onReveal = () => {
+      !this.running || !this.deferred.size || this.checkDeferred(!1);
+    };
+    defer(parent) {
+      if (!(!this.running || !this.nearby.has(parent) || !parent.isConnected || !this.tasks.has(parent))) {
+        if (!this.deferred.has(parent)) {
+          if (this.deferred.size >= maxDeferredParents) return;
+          this.deferred.set(parent, 0);
+        }
+        this.scheduleReveal();
+      }
+    }
+    scheduleReveal() {
+      if (this.revealTimer || !this.running || !this.deferred.size) return;
+      let minAttempt = 1 / 0;
+      for (let attempts of this.deferred.values())
+        attempts < minAttempt && (minAttempt = attempts);
+      let delay2 = revealDelays[Math.min(minAttempt, revealDelays.length - 1)];
+      this.revealTimer = window.setTimeout(() => {
+        this.revealTimer = 0, this.checkDeferred(!0);
+      }, delay2);
+    }
+    checkDeferred(fromTimer = !1) {
+      if (!this.running || !this.deferred.size) {
+        this.deferred.clear();
+        return;
+      }
+      if (!this.paused) {
+        for (let [parent, attempts] of [...this.deferred]) {
+          let tasks = this.tasks.get(parent);
+          if (!tasks || !parent.isConnected || !this.nearby.has(parent)) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          let waiting = tasks.filter((t3) => !t3.removed && t3.state === "waiting");
+          if (!waiting.length) {
+            this.deferred.delete(parent);
+            continue;
+          }
+          if (!this.changes.has(parent) && waiting.some((t3) => !!snapshot(t3.item, this.s, this.rule))) {
+            this.deferred.delete(parent), this.enqueue(parent);
+            continue;
+          }
+          fromTimer && (attempts + 1 >= revealDelays.length ? this.deferred.delete(parent) : this.deferred.set(parent, attempts + 1));
+        }
+        this.deferred.size && this.scheduleReveal();
+      }
+    }
+    applyInclude(next, added) {
+      if (next === this.include || next && !validSelector(next)) return !1;
+      if (this.include = next, next)
+        for (let parent of this.tasks.keys())
+          parent !== this.bio && (composedClosest(parent, next) || this.untrack(parent));
+      return document.body && added.add(document.body), !0;
+    }
+    refreshRegion(routePending, added) {
+      if (!this.running || twitter || (routePending && document.body && added.add(document.body), this.s.scope !== "article" || this.rule?.include)) return;
+      let fixed = siteRegion();
+      if (fixed) {
+        routePending && this.applyInclude(fixed, added);
+        return;
+      }
+      (routePending || !this.include && document.querySelector("main,[role=main],article") || this.include && !document.querySelector(this.include)) && this.applyInclude(region(this.s, this.rule), added);
+    }
     start(scope = this.s.scope) {
-      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = location.pathname + location.search, this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
+      if (this.stop(), this.s = { ...this.s, scope }, this.include = region(this.s, this.rule), this.path = this.routeKey(), this.include && !validSelector(this.include) || this.rule?.exclude && !validSelector(this.rule.exclude)) {
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.history = readingHistory(this.tasks), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
+      this.running = !0, this.history = readingHistory(this.tasks);
+      let controller = this.listeners = new AbortController(), { signal } = controller;
+      typeof window.addEventListener == "function" && (window.addEventListener("hashchange", this.onRoute, { signal }), window.addEventListener("popstate", this.onRoute, { signal })), typeof document.addEventListener == "function" && (document.addEventListener("transitionend", this.onReveal, { capture: !0, signal }), document.addEventListener("animationend", this.onReveal, { capture: !0, signal })), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
     }
     syncProfile() {
       if (!this.profile) return;
@@ -14290,7 +14491,7 @@
     async execute(task) {
       let item = snapshot(task.item, this.s, this.rule);
       if (!item || this.changes.has(item.parent)) {
-        task.state = "waiting";
+        task.state = "waiting", !item && !task.removed && !this.changes.has(task.item.parent) && this.defer(task.item.parent);
         return;
       }
       task.item = item, task.state = "working";
@@ -14307,7 +14508,15 @@
         else {
           let parts = [];
           for (let part of chunks(item.text, 12e3)) {
-            if (task.removed || !item.parent.isConnected || this.changes.has(item.parent)) return;
+            if (task.removed) return;
+            if (!item.parent.isConnected || item.bio && profileBio() !== item.parent) {
+              task.state = "waiting", this.untrack(item.parent);
+              return;
+            }
+            if (this.changes.has(item.parent)) {
+              task.state = "waiting";
+              return;
+            }
             parts.push(
               hasWords(part) ? await translateWithSource(this.s, part, group, options) : { text: part }
             );
@@ -14318,7 +14527,15 @@
             detected: languages2.size === 1 ? languages2.values().next().value : void 0
           };
         }
-        if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return;
+        if (task.removed) return;
+        if (!item.parent.isConnected || item.bio && profileBio() !== item.parent) {
+          task.state = "waiting", this.untrack(item.parent);
+          return;
+        }
+        if (item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent)) {
+          task.state = "waiting";
+          return;
+        }
         if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
           task.state = "done", this.feedback();
           return;
@@ -14331,7 +14548,10 @@
           }
           let resume = readingPosition(this.tasks, item.parent);
           task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.(), this.history?.changed();
-        }), stale) return;
+        }), stale) {
+          task.removed || (task.state = "waiting", (!item.parent.isConnected || item.bio && profileBio() !== item.parent) && this.untrack(item.parent));
+          return;
+        }
         task.state = "done", this.feedback();
       } catch (e3) {
         if (task.removed) return;
@@ -14427,7 +14647,7 @@
       tree instanceof ShadowRoot && this.observeShadow(tree);
     }
     untrack(parent) {
-      this.nearby.delete(parent), this.previews.get(parent)?.disconnect(), this.previews.delete(parent), this.viewport.unobserve(parent);
+      this.nearby.delete(parent), this.deferred.delete(parent), this.previews.get(parent)?.disconnect(), this.previews.delete(parent), this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
         task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
@@ -14435,13 +14655,10 @@
     onMutation(records) {
       if (!records.length) return;
       this.history?.changed();
-      let route = location.pathname + location.search;
-      if (this.running && this.path !== route && document.body) {
-        this.path = route;
-        let include = twitter ? this.include : region(this.s, this.rule);
-        if (twitter)
-          for (let parent of this.tasks.keys()) this.changes.add(parent);
-        (twitter || include !== this.include) && (this.include = include, this.added.add(document.body));
+      let route = this.routeKey();
+      if (this.running && this.path !== route && document.body && (this.path = route, this.routePending = !0, twitter)) {
+        for (let parent of this.tasks.keys()) this.changes.add(parent);
+        this.added.add(document.body);
       }
       let removed = !1;
       for (let record3 of records) {
@@ -14471,10 +14688,12 @@
         for (let parent of this.changes) this.untrack(parent);
         this.observer.takeRecords();
       }
-      !this.timer && (this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && (this.timer = window.setTimeout(() => this.flush(), 120));
+      !this.timer && (this.routePending || this.changes.size || this.added.size || this.attrs.size || removed && this.tasks.size || this.running && this.profile?.relevant) && this.scheduleFlush();
     }
     flush() {
       this.timer = 0;
+      let routePending = this.routePending;
+      this.routePending = !1;
       let changes = this.changes, added = this.added, attrs = this.attrs;
       this.changes = /* @__PURE__ */ new Set(), this.added = /* @__PURE__ */ new Set(), this.attrs = /* @__PURE__ */ new Set(), this.mutate(() => {
         for (let parent of this.tasks.keys())
@@ -14496,7 +14715,7 @@
               root.isConnected ? this.observe(root) : this.roots.delete(root);
           } else
             this.roots.clear();
-        this.running && this.syncProfile();
+        this.running && (this.syncProfile(), this.refreshRegion(routePending, added));
         for (let parent of changes)
           parent !== this.bio && (this.untrack(parent), this.running && parent.isConnected && this.track(parent, segments(parent, this.s, this.include, this.rule)));
         if (this.running) {
@@ -14512,12 +14731,12 @@
               hasAncestorIn(el, eligibleAttrs) || this.collect(el);
           }
         }
-        this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
-      });
+        this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear(), this.bio = void 0);
+      }), this.running && this.checkDeferred(!1);
     }
     stop() {
-      let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
-      this.clearRecovery(), this.attempts = 0, this.running = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      let resume = this.path === this.routeKey() || !this.running ? readingPosition(this.tasks) : void 0;
+      this.clearRecovery(), this.listeners?.abort(), this.listeners = void 0, this.attempts = 0, this.running = !1, this.routePending = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, clearTimeout(this.revealTimer), this.revealTimer = 0, this.deferred.clear(), this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -15305,6 +15524,30 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     missingSince = 0;
     hinted = !1;
     focus;
+    // A playing video can enter the viewport without another play event, particularly
+    // when a feed reuses an existing player. Watch only players that are advancing.
+    standingBy = !1;
+    visibility;
+    nextFallback = 0;
+    playback = (event) => {
+      if (!this.standingBy || document.hidden) return;
+      let video = event.target;
+      if (!(video?.tagName !== "VIDEO" || video.paused || video.ended)) {
+        if (typeof IntersectionObserver > "u") {
+          let now = performance.now();
+          now >= this.nextFallback && (this.nextFallback = now + SAFETY_POLL_MS, this.scheduleCoalesced(0));
+          return;
+        }
+        this.visibility ??= new IntersectionObserver((entries, observer) => {
+          if (!(!this.standingBy || observer !== this.visibility || document.hidden))
+            for (let entry2 of entries)
+              entry2.target.isConnected ? entry2.isIntersecting && this.scheduleCoalesced(0) : observer.unobserve(entry2.target);
+        }), this.visibility.observe(video);
+      }
+    };
+    stopStandby() {
+      this.standingBy = !1, this.visibility?.disconnect(), this.visibility = void 0;
+    }
     wake = (event) => {
       if (this.enabled) {
         if (document.hidden) {
@@ -15338,7 +15581,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       if (mode === this.mode && !restart) return;
       let before = this.enabled;
       if (this.mode = mode, this.discoveryMisses = 0, this.reset(), this.cancelTimer(), before !== this.enabled) {
-        this.enabled ? window.addEventListener("resize", this.wake) : window.removeEventListener("resize", this.wake);
+        this.enabled ? (window.addEventListener("resize", this.wake), document.addEventListener("timeupdate", this.playback, !0)) : (window.removeEventListener("resize", this.wake), document.removeEventListener("timeupdate", this.playback, !0));
         for (let event of this.events)
           this.enabled ? document.addEventListener(event, this.wake, !0) : document.removeEventListener(event, this.wake, !0);
         this.hinted = !1;
@@ -15352,7 +15595,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       return !!(this.line.textContent || this.group);
     }
     enterStandby() {
-      this.cancelTimer(), this.reset();
+      this.cancelTimer(), !this.standingBy && (this.reset(), this.standingBy = !0);
     }
     cancelTimer() {
       clearTimeout(this.timer), this.timer = 0, this.timerDue = 0;
@@ -15386,7 +15629,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.cancelPending(), clearTimeout(this.staleTimer), this.source = "", this.dispatchedSource = "", this.rolling = !1, this.pendingSince = 0, this.changed = performance.now(), this.line.textContent = "", this.anchor.remove();
     }
     reset() {
-      this.watch(), this.focus = void 0, this.missingSince = 0, this.discoveryMisses = 0, this.buffer.clear(), this.clear();
+      this.stopStandby(), this.watch(), this.focus = void 0, this.missingSince = 0, this.discoveryMisses = 0, this.buffer.clear(), this.clear();
     }
     current() {
       return document.hidden ? void 0 : currentCue(
@@ -15426,6 +15669,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         this.enterStandby();
         return;
       }
+      this.stopStandby();
       let now = performance.now(), route = currentRoute(), focus = this.focus;
       focus && (!video || focus.video !== video || focus.track !== cue?.track || focus.page !== route || focus.src !== video.currentSrc || Math.abs(focus.time - video.currentTime) >= 8) && this.reset(), this.watch(cue);
       let nextText = cue?.text ?? "";
@@ -15586,10 +15830,10 @@ registerProcessor(
     signal.throwIfAborted();
     let url = URL.createObjectURL(new Blob([blob], { type: "application/javascript" }));
     try {
-      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release = () => {
+      let worker = new Worker(url, { name: "Open Translate · Offline speech" }), release2 = () => {
         worker.terminate(), URL.revokeObjectURL(url);
       };
-      return signal.addEventListener("abort", release, { once: !0 }), worker;
+      return signal.addEventListener("abort", release2, { once: !0 }), worker;
     } catch (e3) {
       throw URL.revokeObjectURL(url), e3;
     }
@@ -16507,7 +16751,7 @@ registerProcessor(
       }
       return { times, reserved: reserved2 };
     }
-    function release() {
+    function release2() {
       pending !== void 0 && (pending = void 0, publish());
     }
     return {
@@ -16521,7 +16765,7 @@ registerProcessor(
             let next = announced ? await snapshot2(signal) : [];
             if (signal.aborted) throw new Error("cancelled");
             if (!next.some((page) => page?.key === key && page.pending === now))
-              return release(), await delay(300 + Math.random() * 200, signal), null;
+              return release2(), await delay(300 + Math.random() * 200, signal), null;
             active2 = next;
           } else
             await delay(available <= 2 ? 135 : 28, signal);
@@ -16531,9 +16775,9 @@ registerProcessor(
             Date.now(),
             limit
           ).available;
-          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release : (release(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
+          return slots > reserved2 && Date.now() - now < acknowledgementTimeout ? release2 : (release2(), slots > 0 && await delay(30 + Math.random() * 120, signal), null);
         } catch (err2) {
-          throw release(), err2;
+          throw release2(), err2;
         }
       },
       write(all) {
@@ -18751,40 +18995,52 @@ registerProcessor(
     le: 8804,
     ge: 8805
   };
-  function xml(bytes) {
+  function xml(bytes, expandEntities = !1) {
     if (!bytes) throw new Error("invalid");
     let raw = strFromU8(bytes);
     if (/<!ENTITY/i.test(raw)) throw new Error("invalid");
-    let normalized = raw.replace(
+    let source = expandEntities ? raw.replace(
       /<!\[CDATA\[[\s\S]*?\]\]>|&([a-zA-Z][a-zA-Z0-9]*);/g,
       (match, name) => name && Object.hasOwn(xhtmlEntities, name) ? `&#${xhtmlEntities[name]};` : match
-    ), doc = new DOMParser().parseFromString(normalized, "application/xml");
+    ) : raw, doc = new DOMParser().parseFromString(source, "application/xml");
     if (doc.getElementsByTagName("parsererror").length) throw new Error("invalid");
     return doc;
   }
   function tags(doc, name) {
     return Array.from(doc.getElementsByTagNameNS("*", name));
   }
+  function resolvePath(href, base) {
+    try {
+      let pathname = new URL(href, base).pathname.slice(1);
+      try {
+        return decodeURIComponent(pathname);
+      } catch {
+        return pathname.split("/").map((segment) => {
+          try {
+            return decodeURIComponent(segment);
+          } catch {
+            return segment;
+          }
+        }).join("/");
+      }
+    } catch {
+      return href.replace(/^\/+/, "");
+    }
+  }
   function chapterPaths(files) {
-    let container = xml(files["META-INF/container.xml"]), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
+    let container = xml(files["META-INF/container.xml"], !0), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
     if (!path) throw new Error("invalid");
-    let packageDoc = xml(files[path]), manifest = new Map(
+    let packageDoc = xml(files[path], !0), base = "https://book.invalid/" + path.split("/").map((segment) => encodeURIComponent(segment)).join("/"), manifest = new Map(
       tags(packageDoc, "item").map((item) => [item.getAttribute("id"), item.getAttribute("href")])
     ), chapters = [];
     for (let ref of tags(packageDoc, "itemref")) {
       let href = manifest.get(ref.getAttribute("idref"));
       if (!href || /^(https?:|data:|\/\/)/i.test(href)) continue;
-      let name = decodeURIComponent(new URL(href, "https://book.invalid/" + path).pathname.slice(1));
+      let name = resolvePath(href, base);
       files[name] && !chapters.includes(name) && chapters.push(name);
     }
     if (files["META-INF/encryption.xml"]) {
-      let paths = tags(xml(files["META-INF/encryption.xml"]), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => {
-        try {
-          return decodeURIComponent(new URL(uri, "https://book.invalid/").pathname.slice(1));
-        } catch {
-          return uri.replace(/^\/+/, "");
-        }
-      });
+      let paths = tags(xml(files["META-INF/encryption.xml"], !0), "CipherReference").map((e3) => e3.getAttribute("URI")).filter((uri) => !!uri).map((uri) => resolvePath(uri, "https://book.invalid/"));
       if (chapters.some((name) => paths.includes(name))) throw new Error("encrypted");
     }
     if (!chapters.length) throw new Error("invalid");
@@ -18848,35 +19104,54 @@ registerProcessor(
     }
   }
   async function bookDocument(bytes, kind, signal) {
-    let files = await unpack2(bytes, signal), paths = pathsFor(kind, files), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map();
+    let files = await unpack2(bytes, signal), paths = pathsFor(kind, files), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map(), expandEntities = kind === "epub", sinceYield = 0;
     for (let [index2, path] of paths.entries()) {
       if (signal?.aborted) throw new Error("cancelled");
-      let doc = xml(files[path]), at = /* @__PURE__ */ new Map();
+      let data = files[path], doc = xml(data, expandEntities), at = /* @__PURE__ */ new Map();
       for (let [n2, el] of locations(kind, doc).entries()) {
         let source = compact(
           textNodes(kind, el).map((t3) => t3.textContent).join("")
         );
         hasWords(source) && (limit.add(source), at.set(n2, rows.push({ source, section: index2 + 1 }) - 1));
       }
-      at.size && refs.set(path, at);
+      if (at.size && refs.set(path, at), sinceYield += data?.byteLength ?? 0, signal?.aborted) throw new Error("cancelled");
+      if ((index2 + 1 < paths.length || sinceYield >= CHUNK_BYTES) && (sinceYield = 0, await tick(), signal?.aborted))
+        throw new Error("cancelled");
     }
-    return limit.finish(), {
+    limit.finish();
+    let disposed = !1;
+    return {
       rows,
-      async serialize(values, mode, lang, exportSignal) {
-        let updated = /* @__PURE__ */ new Map();
-        for (let [path, indexes] of refs) {
-          if (exportSignal?.aborted) throw new Error("cancelled");
-          let doc = xml(files[path]), items = locations(kind, doc);
-          for (let [n2, index2] of indexes) {
-            let text = values[index2];
-            text && insert(kind, items[n2], text, mode === "dual", lang);
-          }
-          updated.set(path, strToU8(new XMLSerializer().serializeToString(doc)));
+      dispose() {
+        if (!disposed) {
+          disposed = !0, refs.clear();
+          for (let name of Object.keys(files)) delete files[name];
         }
-        let entries = [];
-        kind === "epub" && entries.push({ name: "mimetype", data: strToU8(media.epub), store: !0 });
-        for (let name of Object.keys(files))
-          name !== "mimetype" && entries.push({ name, data: updated.get(name) ?? files[name] });
+      },
+      async serialize(values, mode, lang, exportSignal) {
+        if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+        let updated = /* @__PURE__ */ new Map(), entries = [];
+        try {
+          let processed = 0, exportSinceYield = 0;
+          for (let [path, indexes] of refs) {
+            if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+            let data = files[path], doc = xml(data, expandEntities), items = locations(kind, doc);
+            for (let [n2, index2] of indexes) {
+              let text = values[index2];
+              text && insert(kind, items[n2], text, mode === "dual", lang);
+            }
+            let serialized = strToU8(new XMLSerializer().serializeToString(doc));
+            if (updated.set(path, serialized), processed++, exportSinceYield += (data?.byteLength ?? 0) + serialized.byteLength, disposed || exportSignal?.aborted) throw new Error("cancelled");
+            if ((processed < refs.size || exportSinceYield >= CHUNK_BYTES) && (exportSinceYield = 0, await tick(), disposed || exportSignal?.aborted))
+              throw new Error("cancelled");
+          }
+          if (disposed || exportSignal?.aborted) throw new Error("cancelled");
+          kind === "epub" && entries.push({ name: "mimetype", data: strToU8(media.epub), store: !0 });
+          for (let name of Object.keys(files))
+            name !== "mimetype" && entries.push({ name, data: updated.get(name) ?? files[name] });
+        } finally {
+          updated.clear();
+        }
         return {
           mime: media[kind],
           extension: kind,
@@ -19386,9 +19661,9 @@ registerProcessor(
     function cancelWork() {
       fileTask.current?.abort(), fileTask.current = void 0, token.current && cancel(token.current), token.current = "";
     }
-    y2(() => cancelWork, []), y2(() => {
+    y2(() => cancelWork, []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       cancelWork(), working(!1), setValues([]);
-    }, [s3.source, s3.target, s3.connectionId, s3.enhance, s3.tone]);
+    }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]);
     async function withFileTask(task) {
       if (busy || fileTask.current || token.current) return;
       let controller = new AbortController();

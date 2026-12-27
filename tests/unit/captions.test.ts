@@ -1151,6 +1151,62 @@ test('auto and page modes stay idle with zero timers for paused, ended, or off-s
   }
 })
 
+test('a playing video that scrolls into view wakes captions without another play event', async () => {
+  resetStandbyEnv('www.youtube.com')
+  const original = globalThis.IntersectionObserver
+  let notify!: (visible: boolean) => void
+  let observing = false
+  const player = new FakeElement('DIV')
+  player.className = 'html5-video-player'
+  const video = Object.assign(new FakeVideo(), { isConnected: true, visible: false })
+  fakeVideo = video
+  fakeCaptionContainer = new FakeElement('DIV')
+  fakeCaptionContainer.className = 'ytp-caption-window-container'
+  fakeCaptionEl = new FakeElement('SPAN')
+  fakeCaptionEl.className = 'ytp-caption-segment'
+  fakeCaptionEl.textContent = 'Already playing.'
+  fakeCaptionContainer.append(fakeCaptionEl)
+  player.append(video, fakeCaptionContainer)
+  fakeBody.children = [player]
+  class Visibility {
+    constructor(callback: (entries: unknown[], observer: Visibility) => void) {
+      notify = (visible) => callback([{ target: video, isIntersecting: visible }], this)
+    }
+    observe(target: unknown) {
+      assert.equal(target, video)
+      observing = true
+    }
+    disconnect() {
+      observing = false
+    }
+  }
+  globalThis.IntersectionObserver = Visibility as unknown as typeof IntersectionObserver
+  const captions = new Captions(
+    { ...defaults(), provider: 'google', target: 'zh-CN', subtitles: true },
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  try {
+    captions.setMode('page')
+    dispatchDocEvent('timeupdate', video)
+    assert.ok(observing)
+    notify(false)
+    assert.equal(timers.size, 0)
+    video.visible = true
+    notify(true)
+    await advanceTo(200)
+    assert.equal((captions as unknown as { line: FakeElement }).line.textContent, '译:Already playing.')
+    assert.equal(observing, false)
+    captions.setMode('off')
+    notify(true)
+    assert.equal(timers.size, 0)
+  } finally {
+    captions.setMode('off')
+    globalThis.IntersectionObserver = original
+  }
+})
+
 test('standby wakes immediately on capture-phase play, playing, and loadstart events for DOM and TextTrack captions', async () => {
   resetStandbyEnv('www.youtube.com')
   const settings = {

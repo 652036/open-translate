@@ -456,6 +456,37 @@ export class Captions {
     last: number
     text: string
   }
+  // A playing video can enter the viewport without another play event, particularly
+  // when a feed reuses an existing player. Watch only players that are advancing.
+  private standingBy = false
+  private visibility?: IntersectionObserver
+  private nextFallback = 0
+  private playback = (event: Event) => {
+    if (!this.standingBy || document.hidden) return
+    const video = event.target as HTMLVideoElement | null
+    if (video?.tagName !== 'VIDEO' || video.paused || video.ended) return
+    if (typeof IntersectionObserver === 'undefined') {
+      const now = performance.now()
+      if (now >= this.nextFallback) {
+        this.nextFallback = now + SAFETY_POLL_MS
+        this.scheduleCoalesced(0)
+      }
+      return
+    }
+    this.visibility ??= new IntersectionObserver((entries, observer) => {
+      if (!this.standingBy || observer !== this.visibility || document.hidden) return
+      for (const entry of entries) {
+        if (!entry.target.isConnected) observer.unobserve(entry.target)
+        else if (entry.isIntersecting) this.scheduleCoalesced(0)
+      }
+    })
+    this.visibility.observe(video)
+  }
+  private stopStandby() {
+    this.standingBy = false
+    this.visibility?.disconnect()
+    this.visibility = undefined
+  }
   private wake = (event: Event) => {
     if (!this.enabled) return
     if (document.hidden) {
@@ -512,8 +543,13 @@ export class Captions {
     this.reset()
     this.cancelTimer()
     if (before !== this.enabled) {
-      if (this.enabled) window.addEventListener('resize', this.wake)
-      else window.removeEventListener('resize', this.wake)
+      if (this.enabled) {
+        window.addEventListener('resize', this.wake)
+        document.addEventListener('timeupdate', this.playback, true)
+      } else {
+        window.removeEventListener('resize', this.wake)
+        document.removeEventListener('timeupdate', this.playback, true)
+      }
       for (const event of this.events) {
         if (this.enabled) document.addEventListener(event, this.wake, true)
         else document.removeEventListener(event, this.wake, true)
@@ -533,7 +569,9 @@ export class Captions {
   }
   private enterStandby() {
     this.cancelTimer()
+    if (this.standingBy) return
     this.reset()
+    this.standingBy = true
   }
   private cancelTimer() {
     clearTimeout(this.timer)
@@ -599,6 +637,7 @@ export class Captions {
     this.anchor.remove()
   }
   private reset() {
+    this.stopStandby()
     this.watch()
     this.focus = undefined
     this.missingSince = 0
@@ -664,6 +703,7 @@ export class Captions {
       this.enterStandby()
       return
     }
+    this.stopStandby()
     const now = performance.now()
     const route = currentRoute()
     const focus = this.focus
