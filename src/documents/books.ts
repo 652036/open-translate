@@ -379,11 +379,11 @@ export async function bookDocument(
 ): Promise<DocumentModel> {
   const files = await unpack(bytes, signal)
   const adapter = archiveAdapters[kind]
-  const expandEntities = kind === 'epub'
-  const paths = adapter.paths(files, (data) => xml(data, expandEntities))
+  const paths = adapter.paths(files, (bytes) => xml(bytes, kind === 'epub'))
   const rows: Row[] = []
   const limit = createRowLimiter()
   const refs = new Map<string, Map<number, number>>()
+  const expandEntities = kind === 'epub'
   let sinceYield = 0
   for (const [index, path] of paths.entries()) {
     if (signal?.aborted) throw new Error('cancelled')
@@ -429,7 +429,7 @@ export async function bookDocument(
           const items = adapter.units(doc)
           for (const [n, index] of indexes) {
             const text = values[index]
-            if (text) items[n]?.write(text, mode === 'dual', lang)
+            if (text) items[n].write(text, mode === 'dual', lang)
           }
           const serialized = strToU8(new XMLSerializer().serializeToString(doc))
           updated.set(path, serialized)

@@ -9,14 +9,12 @@ import {
 } from './types'
 
 const SLIDE_PATH = /^ppt\/slides\/slide\d+\.xml$/
-const NOTES_PATH = /^ppt\/notesSlides\/notesSlide\d+\.xml$/
 
 export const pptxAdapter: ArchiveAdapter = {
   paths(files: Unzipped): string[] {
-    const names = Object.keys(files)
-    const slides = names.filter((name) => SLIDE_PATH.test(name)).sort(numericSort)
-    const notes = names.filter((name) => NOTES_PATH.test(name)).sort(numericSort)
-    return [...slides, ...notes]
+    // Speaker notes may contain private instructions. Keep them in the archive
+    // without including them in requests to the translation service.
+    return Object.keys(files).filter((name) => SLIDE_PATH.test(name)).sort(numericSort)
   },
   units(doc: Document): ArchiveUnit[] {
     return tags(doc, 'p')

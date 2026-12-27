@@ -30,7 +30,6 @@ function resolvePath(href: string, base: string) {
     return href.replace(/^\/+/, '')
   }
 }
-
 function chapterPaths(files: Unzipped, parseXml: XmlParser): string[] {
   const container = parseXml(files['META-INF/container.xml'])
   const path = tags(container, 'rootfile')[0]?.getAttribute('full-path')
@@ -45,22 +44,22 @@ function chapterPaths(files: Unzipped, parseXml: XmlParser): string[] {
   const manifest = new Map(
     tags(packageDoc, 'item').map((item) => [item.getAttribute('id'), item.getAttribute('href')]),
   )
-  const chapters: string[] = []
+  const chapters = new Set<string>()
   for (const ref of tags(packageDoc, 'itemref')) {
     const href = manifest.get(ref.getAttribute('idref'))
-    if (!href || /^(https?:|data:|\/\/)/i.test(href)) continue
+    if (!href || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href.trim())) continue
     const name = resolvePath(href, base)
-    if (files[name] && !chapters.includes(name)) chapters.push(name)
+    if (Object.hasOwn(files, name)) chapters.add(name)
   }
   if (files['META-INF/encryption.xml']) {
     const paths = tags(parseXml(files['META-INF/encryption.xml']), 'CipherReference')
       .map((e) => e.getAttribute('URI'))
       .filter((uri): uri is string => !!uri)
       .map((uri) => resolvePath(uri, 'https://book.invalid/'))
-    if (chapters.some((name) => paths.includes(name))) throw new Error('encrypted')
+    if (paths.some((name) => chapters.has(name))) throw new Error('encrypted')
   }
-  if (!chapters.length) throw new Error('invalid')
-  return chapters
+  if (!chapters.size) throw new Error('invalid')
+  return [...chapters]
 }
 
 function collectOwned(el: Element) {
