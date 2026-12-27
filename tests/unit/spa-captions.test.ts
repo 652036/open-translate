@@ -358,14 +358,16 @@ test('Captions pauses when hidden, skips video-less page scans, resets on query 
     }
     assert.equal(rectReads, 0)
     assert.equal(timers.size, 0)
-    const standbyObs = observers[observers.length - 2]
-    assert.equal(standbyObs.target, docRoot)
+    assert.equal(
+      observers.some((o) => o.target === docRoot),
+      false,
+      'must not attach a document-wide standby MutationObserver',
+    )
 
-    // 2. Hidden tab disconnects standby observer and executes zero update() calls until visible again
+    // 2. Hidden tab executes zero update() calls until visible again
     hidden = true
     dispatchDocEvent('visibilitychange')
     assert.equal(timers.size, 0, 'pending timer must be cancelled when document.hidden is true')
-    assert.equal(standbyObs.target, null, 'standby observer must disconnect when hidden')
     assert.equal(runDueTimers(5000), 0, 'zero update() ticks while tab is hidden')
 
     // Becoming visible schedules a single check and returns to standby if still no video
@@ -374,7 +376,10 @@ test('Captions pauses when hidden, skips video-less page scans, resets on query 
     assert.equal(timers.size, 1, 'wake check must be scheduled when tab becomes visible')
     assert.ok(runDueTimers(10) >= 1)
     assert.equal(timers.size, 0, 'must return to zero-timer standby when still no video')
-    assert.equal(standbyObs.target, docRoot)
+    assert.equal(
+      observers.some((o) => o.target === docRoot),
+      false,
+    )
 
     // 3. Player container without a caption subtree must NOT be observed
     const player = new FakeElement('div')
@@ -387,10 +392,9 @@ test('Captions pauses when hidden, skips video-less page scans, resets on query 
     }
     player.append(video)
     docBody.append(player)
-    standbyObs.cb([{ type: 'childList', target: docBody, addedNodes: [player] }])
+    dispatchDocEvent('playing')
 
     runDueTimers(10)
-    assert.equal(standbyObs.target, null, 'standby observer must disconnect when video mounts')
     const obs = observers[observers.length - 1]
     assert.equal(
       obs.target,

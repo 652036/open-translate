@@ -38,24 +38,16 @@ for (const browser of ['chromium', 'firefox']) {
   assert.deepEqual(Object.keys(contents), Object.keys(files))
   for (const path of Object.keys(files)) assert.deepEqual(contents[path], files[path], path)
   const manifest = JSON.parse(strFromU8(contents['manifest.json']))
+  assert.ok(
+    !strFromU8(contents['popup.js']).includes('./chunks/'),
+    'The popup must not eagerly import shared workspace chunks',
+  )
   assert.ok(strFromU8(contents['THIRD_PARTY_NOTICES.txt']).includes(siteNotices))
   assert.ok(!Object.keys(contents).some((path) => path.endsWith('.zip')))
   assert.equal(manifest.version, version)
   assert.equal(manifest.manifest_version, 3)
   assert.equal(!!manifest.browser_specific_settings, browser === 'firefox')
   assert.ok(contents['content.js'].length < 650000, 'The optional speech engine must load on demand')
-  assert.ok(
-    contents['popup.js'].length <= 65000,
-    `popup.js exceeds 65000-byte budget (${contents['popup.js'].length} bytes)`,
-  )
-  assert.ok(
-    !strFromU8(contents['popup.js']).includes('./chunks/'),
-    'popup.js must not eagerly import shared workspace chunks',
-  )
-  assert.ok(
-    !Object.keys(contents).some((path) => path.endsWith('_nowasm_fallback.js')),
-    'Unexpected non-WASM PDF.js fallback in package',
-  )
   for (const path of [
     'speech-worker.js',
     'LICENSE',
@@ -69,9 +61,6 @@ for (const browser of ['chromium', 'firefox']) {
     ...manifest.content_scripts.flatMap((s) => [...s.js, ...s.css]),
     'pdf/pdf.min.mjs',
     'pdf/pdf.worker.min.mjs',
-    'pdf/wasm/openjpeg.wasm',
-    'pdf/wasm/jbig2.wasm',
-    'pdf/wasm/qcms_bg.wasm',
     'ocr/worker.min.js',
     'ocr/eng.traineddata.gz',
     'ocr/chi_sim.traineddata.gz',

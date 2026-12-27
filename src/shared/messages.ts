@@ -3,6 +3,7 @@ import type { EngineId } from './catalog'
 import type { Lang, Source } from './languages'
 import type { SelectionFrame } from './senses'
 import { isUserscript, scriptBridge } from './platform'
+import type { CommandBindings } from './shortcuts'
 
 export type Page =
   'text' | 'documents' | 'library' | 'glossary' | 'settings' | 'services' | 'sites' | 'privacy'
@@ -33,6 +34,7 @@ export type Action =
   | 'settings'
   | 'retry'
   | 'screenshot'
+  | 'mode'
 export type PageMessage = { action: Action; approved?: boolean }
 export type Config = { settings: Settings; approved: boolean; configured: EngineId[] }
 export type Translation = { text: string; detected?: Lang }
@@ -53,10 +55,15 @@ export type Batch = Connection & {
   frame?: SelectionFrame
   group: string
 }
+export type TabState = Pick<
+  PageState,
+  'running' | 'busy' | 'done' | 'total' | 'failed' | 'lastError' | 'captions' | 'blocked'
+>
 export type Handoff = { name: string; kind: 'image' | 'pdf'; url?: string; data?: string }
 export interface Protocol {
   speechWorker: [undefined, string]
   config: [undefined, Config]
+  commands: [undefined, CommandBindings]
   save: [{ patch: Partial<Settings>; secret?: string; approve?: boolean }, Config]
   approve: [Connection, boolean]
   revoke: [undefined, Config]
@@ -72,6 +79,7 @@ export interface Protocol {
   capture: [undefined, string]
   sendImage: [string, boolean]
   pdf: [number, boolean]
+  tabState: [TabState, boolean]
 }
 export type Message<K extends keyof Protocol = keyof Protocol> = { type: K; data: Protocol[K][0] }
 export type ResponseEnvelope<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -107,6 +115,7 @@ export async function withNativeGroup<T>(
     if (--record.users === 0 && nativeGroups.get(group) === record) nativeGroups.delete(group)
   }
 }
+
 export function cancel(group: string) {
   const record = nativeGroups.get(group)
   if (record) {

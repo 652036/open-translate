@@ -3,6 +3,8 @@ import test from 'node:test'
 import { render } from 'preact'
 import { defaults, type Bookmark } from '../../src/shared/settings'
 import type { Config, PageState } from '../../src/shared/messages'
+import type { DockOptions, DockPatch } from '../../src/userscript/dock'
+import type { Screen } from '../../src/userscript/quick'
 import { installChromeFake } from './helpers/chrome'
 import { installGMFake } from './helpers/gm'
 import { flush, installHappyDOM, trustedEvent } from './helpers/happy-dom'
@@ -404,6 +406,334 @@ test('Userscript Dock, Quick, Files, and UpdateStatus components render cleanly'
     await flush(25)
     assert.ok(container.querySelector('[data-ot-ball]'))
     assert.ok(container.querySelector('.ot-quick'))
+    render(null, container)
+    await flush(15)
+  } finally {
+    if (prevUpdate) Object.defineProperty(globalThis, '__OT_UPDATE__', prevUpdate)
+    else delete (globalThis as Record<string, unknown>).__OT_UPDATE__
+    chromeEnv.restore()
+    await dom.restore()
+    gm.restore()
+  }
+})
+
+test('Userscript Quick, More, Hide, and BallPreferences handle rules, approval, controls, and dock settings', async () => {
+  const gm = installGMFake({ hostname: 'example.com' })
+  const dom = installHappyDOM({ url: 'https://example.com/' })
+  const chromeEnv = installChromeFake()
+  const prevUpdate = Object.getOwnPropertyDescriptor(globalThis, '__OT_UPDATE__')
+  try {
+    Object.defineProperty(globalThis, '__OT_UPDATE__', {
+      value: {
+        version: '0.6.7',
+        name: 'Open Translate',
+        namespace: 'https://github.com/652036/open-translate',
+        metaURL:
+          'https://raw.githubusercontent.com/652036/open-translate/main/userscript/open-translate.meta.js',
+        downloadURL:
+          'https://raw.githubusercontent.com/652036/open-translate/main/userscript/open-translate.user.js',
+      },
+      configurable: true,
+      writable: true,
+    })
+    const rpcState = mountWorkspaceRPC(chromeEnv)
+    const { Provider } = await import('../../src/ui/common')
+    const { getDock } = await import('../../src/userscript/dock')
+    const { Quick, More, Hide, BallPreferences } = await import('../../src/userscript/quick')
+
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    const ran: string[] = []
+    const opened: Array<[Screen, string | undefined]> = []
+    const run = (
+      action: Parameters<typeof Quick>[0]['run'] extends (a: infer A) => void ? A : never,
+    ) => {
+      ran.push(action)
+    }
+    const open = (screen: Screen, query?: string) => {
+      opened.push([screen, query])
+    }
+
+    const basePage: PageState = {
+      running: false,
+      total: 10,
+      done: 4,
+      failed: 2,
+      lastError: 'network',
+      captions: false,
+      voice: false,
+      blocked: false,
+      scope: 'article',
+      host: 'example.com',
+    }
+
+    // 1. Quick: scope toggle, Pair global change, mode tabs, translate, retry, provider select, enhance, auto approval, captions, voice, nav
+    render(
+      <Provider>
+        <Quick page={basePage} run={run} open={open} />
+      </Provider>,
+      container,
+    )
+    await flush(25)
+
+    // Scope toggle button
+    const scopeBtn = container.querySelector<HTMLButtonElement>('.page-host button.tiny')
+    assert.ok(scopeBtn)
+    scopeBtn.click()
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.scope, 'full')
+
+    // Pair target language select (global, no rule target yet)
+    const pairSelects = [...container.querySelectorAll<HTMLSelectElement>('.page-box select')]
+    assert.equal(pairSelects.length, 2)
+    pairSelects[1].value = 'ja'
+    pairSelects[1].dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.target, 'ja')
+
+    // Mode tabs -> Translation only
+    const modeTabs = [...container.querySelectorAll<HTMLButtonElement>('.mode-row .tabs button')]
+    assert.equal(modeTabs.length, 2)
+    modeTabs[1].click()
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.mode, 'only')
+
+    // Translate button -> run('toggle')
+    const primaryBtn = container.querySelector<HTMLButtonElement>('button.primary.big')
+    assert.ok(primaryBtn)
+    primaryBtn.click()
+    assert.equal(ran.at(-1), 'toggle')
+
+    // Retry button in warning banner -> run('retry')
+    const retryBtn = container.querySelector<HTMLButtonElement>('.ot-warning button.link')
+    assert.ok(retryBtn)
+    retryBtn.click()
+    assert.equal(ran.at(-1), 'retry')
+
+    // ProviderSelect: unconfigured provider redirects to services; configured/free saves directly
+    const providerSelect = container.querySelector<HTMLSelectElement>('.prefs select')
+    assert.ok(providerSelect)
+    providerSelect.value = 'openai'
+    providerSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.deepEqual(opened.at(-1), ['services', 'engine=openai'])
+
+    providerSelect.value = 'deepl'
+    providerSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.provider, 'deepl')
+
+    // Configure service button
+    container.querySelector<HTMLButtonElement>('button.configure-service')!.click()
+    assert.deepEqual(opened.at(-1), ['services', undefined])
+
+    // Switches: Enhance, Always translate, Captions, Audio translation
+    const switches = [...container.querySelectorAll<HTMLButtonElement>('.prefs [role="switch"]')]
+    assert.equal(switches.length, 4)
+
+    // Enhance toggle
+    const beforeEnhance = rpcState.getConfig().settings.enhance
+    switches[0].click()
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.enhance, !beforeEnhance)
+
+    // Captions and Audio toggles
+    switches[2].click()
+    assert.equal(ran.at(-1), 'captions')
+    switches[3].click()
+    assert.equal(ran.at(-1), 'voice')
+
+    // Nav buttons
+    const navButtons = [...container.querySelectorAll<HTMLButtonElement>('nav button')]
+    assert.equal(navButtons.length, 4)
+    navButtons[0].click()
+    navButtons[3].click()
+    assert.deepEqual(opened.slice(-2), [
+      ['text', undefined],
+      ['more', undefined],
+    ])
+
+    // Revoke approval to test enableAuto confirm prompt (denied -> confirmed) + unapproved note
+    render(null, container)
+    await chrome.runtime.sendMessage({ type: 'revoke' })
+    dom.setConfirmResult(false)
+    render(
+      <Provider>
+        <Quick page={basePage} run={run} open={open} />
+      </Provider>,
+      container,
+    )
+    await flush(25)
+    assert.ok(container.querySelector('.ot-note'))
+
+    const autoSwitch = () =>
+      [...container.querySelectorAll<HTMLButtonElement>('.prefs [role="switch"]')][1]
+    autoSwitch().click()
+    await flush(15)
+    assert.equal(dom.confirmCalls.length, 1)
+    assert.equal(rpcState.getConfig().approved, false)
+
+    // Now accept confirm -> approves and adds 'auto' site rule
+    dom.setConfirmResult(true)
+    autoSwitch().click()
+    await flush(20)
+    assert.equal(dom.confirmCalls.length, 2)
+    assert.equal(rpcState.getConfig().approved, true)
+    assert.equal(
+      rpcState.getConfig().settings.rules.find((r) => r.domain === 'example.com')?.action,
+      'auto',
+    )
+
+    // Turn auto back off -> sets rule action to 'manual'
+    autoSwitch().click()
+    await flush(15)
+    assert.equal(
+      rpcState.getConfig().settings.rules.find((r) => r.domain === 'example.com')?.action,
+      'manual',
+    )
+
+    // Test Pair change when site rule has its own target, plus disabled ('never') and running states
+    await chrome.runtime.sendMessage({
+      type: 'save',
+      data: {
+        patch: {
+          rules: [{ domain: 'example.com', action: 'never', target: 'fr' }],
+        },
+      },
+    })
+    render(null, container)
+    render(
+      <Provider>
+        <Quick page={{ ...basePage, running: true }} run={run} open={open} />
+      </Provider>,
+      container,
+    )
+    await flush(25)
+    assert.ok(container.querySelector('.count')?.textContent?.includes('4 / 10'))
+
+    // Change Pair target while rule.target is set -> updates rule.target
+    const ruleSelects = [...container.querySelectorAll<HTMLSelectElement>('.page-box select')]
+    ruleSelects[1].value = 'de'
+    ruleSelects[1].dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(
+      rpcState.getConfig().settings.rules.find((r) => r.domain === 'example.com')?.target,
+      'de',
+    )
+
+    // Click "Enable on this site" button (disabled rule) -> changeRule({ action: 'manual' })
+    container.querySelector<HTMLButtonElement>('button.primary.big')!.click()
+    await flush(15)
+    assert.equal(
+      rpcState.getConfig().settings.rules.find((r) => r.domain === 'example.com')?.action,
+      'manual',
+    )
+    render(null, container)
+
+    // 2. More: click all 10 buttons
+    ran.length = 0
+    opened.length = 0
+    render(
+      <Provider>
+        <More open={open} run={run} />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+    const moreBtns = [...container.querySelectorAll<HTMLButtonElement>('.ot-list > button')]
+    assert.equal(moreBtns.length, 10)
+    for (const btn of moreBtns) btn.click()
+    assert.deepEqual(ran, ['full', 'selection', 'input'])
+    assert.deepEqual(
+      opened.map(([screen]) => screen),
+      ['services', 'glossary', 'settings', 'ball', 'sites', 'privacy', 'hide'],
+    )
+    render(null, container)
+
+    // 3. Hide: hideHere, hide on this site (updater + close), hide everywhere (save floating: false + close)
+    let hideHereCalls = 0
+    let closeCalls = 0
+    let dockState: DockOptions = { ...getDock(), hidden: ['other.example.com'] }
+    const applyDockPatch = (patch: DockPatch) => {
+      const next = typeof patch === 'function' ? patch(dockState) : patch
+      dockState = { ...dockState, ...next }
+    }
+    render(
+      <Provider>
+        <Hide update={applyDockPatch} hideHere={() => hideHereCalls++} close={() => closeCalls++} />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+    const hideBtns = [...container.querySelectorAll<HTMLButtonElement>('.ot-list > button')]
+    assert.equal(hideBtns.length, 3)
+    hideBtns[0].click()
+    assert.equal(hideHereCalls, 1)
+    hideBtns[1].click()
+    assert.deepEqual(dockState.hidden, ['other.example.com', 'example.com'])
+    assert.equal(closeCalls, 1)
+    hideBtns[2].click()
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.floating, false)
+    assert.equal(closeCalls, 2)
+    render(null, container)
+
+    // 4. BallPreferences: switches, tabs, opacity range, clear hidden, restore defaults
+    const dockUpdates: Array<Partial<DockOptions>> = []
+    render(
+      <Provider>
+        <BallPreferences
+          options={dockState}
+          update={(patch) => {
+            dockUpdates.push(patch)
+            dockState = { ...dockState, ...patch }
+          }}
+        />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+    const prefSwitches = [...container.querySelectorAll<HTMLButtonElement>('.ot-pref [role="switch"]')]
+    assert.equal(prefSwitches.length, 2)
+    prefSwitches[0].click()
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.floating, true)
+
+    prefSwitches[1].click()
+    assert.deepEqual(dockUpdates.at(-1), { small: true })
+
+    const prefTabs = [...container.querySelectorAll<HTMLButtonElement>('.ot-pref .tabs button')]
+    assert.equal(prefTabs.length, 4)
+    prefTabs[0].click()
+    assert.deepEqual(dockUpdates.at(-1), { side: 'left' })
+    prefTabs[3].click()
+    assert.deepEqual(dockUpdates.at(-1), { click: 'panel' })
+
+    const range = container.querySelector<HTMLInputElement>('input[type="range"]')
+    assert.ok(range)
+    range.value = '85'
+    range.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    assert.deepEqual(dockUpdates.at(-1), { opacity: 85 })
+
+    const clearHiddenBtn = container.querySelector<HTMLButtonElement>('.ot-pref button.link')
+    assert.ok(clearHiddenBtn)
+    assert.equal(clearHiddenBtn.disabled, false)
+    clearHiddenBtn.click()
+    assert.deepEqual(dockUpdates.at(-1), { hidden: [] })
+
+    const restoreBtn = container.querySelector<HTMLButtonElement>('.ot-pref button.secondary')
+    assert.ok(restoreBtn)
+    restoreBtn.click()
+    assert.deepEqual(dockUpdates.at(-1), {
+      side: 'right',
+      y: 0.43,
+      viewport: undefined,
+      opacity: 70,
+      small: false,
+      click: 'translate',
+    })
+
     render(null, container)
     await flush(15)
   } finally {

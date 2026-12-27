@@ -325,6 +325,7 @@ export function maskTerms(
     },
   }
 }
+
 type Protection = Pick<ReturnType<typeof maskTerms>, 'aliases' | 'fixed'>
 async function translatePiece(
   input: string,

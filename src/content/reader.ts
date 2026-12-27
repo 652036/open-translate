@@ -23,7 +23,13 @@ import {
   originalText,
   type Segment,
 } from './segments'
-import { renderSegment, syncSiblingAttrs, type Rendered } from './render'
+import {
+  commitSegment,
+  measureSegment,
+  syncSiblingAttrs,
+  type PreparedSegment,
+  type Rendered,
+} from './render'
 import { showProgress } from './progress'
 import { readingPosition } from './reading-position'
 import { readingHistory } from './reading-history'
@@ -44,6 +50,14 @@ type Task = {
   group?: string
   stopProgress?: () => void
   failure?: string
+}
+
+type RenderEntry = {
+  task: Task
+  item: Segment
+  translated: Translation
+  resolve: () => void
+  reject: (reason: unknown) => void
 }
 
 const recoveryDelays = [2000, 6000, 15000]
@@ -90,6 +104,9 @@ export class Reader {
   private attrs = new Set<HTMLElement>()
   private observing = false
   private timer = 0
+  private renderQueue: RenderEntry[] = []
+  private renderFrame = 0
+  private renderTimeout?: ReturnType<typeof setTimeout>
   private observer = new MutationObserver((records) => this.onMutation(records))
   private viewport = new IntersectionObserver(
     (records) => {
@@ -516,33 +533,7 @@ export class Reader {
         this.feedback()
         return
       }
-      let stale = false
-      this.mutate(() => {
-        if (
-          task.removed ||
-          this.changes.has(item.parent) ||
-          !item.parent.isConnected ||
-          item.nodes.some((n) => n.parentNode !== item.parent)
-        ) {
-          stale = true
-          return
-        }
-        const resume = readingPosition(this.tasks, item.parent)
-        task.result = translated
-        task.rendered = renderSegment(item, translated, this.s, task.index)
-        resume?.()
-        this.history?.changed()
-      })
-      if (stale) {
-        if (!task.removed) {
-          task.state = 'waiting'
-          if (!item.parent.isConnected || (item.bio && profileBio() !== item.parent))
-            this.untrack(item.parent)
-        }
-        return
-      }
-      task.state = 'done'
-      this.feedback()
+      await this.queueRender({ task, item, translated })
     } catch (e) {
       if (task.removed) return
       task.state = 'failed'
@@ -630,22 +621,112 @@ export class Reader {
     }
     this.feedback()
   }
+  private queueRender(entry: Omit<RenderEntry, 'resolve' | 'reject'>) {
+    return new Promise<void>((resolve, reject) => {
+      this.renderQueue.push({ ...entry, resolve, reject })
+      if (this.renderQueue.length !== 1) return
+      // An old callback must not commit the next navigation's translations.
+      const pending = this.renderQueue
+      const flush = () => {
+        if (pending === this.renderQueue) this.flushRender()
+      }
+      if (!document.hidden && typeof requestAnimationFrame === 'function') {
+        this.renderFrame = requestAnimationFrame(flush)
+        // The page can be hidden after scheduling a frame and before its callback.
+        this.renderTimeout = setTimeout(flush, 150)
+      } else queueMicrotask(flush)
+    })
+  }
+  private takeRenderBatch() {
+    if (this.renderFrame && typeof cancelAnimationFrame === 'function')
+      cancelAnimationFrame(this.renderFrame)
+    this.renderFrame = 0
+    clearTimeout(this.renderTimeout)
+    this.renderTimeout = undefined
+    const batch = this.renderQueue
+    this.renderQueue = []
+    return batch
+  }
+  private flushRender() {
+    const batch = this.takeRenderBatch()
+    let committed = false
+    try {
+      this.mutate(() => {
+        const valid = batch.filter(({ task, item }) => {
+          if (task.removed) return false
+          if (!item.parent.isConnected || (item.bio && profileBio() !== item.parent)) {
+            task.state = 'waiting'
+            this.untrack(item.parent)
+            return false
+          }
+          if (this.changes.has(item.parent) || item.nodes.some((n) => n.parentNode !== item.parent)) {
+            task.state = 'waiting'
+            return false
+          }
+          return true
+        })
+        if (!valid.length) return
+        const parent = valid[0].item.parent
+        const changing = valid.every(({ item }) => item.parent === parent) ? parent : undefined
+        const resume = readingPosition(this.tasks, changing)
+        const prepared: Array<{ entry: RenderEntry; plan: PreparedSegment }> = []
+        for (const entry of valid) {
+          try {
+            const plan = measureSegment(entry.item, entry.translated, this.s, entry.task.index)
+            prepared.push({ entry, plan })
+          } catch (e) {
+            entry.reject(e)
+          }
+        }
+        for (const { entry, plan } of prepared) {
+          try {
+            if (entry.task.removed) continue
+            entry.task.rendered = commitSegment(plan)
+            entry.task.result = entry.translated
+            entry.task.state = 'done'
+            entry.resolve()
+            committed = true
+          } catch (e) {
+            entry.reject(e)
+          }
+        }
+        resume?.()
+        if (committed) this.history?.changed()
+      })
+      if (committed) this.feedback()
+    } catch (e) {
+      for (const entry of batch) entry.reject(e)
+    } finally {
+      for (const entry of batch) entry.resolve()
+    }
+  }
+  private cancelRender() {
+    for (const entry of this.takeRenderBatch()) entry.resolve()
+  }
   restyle(s: Settings) {
     this.s = s
     this.mutate(() => {
       const resume = readingPosition(this.tasks)
+      const ready: Task[] = []
       for (const tasks of this.tasks.values()) {
-        const ready: Task[] = []
         for (const task of tasks) {
           if (task.state !== 'done' || !task.result || !task.item.parent.isConnected) continue
           task.rendered?.restore()
           task.rendered = undefined
           ready.push(task)
         }
-        for (const task of ready) {
-          if (task.item.nodes.every((n) => n.parentNode === task.item.parent))
-            task.rendered = renderSegment(task.item, task.result!, s, task.index)
+      }
+      const prepared: Array<{ task: Task; plan: PreparedSegment }> = []
+      for (const task of ready) {
+        if (task.item.nodes.every((n) => n.parentNode === task.item.parent)) {
+          prepared.push({
+            task,
+            plan: measureSegment(task.item, task.result!, s, task.index),
+          })
         }
+      }
+      for (const { task, plan } of prepared) {
+        task.rendered = commitSegment(plan)
       }
       resume?.()
     })
@@ -883,6 +964,7 @@ export class Reader {
     this.clearRecovery()
     this.listeners?.abort()
     this.listeners = undefined
+    this.cancelRender()
     this.attempts = 0
     this.running = false
     this.routePending = false
