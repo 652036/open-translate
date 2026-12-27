@@ -137,17 +137,25 @@ class FakeElement {
   }
   querySelectorAll(selector: string): FakeElement[] {
     if (selector === 'video') {
-      if (fakeVideos !== null) {
-        const out: FakeElement[] = []
-        for (const child of this.children) {
-          if (child.tagName.toUpperCase() === 'VIDEO') out.push(child)
-          out.push(...child.querySelectorAll(selector))
+      const found: FakeElement[] = []
+      const walk = (node: FakeElement) => {
+        for (const child of node.children) {
+          if (child.tagName.toUpperCase() === 'VIDEO') found.push(child)
+          walk(child)
         }
-        return out
       }
-      return fakeVideo ? [fakeVideo] : []
+      walk(this)
+      return found.length || fakeVideos !== null ? found : fakeVideo ? [fakeVideo] : []
     }
-    return []
+    const found: FakeElement[] = []
+    const walk = (node: FakeElement) => {
+      for (const child of node.children) {
+        if (child.matches(selector)) found.push(child)
+        walk(child)
+      }
+    }
+    walk(this)
+    return found
   }
 }
 
@@ -170,8 +178,9 @@ class FakeVideo extends FakeElement {
 
 let fakeNow = 0
 let nextTimerId = 1
-const timers = new Map<number, { at: number; fn: () => void }>()
+const timers = new Map<number, { at: number; delay: number; fn: () => void }>()
 let docListeners = new Map<string, Set<(e: Event) => void>>()
+let winListeners = new Map<string, Set<(e: Event) => void>>()
 let fakeVideo: FakeVideo | null = null
 let fakeVideos: FakeVideo[] | null = null
 let fakeCaptionEl: FakeElement | null = null
@@ -229,11 +238,18 @@ Object.assign(globalThis, {
   window: {
     innerWidth: 1280,
     innerHeight: 720,
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type: string, fn: (e: Event) => void) {
+      let set = winListeners.get(type)
+      if (!set) winListeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: (e: Event) => void) {
+      winListeners.get(type)?.delete(fn)
+    },
     setTimeout(fn: () => void, ms = 0) {
       const id = nextTimerId++
-      timers.set(id, { at: fakeNow + Math.max(0, ms), fn })
+      const delay = Math.max(0, ms)
+      timers.set(id, { at: fakeNow + delay, delay, fn })
       return id
     },
     clearTimeout(id: number) {
@@ -331,6 +347,11 @@ function dispatchDocEvent(type: string, target: unknown) {
   for (const fn of docListeners.get(type) ?? []) fn({ type, target } as unknown as Event)
 }
 
+function dispatchWinEvent(type: string) {
+  for (const fn of winListeners.get(type) ?? [])
+    fn({ type, target: globalThis.window } as unknown as Event)
+}
+
 test('isRollingUpdate distinguishes rolling growth, revisions and scrolling from discrete cue switches', () => {
   // Incremental word growth
   assert.equal(isRollingUpdate('Hello', 'Hello everyone'), true)
@@ -359,6 +380,120 @@ test('isRollingUpdate distinguishes rolling growth, revisions and scrolling from
   assert.equal(isRollingUpdate('', 'Hello'), false)
   assert.equal(isRollingUpdate('Hello', ''), false)
   assert.equal(isRollingUpdate('Hello', 'Hello'), false)
+})
+
+test('isRollingUpdate handles Japanese, Chinese, Thai, mixed-script scrolls and ASR revisions', () => {
+  // Two-line <br> scrolls rendered via captionText (spaces inserted at <br> boundaries)
+  const makeTwoLine = (first: string, second: string) => {
+    const el = new FakeElement('SPAN')
+    el.append(first, new FakeElement('BR'), second)
+    return captionText(el as unknown as HTMLElement)
+  }
+
+  assert.equal(
+    isRollingUpdate(
+      makeTwoLine('今日の会議では字幕について話します', '明日は新しい機能をテストします'),
+      makeTwoLine('明日は新しい機能をテストします', '最後に質疑応答を行います'),
+    ),
+    true,
+  )
+  assert.equal(
+    isRollingUpdate(
+      makeTwoLine('欢迎来到今天的会议', '我们讨论实时字幕翻译'),
+      makeTwoLine('我们讨论实时字幕翻译', '以及接下来的发布计划'),
+    ),
+    true,
+  )
+
+  // Comma-split (、 and ，) CJK scrolls
+  assert.equal(
+    isRollingUpdate(
+      '今日の会議では、字幕の品質を改善します',
+      '字幕の品質を改善します、次の課題に進みます',
+    ),
+    true,
+  )
+  assert.equal(
+    isRollingUpdate('欢迎来到今天的会议，我们讨论字幕', '我们讨论字幕，以及接下来的计划'),
+    true,
+  )
+
+  // Mixed CJK-plus-English scrolls
+  assert.equal(
+    isRollingUpdate(
+      '本日はOpenAIのAPIについて説明します 次のスライドを見てください',
+      '次のスライドを見てください Reactのフックを使います',
+    ),
+    true,
+  )
+  assert.equal(
+    isRollingUpdate('今天演示TypeScript字幕处理 我们先看核心逻辑', '我们先看核心逻辑 然后运行单元测试'),
+    true,
+  )
+
+  // Thai unspaced-script two-line scroll
+  assert.equal(
+    isRollingUpdate(
+      'วันนี้เราจะทดสอบคำบรรยายสด พรุ่งนี้เราจะปล่อยเวอร์ชันใหม่',
+      'พรุ่งนี้เราจะปล่อยเวอร์ชันใหม่ ขอบคุณทุกคนที่มาร่วมงาน',
+    ),
+    true,
+  )
+
+  // Mid-sentence CJK ASR revisions
+  assert.equal(
+    isRollingUpdate('今日の会議では字幕について話します', '今日の会議では翻訳について話します'),
+    true,
+  )
+  assert.equal(isRollingUpdate('今天主要讨论实时字幕的翻译问题', '今天主要探讨实时字幕的翻译问题'), true)
+
+  // Short two-line scroll where overlapping second line is 4 chars (caught by unspaced char fallback)
+  assert.equal(isRollingUpdate('欢迎来到直播间 我们开始', '我们开始 今天的分享'), true)
+
+  // Discrete unrelated Japanese and Chinese cue switches, including shared common endings
+  assert.equal(isRollingUpdate('今日は晴れです', '明日は雨です'), false)
+  assert.equal(isRollingUpdate('これはテストです', 'それは本番です'), false)
+  assert.equal(isRollingUpdate('よろしくお願いします', '失礼いたします'), false)
+  assert.equal(isRollingUpdate('とても嬉しいです', 'すごく楽しいです'), false)
+  assert.equal(isRollingUpdate('火车准点到达。', '第一站是市中心。'), false)
+  assert.equal(isRollingUpdate('车门即将关闭。', '祝您旅途愉快。'), false)
+  assert.equal(isRollingUpdate('谢谢大家的观看', '明天见'), false)
+})
+
+test('isRollingUpdate falls back cleanly when Intl.Segmenter is unavailable', () => {
+  const originalSegmenter = Intl.Segmenter
+  Object.defineProperty(Intl, 'Segmenter', { value: undefined, configurable: true, writable: true })
+  try {
+    // Two-line <br> and comma-split CJK scrolls still match via compacted unspaced character fallback
+    assert.equal(
+      isRollingUpdate(
+        '今日の会議では字幕について話します 明日は新しい機能をテストします',
+        '明日は新しい機能をテストします 最後に質疑応答を行います',
+      ),
+      true,
+    )
+    assert.equal(
+      isRollingUpdate('欢迎来到今天的会议，我们讨论字幕', '我们讨论字幕，以及接下来的计划'),
+      true,
+    )
+
+    // Spaced English rolling update still works via regex tokenizer fallback
+    assert.equal(
+      isRollingUpdate('welcome to the session today we will', 'today we will cover captions'),
+      true,
+    )
+
+    // Unrelated short CJK cues sharing common particles/endings still return false
+    assert.equal(isRollingUpdate('今日は晴れです', '明日は雨です'), false)
+    assert.equal(isRollingUpdate('よろしくお願いします', '失礼いたします'), false)
+    assert.equal(isRollingUpdate('火车准点到达。', '第一站是市中心。'), false)
+  } finally {
+    Object.defineProperty(Intl, 'Segmenter', {
+      value: originalSegmenter,
+      configurable: true,
+      writable: true,
+    })
+  }
 })
 
 test('hasSentenceBoundary detects sentence-ending punctuation', () => {
@@ -491,6 +626,143 @@ for (const latency of [350, 800]) {
     assert.equal(host.parentElement, null)
     assert.equal(line.textContent, '')
 
+    captions.setMode('off')
+  })
+}
+
+for (const scenario of [
+  {
+    label: 'Japanese',
+    lines: [
+      '今日の会議では字幕について話します',
+      '明日は新しい機能をテストします',
+      '来週のリリースに向けて準備を進めます',
+      '最後に質疑応答の時間があります',
+    ],
+  },
+  {
+    label: 'Chinese',
+    lines: [
+      '欢迎来到今天的直播会议',
+      '我们主要讨论实时字幕的翻译效果',
+      '接下来展示多行滚动字幕的处理',
+      '最后进入大家的问答环节',
+    ],
+  },
+]) {
+  test(`multi-line <br> scrolling ${scenario.label} DOM caption stream has zero blanks, zero cancellations, and progressive updates`, async () => {
+    fakeNow = 0
+    timers.clear()
+    docListeners = new Map()
+    fakeDocElement.children = [fakeBody]
+    fakeCaptionSelector = '.ytp-caption-segment'
+
+    const player = new FakeElement('DIV')
+    fakeVideo = new FakeVideo()
+    fakeCaptionContainer = new FakeElement('DIV')
+    fakeCaptionEl = new FakeElement('SPAN')
+    fakeCaptionEl.parentElement = fakeCaptionContainer
+    fakeCaptionContainer.parentElement = player
+    fakeVideo.parentElement = player
+    player.children = [fakeVideo, fakeCaptionContainer]
+    fakeBody.children = [player]
+
+    let inFlight = 0
+    let maxInFlight = 0
+    let cancelled = 0
+    const active = new Map<string, { timerId: number }>()
+    const latency = 350
+
+    fakeChromeHandler = (msg) => {
+      if (msg.type === 'cancel') {
+        const group = msg.data as string
+        if (active.has(group)) {
+          cancelled++
+          timers.delete(active.get(group)!.timerId)
+          active.delete(group)
+          inFlight--
+        }
+        return Promise.resolve({ ok: true, value: true })
+      }
+      if (msg.type === 'translate') {
+        const batch = msg.data as { text: string; group: string }
+        inFlight++
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        return new Promise((resolve) => {
+          const timerId = globalThis.window.setTimeout(() => {
+            active.delete(batch.group)
+            inFlight--
+            resolve({ ok: true, value: { text: 'TR:' + batch.text } })
+          }, latency)
+          active.set(batch.group, { timerId })
+        })
+      }
+      return Promise.resolve({ ok: true, value: true })
+    }
+
+    const settings = { ...defaults(), provider: 'google' as const, target: 'en' as const }
+    const captions = new Captions(
+      settings,
+      () => {},
+      () => undefined,
+      () => {},
+    )
+    const host = (captions as unknown as { host: FakeElement }).host
+    const line = (captions as unknown as { line: FakeElement }).line
+
+    let seenFirst = false
+    let blankTransitions = 0
+    const displayed: string[] = []
+    onDomMutation = () => {
+      const mounted = host.parentElement !== null
+      const text = line.textContent
+      if (mounted && text) {
+        seenFirst = true
+        if (displayed[displayed.length - 1] !== text) displayed.push(text)
+      } else if (seenFirst) {
+        blankTransitions++
+      }
+    }
+
+    const setTwoLineCaption = (first: string, second?: string) => {
+      fakeCaptionEl!.textContent = ''
+      fakeCaptionEl!.append(first)
+      if (second) {
+        fakeCaptionEl!.append(new FakeElement('BR'), second)
+      }
+    }
+
+    // Build rolling two-line windows: [0], [0,1], [1,2], [2,3]
+    const windows: Array<[string, string?]> = [
+      [scenario.lines[0]],
+      [scenario.lines[0], scenario.lines[1]],
+      [scenario.lines[1], scenario.lines[2]],
+      [scenario.lines[2], scenario.lines[3]],
+    ]
+
+    captions.setMode('manual')
+    let displayedBeforeEnd = 0
+
+    for (let i = 0; i < windows.length; i++) {
+      await advanceTo(i * 600)
+      setTwoLineCaption(windows[i][0], windows[i][1])
+      observerCallback?.()
+      await flushMicrotasks()
+      if (i === windows.length - 1) displayedBeforeEnd = displayed.length
+    }
+
+    await advanceTo(windows.length * 600 + latency + 1000)
+
+    assert.equal(blankTransitions, 0, `${scenario.label} rolling stream must never blank`)
+    assert.equal(cancelled, 0, `${scenario.label} rolling stream must cancel zero requests`)
+    assert.equal(maxInFlight, 1, 'Must keep at most one in-flight request at a time')
+    assert.ok(
+      displayedBeforeEnd >= 2,
+      `Expected progressive updates before stream end, got ${displayedBeforeEnd}: ${JSON.stringify(displayed)}`,
+    )
+    assert.equal(displayed[displayed.length - 1], 'TR:' + scenario.lines[2] + ' ' + scenario.lines[3])
+
+    onDomMutation = null
     captions.setMode('off')
   })
 }
@@ -763,6 +1035,7 @@ function resetStandbyEnv(hostname = 'example.com') {
   fakeNow = 0
   timers.clear()
   docListeners = new Map()
+  winListeners = new Map()
   queriedSelectors.length = 0
   mockObservers.length = 0
   fakeDocElement.children = [fakeBody]
@@ -787,7 +1060,7 @@ function resetStandbyEnv(hostname = 'example.com') {
   }
 }
 
-test('auto and page modes enter zero-timer standby on non-video pages, ignore unrelated/own-host mutations, and disconnect on hide or off', async () => {
+test('auto and page modes enter zero-timer standby on non-video pages with zero document-wide MutationObservers', async () => {
   for (const mode of ['auto', 'page'] as const) {
     resetStandbyEnv('example.com')
     const settings = {
@@ -802,59 +1075,209 @@ test('auto and page modes enter zero-timer standby on non-video pages, ignore un
       () => undefined,
       () => {},
     )
-    const standbyObs = mockObservers[0]
 
     captions.setMode(mode)
     assert.equal(timers.size, 0, `${mode} mode must schedule zero timers on non-video page`)
-    assert.equal(standbyObs.connected, true, `${mode} mode must connect standby observer`)
-    assert.equal(standbyObs.target, fakeDocElement)
-    assert.deepEqual(standbyObs.options, { childList: true, subtree: true })
+    assert.equal(
+      mockObservers.some((obs) => obs.target === fakeDocElement || obs.connected),
+      false,
+      `${mode} mode must attach zero MutationObservers to documentElement`,
+    )
     assert.equal(queriedSelectors.length, 0, 'standby entry must not run document.querySelectorAll')
 
-    // Advancing time runs zero timers.
+    // Advancing time runs zero timers and zero selector queries.
     await advanceTo(10_000)
     assert.equal(timers.size, 0)
     assert.equal(queriedSelectors.length, 0)
 
-    // Unrelated mutations, text nodes, attribute records, and own-host mutations must be ignored without DOM scans.
-    const ownHost = new FakeElement('DIV')
-    ownHost.dataset.openTranslate = 'controls'
-    const videoInsideOwnHost = new FakeVideo()
-    ownHost.append(videoInsideOwnHost)
-    const unrelatedDiv = new FakeElement('DIV')
-    unrelatedDiv.append(new FakeElement('P'))
-
-    standbyObs.cb([
-      { type: 'attributes', target: fakeBody, addedNodes: [] },
-      { type: 'characterData', target: fakeBody, addedNodes: [] },
-      { type: 'childList', target: fakeBody, addedNodes: [{ nodeType: 3, textContent: 'hi' }] },
-      { type: 'childList', target: fakeBody, addedNodes: [unrelatedDiv] },
-      { type: 'childList', target: fakeBody, addedNodes: [ownHost] },
-      { type: 'childList', target: ownHost, addedNodes: [new FakeVideo()] },
-    ])
-    assert.equal(timers.size, 0, 'ignored mutations must not wake standby')
-    assert.equal(queriedSelectors.length, 0, 'standby observer callback must never run querySelectorAll')
-
-    // Hiding the tab disconnects the standby observer; becoming visible re-enters standby.
+    // Hiding and showing the tab keeps zero timers and zero document observers.
     ;(globalThis.document as unknown as { hidden: boolean }).hidden = true
     dispatchDocEvent('visibilitychange', globalThis.document)
-    assert.equal(standbyObs.connected, false, 'standby observer must disconnect when hidden')
     assert.equal(timers.size, 0)
 
     ;(globalThis.document as unknown as { hidden: boolean }).hidden = false
     dispatchDocEvent('visibilitychange', globalThis.document)
     await advanceTo(fakeNow + 10)
-    assert.equal(standbyObs.connected, true, 'standby observer must reconnect when visible again')
     assert.equal(timers.size, 0)
+    assert.equal(
+      mockObservers.some((obs) => obs.target === fakeDocElement || obs.connected),
+      false,
+    )
 
-    // Switching to off disconnects the standby observer.
+    // Switching to off removes all listeners and leaves zero timers.
     captions.setMode('off')
-    assert.equal(standbyObs.connected, false, 'standby observer must disconnect when off')
     assert.equal(timers.size, 0)
+    for (const listeners of docListeners.values()) assert.equal(listeners.size, 0)
+    for (const listeners of winListeners.values()) assert.equal(listeners.size, 0)
   }
 })
 
-test('standby wakes on dynamically added video or subtree, coalesces mutations, and re-enters standby when all videos leave', async () => {
+test('auto and page modes stay idle with zero timers for paused, ended, or off-screen videos and stop calling visibleRect', async () => {
+  for (const mode of ['auto', 'page'] as const) {
+    for (const state of ['paused', 'ended', 'offscreen'] as const) {
+      resetStandbyEnv('www.youtube.com')
+      const settings = {
+        ...defaults(),
+        provider: 'google' as const,
+        target: 'zh-CN' as const,
+        subtitles: true,
+      }
+      const captions = new Captions(
+        settings,
+        () => {},
+        () => undefined,
+        () => {},
+      )
+
+      let rectReads = 0
+      const video = new FakeVideo()
+      if (state === 'paused') video.paused = true
+      if (state === 'ended') video.ended = true
+      if (state === 'offscreen') video.visible = false
+      const origRect = video.getBoundingClientRect.bind(video)
+      video.getBoundingClientRect = () => {
+        rectReads++
+        return origRect()
+      }
+      fakeVideo = video
+      fakeBody.children = [video]
+
+      captions.setMode(mode)
+      assert.equal(
+        timers.size,
+        0,
+        `${mode} mode must schedule zero timers for ${state} video without active overlay`,
+      )
+      if (state === 'paused' || state === 'ended') {
+        assert.equal(rectReads, 0, `${state} video must not trigger visibleRect() layout reads`)
+      }
+      for (const selector of [...players, xCaptions]) {
+        assert.ok(
+          !queriedSelectors.includes(selector),
+          `${mode} mode must skip ${selector} scan for ${state} video`,
+        )
+      }
+
+      const readsAfterInit = rectReads
+      await advanceTo(10_000)
+      assert.equal(timers.size, 0)
+      assert.equal(rectReads, readsAfterInit, 'must not call visibleRect() on a timer while idle')
+
+      captions.setMode('off')
+    }
+  }
+})
+
+test('page mode follows a paused showing track across gaps without polling or prefetching', async () => {
+  resetStandbyEnv('www.youtube.com')
+  const sent: string[] = []
+  const handler = fakeChromeHandler!
+  fakeChromeHandler = (msg) => {
+    if (msg.type === 'translate') sent.push((msg.data as { text: string }).text)
+    return handler(msg)
+  }
+  const cues = [
+    { startTime: 1, endTime: 2, text: 'First line.' },
+    { startTime: 2, endTime: 3, text: 'Second line.' },
+  ]
+  const track = Object.assign(new EventTarget(), {
+    mode: 'showing',
+    kind: 'subtitles',
+    language: 'en',
+    cues,
+    activeCues: cues.slice(0, 0),
+  })
+  fakeVideo = new FakeVideo()
+  fakeVideo.paused = true
+  fakeVideo.currentTime = 0
+  fakeVideo.textTracks = [track as unknown as TextTrack]
+  fakeBody.children = [fakeVideo]
+  const captions = new Captions(
+    { ...defaults(), provider: 'google', target: 'zh-CN', captionPreload: true },
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const line = (captions as unknown as { line: FakeElement }).line
+  captions.setMode('page')
+  await advanceTo(1000)
+  assert.equal(timers.size, 0)
+  assert.deepEqual(sent, [])
+
+  fakeVideo.currentTime = 1.25
+  track.activeCues = [cues[0]]
+  track.dispatchEvent(new Event('cuechange'))
+  await advanceTo(2000)
+  assert.equal(line.textContent, '译:First line.')
+  assert.deepEqual(sent, ['First line.'])
+  assert.equal(timers.size, 0)
+
+  track.activeCues = []
+  track.dispatchEvent(new Event('cuechange'))
+  await advanceTo(3000)
+  assert.equal(line.textContent, '')
+  assert.equal(timers.size, 0)
+  assert.deepEqual(sent, ['First line.'])
+  captions.setMode('off')
+})
+
+test('a playing video that scrolls into view wakes captions without another play event', async () => {
+  resetStandbyEnv('www.youtube.com')
+  const original = globalThis.IntersectionObserver
+  let notify!: (visible: boolean) => void
+  let observing = false
+  const player = new FakeElement('DIV')
+  player.className = 'html5-video-player'
+  const video = Object.assign(new FakeVideo(), { isConnected: true, visible: false })
+  fakeVideo = video
+  fakeCaptionContainer = new FakeElement('DIV')
+  fakeCaptionContainer.className = 'ytp-caption-window-container'
+  fakeCaptionEl = new FakeElement('SPAN')
+  fakeCaptionEl.className = 'ytp-caption-segment'
+  fakeCaptionEl.textContent = 'Already playing.'
+  fakeCaptionContainer.append(fakeCaptionEl)
+  player.append(video, fakeCaptionContainer)
+  fakeBody.children = [player]
+  class Visibility {
+    constructor(callback: (entries: unknown[], observer: Visibility) => void) {
+      notify = (visible) => callback([{ target: video, isIntersecting: visible }], this)
+    }
+    observe(target: unknown) {
+      assert.equal(target, video)
+      observing = true
+    }
+    disconnect() {
+      observing = false
+    }
+  }
+  globalThis.IntersectionObserver = Visibility as unknown as typeof IntersectionObserver
+  const captions = new Captions(
+    { ...defaults(), provider: 'google', target: 'zh-CN', subtitles: true },
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  try {
+    captions.setMode('page')
+    dispatchDocEvent('timeupdate', video)
+    assert.ok(observing)
+    notify(false)
+    assert.equal(timers.size, 0)
+    video.visible = true
+    notify(true)
+    await advanceTo(200)
+    assert.equal((captions as unknown as { line: FakeElement }).line.textContent, '译:Already playing.')
+    assert.equal(observing, false)
+    captions.setMode('off')
+    notify(true)
+    assert.equal(timers.size, 0)
+  } finally {
+    captions.setMode('off')
+    globalThis.IntersectionObserver = original
+  }
+})
+
+test('standby wakes immediately on capture-phase play, playing, and loadstart events for DOM and TextTrack captions', async () => {
   resetStandbyEnv('www.youtube.com')
   const settings = {
     ...defaults(),
@@ -868,68 +1291,90 @@ test('standby wakes on dynamically added video or subtree, coalesces mutations, 
     () => undefined,
     () => {},
   )
-  const standbyObs = mockObservers[0]
   const host = (captions as unknown as { host: FakeElement }).host
   const line = (captions as unknown as { line: FakeElement }).line
 
   captions.setMode('auto')
   assert.equal(timers.size, 0)
-  assert.equal(standbyObs.connected, true)
 
-  // Dynamically mount a wrapper containing a <video> and caption element.
-  const player = new FakeElement('DIV')
+  // 1. Dynamically mount a player with DOM captions and wake via capture-phase loadstart and playing.
+  for (const eventType of ['loadstart', 'playing', 'play'] as const) {
+    const player = new FakeElement('DIV')
+    player.className = 'html5-video-player'
+    fakeVideo = new FakeVideo()
+    fakeCaptionContainer = new FakeElement('DIV')
+    fakeCaptionContainer.className = 'ytp-caption-window-container'
+    fakeCaptionEl = new FakeElement('SPAN')
+    fakeCaptionEl.className = 'ytp-caption-segment'
+    fakeCaptionEl.textContent = `Cue on ${eventType}.`
+    fakeCaptionContainer.append(fakeCaptionEl)
+    player.append(fakeVideo, fakeCaptionContainer)
+    fakeBody.children = [player]
+
+    dispatchDocEvent(eventType, fakeVideo)
+    await advanceTo(fakeNow + 100)
+    assert.equal(line.textContent, `译:Cue on ${eventType}.`)
+    assert.ok(host.parentElement !== null, `overlay must mount on ${eventType}`)
+    assert.ok(timers.size > 0, `${eventType} must resume active tracking`)
+
+    // Pause with cleared caption -> returns to zero-timer standby immediately.
+    fakeCaptionEl.textContent = ''
+    fakeVideo.paused = true
+    dispatchDocEvent('pause', fakeVideo)
+    await advanceTo(fakeNow + 10)
+    assert.equal(host.parentElement, null, 'overlay must clear when caption clears and video pauses')
+    assert.equal(timers.size, 0, 'must return to zero-timer standby when paused with no overlay')
+
+    fakeVideo = null
+    fakeCaptionEl = null
+    fakeBody.children = []
+  }
+
+  // 2. Wake from standby via playing on a video with an active native TextTrack cue.
+  const trackListeners = new Map<string, Set<(e: Event) => void>>()
+  const track = {
+    mode: 'showing',
+    kind: 'subtitles',
+    language: 'en',
+    activeCues: [{ text: 'Native track cue.' }],
+    cues: [],
+    addEventListener(type: string, fn: (e: Event) => void) {
+      let set = trackListeners.get(type)
+      if (!set) trackListeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: (e: Event) => void) {
+      trackListeners.get(type)?.delete(fn)
+    },
+  } as unknown as TextTrack
+
   fakeVideo = new FakeVideo()
-  fakeCaptionContainer = new FakeElement('DIV')
-  fakeCaptionEl = new FakeElement('SPAN')
-  fakeCaptionEl.textContent = 'Dynamic player cue.'
-  fakeCaptionEl.parentElement = fakeCaptionContainer
-  fakeCaptionContainer.parentElement = player
-  fakeVideo.parentElement = player
-  player.children = [fakeVideo, fakeCaptionContainer]
-  fakeBody.children = [player]
-
-  // Multiple mutations in the same turn coalesce to a single wake timer.
-  standbyObs.cb([{ type: 'childList', target: fakeBody, addedNodes: [player] }])
-  standbyObs.cb([{ type: 'childList', target: fakeBody, addedNodes: [fakeVideo] }])
-  assert.equal(timers.size, 1, 'multiple video mutations must coalesce into one wake timer')
-
-  await advanceTo(100)
-  assert.equal(
-    standbyObs.connected,
-    false,
-    'standby observer must disconnect when entering active tracking',
-  )
-  assert.ok(timers.size > 0, 'active tracking must schedule polling timer')
-  assert.equal(line.textContent, '译:Dynamic player cue.')
-  assert.ok(host.parentElement !== null, 'overlay must be mounted while video is active')
-
-  // Remove all <video> elements from the DOM -> overlay clears and standby re-engages with zero timers.
-  fakeVideo = null
-  fakeBody.children = []
-  await advanceTo(300)
-  assert.equal(host.parentElement, null, 'overlay must clear when all videos leave')
-  assert.equal(line.textContent, '')
-  assert.equal(timers.size, 0, 'must return to zero-timer standby when all videos leave')
-  assert.equal(standbyObs.connected, true, 'standby observer must reconnect when all videos leave')
-
-  // Direct <video> addition wakes standby again.
-  fakeVideo = new FakeVideo()
+  fakeVideo.textTracks = [track]
   fakeBody.children = [fakeVideo]
-  standbyObs.cb([{ type: 'childList', target: fakeBody, addedNodes: [fakeVideo] }])
-  await advanceTo(310)
-  assert.equal(standbyObs.connected, false)
-  assert.ok(timers.size > 0)
+
+  queriedSelectors.length = 0
+  dispatchDocEvent('playing', fakeVideo)
+  await advanceTo(fakeNow + 10)
+  assert.equal(line.textContent, '译:Native track cue.')
+  for (const selector of players) {
+    assert.ok(
+      !queriedSelectors.includes(selector),
+      `active TextTrack must skip document-wide ${selector} query`,
+    )
+  }
+  const scheduled = Array.from(timers.values())
+  assert.equal(scheduled.length, 1)
+  assert.equal(scheduled[0].delay, 1000, 'bound TextTrack must use 1000ms safety poll interval')
 
   captions.setMode('off')
 })
 
-test('standby wakes immediately on capture-phase loadstart and playing media events', async () => {
-  resetStandbyEnv('example.com')
+test('scoped player container queries avoid document-wide players scans and observed containers use 1000ms safety polling', async () => {
+  resetStandbyEnv('www.youtube.com')
   const settings = {
     ...defaults(),
     provider: 'google' as const,
     target: 'zh-CN' as const,
-    subtitles: true,
   }
   const captions = new Captions(
     settings,
@@ -937,56 +1382,137 @@ test('standby wakes immediately on capture-phase loadstart and playing media eve
     () => undefined,
     () => {},
   )
-  const standbyObs = mockObservers[0]
+  const line = (captions as unknown as { line: FakeElement }).line
 
-  captions.setMode('auto')
-  assert.equal(timers.size, 0)
-  assert.equal(standbyObs.connected, true)
+  const player = new FakeElement('DIV')
+  player.className = 'html5-video-player'
+  fakeVideo = new FakeVideo()
+  fakeCaptionContainer = new FakeElement('DIV')
+  fakeCaptionContainer.className = 'ytp-caption-window-container'
+  fakeCaptionEl = new FakeElement('SPAN')
+  fakeCaptionEl.className = 'ytp-caption-segment'
+  fakeCaptionEl.textContent = 'Scoped player subtitle.'
+  fakeCaptionContainer.append(fakeCaptionEl)
+  player.append(fakeVideo, fakeCaptionContainer)
+  fakeBody.children = [player]
 
-  for (const eventType of ['loadstart', 'playing'] as const) {
-    fakeVideo = new FakeVideo()
-    dispatchDocEvent(eventType, fakeVideo)
-    await advanceTo(fakeNow + 10)
-    assert.equal(standbyObs.connected, false, `${eventType} must exit standby and disconnect observer`)
-    assert.ok(timers.size > 0, `${eventType} must resume active tracking`)
+  captions.setMode('page')
+  await advanceTo(100)
+  assert.equal(line.textContent, '译:Scoped player subtitle.')
 
-    // Remove video to return to standby before testing next media event.
-    fakeVideo = null
-    await advanceTo(fakeNow + 200)
-    assert.equal(timers.size, 0)
-    assert.equal(standbyObs.connected, true)
+  for (const selector of players) {
+    assert.ok(
+      !queriedSelectors.includes(selector),
+      `scoped player query must avoid document.querySelectorAll(${selector})`,
+    )
   }
+
+  // Observed caption container uses 1000ms safety poll rather than 180ms.
+  const scheduled = Array.from(timers.values())
+  assert.equal(scheduled.length, 1)
+  assert.equal(scheduled[0].delay, 1000)
+
+  captions.setMode('off')
+})
+
+test('playing video without caption container or TextTrack backs off from 180ms to 1000ms and resets on seek, track-change, or resize', async () => {
+  resetStandbyEnv('www.youtube.com')
+  const settings = {
+    ...defaults(),
+    provider: 'google' as const,
+    target: 'zh-CN' as const,
+  }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+
+  const trackListListeners = new Map<string, Set<(e: Event) => void>>()
+  fakeVideo = new FakeVideo()
+  fakeVideo.textTracks = Object.assign([], {
+    addEventListener(type: string, fn: (e: Event) => void) {
+      let set = trackListListeners.get(type)
+      if (!set) trackListListeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: (e: Event) => void) {
+      trackListListeners.get(type)?.delete(fn)
+    },
+  }) as unknown as TextTrack[]
+  fakeBody.children = [fakeVideo]
+
+  const currentDelay = () => Array.from(timers.values())[0]?.delay
+
+  captions.setMode('page')
+  assert.equal(currentDelay(), 180, 'initial discovery check must poll at 180ms')
+
+  // Advance through initial fast checks until backoff engages.
+  await advanceTo(180 * 5)
+  assert.equal(
+    currentDelay(),
+    1000,
+    'playing video without captions must back off to 1000ms after initial checks',
+  )
+
+  // Seek event resets discovery interval back to 180ms.
+  dispatchDocEvent('seeked', fakeVideo)
+  await advanceTo(fakeNow + 1)
+  assert.equal(currentDelay(), 180, 'seeked must reset discovery poll to 180ms')
+
+  await advanceTo(fakeNow + 180 * 5)
+  assert.equal(currentDelay(), 1000)
+
+  // Track-change event resets discovery interval back to 180ms.
+  for (const fn of trackListListeners.get('change') ?? []) fn({ type: 'change' } as Event)
+  await advanceTo(fakeNow + 1)
+  assert.equal(currentDelay(), 180, 'track change must reset discovery poll to 180ms')
+
+  await advanceTo(fakeNow + 180 * 5)
+  assert.equal(currentDelay(), 1000)
+
+  // Window resize resets discovery interval back to 180ms.
+  dispatchWinEvent('resize')
+  await advanceTo(fakeNow + 1)
+  assert.equal(currentDelay(), 180, 'resize must reset discovery poll to 180ms')
 
   captions.setMode('off')
 })
 
 test('meeting hosts and valid custom captionSelector bypass standby without a video element', async () => {
-  // 1. Meeting host bypass
-  resetStandbyEnv('meet.google.com')
-  fakeCaptionSelector = '.iOzk7,.ygicle'
-  fakeCaptionEl = new FakeElement('DIV')
-  fakeCaptionEl.textContent = 'Hello from Google Meet.'
+  // 1. Meeting host bypass across all supported meeting hosts
   const settings = {
     ...defaults(),
     provider: 'google' as const,
     target: 'zh-CN' as const,
     subtitles: true,
   }
-  const captions = new Captions(
-    settings,
-    () => {},
-    () => undefined,
-    () => {},
-  )
-  const standbyObs = mockObservers[0]
-  const line = (captions as unknown as { line: FakeElement }).line
+  const meetingHosts: Array<[string, string]> = [
+    ['meet.google.com', '.iOzk7,.ygicle'],
+    ['teams.microsoft.com', '[data-tid="closed-caption-text"]'],
+    ['teams.live.com', '[data-tid="closed-caption-text"]'],
+    ['app.zoom.us', '.live-transcription-subtitle__item,.closed-caption-subtitle__item'],
+  ]
+  for (const [hostName, selector] of meetingHosts) {
+    resetStandbyEnv(hostName)
+    fakeCaptionSelector = selector
+    fakeCaptionEl = new FakeElement('DIV')
+    fakeCaptionEl.textContent = `Hello from ${hostName}.`
+    const captions = new Captions(
+      settings,
+      () => {},
+      () => undefined,
+      () => {},
+    )
+    const line = (captions as unknown as { line: FakeElement }).line
 
-  captions.setMode('auto')
-  assert.equal(standbyObs.connected, false, 'meeting host must bypass standby')
-  assert.ok(timers.size > 0, 'meeting host must stay active without a video element')
-  await advanceTo(100)
-  assert.equal(line.textContent, '译:Hello from Google Meet.')
-  captions.setMode('off')
+    captions.setMode('auto')
+    assert.ok(timers.size > 0, `${hostName} must stay active without a video element`)
+    await advanceTo(100)
+    assert.equal(line.textContent, `译:Hello from ${hostName}.`)
+    captions.setMode('off')
+  }
 
   // 2. Valid custom rule.captionSelector bypass
   resetStandbyEnv('example.com')
@@ -999,21 +1525,22 @@ test('meeting hosts and valid custom captionSelector bypass standby without a vi
     () => undefined,
     () => {},
   )
-  const customStandbyObs = mockObservers[0]
   const customLine = (customCaptions as unknown as { line: FakeElement }).line
   customCaptions.rule = { domain: 'example.com', action: 'manual', captionSelector: '.custom-caption' }
 
   customCaptions.setMode('auto')
-  assert.equal(customStandbyObs.connected, false, 'valid custom captionSelector must bypass standby')
   assert.ok(timers.size > 0)
   await advanceTo(100)
   assert.equal(customLine.textContent, '译:Custom site caption.')
 
-  // 3. Invalid custom rule.captionSelector falls back to standby
+  // 3. Invalid custom rule.captionSelector falls back to zero-timer standby
   customCaptions.rule = { domain: 'example.com', action: 'manual', captionSelector: '[' }
   customCaptions.setMode('auto', true)
-  assert.equal(customStandbyObs.connected, true, 'invalid captionSelector must enter standby')
   assert.equal(timers.size, 0)
+  assert.equal(
+    mockObservers.some((obs) => obs.target === fakeDocElement || obs.connected),
+    false,
+  )
   customCaptions.setMode('off')
 })
 
@@ -1028,11 +1555,9 @@ test('manual mode remains responsive without a video element, while auto mode cu
     () => undefined,
     () => {},
   )
-  const standbyObs = mockObservers[0]
   const line = (captions as unknown as { line: FakeElement }).line
 
   captions.setMode('manual')
-  assert.equal(standbyObs.connected, false, 'manual mode must not enter standby')
   assert.equal(timers.size, 1, 'manual mode must keep polling active without a video element')
   await advanceTo(100)
   assert.equal(line.textContent, '译:Manual caption without video.')
@@ -1205,10 +1730,11 @@ test('unified meeting host helper recognizes teams.cloud.microsoft, zoom.us subd
     () => undefined,
     () => {},
   )
-  const standbyObs = mockObservers[0]
   const line = (captions as unknown as { line: FakeElement }).line
   captions.setMode('auto')
-  assert.equal(standbyObs.connected, false, 'teams.cloud.microsoft must bypass standby')
+  assert.equal((captions as unknown as { standingBy: boolean }).standingBy, false)
+  assert.ok(mockObservers.some((o) => o.connected && o.target === fakeCaptionEl))
+  assert.ok(mockObservers.every((o) => !o.connected || o.target !== fakeDocElement))
   await advanceTo(100)
   assert.equal(line.textContent, '译:Teams cloud meeting caption.')
   captions.setMode('off')
