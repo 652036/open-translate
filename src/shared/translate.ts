@@ -2,12 +2,21 @@ import type { Settings } from './settings'
 import { webProvider } from './catalog'
 import { localTranslate } from './native'
 import { needsSense, senseHints, type LocalWindow } from './senses'
-import { rpc, serviceSample, type Batch, type Translation } from './messages'
+import { rpc, serviceSample, withNativeGroup, type Batch, type Translation } from './messages'
 
 export async function testSavedService(s: Settings, group: string) {
   const target = s.target === 'en' ? 'zh-CN' : s.target
   if (s.provider === 'native')
-    return localTranslate({ ...s, glossary: [], enhance: false }, serviceSample, 'en', target)
+    return withNativeGroup(group, (signal) =>
+      localTranslate(
+        { ...s, glossary: [], enhance: false },
+        serviceSample,
+        'en',
+        target,
+        undefined,
+        signal,
+      ),
+    )
   const result = await rpc('translate', {
     provider: s.provider,
     connectionId: s.connectionId,
@@ -44,7 +53,12 @@ export async function translateWithSource(
 ): Promise<Translation> {
   const { source = s.source, target = s.target, hint } = options
   if (text.length > 30000) throw new Error('length')
-  if (s.provider === 'native') return { text: await localTranslate(s, text, source, target, hint) }
+  if (s.provider === 'native')
+    return {
+      text: await withNativeGroup(group, (signal) =>
+        localTranslate(s, text, source, target, hint, signal),
+      ),
+    }
   return rpc('translate', {
     text,
     group,

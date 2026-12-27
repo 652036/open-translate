@@ -92,7 +92,27 @@ export async function rpc<K extends keyof Protocol>(
 export function confirmProvider({ provider, connectionId }: Settings) {
   return rpc('approve', { provider, connectionId })
 }
+const nativeGroups = new Map<string, { controller: AbortController; users: number }>()
+
+export async function withNativeGroup<T>(
+  group: string,
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const record = nativeGroups.get(group) ?? { controller: new AbortController(), users: 0 }
+  nativeGroups.set(group, record)
+  record.users++
+  try {
+    return await run(record.controller.signal)
+  } finally {
+    if (--record.users === 0 && nativeGroups.get(group) === record) nativeGroups.delete(group)
+  }
+}
 export function cancel(group: string) {
+  const record = nativeGroups.get(group)
+  if (record) {
+    nativeGroups.delete(group)
+    record.controller.abort()
+  }
   rpc('cancel', group).catch(() => {})
 }
 export function newGroup() {
