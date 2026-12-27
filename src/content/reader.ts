@@ -55,6 +55,8 @@ type RenderEntry = {
   task: Task
   item: Segment
   translated: Translation
+  resolve: () => void
+  reject: (reason: unknown) => void
 }
 
 const recoveryDelays = [2000, 6000, 15000]
@@ -103,9 +105,7 @@ export class Reader {
   private timer = 0
   private renderQueue: RenderEntry[] = []
   private renderFrame = 0
-  private renderScheduled = false
-  private renderPromise?: Promise<void>
-  private renderResolve?: () => void
+  private renderTimeout?: ReturnType<typeof setTimeout>
   private observer = new MutationObserver((records) => this.onMutation(records))
   private viewport = new IntersectionObserver(
     (records) => {
@@ -620,96 +620,87 @@ export class Reader {
     }
     this.feedback()
   }
-  private queueRender(entry: RenderEntry) {
-    this.renderQueue.push(entry)
-    if (!this.renderPromise) {
-      this.renderPromise = new Promise<void>((resolve) => {
-        this.renderResolve = resolve
-      })
-    }
-    if (!this.renderScheduled) {
-      this.renderScheduled = true
-      if (!document.hidden && typeof requestAnimationFrame === 'function') {
-        this.renderFrame = requestAnimationFrame(() => this.flushRender())
-      } else {
-        queueMicrotask(() => this.flushRender())
+  private queueRender(entry: Omit<RenderEntry, 'resolve' | 'reject'>) {
+    return new Promise<void>((resolve, reject) => {
+      this.renderQueue.push({ ...entry, resolve, reject })
+      if (this.renderQueue.length !== 1) return
+      // An old callback must not commit the next navigation's translations.
+      const pending = this.renderQueue
+      const flush = () => {
+        if (pending === this.renderQueue) this.flushRender()
       }
-    }
-    return this.renderPromise
+      if (!document.hidden && typeof requestAnimationFrame === 'function') {
+        this.renderFrame = requestAnimationFrame(flush)
+        // The page can be hidden after scheduling a frame and before its callback.
+        this.renderTimeout = setTimeout(flush, 150)
+      } else queueMicrotask(flush)
+    })
   }
-  private flushRender() {
+  private takeRenderBatch() {
+    if (this.renderFrame && typeof cancelAnimationFrame === 'function')
+      cancelAnimationFrame(this.renderFrame)
     this.renderFrame = 0
-    this.renderScheduled = false
+    clearTimeout(this.renderTimeout)
+    this.renderTimeout = undefined
     const batch = this.renderQueue
     this.renderQueue = []
-    const resolve = this.renderResolve
-    this.renderResolve = undefined
-    this.renderPromise = undefined
-    if (!batch.length) {
-      resolve?.()
-      return
-    }
+    return batch
+  }
+  private flushRender() {
+    const batch = this.takeRenderBatch()
     let committed = false
     try {
       this.mutate(() => {
-        const valid: RenderEntry[] = []
-        const stale: RenderEntry[] = []
-        for (const entry of batch) {
-          const { task, item } = entry
-          if (
-            !task.removed &&
-            !this.changes.has(item.parent) &&
-            item.parent.isConnected &&
-            item.nodes.every((n) => n.parentNode === item.parent) &&
-            (!item.bio || profileBio() === item.parent)
-          ) {
-            valid.push(entry)
-          } else {
-            stale.push(entry)
-          }
-        }
-        for (const { task, item } of stale) {
-          if (!task.removed) {
+        const valid = batch.filter(({ task, item }) => {
+          if (task.removed) return false
+          if (!item.parent.isConnected || (item.bio && profileBio() !== item.parent)) {
             task.state = 'waiting'
-            if (!item.parent.isConnected || (item.bio && profileBio() !== item.parent))
-              this.untrack(item.parent)
+            this.untrack(item.parent)
+            return false
+          }
+          if (this.changes.has(item.parent) || item.nodes.some((n) => n.parentNode !== item.parent)) {
+            task.state = 'waiting'
+            return false
+          }
+          return true
+        })
+        if (!valid.length) return
+        const parent = valid[0].item.parent
+        const changing = valid.every(({ item }) => item.parent === parent) ? parent : undefined
+        const resume = readingPosition(this.tasks, changing)
+        const prepared: Array<{ entry: RenderEntry; plan: PreparedSegment }> = []
+        for (const entry of valid) {
+          try {
+            const plan = measureSegment(entry.item, entry.translated, this.s, entry.task.index)
+            prepared.push({ entry, plan })
+          } catch (e) {
+            entry.reject(e)
           }
         }
-        if (!valid.length) return
-        const firstParent = valid[0].item.parent
-        const changing = valid.every((entry) => entry.item.parent === firstParent)
-          ? firstParent
-          : undefined
-        const resume = readingPosition(this.tasks, changing)
-        const prepared: Array<{ entry: RenderEntry; plan: PreparedSegment }> = valid.map((entry) => ({
-          entry,
-          plan: measureSegment(entry.item, entry.translated, this.s, entry.task.index),
-        }))
         for (const { entry, plan } of prepared) {
-          entry.task.result = entry.translated
-          entry.task.rendered = commitSegment(plan)
-          entry.task.state = 'done'
-          committed = true
+          try {
+            if (entry.task.removed) continue
+            entry.task.rendered = commitSegment(plan)
+            entry.task.result = entry.translated
+            entry.task.state = 'done'
+            entry.resolve()
+            committed = true
+          } catch (e) {
+            entry.reject(e)
+          }
         }
         resume?.()
-        this.history?.changed()
+        if (committed) this.history?.changed()
       })
       if (committed) this.feedback()
+    } catch (e) {
+      for (const entry of batch) entry.reject(e)
     } finally {
-      resolve?.()
+      for (const entry of batch) entry.resolve()
     }
   }
   private cancelRender() {
-    if (this.renderFrame && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(this.renderFrame)
-    }
-    this.renderFrame = 0
-    this.renderScheduled = false
-    this.renderQueue = []
-    const resolve = this.renderResolve
-    this.renderResolve = undefined
-    this.renderPromise = undefined
-    resolve?.()
+    for (const entry of this.takeRenderBatch()) entry.resolve()
   }
   restyle(s: Settings) {
     this.s = s
@@ -970,9 +961,9 @@ export class Reader {
     const resume =
       this.path === this.routeKey() || !this.running ? readingPosition(this.tasks) : undefined
     this.clearRecovery()
-    this.cancelRender()
     this.listeners?.abort()
     this.listeners = undefined
+    this.cancelRender()
     this.attempts = 0
     this.running = false
     this.routePending = false

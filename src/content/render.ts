@@ -117,13 +117,18 @@ function insertInParent(parent: HTMLElement, host: HTMLElement, index?: number) 
 
 // A title or comment with one text slot does not need a wrapper. Keep the
 // original element, its events and its box metrics, and respect edits on undo.
-function replaceSimpleText(item: Segment, result: string) {
+function simpleTextNode(item: Segment, result: string) {
   if (item.nodes.length !== 1 || item.marks.length || !result.trim()) return
   let node = item.nodes[0]
   while (node instanceof HTMLElement && node.childNodes.length === 1) node = node.firstChild!
   if (!(node instanceof Text) || compact(node.data) !== item.text || /[\r\n]/.test(node.data.trim()))
     return
-  const text = node
+  return node
+}
+
+function replaceSimpleText(item: Segment, result: string) {
+  const text = simpleTextNode(item, result)
+  if (!text) return
   const before = originalTexts.get(text) ?? text.data
   originalTexts.set(text, before)
   const after =
@@ -196,12 +201,7 @@ const segmentStyle = `
   @media print{.blur{filter:none}}
 `
 
-type MeasuredLayout = {
-  isGrid: boolean
-  isFlexRow: boolean
-  isFlexNowrap: boolean
-  placeAfter: boolean
-}
+type MeasuredLayout = Omit<ParentLayout, 'count' | 'restoreWrap'>
 
 export interface PreparedSegment {
   item: Segment
@@ -217,13 +217,6 @@ export interface PreparedSegment {
   layout?: MeasuredLayout
 }
 
-function canReplaceSimpleText(item: Segment, result: string) {
-  if (item.nodes.length !== 1 || item.marks.length || !result.trim()) return false
-  let node = item.nodes[0]
-  while (node instanceof HTMLElement && node.childNodes.length === 1) node = node.firstChild!
-  return node instanceof Text && compact(node.data) === item.text && !/[\r\n]/.test(node.data.trim())
-}
-
 export function measureSegment(
   item: Segment,
   translation: Translation,
@@ -235,7 +228,7 @@ export function measureSegment(
   if (twitter || item.bio) result = alignTweetBreaks(item, result)
   const parent = item.parent
   const only = s.mode === 'only'
-  if (!twitter && only && s.scale === 100 && canReplaceSimpleText(item, result)) {
+  if (!twitter && only && s.scale === 100 && simpleTextNode(item, result)) {
     return { item, result, label, s, index, only, simpleText: true, size: 16 }
   }
   const font = getComputedStyle(parent)
