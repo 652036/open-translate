@@ -15,17 +15,9 @@ import {
 } from './quality'
 import type { Term } from './settings'
 import { needsSense, resolveSenses, type SelectionFrame } from './senses'
+import { compact, hasWords, marker, markerList, stripMarkers, unspacedScript } from './text-utils'
+export { compact, hasWords, marker, markerList, stripMarkers, unspacedScript }
 export type TranslateFn = (text: string) => Promise<string>
-export const marker = /⟦\s*(\d+)\s*⟧/gu
-export function stripMarkers(text: string) {
-  return text.replace(marker, '')
-}
-export function hasWords(text: string) {
-  return /\p{L}/u.test(stripMarkers(text))
-}
-export function compact(text: string) {
-  return text.replace(/\s+/gu, ' ').trim()
-}
 
 const utf8 = new TextEncoder()
 /** Prefer complete paragraphs, sentences and clauses. Keep UTF-8 and markup intact. */
@@ -120,8 +112,6 @@ function compile(glossary: readonly Term[], target: Lang): Dictionary {
 
 const reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu
 const wordChar = /[\p{L}\p{M}\p{N}_]/u
-export const unspacedScript =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
 const word = (c: string | undefined) => !!c && wordChar.test(c) && !unspacedScript.test(c)
 function codePointAtIndex(text: string, index: number) {
   if (index < 0 || index >= text.length) return undefined
@@ -335,9 +325,7 @@ export function maskTerms(
     },
   }
 }
-export function markerList(text: string) {
-  return [...text.matchAll(marker)].map((m) => m[1]).join(',')
-}
+
 type Protection = Pick<ReturnType<typeof maskTerms>, 'aliases' | 'fixed'>
 async function translatePiece(
   input: string,

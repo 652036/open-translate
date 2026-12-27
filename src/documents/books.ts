@@ -10,7 +10,7 @@ import {
   unzipSync,
   type Unzipped,
 } from 'fflate'
-import { compact, hasWords } from '../shared/text'
+import { compact, hasWords } from '../shared/text-utils'
 import { archiveAdapters } from './formats/index'
 import { type DocumentModel, type Row, createRowLimiter } from './model'
 

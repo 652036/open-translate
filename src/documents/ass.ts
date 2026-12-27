@@ -1,5 +1,5 @@
 import type { Lang } from '../shared/languages'
-import { hasWords, marker } from '../shared/text'
+import { hasWords, marker } from '../shared/text-utils'
 import { eachLine } from './lines'
 import {
   type DocumentModel,

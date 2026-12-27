@@ -31,7 +31,7 @@ import {
 } from 'lucide-preact'
 import { confirmProvider, rpc, type Handoff } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
-import { markerList } from '../shared/text'
+import { markerList } from '../shared/text-utils'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
 import {

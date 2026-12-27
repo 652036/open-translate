@@ -2,7 +2,7 @@ import { assDocumentSteps } from './ass'
 import { eachLine } from './lines'
 import { markdownDocument, markdownDocumentAsync } from './markdown'
 import type { Lang } from '../shared/languages'
-import { compact, hasWords, marker, stripMarkers } from '../shared/text'
+import { compact, hasWords, marker, stripMarkers } from '../shared/text-utils'
 import {
   type DocumentModel,
   type Mode,

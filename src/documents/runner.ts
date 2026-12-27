@@ -1,6 +1,7 @@
 import type { Row } from './model'
 import type { Settings } from '../shared/settings'
-import { cancel as cancelGroup, newGroup, translate as translateText } from '../shared/messages'
+import { cancel as cancelGroup, newGroup } from '../shared/messages'
+import { translate as translateText } from '../shared/translate'
 import { codeOf, explain } from '../shared/errors'
 
 export const NON_FATAL_ROW_ERRORS = ['markers', 'length', 'empty'] as const

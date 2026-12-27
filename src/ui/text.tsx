@@ -19,7 +19,8 @@ import {
   FileText,
   ArrowUpRight,
 } from 'lucide-preact'
-import { confirmProvider, cancel, newGroup, translate } from '../shared/messages'
+import { confirmProvider, cancel, newGroup } from '../shared/messages'
+import { translate } from '../shared/translate'
 import { releaseTranslators } from '../shared/native'
 import { identify, type Lang, type Source } from '../shared/languages'
 import { engine, type EngineId } from '../shared/catalog'

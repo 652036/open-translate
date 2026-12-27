@@ -112,7 +112,11 @@ for (const target of ['chromium', 'firefox']) {
       format: 'iife',
     },
     {
-      entryPoints: { popup: 'src/ui/popup.tsx', app: 'src/ui/app.tsx' },
+      entryPoints: { popup: 'src/ui/popup.tsx' },
+      format: 'esm',
+    },
+    {
+      entryPoints: { app: 'src/ui/app.tsx' },
       format: 'esm',
       external: ['./pdf/pdf.min.mjs'],
       splitting: true,

@@ -9,7 +9,7 @@ import {
   type Row,
   type SearchLine,
 } from './model'
-import { compact, hasWords } from '../shared/text'
+import { compact, hasWords } from '../shared/text-utils'
 import { labelPalette, type RGB } from './palette'
 
 export type OverlayBackgroundMode = 'opaque' | 'translucent' | 'halo'

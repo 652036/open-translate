@@ -6,7 +6,8 @@ import {
   releaseTranslators,
   supportsNative,
 } from '../../src/shared/native'
-import { cancel, newGroup, testSavedService, translateWithSource } from '../../src/shared/messages'
+import { cancel, newGroup } from '../../src/shared/messages'
+import { testSavedService, translateWithSource } from '../../src/shared/translate'
 import { defaults } from '../../src/shared/settings'
 
 type MockTranslatorInstance = {

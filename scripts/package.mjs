@@ -38,6 +38,10 @@ for (const browser of ['chromium', 'firefox']) {
   assert.deepEqual(Object.keys(contents), Object.keys(files))
   for (const path of Object.keys(files)) assert.deepEqual(contents[path], files[path], path)
   const manifest = JSON.parse(strFromU8(contents['manifest.json']))
+  assert.ok(
+    !strFromU8(contents['popup.js']).includes('./chunks/'),
+    'The popup must not eagerly import shared workspace chunks',
+  )
   assert.ok(strFromU8(contents['THIRD_PARTY_NOTICES.txt']).includes(siteNotices))
   assert.ok(!Object.keys(contents).some((path) => path.endsWith('.zip')))
   assert.equal(manifest.version, version)

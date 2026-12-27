@@ -7,7 +7,7 @@ import { MAX_BYTES, type DocumentModel, type Mode, toBlob } from '../documents/m
 import { startBatchTranslation, type BatchTranslationHandle } from '../documents/runner'
 import { confirmProvider } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
-import { markerList } from '../shared/text'
+import { markerList } from '../shared/text-utils'
 import { engine } from '../shared/catalog'
 import { Pair, Tabs, download, useSession } from '../ui/common'
 
