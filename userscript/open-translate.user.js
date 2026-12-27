@@ -3,7 +3,7 @@
 // @name:zh-CN   Open Translate · 开译双语翻译
 // @name:zh-TW   Open Translate · 開譯雙語翻譯
 // @namespace    https://github.com/652036/open-translate
-// @version      0.7.3
+// @version      0.7.4
 // @description  Click to translate the page and available video captions, click again to restore. Text goes to the selected service (Google by default).
 // @description:zh-CN  点击侧边悬浮球翻译网页与可读取的视频字幕，再点还原。文字发往所选服务，默认 Google，可选微软翻译。
 // @author       Open Translate contributors
@@ -65,7 +65,7 @@
 "use strict";
 (() => {
   // <define:__OT_UPDATE__>
-  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.3", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
+  var define_OT_UPDATE_default = { name: "Open Translate · Bilingual web translation", namespace: "https://github.com/652036/open-translate", version: "0.7.4", metaURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.meta.js", downloadURL: "https://github.com/652036/open-translate/raw/refs/heads/main/userscript/open-translate.user.js" };
 
   // node_modules/preact/dist/preact.mjs
   var n, t, r, i, f, u, o, e, l, c, a, s, h = /* @__PURE__ */ Symbol.for("pv"), p = {}, y = [], v = /^m(i|n|o|s|text|space)$/, w = Array.isArray, d = y.slice, _ = Object.assign;
@@ -1753,14 +1753,14 @@
     kana: new RegExp("(?=\\p{L})(?:\\p{Script=Hiragana}|\\p{Script=Katakana}|ー)", "gu"),
     hangul: new RegExp("(?=\\p{L})\\p{Script=Hangul}", "gu"),
     han: new RegExp("(?=\\p{L})\\p{Script=Han}", "gu"),
-    cyrillic: new RegExp("(?=\\p{L})\\p{Script=Cyrillic}", "gu"),
-    arabic: new RegExp("(?=\\p{L})\\p{Script=Arabic}", "gu"),
-    devanagari: new RegExp("(?=\\p{L})\\p{Script=Devanagari}", "gu"),
+    cyrillic: new RegExp("(?:(?=\\p{L})\\p{Script=Cyrillic}\\p{M}*)+", "gu"),
+    arabic: new RegExp("(?:(?=\\p{L})\\p{Script=Arabic}\\p{M}*)+", "gu"),
+    devanagari: new RegExp("(?:(?=\\p{L})\\p{Script=Devanagari}\\p{M}*)+", "gu"),
     thai: new RegExp("(?=\\p{L})\\p{Script=Thai}", "gu"),
-    hebrew: new RegExp("(?=\\p{L})\\p{Script=Hebrew}", "gu"),
-    greek: new RegExp("(?=\\p{L})\\p{Script=Greek}", "gu"),
-    latin: new RegExp("(?=\\p{L})\\p{Script=Latin}", "gu")
-  }, SCRIPT_LANGS = {
+    hebrew: new RegExp("(?:(?=\\p{L})\\p{Script=Hebrew}\\p{M}*)+", "gu"),
+    greek: new RegExp("(?:(?=\\p{L})\\p{Script=Greek}\\p{M}*)+", "gu"),
+    latin: new RegExp("(?:(?=\\p{L})\\p{Script=Latin}\\p{M}*)+", "gu")
+  }, OTHER_SCRIPT_PATTERN = new RegExp("(?:(?=\\p{L})(?!\\p{Script=Hiragana}|\\p{Script=Katakana}|ー|\\p{Script=Hangul}|\\p{Script=Han}|\\p{Script=Cyrillic}|\\p{Script=Arabic}|\\p{Script=Devanagari}|\\p{Script=Thai}|\\p{Script=Hebrew}|\\p{Script=Greek}|\\p{Script=Latin})\\p{L}\\p{M}*)+", "gu"), SCRIPT_LANGS = {
     kana: /* @__PURE__ */ new Set(["ja"]),
     hangul: /* @__PURE__ */ new Set(["ko"]),
     han: /* @__PURE__ */ new Set(["zh-CN", "zh-TW", "ja"]),
@@ -1821,33 +1821,37 @@
     "greek",
     "latin"
   ];
-  function countLetters(text, pattern) {
+  function countUnits(text, pattern) {
     return text.match(pattern)?.length ?? 0;
   }
   function scriptProfile(text) {
+    let kana = countUnits(text, SCRIPT_PATTERNS.kana), hangul = countUnits(text, SCRIPT_PATTERNS.hangul), han = countUnits(text, SCRIPT_PATTERNS.han), cyrillic = countUnits(text, SCRIPT_PATTERNS.cyrillic), arabic = countUnits(text, SCRIPT_PATTERNS.arabic), devanagari = countUnits(text, SCRIPT_PATTERNS.devanagari), thai = countUnits(text, SCRIPT_PATTERNS.thai), hebrew = countUnits(text, SCRIPT_PATTERNS.hebrew), greek = countUnits(text, SCRIPT_PATTERNS.greek), latin = countUnits(text, SCRIPT_PATTERNS.latin), other = countUnits(text, OTHER_SCRIPT_PATTERN);
     return {
-      kana: countLetters(text, SCRIPT_PATTERNS.kana),
-      hangul: countLetters(text, SCRIPT_PATTERNS.hangul),
-      han: countLetters(text, SCRIPT_PATTERNS.han),
-      cyrillic: countLetters(text, SCRIPT_PATTERNS.cyrillic),
-      arabic: countLetters(text, SCRIPT_PATTERNS.arabic),
-      devanagari: countLetters(text, SCRIPT_PATTERNS.devanagari),
-      thai: countLetters(text, SCRIPT_PATTERNS.thai),
-      hebrew: countLetters(text, SCRIPT_PATTERNS.hebrew),
-      greek: countLetters(text, SCRIPT_PATTERNS.greek),
-      latin: countLetters(text, SCRIPT_PATTERNS.latin),
-      total: countLetters(text, new RegExp("\\p{L}", "gu"))
+      kana,
+      hangul,
+      han,
+      cyrillic,
+      arabic,
+      devanagari,
+      thai,
+      hebrew,
+      greek,
+      latin,
+      total: kana + hangul + han + cyrillic + arabic + devanagari + thai + hebrew + greek + latin + other
     };
   }
   function dominantScript(text) {
     let counts = scriptProfile(text), { kana, hangul, han, total } = counts;
     if (total === 0) return;
     let ja = kana > 0 ? kana + han : 0;
-    if (ja > 0 && ja >= Math.max(1, (total - ja) / 2) && ja >= hangul) return "kana";
-    if (hangul > 0 && hangul >= Math.max(1, (total - hangul) / 2) && hangul >= han) return "hangul";
-    if (han > 0 && han >= Math.max(1, (total - han) / 2)) return "han";
-    for (let family of MAJORITY_SCRIPTS)
-      if (counts[family] * 2 > total) return family;
+    if (ja > 0 && ja >= total - ja && ja >= hangul) return "kana";
+    if (hangul > 0 && hangul >= total - hangul && hangul >= han) return "hangul";
+    if (han > 0 && han >= total - han) return "han";
+    let hasCjk = kana + hangul + han > 0;
+    for (let family of MAJORITY_SCRIPTS) {
+      let count = counts[family];
+      if (hasCjk ? count >= (total - count) * 2 : count * 2 > total) return family;
+    }
   }
   function isScriptCompatible(script, lang) {
     return SCRIPT_LANGS[script].has(lang);
@@ -1868,7 +1872,7 @@
   var traditionalHan = /[這個們來時會為說國對學進過還從點關問題樣經機現開見讓給應該實際動業網絡電腦軟碼語譯簡體麼沒與無將當發髮後裡裏頭長門間東車馬風飛氣魚鳥龍華萬億兩幾號數據圖書畫寫讀聽視頻樂聲響話詞訊資檔頁連結鏈鍵盤標籤註冊錄儲設計訂評論謝請議講認識記許證試詩調談課誰諸諾謀謊謎謙謹變彎灣臺廣廠廳廢慶庫廟張彈歸彙總綠維綱線練組細終紹統繼續繪絕約級紀純紙紛納縱織繞縮績編緩緊縣義習聯職肅勝臉腳脫脈臟臨舉舊興節藝範葉藍藥蘇補裝製複規覺覽觀親觸買賣質貴費貼貸貿賀賦賞賠賴賺購賽贊贈贏趕趙趨躍轉輪輕較載輔輛輝輩輸輯辦辭農遠違適選遲遺邁邊邏達運陸陳險隨隱難雖雙雜離靈靜頂項順須預領頗額顏願類顧顯飯飲飾養館駕駛驗驚黨齊齒齡專導尋層屬岡島峽嶺師帳帶幫幣幹並僅傳傷傾優價儀備條係倫偽偉側偵傑傘兒軍淨減凍劇創劃劑劍勞勢務勵勸區醫協單衛卻壓厭參敘嘆嗎員啟啞喚喪噴嚴圍園圓團場塊堅報執壞壘處夢獎奪奮婦媽娛孫審寬寶寵爾塵歲異棄徵徹態懷懇惡惱愛憂憲憑慣懶戰戲擴掃揚換損擔擁擇擊擋擬擱擾擺攝攤攬敵斷晉曉暫術殺權楊極構檢樓樹橋欄歐歡歷殘毀畢濟測湯溝漢漲漸潔潛潤潰潑濁濃濕濫濱濾災熱營燈燒爺牆牽猶獨獄獵環產療監盧盡眾睜確礙礦禮種稱積穩窮競筆築籌糧紅綜罰羅艙討訪詳誤譜護讚]/, simplifiedHan = /[这个们来时会为说国对学进过还从点关问题样经机现开见让给应该实际动业网络电脑软码语译简体么没与无将当发头长门间东车马风飞气鱼鸟龙华万亿两号数据图书画写读听视频乐声响话词讯资档页连结链键盘标签册录储设计订评论谢请议讲认识记许证试诗调谈课谁诸诺谋谎谜谦谨变弯湾广厂厅废庆库庙张弹归汇总绿维纲线练组细终绍统继续绘绝约级纪纯纸纷纳纵织绕缩绩编缓紧县义习联职肃胜脸脚脱脉脏临举旧兴节艺蓝药苏补装复规觉览观亲触买卖质贵费贴贷贸贺赋赏赔赖赚购赛赞赠赢赶赵趋跃转轮轻较载辅辆辉辈输辑办辞农远违适选迟遗迈边逻达运陆陈险随隐难虽双杂离灵静顶项顺须预领颇额颜愿类顾显饭饮饰养馆驾驶验惊党齐齿龄专导寻层属冈岛峡岭师帐带帮币仅传伤倾优价仪备条伦伪伟侧侦伞儿军净减冻剧创剂剑劳势务励劝区医协单卫却压厌参叙叹吗员启哑唤丧喷严围园圆团场块坚报执坏垒处梦奖夺奋妇妈娱孙审宽宝宠尔尘岁异弃彻态怀恳恶恼爱忧宪凭惯懒战戏扩扫扬换损担拥择击挡拟搁扰摆摄摊揽敌断晋晓暂术杀权杨极构检楼树桥栏欧欢历残毁毕济测汤沟汉涨渐洁潜润溃泼浊浓湿滥滨滤灾热营灯烧爷墙牵犹独狱猎环产疗监卢尽众睁确碍矿礼种称积稳穷竞笔筑筹粮红综罚罗舱讨访详误谱护]/;
   function isTargetText(text, target, hint) {
     let page = normalizeLang(hint), script = dominantScript(text);
-    return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" && page !== "zh-TW" ? traditionalHan.test(text) && !simplifiedHan.test(text) : !(target === "zh-CN" && traditionalHan.test(text)) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
+    return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" ? simplifiedHan.test(text) ? !1 : page === "zh-TW" || traditionalHan.test(text) : !traditionalHan.test(text) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
   }
 
   // third_party/brands/catalog.json
@@ -8289,26 +8293,26 @@
   function protectTechnical(text, token, priorAI = !1, preserveNouns = !0) {
     let names = /* @__PURE__ */ new Set(), compound = /(?<![\w@#])([a-z][\w-]{1,56})((?:⟦\d+⟧)*[ \t-]+(?:⟦\d+⟧)*)(agents?(?:[ \t]+(?:SDK|CLI|kit|mode|builder|studio|framework|toolkit))?|assistant|copilot|studio|developer (?:tools|API|SDK|CLI)|API|SDK|CLI|IDE|MCP|devtools|workbench|workspace|plugin|extension|cloud|enterprise|pro|mode|skills|toolkit)(?!\w)/gi, technicalText = text.replace(
       compound,
-      (whole, base, gap, suffix, offset) => {
+      (whole, base, gap, suffix, offset2) => {
         let id = base.toLowerCase(), role = /^agents?\b/i.test(suffix);
-        if (role && (ordinaryAgent.test(base + " ") || nonProduct.test(neighborhood(text, offset, offset + whole.length))))
+        if (role && (ordinaryAgent.test(base + " ") || nonProduct.test(neighborhood(text, offset2, offset2 + whole.length))))
           return whole;
-        let titled = /^[A-Z]/.test(base), identifier2 = /[a-z][A-Z]|[a-zA-Z]\d/.test(base), entries = candidates(base), distinctive = aiProviders.test(id) || familiarCompany.test(id) || !!entries?.some((entry) => entry.id === id && !entry.ambiguous && !entry.fragment), ambiguous = !distinctive && (products.has(id) || !!entries?.some((entry) => entry.id === id && !entry.fragment)), shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base), strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix), strongSuffix = strongTail || /^developer (?:tools|API|SDK|CLI)\b/i.test(suffix), repeated = !ambiguous && titled && strongTail && !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
+        let titled = /^[A-Z]/.test(base), identifier2 = /[a-z][A-Z]|[a-zA-Z]\d/.test(base), entries = candidates(base), distinctive = aiProviders.test(id) || familiarCompany.test(id) || !!entries?.some((entry2) => entry2.id === id && !entry2.ambiguous && !entry2.fragment), ambiguous = !distinctive && (products.has(id) || !!entries?.some((entry2) => entry2.id === id && !entry2.fragment)), shorthand = /^(?:AI|LLM|MCP|GPT|coding|multi|agent|agents|autonomous|agentic)$/i.test(base), strongTail = /^(?:API|CLI|SDK|IDE|MCP|DevTools|Agents?)\b/.test(suffix), strongSuffix = strongTail || /^developer (?:tools|API|SDK|CLI)\b/i.test(suffix), repeated = !ambiguous && titled && strongTail && !/^(?:The|This|That|My|Our|Your|An|Any|New|First|One|These|All|Each|Every|Use|Meet|With|Build|How)$/i.test(
           base
-        ) && (text.lastIndexOf(base) !== offset || text.indexOf(base) !== offset);
+        ) && (text.lastIndexOf(base) !== offset2 || text.indexOf(base) !== offset2);
         return identifier2 || distinctive && (titled || aiProviders.test(id)) || ambiguous && titled && strongSuffix || shorthand && (!role && strongTail || preserveNouns && (role || /^(?:mode|skills|toolkit)$/i.test(suffix))) || repeated ? ((distinctive || repeated) && !shorthand && names.add(id), gap.includes("⟦") ? token(base) + gap + token(suffix) : token(whole)) : whole;
       }
     ), technicalTopic = priorAI || names.size > 0;
-    return technicalText.replace(/(?<![\w@#])[a-z]\w{1,56}\b/gi, (word2, offset) => {
+    return technicalText.replace(/(?<![\w@#])[a-z]\w{1,56}\b/gi, (word2, offset2) => {
       let id = word2.toLowerCase();
-      if (names.has(id) && /[A-Z]/.test(word2) && !nonProduct.test(neighborhood(technicalText, offset, offset + word2.length)) || initialism.test(word2) || acronyms.has(word2)) return token(word2);
+      if (names.has(id) && /[A-Z]/.test(word2) && !nonProduct.test(neighborhood(technicalText, offset2, offset2 + word2.length)) || initialism.test(word2) || acronyms.has(word2)) return token(word2);
       if (word2 === "Python") {
-        let context = neighborhood(technicalText, offset, offset + word2.length);
+        let context = neighborhood(technicalText, offset2, offset2 + word2.length);
         if ((technicalTopic || languageUse.test(context)) && !/\b(?:snakes?|reptiles?|venom|prey|scales|coiled|constrictors?)\b/i.test(context))
           return token(word2);
       }
       if (!preserveNouns || !/^(?:agents?|prompts?|plugins?|chatbots?)$/i.test(word2)) return word2;
-      let left = technicalText.slice(Math.max(0, offset - 38), offset).replace(/⟦\d+⟧/gu, ""), right = technicalText.slice(offset + word2.length, offset + word2.length + 36).replace(/⟦\d+⟧/gu, "");
+      let left = technicalText.slice(Math.max(0, offset2 - 38), offset2).replace(/⟦\d+⟧/gu, ""), right = technicalText.slice(offset2 + word2.length, offset2 + word2.length + 36).replace(/⟦\d+⟧/gu, "");
       return /^agents?$/i.test(word2) && (ordinaryAgent.test(left) || /^\s+of (?:the |a )?(?:government|law|state|crown|change|infection)\b/i.test(right) || /^\s+[A-Z][a-z]+\b/.test(right) && word2 === "Agent" && !technicalRoleTitle.test(right)) || /^prompts?$/i.test(word2) && (/^\s+(?:reply|response|action|payment|attention|arrival|delivery|service|assistance|me|you|him|her|them|us|a|an|the)\b/i.test(
         right
       ) || /\b(?:to|will|may|might|can|could|should)\s+$/i.test(left)) ? word2 : /^[A-Z]/.test(word2) && technicalText.replace(/^\s*#{1,6}\s+/, "").trim() === word2 || technicalTopic || technicalRoleTitle.test(right) ? token(word2) : word2;
@@ -8322,11 +8326,11 @@
         for (; cursor < list.length; ) {
           let tail = list.slice(cursor), separator = names.length ? /^(?:,[ \t]*| +(?:and|&) +)/i.exec(tail)?.[0] : "";
           if (separator === void 0) break;
-          let item = tail.slice(separator.length), first = item.match(/^\w+/)?.[0], entry = first && candidates(first)?.find(
+          let item = tail.slice(separator.length), first = item.match(/^\w+/)?.[0], entry2 = first && candidates(first)?.find(
             ({ id, name, ambiguous }) => item.slice(0, name.length).toLowerCase() === id && /^(?:$|,| +(?:and|&) |[ \t]*[.;]|[ \t]*$)/i.test(item.slice(name.length)) && (!ambiguous || (familiarCompany.test(id) || aiProviders.test(id)) && (names.length > 0 || item.startsWith(name)))
           );
-          if (!entry) break;
-          names.push(entry.name), cursor += separator.length + entry.name.length;
+          if (!entry2) break;
+          names.push(entry2.name), cursor += separator.length + entry2.name.length;
         }
         return names.length ? boundary2 + space + token((traditional ? "曾任職於 " : "曾任职于 ") + names.join("、")) + list.slice(cursor) : whole;
       }
@@ -8345,8 +8349,8 @@
       ) ? token("困惑度") : word2;
     });
   }
-  function likelyName(entry, written, before, after, inList, technicalTopic, compared) {
-    let { id, name, ambiguous, fragment } = entry, capitalized = /[A-Z]/.test(written);
+  function likelyName(entry2, written, before, after, inList, technicalTopic, compared) {
+    let { id, name, ambiguous, fragment } = entry2, capitalized = /[A-Z]/.test(written);
     return products.has(id) && nonProduct.test(before + " " + after.split(/[.!?;\n]/, 1)[0]) || /^\s+(?:(?:is|was) (?:a |an |the )?(?:\w+ )?(?:name|planet|moon|star|city|country)|stock exchange)\b/i.test(
       after
     ) || /\b(?:Hong|New|United|Mount|Mt|Lake)\s+$/i.test(before) || /^(?:astra|saturn|neptune|mercury|mars|venus|pluto|uranus|kong)$/.test(id) && !organizationAfter.test(after) && !organizationBefore.test(before) || id === "anthropic" && /^\s+(?:principles?|reasoning|bias|selection|effects?|arguments?|coincidences?|constraints?|cosmology|landscapes?|pressure|activities|impacts?)\b/i.test(
@@ -8391,12 +8395,12 @@
       if (start < cursor || !/[a-z]/i.test(match[0])) continue;
       let list = candidates(match[0]);
       if (list)
-        for (let entry of list) {
-          let end = start + entry.name.length, written = text.slice(start, end);
-          if (written.toLowerCase() !== entry.id || /[\w]/.test(text[end] ?? "")) continue;
-          let before = text.slice(Math.max(0, start - 72), start).replace(/(?:⟦\d+⟧)+$/u, "").split(/[.!?;\n]/).at(-1), after = text.slice(end, end + 80).replace(/^(?:⟦\d+⟧)+/u, ""), inList = cursor > 0 && start - cursor <= 12 && /^(?:, ?|,? (?:and|or|vs\.?|&) )$/i.test(text.slice(cursor, start)), matchup2 = compared.has(entry.id) && (/^[ \t]+(?:vs\.?|versus)[ \t]/i.test(after) || /(?:^|\s)(?:vs\.?|versus)[ \t]+$/i.test(text.slice(Math.max(0, start - 16), start)) || /^\s+(?:will|won|wins?|leads?|lost|beat|beats|competes?|is winning)\b/i.test(after));
-          if (!likelyName(entry, written, before, after, inList, technicalTopic, matchup2)) continue;
-          let name = /[A-Z]/.test(written) ? written : entry.name;
+        for (let entry2 of list) {
+          let end = start + entry2.name.length, written = text.slice(start, end);
+          if (written.toLowerCase() !== entry2.id || /[\w]/.test(text[end] ?? "")) continue;
+          let before = text.slice(Math.max(0, start - 72), start).replace(/(?:⟦\d+⟧)+$/u, "").split(/[.!?;\n]/).at(-1), after = text.slice(end, end + 80).replace(/^(?:⟦\d+⟧)+/u, ""), inList = cursor > 0 && start - cursor <= 12 && /^(?:, ?|,? (?:and|or|vs\.?|&) )$/i.test(text.slice(cursor, start)), matchup2 = compared.has(entry2.id) && (/^[ \t]+(?:vs\.?|versus)[ \t]/i.test(after) || /(?:^|\s)(?:vs\.?|versus)[ \t]+$/i.test(text.slice(Math.max(0, start - 16), start)) || /^\s+(?:will|won|wins?|leads?|lost|beat|beats|competes?|is winning)\b/i.test(after));
+          if (!likelyName(entry2, written, before, after, inList, technicalTopic, matchup2)) continue;
+          let name = /[A-Z]/.test(written) ? written : entry2.name;
           result += text.slice(cursor, start) + token(name), cursor = end;
           break;
         }
@@ -8408,7 +8412,7 @@
 `)) return;
     let known = (key) => {
       let name = plain(key).toLowerCase(), first = name.match(/^\w+/)?.[0];
-      return first && candidates(first)?.some((entry) => entry.id === name);
+      return first && candidates(first)?.some((entry2) => entry2.id === name);
     }, post = input.trim(), prefix = post.match(/^(?:[-–—•*]|\d+[.)])[ \t]+/)?.[0] ?? "", main2 = post.slice(prefix.length), ending = (punct) => punct === "!" ? "！" : punct === "?" ? "？" : punct === "." ? "。" : "", result, order = /^(⟦\d+⟧) (?:IPO|IPOs|goes public) (before|after) (⟦\d+⟧)([.!?]?)(?:[ \t]+(lol|haha)([.!?]?))?$/i.exec(
       main2
     );
@@ -8563,13 +8567,13 @@
   }
 
   // src/shared/trends.ts
-  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,10}(?:[·/][a-zA-Z]{1,6})?)`, pair2 = new RegExp(
+  var number = String.raw`[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`, unit = String.raw`(?:%|°[CF]|[a-zA-Zµμ]{1,20}(?:[·/][a-zA-Z]{1,10})?)`, pair2 = new RegExp(
     String.raw`\bfrom[ \t]+([$€£¥]?)(${number})(?:[ \t]*(${unit}))?[ \t]+to[ \t]+([$€£¥]?)(${number})(?![.:,]\d|[\d/])`,
     "gi"
   ), direction = new RegExp(
-    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,10}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
+    String.raw`([从從由][ \t]*[$€£¥]?(${number})(?:[ \t]*[a-zA-Z\u4e00-\u9fff%％°·/µμ]{1,20}?)??[ \t]*)(增加|增长|增長|上升|提升|提高|上涨|上漲|飙升|飆升|增|升|涨|漲|减少|減少|下降|降低|下跌|减|減|降|跌)(了?[到至]了?[ \t]*[$€£¥]?(${number}))(?![.:,]\d|[\d/])`,
     "gu"
-  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
+  ), descending = /^(?:减|減|降|跌|下)/, trailingUnit = new RegExp("^[ \\t]*(" + unit + ")(?![a-zA-Z/·])"), trailingScale = /^[ \t]*(?:k|m|b|t|thousand|million|billion|trillion)(?![a-zA-Z/·])/i, trailingOrdinal = /^[ \t]*(?:st|nd|rd|th)\b/i, englishClauseBoundary = /[.!?;\n,]/, englishRanking = /\b(?:rank(?:ings?|ed|s)?|leaderboards?|standings|position|seed|place|odds)\b/i, chineseClauseBoundary = /[。！？；，.!?;,\n]/, chineseRanking = /排名|排行|积分榜|積分榜|榜单|榜單|名次|位次|顺位|順位/u, numeric = (s3) => Number(s3.replaceAll(",", "").replace("−", "-")), powers = {
     k: 3,
     thousand: 3,
     m: 6,
@@ -8617,11 +8621,10 @@
       let [phrase, leftCurrency, start, first, rightCurrency, end] = match, a4 = numeric(start), b = numeric(end), key = a4 + ":" + b, seen = changes.has(key);
       if (changes.set(key, void 0), seen || leftCurrency !== rightCurrency || a4 === b || !Number.isFinite(a4) || !Number.isFinite(b))
         continue;
-      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(/[.!?;\n,]/).at(-1);
-      if (/\b(?:rank(?:ing|ed|s)?|leaderboard|standings|position|seed|place|odds)\b/i.test(prefix))
-        continue;
-      let rest = source.slice(match.index + phrase.length, match.index + phrase.length + 24), second = trailingUnit.exec(rest)?.[1];
-      if (!(first && first !== second) && !(!first && second && /^(?:k|m|b|t|thousand|million|billion|trillion)$/i.test(second)) && !(/^[ \t]*(?:st|nd|rd|th)\b/i.test(rest) || /^[ \t]*[a-zA-Z]/.test(rest) && !second)) {
+      let prefix = source.slice(Math.max(0, match.index - 65), match.index).split(englishClauseBoundary).at(-1), rest = source.slice(match.index + phrase.length, match.index + phrase.length + 65), suffix = rest.split(englishClauseBoundary)[0];
+      if (englishRanking.test(prefix) || englishRanking.test(suffix)) continue;
+      let second = trailingUnit.exec(rest)?.[1];
+      if (!(first && first !== second) && !(!first && trailingScale.test(rest)) && !trailingOrdinal.test(rest)) {
         if (leftCurrency && (!first || Object.hasOwn(powers, first.toLowerCase()))) {
           let amount = moneyKey(leftCurrency, start, first ?? "", end, first ?? "");
           amounts.set(amount, amounts.has(amount) ? void 0 : a4 > b);
@@ -8635,13 +8638,15 @@
         let label = rates.get(numeric(value));
         return label ? value + " " + label : all;
       }
-    )), output.replace(direction, (whole, before, start, verb, after, end, offset) => {
-      let down = changes.get(numeric(start) + ":" + numeric(end)), unitA = before.slice(before.indexOf(start) + start.length), unitB = output.slice(offset + whole.length, offset + whole.length + 16), a4 = money(unitA), b = money(unitB);
+    )), output.replace(direction, (whole, before, start, verb, after, end, offset2) => {
+      let down = changes.get(numeric(start) + ":" + numeric(end)), unitA = before.slice(before.indexOf(start) + start.length), unitB = output.slice(offset2 + whole.length, offset2 + whole.length + 16), a4 = money(unitA), b = money(unitB);
       if (a4 || b) {
         if (!a4 || !b || a4.name !== b.name) return whole;
         down = amounts.get(moneyKey(a4.currency, start, a4.unit, end, b.unit));
       } else if (/[万萬亿億]/u.test(unitA) || /^[ \t]*[万萬亿億]/u.test(unitB)) return whole;
-      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before)) return whole;
+      let zhBefore = output.slice(Math.max(0, offset2 - 65), offset2).split(chineseClauseBoundary).at(-1), zhAfter = output.slice(offset2 + whole.length, offset2 + whole.length + 65).split(chineseClauseBoundary)[0];
+      if (down === void 0 || down === descending.test(verb) || /[名位第]/u.test(before) || /^[ \t]*[名位]/u.test(unitB) || chineseRanking.test(zhBefore) || chineseRanking.test(before) || chineseRanking.test(zhAfter))
+        return whole;
       let corrected = down ? "下降" : "上升";
       return verb.length === 1 ? corrected = down ? "降" : "升" : down && verb === "增加" && (corrected = traditional ? "減少" : "减少"), before + corrected + after;
     })) : output;
@@ -8841,37 +8846,43 @@
   function topics(input, options) {
     return Array.from(options).filter((topic) => clues[topic].test(input));
   }
+  function stripMarkerTokens(input) {
+    return input.replace(/⟦\s*\d+\s*⟧/gu, "");
+  }
   function verbSense(word2, { before, after }) {
-    let hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
-      before
+    let left = stripMarkerTokens(before), right = stripMarkerTokens(after), hasModal = /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
+      left
     );
     switch (word2.toLowerCase()) {
       case "bank":
-        return hasModal && /^\s+on\b/i.test(after);
+        return hasModal && /^\s+on\b/i.test(right);
       case "thread":
-        return (hasModal || !before.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(right);
       case "bug":
-        return (hasModal || !before.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(after);
+        return (hasModal || !left.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(right);
       case "port":
         return hasModal && /^\s+(?:(?:a|the|this|that|my|your|our)\s+)?(?:software|app|library|code|game|project)\b/i.test(
-          after
+          right
         );
       case "taste":
-        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(before) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(after);
+        return !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(left) && /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(right);
       default:
         return !1;
     }
   }
   function senseHints(text, context) {
     if (!context || !testWord.test(text)) return;
-    if (typeof context != "string" && verbSense(text, context)) return ["verb"];
-    if (typeof context != "string" && text.toLowerCase() === "bank") {
-      if (/\b(?:river|creek|canal)\s*$/i.test(context.before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(context.after))
-        return ["river"];
-      if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
-        context.after
-      ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(context.before))
-        return ["finance"];
+    if (typeof context != "string") {
+      let before = stripMarkerTokens(context.before), after = stripMarkerTokens(context.after);
+      if (verbSense(text, { before, after })) return ["verb"];
+      if (text.toLowerCase() === "bank") {
+        if (/\b(?:river|creek|canal)\s*$/i.test(before) || /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(after))
+          return ["river"];
+        if (/^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
+          after
+        ) || /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(before))
+          return ["finance"];
+      }
     }
     let candidates2 = /* @__PURE__ */ new Set();
     for (let [word2] of clean(text).matchAll(words))
@@ -8895,13 +8906,13 @@
       after: input.slice(end).split(stop, 1)[0]
     };
   }
-  function literalChemical(input, word2, offset) {
+  function literalChemical(input, word2, offset2) {
     if (!/^(?:Helium|Neon)$/i.test(word2)) return !1;
-    let { before, after } = selectionWindow(input, offset, offset + word2.length);
+    let { before, after } = selectionWindow(input, offset2, offset2 + word2.length);
     return clues.chemistry.test(before + " " + after);
   }
-  function decision(word2, input, offset, hints, aliases) {
-    let meanings = senses[word2.toLowerCase()], choices = new Set(optionsFor(word2.toLowerCase())), left = input.slice(Math.max(0, offset - 220), offset), right = input.slice(offset + word2.length, offset + word2.length + 220), before = left.split(boundary).at(-1), after = right.split(boundary, 1)[0], clause = before.slice(-92) + " " + after.slice(0, 92), pick2 = (matches) => {
+  function decision(word2, input, offset2, hints, aliases) {
+    let meanings = senses[word2.toLowerCase()], choices = new Set(optionsFor(word2.toLowerCase())), left = input.slice(Math.max(0, offset2 - 220), offset2), right = input.slice(offset2 + word2.length, offset2 + word2.length + 220), before = left.split(boundary).at(-1), after = right.split(boundary, 1)[0], clause = before.slice(-92) + " " + after.slice(0, 92), pick2 = (matches) => {
       let values = new Set(
         matches.map((key) => Object.hasOwn(meanings, key) ? meanings[key] : void 0).filter(Boolean)
       );
@@ -9071,10 +9082,10 @@
         (name) => /^(?:The|This|That|Our|Use|With|For|See|Each|Meet|Try|New|From|One|Its|Your) /.test(name) ? name : token(name)
       )), (equipment || technicalTopic || /\b(?:got|asked|had|used|trying|testing) [A-Z]\w+ \d+\.\d+/.test(input)) && (text = text.replace(
         /\b[A-Z][a-z]{2,24} \d+(?:\.\d+){1,3}\b/g,
-        (name, offset) => /^(?:Version|Chapter|Section|Figure|Table|After|Before|From|For|About|Just|Only|Over|Under|Around|At|Between|Part) /.test(
+        (name, offset2) => /^(?:Version|Chapter|Section|Figure|Table|After|Before|From|For|About|Just|Only|Over|Under|Around|At|Between|Part) /.test(
           name
         ) || /^(?:%| (?:kg|km|mm|m|s|seconds?|hours?|times|days?|years?)\b)/i.test(
-          text.slice(offset + name.length)
+          text.slice(offset2 + name.length)
         ) ? name : token(name)
       )), text = protectTechnical(text, token, technicalTopic, chinese);
     }
@@ -9245,7 +9256,7 @@
       options.senses
     )), masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, protectName, target, options.senses, names)), masked = protectNames(
       masked,
-      webChinese ? protectName : token,
+      options.webMT ? protectName : token,
       options.source,
       target,
       names,
@@ -9280,7 +9291,7 @@
 `);
     }
     let aliases = /* @__PURE__ */ new Map();
-    if (options?.webMT && chinese && !/OTX\s*\d+\s*Q/i.test(masked))
+    if (options?.webMT && !/OTX\s*\d+\s*Q/i.test(masked))
       for (let [key] of parts.body.matchAll(marker)) {
         let value = plain(key);
         if (!value || !values.has(key) || aliases.has(key)) continue;
@@ -9360,10 +9371,10 @@
     return input.slice(0, start) + output.replace(marker, "⟦$1⟧") + input.slice(start + core.length);
   }
   async function translateText(text, translate2, glossary, target, limit, options, webFrame) {
-    let protection = maskTerms(text, glossary, target, options), { masked, restore, parts } = protection;
+    let protection = maskTerms(text, glossary, target, options), { masked, restore: restore2, parts } = protection;
     if (options?.webMT && (options.source === "auto" || options.source === "en") && (target === "zh-CN" || target === "zh-TW") && masked.includes("⟦")) {
-      let headline = companyHeadline(masked, (key) => stripMarkers(restore(key)));
-      if (headline) return restore(headline);
+      let headline = companyHeadline(masked, (key) => stripMarkers(restore2(key)));
+      if (headline) return restore2(headline);
     }
     if (options?.webLabels && masked === text && text.length <= 128) {
       let label = text.match(/^((?:⟦\d+⟧)*)([^⟦⟧]+)((?:⟦\d+⟧)*)$/u), local = label && translateLabel(label[2], options.source, target);
@@ -9392,7 +9403,7 @@
           )), selected && (selected = selected.replace(marker, "⟦$1⟧"));
           let sortedIds = (value) => [...value.matchAll(marker)].map((m3) => m3[1]).sort().join(",");
           if (selected && !(sent.size && /OTX\s*\d+\s*Q/i.test(selected)) && !/[⟦⟧]/.test(stripMarkers(selected)) && sortedIds(selected) === sortedIds(masked) && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
-            return restore(selected);
+            return restore2(selected);
         }
       }
     }
@@ -9400,7 +9411,7 @@
     for (let chunk of chunks(parts.body, limit))
       translated.push(await translatePiece(chunk, translate2, protection));
     let output = translated.join(""), body = parts.line ? connectChinese(output, parts.line) : output;
-    return restore(parts.prefix + body + parts.suffix);
+    return restore2(parts.prefix + body + parts.suffix);
   }
   function contextExcerpt(previous, glossary, target) {
     if (typeof previous != "string" || previous.length > 3e4) return;
@@ -9423,12 +9434,12 @@
     if ((typeof api == "object" || typeof api == "function") && api !== null && typeof api.availability == "function" && typeof api.create == "function")
       return api;
   }
-  function destroyInstance(entry) {
-    entry.then((instance) => instance.destroy?.()).catch(() => {
+  function destroyInstance(entry2) {
+    entry2.then((instance) => instance.destroy?.()).catch(() => {
     });
   }
-  function evict(key, entry) {
-    active.get(key) === entry && (active.delete(key), destroyInstance(entry));
+  function evict(key, entry2) {
+    active.get(key) === entry2 && (active.delete(key), destroyInstance(entry2));
   }
   function supportsNative() {
     return !!nativeApi();
@@ -9438,17 +9449,17 @@
     if (!api) throw new Error("native");
     let src = source === "auto" ? await identify(text, hint) : source;
     if (src === target) return text;
-    let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry = active.get(key);
-    if (!entry) {
+    let name = (lang) => lang === "zh-CN" ? "zh" : lang === "zh-TW" ? "zh-Hant" : lang, key = src + ":" + target, config = { sourceLanguage: name(src), targetLanguage: name(target) }, entry2 = active.get(key);
+    if (!entry2) {
       let ready = (async () => {
         let status = await api.availability(config);
         if (status === "unavailable") throw new Error("native");
         if (status === "downloadable" && !navigator.userActivation?.isActive) throw new Error("download");
         return api.create(config);
       })();
-      entry = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
+      entry2 = ready, active.set(key, ready), ready.catch(() => evict(key, ready));
     }
-    let current3 = entry;
+    let current3 = entry2;
     try {
       let translator = await current3;
       return await translateText(
@@ -9887,7 +9898,7 @@
         toast(t3("请选中译文手动复制", "Select the translation to copy manually."), !0);
       }
     }
-    async function remember() {
+    async function remember2() {
       try {
         await rpc("add", { original, translation: result, source, target }), setSaved(!0), toast(t3("已添加到收藏", "Saved to library"));
       } catch (e3) {
@@ -9913,7 +9924,7 @@
           class: "icon-button",
           title: t3("收藏译文", "Save translation"),
           disabled: saved,
-          onClick: remember,
+          onClick: remember2,
           children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
         }
       ),
@@ -10753,12 +10764,12 @@
     );
     async function submit() {
       try {
-        let entry = { ...term, from: term.from.trim(), to: term.to.trim() };
-        if (!entry.from || !entry.to) return;
+        let entry2 = { ...term, from: term.from.trim(), to: term.to.trim() };
+        if (!entry2.from || !entry2.to) return;
         await save({
           glossary: merge(
             s3.glossary.filter((g3) => fields(g3) !== edit),
-            [entry]
+            [entry2]
           )
         }), editKey(""), set(empty), toast(t3("术语已保存，重新翻译后生效。", "Term saved. Translate again to apply it."));
       } catch (e3) {
@@ -11224,8 +11235,8 @@
     return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]));
   }
   function boundKey(vault, id, url) {
-    let entry = vault?.[id];
-    return entry && entry.url === url && typeof entry.key == "string" ? entry.key : void 0;
+    let entry2 = vault?.[id];
+    return entry2 && entry2.url === url && typeof entry2.key == "string" ? entry2.key : void 0;
   }
   function approved(state) {
     return state.settings.provider === "native" || signature(state.settings) === state.approved;
@@ -11272,12 +11283,13 @@
   }
 
   // src/background/models.ts
+  function validateApiKey(provider, key) {
+    if (!key && !engine(provider).free) throw new Error("key");
+    if (key && (key.length > 4096 || /[\r\n]/.test(key))) throw new Error("key");
+  }
   function modelHeaders(provider, key) {
     let headers = {};
-    if (!key && !engine(provider).free) throw new Error("key");
-    if (!key) return headers;
-    if (key.length > 4096 || /[\r\n]/.test(key)) throw new Error("key");
-    return provider === "gemini" ? headers["x-goog-api-key"] = key : provider === "claude" ? (headers["x-api-key"] = key, headers["anthropic-version"] = "2023-06-01", headers["anthropic-dangerous-direct-browser-access"] = "true") : (headers.Authorization = "Bearer " + key, provider === "github" && (headers.Accept = "application/vnd.github+json", headers["X-GitHub-Api-Version"] = "2026-03-10")), headers;
+    return validateApiKey(provider, key), key && (provider === "gemini" ? headers["x-goog-api-key"] = key : provider === "claude" ? (headers["x-api-key"] = key, headers["anthropic-version"] = "2023-06-01", headers["anthropic-dangerous-direct-browser-access"] = "true") : (headers.Authorization = "Bearer " + key, provider === "github" && (headers.Accept = "application/vnd.github+json", headers["X-GitHub-Api-Version"] = "2026-03-10"))), headers;
   }
   function modelRequest(provider, endpoint2, key) {
     if (!engine(provider).model) throw new Error("modelsPath");
@@ -11310,11 +11322,11 @@
     let entries = record2(raw) ? raw.data ?? raw.models : raw;
     if (!Array.isArray(entries)) throw new Error("modelsEmpty");
     let ids = /* @__PURE__ */ new Set();
-    for (let entry of entries) {
-      let value = record2(entry) ? entry.id ?? entry.model ?? entry.name : entry;
+    for (let entry2 of entries) {
+      let value = record2(entry2) ? entry2.id ?? entry2.model ?? entry2.name : entry2;
       if (typeof value != "string") continue;
       let id = value.trim();
-      if (!(provider === "gemini" && (record2(entry) && Array.isArray(entry.supportedGenerationMethods) && !entry.supportedGenerationMethods.includes("generateContent") || (id = id.replace(/^models\//, ""), !/^[a-zA-Z0-9._-]+$/.test(id)))) && !(provider === "qwenMt" && !/^qwen-mt-/i.test(id)) && !(!id || id.length > 128 || /[\p{Cc}\p{Cf}<>]/u.test(id)) && !(key && (id === key || key.length >= 8 && id.includes(key))) && (ids.add(id), ids.size === 2e3))
+      if (!(provider === "gemini" && (record2(entry2) && Array.isArray(entry2.supportedGenerationMethods) && !entry2.supportedGenerationMethods.includes("generateContent") || (id = id.replace(/^models\//, ""), !/^[a-zA-Z0-9._-]+$/.test(id)))) && !(provider === "qwenMt" && !/^qwen-mt-/i.test(id)) && !(!id || id.length > 128 || /[\p{Cc}\p{Cf}<>]/u.test(id)) && !(key && (id === key || key.length >= 8 && id.includes(key))) && (ids.add(id), ids.size === 2e3))
         break;
     }
     if (!ids.size) throw new Error("modelsEmpty");
@@ -11333,8 +11345,9 @@
       "&nbsp;": " "
     };
     return text.replace(/&(?:amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[\da-f]{1,6});/gi, (s3) => {
-      if (values[s3]) return values[s3];
-      let n2 = s3[2] === "x" ? Number.parseInt(s3.slice(3, -1), 16) : Number(s3.slice(2, -1));
+      let entity = s3.toLowerCase();
+      if (values[entity]) return values[entity];
+      let n2 = entity[2] === "x" ? Number.parseInt(entity.slice(3, -1), 16) : Number(entity.slice(2, -1));
       return n2 >= 0 && n2 <= 1114111 ? String.fromCodePoint(n2) : s3;
     });
   }
@@ -11389,7 +11402,7 @@
   }
   function buildRequest(job) {
     let { provider, profile, key, text, source, target } = job, e3 = engine(provider), url = translationURL(provider, profile);
-    if (!key && !e3.free) throw new Error("key");
+    validateApiKey(provider, key);
     let headers = {
       "Content-Type": "application/json",
       ...e3.model && modelHeaders(provider, key)
@@ -11518,20 +11531,23 @@
         break;
       case "claude":
         if (data?.stop_reason === "max_tokens") throw new Error("length");
-        result = data?.content?.find?.((part) => part?.type === "text")?.text;
+        Array.isArray(data?.content) && (result = data.content.filter(
+          (part) => !!part && typeof part == "object" && part.type === "text" && typeof part.text == "string"
+        ).map((part) => part.text).join(""));
         break;
       case "gemini":
         if (data?.candidates?.[0]?.finishReason === "MAX_TOKENS") throw new Error("length");
         result = data?.candidates?.[0]?.content?.parts?.filter?.((part) => !part.thought)?.map?.((part) => part.text).join("");
         break;
     }
-    if (typeof result != "string" || !result.trim() || result.length > 5e4) throw new Error("response");
+    if (typeof result != "string" || result.length > 5e4) throw new Error("response");
+    let output = result;
     if (provider === "bing" && useMicrosoftMarkers(original)) {
-      let pattern = /[{}]/.test(original) ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi, restored = result.replace(pattern, "⟦$1⟧");
-      if (/OTM\s*\d+\s*Q/i.test(restored)) throw new Error("markers");
-      return restored;
-    }
-    return provider === "mymemory" || provider === "googleCloud" ? unescapeHtml(result) : result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, "");
+      let pattern = /[{}]/.test(original) ? /\{\{\s*OTM\s*(\d{1,12})\s*Q\s*\}\}/gi : /\{{1,3}\s*OTM\s*(\d{1,12})\s*Q\s*\}{1,3}/gi;
+      if (output = result.replace(pattern, "⟦$1⟧"), /OTM\s*\d+\s*Q/i.test(output)) throw new Error("markers");
+    } else provider === "mymemory" || provider === "googleCloud" ? output = unescapeHtml(result) : supportsPrompt(provider) && (output = result.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, ""));
+    if (!output.trim() || output.length > 5e4) throw new Error("response");
+    return output;
   }
   function extractTranslation(job, raw) {
     let text = extract(job.provider, raw, job.text), data = raw, code;
@@ -12686,8 +12702,8 @@
       }
       for (let [row, tail] of this.endings)
         active2.has(row) || (tail.remove(), this.endings.delete(row));
-      for (let [node, entry] of this.edits)
-        visited.has(node) || (node.data === entry.after && (node.data = entry.before), this.edits.delete(node));
+      for (let [node, entry2] of this.edits)
+        visited.has(node) || (node.data === entry2.after && (node.data = entry2.before), this.edits.delete(node));
     }
   };
 
@@ -12697,12 +12713,12 @@
     "article :is(.tweet-text,.js-quoted-tweet-text)",
     // X also serves a layout without tweetText on detail and embedded posts.
     ":is([data-navigation-stop],[data-slot=embedded-tweet-frame]) article [dir=auto].text-primary.whitespace-pre-wrap:is(.text-body,.text-lead)"
-  ].join(","), tweetBodies = [
+  ].join(","), articleText = ":is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body)", tweetBodies = [
     postText,
     description,
     ':is([data-testid="card.layoutSmall.detail"],[data-testid="card.layoutLarge.detail"],[data-testid=developerBuiltCardContainer]) > div:nth-child(2):not(:has([role=heading],h2,h3,[data-testid$=".title"]))',
     "[data-testid=twitterArticleTitle]",
-    ":is([data-testid=twitterArticleReadView],[data-testid=twitterArticleRichTextView],[data-testid=longformRichTextComponent],article .x-article-body) :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)",
+    articleText + " :is([data-block=true],.longform-unstyled,p,h1,h2,h3,h4,li,blockquote)",
     '[data-testid="card.layoutLarge.detail"] [data-testid$=".title"]',
     '[data-testid="card.layoutSmall.detail"] [data-testid$=".title"]',
     '[data-testid="card.wrapper"] :is(h2,h3,[role=heading])'
@@ -12740,10 +12756,10 @@
       ':is([data-testid=replyingTo],[data-testid=tweetReplyContext]) a[href="/' + handle2 + '" i]'
     );
     if (!explicit && !replyLabel && !thread) return;
-    let permalink = "/" + handle2 + "/status/" + id;
+    let permalink2 = "/" + handle2 + "/status/" + id;
     for (let time of scope.querySelectorAll("article a[href] time")) {
       let link = time.closest("a");
-      if (!link || link.origin !== location.origin || link.pathname.toLowerCase() !== permalink.toLowerCase() || link.closest(quote))
+      if (!link || link.origin !== location.origin || link.pathname.toLowerCase() !== permalink2.toLowerCase() || link.closest(quote))
         continue;
       let focus = link.closest("article");
       if (!focus || focus === article || !(focus.compareDocumentPosition(article) & Node.DOCUMENT_POSITION_FOLLOWING))
@@ -12808,10 +12824,38 @@
       };
     }
   }
+  function longPostBody(parent) {
+    return twitter && (parent.matches(postText) || !!parent.closest(articleText));
+  }
+  function textWrapper(parent) {
+    let box = parent.parentElement;
+    if (box?.tagName === "DIV" && box.childElementCount === 1 && !box.matches("[role],[data-testid]") && !Array.from(box.childNodes).some((node) => node instanceof Text && node.data.trim()))
+      return box;
+  }
+  var moreControl = "[data-testid=tweet-text-show-more-link]";
+  function watchPreview(parent, refresh) {
+    if (!longPostBody(parent)) return;
+    let wrapper = textWrapper(parent), more = parent.querySelector(moreControl) ?? (wrapper ?? parent).parentElement?.querySelector(
+      ":scope > " + moreControl + ",:scope > div > " + moreControl
+    );
+    if (!more) return;
+    let observer = new MutationObserver((records) => {
+      records.some(
+        (record3) => record3.attributeName === "aria-expanded" || record3.target instanceof Element && !record3.target.closest(tweetControls + ",[data-open-translate]")
+      ) && refresh();
+    }), styles = { attributeFilter: ["style", "class"] };
+    return observer.observe(parent, { ...styles, subtree: !0 }), wrapper && observer.observe(wrapper, styles), observer.observe(more, { attributeFilter: ["aria-expanded"] }), observer;
+  }
   function fitTweet(parent) {
-    if (!(parent.scrollHeight <= parent.clientHeight + 1 || !Number.parseInt(getComputedStyle(parent).webkitLineClamp) || parent.parentElement?.querySelector("[data-testid=tweet-text-show-more-link]")))
-      return parent.dataset.otUnclamp = "true", () => {
-        delete parent.dataset.otUnclamp;
+    let post = longPostBody(parent), wrapper = post && textWrapper(parent), changed = [];
+    for (let box of [parent, wrapper]) {
+      if (!box || box.hasAttribute("data-ot-unclamp") || box.scrollHeight <= box.clientHeight + 1) continue;
+      let style = getComputedStyle(box);
+      (Number.parseInt(style.webkitLineClamp) || post && Number.parseFloat(style.maxHeight) > 0 && /^(hidden|clip)$/.test(style.overflowY)) && (box.dataset.otUnclamp = "true", changed.push(box));
+    }
+    if (changed.length)
+      return () => {
+        for (let box of changed) delete box.dataset.otUnclamp;
       };
   }
 
@@ -13350,7 +13394,7 @@
       let mark = marks[Number(match[1])];
       if (mark?.type === "open") {
         if (mark.tag === "a") {
-          let openAnchor = stack.findIndex((entry) => entry.tag === "a");
+          let openAnchor = stack.findIndex((entry2) => entry2.tag === "a");
           openAnchor !== -1 && (stack.length = openAnchor);
         }
         let tag = document.createElement(mark.tag);
@@ -13390,6 +13434,12 @@
         return !0;
     return !1;
   }
+  function fitsSegment(parent, text, marks) {
+    return fitsRequest(text, marks) || text.length <= 12e4 && marks.length <= 4096 && longPostBody(parent);
+  }
+  function fitsRequest(text, marks) {
+    return text.length <= 3e4 && marks.length <= 500;
+  }
   function segments(parent, s3, include, rule, { manual = !1, bio = !1, ctx } = {}) {
     if (twitter && !bio && !readableTweet(parent)) return [];
     let skip2, blocks, post, hint;
@@ -13409,7 +13459,7 @@
       let nodes = run;
       if (run = [], !nodes.length) return;
       let { text, marks } = serialize(nodes, skip2, s3.enhance, !!post);
-      !hasWords(text) || text.length > 3e4 || marks.length > 500 || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint, bio });
+      !hasWords(text) || !fitsSegment(parent, text, marks) || !manual && skipTarget(text, s3, hint) || /^(https?:\/\/|www\.)\S+$/i.test(text) || result.push({ parent, nodes, text, marks, hint, bio });
     };
     for (let child of parent.childNodes) {
       if (child instanceof Element) {
@@ -13477,7 +13527,7 @@
       twitter || s3.enhance && postParagraph(parent) === parent,
       !0
     );
-    if (!(!hasWords(text) || text.length > 3e4 || marks.length > 500) && !skipTarget(text, s3, hint))
+    if (!(!hasWords(text) || !fitsSegment(parent, text, marks)) && !skipTarget(text, s3, hint))
       return { ...segment, text, marks, textNodes: textNodes2 };
   }
 
@@ -13555,8 +13605,17 @@
     let text = node, before = originalTexts.get(text) ?? text.data;
     originalTexts.set(text, before);
     let after = before.slice(0, before.length - before.trimStart().length) + result.trim() + before.slice(before.trimEnd().length);
-    return text.data = after, {
+    text.data = after;
+    let restored = !1;
+    return {
+      intact() {
+        if (restored || !text.isConnected || text.data !== after) return !1;
+        let cur = item.nodes[0];
+        for (; cur instanceof HTMLElement && cur.childNodes.length === 1; ) cur = cur.firstChild;
+        return cur === text;
+      },
       restore() {
+        restored = !0;
         let stored = originalTexts.get(text);
         originalTexts.delete(text), stored !== void 0 && text.data === after && (text.data = stored);
       }
@@ -13605,41 +13664,39 @@
     }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlex = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
+    let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, display = only ? "inline" : "block", undo = [], isGrid = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
     if (!twitter && !only) {
       let layout = parentLayouts.get(parent);
       if (!layout) {
-        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flex = parentDisplay === "flex" || parentDisplay === "inline-flex", flexRow = flex && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
+        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flexRow = (parentDisplay === "flex" || parentDisplay === "inline-flex") && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
         layout = {
           isGrid: grid,
-          isFlex: flex,
           isFlexRow: flexRow,
           isFlexNowrap: flexNowrap,
           placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
           count: 0
         }, parentLayouts.set(parent, layout);
       }
-      ({ isGrid, isFlex, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
+      ({ isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout), layout.count++;
       let trackedLayout = layout;
       undo.push(() => {
         parentLayouts.get(parent) === trackedLayout && (trackedLayout.count--, trackedLayout.count <= 0 && (trackedLayout.restoreWrap?.(), parentLayouts.delete(parent)));
       });
     }
-    let layoutStyle = "flex-basis:100%;";
-    if (placeAfter || isFlex && !isFlexRow)
-      layoutStyle = "";
-    else if (isGrid)
-      layoutStyle = "grid-column:1 / -1!important;";
-    else if (isFlexNowrap) {
-      layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
-      let trackedLayout = parentLayouts.get(parent);
-      if (trackedLayout && !trackedLayout.restoreWrap) {
-        let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
-        parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
-          parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
-        };
-      }
-    }
+    let layoutStyle = "";
+    if (!placeAfter)
+      if (isGrid)
+        layoutStyle = "grid-column:1 / -1!important;";
+      else if (isFlexNowrap) {
+        layoutStyle = "flex-basis:100%!important;flex-shrink:0!important;";
+        let trackedLayout = parentLayouts.get(parent);
+        if (trackedLayout && !trackedLayout.restoreWrap) {
+          let hadStyle = parent.hasAttribute("style"), prevWrap = parent.style.getPropertyValue("flex-wrap"), prevPriority = parent.style.getPropertyPriority("flex-wrap");
+          parent.style.setProperty("flex-wrap", "wrap", "important"), trackedLayout.restoreWrap = () => {
+            parent.style.getPropertyValue("flex-wrap") === "wrap" && (prevWrap ? parent.style.setProperty("flex-wrap", prevWrap, prevPriority) : parent.style.removeProperty("flex-wrap"), !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style"));
+          };
+        }
+      } else isFlexRow && (layoutStyle = "flex-basis:100%;");
     if (twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter) {
       host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.scale !== 100 && host.style.setProperty(
         "line-height",
@@ -13670,7 +13727,10 @@
     let content = document.createElement("span");
     twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "plain" : s3.style), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
     let controls = twitter && parent.querySelector(tweetControls);
-    if (placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling), only) {
+    placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
+    let checks = [];
+    if (only) {
+      checks.push(() => host.isConnected && host.parentNode === parent);
       let shadow = parent.getRootNode() instanceof ShadowRoot, conceal = (node) => {
         if (node instanceof HTMLElement) {
           if (controls) {
@@ -13681,18 +13741,22 @@
             }
           }
           let previous = node.getAttribute("data-ot-concealed");
-          if (node.dataset.otConcealed = "true", shadow) {
+          node.dataset.otConcealed = "true";
+          let expectedText = node.textContent;
+          if (shadow) {
             let hadStyle = node.hasAttribute("style"), display2 = node.style.getPropertyValue("display"), priority = node.style.getPropertyPriority("display");
             node.style.setProperty("display", "none", "important"), undo.push(() => {
               node.style.display === "none" && (display2 ? node.style.setProperty("display", display2, priority) : node.style.removeProperty("display"), !hadStyle && !node.getAttribute("style") && node.removeAttribute("style"));
             });
           }
-          undo.push(() => {
+          checks.push(
+            () => node.isConnected && node.dataset.otConcealed === "true" && (!shadow || node.style.display === "none") && node.textContent === expectedText
+          ), undo.push(() => {
             previous === null ? delete node.dataset.otConcealed : node.setAttribute("data-ot-concealed", previous);
           });
         } else if (node.nodeType === Node.TEXT_NODE) {
           let text = node, before = originalTexts.get(text) ?? text.data;
-          originalTexts.set(text, before), text.data = "", undo.push(() => {
+          originalTexts.set(text, before), text.data = "", checks.push(() => text.isConnected && text.data === ""), undo.push(() => {
             let stored = originalTexts.get(text);
             originalTexts.delete(text), stored !== void 0 && text.data === "" && (text.data = stored);
           });
@@ -13705,6 +13769,7 @@
     let restored = !1;
     return {
       host,
+      ...only ? { intact: () => !restored && checks.every((check2) => check2()) } : {},
       restore() {
         if (!restored) {
           restored = !0, host.remove();
@@ -13780,6 +13845,9 @@
       if (!child || child === hit || child.getRootNode() !== hit.shadowRoot) break;
       hit = child;
     }
+    return readingNode(tasks, hit);
+  }
+  function readingNode(tasks, hit) {
     for (let el = hit; el; el = parentOf(el)) {
       if (!(el instanceof HTMLElement)) continue;
       if (el.dataset.openTranslate === "translation") {
@@ -13796,15 +13864,15 @@
       if (group) return group.find((t3) => t3.item.nodes.some((n2) => n2.contains(hit))) ?? group[0];
     }
   }
-  function scrollContainer(parent) {
+  function scrollContainer(parent, allowTop = !1) {
     let root = document.scrollingElement;
     for (let node = parent; node && node !== root; node = parentOf(node)) {
       let css = getComputedStyle(node);
-      if (/^(auto|scroll|overlay)$/.test(css.overflowY) && node.scrollHeight > node.clientHeight && node.scrollTop > 0)
+      if (/^(auto|scroll|overlay)$/.test(css.overflowY) && node.scrollHeight > node.clientHeight && (allowTop || node.scrollTop > 0))
         return node;
       if (css.position === "fixed" || css.position === "sticky") return;
     }
-    return root && root.scrollTop > 0 ? root : void 0;
+    return root && (allowTop || root.scrollTop > 0) ? root : void 0;
   }
   function textBox(item) {
     let range = document.createRange();
@@ -13842,13 +13910,17 @@
       }));
     });
   }
-  function readingPosition(tasks, changing) {
+  function readingBlock(tasks, changing) {
     if (!tasks.size || !document.elementFromPoint || !document.scrollingElement || document.hidden) return;
     let view = window.visualViewport, height = view?.height ?? innerHeight, width = view?.width ?? innerWidth, x4 = (view?.offsetLeft ?? 0) + width / 2, y3 = (view?.offsetTop ?? 0) + height * 0.3;
     if (changing && changing.getBoundingClientRect().top > y3 + 48) return;
     let block = atPoint(tasks, x4, y3) ?? atPoint(tasks, x4, y3 + 48) ?? atPoint(tasks, x4, y3 - 48) ?? atPoint(tasks, x4 - width * 0.2, y3) ?? atPoint(tasks, x4 + width * 0.2, y3);
-    if (!block) return;
-    let { item } = block, parent = item.parent, scroller = scrollContainer(parent);
+    if (block) return { block, y: y3 };
+  }
+  function readingPosition(tasks, changing) {
+    let hit = readingBlock(tasks, changing);
+    if (!hit) return;
+    let { block, y: y3 } = hit, { item } = block, parent = item.parent, scroller = scrollContainer(parent);
     if (!scroller) return;
     settling.get(scroller)?.();
     let changingSelf = !changing || changing === parent, parentBox = parent.getBoundingClientRect(), host = block.rendered?.host, hostBox = host?.getBoundingClientRect(), onTranslation = hostBox && hostBox.top <= y3 && hostBox.bottom >= y3, box = parentBox, row = -1, count = 0;
@@ -13878,7 +13950,153 @@
       delta && scroller.scrollBy({ top: delta, behavior: "instant" });
     };
     return () => {
-      adjust(), twitter && !changing && parent.isConnected && followLayout(parent, scroller, adjust);
+      adjust(), (!changing || twitter) && parent.isConnected && followLayout(parent, scroller, adjust);
+    };
+  }
+
+  // src/content/reading-history.ts
+  function fingerprint(value) {
+    let hash = 0;
+    for (let i4 = 0; i4 < value.length; i4++) hash = Math.imul(31, hash) + value.charCodeAt(i4) | 0;
+    return hash;
+  }
+  function permalink(article) {
+    for (let time of article.querySelectorAll("a[href] time")) {
+      let link = time.closest("a"), embedded = link?.parentElement?.closest("[role=link]");
+      if (!link || link.origin !== location.origin || link.closest("article") !== article || embedded && embedded !== article && article.contains(embedded) || link.closest("[data-testid=quoteTweet],[data-slot=embedded-tweet-frame]"))
+        continue;
+      let id = /^\/(?:\w+|i\/web)\/status\/(\d{1,22})\/?$/.exec(link.pathname)?.[1];
+      if (id) return id;
+    }
+  }
+  function offset(el, root) {
+    return el.getBoundingClientRect().top - (root === document.scrollingElement ? 0 : root.getBoundingClientRect().top);
+  }
+  function visibleAnchor(el) {
+    return el.isConnected && !el.closest("[hidden],[inert],[aria-hidden=true]") && el.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) && el.getBoundingClientRect().height > 0;
+  }
+  function remember(tasks, clicked) {
+    if (!tasks.size || document.hidden) return;
+    let block = readingBlock(tasks)?.block ?? (clicked && readingNode(tasks, clicked)), article = twitter && (clicked?.closest("article") ?? block?.item.parent.closest("article")), post = article && permalink(article), el = article && post ? article : block?.item.parent;
+    if (!el || !visibleAnchor(el)) return;
+    let scroller = scrollContainer(el);
+    if (!scroller) return;
+    let position2 = { top: offset(el, scroller), nested: scroller !== document.scrollingElement };
+    if (post) return { post, ...position2 };
+    if (!block) return;
+    let text = block.item.text;
+    return { text: fingerprint(text), length: text.length, ...position2 };
+  }
+  function locate(anchor, tasks, previous) {
+    if ("post" in anchor) {
+      if (previous && visibleAnchor(previous) && permalink(previous) === anchor.post) return previous;
+      for (let time of document.querySelectorAll(
+        'article a[href*="/status/' + anchor.post + '"] time'
+      )) {
+        let article = time.closest("article");
+        if (article && visibleAnchor(article) && permalink(article) === anchor.post) return article;
+      }
+      return;
+    }
+    let matches = (parent) => parent.isConnected && tasks.get(parent)?.some(({ item }) => item.text.length === anchor.length && fingerprint(item.text) === anchor.text);
+    if (previous && matches(previous) && visibleAnchor(previous)) return previous;
+    let found;
+    for (let parent of tasks.keys())
+      if (!(!matches(parent) || !visibleAnchor(parent))) {
+        if (found) return;
+        found = parent;
+      }
+    return found;
+  }
+  function entry() {
+    return window.navigation?.currentEntry?.key || location.href;
+  }
+  function restore(anchor, tasks) {
+    let controller = new AbortController(), { signal } = controller, key = entry(), frame = 0, target, stop = () => controller.abort(), adjust = () => {
+      if (frame = 0, document.hidden || entry() !== key) return stop();
+      if (target = locate(anchor, tasks, target), !target) return;
+      let root = scrollContainer(target, !0);
+      if (!root || anchor.nested !== (root !== document.scrollingElement)) return;
+      let delta = Math.round(offset(target, root)) - Math.round(anchor.top);
+      delta && root.scrollBy({ top: delta, behavior: "instant" });
+    }, schedule = () => {
+      !frame && !signal.aborted && (frame = requestAnimationFrame(adjust));
+    }, observer = new MutationObserver(schedule);
+    observer.observe(document.documentElement, {
+      subtree: !0,
+      attributeFilter: ["style", "class"]
+    });
+    for (let type of [
+      "pointerdown",
+      "touchstart",
+      "touchmove",
+      "wheel",
+      "keydown",
+      "visibilitychange",
+      "pagehide"
+    ])
+      window.addEventListener(type, stop, { signal, capture: !0, passive: !0 });
+    for (let type of ["scroll", "resize", "load"])
+      window.addEventListener(type, schedule, { signal, capture: !0, passive: !0 });
+    let timeout = window.setTimeout(stop, 3e3);
+    return signal.addEventListener(
+      "abort",
+      () => {
+        observer.disconnect(), target = void 0, cancelAnimationFrame(frame), clearTimeout(timeout);
+      },
+      { once: !0 }
+    ), schedule(), { stop, schedule };
+  }
+  function readingHistory(tasks) {
+    if (!document.elementFromPoint || !window.addEventListener) return;
+    let controller = new AbortController(), options = { signal: controller.signal, capture: !0, passive: !0 }, saved = /* @__PURE__ */ new Map(), current3 = entry(), pending, clickedAt = -1 / 0, save = (el) => {
+      let anchor = remember(tasks, el);
+      saved.delete(current3), anchor && saved.set(current3, anchor), saved.size > 16 && saved.delete(saved.keys().next().value);
+    };
+    function enter(traversal, persisted = !1) {
+      let next = entry();
+      if (!persisted && next === current3 && (!traversal || pending)) return;
+      pending?.stop(), pending = void 0, current3 = next, clickedAt = -1 / 0;
+      let anchor = traversal && saved.get(current3);
+      anchor && (pending = restore(anchor, tasks));
+    }
+    return window.addEventListener(
+      "click",
+      (event) => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        let el = event.composedPath().find((n2) => n2 instanceof Element);
+        !(el instanceof Element) || !el.closest("a[href],article,[role=link]") || (save(el), clickedAt = performance.now());
+      },
+      options
+    ), window.navigation?.addEventListener(
+      "navigate",
+      (event) => {
+        event.navigationType === "replace" || event.navigationType === "reload" || performance.now() - clickedAt > 500 && save();
+      },
+      options
+    ), window.navigation?.addEventListener(
+      "currententrychange",
+      (event) => enter(event.navigationType === "traverse"),
+      options
+    ), window.addEventListener("popstate", () => enter(!0), options), window.addEventListener(
+      "pagehide",
+      (event) => {
+        event.persisted && !document.hidden && save();
+      },
+      options
+    ), window.addEventListener(
+      "pageshow",
+      (event) => {
+        event.persisted && enter(!0, !0);
+      },
+      options
+    ), {
+      changed() {
+        enter(!1), pending?.schedule();
+      },
+      stop() {
+        controller.abort(), pending?.stop(), saved.clear();
+      }
     };
   }
 
@@ -13903,6 +14121,7 @@
     group = newGroup();
     tasks = /* @__PURE__ */ new Map();
     pending = [];
+    previews = /* @__PURE__ */ new WeakMap();
     active = 0;
     paused = !1;
     recovery;
@@ -13911,6 +14130,7 @@
     nearby = /* @__PURE__ */ new WeakSet();
     include = "";
     path = "";
+    history;
     profile = twitter ? new ProfileLabels() : void 0;
     bio;
     roots = /* @__PURE__ */ new Set();
@@ -13949,7 +14169,7 @@
         this.lastError = "invalid", this.feedback(this.lastError);
         return;
       }
-      this.running = !0, this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
+      this.running = !0, this.history = readingHistory(this.tasks), this.syncProfile(), this.observe(), this.collect(document.body), !this.tasks.size && !twitter && !independentPosts() && this.feedback("noText");
     }
     syncProfile() {
       if (!this.profile) return;
@@ -13998,10 +14218,18 @@
       for (let [parent, items] of byParent) this.track(parent, items);
     }
     track(parent, items, immediate = !1) {
-      items.length && (this.tasks.set(
-        parent,
-        items.map((item, index2) => ({ item, index: index2, state: "waiting" }))
-      ), immediate ? this.enqueue(parent) : this.viewport.observe(parent));
+      if (items.length) {
+        if (this.tasks.set(
+          parent,
+          items.map((item, index2) => ({ item, index: index2, state: "waiting" }))
+        ), twitter) {
+          let preview = watchPreview(parent, () => {
+            this.changes.add(parent), this.timer || (this.timer = window.setTimeout(() => this.flush(), 120));
+          });
+          preview && this.previews.set(parent, preview);
+        }
+        immediate ? this.enqueue(parent) : this.viewport.observe(parent);
+      }
     }
     enqueue(parent) {
       for (let task of this.tasks.get(parent) ?? [])
@@ -14039,7 +14267,10 @@
         "form,nav,aside,[role=feed],[data-testid=tweetText],.comment,.comments,.reply,.status__content__text,.tweet-content,.quote-text"
       ))
         return;
-      let sibling = (previous, following = !1) => {
+      let sibling = (start, following = !1) => {
+        let previous = start;
+        for (; previous?.matches(own); )
+          previous = following ? previous.nextElementSibling : previous.previousElementSibling;
         if (!(previous instanceof HTMLElement) || !previous.matches(following ? "p" : "p,h1,h2,h3,h4,h5,h6") || this.changes.has(previous))
           return;
         let list = this.tasks.get(previous);
@@ -14047,8 +14278,8 @@
         let task = list[0];
         if (task.removed || !local && task.state !== "working" && task.state !== "done" || task.item.hint !== item.hint)
           return;
-        if (local && this.s.mode === "only" && task.rendered && !previous.isContentEditable && previous.checkVisibility({ checkOpacity: !0, checkVisibilityCSS: !0 }) && task.item.nodes.every((n2) => previous.contains(n2)))
-          return task.item.text;
+        if (this.s.mode === "only" && task.rendered)
+          return previous.isConnected && !composedClosest(previous, excluded(this.rule, !1, task.item.bio)) && !previous.isContentEditable && !hidden(previous) && task.item.nodes.every((n2) => n2.parentNode === previous) && task.rendered.intact?.() ? task.item.text : void 0;
         let check2 = snapshot(task.item, this.s, this.rule);
         if (check2 && check2.text === task.item.text) return check2.text;
       }, before = sibling(parent.previousElementSibling);
@@ -14065,12 +14296,28 @@
       task.item = item, task.state = "working";
       try {
         task.stopProgress = showProgress(item, this.s.accent), (twitter || independentPosts()) && (task.group = newGroup());
-        let translated = await translateWithSource(this.s, item.text, task.group ?? this.group, {
+        let group = task.group ?? this.group, options = {
           hint: item.hint,
           ...this.paragraphContext(item),
           webLabel: this.s.enhance && webProvider(this.s.provider) && isWebLabel(item),
           webBio: twitter && (item.bio || item.parent.matches(description))
-        });
+        }, translated;
+        if (fitsRequest(item.text, item.marks))
+          translated = await translateWithSource(this.s, item.text, group, options);
+        else {
+          let parts = [];
+          for (let part of chunks(item.text, 12e3)) {
+            if (task.removed || !item.parent.isConnected || this.changes.has(item.parent)) return;
+            parts.push(
+              hasWords(part) ? await translateWithSource(this.s, part, group, options) : { text: part }
+            );
+          }
+          let languages2 = new Set(parts.map((p3) => p3.detected).filter(Boolean));
+          translated = {
+            text: parts.map((p3) => p3.text).join(""),
+            detected: languages2.size === 1 ? languages2.values().next().value : void 0
+          };
+        }
         if (task.removed || !item.parent.isConnected || item.nodes.some((n2) => n2.parentNode !== item.parent) || this.changes.has(item.parent) || item.bio && profileBio() !== item.parent) return;
         if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
           task.state = "done", this.feedback();
@@ -14083,7 +14330,7 @@
             return;
           }
           let resume = readingPosition(this.tasks, item.parent);
-          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.();
+          task.result = translated, task.rendered = renderSegment(item, translated, this.s, task.index), resume?.(), this.history?.changed();
         }), stale) return;
         task.state = "done", this.feedback();
       } catch (e3) {
@@ -14180,13 +14427,14 @@
       tree instanceof ShadowRoot && this.observeShadow(tree);
     }
     untrack(parent) {
-      this.nearby.delete(parent), this.viewport.unobserve(parent);
+      this.nearby.delete(parent), this.previews.get(parent)?.disconnect(), this.previews.delete(parent), this.viewport.unobserve(parent);
       for (let task of this.tasks.get(parent) ?? [])
         task.removed = !0, task.stopProgress?.(), task.stopProgress = void 0, task.group && task.state === "working" && cancel(task.group), task.rendered?.restore();
       this.tasks.delete(parent);
     }
     onMutation(records) {
       if (!records.length) return;
+      this.history?.changed();
       let route = location.pathname + location.search;
       if (this.running && this.path !== route && document.body) {
         this.path = route;
@@ -14264,12 +14512,12 @@
               hasAncestorIn(el, eligibleAttrs) || this.collect(el);
           }
         }
-        !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
+        this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear());
       });
     }
     stop() {
       let resume = this.path === location.pathname + location.search || !this.running ? readingPosition(this.tasks) : void 0;
-      this.clearRecovery(), this.attempts = 0, this.running = !1, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
+      this.clearRecovery(), this.attempts = 0, this.running = !1, this.history?.stop(), this.history = void 0, this.roots.clear(), this.observer.disconnect(), this.observing = !1, this.viewport.disconnect(), this.profile?.restore(), this.bio = void 0, clearTimeout(this.timer), this.timer = 0, this.changes.clear(), this.added.clear(), this.attrs.clear(), this.pending = [], this.include = "", this.tasks.size && !twitter && !independentPosts() && cancel(this.group), this.group = newGroup();
       for (let parent of this.tasks.keys()) this.untrack(parent);
       resume?.(), this.lastError = void 0, this.paused = !1, releaseTranslators();
     }
@@ -14709,30 +14957,30 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   var CaptionBuffer = class {
     entries = /* @__PURE__ */ new Map();
     clear() {
-      for (let entry of this.entries.values()) entry.settled || cancel(entry.group);
+      for (let entry2 of this.entries.values()) entry2.settled || cancel(entry2.group);
       this.entries.clear();
     }
     take(cue, text, hint, previous) {
-      let entry = this.entries.get(cue);
-      if (entry) {
-        if (this.entries.delete(cue), entry.text === text && entry.hint === hint && entry.previous === previous && entry.start === cue.startTime && entry.end === cue.endTime)
-          return entry;
-        entry.settled || cancel(entry.group);
+      let entry2 = this.entries.get(cue);
+      if (entry2) {
+        if (this.entries.delete(cue), entry2.text === text && entry2.hint === hint && entry2.previous === previous && entry2.start === cue.startTime && entry2.end === cue.endTime)
+          return entry2;
+        entry2.settled || cancel(entry2.group);
       }
     }
     fill(video, track, settings, previous) {
       if (!settings.captionPreload || video.paused || video.ended || video.seeking || video.playbackRate <= 0 || video.srcObject || video.mediaKeys || !Number.isFinite(video.duration) || video.duration <= 0)
         return this.clear();
       let desired = new Set(upcoming(track, video.currentTime)), hint = track.language;
-      for (let [cue, entry] of this.entries)
-        desired.has(cue) && entry.text === cueText(cue) && entry.hint === hint && entry.start === cue.startTime && entry.end === cue.endTime || (entry.settled || cancel(entry.group), this.entries.delete(cue));
+      for (let [cue, entry2] of this.entries)
+        desired.has(cue) && entry2.text === cueText(cue) && entry2.hint === hint && entry2.start === cue.startTime && entry2.end === cue.endTime || (entry2.settled || cancel(entry2.group), this.entries.delete(cue));
       let pending = [...this.entries.values()].filter((e3) => !e3.settled).length;
       for (let cue of desired) {
         let text = cueText(cue);
         if (translatable(text, settings, hint)) {
           if (!this.entries.has(cue)) {
             if (pending >= 2) break;
-            let group = newGroup(), result = translate(settings, text, group, { hint, localContext: previous }), entry = {
+            let group = newGroup(), result = translate(settings, text, group, { hint, localContext: previous }), entry2 = {
               text,
               hint,
               previous,
@@ -14742,9 +14990,9 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
               end: cue.endTime,
               settled: !1
             };
-            this.entries.set(cue, entry), pending++;
+            this.entries.set(cue, entry2), pending++;
             let done = () => {
-              entry.settled = !0;
+              entry2.settled = !0;
             };
             result.then(done, done);
           }
@@ -14962,8 +15210,22 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
   function normalizeCaption(text) {
     return compact(text).toLowerCase().replace(/[.!?,;:…，。！？；：]+$/u, "").trim();
   }
+  var wordSegmenter;
+  function getWordSegmenter() {
+    if (!(typeof Intl > "u" || typeof Intl.Segmenter != "function"))
+      return wordSegmenter ??= new Intl.Segmenter(void 0, { granularity: "word" });
+  }
   function captionWords(text) {
-    return normalizeCaption(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+    let normalized = normalizeCaption(text);
+    if (!normalized) return [];
+    let segmenter = getWordSegmenter();
+    if (segmenter) {
+      let words2 = [];
+      for (let { segment, isWordLike } of segmenter.segment(normalized))
+        isWordLike && words2.push(segment);
+      return words2;
+    }
+    return normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
   }
   function commonPrefixLength(a4, b) {
     let limit = Math.min(a4.length, b.length), i4 = 0;
@@ -15004,10 +15266,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (shared2 >= 3 && shared2 / Math.min(wa.length, wb.length) >= 0.6) return !0;
       }
     }
-    if (wa.length <= 1 && wb.length <= 1 && /[^\x00-\x7f]/.test(a4) && /[^\x00-\x7f]/.test(b)) {
-      let minChars = Math.max(4, Math.ceil(a4.length * 0.4));
-      for (let k3 = Math.min(a4.length, b.length); k3 >= minChars; k3--)
-        if (b.startsWith(a4.slice(-k3))) return !0;
+    if (unspacedScript.test(a4) && unspacedScript.test(b)) {
+      let ca = a4.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), cb = b.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""), shorter = Math.min(ca.length, cb.length), minChars = Math.max(4, Math.ceil(shorter * 0.4));
+      for (let k3 = shorter; k3 >= minChars; k3--)
+        if (cb.startsWith(ca.slice(-k3))) return !0;
     }
     return !1;
   }
@@ -15259,20 +15521,20 @@ registerProcessor(
     let length = response.headers.get("content-length");
     if (!response.ok || !response.body || length && Number(length) !== size)
       throw new Error("speechModel");
-    let bytes = new Uint8Array(size), reader = response.body.getReader(), offset = 0;
+    let bytes = new Uint8Array(size), reader = response.body.getReader(), offset2 = 0;
     try {
       for (; ; ) {
         signal.throwIfAborted();
         let { done, value } = await reader.read();
         if (done) break;
-        if (offset + value.byteLength > size) throw new Error("speechModel");
-        bytes.set(value, offset), offset += value.byteLength, progress?.(Math.floor(offset * 100 / size));
+        if (offset2 + value.byteLength > size) throw new Error("speechModel");
+        bytes.set(value, offset2), offset2 += value.byteLength, progress?.(Math.floor(offset2 * 100 / size));
       }
     } finally {
       reader.cancel().catch(() => {
       });
     }
-    if (offset !== size) throw new Error("speechModel");
+    if (offset2 !== size) throw new Error("speechModel");
     if (Array.from(
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
       (byte) => byte.toString(16).padStart(2, "0")
@@ -15716,16 +15978,16 @@ registerProcessor(
       if (parent && (!rule?.include || parent.closest(rule.include)) && !parent.matches("main,article,section,body")) {
         let node = range.startContainer, segment = segments(parent, s3, "", rule, { manual: !0 }).find(
           (part) => part.nodes.some((n2) => n2.contains(node)) || node === parent && part.nodes.some((n2) => range.intersectsNode(n2))
-        ), source = segment && snapshot(segment, s3, rule)?.text;
+        ), snapped = segment && snapshot(segment, s3, rule), source = snapped && originalText(snapped);
         if (source) {
-          let position2 = source.indexOf(text);
-          if (position2 !== source.lastIndexOf(text)) {
+          let needle = compact(text), position2 = source.indexOf(needle), length = needle.length;
+          if (position2 !== source.lastIndexOf(needle)) {
             if (!(node instanceof Text) || node !== range.endContainer || !source.includes(compact(node.data)))
               return { text, rect };
-            if (source = node.data, position2 = source.indexOf(text, range.startOffset), position2 + text.length > range.endOffset) return { text, rect };
+            if (source = node.data, position2 = source.indexOf(text, range.startOffset), length = text.length, position2 < 0 || position2 + length > range.endOffset) return { text, rect };
           }
           if (position2 >= 0) {
-            let end = position2 + text.length;
+            let end = position2 + length;
             return {
               text,
               rect,
@@ -16055,8 +16317,8 @@ registerProcessor(
         frame
       ]), prior = s3.cache ? this.cache.get(key) : void 0;
       if (prior !== void 0) return prior;
-      let entry = this.pending.get(key);
-      if (!entry || entry.controller.signal.aborted) {
+      let entry2 = this.pending.get(key);
+      if (!entry2 || entry2.controller.signal.aborted) {
         let controller = new AbortController(), promise = (async () => {
           let { signal: signal2 } = controller;
           if (signal2.aborted) throw new Error("cancelled");
@@ -16081,13 +16343,13 @@ registerProcessor(
           ), detected = languages2.size === 1 ? languages2.values().next().value : void 0, result = { text: translated, detected };
           return s3.cache && !signal2.aborted && rev2 === this.revision && this.cache.set(key, result), result;
         })();
-        entry = { promise, controller, users: /* @__PURE__ */ new Set() }, this.pending.set(key, entry);
+        entry2 = { promise, controller, users: /* @__PURE__ */ new Set() }, this.pending.set(key, entry2);
         let remove = () => {
-          this.pending.get(key) === entry && this.pending.delete(key);
+          this.pending.get(key) === entry2 && this.pending.delete(key);
         };
         promise.then(remove, remove);
       }
-      let current3 = entry, id = /* @__PURE__ */ Symbol();
+      let current3 = entry2, id = /* @__PURE__ */ Symbol();
       return current3.users.add(id), new Promise((resolve, reject) => {
         let cancel2 = () => {
           current3.users.delete(id), current3.users.size || current3.controller.abort(), reject(new Error("cancelled"));
@@ -16152,11 +16414,11 @@ registerProcessor(
   function createTabState() {
     let state = {};
     return {
-      save(id, entry) {
+      save(id, entry2) {
         let snapshot2 = {
-          key: entry.key,
-          starts: [...entry.starts],
-          pending: entry.pending
+          key: entry2.key,
+          starts: [...entry2.starts],
+          pending: entry2.pending
         }, next = { ...state, [id]: snapshot2 };
         GM_saveTab(next), state[id] = snapshot2;
       }
@@ -16165,18 +16427,18 @@ registerProcessor(
   var sharedTabState = createTabState();
   function isPageStarts(value, prefix) {
     if (!value || typeof value != "object" || Array.isArray(value)) return !1;
-    let entry = value;
-    return typeof entry.key == "string" && entry.key.startsWith(prefix) && Array.isArray(entry.starts) && (entry.pending === void 0 || Number.isSafeInteger(entry.pending));
+    let entry2 = value;
+    return typeof entry2.key == "string" && entry2.key.startsWith(prefix) && Array.isArray(entry2.starts) && (entry2.pending === void 0 || Number.isSafeInteger(entry2.pending));
   }
   function requestLog(id, tab = sharedTabState) {
     let prefix = startsKey(id) + ".";
     if (typeof GM_listValues != "function" || typeof GM_deleteValue != "function") return;
     let live = typeof GM_getTabs == "function" && typeof GM_saveTab == "function", key = "", starts = [], pending, active2 = [];
     function publish() {
-      let entry = { key, starts, pending };
+      let entry2 = { key, starts, pending };
       if (live)
         try {
-          tab.save(id, entry);
+          tab.save(id, entry2);
         } catch {
           if (pending !== void 0) return !1;
         }
@@ -16195,8 +16457,8 @@ registerProcessor(
           if (tabs && typeof tabs == "object")
             for (let item of Object.values(tabs)) {
               if (!item || typeof item != "object" || Array.isArray(item)) continue;
-              let entry = item[id];
-              isPageStarts(entry, prefix) && pages.push(entry);
+              let entry2 = item[id];
+              isPageStarts(entry2, prefix) && pages.push(entry2);
             }
           resolve(pages);
         }
@@ -18265,9 +18527,9 @@ registerProcessor(
           if (pending--, parts.length === 0) files[name] = new Uint8Array(0);
           else if (parts.length === 1) files[name] = parts[0];
           else {
-            let out = new Uint8Array(entrySize), offset = 0;
+            let out = new Uint8Array(entrySize), offset2 = 0;
             for (let part of parts)
-              out.set(part, offset), offset += part.byteLength;
+              out.set(part, offset2), offset2 += part.byteLength;
             files[name] = out;
           }
           parts.length = 0;
@@ -18280,11 +18542,11 @@ registerProcessor(
       }
     });
     unzip.register(UnzipPassThrough), unzip.register(UnzipInflate);
-    for (let offset = 0; offset < bytes.byteLength; offset += INFLATE_BYTES) {
+    for (let offset2 = 0; offset2 < bytes.byteLength; offset2 += INFLATE_BYTES) {
       if (signal?.aborted) throw new Error("cancelled");
-      let end = Math.min(offset + INFLATE_BYTES, bytes.byteLength);
+      let end = Math.min(offset2 + INFLATE_BYTES, bytes.byteLength);
       try {
-        unzip.push(bytes.subarray(offset, end), end >= bytes.byteLength);
+        unzip.push(bytes.subarray(offset2, end), end >= bytes.byteLength);
       } catch {
         throw failure ?? new Error("invalid");
       }
@@ -18311,13 +18573,13 @@ registerProcessor(
       if (zip.add(stream), !data.byteLength)
         stream.push(data, !0);
       else
-        for (let offset2 = 0; offset2 < data.byteLength; offset2 += CHUNK_BYTES) {
+        for (let offset3 = 0; offset3 < data.byteLength; offset3 += CHUNK_BYTES) {
           if (signal?.aborted)
             throw zip.terminate(), new Error("cancelled");
-          let end = Math.min(offset2 + CHUNK_BYTES, data.byteLength);
-          if (stream.push(data.subarray(offset2, end), end >= data.byteLength), failure)
+          let end = Math.min(offset3 + CHUNK_BYTES, data.byteLength);
+          if (stream.push(data.subarray(offset3, end), end >= data.byteLength), failure)
             throw zip.terminate(), failure;
-          sinceYield += end - offset2, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
+          sinceYield += end - offset3, sinceYield >= CHUNK_BYTES && (sinceYield = 0, await tick());
         }
       if (failure)
         throw zip.terminate(), failure;
@@ -18327,9 +18589,9 @@ registerProcessor(
       throw zip.terminate(), new Error("cancelled");
     if (zip.end(), failure) throw failure;
     if (chunks2.length === 1) return chunks2[0];
-    let out = new Uint8Array(total), offset = 0;
+    let out = new Uint8Array(total), offset2 = 0;
     for (let chunk of chunks2)
-      out.set(chunk, offset), offset += chunk.byteLength;
+      out.set(chunk, offset2), offset2 += chunk.byteLength;
     return out;
   }
   var xhtmlEntities = {
@@ -18919,8 +19181,8 @@ registerProcessor(
       }
     }
     let stream = new LineStream(text), inFrontMatter = !1, fence = null, inHtmlComment = !1;
-    for (let entry = stream.next(); entry; entry = stream.next()) {
-      let { index: index2, text: line, eol, start } = entry;
+    for (let entry2 = stream.next(); entry2; entry2 = stream.next()) {
+      let { index: index2, text: line, eol, start } = entry2;
       if (index2 === 0 && /^---[ \t]*$/.test(line)) {
         inFrontMatter = !0;
         continue;
@@ -18966,8 +19228,8 @@ registerProcessor(
         add(start + prefix2.length, body, suffix + lineSep + prefix2);
         continue;
       }
-      let prefix = line.match(/^([ \t]*(?:>[ \t]?)*)((?:[-+*] |\d+[.)] )(?:\[[ xX]\] )?)?/), quote2 = prefix?.[1] ?? "", list = prefix?.[2] ?? "", offset = quote2.length + list.length;
-      add(start + offset, line.slice(offset), "  " + lineSep + quote2 + " ".repeat(list.length));
+      let prefix = line.match(/^([ \t]*(?:>[ \t]?)*)((?:[-+*] |\d+[.)] )(?:\[[ xX]\] )?)?/), quote2 = prefix?.[1] ?? "", list = prefix?.[2] ?? "", offset2 = quote2.length + list.length;
+      add(start + offset2, line.slice(offset2), "  " + lineSep + quote2 + " ".repeat(list.length));
     }
     return limit.finish(), {
       rows,
@@ -19088,7 +19350,7 @@ registerProcessor(
         for (let span of spans) {
           let value = values[span.row];
           if (!value) continue;
-          let restore = rows[span.row].display, dst = restore(value).trim();
+          let restore2 = rows[span.row].display, dst = restore2(value).trim();
           (span.kind === "subtitle" || span.kind === "ass" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
           let original = text.slice(span.start, span.end), replacement = outputRow(original, span.prefix + dst, dual ? "dual" : "only", span.sep);
           span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
@@ -19144,7 +19406,7 @@ registerProcessor(
         for (let i4 = 0; i4 < doc.rows.length; i4++) {
           if (token.current !== id) return;
           if (next[i4]) continue;
-          let entry = doc.rows[i4], previous = i4 > 0 && doc.rows[i4 - 1].section === entry.section ? doc.rows[i4 - 1].source : void 0, result = await translate(s3, entry.source, id, { previous });
+          let entry2 = doc.rows[i4], previous = i4 > 0 && doc.rows[i4 - 1].section === entry2.section ? doc.rows[i4 - 1].source : void 0, result = await translate(s3, entry2.source, id, { previous });
           if (token.current !== id) return;
           next[i4] = result, performance.now() - last > 150 && (setValues(next.slice()), last = performance.now());
         }
@@ -21286,6 +21548,7 @@ select.control {
 [data-ot-unclamp='true'] {
   -webkit-line-clamp: unset !important;
   line-clamp: unset !important;
+  max-height: none !important;
 }
 `;
 
@@ -21436,7 +21699,7 @@ select.control {
     if (window !== window.top || !document.body || !/^https?:$/.test(location.protocol) || document.querySelector('[data-open-translate="controls"],[data-open-translate="userscript"]'))
       return;
     let host = document.createElement("div");
-    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.3";
+    host.setAttribute("data-open-translate", "userscript"), host.setAttribute("translate", "no"), host.dataset.otVersion = "0.7.4";
     let root = host.attachShadow({ mode: "closed" }), mount = document.createElement("div");
     addSheet(root, [common_default.replaceAll(":root", ".ot-app"), app_default, responsive_default, panel_default].join(`
 `)), root.append(mount), document.documentElement.append(host);
