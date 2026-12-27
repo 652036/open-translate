@@ -36,12 +36,49 @@ class LineStream {
 }
 
 const ASCII_PUNCT = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/
+const AUTOLINK_RE = /(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/y
+const EXISTING_MARKER_RE = /⟦\d+⟧/y
+
+const YIELD_LINES = 4096
+const YIELD_CHARS = 256 * 1024
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+type BacktickIndex = {
+  runs: Map<number, number[]>
+  cursors: Map<number, number>
+}
+
+function buildBacktickIndex(text: string, from: number): BacktickIndex {
+  const runs = new Map<number, number[]>()
+  let i = text.indexOf('`', from)
+  while (i >= 0) {
+    let end = i + 1
+    while (end < text.length && text.charCodeAt(end) === 96) end++
+    const len = end - i
+    let list = runs.get(len)
+    if (!list) {
+      list = []
+      runs.set(len, list)
+    }
+    list.push(i)
+    i = text.indexOf('`', end)
+  }
+  return { runs, cursors: new Map() }
+}
 
 /** Find the end index (exclusive) of a CommonMark code span starting at `start`, or -1 if unclosed. */
-function scanCodeSpan(text: string, start: number): number {
+function scanCodeSpan(text: string, start: number, index?: BacktickIndex): number {
   let tickEnd = start
   while (tickEnd < text.length && text.charCodeAt(tickEnd) === 96) tickEnd++
   const tickLen = tickEnd - start
+  if (index) {
+    const list = index.runs.get(tickLen)
+    if (!list) return -1
+    let cursor = index.cursors.get(tickLen) ?? 0
+    while (cursor < list.length && list[cursor] < tickEnd) cursor++
+    index.cursors.set(tickLen, cursor)
+    return cursor < list.length ? list[cursor] + tickLen : -1
+  }
   let i = tickEnd
   while (i < text.length) {
     if (text.charCodeAt(i) === 96) {
@@ -84,10 +121,8 @@ function scanHtmlOrAutolink(text: string, start: number): number {
   if (next === '/' && !/[A-Za-z]/.test(text[start + 2] ?? '')) return -1
 
   // Autolink: <scheme:...> or <email@domain>
-  const autolinkMatch = text
-    .slice(start)
-    .match(/^(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/)
-  if (autolinkMatch) return start + autolinkMatch[0].length
+  AUTOLINK_RE.lastIndex = start
+  if (AUTOLINK_RE.exec(text)) return AUTOLINK_RE.lastIndex
 
   // HTML tag (respecting quoted attribute values)
   let quote = ''
@@ -107,14 +142,90 @@ function scanHtmlOrAutolink(text: string, start: number): number {
   return -1
 }
 
+type ParenRunCache = {
+  start: number
+  end: number
+  matchParen: Map<number, number>
+  topAtEnd: number
+}
+
+type TitleDelimCache = {
+  from: number
+  pos: number
+}
+
+type InlineScanState = {
+  lastCloseParen?: number
+  parenRun?: ParenRunCache
+  titleClose?: Record<string, TitleDelimCache>
+}
+
+function buildParenRunCache(text: string, runStart: number): ParenRunCache {
+  const matchParen = new Map<number, number>()
+  const stack: number[] = []
+  let k = runStart
+  while (k < text.length) {
+    const ch = text[k]
+    if (ch === ' ' || ch === '\t') break
+    if (ch === '\\' && k + 1 < text.length) {
+      k += 2
+      continue
+    }
+    if (ch === '(') {
+      stack.push(k)
+    } else if (ch === ')') {
+      if (stack.length > 0) matchParen.set(stack.pop()!, k)
+    }
+    k++
+  }
+  return {
+    start: runStart,
+    end: k,
+    matchParen,
+    topAtEnd: stack.length > 0 ? stack[stack.length - 1] : -1,
+  }
+}
+
+function findUnescapedDelim(text: string, delim: string, from: number, state?: InlineScanState): number {
+  const cached = state?.titleClose?.[delim]
+  if (cached && from >= cached.from && (cached.pos < 0 || from <= cached.pos)) {
+    return cached.pos
+  }
+  let j = from
+  let found = -1
+  while (j < text.length) {
+    const ch = text[j]
+    if (ch === '\\' && j + 1 < text.length) {
+      j += 2
+      continue
+    }
+    if (ch === delim) {
+      found = j
+      break
+    }
+    j++
+  }
+  if (state) {
+    state.titleClose ??= Object.create(null)
+    state.titleClose![delim] = { from, pos: found }
+  }
+  return found
+}
+
 /**
  * Find the end index (exclusive) of an inline link/image destination `](...)` starting at `start` (`]`),
  * supporting balanced parentheses, angle-bracketed destinations, and optional titles.
  */
-function scanInlineDestination(text: string, start: number): number {
+function scanInlineDestination(text: string, start: number, state?: InlineScanState): number {
+  if (state) {
+    if (state.lastCloseParen === undefined) state.lastCloseParen = text.lastIndexOf(')')
+    if (start + 2 > state.lastCloseParen) return -1
+  }
+
   let j = start + 2 // skip `](`
   while (j < text.length && (text[j] === ' ' || text[j] === '\t')) j++
 
+  let normalStart = -1
   if (j < text.length && text[j] === '<') {
     // Angle-bracketed destination: <...>
     j++
@@ -136,54 +247,66 @@ function scanInlineDestination(text: string, start: number): number {
     if (!closed) return -1
   } else {
     // Normal destination with balanced parentheses
-    let parenDepth = 0
-    while (j < text.length) {
-      const ch = text[j]
-      if (ch === '\\' && j + 1 < text.length) {
-        j += 2
-        continue
+    const openPos = start + 1
+    const run = state?.parenRun
+    if (run && j === start + 2 && openPos >= run.start && openPos < run.end) {
+      const closePos = run.matchParen.get(openPos)
+      if (closePos !== undefined) {
+        j = closePos
+      } else if (run.topAtEnd === openPos) {
+        j = run.end
+      } else {
+        return -1
       }
-      if (ch === '(') {
-        parenDepth++
+    } else {
+      normalStart = j
+      let parenDepth = 0
+      while (j < text.length) {
+        const ch = text[j]
+        if (ch === '\\' && j + 1 < text.length) {
+          j += 2
+          continue
+        }
+        if (ch === '(') {
+          parenDepth++
+          j++
+          continue
+        }
+        if (ch === ')') {
+          if (parenDepth === 0) break
+          parenDepth--
+          j++
+          continue
+        }
+        if (ch === ' ' || ch === '\t') break
         j++
-        continue
       }
-      if (ch === ')') {
-        if (parenDepth === 0) break
-        parenDepth--
-        j++
-        continue
+      if (parenDepth !== 0) {
+        if (state)
+          state.parenRun = buildParenRunCache(text, normalStart === start + 2 ? openPos : normalStart)
+        return -1
       }
-      if (ch === ' ' || ch === '\t') break
-      j++
     }
-    if (parenDepth !== 0) return -1
   }
 
+  // Cache only the bare destination. A long optional title already has its own
+  // delimiter cache and may be shared by thousands of short failed links.
+  const destinationEnd = j
   // Optional whitespace + optional title before closing `)`
   while (j < text.length && (text[j] === ' ' || text[j] === '\t')) j++
   if (j < text.length && (text[j] === '"' || text[j] === "'" || text[j] === '(')) {
     const closeDelim = text[j] === '(' ? ')' : text[j]
-    j++
-    let closedTitle = false
-    while (j < text.length) {
-      const ch = text[j]
-      if (ch === '\\' && j + 1 < text.length) {
-        j += 2
-        continue
-      }
-      if (ch === closeDelim) {
-        j++
-        closedTitle = true
-        break
-      }
-      j++
-    }
-    if (!closedTitle) return -1
+    const closePos = findUnescapedDelim(text, closeDelim, j + 1, state)
+    if (closePos < 0) return -1
+    j = closePos + 1
     while (j < text.length && (text[j] === ' ' || text[j] === '\t')) j++
   }
 
-  return j < text.length && text[j] === ')' ? j + 1 : -1
+  if (j < text.length && text[j] === ')') return j + 1
+  if (state && normalStart >= 0 && destinationEnd - normalStart > 32) {
+    state.parenRun = buildParenRunCache(text, normalStart === start + 2 ? start + 1 : normalStart)
+  }
+  return -1
 }
 
 /**
@@ -211,82 +334,51 @@ export function protectMarkdown(text: string, inTableCell = false) {
   // Most lines have no inline syntax. Skip the scanner and reuse the same restore function.
   if (!/[⟦`<\\\]]/u.test(text)) return { source: text, restore: stripMarkers }
   const literals: string[] = []
-  const mask = (value: string) => `⟦${literals.push(value) - 1}⟧`
+  let backtickIndex: BacktickIndex | undefined
+  const scanState: InlineScanState = {}
+  // Leave literal runs in the input until a token actually needs masking.
   let source = ''
+  let literalStart = 0
   let i = 0
-
   while (i < text.length) {
     const ch = text[i]
-
-    // Existing placeholder markers: ⟦123⟧
+    let end = -1
     if (ch === '⟦') {
-      const existing = text.slice(i).match(/^⟦\d+⟧/)
-      if (existing) {
-        source += mask(existing[0])
-        i += existing[0].length
+      EXISTING_MARKER_RE.lastIndex = i
+      if (EXISTING_MARKER_RE.test(text)) end = EXISTING_MARKER_RE.lastIndex
+    } else if (ch === '\\' && i + 1 < text.length && ASCII_PUNCT.test(text[i + 1])) {
+      // Escaped punctuation cannot open a construct. Only a table pipe needs masking.
+      if (!inTableCell || text[i + 1] !== '|') {
+        i += 2
         continue
       }
+      end = i + 2
+    } else if (ch === '`') {
+      backtickIndex ??= buildBacktickIndex(text, i)
+      end = scanCodeSpan(text, i, backtickIndex)
+      if (end < 0) {
+        while (i < text.length && text.charCodeAt(i) === 96) i++
+        continue
+      }
+    } else if (ch === '<') {
+      end = scanHtmlOrAutolink(text, i)
+    } else if (ch === ']') {
+      if (text[i + 1] === '(') end = scanInlineDestination(text, i, scanState)
+      else if (text[i + 1] === '[') end = scanReferenceLabel(text, i)
     }
 
-    // Backslash escapes: prevent escaped punctuation from opening a construct
-    if (ch === '\\' && i + 1 < text.length && ASCII_PUNCT.test(text[i + 1])) {
-      const pair = text.slice(i, i + 2)
-      source += inTableCell && text[i + 1] === '|' ? mask(pair) : pair
-      i += 2
+    if (end <= i) {
+      i++
       continue
     }
-
-    // Multi-backtick inline code spans
-    if (ch === '`') {
-      const end = scanCodeSpan(text, i)
-      if (end > 0) {
-        source += mask(text.slice(i, end))
-        i = end
-        continue
-      }
-      // Unclosed backtick run: emit entire run verbatim so we don't re-scan inner ticks
-      let runEnd = i
-      while (runEnd < text.length && text.charCodeAt(runEnd) === 96) runEnd++
-      source += text.slice(i, runEnd)
-      i = runEnd
-      continue
-    }
-
-    // HTML comments, autolinks, and HTML tags
-    if (ch === '<') {
-      const end = scanHtmlOrAutolink(text, i)
-      if (end > 0) {
-        source += mask(text.slice(i, end))
-        i = end
-        continue
-      }
-    }
-
-    // Inline link/image destinations `](...)` and reference identifiers `][id]` / `][]`
-    if (ch === ']') {
-      if (text[i + 1] === '(') {
-        const end = scanInlineDestination(text, i)
-        if (end > 0) {
-          source += mask(text.slice(i, end))
-          i = end
-          continue
-        }
-      } else if (text[i + 1] === '[') {
-        const end = scanReferenceLabel(text, i)
-        if (end > 0) {
-          source += mask(text.slice(i, end))
-          i = end
-          continue
-        }
-      }
-    }
-
-    source += ch
-    i++
+    const id = literals.push(text.slice(i, end)) - 1
+    source += text.slice(literalStart, i) + `⟦${id}⟧`
+    i = end
+    literalStart = end
   }
 
   return {
-    source,
+    source: source + text.slice(literalStart),
     restore: (result: string) => result.replace(marker, (_, id) => literals[Number(id)] ?? ''),
   }
 }
@@ -304,6 +396,7 @@ function parseTableRow(line: string): ParsedTableRow | null {
   if (!line.includes('|')) return null
   if (line.length > MAX_ROW_CHARS) throw new Error('large')
   const pipes: number[] = []
+  let backtickIndex: BacktickIndex | undefined
   let i = 0
   while (i < line.length) {
     const ch = line[i]
@@ -312,7 +405,8 @@ function parseTableRow(line: string): ParsedTableRow | null {
       continue
     }
     if (ch === '`') {
-      const end = scanCodeSpan(line, i)
+      backtickIndex ??= buildBacktickIndex(line, i)
+      const end = scanCodeSpan(line, i, backtickIndex)
       if (end > 0) {
         i = end
         continue
@@ -365,45 +459,142 @@ function isDelimiterRow(parsed: ParsedTableRow | null): parsed is ParsedTableRow
   )
 }
 
-function matchOpeningFence(line: string): { char: '`' | '~'; len: number } | null {
-  const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
+type Fence = {
+  char: '`' | '~'
+  len: number
+  quotes: number
+  maxIndent: number
+}
+
+function matchOpeningFence(rest: string): { char: '`' | '~'; len: number } | null {
+  const match = rest.match(/^(`{3,}|~{3,})/)
   if (!match) return null
   const fence = match[1]
-  const info = match[2]
   // CommonMark: backtick fence info string cannot contain backticks
-  if (fence[0] === '`' && info.includes('`')) return null
+  if (fence[0] === '`' && rest.indexOf('`', match[0].length) >= 0) return null
   return { char: fence[0] as '`' | '~', len: fence.length }
 }
 
-function isClosingFence(line: string, fence: { char: '`' | '~'; len: number }): boolean {
+function isTopLevelClosingFence(line: string, fence: Fence): boolean {
   const match = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/)
   return !!match && match[1][0] === fence.char && match[1].length >= fence.len
 }
 
-function isIndentedCode(line: string): boolean {
-  return /^(?:    |\t)/.test(line)
+function measureIndent(line: string, startIdx = 0, startCol = 0): { idx: number; col: number } {
+  let idx = startIdx
+  let col = startCol
+  while (idx < line.length) {
+    const ch = line.charCodeAt(idx)
+    if (ch === 32) {
+      col++
+      idx++
+    } else if (ch === 9) {
+      col += 4 - (col & 3)
+      idx++
+    } else {
+      break
+    }
+  }
+  return { idx, col }
 }
 
-function isLinkRefDef(line: string): boolean {
-  return /^ {0,3}\[(?:[^\]\\]|\\.)+\]:/.test(line)
+function isClosingFence(line: string, fence: Fence): boolean {
+  if (fence.quotes === 0 && fence.maxIndent === 3) return isTopLevelClosingFence(line, fence)
+  let idx = 0
+  let col = 0
+  for (let q = 0; q < fence.quotes; q++) {
+    const m = measureIndent(line, idx, col)
+    if (m.col >= 4 || line[m.idx] !== '>') return false
+    idx = m.idx + 1
+    col = m.col + 1
+    if (line[idx] === ' ') {
+      idx++
+      col = 0
+    } else if (line[idx] === '\t') {
+      col = 4 - (col & 3) - 1
+      idx++
+    } else {
+      col = 0
+    }
+  }
+  const m = measureIndent(line, idx, col)
+  if (m.col > fence.maxIndent) return false
+  const match = line.slice(m.idx).match(/^(`{3,}|~{3,})[ \t]*$/)
+  return !!match && match[1][0] === fence.char && match[1].length >= fence.len
 }
 
-function isAtxHeading(line: string): boolean {
-  return /^ {0,3}(?:>[ \t]?)*#{1,6}(?:[ \t]|$)/.test(line)
+function isLinkRefDef(rest: string): boolean {
+  return /^\[(?!\^[^\s\]]+\]:)(?:[^\]\\]|\\.)+\]:/.test(rest)
 }
 
-function isBlockStarter(line: string): boolean {
+function matchFootnoteDef(rest: string): { label: string; spaces: string } | null {
+  const match = rest.match(/^(\[\^[^\s\]]+\]:)([ \t]*)/)
+  return match ? { label: match[1], spaces: match[2] } : null
+}
+
+function isThematicBreak(rest: string): boolean {
+  return /^(?:-[ \t]*){3,}$|^(?:\*[ \t]*){3,}$|^(?:_[ \t]*){3,}$/.test(rest)
+}
+
+function isAtxHeading(rest: string): boolean {
+  return /^#{1,6}(?:[ \t]|$)/.test(rest)
+}
+
+function matchListMarker(
+  rest: string,
+  startCol: number,
+): { markerLen: number; contentCol: number; taskLen: number; taskCols: number } | null {
+  const match = rest.match(/^([-+*]|\d{1,9}[.)])(?:([ \t]+)|$)/)
+  if (!match) return null
+  const marker = match[1]
+  const ws = match[2] ?? ''
+  const afterMarkerCol = startCol + marker.length
+  let wsCol = afterMarkerCol
+  for (let i = 0; i < ws.length; i++) {
+    wsCol += ws.charCodeAt(i) === 9 ? 4 - (wsCol & 3) : 1
+  }
+  const wsWidth = wsCol - afterMarkerCol
+  const restAfterMarker = rest.slice(marker.length + ws.length)
+  // CommonMark: empty item or >=5 spaces after marker sets content indent to marker + 1
+  const contentCol = !restAfterMarker || wsWidth >= 5 ? afterMarkerCol + 1 : afterMarkerCol + wsWidth
+  const markerLen = marker.length + (wsWidth >= 5 ? 1 : ws.length)
+  const taskMatch = rest.slice(markerLen).match(/^\[[ xX]\] /)
+  const taskLen = taskMatch ? taskMatch[0].length : 0
+  return { markerLen, contentCol, taskLen, taskCols: taskLen }
+}
+
+function isRestBlockStarter(rest: string): boolean {
   return (
-    !line.trim() ||
-    isIndentedCode(line) ||
-    matchOpeningFence(line) !== null ||
-    /^ {0,3}<!--/.test(line) ||
-    isLinkRefDef(line) ||
-    isAtxHeading(line) ||
-    /^ {0,3}>/.test(line) ||
-    /^ {0,3}(?:[-+*] |\d+[.)] )/.test(line) ||
-    /^ {0,3}(?:[-*_][ \t]*){3,}$/.test(line)
+    !rest.trim() ||
+    matchOpeningFence(rest) !== null ||
+    rest.startsWith('<!--') ||
+    isLinkRefDef(rest) ||
+    matchFootnoteDef(rest) !== null ||
+    isAtxHeading(rest) ||
+    rest[0] === '>' ||
+    isThematicBreak(rest) ||
+    matchListMarker(rest, 0) !== null
   )
+}
+
+function stripHardBreak(body: string): { text: string; hardBreak: boolean; trimLen: number } {
+  const spaceMatch = body.match(/( {2,})$/)
+  if (spaceMatch) {
+    return {
+      text: body.slice(0, -spaceMatch[1].length),
+      hardBreak: true,
+      trimLen: spaceMatch[1].length,
+    }
+  }
+  const slashMatch = body.match(/(\\+)$/)
+  if (slashMatch && slashMatch[1].length % 2 === 1) {
+    return {
+      text: body.slice(0, -1),
+      hardBreak: true,
+      trimLen: 1,
+    }
+  }
+  return { text: body, hardBreak: false, trimLen: 0 }
 }
 
 function sanitizeTableCellTranslation(raw: string): string {
@@ -415,12 +606,17 @@ function sanitizeTableCellTranslation(raw: string): string {
     .replace(/\r?\n/g, '<br>')
 }
 
-export function markdownDocument(
+type Container =
+  { kind: 'blockquote' } | { kind: 'list'; indent: number } | { kind: 'footnote'; indent: number }
+
+type MarkdownDocumentModel = Omit<DocumentModel, 'serialize'> & {
+  serialize: (values: string[], mode: Mode, lang: Lang) => Output
+}
+
+function* markdownDocumentSteps(
   text: string,
   extension = 'md',
-): Omit<DocumentModel, 'serialize'> & {
-  serialize: (values: string[], mode: Mode, lang: Lang) => Output
-} {
+): Generator<void, MarkdownDocumentModel, void> {
   const docNewline = text.includes('\r\n') ? '\r\n' : '\n'
   const rows: Row[] = []
   const limit = createRowLimiter()
@@ -428,13 +624,16 @@ export function markdownDocument(
   // table cells are copied directly from the original string during export.
   type Span = { start: number; end: number; separator: string; cell: boolean }
   const spans: Span[] = []
-  function add(start: number, body: string, separator: string, cell = false) {
+  function addSpan(start: number, end: number, body: string, separator: string, cell = false) {
     if (!body) return
     const mask = protectMarkdown(body, cell)
     if (!hasWords(mask.source)) return
     limit.add(mask.source)
-    spans.push({ start, end: start + body.length, separator, cell })
+    spans.push({ start, end, separator, cell })
     rows.push({ source: mask.source, display: mask.restore })
+  }
+  function add(start: number, body: string, separator: string, cell = false) {
+    addSpan(start, start + body.length, body, separator, cell)
   }
   function addTableRow(parsed: ParsedTableRow, start: number) {
     let pos = start + parsed.offset
@@ -445,12 +644,143 @@ export function markdownDocument(
     }
   }
 
+  type ParagraphBuffer = {
+    start: number
+    end: number
+    eol: string
+    dualPrefix: string
+    lines: string[]
+    chars: number
+  }
+  let activeParagraph: ParagraphBuffer | null = null
+  const containers: Container[] = []
+
+  function flushParagraph() {
+    if (!activeParagraph) return
+    const p = activeParagraph
+    activeParagraph = null
+    const joined = p.lines.length === 1 ? p.lines[0] : p.lines.join(' ')
+    const lineSep = p.eol || docNewline
+    addSpan(p.start, p.end, joined, '  ' + lineSep + p.dualPrefix)
+  }
+
+  function appendParagraphLine(lineStart: number, rawBody: string, eol: string, dualPrefix: string) {
+    const { text: cleanBody, hardBreak, trimLen } = stripHardBreak(rawBody)
+    const bodyEnd = lineStart + rawBody.length - trimLen
+    // Soft-wrapping a long paragraph must not turn valid lines into one oversized row.
+    if (activeParagraph && activeParagraph.chars + cleanBody.length + 1 > MAX_ROW_CHARS) flushParagraph()
+    if (!activeParagraph) {
+      activeParagraph = {
+        start: lineStart,
+        end: bodyEnd,
+        eol,
+        dualPrefix,
+        lines: [cleanBody],
+        chars: cleanBody.length,
+      }
+    } else {
+      const prev = activeParagraph.lines[activeParagraph.lines.length - 1]
+      if (prev.endsWith(' ') || prev.endsWith('\t')) {
+        activeParagraph.lines[activeParagraph.lines.length - 1] = prev.trimEnd()
+      }
+      const nextText = cleanBody.trimStart()
+      activeParagraph.chars += nextText.length + 1
+      activeParagraph.lines.push(nextText)
+      activeParagraph.end = bodyEnd
+      activeParagraph.eol = eol
+    }
+    if (hardBreak) flushParagraph()
+  }
+
+  function matchContainers(line: string): {
+    matched: number
+    idx: number
+    col: number
+    activeIndent: number
+    quoteCount: number
+  } {
+    let idx = 0
+    let col = 0
+    let activeIndent = 0
+    let matched = 0
+    let quoteCount = 0
+    for (let i = 0; i < containers.length; i++) {
+      const c = containers[i]
+      const m = measureIndent(line, idx, col)
+      if (c.kind === 'blockquote') {
+        if (m.col - activeIndent >= 4 || line[m.idx] !== '>') break
+        idx = m.idx + 1
+        col = m.col + 1
+        if (line[idx] === ' ') {
+          idx++
+          col = 0
+        } else if (line[idx] === '\t') {
+          col = 4 - (col & 3) - 1
+          idx++
+        } else {
+          col = 0
+        }
+        activeIndent = 0
+        quoteCount++
+        matched++
+      } else {
+        if (m.col < c.indent) break
+        activeIndent = c.indent
+        matched++
+      }
+    }
+    const after = measureIndent(line, idx, col)
+    return {
+      matched,
+      idx: after.idx,
+      col: after.col,
+      activeIndent,
+      quoteCount,
+    }
+  }
+
+  function stripContainerPrefixForTable(
+    line: string,
+    targetQuotes: number,
+    targetIndent: number,
+  ): { offset: number; rest: string } | null {
+    let idx = 0
+    let col = 0
+    for (let q = 0; q < targetQuotes; q++) {
+      const m = measureIndent(line, idx, col)
+      if (m.col >= 4 || line[m.idx] !== '>') return null
+      idx = m.idx + 1
+      col = m.col + 1
+      if (line[idx] === ' ') {
+        idx++
+        col = 0
+      } else if (line[idx] === '\t') {
+        col = 4 - (col & 3) - 1
+        idx++
+      } else {
+        col = 0
+      }
+    }
+    const m = measureIndent(line, idx, col)
+    if (m.col < targetIndent || m.col - targetIndent >= 4) return null
+    return { offset: m.idx, rest: line.slice(m.idx) }
+  }
+
   const stream = new LineStream(text)
   let inFrontMatter = false
-  let fence: ReturnType<typeof matchOpeningFence> = null
+  let fence: Fence | null = null
   let inHtmlComment = false
+  let sinceYieldLines = 0
+  let sinceYieldChars = 0
 
   for (let entry = stream.next(); entry; entry = stream.next()) {
+    sinceYieldLines++
+    sinceYieldChars += entry.end - entry.start + 1
+    if (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) {
+      sinceYieldLines = 0
+      sinceYieldChars = 0
+      yield
+    }
     const { index, text: line, eol, start } = entry
     if (index === 0 && /^---[ \t]*$/.test(line)) {
       inFrontMatter = true
@@ -468,55 +798,205 @@ export function markdownDocument(
       if (line.includes('-->')) inHtmlComment = false
       continue
     }
-    if (!line.trim() || isIndentedCode(line)) continue
-    fence = matchOpeningFence(line)
-    if (fence) continue
+
+    // Completely blank line flushes the current paragraph and closes any open blockquotes,
+    // while keeping top-level list and footnote containers open for continuation blocks.
+    if (!line.trim()) {
+      flushParagraph()
+      const firstQuote = containers.findIndex((c) => c.kind === 'blockquote')
+      if (firstQuote >= 0) containers.length = firstQuote
+      continue
+    }
+
     // A comment can start after prose. Omit the entire line when it carries
     // the start of an unfinished comment so its contents never leave the device.
     if (line.lastIndexOf('<!--') > line.lastIndexOf('-->')) {
+      flushParagraph()
       inHtmlComment = true
       continue
     }
-    if (/^ {0,3}<!--/.test(line) || isLinkRefDef(line)) continue
+
+    let { matched, idx, col, activeIndent, quoteCount } = matchContainers(line)
+    let rest = line.slice(idx)
+
+    // Blank line inside a blockquote (e.g. `>` or `>   `)
+    if (!rest) {
+      flushParagraph()
+      containers.length = matched
+      continue
+    }
+
+    // Check lazy paragraph continuation when fewer containers matched than were open
+    const allMatched = matched === containers.length
+    if (!allMatched) {
+      const canLazyContinue =
+        activeParagraph !== null &&
+        col - activeIndent < 4 &&
+        !isRestBlockStarter(rest) &&
+        !(
+          rest.includes('|') &&
+          (() => {
+            const next = stream.peek()
+            const stripped = next
+              ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent)
+              : null
+            return stripped ? isDelimiterRow(parseTableRow(stripped.rest)) : false
+          })()
+        )
+      if (canLazyContinue) {
+        if (line.length > MAX_ROW_CHARS) throw new Error('large')
+        appendParagraphLine(start + idx, rest, eol, activeParagraph!.dualPrefix)
+        continue
+      }
+      flushParagraph()
+      containers.length = matched
+    }
+
+    // Open any new nested containers on this line (blockquotes, list items, footnote definitions)
+    let openedContainer = false
+    let dualPrefix = line.slice(0, idx)
+    while (col - activeIndent < 4 && rest) {
+      if (rest[0] === '>') {
+        flushParagraph()
+        openedContainer = true
+        containers.push({ kind: 'blockquote' })
+        quoteCount++
+        idx++
+        col++
+        if (line[idx] === ' ') {
+          idx++
+          col = 0
+        } else if (line[idx] === '\t') {
+          col = 4 - (col & 3) - 1
+          idx++
+        } else {
+          col = 0
+        }
+        activeIndent = 0
+        const after = measureIndent(line, idx, col)
+        idx = after.idx
+        col = after.col
+        rest = line.slice(idx)
+        dualPrefix = line.slice(0, idx)
+        continue
+      }
+      if (isThematicBreak(rest)) break
+      const listMatch = matchListMarker(rest, col)
+      if (listMatch) {
+        flushParagraph()
+        openedContainer = true
+        containers.push({ kind: 'list', indent: listMatch.contentCol })
+        const rawBeforeMarker = line.slice(0, idx)
+        idx += listMatch.markerLen + listMatch.taskLen
+        activeIndent = listMatch.contentCol
+        const afterMarker = measureIndent(line, idx, listMatch.contentCol)
+        const extraSpaces = afterMarker.idx - idx
+        idx = afterMarker.idx
+        col = afterMarker.col
+        rest = line.slice(idx)
+        dualPrefix = rawBeforeMarker + ' '.repeat(listMatch.markerLen + listMatch.taskLen + extraSpaces)
+        continue
+      }
+      const fnMatch = matchFootnoteDef(rest)
+      if (fnMatch) {
+        flushParagraph()
+        openedContainer = true
+        const fnIndent = col + 4
+        containers.push({ kind: 'footnote', indent: fnIndent })
+        const rawBeforeFn = line.slice(0, idx)
+        idx += fnMatch.label.length + fnMatch.spaces.length
+        activeIndent = fnIndent
+        col = fnIndent
+        rest = line.slice(idx)
+        dualPrefix = rawBeforeFn + '    '
+        continue
+      }
+      break
+    }
+
+    // Marker-only line (e.g. `-`, `[^1]:`, or `> -`)
+    if (!rest) continue
+
+    // Indented code block: >= 4 columns past the active container indent, outside a paragraph
+    if (col - activeIndent >= 4 && !activeParagraph) continue
+
+    const openingFence = col - activeIndent < 4 ? matchOpeningFence(rest) : null
+    if (openingFence) {
+      flushParagraph()
+      fence = {
+        char: openingFence.char,
+        len: openingFence.len,
+        quotes: quoteCount,
+        maxIndent: activeIndent + 3,
+      }
+      continue
+    }
+
+    if (col - activeIndent < 4) {
+      if (rest.startsWith('<!--') || isLinkRefDef(rest) || isThematicBreak(rest)) {
+        flushParagraph()
+        continue
+      }
+    }
+
     if (line.length > MAX_ROW_CHARS) throw new Error('large')
 
-    if (line.includes('|') && !isBlockStarter(line)) {
+    // GFM table detection
+    if (col - activeIndent < 4 && rest.includes('|') && !isRestBlockStarter(rest)) {
       const next = stream.peek()
-      const divider = next && !isIndentedCode(next.text) ? parseTableRow(next.text) : null
+      const nextStripped = next
+        ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent)
+        : null
+      const divider = nextStripped ? parseTableRow(nextStripped.rest) : null
       if (isDelimiterRow(divider)) {
-        const header = parseTableRow(line)
+        const header = parseTableRow(rest)
         if (header && header.cells.length === divider.cells.length) {
-          addTableRow(header, start)
+          flushParagraph()
+          addTableRow(header, start + idx)
           stream.next()
           while (true) {
             const body = stream.peek()
-            if (!body || isBlockStarter(body.text) || body.text.includes('<!--')) break
-            const parsed = parseTableRow(body.text)
+            if (!body || body.text.includes('<!--')) break
+            const bodyStripped = stripContainerPrefixForTable(body.text, quoteCount, activeIndent)
+            if (!bodyStripped || isRestBlockStarter(bodyStripped.rest)) break
+            const parsed = parseTableRow(bodyStripped.rest)
             if (!parsed) break
             stream.next()
-            addTableRow(parsed, body.start)
+            addTableRow(parsed, body.start + bodyStripped.offset)
+            sinceYieldLines++
+            sinceYieldChars += body.end - body.start + 1
+            if (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) {
+              sinceYieldLines = 0
+              sinceYieldChars = 0
+              yield
+            }
           }
           continue
         }
       }
     }
 
-    // The original prefix and suffix lie outside the span. Insert a second
-    // heading of equal depth instead of indenting a translated code block.
-    const heading = line.match(/^( {0,3}(?:>[ \t]?)*#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/)
-    const lineSep = eol || docNewline
-    if (heading) {
-      const [, prefix, body, suffix = ''] = heading
-      add(start + prefix.length, body, suffix + lineSep + prefix)
-      continue
+    // ATX heading: repeat heading hashes in dual mode instead of indenting
+    if (col - activeIndent < 4) {
+      const heading = rest.match(/^(#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/)
+      if (heading) {
+        flushParagraph()
+        const [, hashes, body, suffix = ''] = heading
+        const lineSep = eol || docNewline
+        const headingPrefix = (openedContainer ? dualPrefix : line.slice(0, idx)) + hashes
+        add(start + idx + hashes.length, body, suffix + lineSep + headingPrefix)
+        continue
+      }
+      if (isAtxHeading(rest)) {
+        flushParagraph()
+        continue
+      }
     }
-    const prefix = line.match(/^([ \t]*(?:>[ \t]?)*)((?:[-+*] |\d+[.)] )(?:\[[ xX]\] )?)?/)
-    const quote = prefix?.[1] ?? ''
-    const list = prefix?.[2] ?? ''
-    const offset = quote.length + list.length
-    add(start + offset, line.slice(offset), '  ' + lineSep + quote + ' '.repeat(list.length))
+
+    appendParagraphLine(start + idx, rest, eol, dualPrefix)
   }
 
+  flushParagraph()
   limit.finish()
   return {
     rows,
@@ -538,4 +1018,27 @@ export function markdownDocument(
       return { mime: 'text/markdown;charset=utf-8', extension, content: out.join('') }
     },
   }
+}
+
+export function markdownDocument(text: string, extension = 'md'): MarkdownDocumentModel {
+  const gen = markdownDocumentSteps(text, extension)
+  let step = gen.next()
+  while (!step.done) step = gen.next()
+  return step.value
+}
+
+export async function markdownDocumentAsync(
+  text: string,
+  extension = 'md',
+  signal?: AbortSignal,
+): Promise<MarkdownDocumentModel> {
+  if (signal?.aborted) throw new Error('cancelled')
+  const gen = markdownDocumentSteps(text, extension)
+  let step = gen.next()
+  while (!step.done) {
+    await tick()
+    if (signal?.aborted) throw new Error('cancelled')
+    step = gen.next()
+  }
+  return step.value
 }

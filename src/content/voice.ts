@@ -172,6 +172,8 @@ export class Voice {
     const signal = this.ctrl.signal
     const stop = () => this.close()
     window.addEventListener('pagehide', stop, { signal })
+    window.addEventListener('resize', () => this.position(), { signal })
+    document.addEventListener('fullscreenchange', () => this.position(), { signal })
     document.addEventListener(
       'visibilitychange',
       () => {

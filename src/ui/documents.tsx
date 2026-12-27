@@ -184,12 +184,15 @@ export function Preview({
 
   useEffect(() => {
     let active = true
+    setOverlay('')
     if (image && needsOverlay && hasBoxes) {
       renderOverlay(image, pageEntries.rows, pageValues, !!model.layoutPdf)
         .then((data) => {
           if (active) setOverlay(data)
         })
-        .catch(error)
+        .catch((reason) => {
+          if (active) error(reason)
+        })
     }
     return () => {
       active = false
@@ -585,23 +588,10 @@ export function Documents({
   function clampSplit(value: number) {
     return Math.max(35, Math.min(75, Math.round(value)))
   }
-  function startSplitDrag(e: PointerEvent) {
-    const container = splitViewRef.current
-    if (!container) return
-    e.preventDefault()
-    const rect = container.getBoundingClientRect()
-    if (rect.width <= 0) return
-    const update = (clientX: number) => {
-      const pct = ((clientX - rect.left) / rect.width) * 100
-      setSplitRatio(clampSplit(pct))
-    }
-    const onMove = (ev: PointerEvent) => update(ev.clientX)
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
+  function resizeSplit(clientX: number) {
+    const rect = splitViewRef.current?.getBoundingClientRect()
+    if (!rect || rect.width <= 0) return
+    setSplitRatio(clampSplit(((clientX - rect.left) / rect.width) * 100))
   }
   function close() {
     reset()
@@ -1166,7 +1156,13 @@ export function Documents({
                   aria-valuemax={75}
                   aria-valuenow={splitRatio}
                   title={t('拖动或按方向键调整预览宽度', 'Drag or use arrow keys to resize preview')}
-                  onPointerDown={startSplitDrag}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0 || !e.isPrimary) return
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                  }}
+                  onPointerMove={(e) => {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) resizeSplit(e.clientX)
+                  }}
                   onDblClick={() => setSplitRatio(50)}
                   onKeyDown={(e) => {
                     if (e.key === 'ArrowLeft') {
