@@ -104,7 +104,17 @@ function captionBox(
   return { x, top, width, font }
 }
 
+export function isMediaFullscreen(node: Element | null | undefined): boolean {
+  if (!node) return false
+  if (typeof HTMLMediaElement !== 'undefined' && node instanceof HTMLMediaElement) return true
+  if (typeof HTMLVideoElement !== 'undefined' && node instanceof HTMLVideoElement) return true
+  if (typeof HTMLAudioElement !== 'undefined' && node instanceof HTMLAudioElement) return true
+  const tag = node.tagName?.toUpperCase()
+  return tag === 'VIDEO' || tag === 'AUDIO'
+}
+
 export class CaptionAnchor {
+  private topLayerFullscreen?: Element
   private fallback?: { media: HTMLMediaElement; x: number; y: number }
   constructor(
     private host: HTMLElement,
@@ -135,7 +145,33 @@ export class CaptionAnchor {
     window.removeEventListener('scroll', this.onScroll, true)
     this.fallback = undefined
   }
+  private resetTopLayer() {
+    if (!this.topLayerFullscreen) return
+    this.topLayerFullscreen = undefined
+    try {
+      this.host.hidePopover?.()
+    } catch {
+      // Leaving fullscreen may already have dismissed the popover.
+    }
+    this.host.removeAttribute('popover')
+  }
+  private showTopLayer(fullscreen: Element) {
+    // A native video does not paint child DOM. Keep captions as a sibling
+    // above it, without intercepting the player's pointer or scroll events.
+    if (typeof this.host.showPopover !== 'function') return
+    try {
+      if (this.topLayerFullscreen === fullscreen && this.host.matches(':popover-open')) return
+      this.resetTopLayer()
+      this.host.setAttribute('popover', 'manual')
+      this.host.showPopover()
+      this.topLayerFullscreen = fullscreen
+    } catch {
+      this.resetTopLayer()
+      this.host.removeAttribute('popover')
+    }
+  }
   remove() {
+    this.resetTopLayer()
     this.unbind()
     this.host.remove()
   }
@@ -151,7 +187,11 @@ export class CaptionAnchor {
     const video = !fullscreen && mode !== 'audio' ? media : undefined
     const local = video && playerBox(video, rect)
     const { x, top, width, font } = captionBox(rect, scale, control, mode, !!video, originalTop)
-    const parent = local?.parent ?? fullscreen ?? document.documentElement
+    const mediaFullscreen = isMediaFullscreen(fullscreen)
+    const parent =
+      local?.parent ??
+      (mediaFullscreen ? document.documentElement : (fullscreen ?? document.documentElement))
+    if (!mediaFullscreen) this.resetTopLayer()
     if (video && !local) {
       if (!this.fallback)
         window.addEventListener('scroll', this.onScroll, { passive: true, capture: true })
@@ -162,5 +202,6 @@ export class CaptionAnchor {
     this.line.style.fontSize = font + 'px'
     this.move(x - (local?.left ?? 0), top - (local?.top ?? 0))
     if (this.host.parentElement !== parent) parent.append(this.host)
+    if (mediaFullscreen && fullscreen) this.showTopLayer(fullscreen)
   }
 }
