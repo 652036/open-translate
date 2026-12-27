@@ -61,7 +61,10 @@ export const HISTORY_LIMIT = 20
 export const AUTO_TRANSLATE_DELAY_MS = 700
 
 export function splitSegments(text: string): Segment[] {
-  const pieces = text.split(/(\n+)/)
+  // A paste with thousands of one-word lines must not create thousands of
+  // requests or DOM nodes. Let the provider's normal chunker handle it.
+  const lines = text.split(/(\n+)/, 201)
+  const pieces = lines.length > 200 ? [text] : lines
   const segments: Segment[] = []
   let id = 0
   for (let i = 0; i < pieces.length; i += 2) {
@@ -83,13 +86,12 @@ export function splitSegments(text: string): Segment[] {
 
 export function joinedTranslation(segments: Segment[]): string {
   const parts: string[] = []
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i]
+  let delimiter = ''
+  for (const seg of segments) {
     if (!seg.translated) continue
+    if (delimiter) parts.push(delimiter)
     parts.push(seg.translated)
-    if (seg.delimiter && segments.slice(i + 1).some((next) => next.translated)) {
-      parts.push(seg.delimiter)
-    }
+    delimiter = seg.delimiter
   }
   return parts.join('')
 }
@@ -150,6 +152,9 @@ export function TextPage() {
   segmentsRef.current = segments
   const autoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const lastTranslatedKey = useRef('')
+  // Automatic sends are tied to an edit or opt-in on the selected connection.
+  // A provider change, hidden editor or history restore is not a new edit.
+  const autoKey = useRef('')
   const historySeq = useRef(0)
   const startRef = useRef<() => Promise<void>>(async () => {})
 
@@ -229,6 +234,7 @@ export function TextPage() {
 
   function edit(value: string) {
     stop()
+    autoKey.current = s.autoTranslate && config.approved ? translationKey(value, s) : ''
     setInput(value)
     if (!value.trim()) {
       setSegments([])
@@ -245,6 +251,7 @@ export function TextPage() {
     clearTimeout(autoTimer.current)
     autoTimer.current = undefined
     const group = (token.current = newGroup())
+    autoKey.current = ''
     lastTranslatedKey.current = translationKey(text, s)
     const next = splitSegments(text)
     setBusy(true)
@@ -303,9 +310,16 @@ export function TextPage() {
     const text = input.trim()
     if (!s.autoTranslate || !config.approved || !text) return
     const key = translationKey(text, s)
-    if (key === lastTranslatedKey.current) return
+    if (key !== autoKey.current || key === lastTranslatedKey.current) return
     autoTimer.current = setTimeout(() => {
       autoTimer.current = undefined
+      if (
+        autoKey.current !== key ||
+        !editor.current ||
+        editor.current.closest('[hidden]') ||
+        document.hidden
+      )
+        return
       void startRef.current()
     }, AUTO_TRANSLATE_DELAY_MS)
     return () => {
@@ -325,7 +339,7 @@ export function TextPage() {
   ])
 
   async function retrySegment(index: number) {
-    if (busy) return
+    if (busy || stale) return
     const current = segmentsRef.current
     const targetSeg = current[index]
     if (!targetSeg || !targetSeg.source.trim()) return
@@ -342,6 +356,7 @@ export function TextPage() {
         await confirmProvider(s)
         await reload()
       }
+      if (token.current !== group) return
       const previous = next
         .slice(0, index)
         .reverse()
@@ -368,10 +383,16 @@ export function TextPage() {
   }
 
   function handleSwap(nextSource: Source, nextTarget: Lang) {
-    const output = translatedText.trim()
-    if (output) {
+    autoKey.current = ''
+    // Only replace the draft when every paragraph has a current result that fits.
+    if (
+      !stale &&
+      translatedText.trim() &&
+      translatedText.length <= 30000 &&
+      segments.every((seg) => seg.status === 'done' && (!seg.source.trim() || seg.translated.trim()))
+    ) {
       stop()
-      setInput(translatedText.slice(0, 30000))
+      setInput(translatedText)
       setSegments([])
       setStale(false)
       lastTranslatedKey.current = ''
@@ -381,6 +402,7 @@ export function TextPage() {
 
   function restoreHistory(entry: HistoryEntry) {
     stop()
+    autoKey.current = ''
     const cloned = entry.segments.map((seg) => ({ ...seg }))
     setInput(entry.input)
     setSegments(cloned)
@@ -485,7 +507,10 @@ export function TextPage() {
               <Toggle
                 label={t('自动翻译', 'Auto-translate')}
                 checked={s.autoTranslate}
-                onChange={(autoTranslate) => save({ autoTranslate }).catch(error)}
+                onChange={(autoTranslate) => {
+                  autoKey.current = autoTranslate && config.approved ? translationKey(input, s) : ''
+                  save({ autoTranslate }).catch(error)
+                }}
               />
             </div>
           </div>
@@ -592,7 +617,7 @@ export function TextPage() {
                             <button
                               type="button"
                               class="link"
-                              disabled={busy}
+                              disabled={busy || stale}
                               onClick={() => void retrySegment(i)}
                             >
                               <RotateCw size={13} />

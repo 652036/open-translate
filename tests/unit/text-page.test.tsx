@@ -150,6 +150,70 @@ test('TextPage keeps output with stale indicator on setting changes and swaps tr
   }
 })
 
+test('TextPage swaps languages without replacing drafts with stale, partial or oversized output', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#text' })
+  const chromeEnv = installChromeFake()
+  try {
+    const rpc = mountTextRPC(chromeEnv)
+    const { Provider } = await import('../../src/ui/common')
+    const { TextPage } = await import('../../src/ui/text')
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(
+      <Provider>
+        <TextPage />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    async function edit(text: string) {
+      textarea.value = text
+      textarea.dispatchEvent(new InputEvent('input', { bubbles: true }))
+      await flush(10)
+    }
+    async function translate(text: string) {
+      await edit(text)
+      ;(container.querySelector('button.primary') as HTMLButtonElement).click()
+      await flush(25)
+    }
+    async function swapAndCheck() {
+      const draft = textarea.value
+      const { source, target } = rpc.getConfig().settings
+      ;(container.querySelector('button.swap') as HTMLButtonElement).click()
+      await flush(20)
+      assert.equal(textarea.value, draft)
+      assert.equal(rpc.getConfig().settings.source, target)
+      assert.equal(rpc.getConfig().settings.target, source)
+    }
+
+    await translate('Original')
+    await edit('Unsaved new draft')
+    assert.ok(container.querySelector('.stale-badge'))
+    await swapAndCheck()
+
+    rpc.setTranslateHandler(({ text }) =>
+      text === 'Failed' ? { ok: false, error: 'network' } : { ok: true, value: { text: 'Translated' } },
+    )
+    await translate('First\n\nFailed')
+    assert.ok(container.querySelector('.segment-error'))
+    assert.ok(container.querySelector('.translation')?.textContent?.includes('Translated'))
+    await swapAndCheck()
+
+    rpc.setTranslateHandler(() => ({ ok: true, value: { text: 'A'.repeat(16000) } }))
+    await translate('Short\n\nSecond')
+    assert.ok((container.querySelector('.translation')?.textContent?.length ?? 0) > 30000)
+    await swapAndCheck()
+
+    render(null, container)
+    await flush(15)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})
+
 test('TextPage isolates paragraph errors, keeps earlier paragraphs copyable, and retries only failed segment', async () => {
   const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#text' })
   const chromeEnv = installChromeFake()
@@ -336,6 +400,16 @@ test('TextPage autoTranslate respects approval and runs debounced translation on
     assert.equal(rpc.calls.filter((c) => c.type === 'translate').length, 1)
     assert.ok(container.querySelector('.translation')?.textContent?.includes('ZH:Wait for approval'))
 
+    // Switching away from the text page while the edit is debounced must
+    // not send it. The editor remains mounted when navigating the app.
+    container.hidden = true
+    textarea.value = 'Hidden editor'
+    textarea.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 800))
+    await flush(10)
+    assert.equal(rpc.calls.filter((c) => c.type === 'translate').length, 1)
+    container.hidden = false
+
     // Disable autoTranslate -> subsequent typing does NOT auto-translate
     toggle.click()
     await flush(15)
@@ -437,6 +511,10 @@ test('TextPage session history survives tab switches in App, restores entry, and
 test('pure helpers: splitSegments, joinedTranslation, isMacPlatform, and pushHistory cap/dedup', async () => {
   const { HISTORY_LIMIT, isMacPlatform, joinedTranslation, pushHistory, splitSegments } =
     await import('../../src/ui/text')
+  const manyLines = 'a\n'.repeat(12000) + 'end'
+  const bounded = splitSegments(manyLines)
+  assert.equal(bounded.length, 1)
+  assert.equal(bounded[0].source, manyLines)
   const segs = splitSegments('First\n\nSecond\nThird')
   assert.equal(segs.length, 3)
   assert.equal(segs[0].source, 'First')
