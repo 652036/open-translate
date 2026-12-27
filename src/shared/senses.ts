@@ -105,31 +105,34 @@ function optionsFor(word: string) {
 function topics(input: string, options: Set<Topic>) {
   return Array.from(options).filter((topic) => clues[topic].test(input))
 }
+function stripMarkerTokens(input: string) {
+  return input.replace(/⟦\s*\d+\s*⟧/gu, '')
+}
 function verbSense(word: string, { before, after }: SelectionFrame) {
+  const left = stripMarkerTokens(before)
+  const right = stripMarkerTokens(after)
   const hasModal =
     /\b(?:I|we|you|they|can|could|would|will|should|must|may|to|never|please|don't|don’t|cannot|didn't|didn’t|do not)\s*$/i.test(
-      before,
+      left,
     )
   switch (word.toLowerCase()) {
     case 'bank':
-      return hasModal && /^\s+on\b/i.test(after)
+      return hasModal && /^\s+on\b/i.test(right)
     case 'thread':
-      return (
-        (hasModal || !before.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(after)
-      )
+      return (hasModal || !left.trim()) && /^\s+(?:(?:a|the|this|that|my|your)\s+)?needle\b/i.test(right)
     case 'bug':
-      return (hasModal || !before.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(after)
+      return (hasModal || !left.trim()) && /^\s+(?:me|us|him|her|them|you)\b/i.test(right)
     case 'port':
       return (
         hasModal &&
         /^\s+(?:(?:a|the|this|that|my|your|our)\s+)?(?:software|app|library|code|game|project)\b/i.test(
-          after,
+          right,
         )
       )
     case 'taste':
       return (
-        !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(before) &&
-        /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(after)
+        !/\b(?:a|the|its|that|this|my|your)\s*$/i.test(left) &&
+        /^\s+(?:good|bad|great|sweet|sour|bitter|salty|delicious|the same|like)\b/i.test(right)
       )
     default:
       return false
@@ -137,20 +140,24 @@ function verbSense(word: string, { before, after }: SelectionFrame) {
 }
 export function senseHints(text: string, context?: string | LocalWindow) {
   if (!context || !testWord.test(text)) return
-  if (typeof context !== 'string' && verbSense(text, context)) return ['verb']
-  if (typeof context !== 'string' && text.toLowerCase() === 'bank') {
-    if (
-      /\b(?:river|creek|canal)\s*$/i.test(context.before) ||
-      /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(context.after)
-    )
-      return ['river']
-    if (
-      /^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
-        context.after,
-      ) ||
-      /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(context.before)
-    )
-      return ['finance']
+  if (typeof context !== 'string') {
+    const before = stripMarkerTokens(context.before)
+    const after = stripMarkerTokens(context.after)
+    if (verbSense(text, { before, after })) return ['verb']
+    if (text.toLowerCase() === 'bank') {
+      if (
+        /\b(?:river|creek|canal)\s*$/i.test(before) ||
+        /^\s+of (?:the |a )?(?:river|creek|canal)\b/i.test(after)
+      )
+        return ['river']
+      if (
+        /^\s+(?:account|teller|loan|robbery|vault|transfer|deposit|approved|closes|opens)\b/i.test(
+          after,
+        ) ||
+        /\b(?:robbed|rob|deposit at|works? (?:in|for)) (?:the |a )?$/i.test(before)
+      )
+        return ['finance']
+    }
   }
   const candidates = new Set<Topic>()
   for (const [word] of clean(text).matchAll(words))

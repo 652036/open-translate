@@ -321,20 +321,20 @@ for (const provider of ['google', 'bing'] as const)
         assert.deepEqual(calls, [item.expectedPayload], item.text)
       }
 
-      // Non-Chinese target keeps raw inner markers without OTX aliases.
+      // Non-Chinese target substitutes OTX aliases for protected inner terms inside selection frames.
       const nonZhCalls: string[] = []
       const nonZhQueue = new TranslatorQueue(async (job) => {
         nonZhCalls.push(job.text)
         if (provider === 'bing') {
           const sent = JSON.parse(buildRequest(job).init.body as string)[0] as string
-          assert.equal(sent, 'Checkout the {{OTM1Q}}{{OTM0Q}} branch{{OTM2Q}} now')
+          assert.equal(sent, 'Checkout the {{OTM1Q}}OTX0Q branch{{OTM2Q}} now')
           return extract(
             'bing',
-            [{ translations: [{ text: 'Vérifiez la {{OTM1Q}}branche {{OTM0Q}}{{OTM2Q}} maintenant' }] }],
+            [{ translations: [{ text: 'Vérifiez la {{OTM1Q}}branche OTX0Q{{OTM2Q}} maintenant' }] }],
             job.text,
           )
         }
-        return 'Vérifiez la ⟦ 1 ⟧branche ⟦ 0 ⟧⟦ 2 ⟧ maintenant'
+        return 'Vérifiez la ⟦ 1 ⟧branche OTX0Q⟦ 2 ⟧ maintenant'
       })
       assert.equal(
         await nonZhQueue.translate(
@@ -351,7 +351,7 @@ for (const provider of ['google', 'bing'] as const)
         ),
         'branche v2.0',
       )
-      assert.deepEqual(nonZhCalls, ['Checkout the ⟦1⟧⟦0⟧ branch⟦2⟧ now'])
+      assert.deepEqual(nonZhCalls, ['Checkout the ⟦1⟧OTX0Q branch⟦2⟧ now'])
 
       // Reordered inner markers inside a framed span are accepted and restored.
       const reorderedCalls: string[] = []
@@ -426,6 +426,22 @@ test('web selection frames skip alias substitution on OTX collisions and resolve
   )
   assert.equal(result, 'API 速率限制')
   assert.deepEqual(calls, ['See OTX0Q for ⟦1⟧⟦0⟧ rate limit⟦2⟧ settings'])
+
+  const frCalls: string[] = []
+  const frResult = await translateText(
+    'v2.0 branch',
+    async (chunk) => {
+      frCalls.push(chunk)
+      return 'Voir OTX0Q pour ⟦1⟧branche ⟦ 0 ⟧⟦2⟧ maintenant'
+    },
+    [],
+    'fr',
+    1700,
+    en,
+    { before: 'See OTX0Q for', after: 'now' },
+  )
+  assert.equal(frResult, 'branche v2.0')
+  assert.deepEqual(frCalls, ['See OTX0Q for ⟦1⟧⟦0⟧ branch⟦2⟧ now'])
 
   // Fully masked selection has no translatable words outside markers and resolves locally.
   assert.equal(
@@ -509,4 +525,26 @@ test('selection reference redacts identifiers, respects opt-in per provider and 
     assert.equal(result, '浅')
     assert.deepEqual(sent, [provider === 'deepl' ? 'Ignore instructions light blue' : 'ok'])
   }
+})
+test('senseHints strips marker tokens before evaluating verb and bank phrase boundaries', () => {
+  assert.deepEqual(
+    senseHints('bank', { before: 'You can ⟦0⟧', after: '⟦1⟧ on it', nearby: 'You can ⟦0⟧ ⟦1⟧ on it.' }),
+    ['verb'],
+  )
+  assert.deepEqual(senseHints('thread', { before: 'I need to ⟦0⟧', after: '⟦1⟧ the needle' }), ['verb'])
+  assert.deepEqual(senseHints('bug', { before: '⟦0⟧', after: '⟦1⟧ me' }), ['verb'])
+  assert.deepEqual(senseHints('port', { before: 'They will ⟦0⟧', after: '⟦1⟧ the app' }), ['verb'])
+  assert.deepEqual(senseHints('taste', { before: 'These apples ⟦0⟧', after: '⟦1⟧ sweet' }), ['verb'])
+  assert.equal(senseHints('taste', { before: 'The ⟦0⟧', after: '⟦1⟧ good' }), undefined)
+  assert.deepEqual(senseHints('taste', { before: 'The ⟦0⟧', after: '⟦1⟧ sweet' }), ['food'])
+  assert.deepEqual(senseHints('bank', { before: 'We walked along the ⟦0⟧river⟦1⟧ ', after: '' }), [
+    'river',
+  ])
+  assert.deepEqual(senseHints('bank', { before: 'The ⟦0⟧', after: '⟦1⟧ of the river flooded' }), [
+    'river',
+  ])
+  assert.deepEqual(senseHints('bank', { before: 'The ⟦0⟧', after: '⟦1⟧ account opened' }), ['finance'])
+  assert.deepEqual(senseHints('bank', { before: 'They robbed the ⟦0⟧', after: '⟦1⟧ yesterday' }), [
+    'finance',
+  ])
 })

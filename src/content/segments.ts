@@ -13,7 +13,7 @@ import {
   twitter,
 } from './twitter'
 import { profileBio } from './twitter-profile'
-import { players, meetings, xCaptions } from './caption-selectors'
+import { players, meetingSelector, xCaptions } from './caption-selectors'
 
 export const own = '[data-open-translate]'
 const modalHidden = '[hidden],[inert],[aria-hidden=true]'
@@ -112,7 +112,7 @@ function buildExcluded(base: string, rule?: Rule, keepLinks = false, bio = false
   const captions = rule?.captionSelector
   const value = [
     base,
-    twitter ? xCaptions : Object.hasOwn(meetings, host) && meetings[host],
+    twitter ? xCaptions : meetingSelector(host),
     literal,
     twitter ? (bio ? profileExcluded : tweetExcluded) : siteExclusions(),
     rule?.exclude,
@@ -169,7 +169,7 @@ export function isWebLabel(item: Segment) {
 function blockSelector(include: string) {
   return include ? structural + ',' + include : structural
 }
-function hidden(element: HTMLElement) {
+export function hidden(element: HTMLElement) {
   const style = getComputedStyle(element)
   if (
     style.display === 'none' ||

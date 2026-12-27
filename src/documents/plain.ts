@@ -1,5 +1,5 @@
 import { eachLine } from './lines'
-import { markdownDocument } from './markdown'
+import { markdownDocument, markdownDocumentAsync } from './markdown'
 import type { Lang } from '../shared/languages'
 import { compact, hasWords, marker, stripMarkers } from '../shared/text'
 import {
@@ -7,9 +7,18 @@ import {
   type Mode,
   type Output,
   type Row,
+  MAX_ROW_CHARS,
   createRowLimiter,
   outputRow,
 } from './model'
+
+// Reject grossly oversized raw rows/cues before regex masking or string joins,
+// while still allowing borderline lines that shrink below MAX_ROW_CHARS after
+// trimming, compacting, or placeholder masking.
+const MAX_RAW_ROW_CHARS = MAX_ROW_CHARS * 4
+const YIELD_LINES = 4096
+const YIELD_CHARS = 256 * 1024
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 function isHorizontalBlank(text: string, start: number, end: number) {
   for (let i = start; i < end; i++) {
@@ -19,8 +28,47 @@ function isHorizontalBlank(text: string, start: number, end: number) {
   return true
 }
 
+function isWhitespaceCode(code: number): boolean {
+  if (code <= 32) return code === 32 || (code >= 9 && code <= 13)
+  if (code < 160) return false
+  return (
+    code === 160 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000 ||
+    code === 0xfeff
+  )
+}
+
+function trimmedBounds(text: string, from = 0): [number, number] {
+  let start = from
+  let end = text.length
+  while (start < end && isWhitespaceCode(text.charCodeAt(start))) start++
+  while (end > start && isWhitespaceCode(text.charCodeAt(end - 1))) end--
+  return [start, end]
+}
+
+function findAssDialoguePrefixEnd(line: string): number {
+  if (line.length < 10) return -1
+  const first = line.charCodeAt(0)
+  if (first !== 68 && first !== 100) return -1
+  if (line.slice(0, 9).toLowerCase() !== 'dialogue:') return -1
+  let pos = 9
+  for (let i = 0; i < 9; i++) {
+    const comma = line.indexOf(',', pos)
+    if (comma < 0) return -1
+    pos = comma + 1
+  }
+  return pos
+}
+
 const cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/
 const vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/
+const lrcTimestampPrefix = /^(?:\[\d+:\d+(?:[.:]\d+)?\])+/
 
 type SpanKind = 'text' | 'subtitle' | 'ass' | 'lrc'
 
@@ -60,14 +108,16 @@ const mime: Record<string, string> = {
   vtt: 'text/vtt',
   ass: 'text/x-ssa',
 }
-export function plainDocument(
+
+type PlainDocumentModel = Omit<DocumentModel, 'serialize'> & {
+  serialize: (values: string[], mode: Mode, lang: Lang) => Output
+}
+
+function* plainDocumentSteps(
   text: string,
   extension: string,
-): Omit<DocumentModel, 'serialize'> & {
-  serialize: (values: string[], mode: Mode, lang: Lang) => Output
-} {
-  if (extension === 'md' || extension === 'markdown') return markdownDocument(text, extension)
-  const newline = text.includes('\r\n') ? '\r\n' : '\n'
+): Generator<void, PlainDocumentModel, void> {
+  let hasCrlf = false
   const rows: Row[] = []
   const spans: Span[] = []
   const limit = createRowLimiter()
@@ -76,10 +126,11 @@ export function plainDocument(
     end: number,
     body: string,
     prefix = '',
-    sep = newline,
+    sep = '',
     kind: SpanKind = 'text',
     label?: string,
   ) {
+    if (body.length > MAX_RAW_ROW_CHARS) throw new Error('large')
     const masked = protect(body)
     if (!hasWords(masked.source)) return
     limit.add(masked.source)
@@ -87,6 +138,8 @@ export function plainDocument(
     rows.push({ source: masked.source, display: masked.restore, label })
     spans.push({ start, end, row, prefix, sep, kind })
   }
+  let sinceYieldLines = 0
+  let sinceYieldChars = 0
   if (extension === 'srt' || extension === 'vtt') {
     let inBlock = false
     let skipBlock = false
@@ -94,11 +147,12 @@ export function plainDocument(
     let label = ''
     let spokenStart = -1
     let spokenEnd = -1
+    let spokenChars = 0
     const spoken: string[] = []
     const flushBlock = () => {
       if (inBlock && !skipBlock && timestampFound && spokenStart >= 0) {
         const joined = spoken.length === 1 ? spoken[0] : spoken.join(' ')
-        segment(spokenStart, spokenEnd, compact(joined), '', newline, 'subtitle', label)
+        segment(spokenStart, spokenEnd, compact(joined), '', '', 'subtitle', label)
       }
       inBlock = false
       skipBlock = false
@@ -106,9 +160,18 @@ export function plainDocument(
       label = ''
       spokenStart = -1
       spokenEnd = -1
+      spokenChars = 0
       spoken.length = 0
     }
-    for (const { text: line, start, end } of eachLine(text)) {
+    for (const { text: line, start, end, eol } of eachLine(text)) {
+      if (eol === '\r\n') hasCrlf = true
+      sinceYieldLines++
+      sinceYieldChars += end - start + 1
+      if (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) {
+        sinceYieldLines = 0
+        sinceYieldChars = 0
+        yield
+      }
       if (isHorizontalBlank(text, start, end)) {
         if (inBlock) flushBlock()
         continue
@@ -124,7 +187,7 @@ export function plainDocument(
         continue
       }
       if (!timestampFound) {
-        if (line.includes('-->')) {
+        if (line.length <= MAX_ROW_CHARS && line.includes('-->')) {
           const match = cueTimestamp.exec(line.trim())
           if (match) {
             timestampFound = true
@@ -133,34 +196,66 @@ export function plainDocument(
         }
         continue
       }
+      const [trimStart, trimEnd] = trimmedBounds(line)
+      const trimmedLen = trimEnd - trimStart
+      if (trimmedLen > 0) {
+        spokenChars += (spokenChars > 0 ? 1 : 0) + trimmedLen
+        if (spokenChars > MAX_RAW_ROW_CHARS) throw new Error('large')
+      }
       if (spokenStart < 0) spokenStart = start
       spokenEnd = end
       spoken.push(line)
     }
     if (inBlock) flushBlock()
   } else {
-    for (const { text: line, start, end } of eachLine(text)) {
-      if (!line.trim()) continue
+    for (const { text: line, start, end, eol } of eachLine(text)) {
+      if (eol === '\r\n') hasCrlf = true
+      sinceYieldLines++
+      sinceYieldChars += end - start + 1
+      if (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) {
+        sinceYieldLines = 0
+        sinceYieldChars = 0
+        yield
+      }
+      const [trimStart, trimEnd] = trimmedBounds(line)
+      if (trimStart >= trimEnd) continue
       if (extension === 'ass' || extension === 'ssa') {
-        const match = line.match(/^(Dialogue:\s*(?:[^,]*,){9})(.*)$/i)
-        if (!match) continue
-        const label = match[1]
+        const prefixEnd = findAssDialoguePrefixEnd(line)
+        if (prefixEnd < 0) continue
+        const [bodyStart, bodyEnd] = trimmedBounds(line, prefixEnd)
+        if (bodyEnd - bodyStart > MAX_RAW_ROW_CHARS) throw new Error('large')
+        const header = line.slice(0, prefixEnd)
+        const label = header
           .split(',')
           .slice(1, 3)
           .map((v) => v.trim())
           .join(' → ')
-        segment(start + match[1].length, end, match[2].replace(/\\[Nn]/g, ' '), '', '\\N', 'ass', label)
+        segment(
+          start + prefixEnd,
+          end,
+          line.slice(prefixEnd).replace(/\\[Nn]/g, ' '),
+          '',
+          '\\N',
+          'ass',
+          label,
+        )
       } else if (extension === 'lrc') {
-        const match = line.match(/^((?:\[\d+:\d+(?:[.:]\d+)?\])+)(.+)$/)
-        if (!match) continue
-        segment(start + match[1].length, end, match[2], '', ' / ', 'lrc', match[1])
+        if (line.charCodeAt(0) !== 91) continue
+        const match = lrcTimestampPrefix.exec(line)
+        if (!match || match[0].length === line.length) continue
+        const prefixLen = match[0].length
+        const [bodyStart, bodyEnd] = trimmedBounds(line, prefixLen)
+        if (bodyEnd - bodyStart > MAX_RAW_ROW_CHARS) throw new Error('large')
+        segment(start + prefixLen, end, line.slice(prefixLen), '', ' / ', 'lrc', match[0])
       } else {
-        const prefix = line.match(/^\s*/)?.[0] ?? ''
-        segment(start, end, line.trim(), prefix)
+        if (trimEnd - trimStart > MAX_RAW_ROW_CHARS) throw new Error('large')
+        const prefix = line.slice(0, trimStart)
+        segment(start, end, line.slice(trimStart, trimEnd), prefix)
       }
     }
   }
   limit.finish()
+  const newline = hasCrlf ? '\r\n' : '\n'
   return {
     rows,
     serialize(values, mode) {
@@ -176,7 +271,12 @@ export function plainDocument(
           dst = dst.replace(/\r?\n/g, ' ')
         if (span.kind === 'subtitle') dst = dst.replace(/-->/g, '→')
         const original = text.slice(span.start, span.end)
-        const replacement = outputRow(original, span.prefix + dst, dual ? 'dual' : 'only', span.sep)
+        const replacement = outputRow(
+          original,
+          span.prefix + dst,
+          dual ? 'dual' : 'only',
+          span.sep || newline,
+        )
         if (span.start > cursor) out.push(text.slice(cursor, span.start))
         out.push(replacement)
         cursor = span.end
@@ -189,4 +289,30 @@ export function plainDocument(
       }
     },
   }
+}
+
+export function plainDocument(text: string, extension: string): PlainDocumentModel {
+  if (extension === 'md' || extension === 'markdown') return markdownDocument(text, extension)
+  const gen = plainDocumentSteps(text, extension)
+  let step = gen.next()
+  while (!step.done) step = gen.next()
+  return step.value
+}
+
+export async function plainDocumentAsync(
+  text: string,
+  extension: string,
+  signal?: AbortSignal,
+): Promise<PlainDocumentModel> {
+  if (extension === 'md' || extension === 'markdown')
+    return markdownDocumentAsync(text, extension, signal)
+  if (signal?.aborted) throw new Error('cancelled')
+  const gen = plainDocumentSteps(text, extension)
+  let step = gen.next()
+  while (!step.done) {
+    await tick()
+    if (signal?.aborted) throw new Error('cancelled')
+    step = gen.next()
+  }
+  return step.value
 }
