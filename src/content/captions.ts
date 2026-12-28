@@ -281,8 +281,7 @@ function currentCue(
     for (const el of meeting === selector ? parts.slice(-1) : parts) {
       if (meeting !== selector && el.parentElement?.closest(selector)) continue
       if (include && !el.closest(include)) continue
-      const detected = ownerOf(el)
-      const owner = detected === null && pageLevel ? undefined : detected
+      const owner = pageLevel ? undefined : ownerOf(el)
       if (owner === null || (owner && !selected.includes(owner))) continue
       if (!owner && !pageLevel && (linked || twitter || videos.length > 1)) continue
       if (lines.length && owner !== video) continue

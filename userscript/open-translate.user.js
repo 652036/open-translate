@@ -16352,7 +16352,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       let video2, container, originalTop, lines = [], pageLevel = !linked && (meeting === selector || !!selectorOverride);
       for (let el of meeting === selector ? parts.slice(-1) : parts) {
         if (meeting !== selector && el.parentElement?.closest(selector) || include && !el.closest(include)) continue;
-        let detected = ownerOf(el), owner = detected === null && pageLevel ? void 0 : detected;
+        let owner = pageLevel ? void 0 : ownerOf(el);
         if (owner === null || owner && !selected.includes(owner) || !owner && !pageLevel && (linked || twitter || videos.length > 1) || lines.length && owner !== video2) continue;
         let line = captionText(el, skip2);
         line.trim() && (video2 = owner, originalTop = Math.min(originalTop ?? 1 / 0, el.getBoundingClientRect().top), container ??= el.parentElement && el.parentElement !== document.body ? el.parentElement : el, lines.push(line));

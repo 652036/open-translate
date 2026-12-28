@@ -1684,6 +1684,251 @@ test('two-video custom rule.captionSelector resolves when unlinked and stays str
   captions.setMode('off')
 })
 
+test('single hidden video on Google Meet still resolves unowned cue and places viewport overlay', async () => {
+  resetStandbyEnv('meet.google.com')
+  fakeCaptionSelector = '.iOzk7,.ygicle'
+
+  const stage = new FakeElement('DIV')
+  const v1 = new FakeVideo()
+  v1.visible = false
+  v1.style.display = 'none'
+  const captionBar = new FakeElement('DIV')
+  fakeCaptionEl = new FakeElement('DIV')
+  fakeCaptionEl.textContent = 'Hidden video meeting cue.'
+  fakeCaptionEl.rect = new FakeRect(120, 520, 600, 48)
+  captionBar.append(fakeCaptionEl)
+  stage.append(v1, captionBar)
+  fakeBody.append(stage)
+  fakeVideos = [v1]
+
+  const settings = {
+    ...defaults(),
+    provider: 'google' as const,
+    target: 'zh-CN' as const,
+    subtitles: true,
+  }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const host = (captions as unknown as { host: FakeElement }).host
+  const line = (captions as unknown as { line: FakeElement }).line
+
+  captions.setMode('auto')
+  const cue = (
+    captions as unknown as {
+      current: () => { text: string; video?: unknown; originalTop?: number } | undefined
+    }
+  ).current()
+  assert.equal(cue?.text, 'Hidden video meeting cue.')
+  assert.equal(cue?.video, undefined, 'single hidden video meeting cue must resolve as unowned')
+  assert.equal(cue?.originalTop, 520)
+
+  await advanceTo(100)
+  assert.equal(line.textContent, '译:Hidden video meeting cue.')
+  assert.equal(host.style.position, 'fixed')
+  assert.equal(host.style.width, '1120px')
+  assert.equal(host.style.transform, 'translate3d(640px,514px,0) translate(-50%,-100%)')
+  captions.setMode('off')
+})
+
+test('single seeking video on Microsoft Teams resolves unowned cue and ignores video seeking reset', async () => {
+  resetStandbyEnv('teams.microsoft.com')
+  fakeCaptionSelector = '[data-tid="closed-caption-text"]'
+
+  const stage = new FakeElement('DIV')
+  const v1 = new FakeVideo()
+  v1.seeking = true
+  const captionBar = new FakeElement('DIV')
+  fakeCaptionEl = new FakeElement('DIV')
+  fakeCaptionEl.textContent = 'Teams single seeking video cue.'
+  fakeCaptionEl.rect = new FakeRect(140, 530, 560, 44)
+  captionBar.append(fakeCaptionEl)
+  stage.append(v1, captionBar)
+  fakeBody.append(stage)
+  fakeVideos = [v1]
+
+  const settings = {
+    ...defaults(),
+    provider: 'google' as const,
+    target: 'zh-CN' as const,
+    subtitles: true,
+  }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const host = (captions as unknown as { host: FakeElement }).host
+  const line = (captions as unknown as { line: FakeElement }).line
+
+  captions.setMode('auto')
+  const cue = (
+    captions as unknown as {
+      current: () => { text: string; video?: unknown; originalTop?: number } | undefined
+    }
+  ).current()
+  assert.equal(cue?.text, 'Teams single seeking video cue.')
+  assert.equal(cue?.video, undefined, 'single seeking video Teams cue must resolve as unowned')
+  assert.equal(cue?.originalTop, 530)
+
+  await advanceTo(100)
+  assert.equal(line.textContent, '译:Teams single seeking video cue.')
+  assert.equal(host.style.position, 'fixed')
+
+  dispatchDocEvent('seeking', v1)
+  assert.equal(
+    line.textContent,
+    '译:Teams single seeking video cue.',
+    'seeking event on single video must not reset unowned meeting cue',
+  )
+  captions.setMode('off')
+})
+
+test('single 160x90 self-view video on Google Meet anchors overlay to viewport instead of thumbnail', async () => {
+  resetStandbyEnv('meet.google.com')
+  fakeCaptionSelector = '.iOzk7,.ygicle'
+
+  const stage = new FakeElement('DIV')
+  const selfView = new FakeVideo()
+  selfView.rect = new FakeRect(1080, 580, 160, 90)
+  const captionBar = new FakeElement('DIV')
+  fakeCaptionEl = new FakeElement('DIV')
+  fakeCaptionEl.textContent = 'Self-view tile meeting cue.'
+  fakeCaptionEl.rect = new FakeRect(120, 520, 600, 48)
+  captionBar.append(fakeCaptionEl)
+  stage.append(selfView, captionBar)
+  fakeBody.append(stage)
+  fakeVideos = [selfView]
+
+  const settings = {
+    ...defaults(),
+    provider: 'google' as const,
+    target: 'zh-CN' as const,
+    subtitles: true,
+  }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const host = (captions as unknown as { host: FakeElement }).host
+  const line = (captions as unknown as { line: FakeElement }).line
+
+  captions.setMode('auto')
+  const cue = (
+    captions as unknown as {
+      current: () => { text: string; video?: unknown; rect: FakeRect; originalTop?: number } | undefined
+    }
+  ).current()
+  assert.equal(cue?.text, 'Self-view tile meeting cue.')
+  assert.equal(cue?.video, undefined, 'single self-view video meeting cue must resolve as unowned')
+  assert.equal(cue?.rect.width, 1280, 'unowned meeting cue must use viewport width')
+  assert.equal(cue?.rect.height, 720, 'unowned meeting cue must use viewport height')
+  assert.equal(cue?.originalTop, 520)
+
+  await advanceTo(100)
+  assert.equal(line.textContent, '译:Self-view tile meeting cue.')
+  assert.equal(host.style.position, 'fixed')
+  assert.equal(
+    host.style.width,
+    '1120px',
+    'CaptionAnchor.place must size unowned meeting overlay to viewport, not 160x90 thumbnail',
+  )
+  assert.equal(host.style.transform, 'translate3d(640px,514px,0) translate(-50%,-100%)')
+  captions.setMode('off')
+})
+
+test('single-video custom rule.captionSelector stays unowned when unlinked and keeps video ownership when linked', async () => {
+  resetStandbyEnv('app.internal.example')
+  fakeCaptionSelector = '.spa-live-caption'
+
+  const appRoot = new FakeElement('DIV')
+  const v1 = new FakeVideo()
+  v1.rect = new FakeRect(20, 20, 160, 90)
+  const captionWrap = new FakeElement('DIV')
+  fakeCaptionEl = new FakeElement('DIV')
+  fakeCaptionEl.textContent = 'Single-video custom cue.'
+  fakeCaptionEl.rect = new FakeRect(100, 540, 500, 40)
+  captionWrap.append(fakeCaptionEl)
+  appRoot.append(v1, captionWrap)
+  fakeBody.append(appRoot)
+  fakeVideos = [v1]
+
+  const settings = {
+    ...defaults(),
+    provider: 'google' as const,
+    target: 'zh-CN' as const,
+    subtitles: true,
+  }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  captions.rule = {
+    domain: 'app.internal.example',
+    action: 'manual',
+    captionSelector: '.spa-live-caption',
+  }
+  const host = (captions as unknown as { host: FakeElement }).host
+  const line = (captions as unknown as { line: FakeElement }).line
+
+  // Unlinked (auto) mode keeps custom captionSelector unowned and viewport-anchored.
+  captions.setMode('auto')
+  const autoCue = (
+    captions as unknown as {
+      current: () => { text: string; video?: unknown; rect: FakeRect; originalTop?: number } | undefined
+    }
+  ).current()
+  assert.equal(autoCue?.text, 'Single-video custom cue.')
+  assert.equal(autoCue?.video, undefined)
+  assert.equal(autoCue?.rect.width, 1280)
+  assert.equal(autoCue?.originalTop, 540)
+
+  await advanceTo(100)
+  assert.equal(line.textContent, '译:Single-video custom cue.')
+  assert.equal(host.style.position, 'fixed')
+  assert.equal(host.style.width, '1120px')
+
+  v1.seeking = true
+  const autoSeekingCue = (
+    captions as unknown as {
+      current: () => { text: string; video?: unknown } | undefined
+    }
+  ).current()
+  assert.equal(autoSeekingCue?.text, 'Single-video custom cue.')
+  assert.equal(autoSeekingCue?.video, undefined)
+
+  // Linked (page) mode preserves strict ownerOf video scoping.
+  v1.seeking = false
+  captions.setMode('page')
+  const linkedCue = (
+    captions as unknown as {
+      current: () => { text: string; video?: unknown; rect: FakeRect } | undefined
+    }
+  ).current()
+  assert.equal(linkedCue?.text, 'Single-video custom cue.')
+  assert.equal(linkedCue?.video, v1, 'linked page mode must bind to the owning single video')
+  assert.equal(linkedCue?.rect.width, 160)
+
+  v1.seeking = true
+  const linkedSeekingCue = (
+    captions as unknown as { current: () => { text: string } | undefined }
+  ).current()
+  assert.equal(
+    linkedSeekingCue,
+    undefined,
+    'linked page mode must drop cue when the owning video is seeking',
+  )
+  captions.setMode('off')
+})
+
 test('unified meeting host helper recognizes teams.cloud.microsoft, zoom.us subdomains, and preserves webex.com exclusion', async () => {
   assert.equal(meetingSelector('meet.google.com'), '.iOzk7,.ygicle')
   assert.equal(meetingSelector('teams.microsoft.com'), '[data-tid="closed-caption-text"]')
