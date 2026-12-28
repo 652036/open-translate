@@ -50,10 +50,12 @@ import {
   DEFAULT_OVERLAY_STYLE,
   ocrLanguages,
   overlayImage,
+  resolveStyle,
   type OCRLanguage,
   type OverlayAlign,
   type OverlayBackgroundMode,
   type OverlayFontFamily,
+  type OverlayImageFormat,
   type OverlayPadding,
   type OverlayStyle,
 } from '../documents/vision'
@@ -94,6 +96,8 @@ export function pageOverlaySignature(indices: number[], values: string[], muted?
   return JSON.stringify(indices.map((i) => (muted.has(i) ? null : (values[i] ?? ''))))
 }
 
+export const OVERLAY_STYLE_STORAGE_KEY = 'open-translate.overlayStyle.v1'
+
 function isCustomOverlayStyle(style: OverlayStyle) {
   return (
     style.background !== DEFAULT_OVERLAY_STYLE.background ||
@@ -105,6 +109,41 @@ function isCustomOverlayStyle(style: OverlayStyle) {
     Boolean(style.backgroundColor) ||
     Boolean(style.textColor)
   )
+}
+
+function loadOverlayStyle(): OverlayStyle {
+  try {
+    const raw = window.localStorage?.getItem(OVERLAY_STYLE_STORAGE_KEY)
+    if (!raw) return DEFAULT_OVERLAY_STYLE
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return DEFAULT_OVERLAY_STYLE
+    return resolveStyle(parsed as Partial<OverlayStyle>)
+  } catch {
+    return DEFAULT_OVERLAY_STYLE
+  }
+}
+
+function saveOverlayStyle(style: OverlayStyle) {
+  try {
+    if (!isCustomOverlayStyle(style)) window.localStorage?.removeItem(OVERLAY_STYLE_STORAGE_KEY)
+    else window.localStorage?.setItem(OVERLAY_STYLE_STORAGE_KEY, JSON.stringify(style))
+  } catch {
+    /* Ignore storage quota or restricted storage errors. */
+  }
+}
+
+function isEditableElement(node: EventTarget | null): boolean {
+  if (!(node instanceof HTMLElement)) return false
+  if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.isContentEditable) return true
+  return Boolean(node.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]'))
+}
+
+function normalizePastedImage(file: File): File {
+  const ext = fileType(file.name)
+  if (['png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(ext)) return file
+  const sub = /^image\/(png|jpeg|webp|bmp)$/i.exec(file.type)?.[1]?.toLowerCase()
+  const fallbackExt = sub === 'jpeg' ? 'jpg' : (sub ?? 'png')
+  return new File([file], `pasted.${fallbackExt}`, { type: file.type || 'image/png' })
 }
 
 export const ZOOM_STEPS = ['fit', 1, 1.5, 2] as const
@@ -658,7 +697,12 @@ export function Documents({
   const [sourceDraft, setSourceDraft] = useState('')
   const [stale, setStale] = useState<Set<number>>(() => new Set())
   const [muted, setMuted] = useState<Set<number>>(() => new Set())
-  const [overlayStyle, setOverlayStyle] = useState<OverlayStyle>(DEFAULT_OVERLAY_STYLE)
+  const [overlayStyle, setOverlayStyleState] = useState<OverlayStyle>(loadOverlayStyle)
+  const setOverlayStyle = (next: OverlayStyle) => {
+    const resolved = resolveStyle(next)
+    setOverlayStyleState(resolved)
+    saveOverlayStyle(resolved)
+  }
   const [dragging, drag] = useState(false)
   const [printing, print] = useState(false)
   const [activeRow, setActiveRow] = useState<number | null>(null)
@@ -819,7 +863,6 @@ export function Documents({
     if (clearDocumentEdits) {
       setSourceEdits({})
       setMuted(new Set())
-      setOverlayStyle(DEFAULT_OVERLAY_STYLE)
     }
     go(1)
   }
@@ -917,15 +960,32 @@ export function Documents({
   useEffect(() => {
     if (!active) return
     const paste = (e: ClipboardEvent) => {
-      const item = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'))
-      if (!busy && !model && item) {
-        e.preventDefault()
-        void load(item)
-      }
+      if (isEditableElement(e.target) || isEditableElement(document.activeElement)) return
+      const fromFiles = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'))
+      const fromItems =
+        fromFiles ??
+        Array.from(e.clipboardData?.items ?? [])
+          .find((it) => it.kind === 'file' && it.type.startsWith('image/'))
+          ?.getAsFile() ??
+        undefined
+      if (busy || !fromItems) return
+      e.preventDefault()
+      if (
+        model &&
+        keepAlive &&
+        !confirm(
+          t(
+            '当前有未保存的译文或编辑内容，是否替换为粘贴的图片？',
+            'Replace the current document with the pasted image? Unsaved translations and edits will be lost.',
+          ),
+        )
+      )
+        return
+      void load(normalizePastedImage(fromItems))
     }
     document.addEventListener('paste', paste)
     return () => document.removeEventListener('paste', paste)
-  }, [active, busy, model])
+  }, [active, busy, model, keepAlive, s.locale])
   useEffect(() => {
     if (!printing) return
     let frame1 = 0
@@ -970,7 +1030,7 @@ export function Documents({
         return
       }
       setModel(parsed)
-      selectExport(parsed.layoutPdf ? 'layout' : 'original')
+      selectExport(parsed.layoutPdf ? 'layout' : parsed.image ? 'png' : 'original')
       setValues(Array(parsed.rows.length).fill(''))
     } catch (e) {
       if (!controller.signal.aborted)
@@ -1065,6 +1125,45 @@ export function Documents({
           { rows, style: overlayStyle, muted },
         )
         if (!signal.aborted) download(toBlob(output), filename + '.pdf')
+      } catch (e) {
+        if (!signal.aborted && codeOf(e) !== 'cancelled') error(e)
+      } finally {
+        if (!signal.aborted) setStatus('idle')
+      }
+      return
+    }
+    if ((exportAs === 'png' || exportAs === 'webp' || exportAs === 'jpeg') && model.image) {
+      const controller = new AbortController()
+      parsing.current = controller
+      const { signal } = controller
+      setStatus('export')
+      setProgress(0)
+      try {
+        const src = await model.image(page, signal)
+        if (signal.aborted) return
+        const pageEntries = pageOverlayEntries(rows, page)
+        const pageValues = pageEntries.indices.map((i) => values[i] ?? '')
+        const pageMuted = pageEntries.indices.map((i) => muted.has(i))
+        const options =
+          isCustomOverlayStyle(overlayStyle) || pageMuted.some(Boolean)
+            ? { style: overlayStyle, muted: pageMuted }
+            : undefined
+        const mime: OverlayImageFormat =
+          exportAs === 'webp' ? 'image/webp' : exportAs === 'jpeg' ? 'image/jpeg' : 'image/png'
+        const quality = exportAs === 'png' ? undefined : 0.92
+        const dataUrl = await overlayImage(
+          src,
+          pageEntries.rows,
+          pageValues,
+          false,
+          options,
+          mime,
+          quality,
+        )
+        if (!signal.aborted) {
+          const outExt = exportAs === 'jpeg' ? 'jpg' : exportAs
+          download(dataUrlToBlob(dataUrl), filename + '.' + outExt)
+        }
       } catch (e) {
         if (!signal.aborted && codeOf(e) !== 'cancelled') error(e)
       } finally {
@@ -1709,10 +1808,12 @@ export function Documents({
           <section class="card foot-row doc-export">
             <small>
               {status === 'export'
-                ? t('正在本机生成 PDF', 'Creating PDF locally') +
-                  ' · ' +
-                  Math.round(progress * 100) +
-                  '%'
+                ? exportAs === 'png' || exportAs === 'webp' || exportAs === 'jpeg'
+                  ? t('正在本机生成译图…', 'Rendering overlay image locally…')
+                  : t('正在本机生成 PDF', 'Creating PDF locally') +
+                    ' · ' +
+                    Math.round(progress * 100) +
+                    '%'
                 : exportAs === 'layout'
                   ? t(
                       '保留版面并添加可检索文字。未译处保留原文，请复核识别结果。',
@@ -1743,6 +1844,9 @@ export function Documents({
               >
                 {model.layoutPdf && <option value="layout">{t('可检索 PDF', 'Searchable PDF')}</option>}
                 {model.layoutPdf && <option value="raster">{t('图像 PDF', 'Image PDF')}</option>}
+                {model.image && !model.layoutPdf && <option value="png">PNG</option>}
+                {model.image && !model.layoutPdf && <option value="webp">WebP</option>}
+                {model.image && !model.layoutPdf && <option value="jpeg">JPEG</option>}
                 <option value="original">{formatted ? ext.toUpperCase() : 'TXT'}</option>
                 {formatted && ext !== 'txt' && <option value="txt">TXT</option>}
                 <option value="html">HTML</option>

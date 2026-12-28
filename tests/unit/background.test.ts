@@ -569,6 +569,44 @@ describe('background storage and service worker', () => {
     assert.equal(env.sessionStore.has('ot.handoffs.v1'), false)
   })
 
+  test('sendImage accepts PNG, WebP, and JPEG data URLs with matching extensions and rejects invalid or oversized payloads', async () => {
+    const { transferredFile } = await import('../../src/documents')
+    const cases: Array<[string, string, string]> = [
+      ['data:image/png;base64,AAAA', 'screenshot.png', 'image/png'],
+      ['data:image/webp;base64,AAAA', 'screenshot.webp', 'image/webp'],
+      ['data:image/jpeg;base64,AAAA', 'screenshot.jpg', 'image/jpeg'],
+    ]
+
+    for (const [data, expectedName, expectedMime] of cases) {
+      const sent = await env.dispatchMessage({ type: 'sendImage', data })
+      assert.equal(sent.ok, true)
+      const token = new URL(env.createdTabs.at(-1)!.url!).hash.split('import=')[1]
+      const consumed = await env.dispatchMessage<{ kind: 'image'; name: string; data: string }>({
+        type: 'consume',
+        data: token,
+      })
+      assert.equal(consumed.ok, true)
+      assert.equal(consumed.value?.name, expectedName)
+      const file = await transferredFile(consumed.value!)
+      assert.equal(file.name, expectedName)
+      assert.equal(file.type, expectedMime)
+    }
+
+    const badMime = await env.dispatchMessage({
+      type: 'sendImage',
+      data: 'data:image/svg+xml;base64,AAAA',
+    })
+    assert.equal(badMime.ok, false)
+    assert.equal(badMime.error, 'large')
+
+    const tooLarge = await env.dispatchMessage({
+      type: 'sendImage',
+      data: 'data:image/jpeg;base64,' + 'A'.repeat(7_500_000),
+    })
+    assert.equal(tooLarge.ok, false)
+    assert.equal(tooLarge.error, 'large')
+  })
+
   test('a failed tab open clears the pending transfer and preserves unrelated session data', async (t) => {
     env.sessionStore.set('other', { value: 1 })
     env.sessionStore.set('ot.handoffs.v1', [{ key: 'other', created: 0, size: 4 }, null])

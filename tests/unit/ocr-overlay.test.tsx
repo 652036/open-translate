@@ -604,3 +604,249 @@ test('Documents supports inline OCR source editing, validation, per-row re-trans
     await dom.restore()
   }
 })
+
+test('Documents defaults image export to PNG, offers WebP/JPEG, persists overlayStyle, and supports clipboard paste replacement', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#documents' })
+  const chromeEnv = installChromeFake()
+  const prevImage = Object.getOwnPropertyDescriptor(globalThis, 'Image')
+  const prevConfirm = Object.getOwnPropertyDescriptor(globalThis, 'confirm')
+  const prevCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL')
+  const prevRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL')
+
+  try {
+    installRecordingCanvas(document)
+    Object.defineProperty(globalThis, 'Image', {
+      value: class FakeImage {
+        src = ''
+        width = 300
+        height = 200
+        async decode() {}
+      },
+      configurable: true,
+      writable: true,
+    })
+
+    const downloads: Array<{ filename: string; type: string }> = []
+    const blobUrls = new Map<string, Blob>()
+    let urlSeq = 0
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: (blob: Blob) => {
+        const id = `blob:test-${++urlSeq}`
+        blobUrls.set(id, blob)
+        return id
+      },
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: () => {},
+      configurable: true,
+      writable: true,
+    })
+
+    const origAnchorClick = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.download) {
+        downloads.push({
+          filename: this.download,
+          type: blobUrls.get(this.href)?.type ?? '',
+        })
+      }
+    }
+
+    const config: Config = {
+      settings: defaults('en-US'),
+      approved: true,
+      configured: [],
+    }
+    chromeEnv.setRuntimeSendHandler((msg) => {
+      const m = msg as { type: string; data: unknown }
+      if (m.type === 'config') return { ok: true, value: structuredClone(config) }
+      if (m.type === 'translate') {
+        const batch = m.data as { text: string }
+        return { ok: true, value: { text: '译:' + batch.text } }
+      }
+      return { ok: true, value: true }
+    })
+
+    const { Provider } = await import('../../src/ui/common')
+    const { Documents, OVERLAY_STYLE_STORAGE_KEY } = await import('../../src/ui/documents')
+
+    const parsedFiles: string[] = []
+    const mockImageParse = async (file: File): Promise<DocumentModel> => {
+      parsedFiles.push(file.name)
+      return {
+        rows: [
+          {
+            source: `Text from ${file.name}`,
+            section: 1,
+            box: { x: 0.1, y: 0.1, width: 0.5, height: 0.2 },
+          },
+        ],
+        pages: 1,
+        image: async () => 'data:image/png;base64,AAAA',
+        serialize: (values, mode, _lang, _signal, options) =>
+          asText(options?.rows ?? [], values, mode, options?.muted),
+      }
+    }
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(
+      <Provider>
+        <Documents images={true} active={true} parse={mockImageParse} />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+
+    // 1. Load first image -> bottom export bar defaults to PNG and offers PNG, WebP, JPEG + text formats
+    const loadViaInput = async (name: string) => {
+      const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement
+      const imgFile = new File(['png'], name, { type: 'image/png' })
+      Object.defineProperty(fileInput, 'files', { value: [imgFile], configurable: true })
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+      await flush(25)
+    }
+
+    await loadViaInput('shot1.png')
+    const exportSelect = () =>
+      container.querySelector('select[aria-label="Export format"]') as HTMLSelectElement
+    assert.equal(exportSelect().value, 'png')
+    const optionValues = [...exportSelect().options].map((o) => o.value)
+    assert.deepEqual(optionValues, ['png', 'webp', 'jpeg', 'original', 'html', 'print'])
+
+    // Translate so export button becomes enabled
+    const translateBtn = [...container.querySelectorAll('button.primary')].find((b) =>
+      /Translate all/i.test(b.textContent ?? ''),
+    ) as HTMLButtonElement
+    translateBtn.click()
+    await flush(30)
+
+    // Export as PNG, WebP, and JPEG from the bottom export bar
+    const exportBtn = () =>
+      [...container.querySelectorAll('.doc-export button.primary')][0] as HTMLButtonElement
+    exportBtn().click()
+    await flush(25)
+    assert.equal(downloads.at(-1)?.filename, 'shot1.bilingual.png')
+    assert.equal(downloads.at(-1)?.type, 'image/png')
+
+    exportSelect().value = 'webp'
+    exportSelect().dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(10)
+    exportBtn().click()
+    await flush(25)
+    assert.equal(downloads.at(-1)?.filename, 'shot1.bilingual.webp')
+    assert.equal(downloads.at(-1)?.type, 'image/webp')
+
+    exportSelect().value = 'jpeg'
+    exportSelect().dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(10)
+    exportBtn().click()
+    await flush(25)
+    assert.equal(downloads.at(-1)?.filename, 'shot1.bilingual.jpg')
+    assert.equal(downloads.at(-1)?.type, 'image/jpeg')
+
+    // 2. Customize overlay style -> saved to localStorage and retained across second image and remount
+    const overlayTab = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Overlay',
+    ) as HTMLButtonElement
+    overlayTab.click()
+    await flush(20)
+
+    const bgSelect = container.querySelector('select[aria-label="Background mode"]') as HTMLSelectElement
+    bgSelect.value = 'translucent'
+    bgSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.ok(window.localStorage.getItem(OVERLAY_STYLE_STORAGE_KEY)?.includes('translucent'))
+
+    // 3. Clipboard paste while keepAlive is true asks confirmation; cancel keeps current doc, accept replaces
+    let confirmCalls = 0
+    let confirmResult = false
+    Object.defineProperty(globalThis, 'confirm', {
+      value: () => {
+        confirmCalls++
+        return confirmResult
+      },
+      configurable: true,
+      writable: true,
+    })
+
+    const dispatchPaste = (file: File, target: EventTarget = document) => {
+      const ev = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent
+      Object.defineProperty(ev, 'clipboardData', {
+        value: { files: [file], items: [] },
+        configurable: true,
+      })
+      target.dispatchEvent(ev)
+      return ev
+    }
+
+    // Paste inside an <input> must be ignored
+    const tempInput = document.createElement('input')
+    document.body.append(tempInput)
+    tempInput.focus()
+    dispatchPaste(new File(['img'], 'ignored.png', { type: 'image/png' }), tempInput)
+    await flush(15)
+    assert.equal(confirmCalls, 0)
+    assert.deepEqual(parsedFiles, ['shot1.png'])
+    tempInput.remove()
+
+    // Paste on document with keepAlive=true and confirm=false -> rejected
+    confirmResult = false
+    dispatchPaste(new File(['img'], 'shot2.png', { type: 'image/png' }))
+    await flush(15)
+    assert.equal(confirmCalls, 1)
+    assert.deepEqual(parsedFiles, ['shot1.png'])
+
+    // Paste on document with keepAlive=true and confirm=true -> replaces document
+    confirmResult = true
+    dispatchPaste(new File(['img'], 'shot2.png', { type: 'image/png' }))
+    await flush(25)
+    assert.equal(confirmCalls, 2)
+    assert.deepEqual(parsedFiles, ['shot1.png', 'shot2.png'])
+
+    // Paste on document with keepAlive=false (no translations yet) -> replaces immediately without confirm
+    dispatchPaste(new File(['img'], 'shot3.png', { type: 'image/png' }))
+    await flush(25)
+    assert.equal(confirmCalls, 2)
+    assert.deepEqual(parsedFiles, ['shot1.png', 'shot2.png', 'shot3.png'])
+
+    // Remount Documents -> persisted overlayStyle is restored from localStorage
+    render(null, container)
+    await flush(15)
+    render(
+      <Provider>
+        <Documents images={true} active={true} parse={mockImageParse} />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+    await loadViaInput('shot4.png')
+    const translateBtn2 = [...container.querySelectorAll('button.primary')].find((b) =>
+      /Translate all/i.test(b.textContent ?? ''),
+    ) as HTMLButtonElement
+    translateBtn2.click()
+    await flush(30)
+    const overlayTab2 = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Overlay',
+    ) as HTMLButtonElement
+    overlayTab2.click()
+    await flush(20)
+    const restoredBg = container.querySelector(
+      'select[aria-label="Background mode"]',
+    ) as HTMLSelectElement
+    assert.equal(restoredBg.value, 'translucent')
+
+    HTMLAnchorElement.prototype.click = origAnchorClick
+    render(null, container)
+    await flush(15)
+  } finally {
+    if (prevImage) Object.defineProperty(globalThis, 'Image', prevImage)
+    if (prevConfirm) Object.defineProperty(globalThis, 'confirm', prevConfirm)
+    if (prevCreateObjectURL) Object.defineProperty(URL, 'createObjectURL', prevCreateObjectURL)
+    if (prevRevokeObjectURL) Object.defineProperty(URL, 'revokeObjectURL', prevRevokeObjectURL)
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

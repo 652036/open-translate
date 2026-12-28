@@ -37,8 +37,11 @@ export async function parseFile(
 
 export async function transferredFile(item: Handoff, signal?: AbortSignal) {
   if (item.data) {
-    const data = Uint8Array.from(atob(item.data.split(',')[1]), (c) => c.charCodeAt(0))
-    return new File([data], item.name, { type: 'image/png' })
+    const [header, body = ''] = item.data.split(',', 2)
+    const mime =
+      /^data:(image\/(?:png|webp|jpeg));base64$/i.exec(header)?.[1]?.toLowerCase() || 'image/png'
+    const data = Uint8Array.from(atob(body), (c) => c.charCodeAt(0))
+    return new File([data], item.name, { type: mime })
   }
   if (!item.url || !/^https?:\/\//.test(item.url)) throw new Error('invalid')
   const url = new URL(item.url)
