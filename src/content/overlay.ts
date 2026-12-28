@@ -252,7 +252,7 @@ export class Overlay {
     text: string,
     rect: DOMRect,
     draft?: Draft,
-    context?: { localContext?: string | LocalWindow; frame?: SelectionFrame },
+    context?: { localContext?: string | LocalWindow; frame?: SelectionFrame; sentence?: string },
   ) {
     const s = this.s
     const target = draft ? s.writing : s.target
@@ -284,7 +284,15 @@ export class Overlay {
       })
       const save = button(this.t('收藏', 'Save'), async () => {
         try {
-          await rpc('add', { original: text, translation: result, source, target })
+          await rpc('add', {
+            original: text,
+            translation: result,
+            source,
+            target,
+            ...(context?.sentence ? { context: context.sentence } : {}),
+            ...(document.title ? { pageTitle: document.title } : {}),
+            ...(location.href ? { url: location.href } : {}),
+          })
           save.textContent = this.t('已收藏', 'Saved')
         } catch (err) {
           this.error(err)

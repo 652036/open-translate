@@ -975,8 +975,26 @@
   __iconData23.node;
   var EyeOff = createLucideIcon(__iconData23);
 
-  // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
+  // node_modules/lucide-preact/dist/esm/icons/eye.mjs
   var __iconData24 = {
+    name: "eye",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+          key: "1nclc0"
+        }
+      ],
+      ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
+    ]
+  };
+  __iconData24.node;
+  var Eye = createLucideIcon(__iconData24);
+
+  // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
+  var __iconData25 = {
     name: "file-text",
     size: 24,
     node: [
@@ -993,11 +1011,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData24.node;
-  var FileText = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var FileText = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -1012,11 +1030,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData25.node;
-  var FlaskConical = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var FlaskConical = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "info",
     size: 24,
     node: [
@@ -1025,11 +1043,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData26.node;
-  var Info = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Info = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1043,11 +1061,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData27.node;
-  var KeyRound = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var KeyRound = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1062,11 +1080,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData28.node;
-  var Keyboard = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var Keyboard = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "languages",
     size: 24,
     node: [
@@ -1078,11 +1096,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData29.node;
-  var Languages = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var Languages = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1091,21 +1109,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData30.node;
-  var ListFilter = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var ListFilter = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData31.node;
-  var LoaderCircle = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var LoaderCircle = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1114,11 +1132,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData32.node;
-  var Monitor = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var Monitor = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1131,11 +1149,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var MousePointer2 = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var MousePointer2 = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1149,11 +1167,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData34.node;
-  var Pencil = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pencil = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1169,11 +1187,11 @@
       ]
     ]
   };
-  __iconData35.node;
-  var PinOff = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var PinOff = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "pin",
     size: 24,
     node: [
@@ -1187,11 +1205,11 @@
       ]
     ]
   };
-  __iconData36.node;
-  var Pin = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var Pin = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData37 = {
+  var __iconData38 = {
     name: "plus",
     size: 24,
     node: [
@@ -1199,11 +1217,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData37.node;
-  var Plus = createLucideIcon(__iconData37);
+  __iconData38.node;
+  var Plus = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData38 = {
+  var __iconData39 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1213,11 +1231,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData38.node;
-  var RefreshCw = createLucideIcon(__iconData38);
+  __iconData39.node;
+  var RefreshCw = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
-  var __iconData39 = {
+  var __iconData40 = {
     name: "rotate-ccw-clock",
     size: 24,
     node: [
@@ -1227,11 +1245,11 @@
     ],
     aliases: ["history"]
   };
-  __iconData39.node;
-  var RotateCcwClock = createLucideIcon(__iconData39);
+  __iconData40.node;
+  var RotateCcwClock = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData40 = {
+  var __iconData41 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1239,11 +1257,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData40.node;
-  var RotateCcw = createLucideIcon(__iconData40);
+  __iconData41.node;
+  var RotateCcw = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
-  var __iconData41 = {
+  var __iconData42 = {
     name: "rotate-cw",
     size: 24,
     node: [
@@ -1251,11 +1269,11 @@
       ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
     ]
   };
-  __iconData41.node;
-  var RotateCw = createLucideIcon(__iconData41);
+  __iconData42.node;
+  var RotateCw = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData42 = {
+  var __iconData43 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1266,11 +1284,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData42.node;
-  var ScanLine = createLucideIcon(__iconData42);
+  __iconData43.node;
+  var ScanLine = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData43 = {
+  var __iconData44 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1283,11 +1301,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData43.node;
-  var ScanText = createLucideIcon(__iconData43);
+  __iconData44.node;
+  var ScanText = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData44 = {
+  var __iconData45 = {
     name: "search",
     size: 24,
     node: [
@@ -1295,11 +1313,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData44.node;
-  var Search = createLucideIcon(__iconData44);
+  __iconData45.node;
+  var Search = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData45 = {
+  var __iconData46 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1309,11 +1327,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData45.node;
-  var Settings2 = createLucideIcon(__iconData45);
+  __iconData46.node;
+  var Settings2 = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData46 = {
+  var __iconData47 = {
     name: "settings",
     size: 24,
     node: [
@@ -1327,11 +1345,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData46.node;
-  var Settings = createLucideIcon(__iconData46);
+  __iconData47.node;
+  var Settings = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData47 = {
+  var __iconData48 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1345,11 +1363,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData47.node;
-  var ShieldCheck = createLucideIcon(__iconData47);
+  __iconData48.node;
+  var ShieldCheck = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData48 = {
+  var __iconData49 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1364,20 +1382,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData48.node;
-  var SlidersHorizontal = createLucideIcon(__iconData48);
+  __iconData49.node;
+  var SlidersHorizontal = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData49 = {
+  var __iconData50 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData49.node;
-  var Square = createLucideIcon(__iconData49);
+  __iconData50.node;
+  var Square = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData50 = {
+  var __iconData51 = {
     name: "star",
     size: 24,
     node: [
@@ -1390,11 +1408,29 @@
       ]
     ]
   };
-  __iconData50.node;
-  var Star = createLucideIcon(__iconData50);
+  __iconData51.node;
+  var Star = createLucideIcon(__iconData51);
+
+  // node_modules/lucide-preact/dist/esm/icons/tag.mjs
+  var __iconData52 = {
+    name: "tag",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z",
+          key: "vktsd0"
+        }
+      ],
+      ["circle", { cx: "7.5", cy: "7.5", r: ".5", fill: "currentColor", key: "kqv944" }]
+    ]
+  };
+  __iconData52.node;
+  var Tag = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData51 = {
+  var __iconData53 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1405,11 +1441,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData51.node;
-  var TextCursorInput = createLucideIcon(__iconData51);
+  __iconData53.node;
+  var TextCursorInput = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData52 = {
+  var __iconData54 = {
     name: "trash",
     size: 24,
     node: [
@@ -1421,11 +1457,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData52.node;
-  var Trash = createLucideIcon(__iconData52);
+  __iconData54.node;
+  var Trash = createLucideIcon(__iconData54);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData53 = {
+  var __iconData55 = {
     name: "upload",
     size: 24,
     node: [
@@ -1434,11 +1470,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData53.node;
-  var Upload = createLucideIcon(__iconData53);
+  __iconData55.node;
+  var Upload = createLucideIcon(__iconData55);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData54 = {
+  var __iconData56 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1453,11 +1489,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData54.node;
-  var Volume2 = createLucideIcon(__iconData54);
+  __iconData56.node;
+  var Volume2 = createLucideIcon(__iconData56);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData55 = {
+  var __iconData57 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1478,11 +1514,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData55.node;
-  var WandSparkles = createLucideIcon(__iconData55);
+  __iconData57.node;
+  var WandSparkles = createLucideIcon(__iconData57);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData56 = {
+  var __iconData58 = {
     name: "x",
     size: 24,
     node: [
@@ -1490,8 +1526,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData56.node;
-  var X = createLucideIcon(__iconData56);
+  __iconData58.node;
+  var X = createLucideIcon(__iconData58);
 
   // src/shared/catalog.ts
   var engines = {
@@ -3638,6 +3674,80 @@
     ] });
   }
 
+  // src/shared/srs.ts
+  function roundEase(value) {
+    return Math.round(Math.max(1.3, value) * 100) / 100;
+  }
+  function sm2(card, grade, now = Date.now()) {
+    let prevReps = typeof card.reps == "number" && card.reps >= 0 ? Math.floor(card.reps) : 0, prevInterval = typeof card.interval == "number" && card.interval >= 0 ? card.interval : 0, prevEase = typeof card.ease == "number" && Number.isFinite(card.ease) && card.ease >= 1.3 ? card.ease : 2.5, prevLapses = typeof card.lapses == "number" && card.lapses >= 0 ? Math.floor(card.lapses) : 0;
+    if (grade === "again")
+      return {
+        reps: 0,
+        interval: 0,
+        ease: roundEase(prevEase - 0.2),
+        due: now + 6e5,
+        lapses: prevLapses + 1
+      };
+    let interval, ease = prevEase;
+    return grade === "hard" ? (ease = roundEase(prevEase - 0.15), interval = prevReps === 0 ? 1 : Math.max(prevInterval + 1, Math.round(prevInterval * 1.2))) : grade === "good" ? prevReps === 0 ? interval = 1 : prevReps === 1 ? interval = 6 : interval = Math.max(prevInterval + 1, Math.round(prevInterval * prevEase)) : (ease = roundEase(prevEase + 0.15), prevReps === 0 ? interval = 4 : prevReps === 1 ? interval = Math.max(7, Math.round(6 * 1.3)) : interval = Math.max(prevInterval + 2, Math.round(prevInterval * prevEase * 1.3))), interval = Math.min(36500, interval), {
+      reps: prevReps + 1,
+      interval,
+      ease,
+      due: now + interval * 864e5,
+      lapses: prevLapses
+    };
+  }
+  function isDue(card, now = Date.now()) {
+    return typeof card.due != "number" || !Number.isFinite(card.due) || card.due <= now;
+  }
+  function buildReviewQueue(items, now = Date.now()) {
+    let byDue = (a4, b) => {
+      let da = typeof a4.due == "number" && Number.isFinite(a4.due) ? a4.due : 0, db = typeof b.due == "number" && Number.isFinite(b.due) ? b.due : 0;
+      return da - db || a4.created - b.created;
+    }, dueItems = items.filter((item) => isDue(item, now)).sort(byDue);
+    return dueItems.length ? dueItems : [...items].sort(byDue);
+  }
+  function formatInterval(days, locale) {
+    if (days <= 0) return locale === "zh" ? "10 分钟" : "10m";
+    if (days === 1) return locale === "zh" ? "1 天" : "1d";
+    if (days < 30) return locale === "zh" ? `${days} 天` : `${days}d`;
+    if (days < 365) {
+      let months2 = Math.round(days / 30 * 10) / 10;
+      return locale === "zh" ? `${months2} 个月` : `${months2}mo`;
+    }
+    let years = Math.round(days / 365 * 10) / 10;
+    return locale === "zh" ? `${years} 年` : `${years}y`;
+  }
+  function safeHttpUrl(raw) {
+    if (typeof raw != "string") return;
+    let trimmed = raw.trim();
+    if (trimmed)
+      try {
+        let url = new URL(trimmed);
+        return url.protocol !== "http:" && url.protocol !== "https:" ? void 0 : url.href;
+      } catch {
+        return;
+      }
+  }
+  function formatBookmarksCSV(items) {
+    let cell = (value) => '"' + (/^\s*[=+\-@]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"', header = "Original,Translation,From,To,Date,Context,Source URL,Tags,Next Review Date", rows = items.map(
+      (i4) => [
+        i4.original,
+        i4.translation,
+        i4.source,
+        i4.target,
+        new Date(i4.created).toISOString(),
+        i4.context ?? "",
+        i4.url ?? "",
+        (i4.tags ?? []).join("; "),
+        typeof i4.due == "number" && Number.isFinite(i4.due) ? new Date(i4.due).toISOString() : ""
+      ].map(cell).join(",")
+    );
+    return "\uFEFF" + header + `\r
+` + rows.join(`\r
+`);
+  }
+
   // src/ui/library.tsx
   function Query({ value, change }) {
     let { t: t3 } = useSession();
@@ -3866,28 +3976,69 @@
     ] });
   }
   function Library() {
-    let { s: s3, t: t3, error } = useSession(), [items, setItems] = s2([]), [search, query] = s2(""), [review, study] = s2(-1), [show, reveal] = s2(!1), [limit, more] = s2(30);
+    let { s: s3, t: t3, error } = useSession(), [items, setItems] = s2([]), [search, query] = s2(""), [activeTag, setActiveTag] = s2(""), [reviewQueue, setReviewQueue] = s2([]), [reviewIndex, setReviewIndex] = s2(-1), [show, reveal] = s2(!1), [showContext, setShowContext] = s2(!1), [grading, setGrading] = s2(!1), [tagInputId, setTagInputId] = s2(""), [tagDraft, setTagDraft] = s2(""), [limit, more] = s2(30);
     y2(() => {
       let refresh = () => rpc("items").then(setItems).catch(error);
       return refresh(), window.addEventListener("focus", refresh), () => window.removeEventListener("focus", refresh);
     }, []);
-    let filtered = items.filter(
-      (i4) => (i4.original + " " + i4.translation).toLowerCase().includes(search.toLowerCase())
-    );
+    let allTags = Array.from(new Set(items.flatMap((i4) => i4.tags ?? []))).sort(
+      (a4, b) => a4.localeCompare(b)
+    ), effectiveTag = activeTag && allTags.includes(activeTag) ? activeTag : "", needle = search.trim().toLowerCase(), filtered = items.filter((i4) => effectiveTag && !(i4.tags ?? []).includes(effectiveTag) ? !1 : needle ? [i4.original, i4.translation, i4.context ?? "", i4.pageTitle ?? "", ...i4.tags ?? []].join(" ").toLowerCase().includes(needle) : !0), now = Date.now(), dueCount = filtered.filter((i4) => isDue(i4, now)).length;
     function exportCSV() {
-      let cell = (value) => '"' + (/^\s*[=+\-@]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"', csv = filtered.map(
-        (i4) => [i4.original, i4.translation, i4.source, i4.target, new Date(i4.created).toISOString()].map(cell).join(",")
-      ).join(`\r
-`);
       download(
-        new Blob([`\uFEFFOriginal,Translation,From,To,Date\r
-` + csv], {
+        new Blob([formatBookmarksCSV(filtered)], {
           type: "text/csv;charset=utf-8"
         }),
         "open-translate-saved.csv"
       );
     }
-    let card = filtered[review];
+    function startReview() {
+      let queue = buildReviewQueue(filtered, Date.now()).map((i4) => i4.id);
+      queue.length && (setReviewQueue(queue), setReviewIndex(0), reveal(!1), setShowContext(!1));
+    }
+    function stopReview() {
+      setReviewQueue([]), setReviewIndex(-1), reveal(!1), setShowContext(!1);
+    }
+    async function gradeCard(card2, grade) {
+      if (!grading) {
+        setGrading(!0);
+        try {
+          let next = sm2(card2, grade, Date.now()), updated = await rpc("updateBookmark", { id: card2.id, ...next });
+          setItems(updated), reviewIndex + 1 < reviewQueue.length ? (setReviewIndex(reviewIndex + 1), reveal(!1), setShowContext(!1)) : stopReview();
+        } catch (e3) {
+          error(e3);
+        } finally {
+          setGrading(!1);
+        }
+      }
+    }
+    async function saveTags(item, nextTags) {
+      try {
+        let updated = await rpc("updateBookmark", { id: item.id, tags: nextTags });
+        setItems(updated);
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    async function submitTag(item) {
+      let cleaned = tagDraft.trim();
+      if (setTagDraft(""), setTagInputId(""), !cleaned) return;
+      let next = [...item.tags ?? [], cleaned];
+      await saveTags(item, next);
+    }
+    let card = reviewIndex >= 0 ? items.find((i4) => i4.id === reviewQueue[reviewIndex]) : void 0, cardUrl = safeHttpUrl(card?.url), grades = [
+      ["again", t3("重来", "Again"), "grade-again"],
+      ["hard", t3("困难", "Hard"), "grade-hard"],
+      ["good", t3("良好", "Good"), "grade-good"],
+      ["easy", t3("简单", "Easy"), "grade-easy"]
+    ], hostLabel = (url, title) => {
+      if (title) return title;
+      try {
+        return new URL(url).hostname;
+      } catch {
+        return url;
+      }
+    };
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("div", { class: "page-heading", children: [
         /* @__PURE__ */ a3("div", { children: [
@@ -3907,12 +4058,10 @@
             {
               class: "primary",
               disabled: !filtered.length,
-              onClick: () => {
-                study(card ? -1 : 0), reveal(!1);
-              },
+              onClick: () => card ? stopReview() : startReview(),
               children: [
                 /* @__PURE__ */ a3(BookOpen, { size: 16 }),
-                card ? t3("结束复习", "Finish") : t3("卡片复习", "Review")
+                card ? t3("结束复习", "Finish") : dueCount > 0 ? t3(`卡片复习 · ${dueCount}`, `Review (${dueCount} due)`) : t3("卡片复习", "Review")
               ]
             }
           )
@@ -3920,74 +4069,229 @@
       ] }),
       card ? /* @__PURE__ */ a3("section", { class: "card study", children: [
         /* @__PURE__ */ a3("small", { children: [
-          review + 1,
+          reviewIndex + 1,
           " / ",
-          filtered.length
+          reviewQueue.length
         ] }),
         /* @__PURE__ */ a3("h2", { dir: "auto", children: card.original }),
-        show ? /* @__PURE__ */ a3("p", { dir: "auto", children: card.translation }) : /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => reveal(!0), children: t3("显示译文", "Reveal translation") }),
-        /* @__PURE__ */ a3(
+        card.context && card.context.trim() !== card.original.trim() ? showContext ? /* @__PURE__ */ a3("blockquote", { class: "study-context", dir: "auto", children: card.context }, "study-context") : /* @__PURE__ */ a3(
           "button",
           {
-            class: "link",
-            onClick: () => {
-              study(review + 1 < filtered.length ? review + 1 : -1), reveal(!1);
-            },
+            type: "button",
+            class: "link study-context-toggle",
+            onClick: () => setShowContext(!0),
             children: [
-              review + 1 < filtered.length ? t3("下一张", "Next") : t3("完成", "Done"),
-              /* @__PURE__ */ a3(ChevronRight, { size: 16 })
+              /* @__PURE__ */ a3(Eye, { size: 14 }),
+              t3("显示上下文", "Show context")
             ]
-          }
-        )
+          },
+          "show-context-btn"
+        ) : null,
+        cardUrl ? /* @__PURE__ */ a3(
+          "a",
+          {
+            class: "link study-source",
+            href: cardUrl,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            children: [
+              /* @__PURE__ */ a3(ExternalLink, { size: 13 }),
+              /* @__PURE__ */ a3("span", { children: hostLabel(cardUrl, card.pageTitle) })
+            ]
+          },
+          "study-source"
+        ) : null,
+        show ? /* @__PURE__ */ a3("div", { class: "study-answer", children: [
+          /* @__PURE__ */ a3("p", { dir: "auto", children: card.translation }),
+          /* @__PURE__ */ a3("div", { class: "grade-buttons", role: "group", "aria-label": t3("记忆评分", "Recall rating"), children: grades.map(([grade, label, cls]) => {
+            let preview = sm2(card, grade, now);
+            return /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: `secondary grade-btn ${cls}`,
+                disabled: grading,
+                onClick: () => {
+                  gradeCard(card, grade);
+                },
+                children: [
+                  /* @__PURE__ */ a3("span", { children: label }),
+                  /* @__PURE__ */ a3("small", { children: formatInterval(preview.interval, s3.locale) })
+                ]
+              },
+              grade
+            );
+          }) })
+        ] }, "study-answer") : /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => reveal(!0), children: t3("显示译文", "Reveal translation") }, "reveal-btn")
       ] }) : /* @__PURE__ */ a3($, { children: [
         /* @__PURE__ */ a3("div", { class: "row library-search", children: [
           /* @__PURE__ */ a3("b", { children: [
             t3("全部收藏", "Saved"),
             " · ",
-            filtered.length
+            filtered.length,
+            dueCount > 0 ? /* @__PURE__ */ a3("span", { class: "due-badge", children: t3(`${dueCount} 待复习`, `${dueCount} due`) }, "due-count") : null
           ] }),
           /* @__PURE__ */ a3(Query, { value: search, change: query })
         ] }),
+        allTags.length > 0 ? /* @__PURE__ */ a3(
+          "div",
+          {
+            class: "tag-bar",
+            role: "group",
+            "aria-label": t3("按标签筛选", "Filter by tag"),
+            children: [
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "tag-pill" + (effectiveTag ? "" : " active"),
+                  onClick: () => setActiveTag(""),
+                  children: t3("全部", "All")
+                }
+              ),
+              allTags.map((tag) => /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "tag-pill" + (effectiveTag === tag ? " active" : ""),
+                  onClick: () => setActiveTag(effectiveTag === tag ? "" : tag),
+                  children: [
+                    "#",
+                    tag
+                  ]
+                },
+                tag
+              ))
+            ]
+          },
+          "tag-filter-bar"
+        ) : null,
         !filtered.length && /* @__PURE__ */ a3("div", { class: "card empty", children: [
           /* @__PURE__ */ a3(Star, { size: 32 }),
-          /* @__PURE__ */ a3("b", { children: search ? t3("没有匹配的收藏", "No matches") : t3("把有用的译文留在这里", "Save a useful translation") }),
+          /* @__PURE__ */ a3("b", { children: search || effectiveTag ? t3("没有匹配的收藏", "No matches") : t3("把有用的译文留在这里", "Save a useful translation") }),
           /* @__PURE__ */ a3("p", { children: t3(
             "在网页划词浮窗或文本翻译结果中点击星标。",
             "Use Save in a selection popup or star a translation in the workspace."
           ) })
         ] }),
-        filtered.slice(0, limit).map((item) => /* @__PURE__ */ a3("article", { class: "card saved", children: [
-          /* @__PURE__ */ a3("div", { class: "row", children: [
-            /* @__PURE__ */ a3("small", { children: [
-              languageName(item.source, s3.locale),
-              " → ",
-              languageName(item.target, s3.locale),
-              " ·",
-              " ",
-              new Date(item.created).toLocaleDateString()
+        filtered.slice(0, limit).map((item) => {
+          let itemUrl = safeHttpUrl(item.url), itemDue = isDue(item, now);
+          return /* @__PURE__ */ a3("article", { class: "card saved", children: [
+            /* @__PURE__ */ a3("div", { class: "row", children: [
+              /* @__PURE__ */ a3("small", { class: "saved-meta", children: [
+                languageName(item.source, s3.locale),
+                " → ",
+                languageName(item.target, s3.locale),
+                " ·",
+                " ",
+                new Date(item.created).toLocaleDateString(),
+                itemDue ? /* @__PURE__ */ a3("span", { class: "due-badge", children: t3("待复习", "Due") }, "due") : typeof item.due == "number" ? /* @__PURE__ */ a3("span", { class: "next-review", children: [
+                  " ",
+                  "· ",
+                  t3("下次复习", "Next"),
+                  " ",
+                  new Date(item.due).toLocaleDateString()
+                ] }, "next") : null
+              ] }),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  class: "icon-button",
+                  title: t3("移除收藏", "Remove"),
+                  onClick: () => rpc("forget", item.id).then(setItems).catch(error),
+                  children: /* @__PURE__ */ a3(Trash, { size: 16 })
+                }
+              )
+            ] }),
+            /* @__PURE__ */ a3("p", { dir: "auto", children: item.original }),
+            /* @__PURE__ */ a3("p", { dir: "auto", children: item.translation }),
+            item.context && item.context.trim() !== item.original.trim() ? /* @__PURE__ */ a3("p", { class: "saved-context", dir: "auto", children: item.context }, "ctx") : null,
+            itemUrl ? /* @__PURE__ */ a3(
+              "a",
+              {
+                class: "link saved-source",
+                href: itemUrl,
+                target: "_blank",
+                rel: "noopener noreferrer",
+                children: [
+                  /* @__PURE__ */ a3(ExternalLink, { size: 13 }),
+                  /* @__PURE__ */ a3("span", { children: hostLabel(itemUrl, item.pageTitle) })
+                ]
+              },
+              "src"
+            ) : null,
+            /* @__PURE__ */ a3("div", { class: "saved-tags", children: [
+              (item.tags ?? []).map((tag) => /* @__PURE__ */ a3("span", { class: "tag-chip", children: [
+                "#",
+                tag,
+                /* @__PURE__ */ a3(
+                  "button",
+                  {
+                    type: "button",
+                    "aria-label": t3(`取消标签 ${tag}`, `Unassign tag ${tag}`),
+                    onClick: () => {
+                      saveTags(
+                        item,
+                        (item.tags ?? []).filter((existing) => existing !== tag)
+                      );
+                    },
+                    children: /* @__PURE__ */ a3(X, { size: 11 })
+                  }
+                )
+              ] }, tag)),
+              tagInputId === item.id ? /* @__PURE__ */ a3(
+                "form",
+                {
+                  class: "tag-form",
+                  onSubmit: (e3) => {
+                    e3.preventDefault(), submitTag(item);
+                  },
+                  children: [
+                    /* @__PURE__ */ a3(
+                      "input",
+                      {
+                        value: tagDraft,
+                        maxLength: 32,
+                        placeholder: t3("输入标签…", "Add tag…"),
+                        "aria-label": t3("新标签", "New tag"),
+                        onInput: (e3) => setTagDraft(e3.currentTarget.value),
+                        onKeyDown: (e3) => {
+                          e3.key === "Escape" && (setTagInputId(""), setTagDraft(""));
+                        }
+                      },
+                      "tag-input"
+                    ),
+                    /* @__PURE__ */ a3("button", { type: "submit", class: "tiny-btn", children: t3("添加", "Add") })
+                  ]
+                },
+                "tag-form"
+              ) : /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "tag-add",
+                  onClick: () => {
+                    setTagInputId(item.id), setTagDraft("");
+                  },
+                  children: [
+                    /* @__PURE__ */ a3(Tag, { size: 12 }),
+                    t3("标签", "Tag")
+                  ]
+                },
+                "add-tag-btn"
+              )
             ] }),
             /* @__PURE__ */ a3(
-              "button",
+              TextActions,
               {
-                class: "icon-button",
-                title: t3("移除收藏", "Remove"),
-                onClick: () => rpc("forget", item.id).then(setItems).catch(error),
-                children: /* @__PURE__ */ a3(Trash, { size: 16 })
+                original: item.original,
+                result: item.translation,
+                source: item.source,
+                target: item.target
               }
             )
-          ] }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: item.original }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: item.translation }),
-          /* @__PURE__ */ a3(
-            TextActions,
-            {
-              original: item.original,
-              result: item.translation,
-              source: item.source,
-              target: item.target
-            }
-          )
-        ] }, item.id)),
+          ] }, item.id);
+        }),
         filtered.length > limit && /* @__PURE__ */ a3("button", { class: "secondary", onClick: () => more(limit + 30), children: t3("显示更多", "Show more") })
       ] })
     ] });
@@ -11927,15 +12231,81 @@
     if (approve && !engine(id).free && !secret(next, id)) throw new Error("key");
     return next;
   }
+  var MAX_BOOKMARK_URL = 512, MAX_BOOKMARK_TITLE = 160, MAX_BOOKMARK_CONTEXT = 320, MAX_BOOKMARK_TAGS = 12, MAX_BOOKMARK_TAG_LEN = 32;
+  function sanitizeBookmarkUrl(raw) {
+    if (typeof raw != "string") return;
+    let trimmed = raw.trim();
+    if (trimmed)
+      try {
+        let url = new URL(trimmed);
+        return url.protocol !== "http:" && url.protocol !== "https:" ? void 0 : (url.username = "", url.password = "", url.href.length <= MAX_BOOKMARK_URL || (url.hash = "", url.href.length <= MAX_BOOKMARK_URL) || (url.search = "", url.href.length <= MAX_BOOKMARK_URL) ? url.href : url.href.slice(0, MAX_BOOKMARK_URL));
+      } catch {
+        return;
+      }
+  }
+  function sanitizeTextField(raw, max2) {
+    return typeof raw != "string" ? void 0 : raw.replace(/\s+/g, " ").trim().slice(0, max2) || void 0;
+  }
+  function sanitizeTags(raw) {
+    if (!Array.isArray(raw)) return;
+    let seen = /* @__PURE__ */ new Set(), result = [];
+    for (let item of raw) {
+      if (typeof item != "string") continue;
+      let tag = item.replace(/\s+/g, " ").trim().slice(0, MAX_BOOKMARK_TAG_LEN);
+      if (!tag) continue;
+      let key = tag.toLowerCase();
+      if (!seen.has(key) && (seen.add(key), result.push(tag), result.length >= MAX_BOOKMARK_TAGS))
+        break;
+    }
+    return result.length ? result : void 0;
+  }
+  function finiteNonNeg(value, max2) {
+    if (!(typeof value != "number" || !Number.isFinite(value) || value < 0))
+      return max2 !== void 0 ? Math.min(value, max2) : value;
+  }
   function withBookmark(bookmarks, data) {
     let { original, translation, source, target } = data;
     if (!original?.trim() || !translation?.trim()) throw new Error("empty");
     if (original.length > 5e3 || translation.length > 1e4) throw new Error("length");
-    let prior = bookmarks.filter((i4) => i4.original !== original || i4.target !== target), items = [
-      { original, translation, source, target, id: uniqueId(), created: Date.now() },
-      ...prior
-    ];
+    let existing = bookmarks.find((i4) => i4.original === original && i4.target === target), prior = bookmarks.filter((i4) => i4.original !== original || i4.target !== target), url = sanitizeBookmarkUrl(data.url) ?? existing?.url, pageTitle = sanitizeTextField(data.pageTitle, MAX_BOOKMARK_TITLE) ?? existing?.pageTitle, context = sanitizeTextField(data.context, MAX_BOOKMARK_CONTEXT) ?? existing?.context, tags2 = data.tags !== void 0 ? sanitizeTags(data.tags) : existing?.tags, items = [{
+      original,
+      translation,
+      source,
+      target,
+      id: existing?.id ?? uniqueId(),
+      created: Date.now(),
+      ...url ? { url } : {},
+      ...pageTitle ? { pageTitle } : {},
+      ...context ? { context } : {},
+      ...tags2 ? { tags: tags2 } : {},
+      ...existing?.reps !== void 0 ? { reps: existing.reps } : {},
+      ...existing?.interval !== void 0 ? { interval: existing.interval } : {},
+      ...existing?.ease !== void 0 ? { ease: existing.ease } : {},
+      ...existing?.due !== void 0 ? { due: existing.due } : {},
+      ...existing?.lapses !== void 0 ? { lapses: existing.lapses } : {}
+    }, ...prior];
     if (items.length > 2e3 || JSON.stringify(items).length > 2e6) throw new Error("large");
+    return items;
+  }
+  function withBookmarkUpdate(bookmarks, patch) {
+    if (!patch || typeof patch.id != "string" || !patch.id) throw new Error("invalid");
+    let index2 = bookmarks.findIndex((i4) => i4.id === patch.id);
+    if (index2 < 0) return bookmarks;
+    let next = { ...bookmarks[index2] };
+    if (patch.tags !== void 0) {
+      let cleaned = sanitizeTags(patch.tags);
+      cleaned ? next.tags = cleaned : delete next.tags;
+    }
+    let reps = finiteNonNeg(patch.reps, 1e5);
+    reps !== void 0 && (next.reps = Math.floor(reps));
+    let interval = finiteNonNeg(patch.interval, 36500);
+    interval !== void 0 && (next.interval = interval), typeof patch.ease == "number" && Number.isFinite(patch.ease) && patch.ease >= 1.3 && (next.ease = Math.round(Math.min(patch.ease, 10) * 100) / 100);
+    let due = finiteNonNeg(patch.due);
+    due !== void 0 && (next.due = Math.round(due));
+    let lapses = finiteNonNeg(patch.lapses, 1e5);
+    lapses !== void 0 && (next.lapses = Math.floor(lapses));
+    let items = bookmarks.slice();
+    if (items[index2] = next, JSON.stringify(items).length > 2e6) throw new Error("large");
     return items;
   }
 
@@ -14633,8 +15003,8 @@
   .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
   .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
   .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
-  .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
-  .blur:is(:hover,:focus){filter:none}
+  .blur{filter:blur(.25em);cursor:pointer;transition:filter .2s}
+  .blur:is(:hover,:focus,[data-ot-revealed='true']){filter:none}
   ${sourceStyle}
   @media print{.blur{filter:none}}
 `;
@@ -14734,7 +15104,22 @@
     let root = host.attachShadow({ mode: "open" });
     addSheet(root, segmentStyle);
     let content = document.createElement("span");
-    twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "only plain" : s3.style) + (twitter ? " twitter" : ""), content.style.setProperty("--accent", s3.accent), s3.style === "blur" && !only && (content.tabIndex = 0), richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
+    if (twitter && (content.dir = "auto"), label && (content.dataset.otSource = label), content.className = "text " + (only ? "only plain" : s3.style) + (twitter ? " twitter" : ""), content.style.setProperty("--accent", s3.accent), s3.style === "blur" && !only) {
+      content.tabIndex = 0;
+      let toggleReveal = () => {
+        content.dataset.otRevealed === "true" ? delete content.dataset.otRevealed : content.dataset.otRevealed = "true";
+      };
+      content.addEventListener("click", (event) => {
+        if (window.getSelection()?.toString()) return;
+        let target = event.target instanceof Element ? event.target : null;
+        content.dataset.otRevealed === "true" && target?.closest("a[href]") || (content.dataset.otRevealed !== "true" && target?.closest("a[href]") && event.preventDefault(), toggleReveal());
+      }), content.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        let target = event.target instanceof Element ? event.target : null;
+        target && target !== content && target.closest("a[href]") || (event.preventDefault(), toggleReveal());
+      });
+    }
+    richText(content, result, item.marks), root.append(content), hostOwners.set(host, parent), index2 !== void 0 && hostIndices.set(host, index2);
     let controls = twitter && parent.querySelector(tweetControls);
     placeAfter ? (insertAfterParent(parent, host, index2), syncSiblingAttrs(parent, host)) : isGrid || isFlexNowrap ? insertInParent(parent, host, index2) : parent.insertBefore(host, twitter && only ? item.nodes[0] : item.nodes.at(-1).nextSibling);
     let checks = [];
@@ -15880,7 +16265,15 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           }
         }), save = button(this.t("收藏", "Save"), async () => {
           try {
-            await rpc("add", { original: text, translation: result, source, target }), save.textContent = this.t("已收藏", "Saved");
+            await rpc("add", {
+              original: text,
+              translation: result,
+              source,
+              target,
+              ...context?.sentence ? { context: context.sentence } : {},
+              ...document.title ? { pageTitle: document.title } : {},
+              ...location.href ? { url: location.href } : {}
+            }), save.textContent = this.t("已收藏", "Saved");
           } catch (err2) {
             this.error(err2);
           }
@@ -17202,7 +17595,7 @@ registerProcessor(
     let text = selected.toString().trim();
     if (!hasWords(text) || text.length > 1e4) return;
     let rect = range.getBoundingClientRect(), useFrame = s3.profiles[s3.provider]?.selectionContext, useLocal = webProvider(s3.provider) && s3.enhance && needsSense(text, s3.source, s3.target);
-    if (text.length <= 80 && !/[⟦⟧@#\r\n]/.test(text) && (useLocal || useFrame) && (!rule?.exclude || validSelector(rule.exclude)) && (!rule?.include || validSelector(rule.include))) {
+    if (text.length <= 80 && !/[⟦⟧@#\r\n]/.test(text) && (!rule?.exclude || validSelector(rule.exclude)) && (!rule?.include || validSelector(rule.include))) {
       let parent = blockAt(element2);
       if (parent && (!rule?.include || parent.closest(rule.include)) && !parent.matches("main,article,section,body")) {
         let node = range.startContainer, segment = segments(parent, s3, "", rule, { manual: !0 }).find(
@@ -17216,12 +17609,18 @@ registerProcessor(
             if (source = node.data, position2 = source.indexOf(text, range.startOffset), length = text.length, position2 < 0 || position2 + length > range.endOffset) return { text, rect };
           }
           if (position2 >= 0) {
-            let end = position2 + length;
+            let end = position2 + length, captured = sourceSentence(source, position2, end), sentence = compact(
+              (captured.before + source.slice(position2, end) + captured.after).replace(
+                /⟦\s*\d+\s*⟧/gu,
+                ""
+              )
+            );
             return {
               text,
               rect,
               localContext: useLocal ? selectionWindow(source, position2, end) : void 0,
-              frame: useFrame ? sourceSentence(source, position2, end) : void 0
+              frame: useFrame ? captured : void 0,
+              sentence: sentence || void 0
             };
           }
         }
@@ -17905,6 +18304,10 @@ registerProcessor(
           return library();
         case "add":
           return write(libraryKey, withBookmark(library(), data)), !0;
+        case "updateBookmark": {
+          let items = withBookmarkUpdate(library(), data);
+          return write(libraryKey, items), items;
+        }
         case "forget": {
           let items = library().filter((item) => item.id !== data);
           return write(libraryKey, items), items;
@@ -22755,7 +23158,7 @@ select.control {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 36px;
+  gap: 24px;
   text-align: center;
   justify-content: center;
   min-height: 390px;
@@ -22767,6 +23170,180 @@ select.control {
 .study p {
   color: var(--accent);
   font-size: 19px;
+}
+.study-context {
+  margin: 0;
+  padding: 10px 14px;
+  max-width: 540px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--shade);
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
+  color: var(--body);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.study-context-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.study-source,
+.saved-source {
+  font-size: 12px;
+  max-width: 100%;
+}
+.study-source span,
+.saved-source span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 360px;
+}
+.study-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+}
+.grade-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+}
+.grade-btn {
+  flex: 1 1 92px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  line-height: 1.25;
+}
+.grade-btn small {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 450;
+}
+.grade-again {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+  color: var(--danger);
+}
+.grade-good {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--accent);
+}
+.due-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--mint);
+  color: var(--accent);
+  vertical-align: middle;
+}
+.saved-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.saved .saved-context {
+  margin-top: 8px;
+  padding: 7px 11px;
+  border-inline-start: 2px solid var(--line);
+  background: var(--shade);
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.saved-source {
+  margin-top: 8px;
+}
+.tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.tag-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--body);
+}
+.tag-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.saved-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--shade);
+  color: var(--body);
+  border: 1px solid var(--line);
+}
+.tag-chip button {
+  padding: 1px;
+  color: var(--muted);
+  border-radius: 50%;
+}
+.tag-chip button:hover {
+  color: var(--danger);
+}
+.tag-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+}
+.tag-add:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.tag-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tag-form input {
+  width: 110px;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--body);
+}
+.tag-form .tiny-btn {
+  padding: 3px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  background: var(--mint);
+  color: var(--accent);
 }
 `;
 
@@ -23889,6 +24466,7 @@ lucide-preact/dist/esm/icons/download.mjs:
 lucide-preact/dist/esm/icons/earth.mjs:
 lucide-preact/dist/esm/icons/external-link.mjs:
 lucide-preact/dist/esm/icons/eye-off.mjs:
+lucide-preact/dist/esm/icons/eye.mjs:
 lucide-preact/dist/esm/icons/file-text.mjs:
 lucide-preact/dist/esm/icons/flask-conical.mjs:
 lucide-preact/dist/esm/icons/info.mjs:
@@ -23916,6 +24494,7 @@ lucide-preact/dist/esm/icons/shield-check.mjs:
 lucide-preact/dist/esm/icons/sliders-horizontal.mjs:
 lucide-preact/dist/esm/icons/square.mjs:
 lucide-preact/dist/esm/icons/star.mjs:
+lucide-preact/dist/esm/icons/tag.mjs:
 lucide-preact/dist/esm/icons/text-cursor-input.mjs:
 lucide-preact/dist/esm/icons/trash.mjs:
 lucide-preact/dist/esm/icons/upload.mjs:

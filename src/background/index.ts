@@ -7,6 +7,7 @@ import {
   remember,
   saveState,
   secret,
+  updateBookmark,
 } from './storage'
 import {
   type Action,
@@ -359,6 +360,8 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       return true
     case 'add':
       return locked(() => remember(data as Protocol['add'][0]))
+    case 'updateBookmark':
+      return locked(() => updateBookmark(data as Protocol['updateBookmark'][0]))
     case 'items':
       return bookmarks()
     case 'forget':

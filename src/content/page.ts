@@ -50,7 +50,6 @@ function selection({ settings: s, rule }: ReturnType<typeof effective>) {
   if (
     text.length <= 80 &&
     !/[⟦⟧@#\r\n]/.test(text) &&
-    (useLocal || useFrame) &&
     (!rule?.exclude || validSelector(rule.exclude)) &&
     (!rule?.include || validSelector(rule.include))
   ) {
@@ -87,11 +86,19 @@ function selection({ settings: s, rule }: ReturnType<typeof effective>) {
         }
         if (position >= 0) {
           const end = position + length
+          const captured = sourceSentence(source, position, end)
+          const sentence = compact(
+            (captured.before + source.slice(position, end) + captured.after).replace(
+              /⟦\s*\d+\s*⟧/gu,
+              '',
+            ),
+          )
           return {
             text,
             rect,
             localContext: useLocal ? selectionWindow(source, position, end) : undefined,
-            frame: useFrame ? sourceSentence(source, position, end) : undefined,
+            frame: useFrame ? captured : undefined,
+            sentence: sentence || undefined,
           }
         }
       }

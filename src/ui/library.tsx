@@ -2,17 +2,28 @@ import { useState, useEffect, useRef } from 'preact/hooks'
 import {
   ArrowRight,
   BookOpen,
-  ChevronRight,
   Download,
+  ExternalLink,
+  Eye,
   Pencil,
   Plus,
   Search,
   Star,
+  Tag,
   Trash2,
   Upload,
   X,
 } from 'lucide-preact'
 import type { Bookmark, Term } from '../shared/settings'
+import {
+  buildReviewQueue,
+  formatBookmarksCSV,
+  formatInterval,
+  isDue,
+  safeHttpUrl,
+  sm2,
+  type ReviewGrade,
+} from '../shared/srs'
 import { langCodes, type Lang } from '../shared/languages'
 import { rpc } from '../shared/messages'
 import { scrollPanelToTop } from '../shared/platform'
@@ -288,8 +299,14 @@ export function Library() {
   const { s, t, error } = useSession()
   const [items, setItems] = useState<Bookmark[]>([])
   const [search, query] = useState('')
-  const [review, study] = useState(-1)
+  const [activeTag, setActiveTag] = useState('')
+  const [reviewQueue, setReviewQueue] = useState<string[]>([])
+  const [reviewIndex, setReviewIndex] = useState(-1)
   const [show, reveal] = useState(false)
+  const [showContext, setShowContext] = useState(false)
+  const [grading, setGrading] = useState(false)
+  const [tagInputId, setTagInputId] = useState('')
+  const [tagDraft, setTagDraft] = useState('')
   const [limit, more] = useState(30)
   useEffect(() => {
     const refresh = () => rpc('items').then(setItems).catch(error)
@@ -297,27 +314,95 @@ export function Library() {
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
   }, [])
-  const filtered = items.filter((i) =>
-    (i.original + ' ' + i.translation).toLowerCase().includes(search.toLowerCase()),
+  const allTags = Array.from(new Set(items.flatMap((i) => i.tags ?? []))).sort((a, b) =>
+    a.localeCompare(b),
   )
+  const effectiveTag = activeTag && allTags.includes(activeTag) ? activeTag : ''
+  const needle = search.trim().toLowerCase()
+  const filtered = items.filter((i) => {
+    if (effectiveTag && !(i.tags ?? []).includes(effectiveTag)) return false
+    if (!needle) return true
+    const haystack = [i.original, i.translation, i.context ?? '', i.pageTitle ?? '', ...(i.tags ?? [])]
+      .join(' ')
+      .toLowerCase()
+    return haystack.includes(needle)
+  })
+  const now = Date.now()
+  const dueCount = filtered.filter((i) => isDue(i, now)).length
   function exportCSV() {
-    const cell = (value: string) =>
-      '"' + (/^\s*[=+\-@]/.test(value) ? "'" : '') + value.replaceAll('"', '""') + '"'
-    const csv = filtered
-      .map((i) =>
-        [i.original, i.translation, i.source, i.target, new Date(i.created).toISOString()]
-          .map(cell)
-          .join(','),
-      )
-      .join('\r\n')
     download(
-      new Blob(['\ufeffOriginal,Translation,From,To,Date\r\n' + csv], {
+      new Blob([formatBookmarksCSV(filtered)], {
         type: 'text/csv;charset=utf-8',
       }),
       'open-translate-saved.csv',
     )
   }
-  const card = filtered[review]
+  function startReview() {
+    const queue = buildReviewQueue(filtered, Date.now()).map((i) => i.id)
+    if (!queue.length) return
+    setReviewQueue(queue)
+    setReviewIndex(0)
+    reveal(false)
+    setShowContext(false)
+  }
+  function stopReview() {
+    setReviewQueue([])
+    setReviewIndex(-1)
+    reveal(false)
+    setShowContext(false)
+  }
+  async function gradeCard(card: Bookmark, grade: ReviewGrade) {
+    if (grading) return
+    setGrading(true)
+    try {
+      const next = sm2(card, grade, Date.now())
+      const updated = await rpc('updateBookmark', { id: card.id, ...next })
+      setItems(updated)
+      if (reviewIndex + 1 < reviewQueue.length) {
+        setReviewIndex(reviewIndex + 1)
+        reveal(false)
+        setShowContext(false)
+      } else {
+        stopReview()
+      }
+    } catch (e) {
+      error(e)
+    } finally {
+      setGrading(false)
+    }
+  }
+  async function saveTags(item: Bookmark, nextTags: string[]) {
+    try {
+      const updated = await rpc('updateBookmark', { id: item.id, tags: nextTags })
+      setItems(updated)
+    } catch (e) {
+      error(e)
+    }
+  }
+  async function submitTag(item: Bookmark) {
+    const cleaned = tagDraft.trim()
+    setTagDraft('')
+    setTagInputId('')
+    if (!cleaned) return
+    const next = [...(item.tags ?? []), cleaned]
+    await saveTags(item, next)
+  }
+  const card = reviewIndex >= 0 ? items.find((i) => i.id === reviewQueue[reviewIndex]) : undefined
+  const cardUrl = safeHttpUrl(card?.url)
+  const grades: ReadonlyArray<[ReviewGrade, string, string]> = [
+    ['again', t('重来', 'Again'), 'grade-again'],
+    ['hard', t('困难', 'Hard'), 'grade-hard'],
+    ['good', t('良好', 'Good'), 'grade-good'],
+    ['easy', t('简单', 'Easy'), 'grade-easy'],
+  ]
+  const hostLabel = (url: string, title?: string) => {
+    if (title) return title
+    try {
+      return new URL(url).hostname
+    } catch {
+      return url
+    }
+  }
   return (
     <>
       <div class="page-heading">
@@ -338,53 +423,123 @@ export function Library() {
           <button
             class="primary"
             disabled={!filtered.length}
-            onClick={() => {
-              study(card ? -1 : 0)
-              reveal(false)
-            }}
+            onClick={() => (card ? stopReview() : startReview())}
           >
             <BookOpen size={16} />
-            {card ? t('结束复习', 'Finish') : t('卡片复习', 'Review')}
+            {card
+              ? t('结束复习', 'Finish')
+              : dueCount > 0
+                ? t(`卡片复习 · ${dueCount}`, `Review (${dueCount} due)`)
+                : t('卡片复习', 'Review')}
           </button>
         </div>
       </div>
       {card ? (
         <section class="card study">
           <small>
-            {review + 1} / {filtered.length}
+            {reviewIndex + 1} / {reviewQueue.length}
           </small>
           <h2 dir="auto">{card.original}</h2>
+          {card.context && card.context.trim() !== card.original.trim() ? (
+            showContext ? (
+              <blockquote key="study-context" class="study-context" dir="auto">
+                {card.context}
+              </blockquote>
+            ) : (
+              <button
+                key="show-context-btn"
+                type="button"
+                class="link study-context-toggle"
+                onClick={() => setShowContext(true)}
+              >
+                <Eye size={14} />
+                {t('显示上下文', 'Show context')}
+              </button>
+            )
+          ) : null}
+          {cardUrl ? (
+            <a
+              key="study-source"
+              class="link study-source"
+              href={cardUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={13} />
+              <span>{hostLabel(cardUrl, card.pageTitle)}</span>
+            </a>
+          ) : null}
           {show ? (
-            <p dir="auto">{card.translation}</p>
+            <div key="study-answer" class="study-answer">
+              <p dir="auto">{card.translation}</p>
+              <div class="grade-buttons" role="group" aria-label={t('记忆评分', 'Recall rating')}>
+                {grades.map(([grade, label, cls]) => {
+                  const preview = sm2(card, grade, now)
+                  return (
+                    <button
+                      key={grade}
+                      type="button"
+                      class={`secondary grade-btn ${cls}`}
+                      disabled={grading}
+                      onClick={() => void gradeCard(card, grade)}
+                    >
+                      <span>{label}</span>
+                      <small>{formatInterval(preview.interval, s.locale)}</small>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           ) : (
-            <button class="secondary" onClick={() => reveal(true)}>
+            <button key="reveal-btn" class="secondary" onClick={() => reveal(true)}>
               {t('显示译文', 'Reveal translation')}
             </button>
           )}
-          <button
-            class="link"
-            onClick={() => {
-              study(review + 1 < filtered.length ? review + 1 : -1)
-              reveal(false)
-            }}
-          >
-            {review + 1 < filtered.length ? t('下一张', 'Next') : t('完成', 'Done')}
-            <ChevronRight size={16} />
-          </button>
         </section>
       ) : (
         <>
           <div class="row library-search">
             <b>
               {t('全部收藏', 'Saved')} · {filtered.length}
+              {dueCount > 0 ? (
+                <span key="due-count" class="due-badge">
+                  {t(`${dueCount} 待复习`, `${dueCount} due`)}
+                </span>
+              ) : null}
             </b>
             <Query value={search} change={query} />
           </div>
+          {allTags.length > 0 ? (
+            <div
+              key="tag-filter-bar"
+              class="tag-bar"
+              role="group"
+              aria-label={t('按标签筛选', 'Filter by tag')}
+            >
+              <button
+                type="button"
+                class={'tag-pill' + (!effectiveTag ? ' active' : '')}
+                onClick={() => setActiveTag('')}
+              >
+                {t('全部', 'All')}
+              </button>
+              {allTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  class={'tag-pill' + (effectiveTag === tag ? ' active' : '')}
+                  onClick={() => setActiveTag(effectiveTag === tag ? '' : tag)}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {!filtered.length && (
             <div class="card empty">
               <Star size={32} />
               <b>
-                {search
+                {search || effectiveTag
                   ? t('没有匹配的收藏', 'No matches')
                   : t('把有用的译文留在这里', 'Save a useful translation')}
               </b>
@@ -396,31 +551,122 @@ export function Library() {
               </p>
             </div>
           )}
-          {filtered.slice(0, limit).map((item) => (
-            <article key={item.id} class="card saved">
-              <div class="row">
-                <small>
-                  {languageName(item.source, s.locale)} → {languageName(item.target, s.locale)} ·{' '}
-                  {new Date(item.created).toLocaleDateString()}
-                </small>
-                <button
-                  class="icon-button"
-                  title={t('移除收藏', 'Remove')}
-                  onClick={() => rpc('forget', item.id).then(setItems).catch(error)}
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-              <p dir="auto">{item.original}</p>
-              <p dir="auto">{item.translation}</p>
-              <TextActions
-                original={item.original}
-                result={item.translation}
-                source={item.source}
-                target={item.target}
-              />
-            </article>
-          ))}
+          {filtered.slice(0, limit).map((item) => {
+            const itemUrl = safeHttpUrl(item.url)
+            const itemDue = isDue(item, now)
+            return (
+              <article key={item.id} class="card saved">
+                <div class="row">
+                  <small class="saved-meta">
+                    {languageName(item.source, s.locale)} → {languageName(item.target, s.locale)} ·{' '}
+                    {new Date(item.created).toLocaleDateString()}
+                    {itemDue ? (
+                      <span key="due" class="due-badge">
+                        {t('待复习', 'Due')}
+                      </span>
+                    ) : typeof item.due === 'number' ? (
+                      <span key="next" class="next-review">
+                        {' '}
+                        · {t('下次复习', 'Next')} {new Date(item.due).toLocaleDateString()}
+                      </span>
+                    ) : null}
+                  </small>
+                  <button
+                    class="icon-button"
+                    title={t('移除收藏', 'Remove')}
+                    onClick={() => rpc('forget', item.id).then(setItems).catch(error)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+                <p dir="auto">{item.original}</p>
+                <p dir="auto">{item.translation}</p>
+                {item.context && item.context.trim() !== item.original.trim() ? (
+                  <p key="ctx" class="saved-context" dir="auto">
+                    {item.context}
+                  </p>
+                ) : null}
+                {itemUrl ? (
+                  <a
+                    key="src"
+                    class="link saved-source"
+                    href={itemUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink size={13} />
+                    <span>{hostLabel(itemUrl, item.pageTitle)}</span>
+                  </a>
+                ) : null}
+                <div class="saved-tags">
+                  {(item.tags ?? []).map((tag) => (
+                    <span key={tag} class="tag-chip">
+                      #{tag}
+                      <button
+                        type="button"
+                        aria-label={t(`取消标签 ${tag}`, `Unassign tag ${tag}`)}
+                        onClick={() =>
+                          void saveTags(
+                            item,
+                            (item.tags ?? []).filter((existing) => existing !== tag),
+                          )
+                        }
+                      >
+                        <X size={11} />
+                      </button>
+                    </span>
+                  ))}
+                  {tagInputId === item.id ? (
+                    <form
+                      key="tag-form"
+                      class="tag-form"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        void submitTag(item)
+                      }}
+                    >
+                      <input
+                        key="tag-input"
+                        value={tagDraft}
+                        maxLength={32}
+                        placeholder={t('输入标签…', 'Add tag…')}
+                        aria-label={t('新标签', 'New tag')}
+                        onInput={(e) => setTagDraft(e.currentTarget.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            setTagInputId('')
+                            setTagDraft('')
+                          }
+                        }}
+                      />
+                      <button type="submit" class="tiny-btn">
+                        {t('添加', 'Add')}
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      key="add-tag-btn"
+                      type="button"
+                      class="tag-add"
+                      onClick={() => {
+                        setTagInputId(item.id)
+                        setTagDraft('')
+                      }}
+                    >
+                      <Tag size={12} />
+                      {t('标签', 'Tag')}
+                    </button>
+                  )}
+                </div>
+                <TextActions
+                  original={item.original}
+                  result={item.translation}
+                  source={item.source}
+                  target={item.target}
+                />
+              </article>
+            )
+          })}
           {filtered.length > limit && (
             <button class="secondary" onClick={() => more(limit + 30)}>
               {t('显示更多', 'Show more')}

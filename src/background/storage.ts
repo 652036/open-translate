@@ -1,6 +1,6 @@
 import { type Bookmark, normalizeSettings } from '../shared/settings'
 import type { Protocol } from '../shared/messages'
-import { withSettings, withBookmark, type State } from '../shared/state'
+import { withSettings, withBookmark, withBookmarkUpdate, type State } from '../shared/state'
 export { publicConfig, secret, approved } from '../shared/state'
 let snapshot: Promise<State> | undefined
 // Loading settings once per segment would repeatedly deserialize a potentially large glossary.
@@ -65,4 +65,9 @@ export async function remember(data: Protocol['add'][0]) {
   const items = withBookmark(await bookmarks(), data)
   await chrome.storage.local.set({ bookmarks: items })
   return true
+}
+export async function updateBookmark(patch: Protocol['updateBookmark'][0]) {
+  const items = withBookmarkUpdate(await bookmarks(), patch)
+  await chrome.storage.local.set({ bookmarks: items })
+  return items
 }

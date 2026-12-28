@@ -59,6 +59,32 @@ function mountWorkspaceRPC(chromeEnv: ReturnType<typeof installChromeFake>) {
       return { ok: true, value: { text: '译:' + batch.text } }
     }
     if (m.type === 'items') return { ok: true, value: structuredClone(bookmarks) }
+    if (m.type === 'updateBookmark') {
+      const patch = m.data as {
+        id: string
+        tags?: string[]
+        reps?: number
+        interval?: number
+        ease?: number
+        due?: number
+        lapses?: number
+      }
+      bookmarks = bookmarks.map((b) => {
+        if (b.id !== patch.id) return b
+        const next = { ...b }
+        if (patch.tags !== undefined) {
+          if (patch.tags.length) next.tags = patch.tags
+          else delete next.tags
+        }
+        if (patch.reps !== undefined) next.reps = patch.reps
+        if (patch.interval !== undefined) next.interval = patch.interval
+        if (patch.ease !== undefined) next.ease = patch.ease
+        if (patch.due !== undefined) next.due = patch.due
+        if (patch.lapses !== undefined) next.lapses = patch.lapses
+        return next
+      })
+      return { ok: true, value: structuredClone(bookmarks) }
+    }
     if (m.type === 'forget') {
       bookmarks = bookmarks.filter((b) => b.id !== m.data)
       return { ok: true, value: structuredClone(bookmarks) }
@@ -742,5 +768,154 @@ test('Userscript Quick, More, Hide, and BallPreferences handle rules, approval, 
     chromeEnv.restore()
     await dom.restore()
     gm.restore()
+  }
+})
+
+test('Library supports due-first SM-2 review, context reveal, source links, and tag filtering/editing', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#library' })
+  const chromeEnv = installChromeFake()
+  try {
+    const future = Date.now() + 5 * 24 * 60 * 60 * 1000
+    let bookmarks: Bookmark[] = [
+      {
+        id: 'future-card',
+        original: 'ephemeral',
+        translation: '短暂的',
+        source: 'en',
+        target: 'zh-CN',
+        created: Date.now() - 1000,
+        due: future,
+        reps: 2,
+        interval: 6,
+        ease: 2.5,
+        tags: ['literature'],
+      },
+      {
+        id: 'due-card',
+        original: 'resilient',
+        translation: '有韧性的',
+        source: 'en',
+        target: 'zh-CN',
+        created: Date.now() - 2000,
+        context: 'Distributed systems must stay resilient under partial failures.',
+        pageTitle: 'Systems Design',
+        url: 'https://example.com/systems',
+        tags: ['tech'],
+      },
+    ]
+    const updates: unknown[] = []
+    chromeEnv.setRuntimeSendHandler((msg) => {
+      const m = msg as { type: string; data: unknown }
+      if (m.type === 'config')
+        return { ok: true, value: { settings: defaults('en-US'), approved: true, configured: [] } }
+      if (m.type === 'items') return { ok: true, value: structuredClone(bookmarks) }
+      if (m.type === 'updateBookmark') {
+        const patch = m.data as {
+          id: string
+          tags?: string[]
+          reps?: number
+          interval?: number
+          ease?: number
+          due?: number
+          lapses?: number
+        }
+        updates.push(patch)
+        bookmarks = bookmarks.map((b) => (b.id === patch.id ? { ...b, ...patch } : b))
+        return { ok: true, value: structuredClone(bookmarks) }
+      }
+      return { ok: true, value: true }
+    })
+
+    const { Provider } = await import('../../src/ui/common')
+    const { Library } = await import('../../src/ui/library')
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(
+      <Provider>
+        <Library />
+      </Provider>,
+      container,
+    )
+    await flush(25)
+
+    // Both cards render, with context and clickable source link
+    assert.ok(container.textContent?.includes('resilient'))
+    assert.ok(container.textContent?.includes('ephemeral'))
+    const link = container.querySelector('a.saved-source') as HTMLAnchorElement | null
+    assert.equal(link?.href, 'https://example.com/systems')
+    assert.ok(link?.textContent?.includes('Systems Design'))
+
+    // Tag filtering narrows to matching cards
+    const techPill = [...container.querySelectorAll<HTMLButtonElement>('.tag-pill')].find((b) =>
+      b.textContent?.includes('#tech'),
+    )
+    assert.ok(techPill)
+    techPill.click()
+    await flush(15)
+    assert.ok(container.textContent?.includes('resilient'))
+    assert.ok(!container.textContent?.includes('ephemeral'))
+
+    // Reset tag filter to All
+    const allPill = container.querySelector<HTMLButtonElement>('.tag-pill')
+    allPill?.click()
+    await flush(15)
+
+    // Add a new tag via inline form
+    const addTagBtn = container.querySelector<HTMLButtonElement>('.tag-add')
+    assert.ok(addTagBtn)
+    addTagBtn.click()
+    await flush(15)
+    const tagInput = container.querySelector<HTMLInputElement>('.tag-form input')
+    assert.ok(tagInput)
+    tagInput.value = 'review-me'
+    tagInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await flush(10)
+    container
+      .querySelector('.tag-form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush(20)
+    assert.ok(updates.length >= 1)
+
+    // Start review -> due card is queued first (not future-card)
+    const reviewBtn = container.querySelector<HTMLButtonElement>('.page-heading button.primary')
+    assert.ok(reviewBtn)
+    reviewBtn.click()
+    await flush(20)
+    assert.equal(container.querySelector('.study h2')?.textContent, 'resilient')
+
+    // Context is hidden initially and shown on demand
+    assert.equal(container.querySelector('.study-context'), null)
+    const showCtxBtn = container.querySelector<HTMLButtonElement>('.study-context-toggle')
+    assert.ok(showCtxBtn)
+    showCtxBtn.click()
+    await flush(15)
+    assert.ok(
+      container
+        .querySelector('.study-context')
+        ?.textContent?.includes('Distributed systems must stay resilient'),
+    )
+
+    // Reveal translation -> 4 SM-2 rating buttons appear
+    const revealBtn = container.querySelector<HTMLButtonElement>('.study button.secondary')
+    assert.ok(revealBtn)
+    revealBtn.click()
+    await flush(15)
+    const gradeBtns = [...container.querySelectorAll<HTMLButtonElement>('.grade-btn')]
+    assert.equal(gradeBtns.length, 4)
+
+    // Grade as Good -> calls updateBookmark with interval >= 1 and finishes single due-card queue
+    gradeBtns[2].click()
+    await flush(25)
+    const lastGrade = updates.at(-1) as { id: string; reps: number; interval: number; due: number }
+    assert.equal(lastGrade.id, 'due-card')
+    assert.equal(lastGrade.reps, 1)
+    assert.equal(lastGrade.interval, 1)
+    assert.ok(lastGrade.due > Date.now())
+
+    render(null, container)
+    await flush(15)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
   }
 })

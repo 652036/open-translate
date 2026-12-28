@@ -6,6 +6,7 @@ import {
   secret,
   signature,
   withBookmark,
+  withBookmarkUpdate,
   withSettings,
   type State,
 } from '../../src/shared/state'
@@ -175,4 +176,67 @@ test('autoTranslate defaults to false, normalizes booleans, and is preserved acr
     localOn,
   )
   assert.equal(importedFromRemoteOff.autoTranslate, true)
+})
+
+test('withBookmark sanitizes context, pageTitle, URL, and tags and preserves SM-2 stats on re-save', () => {
+  const longQueryUrl = 'https://example.com/article?q=' + 'x'.repeat(600) + '#section'
+  const saved = withBookmark([], {
+    original: 'resilient',
+    translation: '有韧性的',
+    source: 'en',
+    target: 'zh-CN',
+    context: '  The system remained resilient under heavy load.  ' + 'a'.repeat(400),
+    pageTitle: '  Architecture Notes  ' + 'b'.repeat(200),
+    url: longQueryUrl,
+    tags: ['  tech ', 'Tech', 'reading', ''],
+  })
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].context?.length, 320)
+  assert.equal(saved[0].pageTitle?.length, 160)
+  assert.equal(saved[0].url, 'https://example.com/article')
+  assert.deepEqual(saved[0].tags, ['tech', 'reading'])
+
+  // Non-HTTP(S) internal extension URLs are never saved
+  const internal = withBookmark([], {
+    original: 'local',
+    translation: '本地',
+    source: 'en',
+    target: 'zh-CN',
+    url: 'chrome-extension://abcdef/app.html#text',
+  })
+  assert.equal(internal[0].url, undefined)
+
+  // Updating SM-2 stats and then re-saving the same phrase preserves SM-2 stats and tags
+  const reviewed = withBookmarkUpdate(saved, {
+    id: saved[0].id,
+    reps: 2,
+    interval: 6,
+    ease: 2.65,
+    due: 1_900_000_000_000,
+    lapses: 1,
+    tags: ['architecture', 'core'],
+  })
+  assert.equal(reviewed[0].reps, 2)
+  assert.equal(reviewed[0].interval, 6)
+  assert.equal(reviewed[0].ease, 2.65)
+  assert.equal(reviewed[0].due, 1_900_000_000_000)
+  assert.equal(reviewed[0].lapses, 1)
+  assert.deepEqual(reviewed[0].tags, ['architecture', 'core'])
+
+  const resaved = withBookmark(reviewed, {
+    original: 'resilient',
+    translation: '有弹性的',
+    source: 'en',
+    target: 'zh-CN',
+    url: 'https://example.com/updated',
+  })
+  assert.equal(resaved.length, 1)
+  assert.equal(resaved[0].translation, '有弹性的')
+  assert.equal(resaved[0].url, 'https://example.com/updated')
+  assert.equal(resaved[0].reps, 2)
+  assert.equal(resaved[0].interval, 6)
+  assert.equal(resaved[0].ease, 2.65)
+  assert.equal(resaved[0].due, 1_900_000_000_000)
+  assert.equal(resaved[0].lapses, 1)
+  assert.deepEqual(resaved[0].tags, ['architecture', 'core'])
 })
