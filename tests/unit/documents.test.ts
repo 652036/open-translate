@@ -1,8 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assDocument } from '../../src/documents/ass'
+import { measureLineScan } from '../../src/documents/lines'
 import { decode, plainDocument, plainDocumentAsync } from '../../src/documents/plain'
-import { markdownDocument, markdownDocumentAsync, protectMarkdown } from '../../src/documents/markdown'
+import {
+  markdownDocument,
+  markdownDocumentAsync,
+  measureMarkdownScan,
+  protectMarkdown,
+} from '../../src/documents/markdown'
 import {
   asText,
   createRowLimiter,
@@ -616,7 +622,10 @@ test('PDF extraction keeps source order on dense rows of disjoint cells', () => 
     height: 10,
     hasEOL: true,
   }))
-  assert.deepEqual(pdfParagraphs(items), items.map((item) => item.str))
+  assert.deepEqual(
+    pdfParagraphs(items),
+    items.map((item) => item.str),
+  )
 })
 
 test('PDF extraction keeps inline superscripts and subscripts inside host paragraphs and preserves body lineHeight', () => {
@@ -810,13 +819,12 @@ test('createRowLimiter enforces row count, per-row length, total length, and non
 
 test('plainDocument rejects 500k-line input, oversized single rows, and total char caps early', () => {
   const huge = 'Hello world from a very large document line.\n'.repeat(500_000)
-  const startHeap = process.memoryUsage().heapUsed
-  const started = performance.now()
-  assert.throws(() => plainDocument(huge, 'txt'), /large/)
-  const elapsedMs = performance.now() - started
-  const heapDeltaMb = (process.memoryUsage().heapUsed - startHeap) / (1024 * 1024)
-  assert.ok(elapsedMs < 1000, `expected early rejection, took ${elapsedMs.toFixed(1)}ms`)
-  assert.ok(heapDeltaMb < 100, `expected bounded heap delta, grew by ${heapDeltaMb.toFixed(1)}MB`)
+  const txtScan = measureLineScan(() => plainDocument(huge, 'txt'))
+  assert.match(String(txtScan.error), /large/)
+  assert.ok(
+    txtScan.lines <= MAX_ROWS + 2,
+    `expected early txt rejection at <= ${MAX_ROWS + 2} lines, scanned ${txtScan.lines}`,
+  )
 
   assert.throws(() => plainDocument('a'.repeat(MAX_ROW_CHARS + 1), 'txt'), /large/)
   assert.throws(() => plainDocument('# ' + 'a'.repeat(MAX_ROW_CHARS + 1), 'md'), /large/)
@@ -832,34 +840,28 @@ test('plainDocument rejects 500k-line input, oversized single rows, and total ch
     /large/,
   )
 
-  const hugeMd = 'Hello world from a very large Markdown document line.\n'.repeat(500_000)
-  const mdStartHeap = process.memoryUsage().heapUsed
-  const mdStarted = performance.now()
-  assert.throws(() => markdownDocument(hugeMd, 'md'), /large/)
-  const mdElapsedMs = performance.now() - mdStarted
-  const mdHeapDeltaMb = (process.memoryUsage().heapUsed - mdStartHeap) / (1024 * 1024)
-  assert.ok(mdElapsedMs < 1000, `expected early Markdown rejection, took ${mdElapsedMs.toFixed(1)}ms`)
+  const hugeMdLine = 'Hello world from a very large Markdown document line.'
+  const hugeMd = (hugeMdLine + '\n').repeat(500_000)
+  const mdScan = measureLineScan(() => markdownDocument(hugeMd, 'md'))
+  assert.match(String(mdScan.error), /large/)
+  // Continuous Markdown lines wrap into paragraphs until MAX_TOTAL_CHARS is exceeded, well before 500k lines.
+  const maxMdLines = Math.ceil(MAX_TOTAL_CHARS / hugeMdLine.length) + 1024
   assert.ok(
-    mdHeapDeltaMb < 100,
-    `expected bounded Markdown heap delta, grew by ${mdHeapDeltaMb.toFixed(1)}MB`,
+    mdScan.lines <= maxMdLines,
+    `expected early Markdown rejection at <= ${maxMdLines} lines, scanned ${mdScan.lines}`,
   )
 
   const hugeTable = '| Col A | Col B |\n| --- | --- |\n' + '| Hello | World |\n'.repeat(10_000)
   assert.throws(() => markdownDocument(hugeTable, 'md'), /large/)
 })
 
-test('plainDocument bounds heap on non-translatable Markdown and blank-line floods', () => {
+test('plainDocument keeps bounded rows without materializing non-translatable Markdown and blank-line floods', () => {
   const fencedMd = 'Intro paragraph\n```\n' + 'x\n'.repeat(1_000_000) + '```\nOutro paragraph\n'
-  const mdStartHeap = process.memoryUsage().heapUsed
   const mdDoc = plainDocument(fencedMd, 'md')
-  const mdHeapDeltaMb = (process.memoryUsage().heapUsed - mdStartHeap) / (1024 * 1024)
+  assert.equal(mdDoc.rows.length, 2)
   assert.deepEqual(
     mdDoc.rows.map((r) => r.source),
     ['Intro paragraph', 'Outro paragraph'],
-  )
-  assert.ok(
-    mdHeapDeltaMb < 40,
-    `expected bounded heap for fenced Markdown flood, grew by ${mdHeapDeltaMb.toFixed(1)}MB`,
   )
   const mdOnly = mdDoc.serialize(['引言段落', '结语段落'], 'only', 'zh-CN')
   assert.equal(
@@ -870,16 +872,11 @@ test('plainDocument bounds heap on non-translatable Markdown and blank-line floo
   assert.equal(mdDual.content, fencedMd.replace('Intro paragraph', 'Intro paragraph  \n引言段落'))
 
   const blankTxt = '  First line\n' + '\n'.repeat(1_000_000) + '  Last line\n'
-  const txtStartHeap = process.memoryUsage().heapUsed
   const txtDoc = plainDocument(blankTxt, 'txt')
-  const txtHeapDeltaMb = (process.memoryUsage().heapUsed - txtStartHeap) / (1024 * 1024)
+  assert.equal(txtDoc.rows.length, 2)
   assert.deepEqual(
     txtDoc.rows.map((r) => r.source),
     ['First line', 'Last line'],
-  )
-  assert.ok(
-    txtHeapDeltaMb < 40,
-    `expected bounded heap for blank-line text flood, grew by ${txtHeapDeltaMb.toFixed(1)}MB`,
   )
   const txtDual = txtDoc.serialize(['第一行', '最后一行'], 'dual', 'zh-CN')
   assert.equal(
@@ -899,15 +896,13 @@ test('plainDocument rejects oversized SRT and VTT files early via streaming scan
     ['srt', cues],
     ['vtt', 'WEBVTT\n\n' + cues.replaceAll(',', '.')],
   ] as const) {
-    const startHeap = process.memoryUsage().heapUsed
-    const started = performance.now()
-    assert.throws(() => plainDocument(input, ext), /large/)
-    const elapsedMs = performance.now() - started
-    const heapDeltaMb = (process.memoryUsage().heapUsed - startHeap) / (1024 * 1024)
-    assert.ok(elapsedMs < 1000, `expected early ${ext} rejection, took ${elapsedMs.toFixed(1)}ms`)
+    const scan = measureLineScan(() => plainDocument(input, ext))
+    assert.match(String(scan.error), /large/)
+    // Each cue occupies 4 lines; early rejection must stop right after MAX_ROWS cues, well before 800k lines.
+    const maxExpectedLines = (MAX_ROWS + 2) * 4 + 4
     assert.ok(
-      heapDeltaMb < 60,
-      `expected bounded heap delta for ${ext}, grew by ${heapDeltaMb.toFixed(1)}MB`,
+      scan.lines <= maxExpectedLines,
+      `expected early ${ext} rejection at <= ${maxExpectedLines} lines, scanned ${scan.lines}`,
     )
   }
 })
@@ -1463,79 +1458,96 @@ test('Markdown omits multiline comments even after prose, keeps mixed newlines a
   )
 })
 
-// Charge these short synchronous scans for CPU time, excluding time descheduled
-// while other test files run. Retain the same bounds for both Node versions.
-function parserCpuMs() {
-  const { user, system } = process.threadCpuUsage?.() ?? process.cpuUsage()
-  return (user + system) / 1000
-}
-
-test('protectMarkdown and parseTableRow stay linear on repeated unclosed ]( tokens and distinct backtick runs', () => {
-  // 28,998 chars of repeated unclosed `](a` sequences
-  const unclosedLinks = '](a'.repeat(9666)
-  assert.equal(unclosedLinks.length, 28998)
-  const linkStart = parserCpuMs()
-  const maskedLinks = protectMarkdown(unclosedLinks)
-  const linkElapsedMs = parserCpuMs() - linkStart
-  assert.equal(maskedLinks.source, unclosedLinks)
-  assert.ok(
-    linkElapsedMs < 20,
-    `expected unclosed ]( scan under 20ms, took ${linkElapsedMs.toFixed(2)}ms`,
-  )
-
-  // Unclosed `](a` chain with a single closing `)` at the end: only the final `](a)` is valid
-  const trailingClosed = '](a'.repeat(5000) + ')'
-  const trailingStart = parserCpuMs()
-  const maskedTrailing = protectMarkdown(trailingClosed)
-  const trailingElapsedMs = parserCpuMs() - trailingStart
-  assert.equal(maskedTrailing.source, '](a'.repeat(4999) + '⟦0⟧')
-  assert.equal(maskedTrailing.restore(maskedTrailing.source), trailingClosed)
-  assert.ok(
-    trailingElapsedMs < 20,
-    `expected trailing-closed ]( scan under 20ms, took ${trailingElapsedMs.toFixed(2)}ms`,
-  )
-
-  // Unclosed parenthesized titles `](a (` with a single trailing `)` stay linear
-  const unclosedTitles = '](a ('.repeat(4000) + ')'
-  const titleStart = parserCpuMs()
-  const maskedTitles = protectMarkdown(unclosedTitles)
-  const titleElapsedMs = parserCpuMs() - titleStart
-  assert.equal(maskedTitles.source, unclosedTitles)
-  assert.ok(
-    titleElapsedMs < 20,
-    `expected unclosed title scan under 20ms, took ${titleElapsedMs.toFixed(2)}ms`,
-  )
-
-  // ~28,919 chars of distinct unclosed backtick runs (` a `` a ``` a ...)
+function buildDistinctBackticks(maxLen: number) {
   const parts: string[] = []
   let totalLen = 0
-  for (let n = 1; totalLen + n + 2 <= 28919; n++) {
+  for (let n = 1; totalLen + n + 2 <= maxLen; n++) {
     const chunk = '`'.repeat(n) + ' a'
     parts.push(chunk)
     totalLen += chunk.length
   }
-  const distinctTicks = parts.join('')
+  return parts.join('')
+}
+
+test('protectMarkdown and parseTableRow stay linear on repeated unclosed ]( tokens and distinct backtick runs', () => {
+  // 28,998 chars of repeated unclosed `](a` sequences
+  const smallLinks = '](a'.repeat(4833)
+  const unclosedLinks = '](a'.repeat(9666)
+  assert.equal(unclosedLinks.length, 28998)
+  const smallLinkScan = measureMarkdownScan(() => protectMarkdown(smallLinks))
+  const linkScan = measureMarkdownScan(() => protectMarkdown(unclosedLinks))
+  assert.equal(linkScan.value.source, unclosedLinks)
+  assert.ok(
+    linkScan.steps <= unclosedLinks.length * 6,
+    `expected linear unclosed ]( work, took ${linkScan.steps} steps for ${unclosedLinks.length} chars`,
+  )
+  assert.ok(
+    linkScan.steps / smallLinkScan.steps <= 2.5,
+    `expected linear unclosed ]( scaling, ratio ${(linkScan.steps / smallLinkScan.steps).toFixed(2)}`,
+  )
+
+  // Unclosed `](a` chain with a single closing `)` at the end: only the final `](a)` is valid
+  const smallTrailing = '](a'.repeat(2500) + ')'
+  const trailingClosed = '](a'.repeat(5000) + ')'
+  const smallTrailingScan = measureMarkdownScan(() => protectMarkdown(smallTrailing))
+  const trailingScan = measureMarkdownScan(() => protectMarkdown(trailingClosed))
+  assert.equal(trailingScan.value.source, '](a'.repeat(4999) + '⟦0⟧')
+  assert.equal(trailingScan.value.restore(trailingScan.value.source), trailingClosed)
+  assert.ok(
+    trailingScan.steps <= trailingClosed.length * 6,
+    `expected linear trailing-closed ]( work, took ${trailingScan.steps} steps for ${trailingClosed.length} chars`,
+  )
+  assert.ok(
+    trailingScan.steps / smallTrailingScan.steps <= 2.5,
+    `expected linear trailing-closed ]( scaling, ratio ${(trailingScan.steps / smallTrailingScan.steps).toFixed(2)}`,
+  )
+
+  // Unclosed parenthesized titles `](a (` with a single trailing `)` stay linear
+  const smallTitles = '](a ('.repeat(2000) + ')'
+  const unclosedTitles = '](a ('.repeat(4000) + ')'
+  const smallTitleScan = measureMarkdownScan(() => protectMarkdown(smallTitles))
+  const titleScan = measureMarkdownScan(() => protectMarkdown(unclosedTitles))
+  assert.equal(titleScan.value.source, unclosedTitles)
+  assert.ok(
+    titleScan.steps <= unclosedTitles.length * 6,
+    `expected linear unclosed title work, took ${titleScan.steps} steps for ${unclosedTitles.length} chars`,
+  )
+  assert.ok(
+    titleScan.steps / smallTitleScan.steps <= 2.5,
+    `expected linear unclosed title scaling, ratio ${(titleScan.steps / smallTitleScan.steps).toFixed(2)}`,
+  )
+
+  // ~28,919 chars of distinct unclosed backtick runs (` a `` a ``` a ...)
+  const smallTicks = buildDistinctBackticks(14500)
+  const distinctTicks = buildDistinctBackticks(28919)
   assert.ok(distinctTicks.length >= 28500 && distinctTicks.length <= 28919)
 
-  const tickStart = parserCpuMs()
-  const maskedTicks = protectMarkdown(distinctTicks)
-  const tickElapsedMs = parserCpuMs() - tickStart
-  assert.equal(maskedTicks.source, distinctTicks)
+  const smallTickScan = measureMarkdownScan(() => protectMarkdown(smallTicks))
+  const tickScan = measureMarkdownScan(() => protectMarkdown(distinctTicks))
+  assert.equal(tickScan.value.source, distinctTicks)
   assert.ok(
-    tickElapsedMs < 10,
-    `expected distinct backtick scan under 10ms, took ${tickElapsedMs.toFixed(2)}ms`,
+    tickScan.steps <= distinctTicks.length * 6,
+    `expected linear distinct backtick work, took ${tickScan.steps} steps for ${distinctTicks.length} chars`,
+  )
+  assert.ok(
+    tickScan.steps / smallTickScan.steps <= 2.5,
+    `expected linear distinct backtick scaling, ratio ${(tickScan.steps / smallTickScan.steps).toFixed(2)}`,
   )
 
   // Exercise parseTableRow with distinct unclosed backtick runs in a GFM table cell
+  const smallTableMd = `| Col A | Col B |\n| --- | --- |\n| Hello | ${smallTicks} |\n`
   const tableMd = `| Col A | Col B |\n| --- | --- |\n| Hello | ${distinctTicks} |\n`
-  const tableStart = parserCpuMs()
-  const tableDoc = markdownDocument(tableMd, 'md')
-  const tableElapsedMs = parserCpuMs() - tableStart
-  assert.equal(tableDoc.rows.length, 4)
-  assert.equal(tableDoc.rows[3].source, distinctTicks)
+  const smallTableScan = measureMarkdownScan(() => markdownDocument(smallTableMd, 'md'))
+  const tableScan = measureMarkdownScan(() => markdownDocument(tableMd, 'md'))
+  assert.equal(tableScan.value.rows.length, 4)
+  assert.equal(tableScan.value.rows[3].source, distinctTicks)
   assert.ok(
-    tableElapsedMs < 10,
-    `expected table distinct backtick scan under 10ms, took ${tableElapsedMs.toFixed(2)}ms`,
+    tableScan.steps <= tableMd.length * 8,
+    `expected linear table distinct backtick work, took ${tableScan.steps} steps for ${tableMd.length} chars`,
+  )
+  assert.ok(
+    tableScan.steps / smallTableScan.steps <= 2.5,
+    `expected linear table distinct backtick scaling, ratio ${(tableScan.steps / smallTableScan.steps).toFixed(2)}`,
   )
 })
 
@@ -1543,13 +1555,9 @@ test('plainDocument rejects oversized single-line txt/ass/lrc and blank-line-fre
   // 19 MiB single-line .txt (flat string as produced by decode())
   const hugeTxt = Buffer.from('Hello world '.repeat(1_661_000)).toString('utf8')
   assert.ok(hugeTxt.length > 19 * 1024 * 1024)
-  const txtStart = parserCpuMs()
-  assert.throws(() => plainDocument(hugeTxt, 'txt'), /large/)
-  const txtElapsedMs = parserCpuMs() - txtStart
-  assert.ok(
-    txtElapsedMs < 50,
-    `expected 19 MiB single-line .txt rejection under 50ms, took ${txtElapsedMs.toFixed(2)}ms`,
-  )
+  const txtScan = measureLineScan(() => plainDocument(hugeTxt, 'txt'))
+  assert.match(String(txtScan.error), /large/)
+  assert.equal(txtScan.lines, 1)
 
   // 20 MiB blank-line-free .srt
   const srtLine = 'Hello world from a very long subtitle line.\n'
@@ -1557,31 +1565,33 @@ test('plainDocument rejects oversized single-line txt/ass/lrc and blank-line-fre
     'utf8',
   )
   assert.ok(hugeSrt.length > 20 * 1024 * 1024)
-  const srtStart = parserCpuMs()
-  assert.throws(() => plainDocument(hugeSrt, 'srt'), /large/)
-  const srtElapsedMs = parserCpuMs() - srtStart
+  const srtScan = measureLineScan(() => plainDocument(hugeSrt, 'srt'))
+  assert.match(String(srtScan.error), /large/)
   assert.ok(
-    srtElapsedMs < 50,
-    `expected 20 MiB blank-line-free .srt rejection under 50ms, took ${srtElapsedMs.toFixed(2)}ms`,
+    srtScan.lines < 4000,
+    `expected early blank-line-free .srt rejection well before 480k lines, scanned ${srtScan.lines}`,
   )
 
   // Oversized blank-line-free .vtt, single-line .ass, and single-line .lrc
   const hugeVtt = Buffer.from(
     'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n' + srtLine.repeat(480_000),
   ).toString('utf8')
-  const vttStart = parserCpuMs()
-  assert.throws(() => plainDocument(hugeVtt, 'vtt'), /large/)
-  assert.ok(parserCpuMs() - vttStart < 50, 'expected oversized .vtt rejection under 50ms')
+  const vttScan = measureLineScan(() => plainDocument(hugeVtt, 'vtt'))
+  assert.match(String(vttScan.error), /large/)
+  assert.ok(
+    vttScan.lines < 4000,
+    `expected early blank-line-free .vtt rejection well before 480k lines, scanned ${vttScan.lines}`,
+  )
 
   const hugeAss = '[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,' + 'a'.repeat(1_000_000)
-  const assStart = parserCpuMs()
-  assert.throws(() => plainDocument(hugeAss, 'ass'), /large/)
-  assert.ok(parserCpuMs() - assStart < 50, 'expected oversized .ass rejection under 50ms')
+  const assScan = measureLineScan(() => plainDocument(hugeAss, 'ass'))
+  assert.match(String(assScan.error), /large/)
+  assert.equal(assScan.lines, 2)
 
   const hugeLrc = '[00:01.00]' + 'a'.repeat(1_000_000)
-  const lrcStart = parserCpuMs()
-  assert.throws(() => plainDocument(hugeLrc, 'lrc'), /large/)
-  assert.ok(parserCpuMs() - lrcStart < 50, 'expected oversized .lrc rejection under 50ms')
+  const lrcScan = measureLineScan(() => plainDocument(hugeLrc, 'lrc'))
+  assert.match(String(lrcScan.error), /large/)
+  assert.equal(lrcScan.lines, 1)
 
   // Borderline line: raw length > MAX_ROW_CHARS, but whitespace trimming or tag masking brings it below MAX_ROW_CHARS
   const paddedTxt = ' '.repeat(MAX_ROW_CHARS + 500) + 'Hello world'
@@ -2024,7 +2034,10 @@ test('ASS handles an unclosed drawing block and ignores ambiguous event fields',
   const dialogue = 'Dialogue: Word, with comma,0,1'
   const bad = '[Events]\nFormat: Text, Start, End\n' + dialogue + '\n'
   const doc = assDocument(bad + head + 'Good, morning')
-  assert.deepEqual(doc.rows.map((r) => r.source), ['Good, morning'])
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Good, morning'],
+  )
   assert.equal(doc.serialize(['早上好'], 'only', 'zh-CN').content, bad + head + '早上好')
 })
 

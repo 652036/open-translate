@@ -15155,6 +15155,7 @@
     renderQueue = [];
     renderFrame = 0;
     renderTimeout;
+    flushes = 0;
     observer = new MutationObserver((records) => this.onMutation(records));
     viewport = new IntersectionObserver(
       (records) => {
@@ -15177,7 +15178,8 @@
         total,
         failed,
         lastError: this.lastError,
-        scope: this.s.scope
+        scope: this.s.scope,
+        flushes: this.flushes
       };
     }
     routeKey() {
@@ -15669,7 +15671,7 @@
           }
         }
         this.history?.changed(), !this.running && !this.tasks.size && (this.observer.disconnect(), this.observing = !1, this.roots.clear(), this.bio = void 0);
-      }), this.running && this.checkDeferred(!1);
+      }), this.running && this.checkDeferred(!1), this.flushes++;
     }
     stop() {
       let resume = this.path === this.routeKey() || !this.running ? readingPosition(this.tasks) : void 0;
@@ -15733,7 +15735,12 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.s = s3;
       this.host.dataset.openTranslate = "controls", this.host.translate = !1;
       let root = this.host.attachShadow({ mode: "closed" });
-      addSheet(root, sheet), root.append(this.wrap), document.documentElement.append(this.host), document.addEventListener(
+      addSheet(root, sheet), this.wrap.addEventListener("focusin", (e3) => {
+        let action = e3.target?.dataset?.action;
+        action ? this.host.dataset.otFocus = action : delete this.host.dataset.otFocus;
+      }), this.wrap.addEventListener("focusout", () => {
+        delete this.host.dataset.otFocus;
+      }), root.append(this.wrap), document.documentElement.append(this.host), document.addEventListener(
         "pointerdown",
         (e3) => {
           e3.target !== this.host && this.dismiss();
@@ -15768,7 +15775,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     group = "";
     capture;
     clearSlot(slot) {
-      this[slot]?.remove(), this[slot] = void 0;
+      this[slot]?.remove(), this[slot] = void 0, slot === "panel" && (delete this.host.dataset.otPanel, delete this.host.dataset.otReady);
     }
     clearToast() {
       clearTimeout(this.timer), this.timer = 0, this.clearSlot("toast");
@@ -15779,7 +15786,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     update(s3, running, toggle, toggleShortcut = "") {
       if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.clearSlot("float"), !s3.floating) return;
       let title = running ? this.t("显示原文", "Show original") : this.t("翻译网页", "Translate page");
-      this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = toggleShortcut ? title + " · " + toggleShortcut : title, this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
+      this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.dataset.action = "float", this.float.title = toggleShortcut ? title + " · " + toggleShortcut : title, this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
     }
     info(message) {
       this.clearToast(), this.toast = element("div", "toast", message), this.toast.setAttribute("role", "status"), this.wrap.append(this.toast), this.timer = window.setTimeout(() => this.clearToast(), 3800);
@@ -15801,15 +15808,15 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     selection(rect, open) {
       this.clearSlot("quick"), this.quick = button(this.t("译", "Translate"), open, "quick"), this.wrap.append(this.quick), position(this.quick, rect);
     }
-    card(title) {
+    card(title, kind = "card") {
       this.dismiss();
       let panel = element("div", "panel");
       panel.setAttribute("role", "dialog"), panel.setAttribute("aria-label", title);
       let heading2 = element("div", "heading"), close = button("×", () => this.dismiss(), "close");
-      return close.setAttribute("aria-label", this.t("关闭", "Close")), heading2.append(element("span", "", title), close), panel.append(heading2), this.wrap.append(panel), this.panel = panel, panel;
+      return close.dataset.action = "close", close.setAttribute("aria-label", this.t("关闭", "Close")), heading2.append(element("span", "", title), close), panel.append(heading2), this.wrap.append(panel), this.panel = panel, this.host.dataset.otPanel = kind, delete this.host.dataset.otReady, panel;
     }
     voicePrompt(accept) {
-      let panel = this.card(this.t("英语声音翻译", "Translate English audio")), provider = engine(this.s.provider).name, destination = this.s.target === "en" || this.s.provider === "native" ? this.t("文字仅在本机处理。", "Text stays on this device.") : this.t("识别出的文字会发送给 " + provider + "。", "Recognised text goes to " + provider + ".");
+      let panel = this.card(this.t("英语声音翻译", "Translate English audio"), "voice"), provider = engine(this.s.provider).name, destination = this.s.target === "en" || this.s.provider === "native" ? this.t("文字仅在本机处理。", "Text stays on this device.") : this.t("识别出的文字会发送给 " + provider + "。", "Recognised text goes to " + provider + ".");
       panel.append(
         element(
           "p",
@@ -15830,10 +15837,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           "primary"
         ),
         button(this.t("取消", "Cancel"), () => this.dismiss())
-      ), panel.append(controls), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0));
+      ), panel.append(controls), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0)), this.host.dataset.otReady = "true";
     }
     consent(accept) {
-      let panel = this.card("Open Translate"), provider = engine(this.s.provider).name;
+      let panel = this.card("Open Translate", "consent"), provider = engine(this.s.provider).name;
       panel.append(
         element(
           "p",
@@ -15844,22 +15851,21 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           )
         )
       );
-      let buttons = element("div", "buttons");
-      buttons.append(
-        button(
-          this.t("同意并翻译", "Allow & translate"),
-          () => {
-            this.dismiss(), accept();
-          },
-          "primary"
-        ),
-        button(this.t("选择服务", "Choose service"), () => {
-          this.dismiss(), rpc("open", { page: "services" });
-        })
-      ), panel.append(buttons), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0));
+      let buttons = element("div", "buttons"), allow = button(
+        this.t("同意并翻译", "Allow & translate"),
+        () => {
+          this.dismiss(), accept();
+        },
+        "primary"
+      );
+      allow.dataset.action = "allow";
+      let services = button(this.t("选择服务", "Choose service"), () => {
+        this.dismiss(), rpc("open", { page: "services" });
+      });
+      services.dataset.action = "services", buttons.append(allow, services), panel.append(buttons), position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0)), this.host.dataset.otReady = "true";
     }
     async preview(text, rect, draft, context) {
-      let s3 = this.s, target = draft ? s3.writing : s3.target, source = draft ? "auto" : s3.source, panel = this.card(`${engine(s3.provider).name}   ·   ${target}`), group = this.group = newGroup(), value = element("div", "result", this.t("正在翻译…", "Translating…"));
+      let s3 = this.s, target = draft ? s3.writing : s3.target, source = draft ? "auto" : s3.source, panel = this.card(`${engine(s3.provider).name}   ·   ${target}`, draft ? "input" : "selection"), group = this.group = newGroup(), value = element("div", "result", this.t("正在翻译…", "Translating…"));
       value.setAttribute("role", "status"), value.dir = "auto";
       let buttons = element("div", "buttons");
       panel.append(element("div", "source", text), value, buttons), position(panel, rect);
@@ -15910,7 +15916,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           })
         );
       }
-      group === this.group && position(panel, rect);
+      group === this.group && (position(panel, rect), this.host.dataset.otReady = "true");
     }
     screenshot() {
       this.dismiss(), this.clearToast();
@@ -20316,6 +20322,7 @@ registerProcessor(
   }
 
   // src/documents/lines.ts
+  var lineScanCount = 0, trackLineScans = !1;
   function* eachLine(text) {
     let pos = 0, index2 = 0, nextLf = text.indexOf(`
 `, 0), nextCr = text.indexOf("\r", 0);
@@ -20324,12 +20331,12 @@ registerProcessor(
 `, pos)), nextCr >= 0 && nextCr < pos && (nextCr = text.indexOf("\r", pos));
       let end = nextLf < 0 ? nextCr : nextCr < 0 ? nextLf : Math.min(nextLf, nextCr);
       if (end < 0) {
-        yield { index: index2, start: pos, end: text.length, text: text.slice(pos), eol: "" };
+        trackLineScans && lineScanCount++, yield { index: index2, start: pos, end: text.length, text: text.slice(pos), eol: "" };
         return;
       }
       let eol = text.charCodeAt(end) === 13 && text.charCodeAt(end + 1) === 10 ? `\r
 ` : text[end];
-      yield { index: index2++, start: pos, end, text: text.slice(pos, end), eol }, pos = end + eol.length;
+      trackLineScans && lineScanCount++, yield { index: index2++, start: pos, end, text: text.slice(pos, end), eol }, pos = end + eol.length;
     }
   }
 
@@ -20351,12 +20358,14 @@ registerProcessor(
       let current3 = this.iter.next();
       return current3.done ? void 0 : current3.value;
     }
-  }, ASCII_PUNCT = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/, AUTOLINK_RE = /(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/y, EXISTING_MARKER_RE = /⟦\d+⟧/y, YIELD_LINES = 4096, YIELD_CHARS = 256 * 1024, tick2 = () => new Promise((resolve) => setTimeout(resolve, 0));
+  }, ASCII_PUNCT = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/, AUTOLINK_RE = /(?:<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)/y, EXISTING_MARKER_RE = /⟦\d+⟧/y, YIELD_LINES = 4096, YIELD_CHARS = 256 * 1024, tick2 = () => new Promise((resolve) => setTimeout(resolve, 0)), scanSteps = 0, trackScanSteps = !1;
   function buildBacktickIndex(text, from) {
     let runs2 = /* @__PURE__ */ new Map(), i4 = text.indexOf("`", from);
     for (; i4 >= 0; ) {
+      trackScanSteps && scanSteps++;
       let end = i4 + 1;
-      for (; end < text.length && text.charCodeAt(end) === 96; ) end++;
+      for (; end < text.length && text.charCodeAt(end) === 96; )
+        trackScanSteps && scanSteps++, end++;
       let len = end - i4, list = runs2.get(len);
       list || (list = [], runs2.set(len, list)), list.push(i4), i4 = text.indexOf("`", end);
     }
@@ -20370,12 +20379,13 @@ registerProcessor(
       let list = index2.runs.get(tickLen);
       if (!list) return -1;
       let cursor = index2.cursors.get(tickLen) ?? 0;
-      for (; cursor < list.length && list[cursor] < tickEnd; ) cursor++;
+      for (; cursor < list.length && list[cursor] < tickEnd; )
+        trackScanSteps && scanSteps++, cursor++;
       return index2.cursors.set(tickLen, cursor), cursor < list.length ? list[cursor] + tickLen : -1;
     }
     let i4 = tickEnd;
     for (; i4 < text.length; )
-      if (text.charCodeAt(i4) === 96) {
+      if (trackScanSteps && scanSteps++, text.charCodeAt(i4) === 96) {
         let runEnd = i4;
         for (; runEnd < text.length && text.charCodeAt(runEnd) === 96; ) runEnd++;
         if (runEnd - i4 === tickLen) return runEnd;
@@ -20427,6 +20437,7 @@ registerProcessor(
   function buildParenRunCache(text, runStart) {
     let matchParen = /* @__PURE__ */ new Map(), stack = [], k3 = runStart;
     for (; k3 < text.length; ) {
+      trackScanSteps && scanSteps++;
       let ch = text[k3];
       if (ch === " " || ch === "	") break;
       if (ch === "\\" && k3 + 1 < text.length) {
@@ -20448,6 +20459,7 @@ registerProcessor(
       return cached.pos;
     let j2 = from, found = -1;
     for (; j2 < text.length; ) {
+      trackScanSteps && scanSteps++;
       let ch = text[j2];
       if (ch === "\\" && j2 + 1 < text.length) {
         j2 += 2;
@@ -20498,6 +20510,7 @@ registerProcessor(
         normalStart = j2;
         let parenDepth = 0;
         for (; j2 < text.length; ) {
+          trackScanSteps && scanSteps++;
           let ch = text[j2];
           if (ch === "\\" && j2 + 1 < text.length) {
             j2 += 2;
@@ -20546,6 +20559,7 @@ registerProcessor(
     if (!/[⟦`<\\\]]/u.test(text)) return { source: text, restore: stripMarkers };
     let literals = [], backtickIndex, scanState = {}, source = "", literalStart = 0, i4 = 0;
     for (; i4 < text.length; ) {
+      trackScanSteps && scanSteps++;
       let ch = text[i4], end = -1;
       if (ch === "⟦")
         EXISTING_MARKER_RE.lastIndex = i4, EXISTING_MARKER_RE.test(text) && (end = EXISTING_MARKER_RE.lastIndex);
@@ -20578,6 +20592,7 @@ registerProcessor(
     if (line.length > MAX_ROW_CHARS) throw new Error("large");
     let pipes = [], backtickIndex, i4 = 0;
     for (; i4 < line.length; ) {
+      trackScanSteps && scanSteps++;
       let ch = line[i4];
       if (ch === "\\" && i4 + 1 < line.length) {
         i4 += 2;
