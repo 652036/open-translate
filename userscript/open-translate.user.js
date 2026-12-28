@@ -11221,7 +11221,7 @@
   }
 
   // src/shared/quality.ts
-  var identifier = /(?<![\w.+@-])@[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}(?:@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+){1,8}|\/[\w-]+(?:\.[\w-]+)*)?(?!\w)|(?<![\w&#])#[\p{L}\p{M}\p{N}_]{1,140}(?![\p{L}\p{M}\p{N}_])/gu, version = /\bv\d+(?:\.\d+){1,4}(?:-(?:alpha|beta|preview|rc|dev|canary)(?:[.-]?\d+)?)?(?!\w)/gi, model = /\b(?:GPT|ChatGPT|Claude|Gemini|Grok|DeepSeek|Llama|Qwen|Mistral|DALL[·-]E)(?:[ -](?:Sonnet|Opus|Haiku))?[ -]?[vVrRoO]?\d+(?:\.\d+){0,3}(?:o|-turbo)?(?:[ -](?:mini|nano|small|medium|large|pro|flash|turbo|lite|preview|instruct|chat|[A-Z][a-z]{2,20})(?!\w))?(?!\w)/g, namedModel = /\b(?:Gemini (?:Helium|Neon|Flash|Ultra|Nano|Pro)|Claude (?:Mythos|Opus|Sonnet|Haiku)|Mythos \d+(?:\.\d+){1,3})(?!\w)/g, heading = / (?:New|How|Release|Model|Update|Review|What|The|And|For|Now|Just|Is|First|With|Pricing|Available|Features|API|Launch|Has|Can|Does|Was|Will|Supports)$/;
+  var identifier = /(?<![\w.+@-])@[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}(?:@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+){1,8}|\/[\w-]+(?:\.[\w-]+)*)?(?!\w)|(?<![\w&#])#[\p{L}\p{M}\p{N}_]{1,140}(?![\p{L}\p{M}\p{N}_])/gu, version = /\bv\d+(?:\.\d+){1,4}(?:-(?:alpha|beta|preview|rc|dev|canary)(?:[.-]?\d+)?)?(?!\w)/gi, model = /\b(?:GPT|ChatGPT|Claude|Gemini|Grok|DeepSeek|Llama|Qwen|Mistral|DALL[·-]E)(?:[ -](?:Sonnet|Opus|Haiku))?[ -]?[vVrRoO]?\d+(?:\.\d+){0,3}(?:o|B|-turbo)?(?:[ -](?:[Mm]ini|[Nn]ano|[Ss]mall|[Mm]edium|[Ll]arge|[Pp]ro|[Ff]lash|[Tt]urbo|[Ll]ite|[Pp]review|[Ii]nstruct|[Cc]hat|[Uu]ltra|[Mm]ax|[Tt]hinking|[Cc]oder|[Cc]odex|Sonnet|Opus|Haiku|Mythos|Helium|Neon|Orion|Nova|Astra|Maple)(?!\w))?(?!\w)/g, namedModel = /\b(?:Gemini (?:Helium|Neon|Flash|Ultra|Nano|Pro)|Claude (?:Mythos|Opus|Sonnet|Haiku)|Mythos \d+(?:\.\d+){1,3})(?!\w)/g;
   function modelSpelling(text) {
     return text.replace(/(?<![\w./-])gpt(?=[ -]?\d+\.\d+\b)/gi, "GPT");
   }
@@ -11231,7 +11231,9 @@
     for (let series of [model, namedModel])
       for (let [label] of input.matchAll(series)) {
         let short = label.match(/(?:^|[ -])([A-Z][a-z]{2,20})(?: \d+(?:\.\d+)+)?$/)?.[1];
-        short && !heading.test(label) && !/^(Pro|Flash|Nano|Ultra|Lite|Mini|Preview)$/.test(short) && names.add(short);
+        short && !/^(Pro|Flash|Nano|Ultra|Lite|Mini|Preview|Small|Medium|Large|Turbo|Instruct|Chat|Max|Thinking|Coder)$/.test(
+          short
+        ) && names.add(short);
       }
     return names;
   }
@@ -11320,10 +11322,7 @@
         let which = edition.toLowerCase() === "mobile" ? target === "zh-CN" ? "移动版" : "行動版" : "桌面版";
         return token(which + " " + name[0].toUpperCase() + name.slice(1).toLowerCase());
       }
-    ))), text = modelSpelling(text).replace(model, (match) => {
-      let tail = match.match(heading)?.[0] || "";
-      return token(match.slice(0, match.length - tail.length)) + tail;
-    }).replace(namedModel, token).replace(
+    ))), text = modelSpelling(text).replace(model, token).replace(namedModel, token).replace(
       device,
       (value) => /^(?:Surface|Pixel|Galaxy|Windows|Android)$/.test(value) ? value : token(value)
     );
@@ -11393,8 +11392,8 @@
 `)) {
       let credit = input.match(/^(⟦\d+⟧)( \([\p{L}\p{M}\d .,'’_-]{1,72}\))?(⟦\d+⟧)?: (.+) (⟦\d+⟧)$/u);
       credit && plain(credit[1]).startsWith("@") && (!credit[3] || !plain(credit[3])) && /^(PR|MR) #\d+$/.test(plain(credit[5])) && (prefix = credit[1] + (credit[2] || "") + (credit[3] || "") + "：", body = credit[4], suffix = " " + credit[5], /^Revert .+/.test(body) && (prefix += tw ? "還原變更：" : "撤销更改：", body = body.slice(7)));
-      let heading2 = body.match(/^([a-z]{2,8})(\([\w./-]{1,50}\))?(!?): (.+)$/), label = heading2 && changeLabels.get(heading2[1])?.[tw ? 1 : 0];
-      heading2 && label && (prefix += label + (heading2[2] || "") + heading2[3] + "：", body = heading2[4]);
+      let heading = body.match(/^([a-z]{2,8})(\([\w./-]{1,50}\))?(!?): (.+)$/), label = heading && changeLabels.get(heading[1])?.[tw ? 1 : 0];
+      heading && label && (prefix += label + (heading[2] || "") + heading[3] + "：", body = heading[4]);
     }
     return { prefix, body, suffix };
   }
@@ -15805,8 +15804,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.dismiss();
       let panel = element("div", "panel");
       panel.setAttribute("role", "dialog"), panel.setAttribute("aria-label", title);
-      let heading2 = element("div", "heading"), close = button("×", () => this.dismiss(), "close");
-      return close.setAttribute("aria-label", this.t("关闭", "Close")), heading2.append(element("span", "", title), close), panel.append(heading2), this.wrap.append(panel), this.panel = panel, panel;
+      let heading = element("div", "heading"), close = button("×", () => this.dismiss(), "close");
+      return close.setAttribute("aria-label", this.t("关闭", "Close")), heading.append(element("span", "", title), close), panel.append(heading), this.wrap.append(panel), this.panel = panel, panel;
     }
     voicePrompt(accept) {
       let panel = this.card(this.t("英语声音翻译", "Translate English audio")), provider = engine(this.s.provider).name, destination = this.s.target === "en" || this.s.provider === "native" ? this.t("文字仅在本机处理。", "Text stays on this device.") : this.t("识别出的文字会发送给 " + provider + "。", "Recognised text goes to " + provider + ".");
@@ -20881,10 +20880,10 @@ registerProcessor(
         }
       }
       if (col - activeIndent < 4) {
-        let heading2 = rest.match(/^(#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/);
-        if (heading2) {
+        let heading = rest.match(/^(#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/);
+        if (heading) {
           flushParagraph();
-          let [, hashes, body, suffix = ""] = heading2, lineSep = eol || docNewline, headingPrefix = (openedContainer ? dualPrefix : line.slice(0, idx)) + hashes;
+          let [, hashes, body, suffix = ""] = heading, lineSep = eol || docNewline, headingPrefix = (openedContainer ? dualPrefix : line.slice(0, idx)) + hashes;
           add(start + idx + hashes.length, body, suffix + lineSep + headingPrefix);
           continue;
         }
