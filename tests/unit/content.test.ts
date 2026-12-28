@@ -346,4 +346,107 @@ describe('content segments, render, input, and twitter', () => {
     refold!()
     assert.equal(outer.dataset.otUnclamp, undefined)
   })
+
+  test('segments, discover, and snapshot ignore document-level lang on independentPosts() hosts while honoring explicit per-post lang', () => {
+    const autoEn = normalizeSettings({ target: 'en', source: 'auto', skipTarget: true }, 'en-US')
+
+    // 1. Multilingual platform (github.com -> independentPosts() === true) with <html lang="en">
+    dom.location.hostname = 'github.com'
+    dom.location.pathname = '/owner/repo/issues/1'
+    dom.location.origin = 'https://github.com'
+    dom.location.href = 'https://github.com/owner/repo/issues/1'
+    dom.document.documentElement.setAttribute('lang', 'en')
+
+    const container = dom.document.createElement('div')
+    container.setAttribute('class', 'comment-body')
+
+    const foreignP = dom.document.createElement('p')
+    foreignP.textContent = 'Bonjour tout le monde, merci pour cette contribution.'
+
+    const shortAmbiguousP = dom.document.createElement('p')
+    shortAmbiguousP.textContent = 'Merci'
+
+    const explicitPost = dom.document.createElement('div')
+    explicitPost.setAttribute('lang', 'en')
+    const explicitShortP = dom.document.createElement('p')
+    explicitShortP.textContent = 'Hello world'
+    explicitPost.append(explicitShortP)
+
+    const nativeEnP = dom.document.createElement('p')
+    nativeEnP.textContent = 'This pull request fixes the issue and adds unit tests for it.'
+
+    container.append(foreignP, shortAmbiguousP, explicitPost, nativeEnP)
+    dom.document.body.append(container)
+
+    const discovered = segmentsMod.discover(
+      dom.document.body as unknown as HTMLElement,
+      autoEn,
+      '.comment-body',
+      undefined,
+      () => {},
+    )
+    assert.deepEqual(
+      discovered.map((item) => item.text),
+      ['Bonjour tout le monde, merci pour cette contribution.', 'Merci'],
+    )
+    assert.equal(discovered[0].explicitHint, false)
+    assert.equal(discovered[1].explicitHint, false)
+    assert.ok(segmentsMod.snapshot(discovered[0], autoEn))
+    assert.ok(segmentsMod.snapshot(discovered[1], autoEn))
+
+    // Direct segments() calls match discover() behavior.
+    assert.equal(
+      segmentsMod.segments(foreignP as unknown as HTMLElement, autoEn, '.comment-body').length,
+      1,
+    )
+    assert.equal(
+      segmentsMod.segments(shortAmbiguousP as unknown as HTMLElement, autoEn, '.comment-body').length,
+      1,
+    )
+    assert.equal(
+      segmentsMod.segments(explicitShortP as unknown as HTMLElement, autoEn, '.comment-body').length,
+      0,
+    )
+    assert.equal(
+      segmentsMod.segments(nativeEnP as unknown as HTMLElement, autoEn, '.comment-body').length,
+      0,
+    )
+
+    // <body lang="en"> is also treated as a document-level hint on independentPosts().
+    dom.document.documentElement.removeAttribute('lang')
+    dom.document.body.setAttribute('lang', 'en')
+    assert.equal(
+      segmentsMod.segments(shortAmbiguousP as unknown as HTMLElement, autoEn, '.comment-body').length,
+      1,
+    )
+
+    // 2. Monolingual host (example.com -> independentPosts() === false) keeps hint-based skipping
+    // for short text with matching <html lang="en">, while still translating clearly foreign text.
+    dom.resetDocument()
+    dom.location.hostname = 'example.com'
+    dom.location.pathname = '/article'
+    dom.location.origin = 'https://example.com'
+    dom.location.href = 'https://example.com/article'
+    dom.document.documentElement.setAttribute('lang', 'en')
+
+    const main = dom.document.createElement('main')
+    const monoShortP = dom.document.createElement('p')
+    monoShortP.textContent = 'Hello world'
+    const monoForeignP = dom.document.createElement('p')
+    monoForeignP.textContent = 'Bonjour tout le monde, ceci est un article en français.'
+    main.append(monoShortP, monoForeignP)
+    dom.document.body.append(main)
+
+    const monoFound = segmentsMod.discover(
+      dom.document.body as unknown as HTMLElement,
+      autoEn,
+      'main,[role=main]',
+      undefined,
+      () => {},
+    )
+    assert.deepEqual(
+      monoFound.map((item) => item.text),
+      ['Bonjour tout le monde, ceci est un article en français.'],
+    )
+  })
 })

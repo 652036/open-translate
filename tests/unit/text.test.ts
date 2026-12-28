@@ -10,6 +10,7 @@ import {
   portable,
 } from '../../src/shared/settings'
 import { identify, isTargetText, normalizeLang, scriptLang, type Lang } from '../../src/shared/languages'
+import { translatable } from '../../src/content/caption-buffer'
 import { validEndpoint, originPattern } from '../../src/shared/catalog'
 
 test('chunking is lossless and bounded by bytes without splitting markers or Unicode', () => {
@@ -653,4 +654,136 @@ test('Simplified Chinese and mixed-script Chinese on zh-TW pages are not skipped
   assert.equal(isTargetText('你好', 'zh-TW', 'zh-TW'), true)
   assert.equal(isTargetText('你好', 'zh-TW', 'en'), false)
   assert.equal(isTargetText('這是繁體中文評論，應該直接跳過翻譯。', 'zh-TW', 'zh-TW'), true)
+})
+
+test('shared-script foreign text is not skipped when page hint matches target', () => {
+  const foreignSamples: ReadonlyArray<{ label: string; text: string; target: Lang; hint: string }> = [
+    {
+      label: 'French on lang=en',
+      text: 'Bonjour tout le monde, ceci est un commentaire en français pour vérifier la détection.',
+      target: 'en',
+      hint: 'en',
+    },
+    {
+      label: 'Spanish on lang=en',
+      text: 'Hola a todos, este comentario está escrito en español para probar la traducción.',
+      target: 'en',
+      hint: 'en',
+    },
+    {
+      label: 'German on lang=en',
+      text: 'Hallo zusammen, dieser Kommentar ist auf Deutsch geschrieben und sollte übersetzt werden.',
+      target: 'en',
+      hint: 'en',
+    },
+    {
+      label: 'Vietnamese on lang=en',
+      text: 'Xin chào mọi người, đây là một bình luận bằng tiếng Việt cần được dịch sang tiếng Anh.',
+      target: 'en',
+      hint: 'en',
+    },
+    {
+      label: 'English on lang=fr',
+      text: 'This is an English comment that should be translated when the target language is French.',
+      target: 'fr',
+      hint: 'fr',
+    },
+    {
+      label: 'Ukrainian on lang=ru',
+      text: 'Привіт усім, це український коментар для перевірки визначення мови на сторінці.',
+      target: 'ru',
+      hint: 'ru',
+    },
+    {
+      label: 'Persian on lang=ar',
+      text: 'این یک متن فارسی برای بررسی تشخیص زبان است و باید ترجمه شود.',
+      target: 'ar',
+      hint: 'ar',
+    },
+    {
+      label: 'Nepali on lang=hi',
+      text: 'नेपाली भाषा नेपालको आधिकारिक भाषा हो र यो वाक्य अनुवाद हुनुपर्छ।',
+      target: 'hi',
+      hint: 'hi',
+    },
+  ]
+
+  for (const { label, text, target, hint } of foreignSamples) {
+    assert.equal(isTargetText(text, target, hint), false, `${label} should not skip`)
+    assert.equal(
+      isTargetText(text, target, hint, { trustedHint: false }),
+      false,
+      `${label} with untrusted hint should not skip`,
+    )
+  }
+
+  // Native target text still skips, including English with isolated loanwords.
+  assert.equal(
+    isTargetText('Let us meet at the café for lunch and review the pull request.', 'en', 'en'),
+    true,
+  )
+  assert.equal(
+    isTargetText('This is a native English comment that should be skipped.', 'en', 'en', {
+      trustedHint: false,
+    }),
+    true,
+  )
+
+  // Short ambiguous text respects trusted hints on monolingual pages, but stays conservative when untrusted.
+  assert.equal(isTargetText('Hello world', 'en', 'en', { trustedHint: true }), true)
+  assert.equal(isTargetText('Hello world', 'en', 'en', { trustedHint: false }), false)
+  assert.equal(isTargetText('Bonjour', 'en', 'en', { trustedHint: false }), false)
+})
+
+test('single-script th, he, and el targets skip native text regardless of hint', () => {
+  const singleScriptSamples: ReadonlyArray<{ target: Lang; text: string }> = [
+    { target: 'th', text: 'สวัสดีครับ ยินดีต้อนรับสู่เว็บไซต์ของเรา' },
+    { target: 'he', text: 'שלום עולם, ברוכים הבאים לאתר שלנו.' },
+    { target: 'el', text: 'Γεια σας, καλώς ήρθατε στην ιστοσελίδα μας.' },
+  ]
+
+  for (const { target, text } of singleScriptSamples) {
+    assert.equal(isTargetText(text, target, 'en'), true, `${target} with hint=en should skip`)
+    assert.equal(isTargetText(text, target), true, `${target} without hint should skip`)
+    assert.equal(
+      isTargetText('This is an English sentence.', target, target),
+      false,
+      `English text on ${target} page should not skip`,
+    )
+  }
+})
+
+test('caption translatable() translates mislabeled shared-script cues and skips hintless th/he/el cues', () => {
+  const enAuto = normalizeSettings({ target: 'en', source: 'auto', skipTarget: true }, 'en-US')
+  assert.equal(
+    translatable('Bonjour tout le monde, comment allez-vous aujourd’hui ?', enAuto, 'en'),
+    true,
+  )
+  assert.equal(
+    translatable('This is a native English subtitle line for the video.', enAuto, 'en'),
+    false,
+  )
+
+  // Explicit non-auto source bypasses skipTarget.
+  const enExplicit = normalizeSettings({ target: 'en', source: 'fr', skipTarget: true }, 'en-US')
+  assert.equal(
+    translatable('This is a native English subtitle line for the video.', enExplicit, 'en'),
+    true,
+  )
+
+  // Hintless live DOM captions in single-script targets skip automatically.
+  for (const [target, text] of [
+    ['th', 'สวัสดีครับ วันนี้เราจะมาพูดเรื่องการแปลภาษา'],
+    ['he', 'שלום לכולם, היום נדבר על תרגום כתוביות'],
+    ['el', 'Γεια σας, σήμερα θα μιλήσουμε για τη μετάφραση υποτίτλων'],
+  ] as const) {
+    const s = normalizeSettings({ target, source: 'auto', skipTarget: true }, 'en-US')
+    assert.equal(translatable(text, s), false, `hintless ${target} caption should skip`)
+    assert.equal(translatable(text, s, 'en'), false, `mismatched-hint ${target} caption should skip`)
+    assert.equal(
+      translatable('Welcome to the live stream today.', s),
+      true,
+      `English caption for ${target} target should translate`,
+    )
+  }
 })
