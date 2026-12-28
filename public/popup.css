@@ -111,10 +111,17 @@ button.big {
 }
 .pref > svg {
   color: var(--muted);
+  flex: none;
 }
 .pref > span {
   margin-right: auto;
+  min-width: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pref > .switch {
+  flex: none;
 }
 .pref .select-wrap {
   max-width: 190px;

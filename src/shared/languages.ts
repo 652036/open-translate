@@ -291,3 +291,49 @@ export function isTargetText(text: string, target: Lang, hint?: string) {
   if (target === 'ko') return script === 'hangul'
   return !!page && page === target && (!script || isScriptCompatible(script, target))
 }
+
+export function detectPageLanguageSync(
+  htmlLang: string | undefined,
+  sampleText: string,
+): { lang: Lang | undefined; needsAsync: boolean } {
+  const declared = normalizeLang(htmlLang)
+  const trimmed = sampleText.trim()
+  if (!trimmed) return { lang: declared, needsAsync: false }
+  const script = dominantScript(trimmed)
+  if (declared && (!script || isScriptCompatible(script, declared))) {
+    return { lang: declared, needsAsync: false }
+  }
+  const single = script ? SINGLE_SCRIPT_LANG[script] : undefined
+  if (single) return { lang: single, needsAsync: false }
+  return { lang: undefined, needsAsync: true }
+}
+
+export async function detectPageLanguage(
+  htmlLang: string | undefined,
+  sampleText: string,
+): Promise<Lang | undefined> {
+  const sync = detectPageLanguageSync(htmlLang, sampleText)
+  if (!sync.needsAsync) return sync.lang
+  const trimmed = sampleText.trim()
+  const script = dominantScript(trimmed)
+  try {
+    if (typeof chrome !== 'undefined' && chrome.i18n?.detectLanguage) {
+      const { languages, isReliable } = await chrome.i18n.detectLanguage(trimmed)
+      const top = languages[0]
+      const guessed = normalizeLang(top?.language)
+      if (
+        guessed &&
+        (!script || isScriptCompatible(script, guessed)) &&
+        (isReliable || (top?.percentage ?? 0) > 75)
+      ) {
+        return guessed
+      }
+    }
+  } catch {
+    /* Optional browser API. */
+  }
+  if (script === 'han') {
+    return traditionalHan.test(trimmed) && !simplifiedHan.test(trimmed) ? 'zh-TW' : 'zh-CN'
+  }
+  return scriptDefault(script, trimmed)
+}

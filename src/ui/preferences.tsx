@@ -15,12 +15,16 @@ import {
   ExternalLink,
   RotateCcw,
   X,
+  Languages,
+  ArrowLeftRight,
 } from 'lucide-preact'
 import {
   importPreferences,
   matchingRule,
   normalizeDomain,
   portable,
+  updateLanguageRule,
+  type LanguageRuleAction,
   type Rule,
   type Settings,
 } from '../shared/settings'
@@ -587,11 +591,30 @@ export function Sites({ userscript = isUserscript }: { userscript?: boolean } = 
   const [form, set] = useState<Rule>(blank)
   const [edit, setEdit] = useState('')
   const [search, filter] = useState('')
+  const [selectedLang, setSelectedLang] = useState<Lang>(() => (s.target === 'ja' ? 'en' : 'ja'))
+  const [langMode, setLangMode] = useState<'always' | 'never'>('always')
   const actions: [Rule['action'], string][] = [
     ['manual', t('手动', 'Manual')],
     ['auto', t('自动翻译', 'Automatic')],
     ['never', t('禁用', 'Disabled')],
   ]
+  const languageEntries: { code: Lang; action: 'always' | 'never' }[] = [
+    ...s.alwaysTranslateLanguages.map((code) => ({ code, action: 'always' as const })),
+    ...s.neverTranslateLanguages.map((code) => ({ code, action: 'never' as const })),
+  ]
+  async function applyLanguageRule(code: Lang, nextAction: LanguageRuleAction) {
+    try {
+      if (nextAction === 'always' && !config.approved) await confirmProvider(s)
+      await save(updateLanguageRule(s, code, nextAction))
+      toast(
+        nextAction === 'default'
+          ? t('已移除语言规则', 'Language rule removed')
+          : t('语言规则已保存', 'Language rule saved'),
+      )
+    } catch (e) {
+      error(e)
+    }
+  }
   async function submit() {
     const domain = normalizeDomain(form.domain)
     if (!domain) {
@@ -628,12 +651,126 @@ export function Sites({ userscript = isUserscript }: { userscript?: boolean } = 
           <h1>{t('站点规则', 'Site rules')}</h1>
           <p>
             {t(
-              '精确域名优先于通配符。通配符仅匹配子域名。',
-              'Exact matches take precedence. Wildcards cover subdomains only.',
+              '精确域名优先于通配符，站点规则优先于语言规则。',
+              'Exact domains take precedence over wildcards, and domain rules override language rules.',
             )}
           </p>
         </div>
       </div>
+      <section class="card stack" data-section="language-rules">
+        <h2>
+          <Languages size={18} />
+          {t('语言规则', 'Language rules')} · {languageEntries.length}
+        </h2>
+        <small>
+          {t(
+            '按检测到的网页语言自动翻译或排除。若该语言已是目标语言，不会自动翻译。',
+            'Automatically translate or exclude pages by detected language. Pages already in the target language are never auto-translated.',
+          )}
+        </small>
+        <div class="form-grid">
+          <label class="field">
+            {t('网页语言', 'Page language')}
+            <select
+              class="control"
+              aria-label={t('网页语言', 'Page language')}
+              value={selectedLang}
+              onChange={(e) => setSelectedLang(e.currentTarget.value as Lang)}
+            >
+              {Object.keys(languageList).map((code) => (
+                <option key={code} value={code}>
+                  {languageName(code as Lang, s.locale)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div class="field">
+            <span>{t('语言行为', 'Language action')}</span>
+            <Tabs
+              value={langMode}
+              label={t('语言行为', 'Language action')}
+              items={[
+                ['always', t('总是翻译', 'Always translate')],
+                ['never', t('从不翻译', 'Never translate')],
+              ]}
+              onSelect={(mode) => setLangMode(mode)}
+            />
+          </div>
+        </div>
+        <div class="foot-row">
+          <small>
+            {langMode === 'always'
+              ? t(
+                  `匹配语言的网页文字将自动交给 ${engine(s.provider).name} 处理。`,
+                  `Matching pages will automatically send text to ${engine(s.provider).name}.`,
+                )
+              : t(
+                  '排除列表中的语言不会自动翻译，但仍可随时手动翻译。',
+                  'Excluded languages never auto-translate, though you can still translate manually.',
+                )}
+          </small>
+          <button
+            type="button"
+            class="primary"
+            onClick={() => void applyLanguageRule(selectedLang, langMode)}
+          >
+            <Plus size={16} />
+            {t('添加语言', 'Add language')}
+          </button>
+        </div>
+        {!languageEntries.length ? (
+          <div class="empty" key="lang-empty">
+            <Languages size={28} />
+            <p>
+              {t(
+                '暂无语言规则。添加语言后，无需逐个配置网站域名。',
+                'No language rules yet. Add a language to avoid configuring every domain.',
+              )}
+            </p>
+          </div>
+        ) : (
+          languageEntries.map(({ code, action }) => (
+            <div class="row" key={`lang-rule-${code}`}>
+              <div>
+                <b>{languageName(code, s.locale)}</b>
+                <small>
+                  {action === 'always'
+                    ? t('总是翻译', 'Always translate')
+                    : t('从不翻译', 'Never translate')}
+                </small>
+              </div>
+              <div class="actions">
+                <button
+                  type="button"
+                  class="icon-button"
+                  title={
+                    action === 'always'
+                      ? t('切换为从不翻译', 'Switch to never translate')
+                      : t('切换为总是翻译', 'Switch to always translate')
+                  }
+                  aria-label={
+                    action === 'always'
+                      ? t('切换为从不翻译', 'Switch to never translate')
+                      : t('切换为总是翻译', 'Switch to always translate')
+                  }
+                  onClick={() => void applyLanguageRule(code, action === 'always' ? 'never' : 'always')}
+                >
+                  <ArrowLeftRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  title={t('删除', 'Delete')}
+                  aria-label={t('删除', 'Delete')}
+                  onClick={() => void applyLanguageRule(code, 'default')}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </section>
       <section class="card stack">
         <h2>{edit ? t('编辑规则', 'Edit rule') : t('新增规则', 'New rule')}</h2>
         <div class="form-grid">

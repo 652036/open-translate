@@ -62,6 +62,8 @@ export type Settings = {
   enhance: boolean
   cache: boolean
   autoTranslate: boolean
+  alwaysTranslateLanguages: Lang[]
+  neverTranslateLanguages: Lang[]
   rules: Rule[]
   glossary: Term[]
   shortcuts: ShortcutSettings
@@ -96,6 +98,8 @@ export function defaults(locale = 'zh'): Settings {
     enhance: true,
     cache: true,
     autoTranslate: false,
+    alwaysTranslateLanguages: [],
+    neverTranslateLanguages: [],
     rules: [],
     glossary: [],
     shortcuts: { enabled: true, bindings: {} },
@@ -142,6 +146,52 @@ export function matchingRule(rules: Rule[], host: string): Rule | undefined {
       .filter((r) => r.domain.startsWith('*.') && name.endsWith(r.domain.slice(1)))
       .sort((a, b) => b.domain.length - a.domain.length)[0]
   )
+}
+
+export type LanguageRuleAction = 'default' | 'always' | 'never'
+
+export function languageRuleAction(
+  settings: Pick<Settings, 'alwaysTranslateLanguages' | 'neverTranslateLanguages'>,
+  lang: Lang,
+): LanguageRuleAction {
+  if (settings.neverTranslateLanguages.includes(lang)) return 'never'
+  if (settings.alwaysTranslateLanguages.includes(lang)) return 'always'
+  return 'default'
+}
+
+export function updateLanguageRule(
+  settings: Pick<Settings, 'alwaysTranslateLanguages' | 'neverTranslateLanguages'>,
+  lang: Lang,
+  action: LanguageRuleAction,
+): Pick<Settings, 'alwaysTranslateLanguages' | 'neverTranslateLanguages'> {
+  const alwaysTranslateLanguages = settings.alwaysTranslateLanguages.filter((code) => code !== lang)
+  const neverTranslateLanguages = settings.neverTranslateLanguages.filter((code) => code !== lang)
+  if (action === 'always') alwaysTranslateLanguages.push(lang)
+  else if (action === 'never') neverTranslateLanguages.push(lang)
+  return { alwaysTranslateLanguages, neverTranslateLanguages }
+}
+
+export function shouldAutoTranslatePage(
+  settings: Pick<Settings, 'target' | 'alwaysTranslateLanguages' | 'neverTranslateLanguages'>,
+  rule: Rule | undefined,
+  detected: Lang | undefined,
+): boolean {
+  if (rule) return rule.action === 'auto'
+  if (!detected) return false
+  if (settings.neverTranslateLanguages.includes(detected)) return false
+  if (detected === settings.target) return false
+  return settings.alwaysTranslateLanguages.includes(detected)
+}
+
+function normalizeLangList(raw: unknown): Lang[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<Lang>()
+  for (const item of raw.slice(0, langCodes.length * 2)) {
+    if (typeof item === 'string' && langCodes.includes(item as Lang)) {
+      seen.add(item as Lang)
+    }
+  }
+  return [...seen]
 }
 
 export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
@@ -201,6 +251,12 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
       }
     }
   }
+  const neverLangs = normalizeLangList(value.neverTranslateLanguages)
+  const neverSet = new Set(neverLangs)
+  result.neverTranslateLanguages = neverLangs
+  result.alwaysTranslateLanguages = normalizeLangList(value.alwaysTranslateLanguages).filter(
+    (code) => !neverSet.has(code),
+  )
   if (Array.isArray(value.rules)) {
     for (const raw of value.rules.slice(0, 500)) {
       if (!record(raw)) continue
@@ -272,6 +328,10 @@ export function importPreferences(input: unknown, current: Settings): Settings {
   s.pageCaptions = current.pageCaptions
   s.captionPreload = current.captionPreload
   s.autoTranslate = current.autoTranslate
+  s.alwaysTranslateLanguages = [...current.alwaysTranslateLanguages]
+  s.neverTranslateLanguages = s.neverTranslateLanguages.filter(
+    (code) => !s.alwaysTranslateLanguages.includes(code),
+  )
   // Keep the user's keyboard triggers when opening a settings file.
   s.shortcuts = current.shortcuts
   s.minuteLimits = current.minuteLimits
