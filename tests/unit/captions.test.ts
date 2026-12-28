@@ -1863,3 +1863,568 @@ test('generic players selectors and xCaptions keep strict multi-video and select
     stdio: 'pipe',
   })
 })
+
+test('11 English 10-word sliding-window frames at 350ms intervals under 1600ms latency render progressively without starvation', async () => {
+  resetStandbyEnv('www.youtube.com')
+  const player = new FakeElement('DIV')
+  fakeVideo = new FakeVideo()
+  fakeCaptionContainer = new FakeElement('DIV')
+  fakeCaptionEl = new FakeElement('SPAN')
+  fakeCaptionEl.parentElement = fakeCaptionContainer
+  fakeCaptionContainer.parentElement = player
+  fakeVideo.parentElement = player
+  player.children = [fakeVideo, fakeCaptionContainer]
+  fakeBody.children = [player]
+
+  let inFlight = 0
+  let maxInFlight = 0
+  let cancelled = 0
+  const active = new Map<string, number>()
+  const latency = 1600
+
+  fakeChromeHandler = (msg) => {
+    if (msg.type === 'cancel') {
+      const group = msg.data as string
+      if (active.has(group)) {
+        cancelled++
+        timers.delete(active.get(group)!)
+        active.delete(group)
+        inFlight--
+      }
+      return Promise.resolve({ ok: true, value: true })
+    }
+    if (msg.type === 'translate') {
+      const batch = msg.data as { text: string; group: string }
+      inFlight++
+      maxInFlight = Math.max(maxInFlight, inFlight)
+      return new Promise((resolve) => {
+        const timerId = globalThis.window.setTimeout(() => {
+          active.delete(batch.group)
+          inFlight--
+          resolve({ ok: true, value: { text: '译:' + batch.text } })
+        }, latency)
+        active.set(batch.group, timerId)
+      })
+    }
+    return Promise.resolve({ ok: true, value: true })
+  }
+
+  const settings = { ...defaults(), provider: 'google' as const, target: 'zh-CN' as const }
+  const captions = new Captions(
+    settings,
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const host = (captions as unknown as { host: FakeElement }).host
+  const line = (captions as unknown as { line: FakeElement }).line
+
+  const displayed: string[] = []
+  onDomMutation = () => {
+    if (host.parentElement !== null && line.textContent) {
+      if (displayed[displayed.length - 1] !== line.textContent) displayed.push(line.textContent)
+    }
+  }
+
+  // 30 distinct words forming 11 sliding 10-word windows advancing 2 words every 350ms.
+  const vocab = [
+    'alpha',
+    'bravo',
+    'charlie',
+    'delta',
+    'echo',
+    'foxtrot',
+    'golf',
+    'hotel',
+    'india',
+    'juliet',
+    'kilo',
+    'lima',
+    'mike',
+    'november',
+    'oscar',
+    'papa',
+    'quebec',
+    'romeo',
+    'sierra',
+    'tango',
+    'uniform',
+    'victor',
+    'whiskey',
+    'xray',
+    'yankee',
+    'zulu',
+    'amber',
+    'bronze',
+    'cobalt',
+    'quartz',
+  ]
+  const frames = Array.from({ length: 11 }, (_, i) => vocab.slice(i * 2, i * 2 + 10).join(' '))
+  // Confirm sliding-window drift exceeds isRollingUpdate overlap within one 1600ms request.
+  assert.equal(isRollingUpdate(frames[0], frames[4]), false)
+
+  captions.setMode('manual')
+  for (let i = 0; i < frames.length; i++) {
+    await advanceTo(i * 350)
+    fakeCaptionEl.textContent = frames[i]
+    observerCallback?.()
+    await flushMicrotasks()
+  }
+
+  // Allow all queued same-epoch replies to settle.
+  await advanceTo(frames.length * 350 + latency * 3)
+
+  assert.equal(cancelled, 0, 'Continuous rolling sliding window must cancel zero requests')
+  assert.equal(maxInFlight, 1, 'Must keep at most one in-flight translation request')
+  assert.ok(
+    displayed.length >= 3,
+    `Expected multiple progressive overlays under 1600ms latency, got ${displayed.length}: ${JSON.stringify(displayed)}`,
+  )
+  assert.equal(displayed[displayed.length - 1], '译:' + frames[frames.length - 1])
+
+  onDomMutation = null
+  captions.setMode('off')
+})
+
+test('fast initial reply followed by slow or stalled rolling frames never freezes on frame 0', async () => {
+  const vocab = [
+    'alpha',
+    'bravo',
+    'charlie',
+    'delta',
+    'echo',
+    'foxtrot',
+    'golf',
+    'hotel',
+    'india',
+    'juliet',
+    'kilo',
+    'lima',
+    'mike',
+    'november',
+    'oscar',
+    'papa',
+    'quebec',
+    'romeo',
+    'sierra',
+    'tango',
+    'uniform',
+    'victor',
+    'whiskey',
+    'xray',
+    'yankee',
+    'zulu',
+    'amber',
+    'bronze',
+    'cobalt',
+    'quartz',
+  ]
+  const frames = Array.from({ length: 11 }, (_, i) => vocab.slice(i * 2, i * 2 + 10).join(' '))
+
+  // Case 1: frame 0 resolves in 200ms and later frames take 1600ms -> advances progressively instead of freezing on frame 0.
+  {
+    resetStandbyEnv('www.youtube.com')
+    const player = new FakeElement('DIV')
+    fakeVideo = new FakeVideo()
+    fakeCaptionContainer = new FakeElement('DIV')
+    fakeCaptionEl = new FakeElement('SPAN')
+    fakeCaptionEl.parentElement = fakeCaptionContainer
+    fakeCaptionContainer.parentElement = player
+    fakeVideo.parentElement = player
+    player.children = [fakeVideo, fakeCaptionContainer]
+    fakeBody.children = [player]
+
+    let callCount = 0
+    let inFlight = 0
+    let maxInFlight = 0
+    let cancelled = 0
+    const active = new Map<string, number>()
+
+    fakeChromeHandler = (msg) => {
+      if (msg.type === 'cancel') {
+        const group = msg.data as string
+        if (active.has(group)) {
+          cancelled++
+          timers.delete(active.get(group)!)
+          active.delete(group)
+          inFlight--
+        }
+        return Promise.resolve({ ok: true, value: true })
+      }
+      if (msg.type === 'translate') {
+        const batch = msg.data as { text: string; group: string }
+        const delay = callCount++ === 0 ? 200 : 1600
+        inFlight++
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        return new Promise((resolve) => {
+          const timerId = globalThis.window.setTimeout(() => {
+            active.delete(batch.group)
+            inFlight--
+            resolve({ ok: true, value: { text: '译:' + batch.text } })
+          }, delay)
+          active.set(batch.group, timerId)
+        })
+      }
+      return Promise.resolve({ ok: true, value: true })
+    }
+
+    const captions = new Captions(
+      { ...defaults(), provider: 'google', target: 'zh-CN' },
+      () => {},
+      () => undefined,
+      () => {},
+    )
+    const host = (captions as unknown as { host: FakeElement }).host
+    const line = (captions as unknown as { line: FakeElement }).line
+    const displayed: string[] = []
+    onDomMutation = () => {
+      if (host.parentElement !== null && line.textContent) {
+        if (displayed[displayed.length - 1] !== line.textContent) displayed.push(line.textContent)
+      }
+    }
+
+    captions.setMode('manual')
+    for (let i = 0; i < frames.length; i++) {
+      await advanceTo(i * 350)
+      fakeCaptionEl.textContent = frames[i]
+      observerCallback?.()
+      await flushMicrotasks()
+    }
+    await advanceTo(frames.length * 350 + 5000)
+
+    assert.equal(cancelled, 0)
+    assert.equal(maxInFlight, 1)
+    assert.equal(displayed[0], '译:' + frames[0])
+    assert.ok(
+      displayed.length >= 3,
+      `Overlay must advance beyond frame 0, got: ${JSON.stringify(displayed)}`,
+    )
+    assert.equal(displayed[displayed.length - 1], '译:' + frames[frames.length - 1])
+
+    onDomMutation = null
+    captions.setMode('off')
+  }
+
+  // Case 2: frame 0 resolves in 200ms and the follow-up request stalls while live captions drift -> clears after bounded staleness timeout.
+  {
+    resetStandbyEnv('www.youtube.com')
+    const player = new FakeElement('DIV')
+    fakeVideo = new FakeVideo()
+    fakeCaptionContainer = new FakeElement('DIV')
+    fakeCaptionEl = new FakeElement('SPAN')
+    fakeCaptionEl.parentElement = fakeCaptionContainer
+    fakeCaptionContainer.parentElement = player
+    fakeVideo.parentElement = player
+    player.children = [fakeVideo, fakeCaptionContainer]
+    fakeBody.children = [player]
+
+    let callCount = 0
+    fakeChromeHandler = (msg) => {
+      if (msg.type === 'translate') {
+        const batch = msg.data as { text: string }
+        const delay = callCount++ === 0 ? 200 : 5000
+        return new Promise((resolve) => {
+          globalThis.window.setTimeout(() => {
+            resolve({ ok: true, value: { text: '译:' + batch.text } })
+          }, delay)
+        })
+      }
+      return Promise.resolve({ ok: true, value: true })
+    }
+
+    const captions = new Captions(
+      { ...defaults(), provider: 'google', target: 'zh-CN' },
+      () => {},
+      () => undefined,
+      () => {},
+    )
+    const host = (captions as unknown as { host: FakeElement }).host
+    const line = (captions as unknown as { line: FakeElement }).line
+
+    captions.setMode('manual')
+    for (let i = 0; i <= 6; i++) {
+      await advanceTo(i * 350)
+      fakeCaptionEl.textContent = frames[i]
+      observerCallback?.()
+      await flushMicrotasks()
+    }
+
+    // Frame 0 rendered at 240ms and drifted past overlap at frame 4 (t=1400ms).
+    // Before the stalled 5000ms reply arrives, bounded staleness timer must clear frame 0.
+    assert.equal(line.textContent, '译:' + frames[0])
+    await advanceTo(3600)
+    assert.equal(line.textContent, '', 'Stale frame 0 overlay must clear after bounded staleness window')
+    assert.equal(host.parentElement, null, 'Overlay host must detach when staleness timer clears it')
+
+    // When the stalled same-epoch reply eventually completes, it renders and triggers the latest frame.
+    await advanceTo(6000)
+    assert.ok(line.textContent.startsWith('译:'), 'Overlay must recover once same-epoch replies resolve')
+
+    captions.setMode('off')
+  }
+})
+
+test('5 Japanese two-line <br> scrolling windows at 650ms intervals under 1600ms latency render progressively', async () => {
+  resetStandbyEnv('www.youtube.com')
+  const player = new FakeElement('DIV')
+  fakeVideo = new FakeVideo()
+  fakeCaptionContainer = new FakeElement('DIV')
+  fakeCaptionEl = new FakeElement('SPAN')
+  fakeCaptionEl.parentElement = fakeCaptionContainer
+  fakeCaptionContainer.parentElement = player
+  fakeVideo.parentElement = player
+  player.children = [fakeVideo, fakeCaptionContainer]
+  fakeBody.children = [player]
+
+  let inFlight = 0
+  let maxInFlight = 0
+  let cancelled = 0
+  const active = new Map<string, number>()
+  const latency = 1600
+
+  fakeChromeHandler = (msg) => {
+    if (msg.type === 'cancel') {
+      const group = msg.data as string
+      if (active.has(group)) {
+        cancelled++
+        timers.delete(active.get(group)!)
+        active.delete(group)
+        inFlight--
+      }
+      return Promise.resolve({ ok: true, value: true })
+    }
+    if (msg.type === 'translate') {
+      const batch = msg.data as { text: string; group: string }
+      inFlight++
+      maxInFlight = Math.max(maxInFlight, inFlight)
+      return new Promise((resolve) => {
+        const timerId = globalThis.window.setTimeout(() => {
+          active.delete(batch.group)
+          inFlight--
+          resolve({ ok: true, value: { text: 'TR:' + batch.text } })
+        }, latency)
+        active.set(batch.group, timerId)
+      })
+    }
+    return Promise.resolve({ ok: true, value: true })
+  }
+
+  const captions = new Captions(
+    { ...defaults(), provider: 'google', target: 'en' },
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const host = (captions as unknown as { host: FakeElement }).host
+  const line = (captions as unknown as { line: FakeElement }).line
+
+  const displayed: string[] = []
+  onDomMutation = () => {
+    if (host.parentElement !== null && line.textContent) {
+      if (displayed[displayed.length - 1] !== line.textContent) displayed.push(line.textContent)
+    }
+  }
+
+  const jpLines = [
+    '今日の会議では字幕について話します',
+    '明日は新しい機能をテストします',
+    '来週のリリースに向けて準備を進めます',
+    '最後に質疑応答の時間があります',
+    '参加していただきありがとうございます',
+    '次回は別のテーマを扱います',
+  ]
+  const windows: Array<[string, string]> = [
+    [jpLines[0], jpLines[1]],
+    [jpLines[1], jpLines[2]],
+    [jpLines[2], jpLines[3]],
+    [jpLines[3], jpLines[4]],
+    [jpLines[4], jpLines[5]],
+  ]
+  const setTwoLine = (first: string, second: string) => {
+    fakeCaptionEl!.textContent = ''
+    fakeCaptionEl!.append(first, new FakeElement('BR'), second)
+  }
+
+  captions.setMode('manual')
+  for (let i = 0; i < windows.length; i++) {
+    await advanceTo(i * 650)
+    setTwoLine(windows[i][0], windows[i][1])
+    observerCallback?.()
+    await flushMicrotasks()
+  }
+
+  await advanceTo(windows.length * 650 + latency * 3)
+
+  assert.equal(cancelled, 0)
+  assert.equal(maxInFlight, 1)
+  assert.ok(
+    displayed.length >= 2,
+    `Expected progressive Japanese translations under 1600ms latency, got ${displayed.length}: ${JSON.stringify(displayed)}`,
+  )
+  assert.equal(displayed[displayed.length - 1], 'TR:' + jpLines[4] + ' ' + jpLines[5])
+
+  onDomMutation = null
+  captions.setMode('off')
+})
+
+test('discrete switch, empty caption, seek, container change, and native TextTrack change reject prior-epoch replies', async () => {
+  resetStandbyEnv('www.youtube.com')
+  const player = new FakeElement('DIV')
+  fakeVideo = new FakeVideo()
+  fakeCaptionContainer = new FakeElement('DIV')
+  fakeCaptionEl = new FakeElement('SPAN')
+  fakeCaptionEl.parentElement = fakeCaptionContainer
+  fakeCaptionContainer.parentElement = player
+  fakeVideo.parentElement = player
+  player.children = [fakeVideo, fakeCaptionContainer]
+  fakeBody.children = [player]
+
+  // Keep resolvers manually controllable so we can resolve cancelled/superseded requests late.
+  const pending: Array<{ text: string; resolve: (value: unknown) => void }> = []
+  fakeChromeHandler = (msg) => {
+    if (msg.type === 'translate') {
+      const batch = msg.data as { text: string }
+      return new Promise((resolve) => {
+        pending.push({ text: batch.text, resolve })
+      })
+    }
+    return Promise.resolve({ ok: true, value: true })
+  }
+
+  const captions = new Captions(
+    { ...defaults(), provider: 'google', target: 'zh-CN' },
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const line = (captions as unknown as { line: FakeElement }).line
+  const epochOf = () => (captions as unknown as { streamEpoch: number }).streamEpoch
+
+  captions.setMode('manual')
+
+  // 1. Discrete switch increments epoch and blocks late reply from prior epoch.
+  fakeCaptionEl.textContent = 'First unrelated topic.'
+  observerCallback?.()
+  await advanceTo(100)
+  assert.equal(pending.length, 1)
+  const epoch1 = epochOf()
+  const req1 = pending.shift()!
+
+  fakeCaptionEl.textContent = 'Completely different second topic.'
+  observerCallback?.()
+  await advanceTo(200)
+  assert.ok(epochOf() > epoch1, 'Discrete switch must increment streamEpoch')
+  assert.equal(pending.length, 1)
+  const req2 = pending.shift()!
+
+  req1.resolve({ ok: true, value: { text: '译:First unrelated topic.' } })
+  await flushMicrotasks()
+  assert.equal(line.textContent, '', 'Late reply from prior epoch must not render after discrete switch')
+
+  req2.resolve({ ok: true, value: { text: '译:Completely different second topic.' } })
+  await flushMicrotasks()
+  assert.equal(line.textContent, '译:Completely different second topic.')
+
+  // 2. Empty caption increments epoch and blocks late reply.
+  fakeCaptionEl.textContent = 'Completely different second topic with more words'
+  observerCallback?.()
+  await advanceTo(600)
+  const epoch2 = epochOf()
+  assert.equal(pending.length, 1)
+  const req3 = pending.shift()!
+
+  fakeCaptionEl.textContent = ''
+  observerCallback?.()
+  await advanceTo(610)
+  assert.ok(epochOf() > epoch2, 'Empty caption must increment streamEpoch')
+  assert.equal(line.textContent, '')
+
+  req3.resolve({ ok: true, value: { text: '译:stale rolling reply' } })
+  await flushMicrotasks()
+  assert.equal(line.textContent, '', 'Late reply must not render after empty caption')
+
+  // 3. Video seek increments epoch and blocks late reply.
+  fakeCaptionEl.textContent = 'Caption before seek.'
+  observerCallback?.()
+  await advanceTo(750)
+  const epoch3 = epochOf()
+  assert.equal(pending.length, 1)
+  const req4 = pending.shift()!
+
+  dispatchDocEvent('seeking', fakeVideo)
+  await flushMicrotasks()
+  assert.ok(epochOf() > epoch3, 'Seeking must increment streamEpoch')
+
+  req4.resolve({ ok: true, value: { text: '译:Caption before seek.' } })
+  await flushMicrotasks()
+  assert.equal(line.textContent, '', 'Late reply must not render after seek')
+
+  // 4. Container change increments epoch and blocks late reply even for rolling-similar text.
+  fakeCaptionEl.textContent = 'Streaming caption one two three'
+  observerCallback?.()
+  await advanceTo(900)
+  const epoch4 = epochOf()
+  assert.equal(pending.length, 1)
+  const req5 = pending.shift()!
+
+  const secondContainer = new FakeElement('DIV')
+  secondContainer.parentElement = player
+  fakeCaptionEl.parentElement = secondContainer
+  player.children = [fakeVideo, secondContainer]
+  fakeCaptionEl.textContent = 'Streaming caption one two three four'
+  await advanceTo(2000)
+  assert.ok(epochOf() > epoch4, 'Container change must increment streamEpoch')
+
+  req5.resolve({ ok: true, value: { text: '译:old container reply' } })
+  await flushMicrotasks()
+  assert.equal(line.textContent, '', 'Late reply from prior container epoch must not render')
+  pending.length = 0
+
+  captions.setMode('off')
+
+  // 5. Native TextTrack still rejects replies whose active cue text changed.
+  resetStandbyEnv('www.youtube.com')
+  const track = Object.assign(new EventTarget(), {
+    mode: 'showing',
+    kind: 'subtitles',
+    language: 'en',
+    cues: [],
+    activeCues: [{ startTime: 0, endTime: 2, text: 'Native cue one' }],
+  })
+  fakeVideo = new FakeVideo()
+  fakeVideo.textTracks = [track as unknown as TextTrack]
+  fakeBody.children = [fakeVideo]
+
+  const nativePending: Array<(value: unknown) => void> = []
+  fakeChromeHandler = (msg) => {
+    if (msg.type === 'translate') {
+      return new Promise((resolve) => {
+        nativePending.push(resolve)
+      })
+    }
+    return Promise.resolve({ ok: true, value: true })
+  }
+
+  const nativeCaptions = new Captions(
+    { ...defaults(), provider: 'google', target: 'zh-CN' },
+    () => {},
+    () => undefined,
+    () => {},
+  )
+  const nativeLine = (nativeCaptions as unknown as { line: FakeElement }).line
+  nativeCaptions.setMode('manual')
+  await flushMicrotasks()
+  assert.equal(nativePending.length, 1)
+
+  // Mutate active cue text before the reply resolves (even with prefix-similar text).
+  track.activeCues = [{ startTime: 2, endTime: 4, text: 'Native cue one extended' }]
+  nativePending[0]({ ok: true, value: { text: '译:Native cue one' } })
+  await flushMicrotasks()
+  assert.equal(
+    nativeLine.textContent,
+    '',
+    'Native TextTrack must reject reply when live cue text differs',
+  )
+
+  nativeCaptions.setMode('off')
+})
