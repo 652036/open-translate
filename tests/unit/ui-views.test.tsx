@@ -744,3 +744,127 @@ test('Userscript Quick, More, Hide, and BallPreferences handle rules, approval, 
     gm.restore()
   }
 })
+
+test('SettingsPage live preview reflects mode, light/dark host surface, typography tokens, and captionScale', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#settings' })
+  const chromeEnv = installChromeFake()
+  try {
+    const rpcState = mountWorkspaceRPC(chromeEnv)
+    const { Provider } = await import('../../src/ui/common')
+    const { SettingsPage } = await import('../../src/ui/preferences')
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(
+      <Provider>
+        <SettingsPage />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+
+    const sampleBox = container.querySelector<HTMLElement>('.reading-sample')!
+    assert.ok(sampleBox)
+    assert.equal(sampleBox.dataset.surface, 'light')
+    assert.ok(sampleBox.querySelector('.sample-source'), 'dual mode shows source sentence')
+
+    // Toggle preview background to dark without changing app theme
+    const themeBefore = rpcState.getConfig().settings.theme
+    const darkHostBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent === 'Dark page',
+    )
+    assert.ok(darkHostBtn)
+    darkHostBtn.click()
+    await flush(10)
+    assert.equal(sampleBox.dataset.surface, 'dark')
+    assert.equal(rpcState.getConfig().settings.theme, themeBefore)
+
+    // Switch mode to translation-only and verify source sentence hides
+    const onlyBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent === 'Translation only',
+    )
+    assert.ok(onlyBtn)
+    onlyBtn.click()
+    await flush(15)
+    assert.equal(sampleBox.querySelector('.sample-source'), null)
+    assert.ok(sampleBox.querySelector('.sample.only.plain'))
+
+    // Switch back to bilingual mode
+    const dualBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent === 'Bilingual',
+    )
+    assert.ok(dualBtn)
+    dualBtn.click()
+    await flush(15)
+    assert.ok(sampleBox.querySelector('.sample-source'))
+
+    // Adjust typography tokens and verify preview CSS variables update
+    const colorBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Text color #0f766e"]',
+    )
+    assert.ok(colorBtn)
+    colorBtn.click()
+    await flush(15)
+    assert.equal(sampleBox.style.getPropertyValue('--ot-color'), '#0f766e')
+
+    const opacitySlider = container.querySelector<HTMLInputElement>('input[aria-label="Text opacity"]')!
+    opacitySlider.value = '80'
+    opacitySlider.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(sampleBox.style.getPropertyValue('--ot-opacity'), '0.8')
+
+    const monoBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent === 'Mono',
+    )
+    assert.ok(monoBtn)
+    monoBtn.click()
+    await flush(15)
+    assert.match(sampleBox.style.getPropertyValue('--ot-font'), /monospace/)
+
+    const lineHeightSlider = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Line height"]',
+    )!
+    lineHeightSlider.value = '2'
+    lineHeightSlider.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(sampleBox.style.getPropertyValue('--ot-line-height'), '2')
+
+    const spacingSlider = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Paragraph spacing"]',
+    )!
+    spacingSlider.value = '0.8'
+    spacingSlider.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(sampleBox.style.getPropertyValue('--ot-space'), '0.8em')
+
+    const tintSlider = container.querySelector<HTMLInputElement>('input[aria-label="Tint strength"]')!
+    tintSlider.value = '25'
+    tintSlider.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(sampleBox.style.getPropertyValue('--ot-tint'), '25%')
+
+    // Adjust captionScale and verify caption preview resizes across 70%..180%
+    const captionSlider = container.querySelector<HTMLInputElement>('input[aria-label="Caption size"]')!
+    const captionLine = container.querySelector<HTMLElement>('.caption-sample-line')!
+    assert.ok(captionLine)
+    const sizeAt100 = Number.parseFloat(captionLine.style.fontSize)
+
+    captionSlider.value = '70'
+    captionSlider.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    const sizeAt70 = Number.parseFloat(captionLine.style.fontSize)
+    assert.ok(sizeAt70 < sizeAt100, `expected 70% (${sizeAt70}) < 100% (${sizeAt100})`)
+
+    captionSlider.value = '180'
+    captionSlider.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    const sizeAt180 = Number.parseFloat(captionLine.style.fontSize)
+    assert.ok(sizeAt180 > sizeAt100, `expected 180% (${sizeAt180}) > 100% (${sizeAt100})`)
+
+    render(null, container)
+    await flush(15)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

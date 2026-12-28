@@ -468,3 +468,92 @@ test('selection uses originalText for inline markup, normalizes whitespace, and 
     await dom.restore()
   }
 })
+
+test('mountPage restyles live translated blocks in place when typography tokens change', async () => {
+  const dom = installHappyDOM({
+    url: 'https://example.com/typography',
+    checkVisibility: () => true,
+    rangeClientRects: () => [new DOMRect(0, 100, 600, 40)],
+  })
+  const chromeEnv = installChromeFake()
+  const PrevIO = globalThis.IntersectionObserver
+  const PrevWinIO = window.IntersectionObserver
+  class ImmediateIntersectionObserver {
+    constructor(private cb: IntersectionObserverCallback) {}
+    observe(target: Element) {
+      queueMicrotask(() =>
+        this.cb(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        ),
+      )
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+  globalThis.IntersectionObserver =
+    ImmediateIntersectionObserver as unknown as typeof IntersectionObserver
+  window.IntersectionObserver = ImmediateIntersectionObserver as unknown as typeof IntersectionObserver
+  try {
+    document.body.innerHTML = `<article><p id="p1" style="visibility:visible">Every language opens a different window on the world.</p></article>`
+    const p1 = document.getElementById('p1')!
+    const rect = new DOMRect(0, 100, 600, 40)
+    p1.getBoundingClientRect = () => rect
+    p1.getClientRects = () => [rect] as unknown as DOMRectList
+    let config: Config = {
+      settings: { ...defaults('zh-CN'), scope: 'full', floating: false },
+      approved: true,
+      configured: [],
+    }
+    chromeEnv.setRuntimeSendHandler((msg) => {
+      const m = msg as { type: string; data: unknown }
+      if (m.type === 'config') return { ok: true, value: structuredClone(config) }
+      if (m.type === 'commands') return { ok: true, value: {} }
+      if (m.type === 'translate')
+        return { ok: true, value: { text: '每种语言都为我们打开了一扇观察世界的新窗。' } }
+      return { ok: true, value: true }
+    })
+
+    const { mountPage } = await import('../../src/content/page')
+    const action = await mountPage()
+    assert.ok(action)
+    await action('start')
+    await flush(250)
+
+    const initialHost = document.querySelector<HTMLElement>('[data-open-translate="translation"]')
+    assert.ok(initialHost)
+    assert.equal(initialHost.style.getPropertyValue('--ot-color'), 'inherit')
+    assert.equal(initialHost.style.getPropertyValue('--ot-opacity'), '1')
+
+    config = {
+      ...config,
+      settings: {
+        ...config.settings,
+        textColor: '#0f766e',
+        textOpacity: 85,
+        fontFamily: 'serif',
+        lineHeight: 1.95,
+        paragraphSpacing: 0.7,
+        tintOpacity: 22,
+      },
+    }
+    await action('settings')
+    await flush(60)
+
+    const updatedHost = document.querySelector<HTMLElement>('[data-open-translate="translation"]')
+    assert.ok(updatedHost)
+    assert.equal(updatedHost.style.getPropertyValue('--ot-color'), '#0f766e')
+    assert.equal(updatedHost.style.getPropertyValue('--ot-opacity'), '0.85')
+    assert.match(updatedHost.style.getPropertyValue('--ot-font'), /Georgia/)
+    assert.equal(updatedHost.style.getPropertyValue('--ot-line-height'), '1.95')
+    assert.equal(updatedHost.style.getPropertyValue('--ot-space'), '0.7em')
+    assert.equal(updatedHost.style.getPropertyValue('--ot-tint'), '22%')
+
+    await action('stop')
+  } finally {
+    globalThis.IntersectionObserver = PrevIO
+    window.IntersectionObserver = PrevWinIO
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

@@ -419,6 +419,106 @@ test('Minute limits are optional independent positive integers and imports canno
   assert.deepEqual(imported.minuteLimits, safe.minuteLimits)
 })
 
+test('Typography tokens normalize, clamp out-of-range values, and round-trip via portable/importPreferences', () => {
+  const base = defaults('en-US')
+  assert.equal(base.textColor, 'inherit')
+  assert.equal(base.textOpacity, 100)
+  assert.equal(base.fontFamily, 'inherit')
+  assert.equal(base.lineHeight, 1.65)
+  assert.equal(base.paragraphSpacing, 0.35)
+  assert.equal(base.tintOpacity, 10)
+
+  const clampedHigh = normalizeSettings({
+    textColor: '#1a2b3c',
+    textOpacity: 150,
+    fontFamily: 'serif',
+    lineHeight: 4.5,
+    paragraphSpacing: 2.9,
+    tintOpacity: 90,
+  })
+  assert.equal(clampedHigh.textColor, '#1a2b3c')
+  assert.equal(clampedHigh.textOpacity, 100)
+  assert.equal(clampedHigh.fontFamily, 'serif')
+  assert.equal(clampedHigh.lineHeight, 2.2)
+  assert.equal(clampedHigh.paragraphSpacing, 1.2)
+  assert.equal(clampedHigh.tintOpacity, 30)
+
+  const clampedLow = normalizeSettings({
+    textColor: 'inherit',
+    textOpacity: 10,
+    fontFamily: 'mono',
+    lineHeight: 0.5,
+    paragraphSpacing: -1,
+    tintOpacity: 1,
+  })
+  assert.equal(clampedLow.textColor, 'inherit')
+  assert.equal(clampedLow.textOpacity, 50)
+  assert.equal(clampedLow.fontFamily, 'mono')
+  assert.equal(clampedLow.lineHeight, 1.2)
+  assert.equal(clampedLow.paragraphSpacing, 0)
+  assert.equal(clampedLow.tintOpacity, 5)
+
+  const malformed = normalizeSettings({
+    textColor: 'red;color:blue',
+    textOpacity: '80',
+    fontFamily: 'comic-sans',
+    lineHeight: Number.NaN,
+    paragraphSpacing: Infinity,
+    tintOpacity: null,
+  })
+  assert.equal(malformed.textColor, base.textColor)
+  assert.equal(malformed.textOpacity, base.textOpacity)
+  assert.equal(malformed.fontFamily, base.fontFamily)
+  assert.equal(malformed.lineHeight, base.lineHeight)
+  assert.equal(malformed.paragraphSpacing, base.paragraphSpacing)
+  assert.equal(malformed.tintOpacity, base.tintOpacity)
+
+  const custom = normalizeSettings({
+    textColor: '#334155',
+    textOpacity: 85,
+    fontFamily: 'sans',
+    lineHeight: 1.85,
+    paragraphSpacing: 0.65,
+    tintOpacity: 18,
+  })
+  const exported = portable(custom)
+  assert.equal(exported.textColor, '#334155')
+  assert.equal(exported.textOpacity, 85)
+  assert.equal(exported.fontFamily, 'sans')
+  assert.equal(exported.lineHeight, 1.85)
+  assert.equal(exported.paragraphSpacing, 0.65)
+  assert.equal(exported.tintOpacity, 18)
+
+  const importedValid = importPreferences({ version: 1, preferences: exported }, base)
+  assert.equal(importedValid.textColor, '#334155')
+  assert.equal(importedValid.textOpacity, 85)
+  assert.equal(importedValid.fontFamily, 'sans')
+  assert.equal(importedValid.lineHeight, 1.85)
+  assert.equal(importedValid.paragraphSpacing, 0.65)
+  assert.equal(importedValid.tintOpacity, 18)
+
+  const importedMalformed = importPreferences(
+    {
+      version: 1,
+      preferences: {
+        textColor: 'javascript:alert(1)',
+        textOpacity: 20,
+        fontFamily: 'invalid',
+        lineHeight: 9,
+        paragraphSpacing: -0.5,
+        tintOpacity: 99,
+      },
+    },
+    base,
+  )
+  assert.equal(importedMalformed.textColor, 'inherit')
+  assert.equal(importedMalformed.textOpacity, 50)
+  assert.equal(importedMalformed.fontFamily, 'inherit')
+  assert.equal(importedMalformed.lineHeight, 2.2)
+  assert.equal(importedMalformed.paragraphSpacing, 0)
+  assert.equal(importedMalformed.tintOpacity, 30)
+})
+
 test('mixed-script English with isolated Japanese or Korean terms is not skipped or misclassified', async () => {
   const jaMixed =
     'This English article explains the word ありがとう and how it is used in daily conversation.'

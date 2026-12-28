@@ -463,3 +463,110 @@ test('renderSegment shares one constructed CSSStyleSheet across 60 segments and 
     await dom.restore()
   }
 })
+
+test('renderSegment drives typography via CSS custom properties and bypasses simpleText when custom typography is active', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/' })
+  try {
+    const { measureSegment, renderSegment } = await import('../../src/content/render')
+    const base = defaults('en-US')
+
+    // Default dual mode preserves inherit defaults
+    const pDual = document.createElement('p')
+    pDual.textContent = 'Default dual paragraph'
+    document.body.append(pDual)
+    const dualDefault = renderSegment(
+      {
+        parent: pDual,
+        nodes: [pDual.firstChild!],
+        text: 'Default dual paragraph',
+        marks: [],
+        hint: 'en',
+      },
+      { text: '默认双语段落' },
+      base,
+    )
+    assert.ok(dualDefault.host)
+    assert.equal(dualDefault.host.style.getPropertyValue('--ot-color'), 'inherit')
+    assert.equal(dualDefault.host.style.getPropertyValue('--ot-opacity'), '1')
+    assert.equal(dualDefault.host.style.getPropertyValue('--ot-font'), 'inherit')
+    assert.equal(dualDefault.host.style.getPropertyValue('--ot-line-height'), '1.65')
+    assert.equal(dualDefault.host.style.getPropertyValue('--ot-space'), '0.35em')
+    assert.equal(dualDefault.host.style.getPropertyValue('--ot-tint'), '10%')
+    dualDefault.restore()
+
+    // Custom typography tokens in dual mode populate CSS custom properties
+    const customSettings = {
+      ...base,
+      style: 'tint' as const,
+      textColor: '#334155',
+      textOpacity: 80,
+      fontFamily: 'mono' as const,
+      lineHeight: 1.9,
+      paragraphSpacing: 0.75,
+      tintOpacity: 24,
+    }
+    const dualCustom = renderSegment(
+      {
+        parent: pDual,
+        nodes: [pDual.firstChild!],
+        text: 'Default dual paragraph',
+        marks: [],
+        hint: 'en',
+      },
+      { text: '自定义排版段落' },
+      customSettings,
+    )
+    assert.ok(dualCustom.host)
+    assert.equal(dualCustom.host.style.getPropertyValue('--ot-color'), '#334155')
+    assert.equal(dualCustom.host.style.getPropertyValue('--ot-opacity'), '0.8')
+    assert.match(dualCustom.host.style.getPropertyValue('--ot-font'), /monospace/)
+    assert.equal(dualCustom.host.style.getPropertyValue('--ot-line-height'), '1.9')
+    assert.equal(dualCustom.host.style.getPropertyValue('--ot-space'), '0.75em')
+    assert.equal(dualCustom.host.style.getPropertyValue('--ot-tint'), '24%')
+    dualCustom.restore()
+
+    // In only mode with default typography and scale=100, simpleText fast path is used
+    const pOnly = document.createElement('p')
+    pOnly.textContent = 'Plain only text'
+    document.body.append(pOnly)
+    const segOnly = {
+      parent: pOnly,
+      nodes: [pOnly.firstChild!],
+      text: 'Plain only text',
+      marks: [],
+      hint: 'en' as const,
+    }
+    assert.equal(
+      measureSegment(segOnly, { text: '纯译文' }, { ...base, mode: 'only', scale: 100 }).simpleText,
+      true,
+    )
+
+    // In only mode with any custom typography token, simpleText fast path is bypassed
+    for (const override of [
+      { textColor: '#1d4ed8' },
+      { textOpacity: 85 },
+      { fontFamily: 'serif' as const },
+      { lineHeight: 2.0 },
+    ]) {
+      const prepared = measureSegment(
+        segOnly,
+        { text: '自定义仅译文' },
+        { ...base, mode: 'only', scale: 100, ...override },
+      )
+      assert.equal(
+        prepared.simpleText,
+        false,
+        `expected simpleText=false for ${JSON.stringify(override)}`,
+      )
+      const rendered = renderSegment(
+        segOnly,
+        { text: '自定义仅译文' },
+        { ...base, mode: 'only', scale: 100, ...override },
+      )
+      assert.ok(rendered.host, 'must render shadow host when custom typography is active in only mode')
+      rendered.restore()
+    }
+  } finally {
+    await dom.restore()
+  }
+})
