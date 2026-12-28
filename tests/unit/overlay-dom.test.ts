@@ -154,10 +154,24 @@ test('Overlay preview handles translation success, copy, save, draft replace, sp
       },
       configurable: true,
     })
+    let cancelCount = 0
+    let pauseCount = 0
+    let resumeCount = 0
+    const spokenUtterances: Array<{ text: string; lang: string }> = []
     const fakeSpeech = {
-      cancel() {},
-      speak(u: { text: string }) {
+      getVoices: () => [],
+      cancel() {
+        cancelCount++
+      },
+      pause() {
+        pauseCount++
+      },
+      resume() {
+        resumeCount++
+      },
+      speak(u: { text: string; lang: string }) {
         spoken.push(u.text)
+        spokenUtterances.push(u)
       },
     }
     Object.defineProperty(globalThis, 'speechSynthesis', {
@@ -173,6 +187,8 @@ test('Overlay preview handles translation success, copy, save, draft replace, sp
     Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
       value: class SpeechSynthesisUtterance {
         lang = ''
+        rate = 1
+        pitch = 1
         constructor(public text: string) {}
       },
       configurable: true,
@@ -198,8 +214,9 @@ test('Overlay preview handles translation success, copy, save, draft replace, sp
     assert.equal(root.querySelector('.result')?.textContent, 'Translated result')
 
     const btns = [...root.querySelectorAll('.panel .buttons button')] as HTMLButtonElement[]
-    // [Replace, Copy, Save, Listen]
-    assert.equal(btns.length, 4)
+    // [Replace, Copy, Save, Listen original, Listen translation, Pause (hidden)]
+    assert.equal(btns.length, 6)
+    assert.equal(btns[5].hidden, true)
 
     // Copy success & failure
     btns[1].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
@@ -218,18 +235,49 @@ test('Overlay preview handles translation success, copy, save, draft replace, sp
     btns[2].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
     await flush()
 
-    // Listen
+    // Listen original -> Pause -> Resume -> Stop
     btns[3].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
-    assert.deepEqual(spoken, ['Translated result'])
+    await flush(10)
+    assert.deepEqual(spoken, ['Hello draft'])
+    assert.ok(spokenUtterances[0].lang.length > 0)
+    assert.equal(btns[3].getAttribute('aria-pressed'), 'true')
+    assert.equal(btns[5].hidden, false)
+    btns[5].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    assert.equal(pauseCount, 1)
+    btns[5].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    assert.equal(resumeCount, 1)
+    btns[3].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    assert.equal(btns[3].getAttribute('aria-pressed'), 'false')
+    assert.equal(btns[5].hidden, true)
 
-    // Draft replace failure then success
+    // Listen translation, then dismiss via draft replace cancels active speech
+    btns[4].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    await flush(10)
+    assert.deepEqual(spoken, ['Hello draft', 'Translated result'])
+    assert.equal(btns[4].getAttribute('aria-pressed'), 'true')
+
+    // Draft replace failure then success (success dismisses panel and cancels speech)
     applyResult = false
     btns[0].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
     assert.ok(root.querySelector('.panel'))
+    const cancelsBeforeDismiss = cancelCount
     applyResult = true
     btns[0].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
     assert.equal(root.querySelector('.panel'), null)
+    assert.ok(cancelCount > cancelsBeforeDismiss)
     assert.deepEqual(applied, ['Translated result', 'Translated result'])
+
+    // Escape dismiss cancels active overlay speech
+    await overlay.preview('こんにちは世界', new DOMRect(0, 0, 50, 20))
+    const cardBtns = [...root.querySelectorAll('.panel .buttons button')] as HTMLButtonElement[]
+    // [Copy, Save, Listen original, Listen translation, Pause]
+    cardBtns[2].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    await flush(10)
+    assert.equal(spokenUtterances.at(-1)?.lang, 'ja')
+    const cancelsBeforeEsc = cancelCount
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    assert.equal(root.querySelector('.panel'), null)
+    assert.ok(cancelCount > cancelsBeforeEsc)
 
     // Error state -> Retry & Settings
     failTranslate = true

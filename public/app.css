@@ -859,6 +859,23 @@ select.control {
   font-size: 13px;
   min-width: 40px;
 }
+.voice-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: min(460px, 100%);
+}
+.voice-controls .select-wrap {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+}
+.voice-controls .voice-select {
+  min-width: 180px;
+  max-width: 260px;
+}
 .term-form {
   grid-template-columns: 1fr 1fr 0.75fr auto;
   align-items: flex-end;

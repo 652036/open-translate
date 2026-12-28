@@ -2,6 +2,7 @@ import { isUserscript, scrollPanelToTop } from '../shared/platform'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import {
+  ChevronDown,
   Plus,
   Download,
   Upload,
@@ -14,6 +15,8 @@ import {
   Info,
   ExternalLink,
   RotateCcw,
+  Square,
+  Volume2,
   X,
 } from 'lucide-preact'
 import {
@@ -39,7 +42,26 @@ import { confirmProvider, rpc } from '../shared/messages'
 import { codeOf } from '../shared/errors'
 import { engine } from '../shared/catalog'
 import { languages as languageList, type Lang } from '../shared/languages'
-import { Language, Pair, Tabs, Toggle, downloadJSON, useSession, languageName } from './common'
+import {
+  getSpeechState,
+  listVoices,
+  samplePhrase,
+  speak,
+  speechAvailable,
+  stopSpeech,
+  subscribeVoices,
+  voicesForLang,
+} from '../shared/speech'
+import {
+  Language,
+  Pair,
+  Tabs,
+  Toggle,
+  downloadJSON,
+  useSession,
+  useSpeechState,
+  languageName,
+} from './common'
 
 export function Option({
   title,
@@ -89,7 +111,20 @@ export function SettingsPage({ userscript = isUserscript }: { userscript?: boole
   const { s, t, error, save, toast } = useSession()
   const [commands, setCommands] = useState<CommandBindings>({})
   const [recording, setRecording] = useState<UserscriptCommand | null>(null)
+  const canSpeak = speechAvailable()
+  const speech = useSpeechState()
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => (canSpeak ? listVoices() : []))
+  const [voiceLang, setVoiceLang] = useState<Lang>(s.target)
   const set = (patch: Partial<Settings>) => save(patch).catch(error)
+  useEffect(() => {
+    if (!canSpeak) return
+    setVoices(listVoices())
+    const unsub = subscribeVoices(() => setVoices(listVoices()))
+    return () => {
+      unsub()
+      if (getSpeechState().activeId === 'settings-preview') stopSpeech('settings-preview')
+    }
+  }, [canSpeak])
   useEffect(() => {
     if (userscript) return
     let active = true
@@ -451,6 +486,128 @@ export function SettingsPage({ userscript = isUserscript }: { userscript?: boole
           </Option>
         )}
       </section>
+      {canSpeak ? (
+        <section class="card stack options" key="read-aloud">
+          <h2>
+            <Volume2 size={20} />
+            {t('朗读设置', 'Read-aloud')}
+          </h2>
+          <Option
+            title={t('语速', 'Speech speed')}
+            hint={t(
+              '调整朗读原文和译文的播放速度。',
+              'Adjust playback speed for source and translated text.',
+            )}
+          >
+            <div class="slider">
+              <input
+                type="range"
+                aria-label={t('语速', 'Speech speed')}
+                min={0.5}
+                max={2}
+                step={0.05}
+                value={s.speechRate}
+                onChange={(e) => set({ speechRate: Number(e.currentTarget.value) })}
+              />
+              <span>{s.speechRate.toFixed(2).replace(/\.?0+$/, '')}x</span>
+            </div>
+          </Option>
+          <Option
+            title={t('音调', 'Speech pitch')}
+            hint={t('调整系统语音的音高。', 'Adjust the pitch of system speech voices.')}
+          >
+            <div class="slider">
+              <input
+                type="range"
+                aria-label={t('音调', 'Speech pitch')}
+                min={0.5}
+                max={2}
+                step={0.05}
+                value={s.speechPitch}
+                onChange={(e) => set({ speechPitch: Number(e.currentTarget.value) })}
+              />
+              <span>{s.speechPitch.toFixed(2).replace(/\.?0+$/, '')}</span>
+            </div>
+          </Option>
+          {(() => {
+            const langVoices = voicesForLang(voices, voiceLang)
+            const savedUri = s.speechVoices[voiceLang] ?? ''
+            const hasSaved = savedUri && !langVoices.some((v) => (v.voiceURI || v.name) === savedUri)
+            const previewing = speech.activeId === 'settings-preview' && speech.state !== 'idle'
+            return (
+              <>
+                <Option
+                  title={t('按语言选择语音', 'Preferred voice by language')}
+                  hint={
+                    langVoices.length
+                      ? t(
+                          `找到 ${langVoices.length} 个匹配当前语言的系统语音。`,
+                          `${langVoices.length} system voice${langVoices.length === 1 ? '' : 's'} available for this language.`,
+                        )
+                      : t(
+                          '当前浏览器未提供该语言的专用语音，将使用系统默认语音。',
+                          'No dedicated system voices found for this language. System default will be used.',
+                        )
+                  }
+                >
+                  <div class="voice-controls">
+                    <Language
+                      value={voiceLang}
+                      change={(v) => setVoiceLang(v as Lang)}
+                      label={t('语音语言', 'Voice language')}
+                    />
+                    <div class="select-wrap voice-select">
+                      <select
+                        aria-label={t('首选语音', 'Preferred voice')}
+                        value={savedUri}
+                        onChange={(e) => {
+                          const uri = e.currentTarget.value
+                          const nextVoices = { ...s.speechVoices }
+                          if (uri) nextVoices[voiceLang] = uri
+                          else delete nextVoices[voiceLang]
+                          void set({ speechVoices: nextVoices })
+                        }}
+                      >
+                        <option value="">{t('系统默认', 'System default')}</option>
+                        {hasSaved ? <option value={savedUri}>{savedUri}</option> : null}
+                        {langVoices.map((v) => {
+                          const id = v.voiceURI || v.name
+                          return (
+                            <option key={id} value={id}>
+                              {v.name} ({v.lang})
+                            </option>
+                          )
+                        })}
+                      </select>
+                      <ChevronDown size={15} />
+                    </div>
+                  </div>
+                </Option>
+                <div class="foot-row">
+                  <small>{samplePhrase(voiceLang)}</small>
+                  <button
+                    type="button"
+                    class={previewing ? 'primary' : 'secondary'}
+                    onClick={() => {
+                      if (previewing) stopSpeech('settings-preview')
+                      else
+                        void speak({
+                          id: 'settings-preview',
+                          text: samplePhrase(voiceLang),
+                          lang: voiceLang,
+                          settings: s,
+                        })
+                    }}
+                  >
+                    {previewing ? <Square size={14} /> : <Volume2 size={15} />}
+                    {previewing ? t('停止试听', 'Stop preview') : t('试听语音', 'Preview voice')}
+                  </button>
+                </div>
+              </>
+            )
+          })()}
+        </section>
+      ) : null}
       <section class="card stack shortcuts">
         <h2>
           <Keyboard size={20} />
