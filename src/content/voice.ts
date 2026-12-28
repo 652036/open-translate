@@ -5,7 +5,7 @@ import { compact, hasWords } from '../shared/text-utils'
 import { captionRow, CaptionAnchor, visibleRect, type ControlRect } from './media'
 import { validSelector } from './segments'
 import { englishModel, recognitionWorker, prepareWorklet } from './speech-engine'
-import { SpeechPhrases, commitWordCount } from './speech-phrases'
+import { SpeechPhrases, alignCommittedWords, commitWordCount } from './speech-phrases'
 
 type Player = HTMLMediaElement & {
   captureStream?: () => MediaStream
@@ -77,7 +77,7 @@ export class Voice {
   private revision = 0
   private outstanding = 0
   private phrases = new SpeechPhrases()
-  private cursor = 0
+  private committedWords: string[] = []
   private utterance = 1
   private previous = ''
   private dispatched = ''
@@ -351,13 +351,15 @@ export class Voice {
     if (!data.flushed) this.outstanding = Math.max(0, this.outstanding - 1)
     const raw = compact(data.text ?? '')
     const words = raw ? raw.split(' ') : []
-    let remaining = words.slice(this.cursor)
+    const start = alignCommittedWords(this.committedWords, words)
+    let remaining = words.slice(start)
     let cut = commitWordCount(remaining)
     while (cut > 0) {
-      const chunk = remaining.slice(0, cut).join(' ')
+      const committed = remaining.slice(0, cut)
+      const chunk = committed.join(' ')
       const utterance = this.utterance
       const context = this.localContext()
-      this.cursor += cut
+      this.committedWords.push(...committed)
       remaining = remaining.slice(cut)
       if (this.latest?.utterance === utterance) this.latest = undefined
       if (hasWords(chunk) && chunk !== this.dispatched) {
@@ -371,7 +373,7 @@ export class Voice {
     }
     const text = remaining.join(' ')
     const final = !!data.final
-    if (final) this.cursor = 0
+    if (final) this.committedWords = []
     if (!this.phrases.accept(text, final, this.outstanding) || !hasWords(text)) return
     const utterance = this.utterance
     const context = this.localContext()
@@ -482,7 +484,7 @@ export class Voice {
     if (this.ready) this.worker?.postMessage({ reset: true })
     this.finished = false
     this.outstanding = 0
-    this.cursor = 0
+    this.committedWords = []
     this.utterance++
     this.phrases.reset()
     this.worklet?.port.postMessage(this.epoch)
@@ -502,7 +504,7 @@ export class Voice {
   stop() {
     if (this.stopped) return
     this.ctrl.abort()
-    this.cursor = 0
+    this.committedWords = []
     this.clearCaption(true)
     clearTimeout(this.deadline)
     clearInterval(this.timer)
