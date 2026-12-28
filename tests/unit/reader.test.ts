@@ -2338,3 +2338,324 @@ test('Reader.execute batch flush skips disconnected or changed segments and fall
     })
   }
 })
+
+test('Reader promotes curated site region on initial late hydration and avoids steady-state body rescans', async () => {
+  const priorSend = sendMessageImpl
+  const priorHost = location.hostname
+  const priorPath = location.pathname
+  const calls: string[] = []
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      calls.push(text)
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+  const reader = new Reader(makeSettings({ scope: 'article' }), undefined, () => {})
+  try {
+    location.hostname = 'stackoverflow.com'
+    location.pathname = '/questions/100'
+    location.search = ''
+    location.hash = ''
+
+    const chromeP = el('p', {}, ['Temporary header banner while the question body is loading.'])
+    const mainEl = el('main', {}, [el('div', { class: 'page-chrome' }, [chromeP])])
+    resetBody(mainEl)
+
+    const obs = observers.at(-1)!
+    const io = intersectionObservers.at(-1)!
+    const internal = reader as unknown as {
+      include: string
+      tasks: Map<HTMLElement, unknown[]>
+      collect: (root: HTMLElement) => void
+    }
+
+    reader.start('article')
+    assert.equal(internal.include, 'main,[role=main]')
+    assert.ok(internal.tasks.has(chromeP as unknown as HTMLElement))
+
+    io.intersect(chromeP)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 1)
+    assert.ok(chromeP.querySelector('[data-open-translate="translation"]'))
+
+    // Curated content mounts later without any route change (routePending is false).
+    const curatedP1 = el('p', {}, ['First curated question paragraph mounted after hydration.'])
+    const prose = el('div', { class: 's-prose' }, [curatedP1])
+    mainEl.appendChild(prose)
+    obs.emit([
+      {
+        type: 'childList',
+        target: mainEl as unknown as Node,
+        addedNodes: [prose] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+
+    assert.ok(
+      internal.include.includes('.s-prose'),
+      `expected curated selector after late hydration, got ${internal.include}`,
+    )
+    assert.equal(
+      internal.tasks.has(chromeP as unknown as HTMLElement),
+      false,
+      'out-of-region fallback task must be untracked when curated selector applies',
+    )
+    assert.equal(
+      chromeP.querySelector('[data-open-translate]'),
+      null,
+      'restored out-of-region chrome must remove rendered translation host',
+    )
+    assert.ok(internal.tasks.has(curatedP1 as unknown as HTMLElement))
+    assert.equal(reader.stats.total, 1)
+
+    io.intersect(curatedP1)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 1)
+    assert.ok(curatedP1.querySelector('[data-open-translate="translation"]'))
+
+    // Steady-state DOM mutations must not re-queue document.body or untrack active curated tasks.
+    const collectedRoots: HTMLElement[] = []
+    const origCollect = internal.collect.bind(reader)
+    internal.collect = (root: HTMLElement) => {
+      collectedRoots.push(root)
+      origCollect(root)
+    }
+
+    const curatedP2 = el('p', {}, ['Second curated paragraph appended during steady state.'])
+    prose.appendChild(curatedP2)
+    const extraChrome = el('div', { class: 'toast' }, [el('p', {}, ['Unrelated notification toast.'])])
+    fakeBody.appendChild(extraChrome)
+    obs.emit([
+      {
+        type: 'childList',
+        target: prose as unknown as Node,
+        addedNodes: [curatedP2] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+      {
+        type: 'childList',
+        target: fakeBody as unknown as Node,
+        addedNodes: [extraChrome] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+
+    assert.equal(
+      collectedRoots.includes(fakeBody as unknown as HTMLElement),
+      false,
+      'steady-state mutation must not re-queue document.body',
+    )
+    assert.ok(internal.tasks.has(curatedP1 as unknown as HTMLElement))
+    assert.ok(internal.tasks.has(curatedP2 as unknown as HTMLElement))
+    assert.equal(reader.stats.total, 2)
+    assert.equal(reader.stats.done, 1)
+    assert.deepEqual(calls, [
+      'Temporary header banner while the question body is loading.',
+      'First curated question paragraph mounted after hydration.',
+    ])
+  } finally {
+    reader.stop()
+    location.hostname = priorHost
+    location.pathname = priorPath
+    location.search = ''
+    location.hash = ''
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader promotes curated site region after slow SPA route transition (>120ms)', async () => {
+  const priorSend = sendMessageImpl
+  const priorHost = location.hostname
+  const priorPath = location.pathname
+  const calls: string[] = []
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      calls.push(text)
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+  const reader = new Reader(makeSettings({ scope: 'article' }), undefined, () => {})
+  try {
+    location.hostname = 'stackoverflow.com'
+    location.pathname = '/questions/1'
+    location.search = ''
+    location.hash = ''
+
+    const oldProse = el('div', { class: 's-prose' }, [
+      el('p', {}, ['Initial question body on route one.']),
+    ])
+    const mainEl = el('main', {}, [oldProse])
+    resetBody(mainEl)
+
+    const obs = observers.at(-1)!
+    const io = intersectionObservers.at(-1)!
+    const internal = reader as unknown as {
+      include: string
+      routePending: boolean
+      tasks: Map<HTMLElement, unknown[]>
+    }
+
+    reader.start('article')
+    assert.ok(internal.include.includes('.s-prose'))
+    const curatedSelector = internal.include
+
+    // Navigate to /questions/2 where curated content takes >120ms to mount.
+    location.pathname = '/questions/2'
+    oldProse.remove()
+    const loadingChrome = el('p', {}, ['Loading question details for route two.'])
+    const skeleton = el('div', { class: 'skeleton' }, [loadingChrome])
+    mainEl.appendChild(skeleton)
+    obs.emit([
+      {
+        type: 'childList',
+        target: mainEl as unknown as Node,
+        addedNodes: [skeleton] as unknown as NodeList,
+        removedNodes: [oldProse] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+
+    // After the 120ms flush, routePending is cleared and reader falls back to main.
+    assert.equal(internal.routePending, false)
+    assert.equal(internal.include, 'main,[role=main]')
+    assert.ok(internal.tasks.has(loadingChrome as unknown as HTMLElement))
+
+    io.intersect(loadingChrome)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.ok(loadingChrome.querySelector('[data-open-translate="translation"]'))
+
+    // Curated content mounts after the 120ms debounce window with routePending === false.
+    const newCuratedP = el('p', {}, ['Slow-loaded question body on route two.'])
+    const newProse = el('div', { class: 's-prose' }, [newCuratedP])
+    mainEl.appendChild(newProse)
+    obs.emit([
+      {
+        type: 'childList',
+        target: mainEl as unknown as Node,
+        addedNodes: [newProse] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+
+    assert.equal(internal.include, curatedSelector)
+    assert.equal(internal.tasks.has(loadingChrome as unknown as HTMLElement), false)
+    assert.equal(loadingChrome.querySelector('[data-open-translate]'), null)
+    assert.ok(internal.tasks.has(newCuratedP as unknown as HTMLElement))
+    assert.equal(reader.stats.total, 1)
+
+    io.intersect(newCuratedP)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 1)
+    assert.deepEqual(calls, [
+      'Loading question details for route two.',
+      'Slow-loaded question body on route two.',
+    ])
+  } finally {
+    reader.stop()
+    location.hostname = priorHost
+    location.pathname = priorPath
+    location.search = ''
+    location.hash = ''
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader keeps fallback on non-matching sub-routes and preserves custom include and full scope on known hosts', async () => {
+  const priorSend = sendMessageImpl
+  const priorHost = location.hostname
+  const priorPath = location.pathname
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+  let reader: InstanceType<typeof Reader> | undefined
+  try {
+    location.hostname = 'stackoverflow.com'
+    location.pathname = '/help'
+    location.search = ''
+    location.hash = ''
+
+    // 1. Sub-route without curated elements uses generic article fallback immediately.
+    const helpP = el('p', {}, ['Help center overview paragraph without curated selectors.'])
+    const mainEl = el('main', {}, [helpP])
+    resetBody(mainEl)
+
+    reader = new Reader(makeSettings({ scope: 'article' }), undefined, () => {})
+    const io1 = intersectionObservers.at(-1)!
+    const internal1 = reader as unknown as { include: string }
+    reader.start('article')
+    assert.equal(internal1.include, 'main,[role=main]')
+    io1.intersect(helpP)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 1)
+    assert.ok(helpP.querySelector('[data-open-translate="translation"]'))
+    reader.stop()
+
+    // 2. Custom user rule.include is preserved even when curated elements mount later.
+    const customP = el('p', {}, ['Custom included paragraph on known host.'])
+    const customBox = el('div', { class: 'custom-region' }, [customP])
+    resetBody(customBox)
+    reader = new Reader(
+      makeSettings({ scope: 'article' }),
+      { domain: 'stackoverflow.com', action: 'manual', include: '.custom-region' },
+      () => {},
+    )
+    const obs2 = observers.at(-1)!
+    const internal2 = reader as unknown as { include: string }
+    reader.start('article')
+    assert.equal(internal2.include, '.custom-region')
+
+    const lateProse = el('div', { class: 's-prose' }, [el('p', {}, ['Late curated prose.'])])
+    fakeBody.appendChild(lateProse)
+    obs2.emit([
+      {
+        type: 'childList',
+        target: fakeBody as unknown as Node,
+        addedNodes: [lateProse] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+    assert.equal(internal2.include, '.custom-region')
+    reader.stop()
+
+    // 3. Full-page scope is preserved even when curated elements mount later.
+    const fullP = el('p', {}, ['Full page paragraph outside curated selector.'])
+    resetBody(fullP)
+    reader = new Reader(makeSettings({ scope: 'full' }), undefined, () => {})
+    const obs3 = observers.at(-1)!
+    const internal3 = reader as unknown as { include: string }
+    reader.start('full')
+    assert.equal(internal3.include, '')
+
+    const lateProseFull = el('div', { class: 's-prose' }, [el('p', {}, ['Late curated prose.'])])
+    fakeBody.appendChild(lateProseFull)
+    obs3.emit([
+      {
+        type: 'childList',
+        target: fakeBody as unknown as Node,
+        addedNodes: [lateProseFull] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    await waitFlush()
+    assert.equal(internal3.include, '')
+  } finally {
+    reader?.stop()
+    location.hostname = priorHost
+    location.pathname = priorPath
+    location.search = ''
+    location.hash = ''
+    sendMessageImpl = priorSend
+  }
+})

@@ -242,7 +242,7 @@ export class Reader {
     if (this.s.scope !== 'article' || this.rule?.include) return
     const fixed = siteRegion()
     if (fixed) {
-      if (routePending) this.applyInclude(fixed, added)
+      this.applyInclude(fixed, added)
       return
     }
     const shouldRefresh =
