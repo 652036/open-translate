@@ -2338,3 +2338,247 @@ test('Reader.execute batch flush skips disconnected or changed segments and fall
     })
   }
 })
+
+test('Reader.onMutation skips non-translation extension overlay additions and removals without scheduling flush', async () => {
+  const priorSend = sendMessageImpl
+  const calls: string[] = []
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      calls.push(text)
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+
+  try {
+    const trackedP = el('p', { id: 'player-caption-neighbor' }, [
+      'Tracked text inside media player wrapper.',
+    ])
+    const wrapper = el('div', { id: 'player-wrapper' }, [trackedP])
+    resetBody(wrapper)
+
+    const reader = new Reader(makeSettings({ scope: 'full' }), undefined, () => {})
+    const obs = observers.at(-1)!
+    const io = intersectionObservers.at(-1)!
+    const internal = reader as unknown as {
+      changes: Set<HTMLElement>
+      added: Set<HTMLElement>
+      timer: number
+      scheduleFlush: () => void
+    }
+
+    reader.start('full')
+    io.intersect(trackedP)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 1)
+    assert.equal(calls.length, 1)
+
+    let scheduleFlushCalls = 0
+    const origScheduleFlush = internal.scheduleFlush.bind(reader)
+    internal.scheduleFlush = () => {
+      scheduleFlushCalls++
+      origScheduleFlush()
+    }
+
+    for (const kind of ['captions', 'voice', 'controls', 'progress'] as const) {
+      const host = el('div', { 'data-open-translate': kind })
+      wrapper.appendChild(host)
+      obs.emit([
+        {
+          type: 'childList',
+          target: wrapper as unknown as Node,
+          addedNodes: [host] as unknown as NodeList,
+          removedNodes: [] as unknown as NodeList,
+        },
+      ])
+      assert.equal(internal.changes.size, 0, `adding ${kind} overlay must not queue wrapper in changes`)
+      assert.equal(internal.added.size, 0, `adding ${kind} overlay must not queue wrapper in added`)
+      assert.equal(internal.timer, 0, `adding ${kind} overlay must not arm flush timer`)
+      assert.equal(scheduleFlushCalls, 0, `adding ${kind} overlay must not call scheduleFlush`)
+
+      host.remove()
+      obs.emit([
+        {
+          type: 'childList',
+          target: wrapper as unknown as Node,
+          addedNodes: [] as unknown as NodeList,
+          removedNodes: [host] as unknown as NodeList,
+        },
+      ])
+      assert.equal(
+        internal.changes.size,
+        0,
+        `removing ${kind} overlay must not queue wrapper in changes`,
+      )
+      assert.equal(internal.added.size, 0, `removing ${kind} overlay must not queue wrapper in added`)
+      assert.equal(internal.timer, 0, `removing ${kind} overlay must not arm flush timer`)
+      assert.equal(scheduleFlushCalls, 0, `removing ${kind} overlay must not call scheduleFlush`)
+    }
+
+    // Unified filter also handles progress overlay mutations directly on document.documentElement.
+    const rootProgress = el('span', { 'data-open-translate': 'progress' })
+    fakeHtml.appendChild(rootProgress)
+    obs.emit([
+      {
+        type: 'childList',
+        target: fakeHtml as unknown as Node,
+        addedNodes: [rootProgress] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    rootProgress.remove()
+    obs.emit([
+      {
+        type: 'childList',
+        target: fakeHtml as unknown as Node,
+        addedNodes: [] as unknown as NodeList,
+        removedNodes: [rootProgress] as unknown as NodeList,
+      },
+    ])
+    assert.equal(scheduleFlushCalls, 0)
+    assert.equal(reader.stats.done, 1, 'tracked task inside player wrapper must stay intact')
+    assert.equal(calls.length, 1, 'zero re-translation requests across overlay updates')
+
+    reader.stop()
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})
+
+test('Reader.onMutation processes mixed overlay/page childList records and site-driven translation host removals', async () => {
+  const priorSend = sendMessageImpl
+  const calls: string[] = []
+  sendMessageImpl = async (msg) => {
+    if (msg.type === 'translate') {
+      const text = (msg.data as { text: string }).text
+      calls.push(text)
+      return { ok: true, value: { text: `ZH:${text}`, detected: 'en' } }
+    }
+    return { ok: true, value: undefined }
+  }
+
+  try {
+    const p = el('p', { id: 'article-p' }, ['Original paragraph text before site mutation.'])
+    const wrapper = el('div', { id: 'player-wrapper' }, [p])
+    resetBody(wrapper)
+
+    const reader = new Reader(makeSettings({ scope: 'full' }), undefined, () => {})
+    const obs = observers.at(-1)!
+    const io = intersectionObservers.at(-1)!
+    const internal = reader as unknown as {
+      changes: Set<HTMLElement>
+      added: Set<HTMLElement>
+      timer: number
+      tasks: Map<HTMLElement, Array<{ rendered?: { host?: HTMLElement } }>>
+      scheduleFlush: () => void
+    }
+
+    reader.start('full')
+    io.intersect(p)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 1)
+    assert.equal(calls.length, 1)
+
+    let scheduleFlushCalls = 0
+    const origScheduleFlush = internal.scheduleFlush.bind(reader)
+    internal.scheduleFlush = () => {
+      scheduleFlushCalls++
+      origScheduleFlush()
+    }
+
+    // 1. Mixed childList record: overlay host + regular page node in the same record.
+    const captionHost = el('div', { 'data-open-translate': 'captions' })
+    const newPageP = el('p', { id: 'new-page-p' }, ['New page paragraph appended alongside overlay.'])
+    wrapper.appendChild(captionHost)
+    wrapper.appendChild(newPageP)
+    obs.emit([
+      {
+        type: 'childList',
+        target: wrapper as unknown as Node,
+        addedNodes: [captionHost, newPageP] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      },
+    ])
+    assert.equal(
+      internal.changes.has(wrapper as unknown as HTMLElement),
+      true,
+      'mixed childList record must queue parent block in changes',
+    )
+    assert.equal(
+      internal.added.has(newPageP as unknown as HTMLElement),
+      true,
+      'mixed childList record must queue regular page node in added',
+    )
+    assert.equal(
+      internal.added.has(captionHost as unknown as HTMLElement),
+      false,
+      'mixed childList record must not queue overlay host in added',
+    )
+    assert.equal(scheduleFlushCalls, 1, 'mixed childList record must schedule flush')
+
+    await waitFlush()
+    assert.equal(reader.stats.total, 2)
+    io.intersect(newPageP)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(reader.stats.done, 2)
+
+    // 2. Site-driven removal of a data-open-translate="translation" host outside Reader.mutate().
+    const translationHost = p.querySelector('[data-open-translate="translation"]')
+    assert.ok(translationHost, 'expected rendered translation host inside paragraph')
+    translationHost.remove()
+
+    const beforeRemoveFlushCalls = scheduleFlushCalls
+    obs.emit([
+      {
+        type: 'childList',
+        target: p as unknown as Node,
+        addedNodes: [] as unknown as NodeList,
+        removedNodes: [translationHost] as unknown as NodeList,
+      },
+    ])
+    assert.equal(
+      internal.changes.has(p as unknown as HTMLElement),
+      true,
+      'removing translation host must queue parent block in changes',
+    )
+    assert.equal(
+      scheduleFlushCalls,
+      beforeRemoveFlushCalls + 1,
+      'removing translation host must schedule flush',
+    )
+
+    // Verify flush untracks the stale task and re-tracks cleanly.
+    const priorTaskEntry = internal.tasks.get(p as unknown as HTMLElement)?.[0]
+    await waitFlush()
+    const nextTaskEntry = internal.tasks.get(p as unknown as HTMLElement)?.[0]
+    assert.notEqual(
+      nextTaskEntry,
+      priorTaskEntry,
+      'site-driven translation host removal must untrack the stale task',
+    )
+
+    // 3. Site-driven removal of a translation host when parent is not a structural block (e.g. body)
+    // still sets removed = true and schedules flush when tasks are tracked.
+    const orphanHost = el('span', { 'data-open-translate': 'translation' })
+    const beforeOrphanFlushCalls = scheduleFlushCalls
+    obs.emit([
+      {
+        type: 'childList',
+        target: fakeBody as unknown as Node,
+        addedNodes: [] as unknown as NodeList,
+        removedNodes: [orphanHost] as unknown as NodeList,
+      },
+    ])
+    assert.equal(
+      scheduleFlushCalls,
+      beforeOrphanFlushCalls + 1,
+      'removing translation host on body must still set removed = true and schedule flush',
+    )
+    await waitFlush()
+
+    reader.stop()
+  } finally {
+    sendMessageImpl = priorSend
+  }
+})
