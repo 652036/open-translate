@@ -1405,8 +1405,12 @@ export function installDOMFake(options: DOMFakeOptions = {}) {
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
     getComputedStyle(el: FakeElement) {
       const overrides = computedStyles.get(el) ?? {}
-      return {
+      const styleMap: Record<string, string> = {
         display: overrides.display ?? (el.style.display || 'block'),
+        position: overrides.position ?? (el.style.getPropertyValue('position') || 'static'),
+        'flex-direction':
+          overrides.flexDirection ?? (el.style.getPropertyValue('flex-direction') || 'row'),
+        'flex-wrap': overrides.flexWrap ?? (el.style.getPropertyValue('flex-wrap') || 'nowrap'),
         visibility: overrides.visibility ?? 'visible',
         opacity: overrides.opacity ?? '1',
         contentVisibility: overrides.contentVisibility ?? 'visible',
@@ -1414,7 +1418,40 @@ export function installDOMFake(options: DOMFakeOptions = {}) {
         lineHeight: overrides.lineHeight ?? '24px',
         color: overrides.color ?? 'rgb(0, 0, 0)',
         whiteSpace: overrides.whiteSpace ?? 'normal',
-        webkitLineClamp: overrides.webkitLineClamp ?? '',
+        '-webkit-line-clamp':
+          overrides.webkitLineClamp ??
+          overrides['-webkit-line-clamp'] ??
+          el.style.getPropertyValue('-webkit-line-clamp'),
+        'line-clamp':
+          overrides.lineClamp ?? overrides['line-clamp'] ?? el.style.getPropertyValue('line-clamp'),
+        'max-height':
+          overrides.maxHeight ??
+          overrides['max-height'] ??
+          (el.style.getPropertyValue('max-height') || 'none'),
+        'overflow-y':
+          overrides.overflowY ??
+          overrides['overflow-y'] ??
+          (el.style.getPropertyValue('overflow-y') || 'visible'),
+      }
+      return {
+        display: styleMap.display,
+        position: styleMap.position,
+        flexDirection: styleMap['flex-direction'],
+        flexWrap: styleMap['flex-wrap'],
+        visibility: styleMap.visibility,
+        opacity: styleMap.opacity,
+        contentVisibility: styleMap.contentVisibility,
+        fontSize: styleMap.fontSize,
+        lineHeight: styleMap.lineHeight,
+        color: styleMap.color,
+        whiteSpace: styleMap.whiteSpace,
+        webkitLineClamp: styleMap['-webkit-line-clamp'],
+        lineClamp: styleMap['line-clamp'],
+        maxHeight: styleMap['max-height'],
+        overflowY: styleMap['overflow-y'],
+        getPropertyValue(prop: string) {
+          return styleMap[prop] ?? overrides[prop] ?? ''
+        },
       }
     },
     getSelection: () => selection,

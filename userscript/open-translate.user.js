@@ -14512,10 +14512,10 @@
       let adopted = target.adoptedStyleSheets;
       if (!adopted) throw new Error("adoptedStyleSheets unavailable");
       let doc = (target instanceof Document ? target : target.ownerDocument) ?? document, style = getSheet(doc, text);
-      adopted.includes(style) || (target.adoptedStyleSheets = [...adopted, style]);
+      return adopted.includes(style) || (target.adoptedStyleSheets = [...adopted, style]), !0;
     } catch {
       let style = document.createElement("style");
-      style.textContent = text, target instanceof Document ? (target.head ?? target.documentElement).append(style) : target.append(style);
+      return style.textContent = text, target instanceof Document ? (target.head ?? target.documentElement).append(style) : target.append(style), !1;
     }
   }
 
@@ -14637,7 +14637,53 @@
   .blur:is(:hover,:focus){filter:none}
   ${sourceStyle}
   @media print{.blur{filter:none}}
-`;
+`, unclampStyle = `
+  [data-ot-unclamp='true'] {
+    -webkit-line-clamp: unset !important;
+    line-clamp: unset !important;
+    max-height: none !important;
+  }
+`, unclampProps = [
+    ["-webkit-line-clamp", "unset"],
+    ["line-clamp", "unset"],
+    ["max-height", "none"]
+  ], unclampRootMode = /* @__PURE__ */ new WeakMap();
+  function hasPositiveLineClamp(value) {
+    let lines = Number.parseInt(value ?? "", 10);
+    return Number.isFinite(lines) && lines > 0;
+  }
+  function isClampedParent(style) {
+    let lineClamp = style.lineClamp;
+    if (hasPositiveLineClamp(style.webkitLineClamp) || hasPositiveLineClamp(style.getPropertyValue?.("-webkit-line-clamp")) || hasPositiveLineClamp(lineClamp) || hasPositiveLineClamp(style.getPropertyValue?.("line-clamp")))
+      return !0;
+    let maxHeight = Number.parseFloat(style.maxHeight || style.getPropertyValue?.("max-height") || ""), overflowY = style.overflowY || style.getPropertyValue?.("overflow-y") || "";
+    return Number.isFinite(maxHeight) && maxHeight > 0 && (overflowY === "hidden" || overflowY === "clip");
+  }
+  function unclampParent(parent) {
+    let prevAttr = parent.getAttribute("data-ot-unclamp");
+    parent.dataset.otUnclamp = "true";
+    let root = parent.getRootNode(), restoreInline;
+    if (root instanceof ShadowRoot) {
+      let mode = unclampRootMode.get(root);
+      if (mode || (mode = addSheet(root, unclampStyle) ? "adopted" : "inline", unclampRootMode.set(root, mode)), mode === "inline") {
+        let hadStyle = parent.hasAttribute("style"), saved = unclampProps.map(([prop, value]) => ({
+          prop,
+          value,
+          prev: parent.style.getPropertyValue(prop),
+          priority: parent.style.getPropertyPriority(prop)
+        }));
+        for (let { prop, value } of saved) parent.style.setProperty(prop, value, "important");
+        restoreInline = () => {
+          for (let { prop, value, prev, priority } of saved)
+            parent.style.getPropertyValue(prop) === value && (prev ? parent.style.setProperty(prop, prev, priority) : parent.style.removeProperty(prop));
+          !hadStyle && !parent.getAttribute("style") && parent.removeAttribute("style");
+        };
+      }
+    }
+    return () => {
+      parent.getAttribute("data-ot-unclamp") === "true" && (prevAttr === null ? delete parent.dataset.otUnclamp : parent.setAttribute("data-ot-unclamp", prevAttr)), restoreInline?.();
+    };
+  }
   function measureSegment(item, translation, s3, index2) {
     let result = translation.text, label = sourceLabel(item, translation, s3);
     (twitter || item.bio) && (result = alignTweetBreaks(item, result));
@@ -14652,15 +14698,17 @@
           isGrid: existing.isGrid,
           isFlexRow: existing.isFlexRow,
           isFlexNowrap: existing.isFlexNowrap,
+          isClamped: existing.isClamped,
           placeAfter: existing.placeAfter
         };
       else {
-        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flexRow = (parentDisplay === "flex" || parentDisplay === "inline-flex") && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap";
+        let parentDisplay = font.display, grid = parentDisplay === "grid" || parentDisplay === "inline-grid", flexRow = (parentDisplay === "flex" || parentDisplay === "inline-flex") && font.flexDirection !== "column" && font.flexDirection !== "column-reverse", flexNowrap = flexRow && font.flexWrap === "nowrap", clamped = isClampedParent(font);
         layout = {
           isGrid: grid,
           isFlexRow: flexRow,
           isFlexNowrap: flexNowrap,
-          placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font)
+          isClamped: clamped,
+          placeAfter: (grid || flexNowrap || clamped) && canInsertAfter(parent, font)
         };
       }
     }
@@ -14705,17 +14753,17 @@
     }
     let host = document.createElement("span");
     host.dataset.openTranslate = "translation", host.translate = !1, host.lang = s3.target, host.dir = "auto";
-    let display = only ? "inline" : "block", undo = [], isGrid = !1, isFlexRow = !1, isFlexNowrap = !1, placeAfter = !1;
+    let display = only ? "inline" : "block", undo = [], isGrid = !1, isFlexRow = !1, isFlexNowrap = !1, isClamped = !1, placeAfter = !1;
     if (!twitter && !only && prepared.layout) {
       let layout = parentLayouts.get(parent);
-      layout || (layout = { ...prepared.layout, count: 0 }, parentLayouts.set(parent, layout)), { isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout, layout.count++;
+      layout || (layout = { ...prepared.layout, count: 0 }, parentLayouts.set(parent, layout)), { isGrid, isFlexRow, isFlexNowrap, isClamped, placeAfter } = layout, layout.count++;
       let trackedLayout = layout;
       undo.push(() => {
-        parentLayouts.get(parent) === trackedLayout && (trackedLayout.count--, trackedLayout.count <= 0 && (trackedLayout.restoreWrap?.(), parentLayouts.delete(parent)));
+        parentLayouts.get(parent) === trackedLayout && (trackedLayout.count--, trackedLayout.count <= 0 && (trackedLayout.restoreUnclamp?.(), trackedLayout.restoreWrap?.(), parentLayouts.delete(parent)));
       });
     }
     let layoutStyle = "";
-    if (!placeAfter)
+    if (!placeAfter) {
       if (isGrid)
         layoutStyle = "grid-column:1 / -1!important;";
       else if (isFlexNowrap) {
@@ -14728,6 +14776,11 @@
           };
         }
       } else isFlexRow && (layoutStyle = "flex-basis:100%;");
+      if (isClamped) {
+        let trackedLayout = parentLayouts.get(parent);
+        trackedLayout && !trackedLayout.restoreUnclamp && (trackedLayout.restoreUnclamp = unclampParent(parent));
+      }
+    }
     twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter && (host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, twitterLineHeight && host.style.setProperty("line-height", twitterLineHeight, "important"), linkColor && host.style.setProperty("--ot-link", linkColor), host.addEventListener("click", (event) => {
       event.composedPath().some((el) => el instanceof HTMLAnchorElement) && event.stopPropagation();
     }));
