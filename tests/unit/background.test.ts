@@ -154,6 +154,40 @@ describe('background storage and service worker', () => {
     assert.deepEqual(untrustedConfig.value?.settings.glossary, [])
     assert.deepEqual(untrustedConfig.value?.configured, [])
     assert.equal(untrustedConfig.value?.settings.profiles.google?.selectionContext, true)
+
+    // Model profile prompts, parameters, and pacing fields must never leak to untrusted tabs.
+    const savedModel = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: {
+        patch: {
+          provider: 'ollama',
+          profiles: {
+            ollama: {
+              preset: 'technical',
+              guide: 'Private editorial instructions',
+              temperature: 0.4,
+              topP: 0.9,
+              maxTokens: 2048,
+              reasoning: 'low',
+              timeoutSec: 120,
+              concurrency: 1,
+              rpm: 15,
+              pageContext: true,
+            },
+          },
+        },
+        approve: true,
+      },
+    })
+    assert.equal(savedModel.ok, true)
+    const untrustedModelConfig = await env.dispatchMessage<Config>(
+      { type: 'config' },
+      { url: 'https://example.com/article' },
+    )
+    assert.equal(untrustedModelConfig.ok, true)
+    assert.deepEqual(untrustedModelConfig.value?.settings.profiles, {
+      ollama: { pageContext: true, selectionContext: undefined },
+    })
   })
 
   test('cancel, cancelTab, and connectionId changes remove aborted controllers from groups so new requests succeed', async () => {

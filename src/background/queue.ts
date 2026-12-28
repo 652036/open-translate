@@ -1,12 +1,19 @@
-import { engine, engines, webProvider, type EngineId, type WebProvider } from '../shared/catalog'
+import {
+  engine,
+  engines,
+  isModelEngine,
+  webProvider,
+  type EngineId,
+  type WebProvider,
+} from '../shared/catalog'
 import { identify, type Lang } from '../shared/languages'
 import type { Translation } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import { translateText, selectionFrame } from '../shared/text'
 import { HttpError, requestWithSource, type Job } from './provider'
 import {
+  ModelWindow,
   WebWindow,
-  Pool,
   delay,
   maxCooldownMs,
   validCooldown,
@@ -41,7 +48,7 @@ export class Lru<T> {
 }
 type Pending = { users: Set<symbol>; promise: Promise<Translation>; controller: AbortController }
 export class TranslatorQueue {
-  private pool = new Pool(3)
+  private modelWindows = new Map<EngineId, ModelWindow>()
   private windows: Record<WebProvider, WebWindow>
   private pending = new Map<string, Pending>()
   private cache = new Lru<Translation>(400)
@@ -71,6 +78,7 @@ export class TranslatorQueue {
       if (until > (this.cooldown.get(provider) ?? 0)) {
         this.cooldown.set(provider, until)
         if (webProvider(provider)) this.windows[provider].wake()
+        else this.modelWindows.get(provider)?.wake()
       }
     }
   }
@@ -95,9 +103,25 @@ export class TranslatorQueue {
       // Fall back to the in-memory cooldown map if storage is unavailable.
     }
   }
+  private providerWindow(id: EngineId) {
+    let gate = this.modelWindows.get(id)
+    if (!gate) {
+      gate = new ModelWindow()
+      this.modelWindows.set(id, gate)
+    }
+    return gate
+  }
   setLimits(limits: Settings['minuteLimits']) {
     this.windows.google.setLimit(limits.google)
     this.windows.bing.setLimit(limits.bing)
+  }
+  setProfiles(profiles: Settings['profiles']) {
+    for (const [id, gate] of this.modelWindows) {
+      if (isModelEngine(id)) {
+        const profile = profiles[id]
+        gate.setPolicy(profile?.concurrency, profile?.rpm)
+      }
+    }
   }
   clear() {
     // Cache invalidation and preference changes must not reset a server's Retry-After.
@@ -106,7 +130,12 @@ export class TranslatorQueue {
   }
   private async fetch(job: Job, signal: AbortSignal) {
     const provider = webProvider(job.provider) ? job.provider : undefined
-    const gate = provider ? this.windows[provider] : undefined
+    const webGate = provider ? this.windows[provider] : undefined
+    const modelGate = webGate ? undefined : this.providerWindow(job.provider)
+    if (modelGate && isModelEngine(job.provider)) {
+      modelGate.setPolicy(job.profile?.concurrency, job.profile?.rpm)
+    }
+    const gate = webGate ?? modelGate!
     const checkReady = () => {
       if (signal.aborted) throw new Error('cancelled')
       if ((this.cooldown.get(job.provider) ?? 0) > Date.now()) throw new HttpError(429)
@@ -120,7 +149,7 @@ export class TranslatorQueue {
           const until = Math.max(now + waitMs, this.cooldown.get(job.provider) ?? 0)
           this.cooldown.set(job.provider, until)
           this.persistCooldowns(now)
-          gate?.wake()
+          gate.wake()
         }
         throw err
       })
@@ -131,16 +160,14 @@ export class TranslatorQueue {
       if (this.cooldowns) await this.syncCooldowns()
       checkReady()
       try {
-        return await (gate
-          ? gate.run(signal, send, job.realtime, checkReady)
-          : this.pool.run(send, signal, job.realtime))
+        return await gate.run(signal, send, job.realtime, checkReady)
       } catch (err) {
         if (!(err instanceof HttpError)) throw err
         // Never automatically resubmit paid requests.
         if (
           attempt ||
           ![502, 503, 504].includes(err.status) ||
-          !(gate || job.provider === 'mymemory') ||
+          !(webGate || job.provider === 'mymemory') ||
           !(err.retryAfter <= 2)
         )
           throw err

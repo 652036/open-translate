@@ -569,3 +569,100 @@ test('Web quota counts HTTP starts only, including when a queued paragraph is ca
   await Promise.all(active)
   assert.equal(log.read().length, 3)
 })
+
+test('Model providers enforce independent per-provider concurrency limits', async () => {
+  let ollamaActive = 0,
+    ollamaPeak = 0,
+    openaiActive = 0,
+    openaiPeak = 0
+  let releaseOllama!: () => void
+  let releaseOpenai!: () => void
+  const holdOllama = new Promise<void>((r) => {
+    releaseOllama = r
+  })
+  const holdOpenai = new Promise<void>((r) => {
+    releaseOpenai = r
+  })
+  const q = new TranslatorQueue(async ({ provider, text }) => {
+    if (provider === 'ollama') {
+      ollamaPeak = Math.max(ollamaPeak, ++ollamaActive)
+      await holdOllama
+      ollamaActive--
+    } else {
+      openaiPeak = Math.max(openaiPeak, ++openaiActive)
+      await holdOpenai
+      openaiActive--
+    }
+    return text
+  })
+  const ollamaJobs = [1, 2, 3].map((i) =>
+    q.translate(
+      { ...job, provider: 'ollama', profile: { concurrency: 1 }, text: 'o' + i },
+      undefined,
+      settings,
+      signal(),
+    ),
+  )
+  const openaiJobs = [1, 2, 3, 4, 5].map((i) =>
+    q.translate(
+      { ...job, provider: 'openai', profile: { concurrency: 4 }, text: 'a' + i },
+      undefined,
+      settings,
+      signal(),
+    ),
+  )
+  await setImmediate()
+  assert.equal(ollamaPeak, 1)
+  assert.equal(openaiPeak, 4)
+  releaseOllama()
+  releaseOpenai()
+  await Promise.all([...ollamaJobs, ...openaiJobs])
+  assert.equal(ollamaPeak, 1)
+  assert.equal(openaiPeak, 4)
+})
+
+test('Model providers enforce rolling 60-second RPM caps, cancellation, and 429 cooldowns', async (t) => {
+  const tick = clock(t)
+  const starts: number[] = []
+  let fail429 = false
+  const q = new TranslatorQueue(async ({ text }) => {
+    starts.push(Date.now())
+    if (fail429) {
+      fail429 = false
+      throw new HttpError(429, 10)
+    }
+    return text
+  })
+  const run = (text: string, s = signal()) =>
+    q.translate(
+      { ...job, provider: 'groq', profile: { concurrency: 2, rpm: 2 }, text },
+      undefined,
+      settings,
+      s,
+    )
+  await Promise.all([run('p1'), run('p2')])
+  assert.equal(starts.length, 2)
+
+  // Third request waits for the rolling 60-second window; cancelled fourth request spends no slot.
+  const cancel = new AbortController()
+  const third = run('p3')
+  const fourth = assert.rejects(run('p4', cancel.signal), /cancelled/)
+  await setImmediate()
+  cancel.abort()
+  await fourth
+  await tick(59_999)
+  assert.equal(starts.length, 2)
+  await tick(1)
+  assert.equal(await third, 'p3')
+  assert.equal(starts.length, 3)
+
+  // Retry-After 429 cooldown still suspends the model provider.
+  fail429 = true
+  await assert.rejects(run('p5'), /429/)
+  await assert.rejects(run('p6'), /429/)
+  assert.equal(starts.length, 4)
+  await tick(10_000)
+  await tick(50_000)
+  assert.equal(await run('p7'), 'p7')
+  assert.equal(starts.length, 5)
+})

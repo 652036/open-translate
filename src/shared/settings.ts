@@ -4,8 +4,19 @@ import {
   type EngineId,
   type WebProvider,
   type Profile,
+  type PromptPreset,
+  type ReasoningMode,
+  promptPresets,
+  reasoningModes,
+  MAX_GUIDE_LENGTH,
+  MAX_TOKENS_LIMIT,
+  MIN_TIMEOUT_SEC,
+  MAX_TIMEOUT_SEC,
+  MIN_CONCURRENCY,
+  MAX_CONCURRENCY,
   engineIds,
   engine,
+  isModelEngine,
   validEndpoint,
   supportsPrompt,
   supportsContext,
@@ -113,6 +124,21 @@ function record(v: unknown): v is Record<string, unknown> {
 function clean(s: unknown, max = 300) {
   return typeof s === 'string' ? s.trim().slice(0, max) : ''
 }
+function cleanMultiline(s: unknown, max: number) {
+  return typeof s === 'string' ? s.replace(/\r\n?/g, '\n').trim().slice(0, max) : ''
+}
+function boundedFloat(value: unknown, min: number, max: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  const clamped = Math.max(min, Math.min(max, value))
+  return Math.round(clamped * 100) / 100
+}
+function boundedInt(value: unknown, min: number, max: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  return Math.max(min, Math.min(max, Math.round(value)))
+}
+function positiveInt(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined
+}
 
 export function normalizeDomain(raw: string) {
   const input = raw.trim().toLowerCase()
@@ -190,11 +216,31 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
       const p = value.profiles[id]
       if (!record(p)) continue
       const url = clean(p.url, 1024)
+      const promptable = supportsPrompt(id)
+      const modelEngine = isModelEngine(id)
+      const preset =
+        promptable && promptPresets.includes(p.preset as PromptPreset) && p.preset !== 'general'
+          ? (p.preset as PromptPreset)
+          : undefined
+      const reasoning =
+        promptable && reasoningModes.includes(p.reasoning as ReasoningMode) && p.reasoning !== 'default'
+          ? (p.reasoning as ReasoningMode)
+          : undefined
       result.profiles[id] = {
         url: engine(id).custom && validEndpoint(url) ? url : undefined,
         model: clean(p.model, 128) || undefined,
         region: clean(p.region, 64) || undefined,
-        guide: supportsPrompt(id) ? clean(p.guide, 500) || undefined : undefined,
+        preset,
+        guide: promptable ? cleanMultiline(p.guide, MAX_GUIDE_LENGTH) || undefined : undefined,
+        temperature: promptable ? boundedFloat(p.temperature, 0, 2) : undefined,
+        topP: promptable ? boundedFloat(p.topP, 0, 1) : undefined,
+        maxTokens: promptable ? boundedInt(p.maxTokens, 1, MAX_TOKENS_LIMIT) : undefined,
+        reasoning,
+        timeoutSec: modelEngine ? boundedInt(p.timeoutSec, MIN_TIMEOUT_SEC, MAX_TIMEOUT_SEC) : undefined,
+        concurrency: modelEngine
+          ? boundedInt(p.concurrency, MIN_CONCURRENCY, MAX_CONCURRENCY)
+          : undefined,
+        rpm: modelEngine ? positiveInt(p.rpm) : undefined,
         context: supportsContext(id) && p.context === true ? true : undefined,
         pageContext: supportsContext(id) && p.pageContext === true ? true : undefined,
         selectionContext: supportsSelectionContext(id) && p.selectionContext === true ? true : undefined,

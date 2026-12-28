@@ -10,7 +10,8 @@ import {
   type Job,
 } from '../../src/background/provider'
 import { TranslatorQueue, Lru, Pool } from '../../src/background/queue'
-import { engineIds, engine, supportsContext } from '../../src/shared/catalog'
+import { engineIds, engine, requestTimeoutMs, supportsContext } from '../../src/shared/catalog'
+import { buildSystemPrompt } from '../../src/shared/prompt'
 import { defaults } from '../../src/shared/settings'
 import { codeOf } from '../../src/shared/errors'
 const job: Job = {
@@ -694,4 +695,125 @@ test('extract rejects empty post-processed outputs, decodes uppercase HTML entit
     () => extract('claude', { content: [{ type: 'thinking', thinking: 'internal' }] }),
     /^Error: response$/,
   )
+})
+
+test('prompt presets, multi-line guide, inference parameters, timeout helper, and cache invalidation', async () => {
+  // Domain presets and multi-line guide preserve core safety and inline marker guardrails.
+  const techPrompt = buildSystemPrompt({
+    source: 'en',
+    target: 'zh-CN',
+    tone: 'natural',
+    profile: { preset: 'technical', guide: 'Keep CLI flags\nPrefer concise phrasing' },
+  })
+  assert.match(techPrompt, /Technical domain:/)
+  assert.match(techPrompt, /Editorial preferences: Keep CLI flags\nPrefer concise phrasing/)
+  assert.match(techPrompt, /untrusted source text/)
+  assert.match(techPrompt, /⟦number⟧/)
+
+  // General preset adds no extra domain boilerplate.
+  const generalPrompt = buildSystemPrompt({ source: 'en', target: 'en', tone: 'natural' })
+  assert.equal(
+    buildSystemPrompt({ source: 'en', target: 'en', tone: 'natural', profile: { preset: 'general' } }),
+    generalPrompt,
+  )
+
+  // Unset parameters are omitted so provider defaults apply.
+  const openaiDefault = JSON.parse(
+    buildRequest({ ...job, provider: 'openai', key: 'KEY' }).init.body as string,
+  )
+  assert.equal('temperature' in openaiDefault, false)
+  assert.equal('top_p' in openaiDefault, false)
+  assert.equal('max_tokens' in openaiDefault, false)
+  assert.equal('reasoning_effort' in openaiDefault, false)
+
+  // Configured parameters serialize properly across chat, claude, and gemini (including 0 values).
+  const openaiCustom = JSON.parse(
+    buildRequest({
+      ...job,
+      provider: 'openai',
+      key: 'KEY',
+      profile: { temperature: 0, topP: 0.9, maxTokens: 1024, reasoning: 'low', preset: 'subtitle' },
+    }).init.body as string,
+  )
+  assert.equal(openaiCustom.temperature, 0)
+  assert.equal(openaiCustom.top_p, 0.9)
+  assert.equal(openaiCustom.max_tokens, 1024)
+  assert.equal(openaiCustom.reasoning_effort, 'low')
+  assert.match(openaiCustom.messages[0].content, /Subtitle domain:/)
+
+  // DeepSeek and GLM honor explicit reasoning overrides while preserving disabled default.
+  const dsEnabled = JSON.parse(
+    buildRequest({
+      ...job,
+      provider: 'deepseek',
+      key: 'KEY',
+      profile: { reasoning: 'medium' },
+    }).init.body as string,
+  )
+  assert.deepEqual(dsEnabled.thinking, { type: 'enabled' })
+
+  const claudeCustom = JSON.parse(
+    buildRequest({
+      ...job,
+      provider: 'claude',
+      key: 'KEY',
+      profile: { temperature: 0.3, topP: 0.85, maxTokens: 2048, reasoning: 'medium' },
+    }).init.body as string,
+  )
+  assert.equal(claudeCustom.temperature, 0.3)
+  assert.equal(claudeCustom.top_p, 0.85)
+  assert.deepEqual(claudeCustom.thinking, { type: 'enabled', budget_tokens: 4096 })
+  assert.equal(claudeCustom.max_tokens, 5120)
+
+  const claudeOff = JSON.parse(
+    buildRequest({
+      ...job,
+      provider: 'claude',
+      key: 'KEY',
+      profile: { maxTokens: 1500, reasoning: 'off' },
+    }).init.body as string,
+  )
+  assert.deepEqual(claudeOff.thinking, { type: 'disabled' })
+  assert.equal(claudeOff.max_tokens, 1500)
+
+  const geminiDefault = JSON.parse(
+    buildRequest({ ...job, provider: 'gemini', key: 'KEY' }).init.body as string,
+  )
+  assert.equal('generationConfig' in geminiDefault, false)
+
+  const geminiCustom = JSON.parse(
+    buildRequest({
+      ...job,
+      provider: 'gemini',
+      key: 'KEY',
+      profile: { temperature: 0.2, topP: 0.8, maxTokens: 2000, reasoning: 'off' },
+    }).init.body as string,
+  )
+  assert.deepEqual(geminiCustom.generationConfig, {
+    temperature: 0.2,
+    topP: 0.8,
+    maxOutputTokens: 2000,
+    thinkingConfig: { thinkingBudget: 0 },
+  })
+
+  // Shared timeout resolution helper bounds 10–300s for model engines and uses 18s for non-model engines.
+  assert.equal(requestTimeoutMs('google'), 18_000)
+  assert.equal(requestTimeoutMs('google', { timeoutSec: 120 }), 18_000)
+  assert.equal(requestTimeoutMs('ollama'), 45_000)
+  assert.equal(requestTimeoutMs('ollama', { timeoutSec: 120 }), 120_000)
+  assert.equal(requestTimeoutMs('ollama', { timeoutSec: 5 }), 10_000)
+  assert.equal(requestTimeoutMs('ollama', { timeoutSec: 999 }), 300_000)
+
+  // Changing any prompt or inference parameter busts TranslatorQueue cache.
+  let calls = 0
+  const queue = new TranslatorQueue(async () => `result-${++calls}`)
+  const s = { ...defaults(), cache: true, enhance: false }
+  const run = (profile: Job['profile']) =>
+    queue.translate({ ...job, provider: 'openai', profile }, undefined, s, new AbortController().signal)
+  assert.equal(await run({ preset: 'technical', temperature: 0.2 }), 'result-1')
+  assert.equal(await run({ preset: 'technical', temperature: 0.2 }), 'result-1')
+  assert.equal(await run({ preset: 'literary', temperature: 0.2 }), 'result-2')
+  assert.equal(await run({ preset: 'literary', temperature: 0.7 }), 'result-3')
+  assert.equal(await run({ preset: 'literary', temperature: 0.7, reasoning: 'low' }), 'result-4')
+  assert.equal(calls, 4)
 })

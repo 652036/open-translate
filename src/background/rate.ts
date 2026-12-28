@@ -1,4 +1,10 @@
-import type { EngineId, WebProvider } from '../shared/catalog'
+import {
+  DEFAULT_CONCURRENCY,
+  MAX_CONCURRENCY,
+  MIN_CONCURRENCY,
+  type EngineId,
+  type WebProvider,
+} from '../shared/catalog'
 
 // The short burst window and an optional user-selected rolling minute
 // are independent. Keep one minute of timestamps even if no minute cap is set
@@ -212,6 +218,91 @@ export class WebWindow {
       )
       if (result) return result.response
       // Restore the interrupted paragraph ahead of later ordinary requests.
+      resume = true
+    }
+  }
+}
+
+export class ModelWindow {
+  private serial = new Pool(1)
+  private active = 0
+  private concurrency = DEFAULT_CONCURRENCY
+  private rpm?: number
+  private starts: number[] = []
+  private waiter?: AbortController
+  private waiterUrgent = false
+
+  wake() {
+    this.waiter?.abort()
+  }
+
+  setPolicy(concurrency?: number, rpm?: number) {
+    const nextConcurrency =
+      typeof concurrency === 'number' && Number.isFinite(concurrency)
+        ? Math.max(MIN_CONCURRENCY, Math.min(MAX_CONCURRENCY, Math.round(concurrency)))
+        : DEFAULT_CONCURRENCY
+    const nextRpm = typeof rpm === 'number' && Number.isSafeInteger(rpm) && rpm > 0 ? rpm : undefined
+    if (nextConcurrency === this.concurrency && nextRpm === this.rpm) return
+    this.concurrency = nextConcurrency
+    this.rpm = nextRpm
+    this.wake()
+  }
+
+  private waitMs(now: number) {
+    this.starts = this.starts.filter((time) => recentStart(time, now))
+    if (!this.rpm || this.starts.length < this.rpm) return 0
+    return Math.max(0, this.starts[this.rpm - 1] + minute - now)
+  }
+
+  async run<T>(signal: AbortSignal, send: () => Promise<T>, urgent = false, checkReady?: () => void) {
+    check(signal)
+    checkReady?.()
+    if (urgent && !this.waiterUrgent) this.wake()
+    let resume = false
+    for (;;) {
+      check(signal)
+      checkReady?.()
+      const result = await this.serial.run(
+        async () => {
+          for (;;) {
+            check(signal)
+            checkReady?.()
+            const wait = this.waitMs(Date.now())
+            if (wait > 0 || this.active >= this.concurrency) {
+              if (!urgent && this.serial.hasUrgent) return null
+              const waiter = (this.waiter = new AbortController())
+              this.waiterUrgent = urgent
+              try {
+                await delay(Math.min(wait || 20_000, 20_000), AbortSignal.any([signal, waiter.signal]))
+              } catch (err) {
+                if (!waiter.signal.aborted) throw err
+              } finally {
+                if (this.waiter === waiter) {
+                  this.waiter = undefined
+                  this.waiterUrgent = false
+                }
+              }
+              check(signal)
+              checkReady?.()
+              if (!urgent && this.serial.hasUrgent) return null
+              continue
+            }
+            check(signal)
+            checkReady?.()
+            const response = send().finally(() => {
+              this.active--
+              if (this.active < this.concurrency) this.wake()
+            })
+            this.active++
+            this.starts.unshift(Date.now())
+            return { response }
+          }
+        },
+        signal,
+        urgent,
+        resume,
+      )
+      if (result) return result.response
       resume = true
     }
   }

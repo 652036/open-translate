@@ -7,11 +7,11 @@ import {
   type ProviderRequest,
 } from '../background/provider'
 import type { Translation } from '../shared/messages'
-import { engine } from '../shared/catalog'
+import { requestTimeoutMs } from '../shared/catalog'
 
 /** Isolated manager transport, never page fetch or a relay through a website. */
 export async function requestViaManager(job: Job, signal?: AbortSignal): Promise<Translation> {
-  const timeout = engine(job.provider).model ? 45000 : 18000
+  const timeout = requestTimeoutMs(job.provider, job.profile)
   return extractTranslation(job, await managerJSON(buildRequest(job), timeout, signal))
 }
 

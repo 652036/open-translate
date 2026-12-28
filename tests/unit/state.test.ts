@@ -176,3 +176,100 @@ test('autoTranslate defaults to false, normalizes booleans, and is preserved acr
   )
   assert.equal(importedFromRemoteOff.autoTranslate, true)
 })
+
+test('normalizeSettings bounds LLM prompt, inference, and pacing profile fields and excludes profiles on import', () => {
+  const longGuide = 'Line 1\r\nLine 2\n' + 'x'.repeat(2500)
+  const normalized = normalizeSettings(
+    {
+      profiles: {
+        openai: {
+          preset: 'technical',
+          guide: longGuide,
+          temperature: 0,
+          topP: 0,
+          maxTokens: 2048.4,
+          reasoning: 'low',
+          timeoutSec: 999,
+          concurrency: 0,
+          rpm: 15,
+        },
+        claude: {
+          preset: 'general',
+          temperature: 5,
+          topP: -1,
+          maxTokens: 999999,
+          reasoning: 'default',
+          timeoutSec: 2,
+          concurrency: 99,
+          rpm: 0,
+        },
+        qwenMt: {
+          preset: 'technical',
+          guide: 'ignored on qwenMt',
+          temperature: 0.7,
+          timeoutSec: 120,
+          concurrency: 2,
+          rpm: 20,
+        },
+        google: {
+          preset: 'literary',
+          guide: 'ignored on google',
+          timeoutSec: 120,
+          concurrency: 2,
+          rpm: 20,
+        },
+      },
+    },
+    'en-US',
+  )
+
+  assert.equal(normalized.profiles.openai?.preset, 'technical')
+  assert.equal(normalized.profiles.openai?.guide?.length, 2000)
+  assert.ok(normalized.profiles.openai?.guide?.startsWith('Line 1\nLine 2\n'))
+  assert.equal(normalized.profiles.openai?.temperature, 0)
+  assert.equal(normalized.profiles.openai?.topP, 0)
+  assert.equal(normalized.profiles.openai?.maxTokens, 2048)
+  assert.equal(normalized.profiles.openai?.reasoning, 'low')
+  assert.equal(normalized.profiles.openai?.timeoutSec, 300)
+  assert.equal(normalized.profiles.openai?.concurrency, 1)
+  assert.equal(normalized.profiles.openai?.rpm, 15)
+
+  assert.equal(normalized.profiles.claude?.preset, undefined)
+  assert.equal(normalized.profiles.claude?.temperature, 2)
+  assert.equal(normalized.profiles.claude?.topP, 0)
+  assert.equal(normalized.profiles.claude?.maxTokens, 131072)
+  assert.equal(normalized.profiles.claude?.reasoning, undefined)
+  assert.equal(normalized.profiles.claude?.timeoutSec, 10)
+  assert.equal(normalized.profiles.claude?.concurrency, 10)
+  assert.equal(normalized.profiles.claude?.rpm, undefined)
+
+  // Non-promptable model engine keeps pacing/timeout only.
+  assert.equal(normalized.profiles.qwenMt?.preset, undefined)
+  assert.equal(normalized.profiles.qwenMt?.guide, undefined)
+  assert.equal(normalized.profiles.qwenMt?.temperature, undefined)
+  assert.equal(normalized.profiles.qwenMt?.timeoutSec, 120)
+  assert.equal(normalized.profiles.qwenMt?.concurrency, 2)
+  assert.equal(normalized.profiles.qwenMt?.rpm, 20)
+
+  // Non-model engine strips all model fields.
+  assert.equal(normalized.profiles.google?.preset, undefined)
+  assert.equal(normalized.profiles.google?.timeoutSec, undefined)
+  assert.equal(normalized.profiles.google?.concurrency, undefined)
+  assert.equal(normalized.profiles.google?.rpm, undefined)
+
+  // importPreferences must never accept remote profile prompts, parameters, or pacing policies.
+  const imported = importPreferences(
+    {
+      version: 1,
+      preferences: {
+        tone: 'academic',
+        profiles: {
+          openai: { preset: 'colloquial', guide: 'evil', temperature: 2, timeoutSec: 10, rpm: 999 },
+        },
+      },
+    },
+    normalized,
+  )
+  assert.equal(imported.tone, 'academic')
+  assert.deepEqual(imported.profiles.openai, normalized.profiles.openai)
+})

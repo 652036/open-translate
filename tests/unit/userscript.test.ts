@@ -116,6 +116,26 @@ describe('userscript transport, storage, and runtime', () => {
     liveAbort.abort()
     await assert.rejects(() => pending, /cancelled/)
     assert.equal(abortedHandle, true)
+
+    // 7) Per-profile timeoutSec is honored by requestViaManager
+    let observedTimeout = 0
+    gm.setRequestHandler((req) => {
+      observedTimeout = req.timeout
+      queueMicrotask(() =>
+        req.onload({
+          status: 200,
+          finalUrl: req.url,
+          responseText: JSON.stringify({ choices: [{ message: { content: '你好世界' } }] }),
+        }),
+      )
+    })
+    const timed = await requestViaManager({
+      ...googleJob,
+      provider: 'ollama',
+      profile: { timeoutSec: 120 },
+    })
+    assert.equal(timed.text, '你好世界')
+    assert.equal(observedTimeout, 120_000)
   })
 
   test('userscript storage merges interleaved google and bing entries in GM_saveTab without clobbering', async () => {

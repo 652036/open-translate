@@ -80,6 +80,7 @@ export class ManagerRuntime {
     const before = old.settings
     const after = next.settings
     this.queue.setLimits(after.minuteLimits)
+    this.queue.setProfiles(after.profiles)
     const blocked = matchingRule(after.rules, location.hostname)?.action === 'never'
     if (blocked || !approved(next) || next.connectionId !== old.connectionId) this.stop()
     else if (

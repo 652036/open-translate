@@ -1,23 +1,37 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import {
+  ChevronDown,
   CircleCheck,
   Globe2,
   KeyRound,
   LoaderCircle,
   Monitor,
+  SlidersHorizontal,
   Trash2,
   FlaskConical,
 } from 'lucide-preact'
 import {
   type EngineId,
+  type PromptPreset,
+  type ReasoningMode,
+  DEFAULT_CONCURRENCY,
+  DEFAULT_MODEL_TIMEOUT_SEC,
+  MAX_CONCURRENCY,
+  MAX_GUIDE_LENGTH,
+  MAX_TIMEOUT_SEC,
+  MAX_TOKENS_LIMIT,
+  MIN_CONCURRENCY,
+  MIN_TIMEOUT_SEC,
   engine,
   engineIds,
   endpoint,
+  isModelEngine,
   supportsPrompt,
   supportsContext,
   supportsSelectionContext,
   webProvider,
 } from '../shared/catalog'
+import { buildSystemPrompt } from '../shared/prompt'
 import { burstLimit, burstMs } from '../background/rate'
 import { newGroup, serviceSample } from '../shared/messages'
 import { testSavedService } from '../shared/translate'
@@ -37,7 +51,24 @@ export function Services({ requested }: { requested?: string }) {
   const [url, setURL] = useState(endpoint(id, profile))
   const [model, setModel] = useState(profile?.model ?? def.model ?? '')
   const [region, setRegion] = useState(profile?.region ?? '')
+  const [preset, setPreset] = useState<PromptPreset>(profile?.preset ?? 'general')
   const [guide, setGuide] = useState(profile?.guide ?? '')
+  const [temperature, setTemperature] = useState(
+    profile?.temperature !== undefined ? String(profile.temperature) : '',
+  )
+  const [topP, setTopP] = useState(profile?.topP !== undefined ? String(profile.topP) : '')
+  const [maxTokens, setMaxTokens] = useState(
+    profile?.maxTokens !== undefined ? String(profile.maxTokens) : '',
+  )
+  const [reasoning, setReasoning] = useState<ReasoningMode>(profile?.reasoning ?? 'default')
+  const [timeoutSec, setTimeoutSec] = useState(
+    profile?.timeoutSec !== undefined ? String(profile.timeoutSec) : '',
+  )
+  const [concurrency, setConcurrency] = useState(
+    profile?.concurrency !== undefined ? String(profile.concurrency) : '',
+  )
+  const [rpm, setRpm] = useState(profile?.rpm !== undefined ? String(profile.rpm) : '')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [context, setContextual] = useState(!!profile?.context)
   const [pageContext, setPageContext] = useState(!!profile?.pageContext)
   const [selectionContext, setSelectionContext] = useState(!!profile?.selectionContext)
@@ -62,7 +93,16 @@ export function Services({ requested }: { requested?: string }) {
     setURL(endpoint(id, profile))
     setModel(profile?.model ?? def.model ?? '')
     setRegion(profile?.region ?? '')
+    setPreset(profile?.preset ?? 'general')
     setGuide(profile?.guide ?? '')
+    setTemperature(profile?.temperature !== undefined ? String(profile.temperature) : '')
+    setTopP(profile?.topP !== undefined ? String(profile.topP) : '')
+    setMaxTokens(profile?.maxTokens !== undefined ? String(profile.maxTokens) : '')
+    setReasoning(profile?.reasoning ?? 'default')
+    setTimeoutSec(profile?.timeoutSec !== undefined ? String(profile.timeoutSec) : '')
+    setConcurrency(profile?.concurrency !== undefined ? String(profile.concurrency) : '')
+    setRpm(profile?.rpm !== undefined ? String(profile.rpm) : '')
+    setAdvancedOpen(false)
     setContextual(!!profile?.context)
     setPageContext(!!profile?.pageContext)
     setSelectionContext(!!profile?.selectionContext)
@@ -148,6 +188,89 @@ export function Services({ requested }: { requested?: string }) {
       'Bring your own API key. Rates, quotas and supported languages depend on the provider.',
     )
   }
+  const promptable = supportsPrompt(id)
+  const modelEngine = isModelEngine(id)
+  const parseFloatRange = (raw: string, min: number, max: number) => {
+    const trimmed = raw.trim()
+    if (!trimmed) return { value: undefined as number | undefined, valid: true }
+    if (!/^(?:\d+\.?\d*|\.\d+)$/.test(trimmed)) return { value: undefined, valid: false }
+    const n = Number(trimmed)
+    return Number.isFinite(n) && n >= min && n <= max
+      ? { value: Math.round(n * 100) / 100, valid: true }
+      : { value: undefined, valid: false }
+  }
+  const parseIntRange = (raw: string, min: number, max: number) => {
+    const trimmed = raw.trim()
+    if (!trimmed) return { value: undefined as number | undefined, valid: true }
+    if (!/^\d+$/.test(trimmed)) return { value: undefined, valid: false }
+    const n = Number(trimmed)
+    return Number.isSafeInteger(n) && n >= min && n <= max
+      ? { value: n, valid: true }
+      : { value: undefined, valid: false }
+  }
+  const parsedTemp = promptable ? parseFloatRange(temperature, 0, 2) : { value: undefined, valid: true }
+  const parsedTopP = promptable ? parseFloatRange(topP, 0, 1) : { value: undefined, valid: true }
+  const parsedMaxTokens = promptable
+    ? parseIntRange(maxTokens, 1, MAX_TOKENS_LIMIT)
+    : { value: undefined, valid: true }
+  const parsedTimeout = modelEngine
+    ? parseIntRange(timeoutSec, MIN_TIMEOUT_SEC, MAX_TIMEOUT_SEC)
+    : { value: undefined, valid: true }
+  const parsedConcurrency = modelEngine
+    ? parseIntRange(concurrency, MIN_CONCURRENCY, MAX_CONCURRENCY)
+    : { value: undefined, valid: true }
+  const parsedRpm = modelEngine
+    ? parseIntRange(rpm, 1, Number.MAX_SAFE_INTEGER)
+    : { value: undefined, valid: true }
+  const fieldErrors = {
+    temperature: parsedTemp.valid
+      ? ''
+      : t('温度需在 0 到 2 之间，或留空使用模型默认。', 'Enter a number from 0 to 2, or leave blank.'),
+    topP: parsedTopP.valid
+      ? ''
+      : t('Top-P 需在 0 到 1 之间，或留空使用模型默认。', 'Enter a number from 0 to 1, or leave blank.'),
+    maxTokens: parsedMaxTokens.valid
+      ? ''
+      : t(
+          `最大输出 Token 需为 1 到 ${MAX_TOKENS_LIMIT} 的整数，或留空。`,
+          `Enter a whole number from 1 to ${MAX_TOKENS_LIMIT}, or leave blank.`,
+        ),
+    timeoutSec: parsedTimeout.valid
+      ? ''
+      : t(
+          `超时需为 ${MIN_TIMEOUT_SEC} 到 ${MAX_TIMEOUT_SEC} 秒的整数，或留空默认 ${DEFAULT_MODEL_TIMEOUT_SEC} 秒。`,
+          `Enter a whole number from ${MIN_TIMEOUT_SEC} to ${MAX_TIMEOUT_SEC} seconds, or leave blank for ${DEFAULT_MODEL_TIMEOUT_SEC} s.`,
+        ),
+    concurrency: parsedConcurrency.valid
+      ? ''
+      : t(
+          `并发数需为 ${MIN_CONCURRENCY} 到 ${MAX_CONCURRENCY} 的整数，或留空默认 ${DEFAULT_CONCURRENCY}。`,
+          `Enter a whole number from ${MIN_CONCURRENCY} to ${MAX_CONCURRENCY}, or leave blank for ${DEFAULT_CONCURRENCY}.`,
+        ),
+    rpm: parsedRpm.valid
+      ? ''
+      : t(
+          '每分钟请求上限需为正整数，或留空不限制。',
+          'Enter a positive whole number, or leave blank for no limit.',
+        ),
+  }
+  const advancedCount = [
+    promptable && temperature.trim(),
+    promptable && topP.trim(),
+    promptable && maxTokens.trim(),
+    promptable && reasoning !== 'default',
+    modelEngine && timeoutSec.trim(),
+    modelEngine && concurrency.trim(),
+    modelEngine && rpm.trim(),
+  ].filter(Boolean).length
+  const promptPreview = promptable
+    ? buildSystemPrompt({
+        source: s.source,
+        target: s.target,
+        tone: s.tone,
+        profile: { preset: preset === 'general' ? undefined : preset, guide },
+      })
+    : ''
   async function saveAndTest() {
     if (busy || loadingModels) return
     setResult('')
@@ -164,6 +287,18 @@ export function Services({ requested }: { requested?: string }) {
       )
       return
     }
+    const firstAdvancedError =
+      fieldErrors.temperature ||
+      fieldErrors.topP ||
+      fieldErrors.maxTokens ||
+      fieldErrors.timeoutSec ||
+      fieldErrors.concurrency ||
+      fieldErrors.rpm
+    if (firstAdvancedError) {
+      setAdvancedOpen(true)
+      setFailure(firstAdvancedError)
+      return
+    }
     setFailure('')
     setBusy(true)
     let applied = false
@@ -174,10 +309,18 @@ export function Services({ requested }: { requested?: string }) {
         url: def.custom ? address : undefined,
         model: model.trim(),
         region: region.trim(),
+        preset: promptable && preset !== 'general' ? preset : undefined,
+        guide: promptable ? guide : undefined,
+        temperature: promptable ? parsedTemp.value : undefined,
+        topP: promptable ? parsedTopP.value : undefined,
+        maxTokens: promptable ? parsedMaxTokens.value : undefined,
+        reasoning: promptable && reasoning !== 'default' ? reasoning : undefined,
+        timeoutSec: modelEngine ? parsedTimeout.value : undefined,
+        concurrency: modelEngine ? parsedConcurrency.value : undefined,
+        rpm: modelEngine ? parsedRpm.value : undefined,
         context,
         pageContext,
         selectionContext,
-        guide,
       }
       const limits = webProvider(id)
         ? { minuteLimits: { ...s.minuteLimits, [id]: minuteLimit ? Number(minuteLimit) : undefined } }
@@ -439,26 +582,286 @@ export function Services({ requested }: { requested?: string }) {
             </select>
           </div>
         )}
-        {supportsPrompt(id) && (
-          <label class="field">
-            {t('额外翻译要求（可选）', 'Translation instructions (optional)')}
-            <input
-              maxLength={500}
-              value={guide}
-              onInput={(e) => setGuide(e.currentTarget.value)}
-              placeholder={t(
-                '例如，保留产品名，使用简洁的书面表达',
-                'For example, preserve product names and use formal language',
-              )}
-            />
-            <small>
-              {t(
-                '仅存储在本机，每次翻译都会发送给此模型。请勿填入隐私信息。',
-                'Saved locally. Every request to this model includes these instructions. Avoid private details.',
-              )}
-            </small>
-          </label>
-        )}
+        {promptable ? (
+          <div key="prompt-config" class="stack" style={{ padding: 0, gap: '16px' }}>
+            <div class="row">
+              <div>
+                <h3>{t('领域提示预设', 'Domain preset')}</h3>
+                <small>
+                  {t(
+                    '针对技术文档、文学、口语或字幕追加领域翻译规则。',
+                    'Add domain-specific rules for technical docs, literary prose, casual posts, or subtitles.',
+                  )}
+                </small>
+              </div>
+              <select
+                id="prompt-preset"
+                class="control"
+                aria-label={t('领域提示预设', 'Domain preset')}
+                value={preset}
+                disabled={busy}
+                onChange={(e) => setPreset(e.currentTarget.value as PromptPreset)}
+              >
+                <option value="general">{t('通用（默认）', 'General (default)')}</option>
+                <option value="technical">{t('技术文档', 'Technical')}</option>
+                <option value="literary">{t('文学叙事', 'Literary')}</option>
+                <option value="colloquial">{t('口语社交', 'Colloquial')}</option>
+                <option value="subtitle">{t('视频字幕', 'Subtitle')}</option>
+              </select>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="profile-guide">
+                  {t('额外翻译要求（可选）', 'Translation instructions (optional)')}
+                </label>
+                <span class="field-count">
+                  {guide.length} / {MAX_GUIDE_LENGTH}
+                </span>
+              </div>
+              <textarea
+                id="profile-guide"
+                rows={4}
+                maxLength={MAX_GUIDE_LENGTH}
+                disabled={busy}
+                value={guide}
+                onInput={(e) => setGuide(e.currentTarget.value)}
+                placeholder={t(
+                  '支持多行规则。例如：\n- 保留产品名和 CLI 参数原文\n- 使用简洁的书面表达',
+                  'Multi-line instructions supported. For example:\n- Preserve product names and CLI flags\n- Use concise formal wording',
+                )}
+              />
+              <small>
+                {t(
+                  '仅存储在本机，每次翻译都会发送给此模型。请勿填入隐私信息。',
+                  'Saved locally. Every request to this model includes these instructions. Avoid private details.',
+                )}
+              </small>
+            </div>
+            <div class="field">
+              <span id="prompt-preview-label">
+                {t('完整系统提示词预览（只读）', 'Assembled system prompt preview (read-only)')}
+              </span>
+              <pre
+                id="prompt-preview"
+                class="prompt-preview"
+                tabIndex={0}
+                role="region"
+                aria-labelledby="prompt-preview-label"
+                aria-live="polite"
+              >
+                {promptPreview}
+              </pre>
+              <small>
+                {t(
+                  '核心安全隔离与 ⟦number⟧ 内联标记保护规则由系统自动附加且不可关闭。',
+                  'Core untrusted-input isolation and ⟦number⟧ inline marker guardrails are always enforced.',
+                )}
+              </small>
+            </div>
+          </div>
+        ) : null}
+        {modelEngine ? (
+          <div key="advanced-model-settings" class="advanced-panel">
+            <button
+              type="button"
+              class="advanced-toggle"
+              aria-expanded={advancedOpen}
+              aria-controls="advanced-model-body"
+              onClick={() => setAdvancedOpen((open) => !open)}
+            >
+              <span class="advanced-toggle-title">
+                <SlidersHorizontal size={15} />
+                <span>{t('高级参数与请求节奏', 'Advanced parameters & pacing')}</span>
+                {advancedCount > 0 ? (
+                  <span key="badge" class="advanced-badge">
+                    {advancedCount}
+                  </span>
+                ) : null}
+              </span>
+              <ChevronDown size={16} class="advanced-chevron" />
+            </button>
+            {advancedOpen ? (
+              <div key="advanced-body" id="advanced-model-body" class="advanced-body">
+                {promptable ? (
+                  <>
+                    <div class="advanced-section-title">{t('生成参数', 'Inference parameters')}</div>
+                    <div class="form-grid">
+                      <div class="field">
+                        <label for="profile-temperature">{t('温度 (Temperature)', 'Temperature')}</label>
+                        <input
+                          id="profile-temperature"
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          disabled={busy}
+                          value={temperature}
+                          placeholder={t('留空使用模型默认 (0–2)', 'Provider default (0–2)')}
+                          aria-invalid={Boolean(fieldErrors.temperature)}
+                          aria-describedby={fieldErrors.temperature ? 'temp-error' : undefined}
+                          onInput={(e) => setTemperature(e.currentTarget.value)}
+                        />
+                        {fieldErrors.temperature ? (
+                          <small key="temp-err" id="temp-error" class="field-error" role="alert">
+                            {fieldErrors.temperature}
+                          </small>
+                        ) : null}
+                      </div>
+                      <div class="field">
+                        <label for="profile-top-p">Top-P</label>
+                        <input
+                          id="profile-top-p"
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          disabled={busy}
+                          value={topP}
+                          placeholder={t('留空使用模型默认 (0–1)', 'Provider default (0–1)')}
+                          aria-invalid={Boolean(fieldErrors.topP)}
+                          aria-describedby={fieldErrors.topP ? 'top-p-error' : undefined}
+                          onInput={(e) => setTopP(e.currentTarget.value)}
+                        />
+                        {fieldErrors.topP ? (
+                          <small key="top-p-err" id="top-p-error" class="field-error" role="alert">
+                            {fieldErrors.topP}
+                          </small>
+                        ) : null}
+                      </div>
+                      <div class="field">
+                        <label for="profile-max-tokens">
+                          {t('最大输出 Token', 'Max output tokens')}
+                        </label>
+                        <input
+                          id="profile-max-tokens"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          disabled={busy}
+                          value={maxTokens}
+                          placeholder={
+                            def.kind === 'claude'
+                              ? t('留空默认 4096', 'Default 4096')
+                              : t('留空使用模型默认', 'Provider default')
+                          }
+                          aria-invalid={Boolean(fieldErrors.maxTokens)}
+                          aria-describedby={fieldErrors.maxTokens ? 'max-tokens-error' : undefined}
+                          onInput={(e) => setMaxTokens(e.currentTarget.value)}
+                        />
+                        {fieldErrors.maxTokens ? (
+                          <small
+                            key="max-tokens-err"
+                            id="max-tokens-error"
+                            class="field-error"
+                            role="alert"
+                          >
+                            {fieldErrors.maxTokens}
+                          </small>
+                        ) : null}
+                      </div>
+                      <div class="field">
+                        <label for="profile-reasoning">{t('推理强度', 'Reasoning mode')}</label>
+                        <select
+                          id="profile-reasoning"
+                          class="control"
+                          disabled={busy}
+                          value={reasoning}
+                          onChange={(e) => setReasoning(e.currentTarget.value as ReasoningMode)}
+                        >
+                          <option value="default">{t('默认', 'Default')}</option>
+                          <option value="off">{t('关闭', 'Off')}</option>
+                          <option value="low">{t('低', 'Low')}</option>
+                          <option value="medium">{t('中', 'Medium')}</option>
+                          <option value="high">{t('高', 'High')}</option>
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                ) : null}
+                <div class="advanced-section-title">{t('超时与请求节奏', 'Timeout & pacing')}</div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="profile-timeout">{t('单次超时（秒）', 'Timeout (seconds)')}</label>
+                    <input
+                      id="profile-timeout"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      disabled={busy}
+                      value={timeoutSec}
+                      placeholder={t(
+                        `默认 ${DEFAULT_MODEL_TIMEOUT_SEC}（${MIN_TIMEOUT_SEC}–${MAX_TIMEOUT_SEC}）`,
+                        `Default ${DEFAULT_MODEL_TIMEOUT_SEC} (${MIN_TIMEOUT_SEC}–${MAX_TIMEOUT_SEC})`,
+                      )}
+                      aria-invalid={Boolean(fieldErrors.timeoutSec)}
+                      aria-describedby={fieldErrors.timeoutSec ? 'timeout-error' : undefined}
+                      onInput={(e) => setTimeoutSec(e.currentTarget.value)}
+                    />
+                    {fieldErrors.timeoutSec ? (
+                      <small key="timeout-err" id="timeout-error" class="field-error" role="alert">
+                        {fieldErrors.timeoutSec}
+                      </small>
+                    ) : null}
+                  </div>
+                  <div class="field">
+                    <label for="profile-concurrency">{t('最大并发数', 'Concurrency')}</label>
+                    <input
+                      id="profile-concurrency"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      disabled={busy}
+                      value={concurrency}
+                      placeholder={t(
+                        `默认 ${DEFAULT_CONCURRENCY}（${MIN_CONCURRENCY}–${MAX_CONCURRENCY}）`,
+                        `Default ${DEFAULT_CONCURRENCY} (${MIN_CONCURRENCY}–${MAX_CONCURRENCY})`,
+                      )}
+                      aria-invalid={Boolean(fieldErrors.concurrency)}
+                      aria-describedby={fieldErrors.concurrency ? 'concurrency-error' : undefined}
+                      onInput={(e) => setConcurrency(e.currentTarget.value)}
+                    />
+                    {fieldErrors.concurrency ? (
+                      <small
+                        key="concurrency-err"
+                        id="concurrency-error"
+                        class="field-error"
+                        role="alert"
+                      >
+                        {fieldErrors.concurrency}
+                      </small>
+                    ) : null}
+                  </div>
+                  <div class="field">
+                    <label for="profile-rpm">
+                      {t('每分钟请求上限 (RPM)', 'Requests per minute (RPM)')}
+                    </label>
+                    <input
+                      id="profile-rpm"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      disabled={busy}
+                      value={rpm}
+                      placeholder={t('留空不限制每分钟次数', 'Blank for no minute cap')}
+                      aria-invalid={Boolean(fieldErrors.rpm)}
+                      aria-describedby={fieldErrors.rpm ? 'rpm-error' : undefined}
+                      onInput={(e) => setRpm(e.currentTarget.value)}
+                    />
+                    {fieldErrors.rpm ? (
+                      <small key="rpm-err" id="rpm-error" class="field-error" role="alert">
+                        {fieldErrors.rpm}
+                      </small>
+                    ) : null}
+                  </div>
+                </div>
+                <small>
+                  {t(
+                    '免费模型建议将并发设为 1 并配置 RPM 上限以减少 429 限流；本地或推理模型可将超时调高至 120–300 秒。',
+                    'For rate-limited APIs, set concurrency to 1 and add an RPM cap to avoid HTTP 429. For local or reasoning models, raise timeout up to 300 s.',
+                  )}
+                </small>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {supportsContext(id) && (
           <>
             <div class="row">
