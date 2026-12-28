@@ -548,3 +548,107 @@ test('senseHints strips marker tokens before evaluating verb and bank phrase bou
     'finance',
   ])
 })
+test('helium and neon guards reject lowercase prose, determiners, and collocations while preserving model aliases', () => {
+  for (const text of [
+    'The AI coding agent uses neon green highlights.',
+    'Our LLM interface has a neon aesthetic.',
+    'The AI demo showed helium floating upward.',
+    'Gemini Helium is faster. The UI has a neon aesthetic and neon green borders.',
+    'Gemini Helium is faster. Watch the helium floating upward.',
+    'Neon green highlights work well for AI apps.',
+    'Helium floating in the AI lab.',
+    'The Neon aesthetic in this AI tool.',
+    'This helium in the AI lab.',
+  ]) {
+    const masked = maskTerms(text, [], 'zh-CN', en)
+    assert.equal(masked.restore(masked.masked), text, text)
+    assert.doesNotMatch(masked.masked, /⟦\d+⟧(?=\s+(?:green|aesthetic|floating))/i, text)
+  }
+  const alias = maskTerms('Gemini Helium is faster. Can helium replace neon?', [], 'zh-CN', en)
+  assert.equal(alias.restore(alias.masked), 'Gemini Helium is faster. Can Helium replace Neon?')
+  const reply = maskTerms('What do you use helium for and does it replace neon?', [], 'zh-CN', {
+    ...en,
+    senses: ['ai', 'model-alias'],
+  })
+  assert.equal(reply.restore(reply.masked), 'What do you use Helium for and does it replace Neon?')
+})
+test('fixed of-phrases stay with MT even when a domain clue appears nearby', () => {
+  for (const text of [
+    'The SQL guide opens with a table of contents.',
+    'The AI team sent a token of gratitude.',
+    'The cargo ship reached the port of call at dawn.',
+    'The firewall logs mention the port of call.',
+  ]) {
+    const masked = maskTerms(text, [], 'zh-CN', en)
+    assert.equal(masked.restore(masked.masked), text, text)
+  }
+  assert.deepEqual(senseHints('bank', { before: 'He sat on the ', after: ' of the river.' }), ['river'])
+})
+test('opted-in webFrame single-word selections reach MT before falling back to static sense glosses', async () => {
+  const calls: string[] = []
+  const framed = await translateText(
+    'bank',
+    async (chunk) => {
+      calls.push(chunk)
+      return '他坐在河的⟦0⟧岸边⟦1⟧。'
+    },
+    [],
+    'zh-CN',
+    1700,
+    { ...en, senses: ['river'] },
+    { before: 'He sat on the', after: 'of the river' },
+  )
+  assert.equal(framed, '岸边')
+  assert.deepEqual(calls, ['He sat on the ⟦0⟧bank⟦1⟧ of the river'])
+
+  const damagedCalls: string[] = []
+  const fallback = await translateText(
+    'bank',
+    async (chunk) => {
+      damagedCalls.push(chunk)
+      return '他坐在河岸边。'
+    },
+    [],
+    'zh-CN',
+    1700,
+    { ...en, senses: ['river'] },
+    { before: 'He sat on the', after: 'of the river' },
+  )
+  assert.equal(fallback, '河岸')
+  assert.deepEqual(damagedCalls, ['He sat on the ⟦0⟧bank⟦1⟧ of the river'])
+
+  // Without webFrame, static sense gloss still resolves locally with 0 MT calls.
+  assert.equal(
+    await translateText('bank', local, [], 'zh-CN', 1700, { ...en, senses: ['river'] }),
+    '河岸',
+  )
+
+  // Fully masked brand and glossary selections still resolve locally even with webFrame.
+  assert.equal(
+    await translateText(
+      'OpenAI',
+      local,
+      [],
+      'zh-CN',
+      1700,
+      { ...en, senses: ['ai'] },
+      {
+        before: 'Released by',
+        after: 'today',
+      },
+    ),
+    'OpenAI',
+  )
+  assert.equal(
+    await translateText(
+      'OpenClaw',
+      local,
+      [{ from: 'OpenClaw', to: 'OpenClaw' }],
+      'zh-CN',
+      1700,
+      { ...en, senses: ['ai'] },
+      { before: 'Built with', after: 'tools' },
+    ),
+    'OpenClaw',
+  )
+})

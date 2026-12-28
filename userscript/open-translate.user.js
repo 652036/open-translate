@@ -11204,11 +11204,14 @@
           if (!/\b(?:good|great|excellent|bad|poor|impeccable|amazing|refined|terrible) $/i.test(prefix) || /^\s+of\b/i.test(suffix))
             return word2;
         } else if (key === "helium" || key === "neon") {
-          if (/\b(?:Gemini|Claude|GPT) $/i.test(prefix) || /^\s+(?:High|Pro|Flash|Ultra)\b/.test(suffix))
+          let capitalized = /^[A-Z]/.test(word2), hasAlias = !!aliases?.size || !!hints?.includes("model-alias");
+          if (!capitalized && !hasAlias || /\b(?:Gemini|Claude|GPT) $/i.test(prefix) || /\b(?:a|an|the|this|that|these|those|some|any|my|your|its|our|their)\s+$/i.test(prefix) || /^\s+(?:High|Pro|Flash|Ultra)\b/.test(suffix) || /^\s+(?:green|blue|red|pink|orange|yellow|purple|violet|cyan|magenta|white|glow(?:ing)?|light(?:s|ing)?|sign(?:s)?|lamp(?:s)?|tube(?:s)?|color(?:s|ed)?|colour(?:s|ed)?|aesthetic(?:s)?|palette|vibe(?:s)?|style|paint|ink|dye|accent(?:s)?|highlight(?:s)?|border(?:s)?|text|theme|gas(?:es)?|balloon(?:s)?|floating|float(?:s|ed)?|filled|tank(?:s)?|cylinder(?:s)?|atom(?:s)?|isotope(?:s)?|plasma|laser(?:s)?|leak(?:s|ing)?|voice)\b/i.test(
+            suffix
+          ))
             return word2;
         } else if (!/\b(?:a|an|the|this|that|one|my|your|its|our|their|another|favourite|favorite) $/i.test(
           prefix
-        ) || /^\s+[a-z]+/i.test(suffix) && !/^\s+(?:is|was|has|had|will|can|may|must|should|would|and|or|in|by|at|from|of|on|to|for|with|that|which|itself|too|again|today|here|there|opened|closed|failed|worked|runs|changed|works)\b/i.test(
+        ) || /^\s+[a-z]+/i.test(suffix) && !/^\s+(?:is|was|has|had|will|can|may|must|should|would|and|or|in|by|at|from|on|to|for|with|that|which|itself|too|again|today|here|there|opened|closed|failed|worked|runs|changed|works)\b/i.test(
           suffix
         ))
           return word2;
@@ -11472,6 +11475,9 @@
     return text[prev];
   }
   function maskTerms(text, glossary, target, options) {
+    return maskText(text, glossary, target, options, !1);
+  }
+  function maskText(text, glossary, target, options, skipSenses = !1) {
     let { lengths, terms } = compile(glossary, target), chinese = !!options && (target === "zh-CN" || target === "zh-TW"), names = options ? modelAliases(text) : void 0, counter = 0, values = /* @__PURE__ */ new Map(), existing = new Set(Array.from(text.matchAll(marker), (m3) => m3[1])), token = (value) => {
       for (; existing.has(String(counter)); ) counter++;
       let mark = `⟦${counter++}⟧`;
@@ -11517,7 +11523,7 @@
       },
       target === "zh-TW",
       options.senses
-    )), masked = technicalMeanings(masked, token, target === "zh-TW")), options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, protectName, target, options.senses, names)), masked = protectNames(
+    )), masked = technicalMeanings(masked, token, target === "zh-TW")), !skipSenses && options.webMT && needsSense(masked, options.source, target) && (masked = resolveSenses(masked, protectName, target, options.senses, names)), masked = protectNames(
       masked,
       options.webMT ? protectName : token,
       options.source,
@@ -11637,6 +11643,38 @@
   }
   async function translateText(text, translate2, glossary, target, limit, options, webFrame, signal) {
     if (signal?.aborted) throw new Error("cancelled");
+    if (webFrame && !/[⟦⟧]/.test(text) && !/[⟦⟧]/.test(webFrame.before) && !/[⟦⟧]/.test(webFrame.after)) {
+      let frameProtection = maskText(text, glossary, target, options, !0), { masked: masked2, restore: restore3, parts: parts2 } = frameProtection;
+      if (!parts2.prefix && !parts2.suffix && !parts2.line && hasWords(masked2)) {
+        let innerIds = [...masked2.matchAll(marker)].map((m3) => Number(m3[1])), startId = innerIds.length ? Math.max(...innerIds) + 1 : 0, endId = startId + 1, sent = /* @__PURE__ */ new Map(), payload = frameProtection.aliases.size > 0 && !/OTX\s*\d+\s*Q/i.test(webFrame.before + " " + webFrame.after) ? masked2.replace(marker, (key) => {
+          let word2 = frameProtection.aliases.get(key);
+          return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
+        }) : masked2, input = [webFrame.before, `⟦${startId}⟧${payload}⟦${endId}⟧`, webFrame.after].filter(Boolean).join(" ");
+        if (utf8.encode(input).length <= limit) {
+          if (signal?.aborted) throw new Error("cancelled");
+          let output2;
+          try {
+            output2 = await translate2(input);
+          } catch (err2) {
+            if (!(err2 instanceof Error && err2.message === "markers")) throw err2;
+          }
+          if (signal?.aborted) throw new Error("cancelled");
+          if (output2 !== void 0) {
+            let selected = new RegExp(
+              `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
+              "u"
+            ).exec(output2)?.[1].trim();
+            selected && sent.size && (selected = selected.replace(
+              /(?:[@#＠＃][ \t]*)?OTX\s*(\d{1,8})\s*Q/gi,
+              (m3, n2) => sent.get("OTX" + n2 + "Q") ?? m3
+            )), selected && (selected = selected.replace(marker, "⟦$1⟧"));
+            let sortedIds = (value) => [...value.matchAll(marker)].map((m3) => m3[1]).sort().join(",");
+            if (selected && !(sent.size && /OTX\s*\d+\s*Q/i.test(selected)) && !/[⟦⟧]/.test(stripMarkers(selected)) && sortedIds(selected) === sortedIds(masked2) && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
+              return restore3(selected);
+          }
+        }
+      }
+    }
     let protection = maskTerms(text, glossary, target, options), { masked, restore: restore2, parts } = protection;
     if (options?.webMT && (options.source === "auto" || options.source === "en") && (target === "zh-CN" || target === "zh-TW") && masked.includes("⟦")) {
       let headline = companyHeadline(masked, (key) => stripMarkers(restore2(key)));
@@ -11645,35 +11683,6 @@
     if (options?.webLabels && masked === text && text.length <= 128) {
       let label = text.match(/^((?:⟦\d+⟧)*)([^⟦⟧]+)((?:⟦\d+⟧)*)$/u), local = label && translateLabel(label[2], options.source, target);
       if (label && local) return label[1] + local + label[3];
-    }
-    if (webFrame && !parts.prefix && !parts.suffix && !parts.line && !/[⟦⟧]/.test(text) && !/[⟦⟧]/.test(webFrame.before) && !/[⟦⟧]/.test(webFrame.after) && hasWords(masked)) {
-      let innerIds = [...masked.matchAll(marker)].map((m3) => Number(m3[1])), startId = innerIds.length ? Math.max(...innerIds) + 1 : 0, endId = startId + 1, sent = /* @__PURE__ */ new Map(), payload = protection.aliases.size > 0 && !/OTX\s*\d+\s*Q/i.test(webFrame.before + " " + webFrame.after) ? masked.replace(marker, (key) => {
-        let word2 = protection.aliases.get(key);
-        return word2 ? (sent.set(word2.replace(/^[@#]/, ""), key), word2) : key;
-      }) : masked, input = [webFrame.before, `⟦${startId}⟧${payload}⟦${endId}⟧`, webFrame.after].filter(Boolean).join(" ");
-      if (utf8.encode(input).length <= limit) {
-        if (signal?.aborted) throw new Error("cancelled");
-        let output2;
-        try {
-          output2 = await translate2(input);
-        } catch (err2) {
-          if (!(err2 instanceof Error && err2.message === "markers")) throw err2;
-        }
-        if (signal?.aborted) throw new Error("cancelled");
-        if (output2 !== void 0) {
-          let selected = new RegExp(
-            `^[^⟦⟧]*⟦\\s*${startId}\\s*⟧([\\s\\S]+?)⟦\\s*${endId}\\s*⟧[^⟦⟧]*$`,
-            "u"
-          ).exec(output2)?.[1].trim();
-          selected && sent.size && (selected = selected.replace(
-            /(?:[@#＠＃][ \t]*)?OTX\s*(\d{1,8})\s*Q/gi,
-            (m3, n2) => sent.get("OTX" + n2 + "Q") ?? m3
-          )), selected && (selected = selected.replace(marker, "⟦$1⟧"));
-          let sortedIds = (value) => [...value.matchAll(marker)].map((m3) => m3[1]).sort().join(",");
-          if (selected && !(sent.size && /OTX\s*\d+\s*Q/i.test(selected)) && !/[⟦⟧]/.test(stripMarkers(selected)) && sortedIds(selected) === sortedIds(masked) && selected.length <= Math.max(24, text.length * 5) && hasWords(selected))
-            return restore2(selected);
-        }
-      }
     }
     let translated = [];
     for (let chunk of chunks(parts.body, limit)) {
@@ -15359,7 +15368,7 @@
         let source = task.rendered ? task.item.text : snapshot(task.item, this.s, this.rule)?.text;
         return source && /\bcooked\b/i.test(item.text) && figurativeTopic(source) ? { senses: ["figurative"] } : source && [...modelAliases(source)].some(
           (name) => /^(Helium|Neon)$/.test(name) && new RegExp("\\b" + name + "\\b", "i").test(item.text)
-        ) ? { senses: ["ai"] } : void 0;
+        ) ? { senses: ["ai", "model-alias"] } : void 0;
       }
       if (independentPosts() || !local && !this.s.profiles[this.s.provider]?.pageContext) return;
       let { parent } = item;
