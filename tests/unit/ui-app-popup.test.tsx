@@ -300,18 +300,18 @@ test('Popup handles active tab state, translation toggle, site rules, captions, 
     await flush(15)
     assert.equal(rpcState.getConfig().settings.mode, 'only')
 
-    // Toggle site auto-translate, captions, and voice switches
+    // Toggle site auto-translate, language rules, captions, and voice switches
     const switches = [...container.querySelectorAll('[role="switch"]')] as HTMLButtonElement[]
-    assert.equal(switches.length, 3)
+    assert.equal(switches.length, 5)
     switches[0].click()
     await flush(15)
     assert.ok(rpcState.calls.some((c) => c.type === 'rule'))
 
-    switches[1].click()
+    switches[3].click()
     await flush(15)
     assert.equal(pageState.captions, true)
 
-    switches[2].click()
+    switches[4].click()
     await flush(15)
     assert.equal(pageState.voice, true)
     assert.equal(dom.windowClosed, true)

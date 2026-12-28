@@ -1,4 +1,4 @@
-import { matchingRule, choose, type Settings } from '../shared/settings'
+import { matchingRule, choose, shouldAutoTranslatePage, type Settings } from '../shared/settings'
 import { isUserscript } from '../shared/platform'
 import {
   effectiveUserscriptBinding,
@@ -7,7 +7,8 @@ import {
 } from '../shared/shortcuts'
 import { webProvider } from '../shared/catalog'
 import { confirmProvider, type Action, type Config, type PageState, rpc } from '../shared/messages'
-import { normalizeLang } from '../shared/languages'
+import { detectPageLanguage, detectPageLanguageSync, type Lang } from '../shared/languages'
+import { samplePageText } from './page-language'
 import { twitter } from './twitter'
 import { compact, hasWords } from '../shared/text-utils'
 import { Reader } from './reader'
@@ -168,6 +169,14 @@ export async function mountPage(hooks: PageHooks = {}) {
   let manualCaptions: boolean | undefined
   let pageRequested = false
   let voice: Voice | undefined
+  const routeKey = () => location.pathname + location.search + location.hash
+  let currentRoute = routeKey()
+  let manualStopRoute: string | undefined
+  let detectSeq = 0
+  let detectRetry = 0
+  const initialSample = samplePageText()
+  const initialDetection = detectPageLanguageSync(document.documentElement.lang, initialSample)
+  let detected: Lang | undefined = initialDetection.lang
   const t = (zh: string, en: string) => choose(active.settings, zh, en)
   function syncCaptions(restart = false) {
     const { settings: s, rule, blocked, approved } = active
@@ -194,8 +203,47 @@ export async function mountPage(hooks: PageHooks = {}) {
       captions: captionsOn(),
       voice: voice ? true : document.querySelector('video,audio') ? false : undefined,
       blocked: active.blocked,
-      detected: normalizeLang(document.documentElement.lang),
+      detected,
     }
+  }
+  function maybeAutoTranslate() {
+    if (
+      active.approved &&
+      !active.blocked &&
+      !reader.running &&
+      manualStopRoute !== routeKey() &&
+      shouldAutoTranslatePage(active.settings, active.rule, detected)
+    ) {
+      reader.start()
+      syncCaptions()
+      update()
+    }
+  }
+  async function refreshLanguage(allowEmptyRetry = false) {
+    clearTimeout(detectRetry)
+    detectRetry = 0
+    const seq = ++detectSeq
+    const htmlLang = document.documentElement.lang
+    const sample = samplePageText()
+    if (!sample && allowEmptyRetry) {
+      detectRetry = window.setTimeout(() => {
+        detectRetry = 0
+        void refreshLanguage(false)
+      }, 150)
+    }
+    const next = await detectPageLanguage(htmlLang, sample)
+    if (seq !== detectSeq) return
+    const changed = next !== detected
+    detected = next
+    if (changed) update()
+    maybeAutoTranslate()
+  }
+  function onRoute() {
+    const next = routeKey()
+    if (next === currentRoute) return
+    currentRoute = next
+    manualStopRoute = undefined
+    void refreshLanguage(true)
   }
   function update() {
     overlay.update(
@@ -269,6 +317,9 @@ export async function mountPage(hooks: PageHooks = {}) {
     const before = active
     const s = next.settings
     active = next
+    const wasAuto = shouldAutoTranslatePage(before.settings, before.rule, detected)
+    const isAuto = shouldAutoTranslatePage(next.settings, next.rule, detected)
+    if (!initial && !wasAuto && isAuto) manualStopRoute = undefined
     const changed = (
       ['provider', 'source', 'target', 'tone', 'connectionId', 'enhance'] as (keyof Settings)[]
     ).some((key) => before.settings[key] !== s[key])
@@ -319,8 +370,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     reader.rule = next.rule
     reader.s = { ...s, scope: reader.running ? reader.s.scope : s.scope }
     if (next.approved && !next.blocked) {
-      if (resume || (next.rule?.action === 'auto' && (initial || before.rule?.action !== 'auto')))
-        reader.start()
+      if (resume || (isAuto && (initial || !wasAuto) && manualStopRoute !== routeKey())) reader.start()
       else if (style) reader.restyle(reader.s)
     }
     if (before.settings.subtitles !== s.subtitles) manualCaptions = s.subtitles ? undefined : false
@@ -374,7 +424,10 @@ export async function mountPage(hooks: PageHooks = {}) {
       commands = nextCommands
       apply(effective(nextConfig))
     }
-    if (name === 'settings' || name === 'status') return state()
+    if (name === 'settings' || name === 'status') {
+      if (name === 'status' && routeKey() !== currentRoute) onRoute()
+      return state()
+    }
     if (name === 'mode') {
       overlay.info(
         active.settings.mode === 'dual'
@@ -404,6 +457,7 @@ export async function mountPage(hooks: PageHooks = {}) {
     if (name === 'stop' || (name === 'toggle' && reader.running)) {
       endHover()
       reader.stop()
+      manualStopRoute = routeKey()
       pageRequested = false
       syncCaptions()
       overlay.dismiss()
@@ -426,6 +480,7 @@ export async function mountPage(hooks: PageHooks = {}) {
         )
       } else if (name === 'retry') reader.retry()
       else if (name === 'start' || name === 'toggle' || name === 'full') {
+        manualStopRoute = undefined
         pageRequested = true
         reader.start(name === 'full' ? 'full' : active.settings.scope)
         syncCaptions()
@@ -536,6 +591,28 @@ export async function mountPage(hooks: PageHooks = {}) {
       write(true)
     }
   })
+  window.navigation?.addEventListener('currententrychange', onRoute)
+  window.addEventListener('popstate', onRoute)
+  window.addEventListener('hashchange', onRoute)
+  if (!window.navigation) {
+    document.addEventListener(
+      'click',
+      (e) => {
+        if (!e.isTrusted || e.button !== 0 || e.defaultPrevented) return
+        window.setTimeout(onRoute, 50)
+      },
+      { capture: true, passive: true },
+    )
+  }
+  if (typeof MutationObserver === 'function') {
+    const langObserver = new MutationObserver(() => {
+      void refreshLanguage(false)
+    })
+    langObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['lang'],
+    })
+  }
   if (!isUserscript) {
     window.addEventListener('focus', refreshCommands)
     document.addEventListener('visibilitychange', () => {
@@ -543,5 +620,10 @@ export async function mountPage(hooks: PageHooks = {}) {
     })
   }
   apply(active, true)
+  if (initialDetection.needsAsync) {
+    void refreshLanguage(false)
+  } else if (!initialSample && document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => void refreshLanguage(false), { once: true })
+  }
   return action
 }

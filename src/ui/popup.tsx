@@ -17,8 +17,19 @@ import {
   ArrowUpRight,
   LoaderCircle,
   RefreshCw,
+  Ban,
 } from 'lucide-preact'
-import { Brand, ErrorBoundary, Provider, Pair, Tabs, Toggle, ProviderSelect, useSession } from './common'
+import {
+  Brand,
+  ErrorBoundary,
+  Provider,
+  Pair,
+  Tabs,
+  Toggle,
+  ProviderSelect,
+  useSession,
+  languageName,
+} from './common'
 import {
   confirmProvider,
   pageMessage,
@@ -27,7 +38,12 @@ import {
   type PageState,
   type Action,
 } from '../shared/messages'
-import { matchingRule } from '../shared/settings'
+import {
+  languageRuleAction,
+  matchingRule,
+  updateLanguageRule,
+  type LanguageRuleAction,
+} from '../shared/settings'
 import { formatCompactShortcut, readExtensionCommands, type CommandBindings } from '../shared/shortcuts'
 import { engine } from '../shared/catalog'
 import { explain } from '../shared/errors'
@@ -53,6 +69,10 @@ export function Popup() {
   const domain = page?.hostname ?? state?.host ?? ''
   const pdf = page?.pathname.toLowerCase().endsWith('.pdf')
   const rule = matchingRule(s.rules, domain)
+  const effectiveTarget = rule?.target ?? s.target
+  const detected = state?.detected
+  const detectedName = detected ? languageName(detected, s.locale) : ''
+  const langAction = detected ? languageRuleAction(s, detected) : 'default'
   const blocked = rule?.action === 'never'
   const running = !!state?.running
   const service = engine(s.provider)
@@ -133,6 +153,19 @@ export function Popup() {
       if (value && !config.approved) await confirmProvider(s)
       await rpc('rule', { ...rule, domain, action: value ? 'auto' : 'manual' })
       await reload()
+      if (tab?.id) setState(await pageMessage(tab.id, 'settings'))
+    } catch (e) {
+      error(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function setLanguageRule(nextAction: LanguageRuleAction) {
+    if (!detected) return
+    setBusy(true)
+    try {
+      if (nextAction === 'always' && !config.approved) await confirmProvider(s)
+      await save(updateLanguageRule(s, detected, nextAction))
       if (tab?.id) setState(await pageMessage(tab.id, 'settings'))
     } catch (e) {
       error(e)
@@ -286,6 +319,30 @@ export function Popup() {
             onChange={site}
           />
         </div>
+        {detected && !unavailable ? (
+          <>
+            <div class="pref" key="lang-always">
+              <Languages size={16} />
+              <span>{t(`总是翻译${detectedName}`, `Always translate ${detectedName}`)}</span>
+              <Toggle
+                label={t(`总是翻译${detectedName}`, `Always translate ${detectedName}`)}
+                checked={langAction === 'always'}
+                disabled={busy || blocked || (detected === effectiveTarget && langAction !== 'always')}
+                onChange={(value) => setLanguageRule(value ? 'always' : 'default')}
+              />
+            </div>
+            <div class="pref" key="lang-never">
+              <Ban size={16} />
+              <span>{t(`从不翻译${detectedName}`, `Never translate ${detectedName}`)}</span>
+              <Toggle
+                label={t(`从不翻译${detectedName}`, `Never translate ${detectedName}`)}
+                checked={langAction === 'never'}
+                disabled={busy || blocked}
+                onChange={(value) => setLanguageRule(value ? 'never' : 'default')}
+              />
+            </div>
+          </>
+        ) : null}
         <div class="pref">
           <Subtitles size={17} />
           <span>{t('当前页双语字幕', 'Bilingual captions')}</span>

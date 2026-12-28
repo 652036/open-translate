@@ -23,16 +23,23 @@ import {
   SlidersHorizontal,
   RefreshCw,
   WandSparkles,
+  Ban,
 } from 'lucide-preact'
 import { engine } from '../shared/catalog'
-import { matchingRule, type Rule } from '../shared/settings'
+import {
+  languageRuleAction,
+  matchingRule,
+  updateLanguageRule,
+  type LanguageRuleAction,
+  type Rule,
+} from '../shared/settings'
 import {
   effectiveUserscriptBinding,
   formatCompactShortcut,
   formatShortcutText,
 } from '../shared/shortcuts'
 import type { Page, PageState, Action } from '../shared/messages'
-import { Pair, Tabs, ProviderSelect, Toggle, useSession } from '../ui/common'
+import { Pair, Tabs, ProviderSelect, Toggle, useSession, languageName } from '../ui/common'
 import { explain } from '../shared/errors'
 import type { DockOptions, DockPatch } from './dock'
 import { UpdateAction, UpdateStatus } from './update'
@@ -52,6 +59,9 @@ export function Quick({
   const { config, s, t, save, error } = useSession()
   const rule = matchingRule(s.rules, page.host)
   const target = rule?.target ?? s.target
+  const detected = page.detected
+  const detectedName = detected ? languageName(detected, s.locale) : ''
+  const langAction = detected ? languageRuleAction(s, detected) : 'default'
   const auto = rule?.action === 'auto'
   const disabled = rule?.action === 'never'
   const toggleKey = formatCompactShortcut(
@@ -79,6 +89,25 @@ export function Quick({
       await save({}, { approve: true })
     }
     await changeRule({ action: enabled ? 'auto' : 'manual' })
+  }
+  async function changeLanguageRule(nextAction: LanguageRuleAction) {
+    if (!detected) return
+    const patch = updateLanguageRule(s, detected, nextAction)
+    if (nextAction === 'always' && !config.approved) {
+      const name = engine(s.provider).name
+      if (
+        !window.confirm(
+          t(
+            `后续访问${detectedName}网页时，自动将待译文字发送至 ${name}？`,
+            `Automatically send text from ${detectedName} pages to ${name}?`,
+          ),
+        )
+      )
+        return
+      await save(patch, { approve: true })
+      return
+    }
+    await save(patch)
   }
   const ActionIcon = page.running ? RotateCcw : Languages
   const actions = [
@@ -211,6 +240,30 @@ export function Quick({
             onChange={(v) => enableAuto(v).catch(error)}
           />
         </div>
+        {detected ? (
+          <>
+            <div class="pref" key="lang-always">
+              <Languages size={16} />
+              <span>{t(`总是翻译${detectedName}`, `Always translate ${detectedName}`)}</span>
+              <Toggle
+                label={t(`总是翻译${detectedName}`, `Always translate ${detectedName}`)}
+                checked={langAction === 'always'}
+                disabled={disabled || (detected === target && langAction !== 'always')}
+                onChange={(v) => changeLanguageRule(v ? 'always' : 'default').catch(error)}
+              />
+            </div>
+            <div class="pref" key="lang-never">
+              <Ban size={16} />
+              <span>{t(`从不翻译${detectedName}`, `Never translate ${detectedName}`)}</span>
+              <Toggle
+                label={t(`从不翻译${detectedName}`, `Never translate ${detectedName}`)}
+                checked={langAction === 'never'}
+                disabled={disabled}
+                onChange={(v) => changeLanguageRule(v ? 'never' : 'default').catch(error)}
+              />
+            </div>
+          </>
+        ) : null}
         <div class="pref">
           <Captions size={16} />
           <span>{captionLabel}</span>

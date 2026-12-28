@@ -742,8 +742,20 @@
   __iconData6.node;
   var AudioLines = createLucideIcon(__iconData6);
 
-  // node_modules/lucide-preact/dist/esm/icons/book-open.mjs
+  // node_modules/lucide-preact/dist/esm/icons/ban.mjs
   var __iconData7 = {
+    name: "ban",
+    size: 24,
+    node: [
+      ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+      ["path", { d: "M4.929 4.929 19.07 19.071", key: "196cmz" }]
+    ]
+  };
+  __iconData7.node;
+  var Ban = createLucideIcon(__iconData7);
+
+  // node_modules/lucide-preact/dist/esm/icons/book-open.mjs
+  var __iconData8 = {
     name: "book-open",
     size: 24,
     node: [
@@ -757,11 +769,11 @@
       ]
     ]
   };
-  __iconData7.node;
-  var BookOpen = createLucideIcon(__iconData7);
+  __iconData8.node;
+  var BookOpen = createLucideIcon(__iconData8);
 
   // node_modules/lucide-preact/dist/esm/icons/captions.mjs
-  var __iconData8 = {
+  var __iconData9 = {
     name: "captions",
     size: 24,
     node: [
@@ -770,56 +782,56 @@
     ],
     aliases: ["subtitles"]
   };
-  __iconData8.node;
-  var Captions = createLucideIcon(__iconData8);
+  __iconData9.node;
+  var Captions = createLucideIcon(__iconData9);
 
   // node_modules/lucide-preact/dist/esm/icons/check.mjs
-  var __iconData9 = {
+  var __iconData10 = {
     name: "check",
     size: 24,
     node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
   };
-  __iconData9.node;
-  var Check = createLucideIcon(__iconData9);
+  __iconData10.node;
+  var Check = createLucideIcon(__iconData10);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-down.mjs
-  var __iconData10 = {
+  var __iconData11 = {
     name: "chevron-down",
     size: 24,
     node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
   };
-  __iconData10.node;
-  var ChevronDown = createLucideIcon(__iconData10);
+  __iconData11.node;
+  var ChevronDown = createLucideIcon(__iconData11);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-left.mjs
-  var __iconData11 = {
+  var __iconData12 = {
     name: "chevron-left",
     size: 24,
     node: [["path", { d: "m15 18-6-6 6-6", key: "1wnfg3" }]]
   };
-  __iconData11.node;
-  var ChevronLeft = createLucideIcon(__iconData11);
+  __iconData12.node;
+  var ChevronLeft = createLucideIcon(__iconData12);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-right.mjs
-  var __iconData12 = {
+  var __iconData13 = {
     name: "chevron-right",
     size: 24,
     node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
   };
-  __iconData12.node;
-  var ChevronRight = createLucideIcon(__iconData12);
+  __iconData13.node;
+  var ChevronRight = createLucideIcon(__iconData13);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
-  var __iconData13 = {
+  var __iconData14 = {
     name: "chevron-up",
     size: 24,
     node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
   };
-  __iconData13.node;
-  var ChevronUp = createLucideIcon(__iconData13);
+  __iconData14.node;
+  var ChevronUp = createLucideIcon(__iconData14);
 
   // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
-  var __iconData14 = {
+  var __iconData15 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -827,11 +839,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData14.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData14);
+  __iconData15.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData15);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData15 = {
+  var __iconData16 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -840,11 +852,11 @@
     ],
     aliases: ["check-circle-2"]
   };
-  __iconData15.node;
-  var CircleCheck = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var CircleCheck = createLucideIcon(__iconData16);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
-  var __iconData16 = {
+  var __iconData17 = {
     name: "circle-exclamation-point",
     size: 24,
     node: [
@@ -854,11 +866,11 @@
     ],
     aliases: ["alert-circle", "circle-alert"]
   };
-  __iconData16.node;
-  var CircleExclamationPoint = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var CircleExclamationPoint = createLucideIcon(__iconData17);
 
   // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
-  var __iconData17 = {
+  var __iconData18 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -872,11 +884,11 @@
       ]
     ]
   };
-  __iconData17.node;
-  var Clipboard = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var Clipboard = createLucideIcon(__iconData18);
 
   // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData18 = {
+  var __iconData19 = {
     name: "copy",
     size: 24,
     node: [
@@ -884,11 +896,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData18.node;
-  var Copy = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var Copy = createLucideIcon(__iconData19);
 
   // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData19 = {
+  var __iconData20 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -896,11 +908,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData19.node;
-  var CornerDownLeft = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var CornerDownLeft = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData20 = {
+  var __iconData21 = {
     name: "download",
     size: 24,
     node: [
@@ -909,11 +921,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData20.node;
-  var Download = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var Download = createLucideIcon(__iconData21);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData21 = {
+  var __iconData22 = {
     name: "earth",
     size: 24,
     node: [
@@ -933,11 +945,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData21.node;
-  var Earth = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var Earth = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/external-link.mjs
-  var __iconData22 = {
+  var __iconData23 = {
     name: "external-link",
     size: 24,
     node: [
@@ -946,11 +958,11 @@
       ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", key: "a6xqqp" }]
     ]
   };
-  __iconData22.node;
-  var ExternalLink = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var ExternalLink = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -972,11 +984,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData23.node;
-  var EyeOff = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var EyeOff = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "file-text",
     size: 24,
     node: [
@@ -993,11 +1005,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData24.node;
-  var FileText = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var FileText = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -1012,11 +1024,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData25.node;
-  var FlaskConical = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var FlaskConical = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "info",
     size: 24,
     node: [
@@ -1025,11 +1037,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData26.node;
-  var Info = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Info = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1043,11 +1055,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData27.node;
-  var KeyRound = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var KeyRound = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1062,11 +1074,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData28.node;
-  var Keyboard = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var Keyboard = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "languages",
     size: 24,
     node: [
@@ -1078,11 +1090,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData29.node;
-  var Languages = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var Languages = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1091,21 +1103,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData30.node;
-  var ListFilter = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var ListFilter = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData31.node;
-  var LoaderCircle = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var LoaderCircle = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1114,11 +1126,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData32.node;
-  var Monitor = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var Monitor = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1131,11 +1143,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var MousePointer2 = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var MousePointer2 = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1149,11 +1161,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData34.node;
-  var Pencil = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pencil = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1169,11 +1181,11 @@
       ]
     ]
   };
-  __iconData35.node;
-  var PinOff = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var PinOff = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "pin",
     size: 24,
     node: [
@@ -1187,11 +1199,11 @@
       ]
     ]
   };
-  __iconData36.node;
-  var Pin = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var Pin = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData37 = {
+  var __iconData38 = {
     name: "plus",
     size: 24,
     node: [
@@ -1199,11 +1211,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData37.node;
-  var Plus = createLucideIcon(__iconData37);
+  __iconData38.node;
+  var Plus = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData38 = {
+  var __iconData39 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1213,11 +1225,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData38.node;
-  var RefreshCw = createLucideIcon(__iconData38);
+  __iconData39.node;
+  var RefreshCw = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
-  var __iconData39 = {
+  var __iconData40 = {
     name: "rotate-ccw-clock",
     size: 24,
     node: [
@@ -1227,11 +1239,11 @@
     ],
     aliases: ["history"]
   };
-  __iconData39.node;
-  var RotateCcwClock = createLucideIcon(__iconData39);
+  __iconData40.node;
+  var RotateCcwClock = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData40 = {
+  var __iconData41 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1239,11 +1251,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData40.node;
-  var RotateCcw = createLucideIcon(__iconData40);
+  __iconData41.node;
+  var RotateCcw = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
-  var __iconData41 = {
+  var __iconData42 = {
     name: "rotate-cw",
     size: 24,
     node: [
@@ -1251,11 +1263,11 @@
       ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
     ]
   };
-  __iconData41.node;
-  var RotateCw = createLucideIcon(__iconData41);
+  __iconData42.node;
+  var RotateCw = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData42 = {
+  var __iconData43 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1266,11 +1278,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData42.node;
-  var ScanLine = createLucideIcon(__iconData42);
+  __iconData43.node;
+  var ScanLine = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData43 = {
+  var __iconData44 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1283,11 +1295,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData43.node;
-  var ScanText = createLucideIcon(__iconData43);
+  __iconData44.node;
+  var ScanText = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData44 = {
+  var __iconData45 = {
     name: "search",
     size: 24,
     node: [
@@ -1295,11 +1307,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData44.node;
-  var Search = createLucideIcon(__iconData44);
+  __iconData45.node;
+  var Search = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData45 = {
+  var __iconData46 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1309,11 +1321,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData45.node;
-  var Settings2 = createLucideIcon(__iconData45);
+  __iconData46.node;
+  var Settings2 = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData46 = {
+  var __iconData47 = {
     name: "settings",
     size: 24,
     node: [
@@ -1327,11 +1339,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData46.node;
-  var Settings = createLucideIcon(__iconData46);
+  __iconData47.node;
+  var Settings = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData47 = {
+  var __iconData48 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1345,11 +1357,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData47.node;
-  var ShieldCheck = createLucideIcon(__iconData47);
+  __iconData48.node;
+  var ShieldCheck = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData48 = {
+  var __iconData49 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1364,20 +1376,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData48.node;
-  var SlidersHorizontal = createLucideIcon(__iconData48);
+  __iconData49.node;
+  var SlidersHorizontal = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData49 = {
+  var __iconData50 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData49.node;
-  var Square = createLucideIcon(__iconData49);
+  __iconData50.node;
+  var Square = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData50 = {
+  var __iconData51 = {
     name: "star",
     size: 24,
     node: [
@@ -1390,11 +1402,11 @@
       ]
     ]
   };
-  __iconData50.node;
-  var Star = createLucideIcon(__iconData50);
+  __iconData51.node;
+  var Star = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData51 = {
+  var __iconData52 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1405,11 +1417,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData51.node;
-  var TextCursorInput = createLucideIcon(__iconData51);
+  __iconData52.node;
+  var TextCursorInput = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData52 = {
+  var __iconData53 = {
     name: "trash",
     size: 24,
     node: [
@@ -1421,11 +1433,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData52.node;
-  var Trash = createLucideIcon(__iconData52);
+  __iconData53.node;
+  var Trash = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData53 = {
+  var __iconData54 = {
     name: "upload",
     size: 24,
     node: [
@@ -1434,11 +1446,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData53.node;
-  var Upload = createLucideIcon(__iconData53);
+  __iconData54.node;
+  var Upload = createLucideIcon(__iconData54);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData54 = {
+  var __iconData55 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1453,11 +1465,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData54.node;
-  var Volume2 = createLucideIcon(__iconData54);
+  __iconData55.node;
+  var Volume2 = createLucideIcon(__iconData55);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData55 = {
+  var __iconData56 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1478,11 +1490,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData55.node;
-  var WandSparkles = createLucideIcon(__iconData55);
+  __iconData56.node;
+  var WandSparkles = createLucideIcon(__iconData56);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData56 = {
+  var __iconData57 = {
     name: "x",
     size: 24,
     node: [
@@ -1490,8 +1502,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData56.node;
-  var X = createLucideIcon(__iconData56);
+  __iconData57.node;
+  var X = createLucideIcon(__iconData57);
 
   // src/shared/catalog.ts
   var engines = {
@@ -1967,6 +1979,21 @@
   function isTargetText(text, target, hint) {
     let page = normalizeLang(hint), script = dominantScript(text);
     return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" ? simplifiedHan.test(text) ? !1 : page === "zh-TW" || traditionalHan.test(text) : !traditionalHan.test(text) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
+  }
+  function detectPageLanguageSync(htmlLang, sampleText) {
+    let declared = normalizeLang(htmlLang), trimmed = sampleText.trim();
+    if (!trimmed) return { lang: declared, needsAsync: !1 };
+    let script = dominantScript(trimmed);
+    if (declared && (!script || isScriptCompatible(script, declared)))
+      return { lang: declared, needsAsync: !1 };
+    let single = script ? SINGLE_SCRIPT_LANG[script] : void 0;
+    return single ? { lang: single, needsAsync: !1 } : { lang: void 0, needsAsync: !0 };
+  }
+  async function detectPageLanguage(htmlLang, sampleText) {
+    let sync = detectPageLanguageSync(htmlLang, sampleText);
+    if (!sync.needsAsync) return sync.lang;
+    let trimmed = sampleText.trim(), script = dominantScript(trimmed);
+    return script === "han" ? traditionalHan.test(trimmed) && !simplifiedHan.test(trimmed) ? "zh-TW" : "zh-CN" : scriptDefault(script, trimmed);
   }
 
   // src/shared/errors.ts
@@ -2648,6 +2675,8 @@
       enhance: !0,
       cache: !0,
       autoTranslate: !1,
+      alwaysTranslateLanguages: [],
+      neverTranslateLanguages: [],
       rules: [],
       glossary: [],
       shortcuts: { enabled: !0, bindings: {} }
@@ -2677,6 +2706,23 @@
   function matchingRule(rules, host) {
     let name = host.toLowerCase();
     return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
+  }
+  function languageRuleAction(settings, lang) {
+    return settings.neverTranslateLanguages.includes(lang) ? "never" : settings.alwaysTranslateLanguages.includes(lang) ? "always" : "default";
+  }
+  function updateLanguageRule(settings, lang, action) {
+    let alwaysTranslateLanguages = settings.alwaysTranslateLanguages.filter((code) => code !== lang), neverTranslateLanguages = settings.neverTranslateLanguages.filter((code) => code !== lang);
+    return action === "always" ? alwaysTranslateLanguages.push(lang) : action === "never" && neverTranslateLanguages.push(lang), { alwaysTranslateLanguages, neverTranslateLanguages };
+  }
+  function shouldAutoTranslatePage(settings, rule, detected) {
+    return rule ? rule.action === "auto" : !detected || settings.neverTranslateLanguages.includes(detected) || detected === settings.target ? !1 : settings.alwaysTranslateLanguages.includes(detected);
+  }
+  function normalizeLangList(raw) {
+    if (!Array.isArray(raw)) return [];
+    let seen = /* @__PURE__ */ new Set();
+    for (let item of raw.slice(0, langCodes.length * 2))
+      typeof item == "string" && langCodes.includes(item) && seen.add(item);
+    return [...seen];
   }
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
@@ -2715,7 +2761,10 @@
           selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
         };
       }
-    if (Array.isArray(value.rules))
+    let neverLangs = normalizeLangList(value.neverTranslateLanguages), neverSet = new Set(neverLangs);
+    if (result.neverTranslateLanguages = neverLangs, result.alwaysTranslateLanguages = normalizeLangList(value.alwaysTranslateLanguages).filter(
+      (code) => !neverSet.has(code)
+    ), Array.isArray(value.rules))
       for (let raw of value.rules.slice(0, 500)) {
         if (!record(raw)) continue;
         let domain = normalizeDomain(clean(raw.domain));
@@ -2767,7 +2816,9 @@
       action: r3.action === "auto" ? "manual" : r3.action,
       // A remote settings file cannot convert page text into an automatic caption feed.
       captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.autoTranslate = current3.autoTranslate, s3.shortcuts = current3.shortcuts, s3.minuteLimits = current3.minuteLimits, s3;
+    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.autoTranslate = current3.autoTranslate, s3.alwaysTranslateLanguages = [...current3.alwaysTranslateLanguages], s3.neverTranslateLanguages = s3.neverTranslateLanguages.filter(
+      (code) => !s3.alwaysTranslateLanguages.includes(code)
+    ), s3.shortcuts = current3.shortcuts, s3.minuteLimits = current3.minuteLimits, s3;
   }
   function choose(s3, zh2, en) {
     return s3.locale === "zh" ? zh2 : en;
@@ -3237,11 +3288,23 @@
   }
   var blank = { domain: "", action: "manual", include: "", exclude: "" };
   function Sites({ userscript = !0 } = {}) {
-    let { s: s3, save, toast, t: t3, error, config } = useSession(), [form, set] = s2(blank), [edit, setEdit] = s2(""), [search, filter] = s2(""), actions2 = [
+    let { s: s3, save, toast, t: t3, error, config } = useSession(), [form, set] = s2(blank), [edit, setEdit] = s2(""), [search, filter] = s2(""), [selectedLang, setSelectedLang] = s2(() => s3.target === "ja" ? "en" : "ja"), [langMode, setLangMode] = s2("always"), actions2 = [
       ["manual", t3("手动", "Manual")],
       ["auto", t3("自动翻译", "Automatic")],
       ["never", t3("禁用", "Disabled")]
+    ], languageEntries = [
+      ...s3.alwaysTranslateLanguages.map((code) => ({ code, action: "always" })),
+      ...s3.neverTranslateLanguages.map((code) => ({ code, action: "never" }))
     ];
+    async function applyLanguageRule(code, nextAction) {
+      try {
+        nextAction === "always" && !config.approved && await confirmProvider(s3), await save(updateLanguageRule(s3, code, nextAction)), toast(
+          nextAction === "default" ? t3("已移除语言规则", "Language rule removed") : t3("语言规则已保存", "Language rule saved")
+        );
+      } catch (e3) {
+        error(e3);
+      }
+    }
     async function submit() {
       let domain = normalizeDomain(form.domain);
       if (!domain) {
@@ -3271,10 +3334,115 @@
       /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
         /* @__PURE__ */ a3("h1", { children: t3("站点规则", "Site rules") }),
         /* @__PURE__ */ a3("p", { children: t3(
-          "精确域名优先于通配符。通配符仅匹配子域名。",
-          "Exact matches take precedence. Wildcards cover subdomains only."
+          "精确域名优先于通配符，站点规则优先于语言规则。",
+          "Exact domains take precedence over wildcards, and domain rules override language rules."
         ) })
       ] }) }),
+      /* @__PURE__ */ a3("section", { class: "card stack", "data-section": "language-rules", children: [
+        /* @__PURE__ */ a3("h2", { children: [
+          /* @__PURE__ */ a3(Languages, { size: 18 }),
+          t3("语言规则", "Language rules"),
+          " · ",
+          languageEntries.length
+        ] }),
+        /* @__PURE__ */ a3("small", { children: t3(
+          "按检测到的网页语言自动翻译或排除。若该语言已是目标语言，不会自动翻译。",
+          "Automatically translate or exclude pages by detected language. Pages already in the target language are never auto-translated."
+        ) }),
+        /* @__PURE__ */ a3("div", { class: "form-grid", children: [
+          /* @__PURE__ */ a3("label", { class: "field", children: [
+            t3("网页语言", "Page language"),
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                "aria-label": t3("网页语言", "Page language"),
+                value: selectedLang,
+                onChange: (e3) => setSelectedLang(e3.currentTarget.value),
+                children: Object.keys(languages).map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "field", children: [
+            /* @__PURE__ */ a3("span", { children: t3("语言行为", "Language action") }),
+            /* @__PURE__ */ a3(
+              Tabs,
+              {
+                value: langMode,
+                label: t3("语言行为", "Language action"),
+                items: [
+                  ["always", t3("总是翻译", "Always translate")],
+                  ["never", t3("从不翻译", "Never translate")]
+                ],
+                onSelect: (mode) => setLangMode(mode)
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+          /* @__PURE__ */ a3("small", { children: langMode === "always" ? t3(
+            `匹配语言的网页文字将自动交给 ${engine(s3.provider).name} 处理。`,
+            `Matching pages will automatically send text to ${engine(s3.provider).name}.`
+          ) : t3(
+            "排除列表中的语言不会自动翻译，但仍可随时手动翻译。",
+            "Excluded languages never auto-translate, though you can still translate manually."
+          ) }),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "primary",
+              onClick: () => {
+                applyLanguageRule(selectedLang, langMode);
+              },
+              children: [
+                /* @__PURE__ */ a3(Plus, { size: 16 }),
+                t3("添加语言", "Add language")
+              ]
+            }
+          )
+        ] }),
+        languageEntries.length ? languageEntries.map(({ code, action }) => /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("div", { children: [
+            /* @__PURE__ */ a3("b", { children: languageName(code, s3.locale) }),
+            /* @__PURE__ */ a3("small", { children: action === "always" ? t3("总是翻译", "Always translate") : t3("从不翻译", "Never translate") })
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "actions", children: [
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "icon-button",
+                title: action === "always" ? t3("切换为从不翻译", "Switch to never translate") : t3("切换为总是翻译", "Switch to always translate"),
+                "aria-label": action === "always" ? t3("切换为从不翻译", "Switch to never translate") : t3("切换为总是翻译", "Switch to always translate"),
+                onClick: () => {
+                  applyLanguageRule(code, action === "always" ? "never" : "always");
+                },
+                children: /* @__PURE__ */ a3(ArrowLeftRight, { size: 16 })
+              }
+            ),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "icon-button",
+                title: t3("删除", "Delete"),
+                "aria-label": t3("删除", "Delete"),
+                onClick: () => {
+                  applyLanguageRule(code, "default");
+                },
+                children: /* @__PURE__ */ a3(Trash, { size: 16 })
+              }
+            )
+          ] })
+        ] }, `lang-rule-${code}`)) : /* @__PURE__ */ a3("div", { class: "empty", children: [
+          /* @__PURE__ */ a3(Languages, { size: 28 }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "暂无语言规则。添加语言后，无需逐个配置网站域名。",
+            "No language rules yet. Add a language to avoid configuring every domain."
+          ) })
+        ] }, "lang-empty")
+      ] }),
       /* @__PURE__ */ a3("section", { class: "card stack", children: [
         /* @__PURE__ */ a3("h2", { children: edit ? t3("编辑规则", "Edit rule") : t3("新增规则", "New rule") }),
         /* @__PURE__ */ a3("div", { class: "form-grid", children: [
@@ -13405,6 +13573,73 @@
     ] });
   }
 
+  // src/content/page-language.ts
+  var SAMPLE_EXCLUDED = [
+    "[data-open-translate]",
+    "head",
+    "script",
+    "style",
+    "noscript",
+    "template",
+    "svg",
+    "math",
+    "iframe",
+    "object",
+    "canvas",
+    "audio",
+    "video",
+    "pre",
+    "code",
+    "kbd",
+    "samp",
+    "textarea",
+    "input",
+    "select",
+    "option",
+    "datalist",
+    "[role=textbox]",
+    "[contenteditable]:not([contenteditable=false])",
+    "[hidden]",
+    "[inert]",
+    "[aria-hidden=true]",
+    ".sr-only",
+    ".visually-hidden"
+  ].join(",");
+  function isHiddenElement(el) {
+    if (el instanceof HTMLElement && el.hidden) return !0;
+    if (typeof getComputedStyle != "function") return !1;
+    try {
+      let style = getComputedStyle(el);
+      return style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse";
+    } catch {
+      return !1;
+    }
+  }
+  function collectSample(root, maxChars, maxNodes) {
+    let parts = [], total = 0, visited = 0, walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (; visited < maxNodes && total < maxChars; ) {
+      let node = walker.nextNode();
+      if (!node) break;
+      visited++;
+      let parent = node.parentElement;
+      if (!parent || parent.closest(SAMPLE_EXCLUDED) || isHiddenElement(parent)) continue;
+      let text = (node.nodeValue ?? "").replace(/\s+/g, " ").trim();
+      if (!text || !hasWords(text)) continue;
+      let remaining = maxChars - total, slice = text.length > remaining ? text.slice(0, remaining) : text;
+      parts.push(slice), total += slice.length + 1;
+    }
+    return parts.join(" ").trim();
+  }
+  function samplePageText(maxChars = 1200, maxNodes = 300) {
+    if (typeof document > "u" || !document.body) return "";
+    let primary = document.querySelector('main,[role="main"],article');
+    if (primary && !primary.closest(SAMPLE_EXCLUDED) && !isHiddenElement(primary)) {
+      let focused = collectSample(primary, maxChars, maxNodes);
+      if (focused.length >= 80) return focused;
+    }
+    return collectSample(document.body, maxChars, maxNodes);
+  }
+
   // src/content/twitter-profile.ts
   var months = "January February March April May June July August September October November December".split(" "), actions = {
     Message: "私信|私訊",
@@ -17264,7 +17499,7 @@ registerProcessor(
           "No captions detected yet. Enable CC, or try English audio translation for burned-in text."
         )
       )
-    ), manualCaptions, pageRequested = !1, voice, t3 = (zh2, en) => choose(active2.settings, zh2, en);
+    ), manualCaptions, pageRequested = !1, voice, routeKey = () => location.pathname + location.search + location.hash, currentRoute2 = routeKey(), manualStopRoute, detectSeq = 0, detectRetry = 0, initialSample = samplePageText(), initialDetection = detectPageLanguageSync(document.documentElement.lang, initialSample), detected = initialDetection.lang, t3 = (zh2, en) => choose(active2.settings, zh2, en);
     function syncCaptions(restart = !1) {
       let { settings: s3, rule, blocked, approved: approved2 } = active2, linked = pageRequested && reader.running && s3.pageCaptions && supportsPageCaptions(rule), mode = !approved2 || blocked || voice || manualCaptions === !1 ? "off" : manualCaptions || s3.subtitles && linked ? "manual" : s3.subtitles ? "auto" : linked ? "page" : "off";
       captions.setMode(mode, restart);
@@ -17279,8 +17514,26 @@ registerProcessor(
         captions: captionsOn(),
         voice: voice ? !0 : document.querySelector("video,audio") ? !1 : void 0,
         blocked: active2.blocked,
-        detected: normalizeLang(document.documentElement.lang)
+        detected
       };
+    }
+    function maybeAutoTranslate() {
+      active2.approved && !active2.blocked && !reader.running && manualStopRoute !== routeKey() && shouldAutoTranslatePage(active2.settings, active2.rule, detected) && (reader.start(), syncCaptions(), update());
+    }
+    async function refreshLanguage(allowEmptyRetry = !1) {
+      clearTimeout(detectRetry), detectRetry = 0;
+      let seq = ++detectSeq, htmlLang = document.documentElement.lang, sample = samplePageText();
+      !sample && allowEmptyRetry && (detectRetry = window.setTimeout(() => {
+        detectRetry = 0, refreshLanguage(!1);
+      }, 150));
+      let next = await detectPageLanguage(htmlLang, sample);
+      if (seq !== detectSeq) return;
+      let changed = next !== detected;
+      detected = next, changed && update(), maybeAutoTranslate();
+    }
+    function onRoute() {
+      let next = routeKey();
+      next !== currentRoute2 && (currentRoute2 = next, manualStopRoute = void 0, refreshLanguage(!0));
     }
     function update() {
       overlay.update(
@@ -17326,10 +17579,12 @@ registerProcessor(
       endHover();
       let before = active2, s3 = next.settings;
       active2 = next;
+      let wasAuto = shouldAutoTranslatePage(before.settings, before.rule, detected), isAuto = shouldAutoTranslatePage(next.settings, next.rule, detected);
+      !initial && !wasAuto && isAuto && (manualStopRoute = void 0);
       let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
       voice && (next.blocked || !next.approved || changed || rescan || before.settings.mode !== s3.mode || before.settings.subtitles !== s3.subtitles) && stopVoice();
       let resetCaptions = changed || rescan || before.settings.cache !== s3.cache || before.settings.captionPreload !== s3.captionPreload || JSON.stringify(before.settings.glossary) !== JSON.stringify(s3.glossary);
-      (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
+      (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || isAuto && (initial || !wasAuto) && manualStopRoute !== routeKey() ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
     }
     function authorized(run) {
       if (active2.blocked) {
@@ -17371,7 +17626,8 @@ registerProcessor(
         ]);
         commands = nextCommands, apply(effective(nextConfig));
       }
-      if (name === "settings" || name === "status") return state();
+      if (name === "settings" || name === "status")
+        return name === "status" && routeKey() !== currentRoute2 && onRoute(), state();
       if (name === "mode")
         return overlay.info(
           active2.settings.mode === "dual" ? t3("已切换为双语对照", "Switched to bilingual mode") : t3("已切换为仅译文", "Switched to translation-only mode")
@@ -17388,13 +17644,13 @@ registerProcessor(
           overlay.preview(sel.text, sel.rect, void 0, sel);
         }) : overlay.info(t3("请先选择一段文字。", "Select some text first.")), state();
       }
-      return name === "stop" || name === "toggle" && reader.running ? (endHover(), reader.stop(), pageRequested = !1, syncCaptions(), overlay.dismiss(), update(), state()) : (authorized(() => {
+      return name === "stop" || name === "toggle" && reader.running ? (endHover(), reader.stop(), manualStopRoute = routeKey(), pageRequested = !1, syncCaptions(), overlay.dismiss(), update(), state()) : (authorized(() => {
         name === "voice" ? listen() : name === "captions" ? (voice && stopVoice(), manualCaptions = !captionsOn(), syncCaptions(), overlay.info(
           captions.enabled ? t3(
             "双语字幕已开启，请打开播放器字幕。",
             "Bilingual mode on. Enable captions in your player."
           ) : t3("双语字幕已关闭", "Bilingual captions off")
-        )) : name === "retry" ? reader.retry() : (name === "start" || name === "toggle" || name === "full") && (pageRequested = !0, reader.start(name === "full" ? "full" : active2.settings.scope), syncCaptions()), update();
+        )) : name === "retry" ? reader.retry() : (name === "start" || name === "toggle" || name === "full") && (manualStopRoute = void 0, pageRequested = !0, reader.start(name === "full" ? "full" : active2.settings.scope), syncCaptions()), update();
       }), state());
     }
     document.addEventListener("mouseup", (e3) => {
@@ -17449,7 +17705,20 @@ registerProcessor(
         }
         e3.timeStamp - lastTime > 480 && (spaces = 0), lastTime = e3.timeStamp, ++spaces === 3 && (spaces = 0, write2(!0));
       }
-    }), !0, apply(active2, !0), action;
+    }), window.navigation?.addEventListener("currententrychange", onRoute), window.addEventListener("popstate", onRoute), window.addEventListener("hashchange", onRoute), window.navigation || document.addEventListener(
+      "click",
+      (e3) => {
+        !e3.isTrusted || e3.button !== 0 || e3.defaultPrevented || window.setTimeout(onRoute, 50);
+      },
+      { capture: !0, passive: !0 }
+    ), typeof MutationObserver == "function" && new MutationObserver(() => {
+      refreshLanguage(!1);
+    }).observe(document.documentElement, {
+      attributes: !0,
+      attributeFilter: ["lang"]
+    }), !0, apply(active2, !0), initialDetection.needsAsync ? refreshLanguage(!1) : !initialSample && document.readyState === "loading" && document.addEventListener("DOMContentLoaded", () => {
+      refreshLanguage(!1);
+    }, { once: !0 }), action;
   }
 
   // src/background/queue.ts
@@ -18511,7 +18780,7 @@ registerProcessor(
     run,
     open
   }) {
-    let { config, s: s3, t: t3, save, error } = useSession(), rule = matchingRule(s3.rules, page.host), target = rule?.target ?? s3.target, auto = rule?.action === "auto", disabled = rule?.action === "never", toggleKey = formatCompactShortcut(
+    let { config, s: s3, t: t3, save, error } = useSession(), rule = matchingRule(s3.rules, page.host), target = rule?.target ?? s3.target, detected = page.detected, detectedName = detected ? languageName(detected, s3.locale) : "", langAction = detected ? languageRuleAction(s3, detected) : "default", auto = rule?.action === "auto", disabled = rule?.action === "never", toggleKey = formatCompactShortcut(
       effectiveUserscriptBinding(s3.shortcuts, "toggle", rule?.disableShortcuts)
     ), autoLabel = t3("总是翻译此网站", "Always translate this site"), captionLabel = t3("双语字幕", "Bilingual captions"), enhanceLabel = t3("增强翻译", "Translation enhancements");
     async function changeRule(change) {
@@ -18529,6 +18798,23 @@ registerProcessor(
         await save({}, { approve: !0 });
       }
       await changeRule({ action: enabled ? "auto" : "manual" });
+    }
+    async function changeLanguageRule(nextAction) {
+      if (!detected) return;
+      let patch = updateLanguageRule(s3, detected, nextAction);
+      if (nextAction === "always" && !config.approved) {
+        let name = engine(s3.provider).name;
+        if (!window.confirm(
+          t3(
+            `后续访问${detectedName}网页时，自动将待译文字发送至 ${name}？`,
+            `Automatically send text from ${detectedName} pages to ${name}?`
+          )
+        ))
+          return;
+        await save(patch, { approve: !0 });
+        return;
+      }
+      await save(patch);
     }
     let ActionIcon = page.running ? RotateCcw : Languages, actions2 = [
       [ScanText, t3("文本", "Text"), "text"],
@@ -18666,6 +18952,34 @@ registerProcessor(
             }
           )
         ] }),
+        detected ? /* @__PURE__ */ a3($, { children: [
+          /* @__PURE__ */ a3("div", { class: "pref", children: [
+            /* @__PURE__ */ a3(Languages, { size: 16 }),
+            /* @__PURE__ */ a3("span", { children: t3(`总是翻译${detectedName}`, `Always translate ${detectedName}`) }),
+            /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3(`总是翻译${detectedName}`, `Always translate ${detectedName}`),
+                checked: langAction === "always",
+                disabled: disabled || detected === target && langAction !== "always",
+                onChange: (v3) => changeLanguageRule(v3 ? "always" : "default").catch(error)
+              }
+            )
+          ] }, "lang-always"),
+          /* @__PURE__ */ a3("div", { class: "pref", children: [
+            /* @__PURE__ */ a3(Ban, { size: 16 }),
+            /* @__PURE__ */ a3("span", { children: t3(`从不翻译${detectedName}`, `Never translate ${detectedName}`) }),
+            /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3(`从不翻译${detectedName}`, `Never translate ${detectedName}`),
+                checked: langAction === "never",
+                disabled,
+                onChange: (v3) => changeLanguageRule(v3 ? "never" : "default").catch(error)
+              }
+            )
+          ] }, "lang-never")
+        ] }) : null,
         /* @__PURE__ */ a3("div", { class: "pref", children: [
           /* @__PURE__ */ a3(Captions, { size: 16 }),
           /* @__PURE__ */ a3("span", { children: captionLabel }),
@@ -23407,9 +23721,17 @@ select.control {
 }
 .ot-app .pref > svg {
   color: var(--muted);
+  flex: none;
 }
 .ot-app .pref > span {
   margin-right: auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+}
+.ot-app .pref > .switch {
   flex: none;
 }
 .ot-quick .pref .select-wrap {
@@ -23872,6 +24194,7 @@ lucide-preact/dist/esm/icons/arrow-left.mjs:
 lucide-preact/dist/esm/icons/arrow-right.mjs:
 lucide-preact/dist/esm/icons/arrow-up-right.mjs:
 lucide-preact/dist/esm/icons/audio-lines.mjs:
+lucide-preact/dist/esm/icons/ban.mjs:
 lucide-preact/dist/esm/icons/book-open.mjs:
 lucide-preact/dist/esm/icons/captions.mjs:
 lucide-preact/dist/esm/icons/check.mjs:
