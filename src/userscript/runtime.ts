@@ -34,7 +34,7 @@ function library() {
   const items = read<Bookmark[]>(libraryKey)
   return Array.isArray(items) ? items : []
 }
-type Group = { controller: AbortController; users: number }
+type Group = { controller: AbortController; users: number; workspace: boolean }
 
 /** One instance per top-level document. All privileged operations stay in
  * the script sandbox. Nothing is exposed on window or a DOM message channel. */
@@ -71,6 +71,14 @@ export class ManagerRuntime {
     this.groups.clear()
     this.queue.clear()
   }
+  private stopPage() {
+    for (const [key, group] of Array.from(this.groups.entries())) {
+      if (!group.workspace) {
+        this.groups.delete(key)
+        group.controller.abort()
+      }
+    }
+  }
   private refresh() {
     const next = storedState()
     if (JSON.stringify(next) !== JSON.stringify(this.state)) this.apply(next, true)
@@ -81,14 +89,18 @@ export class ManagerRuntime {
     const after = next.settings
     this.queue.setLimits(after.minuteLimits)
     const blocked = matchingRule(after.rules, location.hostname)?.action === 'never'
-    if (blocked || !approved(next) || next.connectionId !== old.connectionId) this.stop()
-    else if (
-      before.cache !== after.cache ||
-      before.enhance !== after.enhance ||
-      before.tone !== after.tone ||
-      JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)
-    )
-      this.queue.clear()
+    if (!approved(next) || next.connectionId !== old.connectionId) {
+      this.stop()
+    } else {
+      if (blocked) this.stopPage()
+      if (
+        before.cache !== after.cache ||
+        before.enhance !== after.enhance ||
+        before.tone !== after.tone ||
+        JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)
+      )
+        this.queue.clear()
+    }
     this.state = next
     this.snapshot = publicConfig(next)
     this.onChange?.(this.snapshot, remote)
@@ -101,11 +113,13 @@ export class ManagerRuntime {
   }
   private async remote(data: Batch) {
     const { provider, connectionId, text, source, target, hint, group } = data
+    const workspace = data.workspace === true || data.serviceTest === true
     const state = this.state
     const s = state.settings
     if (state.connectionId !== connectionId || s.provider !== provider) throw new Error('changed')
     if (!approved(state)) throw new Error('consent')
-    if (matchingRule(s.rules, location.hostname)?.action === 'never') throw new Error('blocked')
+    if (!workspace && matchingRule(s.rules, location.hostname)?.action === 'never')
+      throw new Error('blocked')
     if (!text.trim() || text.length > 30000) throw new Error('length')
     if (data.serviceTest && text !== serviceSample) throw new Error('invalid')
     const profile = s.profiles[provider]
@@ -114,7 +128,12 @@ export class ManagerRuntime {
       s.glossary,
       target,
     )
-    const record = this.groups.get(group) ?? { controller: new AbortController(), users: 0 }
+    const record = this.groups.get(group) ?? {
+      controller: new AbortController(),
+      users: 0,
+      workspace,
+    }
+    if (!workspace) record.workspace = false
     record.users++
     this.groups.set(group, record)
     try {

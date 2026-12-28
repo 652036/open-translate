@@ -917,4 +917,55 @@ describe('background storage and service worker', () => {
     await new Promise((r) => setTimeout(r, 25))
     assert.equal((await storage.readState()).settings.mode, 'dual')
   })
+
+  test('background worker ignores client-supplied workspace flag from untrusted content scripts on never-ruled hosts', async () => {
+    setMockFetch(async () => googleOkResponse('你好，世界！'))
+    const saved = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: {
+        patch: {
+          provider: 'google',
+          cache: false,
+          enhance: false,
+          rules: [{ domain: 'secret.internal', action: 'never' }],
+        },
+        approve: true,
+      },
+    })
+    assert.equal(saved.ok, true)
+    const connectionId = saved.value!.settings.connectionId!
+
+    const spoofed = await env.dispatchMessage(
+      {
+        type: 'translate',
+        data: {
+          text: 'Hello',
+          provider: 'google',
+          connectionId,
+          source: 'en',
+          target: 'zh-CN',
+          group: 'spoof-1',
+          workspace: true,
+        },
+      },
+      { url: 'https://secret.internal/private', tab: { id: 9 } as chrome.tabs.Tab },
+    )
+    assert.equal(spoofed.ok, false)
+    assert.equal(spoofed.error, 'blocked')
+
+    const trusted = await env.dispatchMessage<{ text: string }>({
+      type: 'translate',
+      data: {
+        text: 'Hello',
+        provider: 'google',
+        connectionId,
+        source: 'en',
+        target: 'zh-CN',
+        group: 'ext-1',
+        workspace: true,
+      },
+    })
+    assert.equal(trusted.ok, true)
+    assert.equal(trusted.value?.text, '你好，世界！')
+  })
 })

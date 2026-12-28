@@ -220,6 +220,125 @@ test('Services validates minute limits, saves provider config, tests translation
   }
 })
 
+test('Services cancels active testSavedService on unmount and skips post-unmount state updates', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#services' })
+  const chromeEnv = installChromeFake()
+  try {
+    let config: Config = {
+      settings: defaults('en-US'),
+      approved: true,
+      configured: [],
+    }
+    const cancelledGroups: string[] = []
+    const translateBatches: Array<{ group: string; serviceTest?: boolean; workspace?: boolean }> = []
+    let resolveTranslate!: (
+      reply: { ok: true; value: { text: string } } | { ok: false; error: string },
+    ) => void
+    let resolveSave: ((reply: { ok: true; value: Config }) => void) | undefined
+    let holdSave = false
+
+    chromeEnv.setRuntimeSendHandler((msg) => {
+      const m = msg as { type: string; data: unknown }
+      if (m.type === 'config') return { ok: true, value: structuredClone(config) }
+      if (m.type === 'save') {
+        const { patch, approve } = m.data as { patch: Partial<Config['settings']>; approve?: boolean }
+        config = {
+          ...config,
+          settings: { ...config.settings, ...patch },
+          approved: approve ? true : config.approved,
+        }
+        if (holdSave) {
+          return new Promise((resolve) => {
+            resolveSave = resolve
+          })
+        }
+        return { ok: true, value: structuredClone(config) }
+      }
+      if (m.type === 'translate') {
+        translateBatches.push(m.data as { group: string; serviceTest?: boolean; workspace?: boolean })
+        return new Promise((resolve) => {
+          resolveTranslate = resolve
+        })
+      }
+      if (m.type === 'cancel') {
+        cancelledGroups.push(m.data as string)
+        return { ok: true, value: true }
+      }
+      return { ok: true, value: true }
+    })
+
+    const { Provider } = await import('../../src/ui/common')
+    const { Services } = await import('../../src/ui/services')
+
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    // 1) Unmounting while testSavedService is in flight cancels the exact group ID and ignores late resolution/rejection.
+    for (const lateReply of [
+      { ok: true as const, value: { text: '你好，世界！' } },
+      { ok: false as const, error: 'cancelled' },
+    ]) {
+      cancelledGroups.length = 0
+      translateBatches.length = 0
+      render(
+        <Provider>
+          <Services requested="google" />
+        </Provider>,
+        container,
+      )
+      await flush(20)
+
+      const saveBtn = container.querySelector<HTMLButtonElement>('button.primary[aria-busy]')
+      assert.ok(saveBtn)
+      saveBtn.dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+      await flush(20)
+
+      assert.equal(translateBatches.length, 1)
+      assert.equal(translateBatches[0].serviceTest, true)
+      assert.equal(translateBatches[0].workspace, true)
+      assert.equal(cancelledGroups.length, 0)
+
+      // Unmount Services while testSavedService is still pending.
+      render(null, container)
+      await flush(15)
+      assert.deepEqual(cancelledGroups, [translateBatches[0].group])
+
+      // Late settlement after unmount must not throw or re-render.
+      resolveTranslate(lateReply)
+      await flush(20)
+      assert.equal(container.innerHTML, '')
+    }
+
+    // 2) Unmounting while save() is in flight does not start testSavedService.
+    holdSave = true
+    cancelledGroups.length = 0
+    translateBatches.length = 0
+    render(
+      <Provider>
+        <Services requested="google" />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+
+    const saveBtn = container.querySelector<HTMLButtonElement>('button.primary[aria-busy]')
+    assert.ok(saveBtn)
+    saveBtn.dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    await flush(20)
+    assert.ok(resolveSave)
+
+    render(null, container)
+    await flush(15)
+    resolveSave({ ok: true, value: structuredClone(config) })
+    await flush(20)
+    assert.equal(translateBatches.length, 0)
+    assert.equal(cancelledGroups.length, 0)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})
+
 test('Glossary, Library, SettingsPage, Sites, Privacy, and Documents render and mutate state', async () => {
   const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#glossary' })
   const chromeEnv = installChromeFake()

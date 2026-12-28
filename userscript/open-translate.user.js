@@ -11852,7 +11852,8 @@
       target,
       text: serviceSample,
       group,
-      serviceTest: !0
+      serviceTest: !0,
+      workspace: !0
     })).text;
   }
   async function translate(...args) {
@@ -11871,6 +11872,7 @@
       group,
       hint,
       realtime: options.realtime,
+      workspace: options.workspace,
       previous: s3.profiles[s3.provider]?.context ? options.previous : void 0,
       webPrevious: s3.profiles[s3.provider]?.pageContext ? options.webPrevious : void 0,
       webLabel: options.webLabel,
@@ -12493,7 +12495,11 @@
 
   // src/ui/services.tsx
   function Services({ requested }) {
-    let { s: s3, config, t: t3, save, toast, error } = useSession(), initial = engineIds.find((id2) => id2 === requested) ?? s3.provider, [id, select] = s2(initial), def = engine(id), profile = s3.profiles[id], [url, setURL] = s2(endpoint(id, profile)), [model2, setModel] = s2(profile?.model ?? def.model ?? ""), [region2, setRegion] = s2(profile?.region ?? ""), [guide, setGuide] = s2(profile?.guide ?? ""), [context, setContextual] = s2(!!profile?.context), [pageContext, setPageContext] = s2(!!profile?.pageContext), [selectionContext, setSelectionContext] = s2(!!profile?.selectionContext), [minuteLimit, setMinuteLimit] = s2(webProvider(id) ? String(s3.minuteLimits[id] ?? "") : ""), [token, setToken] = s2(), [savedKey, setSavedKey] = s2(""), [failure, setFailure] = s2(""), [result, setResult] = s2(""), [busy, setBusy] = s2(!1), [loadingModels, setLoadingModels] = s2(!1), address2 = url.trim(), known = config.configured.includes(id) && address2 === endpoint(id, profile), credential = () => token?.trim() ?? (known ? scriptBridge().keyFor(id, address2) : void 0), native = id === "native", credentials = !["native", "google", "bing", "mymemory"].includes(id);
+    let { s: s3, config, t: t3, save, toast, error } = useSession(), initial = engineIds.find((id2) => id2 === requested) ?? s3.provider, [id, select] = s2(initial), def = engine(id), profile = s3.profiles[id], [url, setURL] = s2(endpoint(id, profile)), [model2, setModel] = s2(profile?.model ?? def.model ?? ""), [region2, setRegion] = s2(profile?.region ?? ""), [guide, setGuide] = s2(profile?.guide ?? ""), [context, setContextual] = s2(!!profile?.context), [pageContext, setPageContext] = s2(!!profile?.pageContext), [selectionContext, setSelectionContext] = s2(!!profile?.selectionContext), [minuteLimit, setMinuteLimit] = s2(webProvider(id) ? String(s3.minuteLimits[id] ?? "") : ""), [token, setToken] = s2(), [savedKey, setSavedKey] = s2(""), [failure, setFailure] = s2(""), [result, setResult] = s2(""), [busy, setBusy] = s2(!1), [loadingModels, setLoadingModels] = s2(!1), mounted = _2(!0), testGroup = _2(null);
+    y2(() => (mounted.current = !0, () => {
+      mounted.current = !1, testGroup.current && (cancel(testGroup.current), testGroup.current = null);
+    }), []);
+    let address2 = url.trim(), known = config.configured.includes(id) && address2 === endpoint(id, profile), credential = () => token?.trim() ?? (known ? scriptBridge().keyFor(id, address2) : void 0), native = id === "native", credentials = !["native", "google", "bing", "mymemory"].includes(id);
     y2(() => {
       setMinuteLimit(webProvider(id) ? String(s3.minuteLimits[id] ?? "") : "");
     }, [id, s3.minuteLimits.google, s3.minuteLimits.bing]), d2(() => {
@@ -12561,10 +12567,10 @@
         return;
       }
       setFailure(""), setBusy(!0);
-      let applied = !1;
+      let group = null, applied = !1;
       try {
         if (def.model && !model2.trim()) throw new Error("model");
-        await grantService(id, address2);
+        if (await grantService(id, address2), !mounted.current) return;
         let newProfile = {
           url: def.custom ? address2 : void 0,
           model: model2.trim(),
@@ -12577,14 +12583,19 @@
           { provider: id, profiles, ...limits },
           { secret: token?.trim(), approve: !0 }
         );
-        applied = !0, setToken(void 0), setResult(await testSavedService(saved.settings, newGroup()));
+        if (!mounted.current) return;
+        applied = !0, setToken(void 0), group = newGroup(), testGroup.current = group;
+        let output = await testSavedService(saved.settings, group);
+        if (!mounted.current || testGroup.current !== group) return;
+        setResult(output);
       } catch (e3) {
+        if (!mounted.current || group && testGroup.current !== group) return;
         let detail = serviceError(e3, id, s3.locale);
         setFailure(
           applied ? t3("已保存并设为默认服务，测试失败。", "Saved as the default service. Test failed. ") + detail : detail
         );
       } finally {
-        setBusy(!1);
+        group && testGroup.current === group && (testGroup.current = null), mounted.current && setBusy(!1);
       }
     }
     async function forget() {
@@ -13024,7 +13035,7 @@
           if (seg.source.trim()) {
             next[i4] = { ...seg, status: "pending", error: "" }, setSegments([...next]);
             try {
-              let translated = await translate(s3, seg.source, group, { previous });
+              let translated = await translate(s3, seg.source, group, { previous, workspace: !0 });
               if (token.current !== group) return;
               previous = seg.source, next[i4] = { ...seg, translated, error: "", status: "done" }, setSegments([...next]);
             } catch (e3) {
@@ -13077,7 +13088,7 @@
       setBusy(!0), setSegments(next);
       try {
         if (config.approved || (await confirmProvider(s3), await reload()), token.current !== group) return;
-        let previous = next.slice(0, index2).reverse().find((seg) => seg.source.trim())?.source, translated = await translate(s3, targetSeg.source, group, { previous });
+        let previous = next.slice(0, index2).reverse().find((seg) => seg.source.trim())?.source, translated = await translate(s3, targetSeg.source, group, { previous, workspace: !0 });
         if (token.current !== group) return;
         let updated = next.map(
           (seg, i4) => i4 === index2 ? { ...seg, translated, error: "", status: "done" } : seg
@@ -17826,31 +17837,42 @@ registerProcessor(
       for (let group of this.groups.values()) group.controller.abort();
       this.groups.clear(), this.queue.clear();
     }
+    stopPage() {
+      for (let [key, group] of Array.from(this.groups.entries()))
+        group.workspace || (this.groups.delete(key), group.controller.abort());
+    }
     refresh() {
       let next = storedState();
       JSON.stringify(next) !== JSON.stringify(this.state) && this.apply(next, !0);
     }
     apply(next, remote) {
       let old = this.state, before = old.settings, after = next.settings;
-      return this.queue.setLimits(after.minuteLimits), matchingRule(after.rules, location.hostname)?.action === "never" || !approved(next) || next.connectionId !== old.connectionId ? this.stop() : (before.cache !== after.cache || before.enhance !== after.enhance || before.tone !== after.tone || JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)) && this.queue.clear(), this.state = next, this.snapshot = publicConfig(next), this.onChange?.(this.snapshot, remote), this.snapshot;
+      this.queue.setLimits(after.minuteLimits);
+      let blocked = matchingRule(after.rules, location.hostname)?.action === "never";
+      return !approved(next) || next.connectionId !== old.connectionId ? this.stop() : (blocked && this.stopPage(), (before.cache !== after.cache || before.enhance !== after.enhance || before.tone !== after.tone || JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)) && this.queue.clear()), this.state = next, this.snapshot = publicConfig(next), this.onChange?.(this.snapshot, remote), this.snapshot;
     }
     save(change, revoke = !1) {
       let next = withSettings(storedState(), change, revoke);
       return write(preferencesKey, next), this.apply(next, !1);
     }
     async remote(data) {
-      let { provider, connectionId, text, source, target, hint, group } = data, state = this.state, s3 = state.settings;
+      let { provider, connectionId, text, source, target, hint, group } = data, workspace = data.workspace === !0 || data.serviceTest === !0, state = this.state, s3 = state.settings;
       if (state.connectionId !== connectionId || s3.provider !== provider) throw new Error("changed");
       if (!approved(state)) throw new Error("consent");
-      if (matchingRule(s3.rules, location.hostname)?.action === "never") throw new Error("blocked");
+      if (!workspace && matchingRule(s3.rules, location.hostname)?.action === "never")
+        throw new Error("blocked");
       if (!text.trim() || text.length > 3e4) throw new Error("length");
       if (data.serviceTest && text !== serviceSample) throw new Error("invalid");
       let profile = s3.profiles[provider], prior = contextExcerpt(
         profile?.pageContext && data.webPrevious || profile?.context && data.previous,
         s3.glossary,
         target
-      ), record3 = this.groups.get(group) ?? { controller: new AbortController(), users: 0 };
-      record3.users++, this.groups.set(group, record3);
+      ), record3 = this.groups.get(group) ?? {
+        controller: new AbortController(),
+        users: 0,
+        workspace
+      };
+      workspace || (record3.workspace = !1), record3.users++, this.groups.set(group, record3);
       try {
         return await this.queue.translateWithSource(
           {
@@ -21273,7 +21295,10 @@ registerProcessor(
             for (; cursor < work.length && active2 && !halted; ) {
               let i4 = work[cursor++], row = options.rows[i4], previous = options.previousSource ? options.previousSource(i4) : previousRowSource(options.rows, i4);
               try {
-                let text = await translateFn(options.settings, row.source, id, { previous });
+                let text = await translateFn(options.settings, row.source, id, {
+                  previous,
+                  workspace: !0
+                });
                 if (!active2) return;
                 values[i4] = text, delete errors[i4], dirty = !0;
               } catch (err2) {
