@@ -12,6 +12,7 @@ import { Files } from '../../src/userscript/files'
 import { localTranslate, releaseTranslators } from '../../src/shared/native'
 import { defaults, type Settings } from '../../src/shared/settings'
 import type { Batch, Config, Message } from '../../src/shared/messages'
+import type { DocumentModel } from '../../src/documents/model'
 
 function createDeferred<T>() {
   let resolve!: (value: T) => void
@@ -1349,4 +1350,162 @@ test('Documents Close and Files unmount cancel active requests without flushing 
     },
     { chrome: fakeChrome },
   )
+})
+
+test('Userscript Files disposes archive models on replacement, unmount, and post-parse abort', async () => {
+  const makeModel = (source: string) => {
+    let disposed = 0
+    const model: DocumentModel = {
+      rows: [{ source }],
+      dispose() {
+        disposed++
+      },
+      async serialize() {
+        return { content: new Uint8Array(), mime: 'application/octet-stream', extension: 'epub' }
+      },
+    }
+    return { model, disposed: () => disposed }
+  }
+
+  await withFakeEnv(async ({ root }) => {
+    const first = makeModel('Chapter one.')
+    const second = makeModel('Chapter two.')
+    const aborted = makeModel('Aborted book.')
+    const abortedGate = createDeferred<DocumentModel>()
+    let call = 0
+
+    const parseBook = async (): Promise<DocumentModel> => {
+      call++
+      if (call === 1) return first.model
+      if (call === 2) return second.model
+      return await abortedGate.promise
+    }
+
+    render(
+      h(
+        Session.Provider,
+        { value: makeSession({ provider: 'openai', source: 'en', target: 'zh-CN' }) },
+        h(Files, { parseBook }),
+      ),
+      root as unknown as Element,
+    )
+    await flush()
+
+    const fileInput = root.find((n) => n.nodeName === 'INPUT' && n.attrs.get('type') === 'file')!
+    const pick = (name: string, content = 'zip-bytes') => {
+      fileInput.dispatch('change', {
+        currentTarget: {
+          files: [new File([content], name)],
+          value: name,
+        },
+      })
+    }
+
+    // 1. Load first archive model: not disposed while active.
+    pick('first.epub')
+    await flush()
+    assert.equal(first.disposed(), 0)
+    assert.match(root.textContent, /first\.epub/)
+
+    // 2. Replace with second archive model: first model is disposed, second stays active.
+    pick('second.epub')
+    await flush()
+    assert.equal(first.disposed(), 1)
+    assert.equal(second.disposed(), 0)
+    assert.match(root.textContent, /second\.epub/)
+
+    // 3. Abort load after parseBook resolves: aborted model is disposed, active doc stays intact.
+    pick('aborted.epub')
+    await flush()
+    root.find((n) => n.nodeName === 'BUTTON' && n.textContent.trim() === 'Stop')!.click()
+    await flush()
+    abortedGate.resolve(aborted.model)
+    await flush()
+    assert.equal(aborted.disposed(), 1)
+    assert.equal(second.disposed(), 0)
+    assert.match(root.textContent, /second\.epub/)
+
+    // 4. Unmount Files: active archive model is disposed.
+    render(null, root as unknown as Element)
+    await flush()
+    assert.equal(second.disposed(), 1)
+  })
+})
+
+test('Userscript Files disposes archive model when replaced by plain text and on unmount after post-parse abort', async () => {
+  let activeDisposed = 0
+  let unmountedDisposed = 0
+  const unmountedGate = createDeferred<DocumentModel>()
+
+  const makeModel = (source: string, onDispose: () => void): DocumentModel => ({
+    rows: [{ source }],
+    dispose: onDispose,
+    async serialize() {
+      return { content: new Uint8Array(), mime: 'application/octet-stream', extension: 'docx' }
+    },
+  })
+
+  await withFakeEnv(async ({ root }) => {
+    let call = 0
+    const parseBook = async (): Promise<DocumentModel> => {
+      call++
+      if (call === 1) {
+        return makeModel('Archive doc.', () => {
+          activeDisposed++
+        })
+      }
+      return await unmountedGate.promise
+    }
+
+    render(
+      h(
+        Session.Provider,
+        { value: makeSession({ provider: 'openai', source: 'en', target: 'zh-CN' }) },
+        h(Files, { parseBook }),
+      ),
+      root as unknown as Element,
+    )
+    await flush()
+
+    const fileInput = root.find((n) => n.nodeName === 'INPUT' && n.attrs.get('type') === 'file')!
+
+    // Load archive, then replace with plain text (which omits dispose).
+    fileInput.dispatch('change', {
+      currentTarget: {
+        files: [new File(['docx-bytes'], 'report.docx')],
+        value: 'report.docx',
+      },
+    })
+    await flush()
+    assert.equal(activeDisposed, 0)
+
+    fileInput.dispatch('change', {
+      currentTarget: {
+        files: [new File(['Plain text paragraph.'], 'notes.txt', { type: 'text/plain' })],
+        value: 'notes.txt',
+      },
+    })
+    await flush()
+    assert.equal(activeDisposed, 1)
+    assert.match(root.textContent, /notes\.txt/)
+
+    // Start another archive load, unmount before it resolves, then resolve.
+    fileInput.dispatch('change', {
+      currentTarget: {
+        files: [new File(['docx-bytes'], 'late.docx')],
+        value: 'late.docx',
+      },
+    })
+    await flush()
+    render(null, root as unknown as Element)
+    await flush()
+
+    unmountedGate.resolve(
+      makeModel('Late archive.', () => {
+        unmountedDisposed++
+      }),
+    )
+    await flush()
+    assert.equal(unmountedDisposed, 1)
+  })
 })

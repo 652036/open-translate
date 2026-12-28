@@ -21303,12 +21303,12 @@ registerProcessor(
 
   // src/userscript/files.tsx
   var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"];
-  function Files() {
+  function Files({ parseBook = bookDocument } = {}) {
     let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), runner = _2(null), fileTask = _2(void 0), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
     function cancelWork(flush = !1) {
       fileTask.current?.abort(), fileTask.current = void 0, runner.current?.stop({ flush }), runner.current = null;
     }
-    y2(() => () => cancelWork(!1), []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
+    y2(() => () => doc?.dispose?.(), [doc]), y2(() => () => cancelWork(!1), []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
       cancelWork(!1), working(!1), setValues([]);
     }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]);
     async function withFileTask(task) {
@@ -21330,8 +21330,12 @@ registerProcessor(
         if (file.size > MAX_BYTES) throw new Error("large");
         let bytes = new Uint8Array(await file.arrayBuffer());
         if (signal.aborted) return;
-        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? await markdownDocumentAsync(decode(bytes), ext, signal) : await plainDocumentAsync(decode(bytes), ext, signal);
-        signal.aborted || (setDoc(model2), setName(file.name), setValues([]), show(0));
+        let model2 = archives.includes(ext) ? await parseBook(bytes, ext, signal) : ext === "md" || ext === "markdown" ? await markdownDocumentAsync(decode(bytes), ext, signal) : await plainDocumentAsync(decode(bytes), ext, signal);
+        if (signal.aborted) {
+          model2.dispose?.();
+          return;
+        }
+        setDoc(model2), setName(file.name), setValues([]), show(0);
       });
     }
     async function start() {
