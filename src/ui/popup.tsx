@@ -17,8 +17,22 @@ import {
   ArrowUpRight,
   LoaderCircle,
   RefreshCw,
+  SlidersHorizontal,
+  Palette,
+  Sparkles,
 } from 'lucide-preact'
-import { Brand, ErrorBoundary, Provider, Pair, Tabs, Toggle, ProviderSelect, useSession } from './common'
+import {
+  Brand,
+  ErrorBoundary,
+  Provider,
+  Pair,
+  Tabs,
+  Toggle,
+  ProviderSelect,
+  StyleSelect,
+  ToneSelect,
+  useSession,
+} from './common'
 import {
   confirmProvider,
   pageMessage,
@@ -29,7 +43,7 @@ import {
 } from '../shared/messages'
 import { matchingRule } from '../shared/settings'
 import { formatCompactShortcut, readExtensionCommands, type CommandBindings } from '../shared/shortcuts'
-import { engine } from '../shared/catalog'
+import { engine, supportsPrompt } from '../shared/catalog'
 import { explain } from '../shared/errors'
 
 export function parseTabUrl(url?: string) {
@@ -275,7 +289,46 @@ export function Popup() {
               } else save({ provider: id }).catch(error)
             }}
           />
+          <button
+            type="button"
+            class="icon-button configure-service"
+            title={t('配置翻译服务', 'Manage services')}
+            aria-label={t('配置翻译服务', 'Manage services')}
+            onClick={async () => {
+              try {
+                await chrome.tabs.create({
+                  url: chrome.runtime.getURL('app.html#services?engine=' + s.provider),
+                })
+                window.close()
+              } catch (e) {
+                error(e)
+              }
+            }}
+          >
+            <SlidersHorizontal size={15} />
+          </button>
         </div>
+        <div class="pref">
+          <Palette size={16} />
+          <span>{t('译文样式', 'Style')}</span>
+          <StyleSelect
+            value={rule?.style ?? s.style}
+            change={(style) => {
+              if (rule?.style)
+                save({
+                  rules: s.rules.map((r) => (r.domain === rule.domain ? { ...r, style } : r)),
+                }).catch(error)
+              else save({ style }).catch(error)
+            }}
+          />
+        </div>
+        {supportsPrompt(s.provider) && (
+          <div class="pref">
+            <Sparkles size={16} />
+            <span>{t('译文风格', 'Tone')}</span>
+            <ToneSelect value={s.tone} change={(tone) => save({ tone }).catch(error)} />
+          </div>
+        )}
         <div class="pref">
           <Globe2 size={16} />
           <span>{t('总是翻译此网站', 'Always translate this site')}</span>

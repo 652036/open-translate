@@ -6,6 +6,7 @@ import { choose, matchingRule, type Settings } from '../shared/settings'
 import { matchUserscriptCommand } from '../shared/shortcuts'
 import { confirmProvider, type Action, type PageState, type Protocol } from '../shared/messages'
 import { explain } from '../shared/errors'
+import { attachRecent } from '../ui/common'
 import { ManagerRuntime, dockKey, write } from './runtime'
 import { getDock, type DockPatch } from './dock'
 import type { Screen } from './quick'
@@ -134,7 +135,8 @@ export class Controller {
   reload = async () => this.runtime.config
   save = async (patch: Partial<Settings>, options?: Omit<Protocol['save'][0], 'patch'>) => {
     const previous = this.page
-    const config = this.runtime.save({ patch, ...options })
+    const nextPatch = attachRecent(this.runtime.config.settings.recentLanguages, patch)
+    const config = this.runtime.save({ patch: nextPatch, ...options })
     if (this.action && this.applied) {
       const next = await this.applied
       if (

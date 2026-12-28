@@ -12,7 +12,7 @@ import {
   Settings2,
 } from 'lucide-preact'
 import { type Config, type Page, rpc, type Protocol } from '../shared/messages'
-import type { Settings } from '../shared/settings'
+import { recordRecentLanguage, type Settings } from '../shared/settings'
 import { engine, engineIds, type EngineId } from '../shared/catalog'
 import { langCodes, languageName, type Lang, type Source } from '../shared/languages'
 export { languageName } from '../shared/languages'
@@ -31,6 +31,12 @@ type SessionValue = {
 export const Session = createContext<SessionValue | null>(null)
 export function useSession() {
   return useContext(Session)!
+}
+let pendingRecent: { lang: Lang; consumed: boolean } | undefined
+export function attachRecent(current: readonly Lang[], patch: Partial<Settings>): Partial<Settings> {
+  if (!pendingRecent || Object.hasOwn(patch, 'recentLanguages')) return patch
+  pendingRecent.consumed = true
+  return { ...patch, recentLanguages: recordRecentLanguage(current, pendingRecent.lang) }
 }
 export function Provider({ children }: { children: ComponentChildren }) {
   const [config, set] = useState<Config>()
@@ -92,7 +98,7 @@ export function Provider({ children }: { children: ComponentChildren }) {
   const t = (zh: string, en: string) => (s.locale === 'zh' ? zh : en)
   const error = (e: unknown) => toast(explain(e, s.locale), true)
   async function save(patch: Partial<Settings>, options?: Omit<Protocol['save'][0], 'patch'>) {
-    const c = await rpc('save', { patch, ...options })
+    const c = await rpc('save', { patch: attachRecent(s?.recentLanguages ?? [], patch), ...options })
     set(c)
     return c
   }
@@ -220,6 +226,79 @@ export function Tabs<T extends string>({
     </div>
   )
 }
+export function styleOptions(t: (zh: string, en: string) => string): [Settings['style'], string][] {
+  return [
+    ['line', t('侧边线', 'Line')],
+    ['tint', t('浅底色', 'Tint')],
+    ['plain', t('无样式', 'Plain')],
+    ['underline', t('下划线', 'Underline')],
+    ['blur', t('模糊', 'Blur')],
+  ]
+}
+export function toneOptions(t: (zh: string, en: string) => string): [Settings['tone'], string][] {
+  return [
+    ['natural', t('自然流畅', 'Natural')],
+    ['academic', t('学术严谨', 'Academic')],
+    ['concise', t('简洁', 'Concise')],
+    ['literal', t('直译', 'Literal')],
+  ]
+}
+export function StyleSelect({
+  value,
+  change,
+  disabled = false,
+}: {
+  value: Settings['style']
+  change: (v: Settings['style']) => void
+  disabled?: boolean
+}) {
+  const { t } = useSession()
+  return (
+    <div class="select-wrap">
+      <select
+        aria-label={t('译文样式', 'Translation style')}
+        disabled={disabled}
+        value={value}
+        onChange={(event) => change(event.currentTarget.value as Settings['style'])}
+      >
+        {styleOptions(t).map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={15} />
+    </div>
+  )
+}
+export function ToneSelect({
+  value,
+  change,
+  disabled = false,
+}: {
+  value: Settings['tone']
+  change: (v: Settings['tone']) => void
+  disabled?: boolean
+}) {
+  const { t } = useSession()
+  return (
+    <div class="select-wrap">
+      <select
+        aria-label={t('译文风格', 'Tone')}
+        disabled={disabled}
+        value={value}
+        onChange={(event) => change(event.currentTarget.value as Settings['tone'])}
+      >
+        {toneOptions(t).map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={15} />
+    </div>
+  )
+}
 export function Language({
   value,
   change,
@@ -233,21 +312,46 @@ export function Language({
   label: string
   disabled?: boolean
 }) {
-  const { s } = useSession()
+  const { s, t, save } = useSession()
+  const recent = (s.recentLanguages ?? []).filter((code) => langCodes.includes(code))
   return (
     <div class="select-wrap">
       <select
         aria-label={label}
         value={value}
         disabled={disabled}
-        onChange={(event) => change(event.currentTarget.value as Source)}
+        onChange={(event) => {
+          const next = event.currentTarget.value as Source
+          const token =
+            next !== 'auto' && recent[0] !== next ? { lang: next as Lang, consumed: false } : undefined
+          pendingRecent = token
+          try {
+            change(next)
+          } finally {
+            if (pendingRecent === token) pendingRecent = undefined
+          }
+          if (token && !token.consumed) {
+            save({ recentLanguages: recordRecentLanguage(recent, token.lang) }).catch(() => {})
+          }
+        }}
       >
         {auto && <option value="auto">{languageName('auto', s.locale)}</option>}
-        {langCodes.map((code) => (
-          <option key={code} value={code}>
-            {languageName(code, s.locale)}
-          </option>
-        ))}
+        {recent.length > 0 && (
+          <optgroup key="recent" label={t('最近使用', 'Recent')}>
+            {recent.map((code) => (
+              <option key={'recent-' + code} value={code}>
+                {languageName(code, s.locale)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <optgroup key="all" label={t('全部语言', 'All languages')}>
+          {langCodes.map((code) => (
+            <option key={code} value={code}>
+              {languageName(code, s.locale)}
+            </option>
+          ))}
+        </optgroup>
       </select>
       <ChevronDown size={15} />
     </div>

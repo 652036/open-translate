@@ -117,8 +117,15 @@ button.big {
   white-space: nowrap;
 }
 .pref .select-wrap {
-  max-width: 190px;
+  max-width: 168px;
   color: var(--accent);
+}
+.pref .configure-service {
+  flex: none;
+  min-width: 26px;
+  width: 26px;
+  height: 28px;
+  padding: 0;
 }
 .pref select {
   text-align: right;

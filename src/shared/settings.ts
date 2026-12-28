@@ -13,6 +13,7 @@ import {
 } from './catalog'
 
 export const translationStyles = ['line', 'tint', 'plain', 'underline', 'blur'] as const
+export const maxRecentLanguages = 6
 export type Rule = {
   domain: string
   action: 'manual' | 'auto' | 'never'
@@ -41,6 +42,7 @@ export type Settings = {
   source: Source
   target: Lang
   writing: Lang
+  recentLanguages: Lang[]
   mode: 'dual' | 'only'
   scope: 'article' | 'full'
   style: (typeof translationStyles)[number]
@@ -75,6 +77,7 @@ export function defaults(locale = 'zh'): Settings {
     source: 'auto',
     target: chinese ? 'zh-CN' : 'en',
     writing: chinese ? 'en' : 'zh-CN',
+    recentLanguages: [],
     mode: 'dual',
     scope: 'article',
     style: 'line',
@@ -144,6 +147,13 @@ export function matchingRule(rules: Rule[], host: string): Rule | undefined {
   )
 }
 
+export function recordRecentLanguage(current: readonly Lang[], lang: Source): Lang[] {
+  if (lang === 'auto' || !langCodes.includes(lang)) return [...current]
+  return [lang, ...current.filter((code) => code !== lang && langCodes.includes(code))].slice(
+    0,
+    maxRecentLanguages,
+  )
+}
 export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   const result = defaults(locale)
   if (!record(value)) return result
@@ -151,6 +161,18 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
   result.source = pick(['auto', ...langCodes], value.source, result.source)
   result.target = pick(langCodes, value.target, result.target)
   result.writing = pick(langCodes, value.writing, result.writing)
+  if (Array.isArray(value.recentLanguages)) {
+    for (const item of value.recentLanguages) {
+      if (
+        typeof item === 'string' &&
+        langCodes.includes(item as Lang) &&
+        !result.recentLanguages.includes(item as Lang)
+      ) {
+        result.recentLanguages.push(item as Lang)
+        if (result.recentLanguages.length >= maxRecentLanguages) break
+      }
+    }
+  }
   result.mode = pick(['dual', 'only'], value.mode, result.mode)
   result.scope = pick(['article', 'full'], value.scope, result.scope)
   result.style = pick(translationStyles, value.style, result.style)

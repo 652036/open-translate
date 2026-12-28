@@ -1134,8 +1134,29 @@
   __iconData33.node;
   var MousePointer2 = createLucideIcon(__iconData33);
 
-  // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
+  // node_modules/lucide-preact/dist/esm/icons/palette.mjs
   var __iconData34 = {
+    name: "palette",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+          key: "e79jfc"
+        }
+      ],
+      ["circle", { cx: "13.5", cy: "6.5", r: ".5", fill: "currentColor", key: "1okk4w" }],
+      ["circle", { cx: "17.5", cy: "10.5", r: ".5", fill: "currentColor", key: "f64h9f" }],
+      ["circle", { cx: "6.5", cy: "12.5", r: ".5", fill: "currentColor", key: "qy21gx" }],
+      ["circle", { cx: "8.5", cy: "7.5", r: ".5", fill: "currentColor", key: "fotxhn" }]
+    ]
+  };
+  __iconData34.node;
+  var Palette = createLucideIcon(__iconData34);
+
+  // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
+  var __iconData35 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1149,11 +1170,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData34.node;
-  var Pencil = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pencil = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1169,11 +1190,11 @@
       ]
     ]
   };
-  __iconData35.node;
-  var PinOff = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var PinOff = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "pin",
     size: 24,
     node: [
@@ -1187,11 +1208,11 @@
       ]
     ]
   };
-  __iconData36.node;
-  var Pin = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var Pin = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData37 = {
+  var __iconData38 = {
     name: "plus",
     size: 24,
     node: [
@@ -1199,11 +1220,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData37.node;
-  var Plus = createLucideIcon(__iconData37);
+  __iconData38.node;
+  var Plus = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData38 = {
+  var __iconData39 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1213,11 +1234,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData38.node;
-  var RefreshCw = createLucideIcon(__iconData38);
+  __iconData39.node;
+  var RefreshCw = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
-  var __iconData39 = {
+  var __iconData40 = {
     name: "rotate-ccw-clock",
     size: 24,
     node: [
@@ -1227,11 +1248,11 @@
     ],
     aliases: ["history"]
   };
-  __iconData39.node;
-  var RotateCcwClock = createLucideIcon(__iconData39);
+  __iconData40.node;
+  var RotateCcwClock = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData40 = {
+  var __iconData41 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1239,11 +1260,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData40.node;
-  var RotateCcw = createLucideIcon(__iconData40);
+  __iconData41.node;
+  var RotateCcw = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
-  var __iconData41 = {
+  var __iconData42 = {
     name: "rotate-cw",
     size: 24,
     node: [
@@ -1251,11 +1272,11 @@
       ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
     ]
   };
-  __iconData41.node;
-  var RotateCw = createLucideIcon(__iconData41);
+  __iconData42.node;
+  var RotateCw = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData42 = {
+  var __iconData43 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1266,11 +1287,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData42.node;
-  var ScanLine = createLucideIcon(__iconData42);
+  __iconData43.node;
+  var ScanLine = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData43 = {
+  var __iconData44 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1283,11 +1304,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData43.node;
-  var ScanText = createLucideIcon(__iconData43);
+  __iconData44.node;
+  var ScanText = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData44 = {
+  var __iconData45 = {
     name: "search",
     size: 24,
     node: [
@@ -1295,11 +1316,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData44.node;
-  var Search = createLucideIcon(__iconData44);
+  __iconData45.node;
+  var Search = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData45 = {
+  var __iconData46 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1309,11 +1330,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData45.node;
-  var Settings2 = createLucideIcon(__iconData45);
+  __iconData46.node;
+  var Settings2 = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData46 = {
+  var __iconData47 = {
     name: "settings",
     size: 24,
     node: [
@@ -1327,11 +1348,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData46.node;
-  var Settings = createLucideIcon(__iconData46);
+  __iconData47.node;
+  var Settings = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData47 = {
+  var __iconData48 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1345,11 +1366,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData47.node;
-  var ShieldCheck = createLucideIcon(__iconData47);
+  __iconData48.node;
+  var ShieldCheck = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData48 = {
+  var __iconData49 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1364,20 +1385,41 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData48.node;
-  var SlidersHorizontal = createLucideIcon(__iconData48);
+  __iconData49.node;
+  var SlidersHorizontal = createLucideIcon(__iconData49);
+
+  // node_modules/lucide-preact/dist/esm/icons/sparkles.mjs
+  var __iconData50 = {
+    name: "sparkles",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
+          key: "1s2grr"
+        }
+      ],
+      ["path", { d: "M20 2v4", key: "1rf3ol" }],
+      ["path", { d: "M22 4h-4", key: "gwowj6" }],
+      ["circle", { cx: "4", cy: "20", r: "2", key: "6kqj1y" }]
+    ],
+    aliases: ["stars"]
+  };
+  __iconData50.node;
+  var Sparkles = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData49 = {
+  var __iconData51 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData49.node;
-  var Square = createLucideIcon(__iconData49);
+  __iconData51.node;
+  var Square = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData50 = {
+  var __iconData52 = {
     name: "star",
     size: 24,
     node: [
@@ -1390,11 +1432,11 @@
       ]
     ]
   };
-  __iconData50.node;
-  var Star = createLucideIcon(__iconData50);
+  __iconData52.node;
+  var Star = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData51 = {
+  var __iconData53 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1405,11 +1447,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData51.node;
-  var TextCursorInput = createLucideIcon(__iconData51);
+  __iconData53.node;
+  var TextCursorInput = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData52 = {
+  var __iconData54 = {
     name: "trash",
     size: 24,
     node: [
@@ -1421,11 +1463,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData52.node;
-  var Trash = createLucideIcon(__iconData52);
+  __iconData54.node;
+  var Trash = createLucideIcon(__iconData54);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData53 = {
+  var __iconData55 = {
     name: "upload",
     size: 24,
     node: [
@@ -1434,11 +1476,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData53.node;
-  var Upload = createLucideIcon(__iconData53);
+  __iconData55.node;
+  var Upload = createLucideIcon(__iconData55);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData54 = {
+  var __iconData56 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1453,11 +1495,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData54.node;
-  var Volume2 = createLucideIcon(__iconData54);
+  __iconData56.node;
+  var Volume2 = createLucideIcon(__iconData56);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData55 = {
+  var __iconData57 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1478,11 +1520,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData55.node;
-  var WandSparkles = createLucideIcon(__iconData55);
+  __iconData57.node;
+  var WandSparkles = createLucideIcon(__iconData57);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData56 = {
+  var __iconData58 = {
     name: "x",
     size: 24,
     node: [
@@ -1490,8 +1532,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData56.node;
-  var X = createLucideIcon(__iconData56);
+  __iconData58.node;
+  var X = createLucideIcon(__iconData58);
 
   // src/shared/catalog.ts
   var engines = {
@@ -1771,589 +1813,6 @@
     return Math.random().toString(36).slice(2) + Date.now().toString(36);
   }
 
-  // src/shared/languages.ts
-  var languages = {
-    "zh-CN": "简体中文",
-    "zh-TW": "繁體中文",
-    en: "English",
-    ja: "日本語",
-    ko: "한국어",
-    es: "Español",
-    fr: "Français",
-    de: "Deutsch",
-    ru: "Русский",
-    pt: "Português",
-    it: "Italiano",
-    ar: "العربية",
-    vi: "Tiếng Việt",
-    th: "ไทย",
-    id: "Bahasa Indonesia",
-    ms: "Bahasa Melayu",
-    hi: "हिन्दी",
-    tr: "Türkçe",
-    nl: "Nederlands",
-    pl: "Polski",
-    uk: "Українська",
-    fa: "فارسی",
-    he: "עברית",
-    el: "Ελληνικά",
-    sv: "Svenska",
-    no: "Norsk",
-    da: "Dansk",
-    fi: "Suomi",
-    cs: "Čeština",
-    ro: "Română",
-    hu: "Magyar",
-    bg: "Български",
-    ca: "Català",
-    sk: "Slovenčina",
-    sl: "Slovenščina",
-    et: "Eesti",
-    lv: "Latviešu",
-    lt: "Lietuvių",
-    hr: "Hrvatski",
-    sr: "Српски",
-    bn: "বাংলা",
-    ta: "தமிழ்",
-    te: "తెలుగు",
-    ur: "اردو",
-    ne: "नेपाली",
-    sw: "Kiswahili",
-    fil: "Filipino",
-    km: "ខ្មែរ",
-    my: "မြန်မာ",
-    mn: "Монгол",
-    ka: "ქართული",
-    is: "Íslenska",
-    af: "Afrikaans",
-    az: "Azərbaycanca",
-    uz: "Oʻzbek",
-    kk: "Қазақша",
-    ml: "മലയാളം",
-    mr: "मराठी",
-    eu: "Euskara",
-    gl: "Galego"
-  }, langCodes = Object.keys(languages);
-  function languageName(id, locale) {
-    return id === "auto" ? locale === "zh" ? "自动检测" : "Detect language" : id === "zh-CN" ? locale === "zh" ? "简体中文" : "Chinese (Simplified)" : id === "zh-TW" ? locale === "zh" ? "繁体中文" : "Chinese (Traditional)" : typeof Intl.DisplayNames != "function" ? languages[id] : new Intl.DisplayNames([locale], { type: "language" }).of(id) ?? languages[id];
-  }
-  function normalizeLang(code) {
-    let name = code?.trim().toLowerCase().replaceAll("_", "-") || "";
-    if (/^zh(?:-|$)/.test(name)) return /^zh-(?:hant|tw|hk|mo)/.test(name) ? "zh-TW" : "zh-CN";
-    let short = name.split("-")[0];
-    return short === "iw" ? "he" : short === "nb" || short === "nn" ? "no" : short === "tl" ? "fil" : Object.hasOwn(languages, short) ? short : void 0;
-  }
-  var SCRIPT_PATTERNS = {
-    kana: new RegExp("(?=\\p{L})(?:\\p{Script=Hiragana}|\\p{Script=Katakana}|ー)", "gu"),
-    hangul: new RegExp("(?=\\p{L})\\p{Script=Hangul}", "gu"),
-    han: new RegExp("(?=\\p{L})\\p{Script=Han}", "gu"),
-    cyrillic: new RegExp("(?:(?=\\p{L})\\p{Script=Cyrillic}\\p{M}*)+", "gu"),
-    arabic: new RegExp("(?:(?=\\p{L})\\p{Script=Arabic}\\p{M}*)+", "gu"),
-    devanagari: new RegExp("(?:(?=\\p{L})\\p{Script=Devanagari}\\p{M}*)+", "gu"),
-    thai: new RegExp("(?=\\p{L})\\p{Script=Thai}", "gu"),
-    hebrew: new RegExp("(?:(?=\\p{L})\\p{Script=Hebrew}\\p{M}*)+", "gu"),
-    greek: new RegExp("(?:(?=\\p{L})\\p{Script=Greek}\\p{M}*)+", "gu"),
-    latin: new RegExp("(?:(?=\\p{L})\\p{Script=Latin}\\p{M}*)+", "gu")
-  }, OTHER_SCRIPT_PATTERN = new RegExp("(?:(?=\\p{L})(?!\\p{Script=Hiragana}|\\p{Script=Katakana}|ー|\\p{Script=Hangul}|\\p{Script=Han}|\\p{Script=Cyrillic}|\\p{Script=Arabic}|\\p{Script=Devanagari}|\\p{Script=Thai}|\\p{Script=Hebrew}|\\p{Script=Greek}|\\p{Script=Latin})\\p{L}\\p{M}*)+", "gu"), SCRIPT_LANGS = {
-    kana: /* @__PURE__ */ new Set(["ja"]),
-    hangul: /* @__PURE__ */ new Set(["ko"]),
-    han: /* @__PURE__ */ new Set(["zh-CN", "zh-TW", "ja"]),
-    cyrillic: /* @__PURE__ */ new Set(["ru", "uk", "bg", "sr", "mn", "kk"]),
-    arabic: /* @__PURE__ */ new Set(["ar", "fa", "ur"]),
-    devanagari: /* @__PURE__ */ new Set(["hi", "ne", "mr"]),
-    thai: /* @__PURE__ */ new Set(["th"]),
-    hebrew: /* @__PURE__ */ new Set(["he"]),
-    greek: /* @__PURE__ */ new Set(["el"]),
-    latin: /* @__PURE__ */ new Set([
-      "en",
-      "es",
-      "fr",
-      "de",
-      "pt",
-      "it",
-      "vi",
-      "id",
-      "ms",
-      "tr",
-      "nl",
-      "pl",
-      "sv",
-      "no",
-      "da",
-      "fi",
-      "cs",
-      "ro",
-      "hu",
-      "ca",
-      "sk",
-      "sl",
-      "et",
-      "lv",
-      "lt",
-      "hr",
-      "sw",
-      "fil",
-      "is",
-      "af",
-      "az",
-      "uz",
-      "eu",
-      "gl"
-    ])
-  }, SINGLE_SCRIPT_LANG = {
-    kana: "ja",
-    hangul: "ko",
-    thai: "th",
-    hebrew: "he",
-    greek: "el"
-  }, MAJORITY_SCRIPTS = [
-    "cyrillic",
-    "arabic",
-    "devanagari",
-    "thai",
-    "hebrew",
-    "greek",
-    "latin"
-  ];
-  function countUnits(text, pattern) {
-    return text.match(pattern)?.length ?? 0;
-  }
-  function scriptProfile(text) {
-    let kana = countUnits(text, SCRIPT_PATTERNS.kana), hangul = countUnits(text, SCRIPT_PATTERNS.hangul), han = countUnits(text, SCRIPT_PATTERNS.han), cyrillic = countUnits(text, SCRIPT_PATTERNS.cyrillic), arabic = countUnits(text, SCRIPT_PATTERNS.arabic), devanagari = countUnits(text, SCRIPT_PATTERNS.devanagari), thai = countUnits(text, SCRIPT_PATTERNS.thai), hebrew = countUnits(text, SCRIPT_PATTERNS.hebrew), greek = countUnits(text, SCRIPT_PATTERNS.greek), latin = countUnits(text, SCRIPT_PATTERNS.latin), other = countUnits(text, OTHER_SCRIPT_PATTERN);
-    return {
-      kana,
-      hangul,
-      han,
-      cyrillic,
-      arabic,
-      devanagari,
-      thai,
-      hebrew,
-      greek,
-      latin,
-      total: kana + hangul + han + cyrillic + arabic + devanagari + thai + hebrew + greek + latin + other
-    };
-  }
-  function dominantScript(text) {
-    let counts = scriptProfile(text), { kana, hangul, han, total } = counts;
-    if (total === 0) return;
-    let ja = kana > 0 ? kana + han : 0;
-    if (ja > 0 && ja >= total - ja && ja >= hangul) return "kana";
-    if (hangul > 0 && hangul >= total - hangul && hangul >= han) return "hangul";
-    if (han > 0 && han >= total - han) return "han";
-    let hasCjk = kana + hangul + han > 0;
-    for (let family of MAJORITY_SCRIPTS) {
-      let count = counts[family];
-      if (hasCjk ? count >= (total - count) * 2 : count * 2 > total) return family;
-    }
-  }
-  function isScriptCompatible(script, lang) {
-    return SCRIPT_LANGS[script].has(lang);
-  }
-  function scriptDefault(script, text) {
-    if (!script || script === "latin") return;
-    let single = SINGLE_SCRIPT_LANG[script];
-    if (single) return single;
-    if (script === "han") return "zh-CN";
-    if (script === "cyrillic") return /[їієґ]/i.test(text) ? "uk" : "ru";
-    if (script === "arabic") return "ar";
-    if (script === "devanagari") return "hi";
-  }
-  async function identify(text, hint) {
-    let script = dominantScript(text), fallback = normalizeLang(hint), single = script ? SINGLE_SCRIPT_LANG[script] : void 0;
-    return single || (script === "han" && (fallback === "zh-TW" || fallback === "ja") || fallback && (!script || isScriptCompatible(script, fallback)) ? fallback : scriptDefault(script, text) ?? "en");
-  }
-  var traditionalHan = /[這個們來時會為說國對學進過還從點關問題樣經機現開見讓給應該實際動業網絡電腦軟碼語譯簡體麼沒與無將當發髮後裡裏頭長門間東車馬風飛氣魚鳥龍華萬億兩幾號數據圖書畫寫讀聽視頻樂聲響話詞訊資檔頁連結鏈鍵盤標籤註冊錄儲設計訂評論謝請議講認識記許證試詩調談課誰諸諾謀謊謎謙謹變彎灣臺廣廠廳廢慶庫廟張彈歸彙總綠維綱線練組細終紹統繼續繪絕約級紀純紙紛納縱織繞縮績編緩緊縣義習聯職肅勝臉腳脫脈臟臨舉舊興節藝範葉藍藥蘇補裝製複規覺覽觀親觸買賣質貴費貼貸貿賀賦賞賠賴賺購賽贊贈贏趕趙趨躍轉輪輕較載輔輛輝輩輸輯辦辭農遠違適選遲遺邁邊邏達運陸陳險隨隱難雖雙雜離靈靜頂項順須預領頗額顏願類顧顯飯飲飾養館駕駛驗驚黨齊齒齡專導尋層屬岡島峽嶺師帳帶幫幣幹並僅傳傷傾優價儀備條係倫偽偉側偵傑傘兒軍淨減凍劇創劃劑劍勞勢務勵勸區醫協單衛卻壓厭參敘嘆嗎員啟啞喚喪噴嚴圍園圓團場塊堅報執壞壘處夢獎奪奮婦媽娛孫審寬寶寵爾塵歲異棄徵徹態懷懇惡惱愛憂憲憑慣懶戰戲擴掃揚換損擔擁擇擊擋擬擱擾擺攝攤攬敵斷晉曉暫術殺權楊極構檢樓樹橋欄歐歡歷殘毀畢濟測湯溝漢漲漸潔潛潤潰潑濁濃濕濫濱濾災熱營燈燒爺牆牽猶獨獄獵環產療監盧盡眾睜確礙礦禮種稱積穩窮競筆築籌糧紅綜罰羅艙討訪詳誤譜護讚]/, simplifiedHan = /[这个们来时会为说国对学进过还从点关问题样经机现开见让给应该实际动业网络电脑软码语译简体么没与无将当发头长门间东车马风飞气鱼鸟龙华万亿两号数据图书画写读听视频乐声响话词讯资档页连结链键盘标签册录储设计订评论谢请议讲认识记许证试诗调谈课谁诸诺谋谎谜谦谨变弯湾广厂厅废庆库庙张弹归汇总绿维纲线练组细终绍统继续绘绝约级纪纯纸纷纳纵织绕缩绩编缓紧县义习联职肃胜脸脚脱脉脏临举旧兴节艺蓝药苏补装复规觉览观亲触买卖质贵费贴贷贸贺赋赏赔赖赚购赛赞赠赢赶赵趋跃转轮轻较载辅辆辉辈输辑办辞农远违适选迟遗迈边逻达运陆陈险随隐难虽双杂离灵静顶项顺须预领颇额颜愿类顾显饭饮饰养馆驾驶验惊党齐齿龄专导寻层属冈岛峡岭师帐带帮币仅传伤倾优价仪备条伦伪伟侧侦伞儿军净减冻剧创剂剑劳势务励劝区医协单卫却压厌参叙叹吗员启哑唤丧喷严围园圆团场块坚报执坏垒处梦奖夺奋妇妈娱孙审宽宝宠尔尘岁异弃彻态怀恳恶恼爱忧宪凭惯懒战戏扩扫扬换损担拥择击挡拟搁扰摆摄摊揽敌断晋晓暂术杀权杨极构检楼树桥栏欧欢历残毁毕济测汤沟汉涨渐洁潜润溃泼浊浓湿滥滨滤灾热营灯烧爷墙牵犹独狱猎环产疗监卢尽众睁确碍矿礼种称积稳穷竞笔筑筹粮红综罚罗舱讨访详误谱护]/;
-  function isTargetText(text, target, hint) {
-    let page = normalizeLang(hint), script = dominantScript(text);
-    return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" ? simplifiedHan.test(text) ? !1 : page === "zh-TW" || traditionalHan.test(text) : !traditionalHan.test(text) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
-  }
-
-  // src/shared/errors.ts
-  var labels = {
-    speechMedia: [
-      "请只播放一个可见的视频或音频，再开启声音翻译。",
-      "Play one visible audio or video element, then try again."
-    ],
-    speechTrack: [
-      "无法读取此音轨。请检查原视频声音、跨域限制或改用播放器字幕。",
-      "Audio unavailable. Check the audio track or site restrictions, or try player captions."
-    ],
-    speechUnavailable: [
-      "当前浏览器或页面不支持本机听译，请尝试双语字幕。",
-      "On-device audio translation is unavailable here. Try bilingual captions."
-    ],
-    speechModel: [
-      "英语识别包下载或校验失败，请检查网络并重试。",
-      "Could not download or verify the English model. Check the connection and retry."
-    ],
-    speechSlow: [
-      "设备暂时跟不上音频，已停止听译。请降低播放速度再试。",
-      "Recognition fell behind and stopped. Try a slower playback speed."
-    ],
-    speechLanguage: [
-      "本机听译目前仅识别英语，请选择英语或自动检测。",
-      "Audio input currently supports English. Select English or Detect language."
-    ],
-    key: ["请先到「翻译服务」填写 API 密钥。", "Add an API key in Translation services."],
-    endpoint: [
-      "请填写不含账号、查询参数和片段的 HTTPS 地址，或使用本机服务。",
-      "Use an HTTPS or loopback URL without credentials, query or fragment."
-    ],
-    permission: [
-      "请先在翻译服务中授权访问此地址。",
-      "Grant access to this endpoint in Translation services."
-    ],
-    networkRetry: ["翻译连接暂时中断，将自动重试。", "Connection interrupted. Retrying automatically."],
-    networkRedirect: [
-      "翻译请求跳转到了其他域名，已停止请求。请检查网络或服务地址。",
-      "Translation stopped after a cross-origin redirect. Check the network or service URL."
-    ],
-    networkSetup: [
-      "脚本管理器未能发起请求，请检查服务地址和域名授权。",
-      "The userscript manager could not start the request. Check the service URL and host permissions."
-    ],
-    network: [
-      "连接失败，请检查网络、服务地址或跨域设置。",
-      "Connection failed. Check your network, service URL and CORS settings."
-    ],
-    model: ["请检查模型名称。", "Check the model name."],
-    modelsPath: [
-      "无法推断模型列表地址。请填写以 /v1 或 /chat/completions 结尾的地址，或手动输入模型。",
-      "Use a URL ending in /v1 or /chat/completions, or enter the model manually."
-    ],
-    modelsEmpty: [
-      "没有找到可选模型。请检查服务权限，或手动输入模型名称。",
-      "No models found. Check your access or enter a model manually."
-    ],
-    source: ["请指定原文语言。", "Choose a source language."],
-    response: [
-      "服务未返回有效译文，请检查模型和语言。",
-      "No valid translation returned. Check the model and languages."
-    ],
-    timeout: ["翻译超时，请稍后重试。", "Translation timed out. Please retry."],
-    empty: ["服务返回了空译文。", "The service returned empty text."],
-    markers: [
-      "译文中的格式标记不完整，已保留原文。",
-      "The translation lost formatting markers. Original preserved."
-    ],
-    length: ["文本过长，请分段翻译。", "Text is too long. Split it into shorter passages."],
-    cancelled: ["已停止翻译。", "Translation stopped."],
-    blocked: ["此站已停用翻译，请先修改站点规则。", "Translation is disabled by a site rule."],
-    capture: [
-      "未能截取当前标签页。请点浏览器工具栏中的扩展图标重新框选，或直接粘贴截图到文件工作台。",
-      "Could not capture this tab. Reopen the toolbar popup or paste a screenshot into Files."
-    ],
-    unavailable: [
-      "此页无法注入扩展。请打开普通网页或刷新后重试。",
-      "Open a normal web page or reload this tab to use the extension."
-    ],
-    consent: ["请在扩展面板确认所选服务。", "Confirm the selected service in the popup."],
-    changed: ["设置已变更，请重新翻译。", "Settings changed. Translate again."],
-    native: [
-      "浏览器不支持本地翻译或当前语言对。请更换服务或指定原文语言。",
-      "On-device translation is unavailable. Change the service or choose another language pair."
-    ],
-    download: [
-      "请在工作台选择原文语言，点击翻译以下载浏览器语言包。",
-      "Choose the source language and click Translate in the workspace to download the language pack."
-    ],
-    invalid: ["格式有误，请检查文件或配置。", "Invalid file or configuration."],
-    large: ["文件超过处理上限，请拆分后重试。", "File exceeds processing limits. Try a smaller file."],
-    encrypted: ["暂不支持加密或受 DRM 保护的文件。", "Encrypted or DRM-protected files are unsupported."],
-    noText: [
-      "未找到可翻译的文字，请检查文件或选择正确的识别语言。",
-      "No text found. Check the file or OCR language."
-    ],
-    ocr: [
-      "本地识别失败，请检查图片或识别语言。",
-      "Local OCR failed. Check the image or recognition language."
-    ],
-    failed: ["处理失败，请重试或检查设置。", "Operation failed. Retry or check settings."],
-    "http:400": [
-      "请求无效，请检查语言和模型设置。",
-      "Invalid request. Check languages and model settings."
-    ],
-    "http:401": ["密钥无效或已过期。", "Invalid or expired API key."],
-    "http:403": ["服务拒绝访问，请检查密钥和权限。", "Access denied. Check API key and permissions."],
-    "http:404": ["未找到服务地址或模型。", "Service endpoint or model not found."],
-    "http:429": [
-      "翻译服务暂时限制了请求，请稍后重试。",
-      "The translation service is limiting requests. Try again later."
-    ],
-    "http:456": ["本月翻译额度已用完。", "Translation quota exhausted."]
-  };
-  function codeOf(err2) {
-    let msg = err2 instanceof Error ? err2.message : typeof err2 == "string" ? err2 : "failed";
-    return Object.hasOwn(labels, msg) || /^http:\d{3}$/.test(msg) ? msg : "failed";
-  }
-  function explain(error, locale) {
-    let code = codeOf(error);
-    return labels[code] ? labels[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
-  }
-
-  // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
-  var f3 = /* @__PURE__ */ Symbol.for("pv"), o3 = 0;
-  function a3(t3, e3, n2, u3, a4, i4) {
-    e3 || (e3 = {});
-    var c3, l3, p3 = e3;
-    if ("ref" in p3 && typeof t3 != "function") for (l3 in p3 = {}, e3) l3 == "ref" ? c3 = e3[l3] : p3[l3] = e3[l3];
-    var s3 = { type: t3, props: p3, key: n2, ref: c3, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: f3, __v: --o3, __i: -1, __u: 0 };
-    return (a4 || i4) && (s3.__source = a4, s3.__self = i4), n.vnode && n.vnode(s3), s3;
-  }
-
-  // src/ui/common.tsx
-  var Session = Q(null);
-  function useSession() {
-    return T2(Session);
-  }
-  function fallbackLocale() {
-    return (typeof document < "u" && document.documentElement?.lang || !1 || "").toLowerCase().startsWith("zh") ? "zh" : "en";
-  }
-  var ErrorBoundary = class extends x {
-    static contextType = Session;
-    state = {
-      failed: !1,
-      resetKey: this.props.resetKey
-    };
-    static getDerivedStateFromError() {
-      return { failed: !0 };
-    }
-    static getDerivedStateFromProps(props, state) {
-      return props.resetKey !== state.resetKey ? { failed: !1, resetKey: props.resetKey } : null;
-    }
-    componentDidCatch() {
-    }
-    recover = () => {
-      this.setState({ failed: !1, resetKey: this.props.resetKey }), this.props.onReset ? this.props.onReset() : typeof location < "u" && location.reload();
-    };
-    render() {
-      if (!this.state.failed) return this.props.children;
-      let locale = this.context?.s.locale ?? fallbackLocale(), t3 = (zh2, en) => locale === "zh" ? zh2 : en;
-      return /* @__PURE__ */ a3("div", { class: "card empty", role: "alert", children: [
-        /* @__PURE__ */ a3(CircleExclamationPoint, { size: 28 }),
-        /* @__PURE__ */ a3("b", { children: t3("页面加载出现异常", "Something went wrong") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "当前视图遇到意外错误，你可以重新加载以恢复。",
-          "This view encountered an unexpected error. Reload to recover."
-        ) }),
-        /* @__PURE__ */ a3("button", { type: "button", class: "primary", onClick: this.recover, children: t3("重新加载", "Reload") })
-      ] });
-    }
-  };
-  function Toggle({
-    label,
-    checked,
-    onChange,
-    disabled = !1
-  }) {
-    return /* @__PURE__ */ a3(
-      "button",
-      {
-        role: "switch",
-        type: "button",
-        "aria-label": label,
-        "aria-checked": checked,
-        disabled,
-        class: "switch",
-        onClick: () => onChange(!checked),
-        children: /* @__PURE__ */ a3("span", {})
-      }
-    );
-  }
-  function Tabs({
-    value,
-    items,
-    onSelect,
-    label
-  }) {
-    return /* @__PURE__ */ a3("div", { class: "tabs", role: "group", "aria-label": label, children: items.map(([id, name]) => /* @__PURE__ */ a3("button", { type: "button", "aria-pressed": value === id, onClick: () => onSelect(id), children: name }, id)) });
-  }
-  function Language({
-    value,
-    change,
-    auto = !1,
-    label,
-    disabled = !1
-  }) {
-    let { s: s3 } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
-      /* @__PURE__ */ a3(
-        "select",
-        {
-          "aria-label": label,
-          value,
-          disabled,
-          onChange: (event) => change(event.currentTarget.value),
-          children: [
-            auto && /* @__PURE__ */ a3("option", { value: "auto", children: languageName("auto", s3.locale) }),
-            langCodes.map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code))
-          ]
-        }
-      ),
-      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
-    ] });
-  }
-  function Pair({
-    source,
-    target,
-    onChange,
-    onSwap,
-    detected,
-    disabled = !1
-  }) {
-    let { s: s3, t: t3 } = useSession();
-    function swap() {
-      let to = source === "auto" ? detected : source, nextTarget = to && to !== target ? to : target === "en" ? "zh-CN" : "en";
-      onSwap ? onSwap(target, nextTarget) : onChange(target, nextTarget);
-    }
-    return /* @__PURE__ */ a3("div", { class: "pair", children: [
-      /* @__PURE__ */ a3(
-        Language,
-        {
-          value: source,
-          auto: !0,
-          change: (v3) => onChange(v3, target),
-          label: t3("原文语言", "Source language"),
-          disabled
-        }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          type: "button",
-          class: "icon-button swap",
-          disabled,
-          "aria-label": t3("交换语言", "Swap languages"),
-          title: t3("交换语言", "Swap languages") + (detected ? " · " + languageName(detected, s3.locale) : ""),
-          onClick: swap,
-          children: /* @__PURE__ */ a3(ArrowLeftRight, { size: 16 })
-        }
-      ),
-      /* @__PURE__ */ a3(
-        Language,
-        {
-          value: target,
-          change: (v3) => onChange(source, v3),
-          label: t3("目标语言", "Target language"),
-          disabled
-        }
-      )
-    ] });
-  }
-  function ProviderSelect({
-    value,
-    change,
-    disabled = !1
-  }) {
-    let { t: t3 } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
-      /* @__PURE__ */ a3(
-        "select",
-        {
-          "aria-label": t3("翻译服务", "Translation service"),
-          disabled,
-          value,
-          onChange: (event) => change(event.currentTarget.value),
-          children: engineIds.map((id) => /* @__PURE__ */ a3("option", { value: id, children: [
-            id === "bing" ? t3("微软翻译 · 免密钥", "Microsoft Translator · web") : engine(id).name,
-            id === "native" ? t3(" · 本地", " · local") : ""
-          ] }, id))
-        }
-      ),
-      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
-    ] });
-  }
-  function changePage(page, query = "") {
-    if (!0) return scriptBridge().navigate(page, query);
-    location.hash = page + (query ? "?" + query : "");
-  }
-  function ServicePicker({ disabled = !1 }) {
-    let { s: s3, config, save, t: t3, error } = useSession();
-    return /* @__PURE__ */ a3("div", { class: "service-picker", children: [
-      /* @__PURE__ */ a3(
-        ProviderSelect,
-        {
-          value: s3.provider,
-          disabled,
-          change: (id) => {
-            !engine(id).free && !config.configured.includes(id) || engine(id).custom && !s3.profiles[id] ? changePage("services", "engine=" + id) : save({ provider: id }).catch(error);
-          }
-        }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          type: "button",
-          disabled,
-          class: "icon-button",
-          title: t3("配置翻译服务", "Manage services"),
-          onClick: () => changePage("services"),
-          children: /* @__PURE__ */ a3(Settings2, { size: 17 })
-        }
-      )
-    ] });
-  }
-  function Processing({ provider }) {
-    let { t: t3 } = useSession(), name = engine(provider).name;
-    return /* @__PURE__ */ a3("span", { children: provider === "native" ? t3("由浏览器在本机翻译", "Processed on device by your browser") : t3(`点击翻译后，所选文字会发送至 ${name}。`, `Translation sends text to ${name}.`) });
-  }
-  function TextActions({
-    original,
-    result,
-    source,
-    target
-  }) {
-    let { t: t3, toast, error } = useSession(), [saved, setSaved] = s2(!1);
-    y2(() => setSaved(!1), [original, result, target]);
-    async function copy() {
-      try {
-        await navigator.clipboard.writeText(result), toast(t3("译文已复制", "Translation copied"));
-      } catch {
-        toast(t3("请选中译文手动复制", "Select the translation to copy manually."), !0);
-      }
-    }
-    async function remember2() {
-      try {
-        await rpc("add", { original, translation: result, source, target }), setSaved(!0), toast(t3("已添加到收藏", "Saved to library"));
-      } catch (e3) {
-        error(e3);
-      }
-    }
-    return /* @__PURE__ */ a3("div", { class: "actions", children: [
-      "speechSynthesis" in window && /* @__PURE__ */ a3(
-        "button",
-        {
-          class: "icon-button",
-          title: t3("朗读译文", "Read translation aloud"),
-          onClick: () => {
-            let u3 = new SpeechSynthesisUtterance(result);
-            u3.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(u3);
-          },
-          children: /* @__PURE__ */ a3(Volume2, { size: 17 })
-        }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          class: "icon-button",
-          title: t3("收藏译文", "Save translation"),
-          disabled: saved,
-          onClick: remember2,
-          children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
-        }
-      ),
-      /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
-    ] });
-  }
-  function download(blob, name) {
-    let url = URL.createObjectURL(blob), a4 = document.createElement("a");
-    a4.href = url, a4.download = name.replace(/[\\/:*?"<>|]/g, "_"), !0, a4.click(), a4.remove(), setTimeout(() => URL.revokeObjectURL(url), 3e4);
-  }
-  function downloadJSON(value, name) {
-    download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
-  }
-
   // src/shared/shortcuts.ts
   var extensionCommands = [
     "toggle",
@@ -2616,8 +2075,211 @@
     return {};
   }
 
+  // src/shared/languages.ts
+  var languages = {
+    "zh-CN": "简体中文",
+    "zh-TW": "繁體中文",
+    en: "English",
+    ja: "日本語",
+    ko: "한국어",
+    es: "Español",
+    fr: "Français",
+    de: "Deutsch",
+    ru: "Русский",
+    pt: "Português",
+    it: "Italiano",
+    ar: "العربية",
+    vi: "Tiếng Việt",
+    th: "ไทย",
+    id: "Bahasa Indonesia",
+    ms: "Bahasa Melayu",
+    hi: "हिन्दी",
+    tr: "Türkçe",
+    nl: "Nederlands",
+    pl: "Polski",
+    uk: "Українська",
+    fa: "فارسی",
+    he: "עברית",
+    el: "Ελληνικά",
+    sv: "Svenska",
+    no: "Norsk",
+    da: "Dansk",
+    fi: "Suomi",
+    cs: "Čeština",
+    ro: "Română",
+    hu: "Magyar",
+    bg: "Български",
+    ca: "Català",
+    sk: "Slovenčina",
+    sl: "Slovenščina",
+    et: "Eesti",
+    lv: "Latviešu",
+    lt: "Lietuvių",
+    hr: "Hrvatski",
+    sr: "Српски",
+    bn: "বাংলা",
+    ta: "தமிழ்",
+    te: "తెలుగు",
+    ur: "اردو",
+    ne: "नेपाली",
+    sw: "Kiswahili",
+    fil: "Filipino",
+    km: "ខ្មែរ",
+    my: "မြန်မာ",
+    mn: "Монгол",
+    ka: "ქართული",
+    is: "Íslenska",
+    af: "Afrikaans",
+    az: "Azərbaycanca",
+    uz: "Oʻzbek",
+    kk: "Қазақша",
+    ml: "മലയാളം",
+    mr: "मराठी",
+    eu: "Euskara",
+    gl: "Galego"
+  }, langCodes = Object.keys(languages), displayNames = /* @__PURE__ */ new Map();
+  function languageName(id, locale) {
+    if (id === "auto") return locale === "zh" ? "自动检测" : "Detect language";
+    if (id === "zh-CN") return locale === "zh" ? "简体中文" : "Chinese (Simplified)";
+    if (id === "zh-TW") return locale === "zh" ? "繁体中文" : "Chinese (Traditional)";
+    if (typeof Intl.DisplayNames != "function") return languages[id];
+    let names = displayNames.get(locale);
+    return names || (names = new Intl.DisplayNames([locale], { type: "language" }), displayNames.set(locale, names)), names.of(id) ?? languages[id];
+  }
+  function normalizeLang(code) {
+    let name = code?.trim().toLowerCase().replaceAll("_", "-") || "";
+    if (/^zh(?:-|$)/.test(name)) return /^zh-(?:hant|tw|hk|mo)/.test(name) ? "zh-TW" : "zh-CN";
+    let short = name.split("-")[0];
+    return short === "iw" ? "he" : short === "nb" || short === "nn" ? "no" : short === "tl" ? "fil" : Object.hasOwn(languages, short) ? short : void 0;
+  }
+  var SCRIPT_PATTERNS = {
+    kana: new RegExp("(?=\\p{L})(?:\\p{Script=Hiragana}|\\p{Script=Katakana}|ー)", "gu"),
+    hangul: new RegExp("(?=\\p{L})\\p{Script=Hangul}", "gu"),
+    han: new RegExp("(?=\\p{L})\\p{Script=Han}", "gu"),
+    cyrillic: new RegExp("(?:(?=\\p{L})\\p{Script=Cyrillic}\\p{M}*)+", "gu"),
+    arabic: new RegExp("(?:(?=\\p{L})\\p{Script=Arabic}\\p{M}*)+", "gu"),
+    devanagari: new RegExp("(?:(?=\\p{L})\\p{Script=Devanagari}\\p{M}*)+", "gu"),
+    thai: new RegExp("(?=\\p{L})\\p{Script=Thai}", "gu"),
+    hebrew: new RegExp("(?:(?=\\p{L})\\p{Script=Hebrew}\\p{M}*)+", "gu"),
+    greek: new RegExp("(?:(?=\\p{L})\\p{Script=Greek}\\p{M}*)+", "gu"),
+    latin: new RegExp("(?:(?=\\p{L})\\p{Script=Latin}\\p{M}*)+", "gu")
+  }, OTHER_SCRIPT_PATTERN = new RegExp("(?:(?=\\p{L})(?!\\p{Script=Hiragana}|\\p{Script=Katakana}|ー|\\p{Script=Hangul}|\\p{Script=Han}|\\p{Script=Cyrillic}|\\p{Script=Arabic}|\\p{Script=Devanagari}|\\p{Script=Thai}|\\p{Script=Hebrew}|\\p{Script=Greek}|\\p{Script=Latin})\\p{L}\\p{M}*)+", "gu"), SCRIPT_LANGS = {
+    kana: /* @__PURE__ */ new Set(["ja"]),
+    hangul: /* @__PURE__ */ new Set(["ko"]),
+    han: /* @__PURE__ */ new Set(["zh-CN", "zh-TW", "ja"]),
+    cyrillic: /* @__PURE__ */ new Set(["ru", "uk", "bg", "sr", "mn", "kk"]),
+    arabic: /* @__PURE__ */ new Set(["ar", "fa", "ur"]),
+    devanagari: /* @__PURE__ */ new Set(["hi", "ne", "mr"]),
+    thai: /* @__PURE__ */ new Set(["th"]),
+    hebrew: /* @__PURE__ */ new Set(["he"]),
+    greek: /* @__PURE__ */ new Set(["el"]),
+    latin: /* @__PURE__ */ new Set([
+      "en",
+      "es",
+      "fr",
+      "de",
+      "pt",
+      "it",
+      "vi",
+      "id",
+      "ms",
+      "tr",
+      "nl",
+      "pl",
+      "sv",
+      "no",
+      "da",
+      "fi",
+      "cs",
+      "ro",
+      "hu",
+      "ca",
+      "sk",
+      "sl",
+      "et",
+      "lv",
+      "lt",
+      "hr",
+      "sw",
+      "fil",
+      "is",
+      "af",
+      "az",
+      "uz",
+      "eu",
+      "gl"
+    ])
+  }, SINGLE_SCRIPT_LANG = {
+    kana: "ja",
+    hangul: "ko",
+    thai: "th",
+    hebrew: "he",
+    greek: "el"
+  }, MAJORITY_SCRIPTS = [
+    "cyrillic",
+    "arabic",
+    "devanagari",
+    "thai",
+    "hebrew",
+    "greek",
+    "latin"
+  ];
+  function countUnits(text, pattern) {
+    return text.match(pattern)?.length ?? 0;
+  }
+  function scriptProfile(text) {
+    let kana = countUnits(text, SCRIPT_PATTERNS.kana), hangul = countUnits(text, SCRIPT_PATTERNS.hangul), han = countUnits(text, SCRIPT_PATTERNS.han), cyrillic = countUnits(text, SCRIPT_PATTERNS.cyrillic), arabic = countUnits(text, SCRIPT_PATTERNS.arabic), devanagari = countUnits(text, SCRIPT_PATTERNS.devanagari), thai = countUnits(text, SCRIPT_PATTERNS.thai), hebrew = countUnits(text, SCRIPT_PATTERNS.hebrew), greek = countUnits(text, SCRIPT_PATTERNS.greek), latin = countUnits(text, SCRIPT_PATTERNS.latin), other = countUnits(text, OTHER_SCRIPT_PATTERN);
+    return {
+      kana,
+      hangul,
+      han,
+      cyrillic,
+      arabic,
+      devanagari,
+      thai,
+      hebrew,
+      greek,
+      latin,
+      total: kana + hangul + han + cyrillic + arabic + devanagari + thai + hebrew + greek + latin + other
+    };
+  }
+  function dominantScript(text) {
+    let counts = scriptProfile(text), { kana, hangul, han, total } = counts;
+    if (total === 0) return;
+    let ja = kana > 0 ? kana + han : 0;
+    if (ja > 0 && ja >= total - ja && ja >= hangul) return "kana";
+    if (hangul > 0 && hangul >= total - hangul && hangul >= han) return "hangul";
+    if (han > 0 && han >= total - han) return "han";
+    let hasCjk = kana + hangul + han > 0;
+    for (let family of MAJORITY_SCRIPTS) {
+      let count = counts[family];
+      if (hasCjk ? count >= (total - count) * 2 : count * 2 > total) return family;
+    }
+  }
+  function isScriptCompatible(script, lang) {
+    return SCRIPT_LANGS[script].has(lang);
+  }
+  function scriptDefault(script, text) {
+    if (!script || script === "latin") return;
+    let single = SINGLE_SCRIPT_LANG[script];
+    if (single) return single;
+    if (script === "han") return "zh-CN";
+    if (script === "cyrillic") return /[їієґ]/i.test(text) ? "uk" : "ru";
+    if (script === "arabic") return "ar";
+    if (script === "devanagari") return "hi";
+  }
+  async function identify(text, hint) {
+    let script = dominantScript(text), fallback = normalizeLang(hint), single = script ? SINGLE_SCRIPT_LANG[script] : void 0;
+    return single || (script === "han" && (fallback === "zh-TW" || fallback === "ja") || fallback && (!script || isScriptCompatible(script, fallback)) ? fallback : scriptDefault(script, text) ?? "en");
+  }
+  var traditionalHan = /[這個們來時會為說國對學進過還從點關問題樣經機現開見讓給應該實際動業網絡電腦軟碼語譯簡體麼沒與無將當發髮後裡裏頭長門間東車馬風飛氣魚鳥龍華萬億兩幾號數據圖書畫寫讀聽視頻樂聲響話詞訊資檔頁連結鏈鍵盤標籤註冊錄儲設計訂評論謝請議講認識記許證試詩調談課誰諸諾謀謊謎謙謹變彎灣臺廣廠廳廢慶庫廟張彈歸彙總綠維綱線練組細終紹統繼續繪絕約級紀純紙紛納縱織繞縮績編緩緊縣義習聯職肅勝臉腳脫脈臟臨舉舊興節藝範葉藍藥蘇補裝製複規覺覽觀親觸買賣質貴費貼貸貿賀賦賞賠賴賺購賽贊贈贏趕趙趨躍轉輪輕較載輔輛輝輩輸輯辦辭農遠違適選遲遺邁邊邏達運陸陳險隨隱難雖雙雜離靈靜頂項順須預領頗額顏願類顧顯飯飲飾養館駕駛驗驚黨齊齒齡專導尋層屬岡島峽嶺師帳帶幫幣幹並僅傳傷傾優價儀備條係倫偽偉側偵傑傘兒軍淨減凍劇創劃劑劍勞勢務勵勸區醫協單衛卻壓厭參敘嘆嗎員啟啞喚喪噴嚴圍園圓團場塊堅報執壞壘處夢獎奪奮婦媽娛孫審寬寶寵爾塵歲異棄徵徹態懷懇惡惱愛憂憲憑慣懶戰戲擴掃揚換損擔擁擇擊擋擬擱擾擺攝攤攬敵斷晉曉暫術殺權楊極構檢樓樹橋欄歐歡歷殘毀畢濟測湯溝漢漲漸潔潛潤潰潑濁濃濕濫濱濾災熱營燈燒爺牆牽猶獨獄獵環產療監盧盡眾睜確礙礦禮種稱積穩窮競筆築籌糧紅綜罰羅艙討訪詳誤譜護讚]/, simplifiedHan = /[这个们来时会为说国对学进过还从点关问题样经机现开见让给应该实际动业网络电脑软码语译简体么没与无将当发头长门间东车马风飞气鱼鸟龙华万亿两号数据图书画写读听视频乐声响话词讯资档页连结链键盘标签册录储设计订评论谢请议讲认识记许证试诗调谈课谁诸诺谋谎谜谦谨变弯湾广厂厅废庆库庙张弹归汇总绿维纲线练组细终绍统继续绘绝约级纪纯纸纷纳纵织绕缩绩编缓紧县义习联职肃胜脸脚脱脉脏临举旧兴节艺蓝药苏补装复规觉览观亲触买卖质贵费贴贷贸贺赋赏赔赖赚购赛赞赠赢赶赵趋跃转轮轻较载辅辆辉辈输辑办辞农远违适选迟遗迈边逻达运陆陈险随隐难虽双杂离灵静顶项顺须预领颇额颜愿类顾显饭饮饰养馆驾驶验惊党齐齿龄专导寻层属冈岛峡岭师帐带帮币仅传伤倾优价仪备条伦伪伟侧侦伞儿军净减冻剧创剂剑劳势务励劝区医协单卫却压厌参叙叹吗员启哑唤丧喷严围园圆团场块坚报执坏垒处梦奖夺奋妇妈娱孙审宽宝宠尔尘岁异弃彻态怀恳恶恼爱忧宪凭惯懒战戏扩扫扬换损担拥择击挡拟搁扰摆摄摊揽敌断晋晓暂术杀权杨极构检楼树桥栏欧欢历残毁毕济测汤沟汉涨渐洁潜润溃泼浊浓湿滥滨滤灾热营灯烧爷墙牵犹独狱猎环产疗监卢尽众睁确碍矿礼种称积稳穷竞笔筑筹粮红综罚罗舱讨访详误谱护]/;
+  function isTargetText(text, target, hint) {
+    let page = normalizeLang(hint), script = dominantScript(text);
+    return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" ? simplifiedHan.test(text) ? !1 : page === "zh-TW" || traditionalHan.test(text) : !traditionalHan.test(text) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
+  }
+
   // src/shared/settings.ts
-  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
+  var translationStyles = ["line", "tint", "plain", "underline", "blur"], maxRecentLanguages = 6;
   function defaults(locale = "zh") {
     let chinese = locale.toLowerCase().startsWith("zh");
     return {
@@ -2627,6 +2289,7 @@
       source: "auto",
       target: chinese ? "zh-CN" : "en",
       writing: chinese ? "en" : "zh-CN",
+      recentLanguages: [],
       mode: "dual",
       scope: "article",
       style: "line",
@@ -2678,10 +2341,21 @@
     let name = host.toLowerCase();
     return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
   }
+  function recordRecentLanguage(current3, lang) {
+    return lang === "auto" || !langCodes.includes(lang) ? [...current3] : [lang, ...current3.filter((code) => code !== lang && langCodes.includes(code))].slice(
+      0,
+      maxRecentLanguages
+    );
+  }
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
     if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), Array.isArray(value.recentLanguages)) {
+      for (let item of value.recentLanguages)
+        if (typeof item == "string" && langCodes.includes(item) && !result.recentLanguages.includes(item) && (result.recentLanguages.push(item), result.recentLanguages.length >= maxRecentLanguages))
+          break;
+    }
+    if (result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
       for (let id of ["google", "bing"]) {
         let n2 = value.minuteLimits[id];
         typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
@@ -2773,6 +2447,463 @@
     return s3.locale === "zh" ? zh2 : en;
   }
 
+  // src/shared/errors.ts
+  var labels = {
+    speechMedia: [
+      "请只播放一个可见的视频或音频，再开启声音翻译。",
+      "Play one visible audio or video element, then try again."
+    ],
+    speechTrack: [
+      "无法读取此音轨。请检查原视频声音、跨域限制或改用播放器字幕。",
+      "Audio unavailable. Check the audio track or site restrictions, or try player captions."
+    ],
+    speechUnavailable: [
+      "当前浏览器或页面不支持本机听译，请尝试双语字幕。",
+      "On-device audio translation is unavailable here. Try bilingual captions."
+    ],
+    speechModel: [
+      "英语识别包下载或校验失败，请检查网络并重试。",
+      "Could not download or verify the English model. Check the connection and retry."
+    ],
+    speechSlow: [
+      "设备暂时跟不上音频，已停止听译。请降低播放速度再试。",
+      "Recognition fell behind and stopped. Try a slower playback speed."
+    ],
+    speechLanguage: [
+      "本机听译目前仅识别英语，请选择英语或自动检测。",
+      "Audio input currently supports English. Select English or Detect language."
+    ],
+    key: ["请先到「翻译服务」填写 API 密钥。", "Add an API key in Translation services."],
+    endpoint: [
+      "请填写不含账号、查询参数和片段的 HTTPS 地址，或使用本机服务。",
+      "Use an HTTPS or loopback URL without credentials, query or fragment."
+    ],
+    permission: [
+      "请先在翻译服务中授权访问此地址。",
+      "Grant access to this endpoint in Translation services."
+    ],
+    networkRetry: ["翻译连接暂时中断，将自动重试。", "Connection interrupted. Retrying automatically."],
+    networkRedirect: [
+      "翻译请求跳转到了其他域名，已停止请求。请检查网络或服务地址。",
+      "Translation stopped after a cross-origin redirect. Check the network or service URL."
+    ],
+    networkSetup: [
+      "脚本管理器未能发起请求，请检查服务地址和域名授权。",
+      "The userscript manager could not start the request. Check the service URL and host permissions."
+    ],
+    network: [
+      "连接失败，请检查网络、服务地址或跨域设置。",
+      "Connection failed. Check your network, service URL and CORS settings."
+    ],
+    model: ["请检查模型名称。", "Check the model name."],
+    modelsPath: [
+      "无法推断模型列表地址。请填写以 /v1 或 /chat/completions 结尾的地址，或手动输入模型。",
+      "Use a URL ending in /v1 or /chat/completions, or enter the model manually."
+    ],
+    modelsEmpty: [
+      "没有找到可选模型。请检查服务权限，或手动输入模型名称。",
+      "No models found. Check your access or enter a model manually."
+    ],
+    source: ["请指定原文语言。", "Choose a source language."],
+    response: [
+      "服务未返回有效译文，请检查模型和语言。",
+      "No valid translation returned. Check the model and languages."
+    ],
+    timeout: ["翻译超时，请稍后重试。", "Translation timed out. Please retry."],
+    empty: ["服务返回了空译文。", "The service returned empty text."],
+    markers: [
+      "译文中的格式标记不完整，已保留原文。",
+      "The translation lost formatting markers. Original preserved."
+    ],
+    length: ["文本过长，请分段翻译。", "Text is too long. Split it into shorter passages."],
+    cancelled: ["已停止翻译。", "Translation stopped."],
+    blocked: ["此站已停用翻译，请先修改站点规则。", "Translation is disabled by a site rule."],
+    capture: [
+      "未能截取当前标签页。请点浏览器工具栏中的扩展图标重新框选，或直接粘贴截图到文件工作台。",
+      "Could not capture this tab. Reopen the toolbar popup or paste a screenshot into Files."
+    ],
+    unavailable: [
+      "此页无法注入扩展。请打开普通网页或刷新后重试。",
+      "Open a normal web page or reload this tab to use the extension."
+    ],
+    consent: ["请在扩展面板确认所选服务。", "Confirm the selected service in the popup."],
+    changed: ["设置已变更，请重新翻译。", "Settings changed. Translate again."],
+    native: [
+      "浏览器不支持本地翻译或当前语言对。请更换服务或指定原文语言。",
+      "On-device translation is unavailable. Change the service or choose another language pair."
+    ],
+    download: [
+      "请在工作台选择原文语言，点击翻译以下载浏览器语言包。",
+      "Choose the source language and click Translate in the workspace to download the language pack."
+    ],
+    invalid: ["格式有误，请检查文件或配置。", "Invalid file or configuration."],
+    large: ["文件超过处理上限，请拆分后重试。", "File exceeds processing limits. Try a smaller file."],
+    encrypted: ["暂不支持加密或受 DRM 保护的文件。", "Encrypted or DRM-protected files are unsupported."],
+    noText: [
+      "未找到可翻译的文字，请检查文件或选择正确的识别语言。",
+      "No text found. Check the file or OCR language."
+    ],
+    ocr: [
+      "本地识别失败，请检查图片或识别语言。",
+      "Local OCR failed. Check the image or recognition language."
+    ],
+    failed: ["处理失败，请重试或检查设置。", "Operation failed. Retry or check settings."],
+    "http:400": [
+      "请求无效，请检查语言和模型设置。",
+      "Invalid request. Check languages and model settings."
+    ],
+    "http:401": ["密钥无效或已过期。", "Invalid or expired API key."],
+    "http:403": ["服务拒绝访问，请检查密钥和权限。", "Access denied. Check API key and permissions."],
+    "http:404": ["未找到服务地址或模型。", "Service endpoint or model not found."],
+    "http:429": [
+      "翻译服务暂时限制了请求，请稍后重试。",
+      "The translation service is limiting requests. Try again later."
+    ],
+    "http:456": ["本月翻译额度已用完。", "Translation quota exhausted."]
+  };
+  function codeOf(err2) {
+    let msg = err2 instanceof Error ? err2.message : typeof err2 == "string" ? err2 : "failed";
+    return Object.hasOwn(labels, msg) || /^http:\d{3}$/.test(msg) ? msg : "failed";
+  }
+  function explain(error, locale) {
+    let code = codeOf(error);
+    return labels[code] ? labels[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
+  }
+
+  // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
+  var f3 = /* @__PURE__ */ Symbol.for("pv"), o3 = 0;
+  function a3(t3, e3, n2, u3, a4, i4) {
+    e3 || (e3 = {});
+    var c3, l3, p3 = e3;
+    if ("ref" in p3 && typeof t3 != "function") for (l3 in p3 = {}, e3) l3 == "ref" ? c3 = e3[l3] : p3[l3] = e3[l3];
+    var s3 = { type: t3, props: p3, key: n2, ref: c3, __k: null, __: null, __b: 0, __e: null, __c: null, constructor: f3, __v: --o3, __i: -1, __u: 0 };
+    return (a4 || i4) && (s3.__source = a4, s3.__self = i4), n.vnode && n.vnode(s3), s3;
+  }
+
+  // src/ui/common.tsx
+  var Session = Q(null);
+  function useSession() {
+    return T2(Session);
+  }
+  var pendingRecent;
+  function attachRecent(current3, patch) {
+    return !pendingRecent || Object.hasOwn(patch, "recentLanguages") ? patch : (pendingRecent.consumed = !0, { ...patch, recentLanguages: recordRecentLanguage(current3, pendingRecent.lang) });
+  }
+  function fallbackLocale() {
+    return (typeof document < "u" && document.documentElement?.lang || !1 || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  }
+  var ErrorBoundary = class extends x {
+    static contextType = Session;
+    state = {
+      failed: !1,
+      resetKey: this.props.resetKey
+    };
+    static getDerivedStateFromError() {
+      return { failed: !0 };
+    }
+    static getDerivedStateFromProps(props, state) {
+      return props.resetKey !== state.resetKey ? { failed: !1, resetKey: props.resetKey } : null;
+    }
+    componentDidCatch() {
+    }
+    recover = () => {
+      this.setState({ failed: !1, resetKey: this.props.resetKey }), this.props.onReset ? this.props.onReset() : typeof location < "u" && location.reload();
+    };
+    render() {
+      if (!this.state.failed) return this.props.children;
+      let locale = this.context?.s.locale ?? fallbackLocale(), t3 = (zh2, en) => locale === "zh" ? zh2 : en;
+      return /* @__PURE__ */ a3("div", { class: "card empty", role: "alert", children: [
+        /* @__PURE__ */ a3(CircleExclamationPoint, { size: 28 }),
+        /* @__PURE__ */ a3("b", { children: t3("页面加载出现异常", "Something went wrong") }),
+        /* @__PURE__ */ a3("p", { children: t3(
+          "当前视图遇到意外错误，你可以重新加载以恢复。",
+          "This view encountered an unexpected error. Reload to recover."
+        ) }),
+        /* @__PURE__ */ a3("button", { type: "button", class: "primary", onClick: this.recover, children: t3("重新加载", "Reload") })
+      ] });
+    }
+  };
+  function Toggle({
+    label,
+    checked,
+    onChange,
+    disabled = !1
+  }) {
+    return /* @__PURE__ */ a3(
+      "button",
+      {
+        role: "switch",
+        type: "button",
+        "aria-label": label,
+        "aria-checked": checked,
+        disabled,
+        class: "switch",
+        onClick: () => onChange(!checked),
+        children: /* @__PURE__ */ a3("span", {})
+      }
+    );
+  }
+  function Tabs({
+    value,
+    items,
+    onSelect,
+    label
+  }) {
+    return /* @__PURE__ */ a3("div", { class: "tabs", role: "group", "aria-label": label, children: items.map(([id, name]) => /* @__PURE__ */ a3("button", { type: "button", "aria-pressed": value === id, onClick: () => onSelect(id), children: name }, id)) });
+  }
+  function styleOptions(t3) {
+    return [
+      ["line", t3("侧边线", "Line")],
+      ["tint", t3("浅底色", "Tint")],
+      ["plain", t3("无样式", "Plain")],
+      ["underline", t3("下划线", "Underline")],
+      ["blur", t3("模糊", "Blur")]
+    ];
+  }
+  function toneOptions(t3) {
+    return [
+      ["natural", t3("自然流畅", "Natural")],
+      ["academic", t3("学术严谨", "Academic")],
+      ["concise", t3("简洁", "Concise")],
+      ["literal", t3("直译", "Literal")]
+    ];
+  }
+  function StyleSelect({
+    value,
+    change,
+    disabled = !1
+  }) {
+    let { t: t3 } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+      /* @__PURE__ */ a3(
+        "select",
+        {
+          "aria-label": t3("译文样式", "Translation style"),
+          disabled,
+          value,
+          onChange: (event) => change(event.currentTarget.value),
+          children: styleOptions(t3).map(([id, label]) => /* @__PURE__ */ a3("option", { value: id, children: label }, id))
+        }
+      ),
+      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+    ] });
+  }
+  function ToneSelect({
+    value,
+    change,
+    disabled = !1
+  }) {
+    let { t: t3 } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+      /* @__PURE__ */ a3(
+        "select",
+        {
+          "aria-label": t3("译文风格", "Tone"),
+          disabled,
+          value,
+          onChange: (event) => change(event.currentTarget.value),
+          children: toneOptions(t3).map(([id, label]) => /* @__PURE__ */ a3("option", { value: id, children: label }, id))
+        }
+      ),
+      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+    ] });
+  }
+  function Language({
+    value,
+    change,
+    auto = !1,
+    label,
+    disabled = !1
+  }) {
+    let { s: s3, t: t3, save } = useSession(), recent = (s3.recentLanguages ?? []).filter((code) => langCodes.includes(code));
+    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+      /* @__PURE__ */ a3(
+        "select",
+        {
+          "aria-label": label,
+          value,
+          disabled,
+          onChange: (event) => {
+            let next = event.currentTarget.value, token = next !== "auto" && recent[0] !== next ? { lang: next, consumed: !1 } : void 0;
+            pendingRecent = token;
+            try {
+              change(next);
+            } finally {
+              pendingRecent === token && (pendingRecent = void 0);
+            }
+            token && !token.consumed && save({ recentLanguages: recordRecentLanguage(recent, token.lang) }).catch(() => {
+            });
+          },
+          children: [
+            auto && /* @__PURE__ */ a3("option", { value: "auto", children: languageName("auto", s3.locale) }),
+            recent.length > 0 && /* @__PURE__ */ a3("optgroup", { label: t3("最近使用", "Recent"), children: recent.map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, "recent-" + code)) }, "recent"),
+            /* @__PURE__ */ a3("optgroup", { label: t3("全部语言", "All languages"), children: langCodes.map((code) => /* @__PURE__ */ a3("option", { value: code, children: languageName(code, s3.locale) }, code)) }, "all")
+          ]
+        }
+      ),
+      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+    ] });
+  }
+  function Pair({
+    source,
+    target,
+    onChange,
+    onSwap,
+    detected,
+    disabled = !1
+  }) {
+    let { s: s3, t: t3 } = useSession();
+    function swap() {
+      let to = source === "auto" ? detected : source, nextTarget = to && to !== target ? to : target === "en" ? "zh-CN" : "en";
+      onSwap ? onSwap(target, nextTarget) : onChange(target, nextTarget);
+    }
+    return /* @__PURE__ */ a3("div", { class: "pair", children: [
+      /* @__PURE__ */ a3(
+        Language,
+        {
+          value: source,
+          auto: !0,
+          change: (v3) => onChange(v3, target),
+          label: t3("原文语言", "Source language"),
+          disabled
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          type: "button",
+          class: "icon-button swap",
+          disabled,
+          "aria-label": t3("交换语言", "Swap languages"),
+          title: t3("交换语言", "Swap languages") + (detected ? " · " + languageName(detected, s3.locale) : ""),
+          onClick: swap,
+          children: /* @__PURE__ */ a3(ArrowLeftRight, { size: 16 })
+        }
+      ),
+      /* @__PURE__ */ a3(
+        Language,
+        {
+          value: target,
+          change: (v3) => onChange(source, v3),
+          label: t3("目标语言", "Target language"),
+          disabled
+        }
+      )
+    ] });
+  }
+  function ProviderSelect({
+    value,
+    change,
+    disabled = !1
+  }) {
+    let { t: t3 } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "select-wrap", children: [
+      /* @__PURE__ */ a3(
+        "select",
+        {
+          "aria-label": t3("翻译服务", "Translation service"),
+          disabled,
+          value,
+          onChange: (event) => change(event.currentTarget.value),
+          children: engineIds.map((id) => /* @__PURE__ */ a3("option", { value: id, children: [
+            id === "bing" ? t3("微软翻译 · 免密钥", "Microsoft Translator · web") : engine(id).name,
+            id === "native" ? t3(" · 本地", " · local") : ""
+          ] }, id))
+        }
+      ),
+      /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+    ] });
+  }
+  function changePage(page, query = "") {
+    if (!0) return scriptBridge().navigate(page, query);
+    location.hash = page + (query ? "?" + query : "");
+  }
+  function ServicePicker({ disabled = !1 }) {
+    let { s: s3, config, save, t: t3, error } = useSession();
+    return /* @__PURE__ */ a3("div", { class: "service-picker", children: [
+      /* @__PURE__ */ a3(
+        ProviderSelect,
+        {
+          value: s3.provider,
+          disabled,
+          change: (id) => {
+            !engine(id).free && !config.configured.includes(id) || engine(id).custom && !s3.profiles[id] ? changePage("services", "engine=" + id) : save({ provider: id }).catch(error);
+          }
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          type: "button",
+          disabled,
+          class: "icon-button",
+          title: t3("配置翻译服务", "Manage services"),
+          onClick: () => changePage("services"),
+          children: /* @__PURE__ */ a3(Settings2, { size: 17 })
+        }
+      )
+    ] });
+  }
+  function Processing({ provider }) {
+    let { t: t3 } = useSession(), name = engine(provider).name;
+    return /* @__PURE__ */ a3("span", { children: provider === "native" ? t3("由浏览器在本机翻译", "Processed on device by your browser") : t3(`点击翻译后，所选文字会发送至 ${name}。`, `Translation sends text to ${name}.`) });
+  }
+  function TextActions({
+    original,
+    result,
+    source,
+    target
+  }) {
+    let { t: t3, toast, error } = useSession(), [saved, setSaved] = s2(!1);
+    y2(() => setSaved(!1), [original, result, target]);
+    async function copy() {
+      try {
+        await navigator.clipboard.writeText(result), toast(t3("译文已复制", "Translation copied"));
+      } catch {
+        toast(t3("请选中译文手动复制", "Select the translation to copy manually."), !0);
+      }
+    }
+    async function remember2() {
+      try {
+        await rpc("add", { original, translation: result, source, target }), setSaved(!0), toast(t3("已添加到收藏", "Saved to library"));
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    return /* @__PURE__ */ a3("div", { class: "actions", children: [
+      "speechSynthesis" in window && /* @__PURE__ */ a3(
+        "button",
+        {
+          class: "icon-button",
+          title: t3("朗读译文", "Read translation aloud"),
+          onClick: () => {
+            let u3 = new SpeechSynthesisUtterance(result);
+            u3.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(u3);
+          },
+          children: /* @__PURE__ */ a3(Volume2, { size: 17 })
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          class: "icon-button",
+          title: t3("收藏译文", "Save translation"),
+          disabled: saved,
+          onClick: remember2,
+          children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
+        }
+      ),
+      /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
+    ] });
+  }
+  function download(blob, name) {
+    let url = URL.createObjectURL(blob), a4 = document.createElement("a");
+    a4.href = url, a4.download = name.replace(/[\\/:*?"<>|]/g, "_"), !0, a4.click(), a4.remove(), setTimeout(() => URL.revokeObjectURL(url), 3e4);
+  }
+  function downloadJSON(value, name) {
+    download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
+  }
+
   // src/ui/preferences.tsx
   function Option({
     title,
@@ -2787,7 +2918,7 @@
       children
     ] });
   }
-  function styleOptions(t3) {
+  function styleOptions2(t3) {
     return [
       ["line", t3("侧边线", "Line")],
       ["tint", t3("浅底色", "Tint")],
@@ -2977,7 +3108,7 @@
           "When detecting, skip paragraphs already in the target language."
         )
       ]
-    ], styles = styleOptions(t3);
+    ], styles = styleOptions2(t3);
     return /* @__PURE__ */ a3($, { children: [
       /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
         /* @__PURE__ */ a3("h1", { children: t3("阅读与交互", "Reading & controls") }),
@@ -3349,7 +3480,7 @@
                 onChange: (e3) => set({ ...form, style: e3.currentTarget.value || void 0 }),
                 children: [
                   /* @__PURE__ */ a3("option", { value: "", children: t3("跟随全局设置", "Use global settings") }),
-                  styleOptions(t3).map(([style, label]) => /* @__PURE__ */ a3("option", { value: style, children: label }, style))
+                  styleOptions2(t3).map(([style, label]) => /* @__PURE__ */ a3("option", { value: style, children: label }, style))
                 ]
               }
             )
@@ -3443,7 +3574,7 @@
             /* @__PURE__ */ a3("small", { children: [
               actions2.find(([k3]) => k3 === r3.action)?.[1],
               r3.target ? " · " + languageName(r3.target, s3.locale) : "",
-              r3.style ? " · " + styleOptions(t3).find(([v3]) => v3 === r3.style)?.[1] : "",
+              r3.style ? " · " + styleOptions2(t3).find(([v3]) => v3 === r3.style)?.[1] : "",
               r3.captionSelector ? " · " + t3("字幕", "Captions") : "",
               r3.disableShortcuts ? " · " + t3("禁用快捷键", "Shortcuts off") : ""
             ] })
@@ -18394,7 +18525,7 @@ registerProcessor(
     };
     reload = async () => this.runtime.config;
     save = async (patch, options) => {
-      let previous = this.page, config = this.runtime.save({ patch, ...options });
+      let previous = this.page, nextPatch = attachRecent(this.runtime.config.settings.recentLanguages, patch), config = this.runtime.save({ patch: nextPatch, ...options });
       if (this.action && this.applied) {
         let next = await this.applied;
         previous.running && !next.running && config.approved && !next.blocked && (patch.source || patch.target || patch.tone || patch.rules || patch.enhance !== void 0 && webProvider(config.settings.provider)) && await this.action(previous.scope === "full" ? "full" : "start");
@@ -18640,6 +18771,27 @@ registerProcessor(
               ]
             }
           )
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "pref", children: [
+          /* @__PURE__ */ a3(Palette, { size: 16 }),
+          /* @__PURE__ */ a3("span", { children: t3("译文样式", "Style") }),
+          /* @__PURE__ */ a3(
+            StyleSelect,
+            {
+              value: rule?.style ?? s3.style,
+              change: (style) => {
+                if (rule?.style) {
+                  let next = { ...rule, domain: page.host, style };
+                  save({ rules: [next, ...s3.rules.filter((r3) => r3.domain !== page.host)] }).catch(error);
+                } else save({ style }).catch(error);
+              }
+            }
+          )
+        ] }),
+        supportsPrompt(s3.provider) && /* @__PURE__ */ a3("div", { class: "pref", children: [
+          /* @__PURE__ */ a3(Sparkles, { size: 16 }),
+          /* @__PURE__ */ a3("span", { children: t3("译文风格", "Tone") }),
+          /* @__PURE__ */ a3(ToneSelect, { value: s3.tone, change: (tone) => save({ tone }).catch(error) })
         ] }),
         /* @__PURE__ */ a3("div", { class: "pref", children: [
           /* @__PURE__ */ a3(WandSparkles, { size: 16 }),
@@ -21766,6 +21918,7 @@ button.primary:not(:disabled):hover {
   border-radius: 8px;
   text-overflow: ellipsis;
 }
+select optgroup,
 select option {
   background: var(--paper);
   color: var(--ink);
@@ -23899,6 +24052,7 @@ lucide-preact/dist/esm/icons/list-filter.mjs:
 lucide-preact/dist/esm/icons/loader-circle.mjs:
 lucide-preact/dist/esm/icons/monitor.mjs:
 lucide-preact/dist/esm/icons/mouse-pointer-2.mjs:
+lucide-preact/dist/esm/icons/palette.mjs:
 lucide-preact/dist/esm/icons/pencil.mjs:
 lucide-preact/dist/esm/icons/pin-off.mjs:
 lucide-preact/dist/esm/icons/pin.mjs:
@@ -23914,6 +24068,7 @@ lucide-preact/dist/esm/icons/settings-2.mjs:
 lucide-preact/dist/esm/icons/settings.mjs:
 lucide-preact/dist/esm/icons/shield-check.mjs:
 lucide-preact/dist/esm/icons/sliders-horizontal.mjs:
+lucide-preact/dist/esm/icons/sparkles.mjs:
 lucide-preact/dist/esm/icons/square.mjs:
 lucide-preact/dist/esm/icons/star.mjs:
 lucide-preact/dist/esm/icons/text-cursor-input.mjs:

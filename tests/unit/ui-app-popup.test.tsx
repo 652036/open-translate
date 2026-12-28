@@ -359,3 +359,234 @@ test('Popup handles active tab state, translation toggle, site rules, captions, 
     await dom.restore()
   }
 })
+
+test('Popup renders style, conditional AI tone, configure-service button, and per-site style override', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/popup.html' })
+  const chromeEnv = installChromeFake()
+  try {
+    const rpcState = setupUIRPC(chromeEnv, {
+      approved: true,
+      configured: ['openai'],
+      settings: {
+        ...defaults('en-US'),
+        provider: 'google',
+        style: 'line',
+        tone: 'natural',
+      },
+    })
+    const pageState: PageState = {
+      running: false,
+      total: 10,
+      done: 0,
+      failed: 0,
+      captions: false,
+      voice: false,
+      blocked: false,
+      scope: 'article',
+      detected: 'en',
+      host: 'example.com',
+    }
+    chromeEnv.setTabs([{ id: 7, url: 'https://example.com/article', active: true }])
+    chromeEnv.setTabSendHandler(() => structuredClone(pageState))
+
+    const { Provider } = await import('../../src/ui/common')
+    const { Popup } = await import('../../src/ui/popup')
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    render(
+      <Provider>
+        <Popup />
+      </Provider>,
+      container,
+    )
+    await flush(30)
+
+    // Non-LLM provider (google): style selector present with 5 options, tone selector hidden
+    const styleSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Translation style"]',
+    )
+    assert.ok(styleSelect)
+    assert.equal(styleSelect.options.length, 5)
+    assert.equal(styleSelect.value, 'line')
+    assert.equal(container.querySelector('select[aria-label="Tone"]'), null)
+
+    // Changing style saves globally when no site rule override exists
+    styleSelect.value = 'underline'
+    styleSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.style, 'underline')
+
+    // Configure-service button opens app.html#services?engine=google and closes popup
+    const configBtn = container.querySelector<HTMLButtonElement>('button.configure-service')
+    assert.ok(configBtn)
+    configBtn.click()
+    await flush(15)
+    assert.equal(
+      chromeEnv.createdTabs.at(-1)?.url,
+      'chrome-extension://test-extension-id/app.html#services?engine=google',
+    )
+    assert.equal(dom.windowClosed, true)
+
+    // Switch to LLM provider (openai): tone selector appears and saves tone; configure button targets openai
+    dom.setWindowClosed(false)
+    const providerSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Translation service"]',
+    )
+    assert.ok(providerSelect)
+    providerSelect.value = 'openai'
+    providerSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(20)
+
+    const toneSelect = container.querySelector<HTMLSelectElement>('select[aria-label="Tone"]')
+    assert.ok(toneSelect)
+    assert.equal(toneSelect.options.length, 4)
+    assert.equal(toneSelect.value, 'natural')
+    toneSelect.value = 'concise'
+    toneSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.tone, 'concise')
+
+    configBtn.click()
+    await flush(15)
+    assert.equal(
+      chromeEnv.createdTabs.at(-1)?.url,
+      'chrome-extension://test-extension-id/app.html#services?engine=openai',
+    )
+    assert.equal(dom.windowClosed, true)
+
+    // Per-site style override: displays rule.style and updates rule.style without changing global style
+    render(null, container)
+    await chrome.runtime.sendMessage({
+      type: 'save',
+      data: {
+        patch: {
+          rules: [{ domain: 'example.com', action: 'manual', style: 'blur' }],
+        },
+      },
+    })
+    render(
+      <Provider>
+        <Popup />
+      </Provider>,
+      container,
+    )
+    await flush(30)
+    const ruleStyleSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Translation style"]',
+    )!
+    assert.equal(ruleStyleSelect.value, 'blur')
+    ruleStyleSelect.value = 'tint'
+    ruleStyleSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.style, 'underline')
+    assert.equal(
+      rpcState.getConfig().settings.rules.find((r) => r.domain === 'example.com')?.style,
+      'tint',
+    )
+
+    render(null, container)
+    await flush(10)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})
+
+test('Language renders Recent and All languages optgroups in both en and zh locales and records recent choices', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/popup.html' })
+  const chromeEnv = installChromeFake()
+  try {
+    const rpcState = setupUIRPC(chromeEnv, {
+      settings: {
+        ...defaults('en-US'),
+        locale: 'en',
+        source: 'auto',
+        target: 'en',
+        recentLanguages: [],
+      },
+    })
+    const { Provider, Pair, useSession } = await import('../../src/ui/common')
+    function Harness() {
+      const { s, save } = useSession()
+      return (
+        <Pair
+          source={s.source}
+          target={s.target}
+          onChange={(source, target) => void save({ source, target })}
+        />
+      )
+    }
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(
+      <Provider>
+        <Harness />
+      </Provider>,
+      container,
+    )
+    await flush(25)
+
+    const sourceSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Source language"]',
+    )!
+    const targetSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Target language"]',
+    )!
+
+    // Initially only the All languages optgroup is rendered when recentLanguages is empty
+    assert.equal(targetSelect.querySelectorAll('optgroup').length, 1)
+    assert.equal(targetSelect.querySelector('optgroup')?.getAttribute('label'), 'All languages')
+
+    // Pick 7 distinct languages -> recentLanguages keeps 6 most recent in order
+    for (const code of ['ja', 'fr', 'de', 'es', 'ko', 'zh-CN', 'it']) {
+      targetSelect.value = code
+      targetSelect.dispatchEvent(new Event('change', { bubbles: true }))
+      await flush(15)
+    }
+    assert.deepEqual(rpcState.getConfig().settings.recentLanguages, [
+      'it',
+      'zh-CN',
+      'ko',
+      'es',
+      'de',
+      'fr',
+    ])
+
+    // Selecting 'auto' on source does not pollute recentLanguages
+    sourceSelect.value = 'auto'
+    sourceSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.recentLanguages.includes('auto' as never), false)
+
+    // English locale optgroup labels
+    const enGroups = [...targetSelect.querySelectorAll('optgroup')]
+    assert.equal(enGroups.length, 2)
+    assert.equal(enGroups[0].getAttribute('label'), 'Recent')
+    assert.equal(enGroups[0].querySelectorAll('option').length, 6)
+    assert.equal(enGroups[1].getAttribute('label'), 'All languages')
+    assert.equal(enGroups[1].querySelectorAll('option').length, 60)
+
+    // Chinese locale optgroup labels
+    render(null, container)
+    await chrome.runtime.sendMessage({ type: 'save', data: { patch: { locale: 'zh' } } })
+    render(
+      <Provider>
+        <Harness />
+      </Provider>,
+      container,
+    )
+    await flush(25)
+    const zhGroups = [...container.querySelectorAll('select[aria-label="目标语言"] optgroup')]
+    assert.equal(zhGroups.length, 2)
+    assert.equal(zhGroups[0].getAttribute('label'), '最近使用')
+    assert.equal(zhGroups[1].getAttribute('label'), '全部语言')
+
+    render(null, container)
+    await flush(10)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

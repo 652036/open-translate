@@ -23,8 +23,10 @@ import {
   SlidersHorizontal,
   RefreshCw,
   WandSparkles,
+  Palette,
+  Sparkles,
 } from 'lucide-preact'
-import { engine } from '../shared/catalog'
+import { engine, supportsPrompt } from '../shared/catalog'
 import { matchingRule, type Rule } from '../shared/settings'
 import {
   effectiveUserscriptBinding,
@@ -32,7 +34,7 @@ import {
   formatShortcutText,
 } from '../shared/shortcuts'
 import type { Page, PageState, Action } from '../shared/messages'
-import { Pair, Tabs, ProviderSelect, Toggle, useSession } from '../ui/common'
+import { Pair, Tabs, ProviderSelect, StyleSelect, ToneSelect, Toggle, useSession } from '../ui/common'
 import { explain } from '../shared/errors'
 import type { DockOptions, DockPatch } from './dock'
 import { UpdateAction, UpdateStatus } from './update'
@@ -192,6 +194,26 @@ export function Quick({
             <span>{t('设置', 'Set up')}</span>
           </button>
         </div>
+        <div class="pref">
+          <Palette size={16} />
+          <span>{t('译文样式', 'Style')}</span>
+          <StyleSelect
+            value={rule?.style ?? s.style}
+            change={(style) => {
+              if (rule?.style) {
+                const next = { ...rule, domain: page.host, style }
+                save({ rules: [next, ...s.rules.filter((r) => r.domain !== page.host)] }).catch(error)
+              } else save({ style }).catch(error)
+            }}
+          />
+        </div>
+        {supportsPrompt(s.provider) && (
+          <div class="pref">
+            <Sparkles size={16} />
+            <span>{t('译文风格', 'Tone')}</span>
+            <ToneSelect value={s.tone} change={(tone) => save({ tone }).catch(error)} />
+          </div>
+        )}
         <div class="pref">
           <WandSparkles size={16} />
           <span>{enhanceLabel}</span>
