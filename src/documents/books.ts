@@ -379,7 +379,9 @@ export async function bookDocument(
 ): Promise<DocumentModel> {
   const files = await unpack(bytes, signal)
   const adapter = archiveAdapters[kind]
-  const paths = adapter.paths(files, (bytes) => xml(bytes, kind === 'epub'))
+  const parseXml = (chunk: Uint8Array) => xml(chunk, kind === 'epub')
+  const paths = adapter.paths(files, parseXml)
+  const titles = adapter.titles?.(files, parseXml)
   const rows: Row[] = []
   const limit = createRowLimiter()
   const refs = new Map<string, Map<number, number>>()
@@ -389,12 +391,18 @@ export async function bookDocument(
     if (signal?.aborted) throw new Error('cancelled')
     const data = files[path]
     const doc = xml(data, expandEntities)
+    const sectionTitle = titles?.get(path)
     const at = new Map<number, number>()
     for (const [n, unit] of adapter.units(doc).entries()) {
       const source = compact(unit.text)
       if (!hasWords(source)) continue
       limit.add(source)
-      at.set(n, rows.push({ source, section: index + 1 }) - 1)
+      at.set(
+        n,
+        rows.push(
+          sectionTitle ? { source, section: index + 1, sectionTitle } : { source, section: index + 1 },
+        ) - 1,
+      )
     }
     if (at.size) refs.set(path, at)
     sinceYield += data?.byteLength ?? 0
@@ -415,8 +423,9 @@ export async function bookDocument(
       refs.clear()
       for (const name of Object.keys(files)) delete files[name]
     },
-    async serialize(values, mode, lang, exportSignal) {
+    async serialize(values, mode, lang, exportSignal, options) {
       if (disposed || exportSignal?.aborted) throw new Error('cancelled')
+      const bilingual = options?.bilingual
       const updated = new Map<string, Uint8Array>()
       const entries: Array<{ name: string; data: Uint8Array; store?: boolean }> = []
       try {
@@ -427,10 +436,15 @@ export async function bookDocument(
           const data = files[path]
           const doc = xml(data, expandEntities)
           const items = adapter.units(doc)
+          let modified = false
           for (const [n, index] of indexes) {
             const text = values[index]
-            if (text) items[n].write(text, mode === 'dual', lang)
+            if (text) {
+              items[n].write(text, mode === 'dual', lang, bilingual)
+              modified = true
+            }
           }
+          if (modified) adapter.finalize?.(doc, mode === 'dual', bilingual)
           const serialized = strToU8(new XMLSerializer().serializeToString(doc))
           updated.set(path, serialized)
           processed++

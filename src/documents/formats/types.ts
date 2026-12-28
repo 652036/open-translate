@@ -1,15 +1,18 @@
 import type { Unzipped } from 'fflate'
+import type { BilingualExportOptions } from '../model'
 
 export type XmlParser = (bytes: Uint8Array) => Document
 
 export interface ArchiveUnit {
   text: string
-  write: (dst: string, dual: boolean, lang: string) => void
+  write: (dst: string, dual: boolean, lang: string, bilingual?: BilingualExportOptions) => void
 }
 
 export interface ArchiveAdapter {
   paths: (files: Unzipped, parseXml: XmlParser) => string[]
+  titles?: (files: Unzipped, parseXml: XmlParser) => Map<string, string>
   units: (doc: Document) => ArchiveUnit[]
+  finalize?: (doc: Document, dual: boolean, bilingual?: BilingualExportOptions) => void
 }
 
 export function tags(doc: Document | Element, name: string): Element[] {

@@ -358,3 +358,217 @@ test('zoom stepping, copy formatters, and dataUrlToBlob handle edge cases', asyn
   assert.equal(blob.type, 'image/png')
   assert.ok(blob.size > 0)
 })
+
+test('Documents renders EPUB chapter titles, subtitle readability badges, and passes bilingual presets to serialize', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#documents' })
+  const chromeEnv = installChromeFake()
+  chromeEnv.setRuntimeSendHandler((msg) => {
+    const m = msg as { type: string; data: unknown }
+    if (m.type === 'translate') {
+      const batch = m.data as { text: string }
+      return { ok: true, value: { text: '译:' + batch.text } }
+    }
+    return { ok: true, value: true }
+  })
+
+  try {
+    const { Session } = await import('../../src/ui/common')
+    const { Documents } = await import('../../src/ui/documents')
+
+    let capturedOptions: unknown
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    const epubModel: DocumentModel = {
+      rows: [
+        { source: 'Opening line', section: 1, sectionTitle: 'Chapter 1: Dawn' },
+        { source: 'Second chapter line', section: 2 },
+      ],
+      serialize: (_values, _mode, _lang, _signal, options) => {
+        capturedOptions = options
+        throw new Error('cancelled')
+      },
+    }
+
+    render(
+      <Session.Provider value={makeSession()}>
+        <Documents images={false} active={true} parse={async () => epubModel} />
+      </Session.Provider>,
+      container,
+    )
+    await flush(20)
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement
+    Object.defineProperty(fileInput, 'files', {
+      value: [new File(['epub'], 'book.epub', { type: 'application/epub+zip' })],
+      configurable: true,
+    })
+    fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(30)
+
+    // Chapter title shown for section 1 and fallback "Section 2" for section 2
+    assert.ok(container.textContent?.includes('Chapter 1: Dawn'))
+    assert.ok(container.textContent?.includes('Section 2'))
+
+    // Translate rows so export button is enabled
+    const translateBtn = [...container.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Translate'),
+    ) as HTMLButtonElement
+    translateBtn.click()
+    await flush(60)
+
+    // Select translation-first and accent style presets
+    const orderSelect = container.querySelector('select[aria-label="Track order"]') as HTMLSelectElement
+    const styleSelect = container.querySelector(
+      'select[aria-label="EPUB style preset"]',
+    ) as HTMLSelectElement
+    assert.ok(orderSelect && styleSelect)
+    orderSelect.value = 'translation-first'
+    orderSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    styleSelect.value = 'accent'
+    styleSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+
+    const exportBtn = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Export',
+    ) as HTMLButtonElement
+    exportBtn.click()
+    await flush(20)
+
+    assert.deepEqual((capturedOptions as { bilingual?: unknown })?.bilingual, {
+      order: 'translation-first',
+      epubStyle: 'accent',
+      lrcLayout: 'inline',
+      assSecondaryScale: 100,
+    })
+
+    // Now test subtitle readability badges with SRT model
+    const srtModel: DocumentModel = {
+      rows: [
+        {
+          source: 'Short cue.',
+          label: '00:00:01,000 → 00:00:04,000',
+        },
+        {
+          source: 'This subtitle cue is far too long and fast for comfortable reading on screen.',
+          label: '00:00:05,000 → 00:00:06,500',
+        },
+      ],
+      serialize: (_values, _mode, _lang, _signal, options) => {
+        capturedOptions = options
+        throw new Error('cancelled')
+      },
+    }
+
+    render(
+      <Session.Provider value={makeSession()}>
+        <Documents images={false} active={true} parse={async () => srtModel} />
+      </Session.Provider>,
+      container,
+    )
+    await flush(20)
+
+    Object.defineProperty(fileInput, 'files', {
+      value: [new File(['srt'], 'clip.srt', { type: 'text/plain' })],
+      configurable: true,
+    })
+    fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(30)
+
+    const metricGroups = container.querySelectorAll('.cue-metrics')
+    assert.equal(metricGroups.length, 2)
+    assert.ok(metricGroups[0].textContent?.includes('3.0s'))
+    assert.equal(metricGroups[0].querySelectorAll('.row-badge.warn').length, 0)
+    assert.ok(metricGroups[1].textContent?.includes('1.5s'))
+    assert.equal(metricGroups[1].querySelectorAll('.row-badge.warn').length, 2)
+
+    render(null, container)
+    await flush(15)
+  } finally {
+    await dom.restore()
+    chromeEnv.restore()
+  }
+})
+
+test('Userscript Files renders format-specific bilingual presets and passes them to doc.serialize', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/' })
+  const chromeEnv = installChromeFake()
+
+  try {
+    const { Session } = await import('../../src/ui/common')
+    const { Files } = await import('../../src/userscript/files')
+
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    render(
+      <Session.Provider value={makeSession()}>
+        <Files />
+      </Session.Provider>,
+      container,
+    )
+    await flush(20)
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement
+    const lrcContent = '[00:01.00]Rain falls softly\n'
+    const lrcFile = new File([lrcContent], 'song.lrc', { type: 'text/plain' })
+    Object.defineProperty(fileInput, 'files', { value: [lrcFile], configurable: true })
+    fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(40)
+
+    const orderSelect = container.querySelector('select[aria-label="Track order"]') as HTMLSelectElement
+    const layoutSelect = container.querySelector('select[aria-label="LRC layout"]') as HTMLSelectElement
+    assert.ok(orderSelect, 'expected Track order select in userscript Files')
+    assert.ok(layoutSelect, 'expected LRC layout select in userscript Files')
+
+    orderSelect.value = 'translation-first'
+    orderSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    layoutSelect.value = 'dual-line'
+    layoutSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+
+    // Enter a manual translation so Export is enabled
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    textarea.value = '细雨轻落'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush(15)
+
+    let exportedBlob: Blob | undefined
+    const origCreateObjectURL = URL.createObjectURL
+    const origRevokeObjectURL = URL.revokeObjectURL
+    const origSetTimeout = globalThis.setTimeout
+    const timers: ReturnType<typeof setTimeout>[] = []
+    URL.createObjectURL = ((blob: Blob) => {
+      exportedBlob = blob
+      return 'blob:test'
+    }) as typeof URL.createObjectURL
+    URL.revokeObjectURL = () => {}
+    globalThis.setTimeout = ((fn: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+      const id = origSetTimeout(fn, ms, ...args)
+      if (ms && ms >= 10000) timers.push(id)
+      return id
+    }) as typeof setTimeout
+
+    try {
+      const exportBtn = [...container.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Export',
+      ) as HTMLButtonElement
+      exportBtn.click()
+      await flush(30)
+      assert.ok(exportedBlob, 'expected export to produce a Blob')
+      const exportedText = await exportedBlob.text()
+      assert.equal(exportedText, '[00:01.00]细雨轻落\n[00:01.00]Rain falls softly\n')
+    } finally {
+      for (const id of timers) clearTimeout(id)
+      globalThis.setTimeout = origSetTimeout
+      URL.createObjectURL = origCreateObjectURL
+      URL.revokeObjectURL = origRevokeObjectURL
+    }
+
+    render(null, container)
+    await flush(15)
+  } finally {
+    await dom.restore()
+    chromeEnv.restore()
+  }
+})

@@ -10,8 +10,10 @@ import {
   MAX_ROW_CHARS,
   MAX_ROWS,
   MAX_TOTAL_CHARS,
+  outputRow,
   toBlob,
 } from '../../src/documents/model'
+import { parseCueDurationSec, subtitleReadability } from '../../src/documents/readability'
 import { bookDocument } from '../../src/documents/books'
 import { fileType, parseFile, transferredFile } from '../../src/documents/index'
 import { pdfParagraphs, pdfRows } from '../../src/documents/pdf'
@@ -616,7 +618,10 @@ test('PDF extraction keeps source order on dense rows of disjoint cells', () => 
     height: 10,
     hasEOL: true,
   }))
-  assert.deepEqual(pdfParagraphs(items), items.map((item) => item.str))
+  assert.deepEqual(
+    pdfParagraphs(items),
+    items.map((item) => item.str),
+  )
 })
 
 test('PDF extraction keeps inline superscripts and subscripts inside host paragraphs and preserves body lineHeight', () => {
@@ -2024,7 +2029,10 @@ test('ASS handles an unclosed drawing block and ignores ambiguous event fields',
   const dialogue = 'Dialogue: Word, with comma,0,1'
   const bad = '[Events]\nFormat: Text, Start, End\n' + dialogue + '\n'
   const doc = assDocument(bad + head + 'Good, morning')
-  assert.deepEqual(doc.rows.map((r) => r.source), ['Good, morning'])
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Good, morning'],
+  )
   assert.equal(doc.serialize(['早上好'], 'only', 'zh-CN').content, bad + head + '早上好')
 })
 
@@ -2044,4 +2052,93 @@ test('ASS scanning large sections yields and respects cancellation', async () =>
   controller.abort()
   await assert.rejects(pending, /cancelled/)
   assert.equal((await plainDocumentAsync(text, 'ssa')).rows[0].source, 'Hi')
+})
+
+test('outputRow and SRT/VTT/LRC/ASS bilingual presets support track order, LRC dual-line, and ASS secondary scale', () => {
+  assert.equal(outputRow('Hello', '你好', 'dual', '\n'), 'Hello\n你好')
+  assert.equal(outputRow('Hello', '你好', 'dual', '\n', 'translation-first'), '你好\nHello')
+
+  // SRT & VTT translation-first
+  const srt = '1\n00:00:01,000 --> 00:00:03,000\nHello world\n'
+  const srtDoc = plainDocument(srt, 'srt')
+  assert.equal(
+    srtDoc.serialize(['你好世界'], 'dual', 'zh-CN', undefined, {
+      bilingual: { order: 'translation-first' },
+    }).content,
+    '1\n00:00:01,000 --> 00:00:03,000\n你好世界\nHello world\n',
+  )
+
+  const vtt = 'WEBVTT\n\n00:01.000 --> 00:03.000\nGood evening\n'
+  const vttDoc = plainDocument(vtt, 'vtt')
+  assert.equal(
+    vttDoc.serialize(['晚上好'], 'dual', 'zh-CN', undefined, {
+      bilingual: { order: 'translation-first' },
+    }).content,
+    'WEBVTT\n\n00:01.000 --> 00:03.000\n晚上好\nGood evening\n',
+  )
+
+  // LRC inline (both orders) and dual-line (both orders, multi-timestamp, CRLF)
+  const lrc = '[ar:Band]\r\n[01:11.01][02:12.02]Rain\r\n'
+  const lrcDoc = plainDocument(lrc, 'lrc')
+  assert.equal(
+    lrcDoc.serialize(['雨'], 'dual', 'zh-CN', undefined, {
+      bilingual: { order: 'translation-first', lrcLayout: 'inline' },
+    }).content,
+    '[ar:Band]\r\n[01:11.01][02:12.02]雨 / Rain\r\n',
+  )
+  assert.equal(
+    lrcDoc.serialize(['雨'], 'dual', 'zh-CN', undefined, {
+      bilingual: { order: 'source-first', lrcLayout: 'dual-line' },
+    }).content,
+    '[ar:Band]\r\n[01:11.01][02:12.02]Rain\r\n[01:11.01][02:12.02]雨\r\n',
+  )
+  assert.equal(
+    lrcDoc.serialize(['雨'], 'dual', 'zh-CN', undefined, {
+      bilingual: { order: 'translation-first', lrcLayout: 'dual-line' },
+    }).content,
+    '[ar:Band]\r\n[01:11.01][02:12.02]雨\r\n[01:11.01][02:12.02]Rain\r\n',
+  )
+
+  // ASS/SSA track order and secondary scale preserving existing override blocks & escaping translated tags
+  const ass = '[Events]\nDialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,{\\i1}Hello\n'
+  const assDoc = assDocument(ass, 'ass')
+  assert.equal(
+    assDoc.serialize(['⟦0⟧你好{\\fs99}'], 'dual', 'zh-CN', undefined, {
+      bilingual: { order: 'source-first', assSecondaryScale: 85 },
+    }).content,
+    '[Events]\nDialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,{\\i1}Hello\\N{\\fscx85\\fscy85}{\\i1}你好｛＼fs99｝\n',
+  )
+  assert.equal(
+    assDoc.serialize(['⟦0⟧你好'], 'dual', 'zh-CN', undefined, {
+      bilingual: { order: 'translation-first', assSecondaryScale: 75 },
+    }).content,
+    '[Events]\nDialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,{\\i1}你好\\N{\\fscx75\\fscy75}{\\i1}Hello\n',
+  )
+})
+
+test('subtitleReadability computes duration, CPS, line length, and warning thresholds for SRT, VTT, and ASS', () => {
+  assert.equal(parseCueDurationSec('00:00:01,000 → 00:00:03,500'), 2.5)
+  assert.equal(parseCueDurationSec('00:01.100 → 00:03.600'), 2.5)
+  assert.equal(parseCueDurationSec('0:00:04.10 → 0:00:09.60'), 5.5)
+  assert.equal(parseCueDurationSec('[01:11.01]'), null)
+
+  const ok = subtitleReadability('00:00:01,000 → 00:00:04,000', 'Short subtitle line.')
+  assert.ok(ok)
+  assert.equal(ok.durationSec, 3)
+  assert.equal(ok.maxLineLength, 20)
+  assert.equal(ok.overCps, false)
+  assert.equal(ok.overLine, false)
+  assert.equal(ok.hasWarning, false)
+
+  const fastAndLong = subtitleReadability(
+    '0:00:01.00 → 0:00:02.50',
+    'This single subtitle line is definitely longer than forty-two characters.',
+  )
+  assert.ok(fastAndLong)
+  assert.equal(fastAndLong.durationSec, 1.5)
+  assert.ok(fastAndLong.cps > 20)
+  assert.ok(fastAndLong.maxLineLength > 42)
+  assert.equal(fastAndLong.overCps, true)
+  assert.equal(fastAndLong.overLine, true)
+  assert.equal(fastAndLong.hasWarning, true)
 })

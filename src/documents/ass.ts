@@ -2,7 +2,9 @@ import type { Lang } from '../shared/languages'
 import { hasWords, marker } from '../shared/text-utils'
 import { eachLine } from './lines'
 import {
+  type AssSecondaryScale,
   type DocumentModel,
+  type ExportOptions,
   type Mode,
   type Output,
   type Row,
@@ -199,14 +201,13 @@ export function protectAss(text: string) {
       .trim()
 
   const restoreDual = (value: string) => {
-    const restored = escapeText(value)
-      .replace(marker, (_, id) => {
-        const token = tokens[Number(id)]
-        if (!token) return ''
-        if (token.kind === 'literal') return token.raw
-        if (token.kind === 'block') return token.dual
-        return ''
-      })
+    const restored = escapeText(value).replace(marker, (_, id) => {
+      const token = tokens[Number(id)]
+      if (!token) return ''
+      if (token.kind === 'literal') return token.raw
+      if (token.kind === 'block') return token.dual
+      return ''
+    })
     return collapseSpacesOutsideBraces(restored).trim()
   }
 
@@ -258,13 +259,22 @@ type AssSpan = {
 }
 
 type AssModel = Omit<DocumentModel, 'serialize'> & {
-  serialize: (values: string[], mode: Mode, lang: Lang) => Output
+  serialize: (
+    values: string[],
+    mode: Mode,
+    lang: Lang,
+    signal?: AbortSignal,
+    options?: ExportOptions,
+  ) => Output
 }
 
-export function* assDocumentSteps(
-  text: string,
-  extension = 'ass',
-): Generator<void, AssModel, void> {
+function assScaleOverride(scale: AssSecondaryScale | undefined): string {
+  if (scale === 85) return '{\\fscx85\\fscy85}'
+  if (scale === 75) return '{\\fscx75\\fscy75}'
+  return ''
+}
+
+export function* assDocumentSteps(text: string, extension = 'ass'): Generator<void, AssModel, void> {
   const rows: Row[] = []
   const spans: AssSpan[] = []
   const limit = createRowLimiter()
@@ -327,8 +337,10 @@ export function* assDocumentSteps(
 
   return {
     rows,
-    serialize(values, mode) {
+    serialize(values, mode, _lang, _signal, options) {
       const dual = mode === 'dual'
+      const order = options?.bilingual?.order ?? 'source-first'
+      const scaleTag = dual ? assScaleOverride(options?.bilingual?.assSecondaryScale) : ''
       const out: string[] = []
       let cursor = 0
       for (const span of spans) {
@@ -336,7 +348,16 @@ export function* assDocumentSteps(
         if (!value) continue
         const dst = dual ? span.restoreDual(value) : span.restoreOnly(value)
         const original = text.slice(span.start, span.end)
-        const replacement = outputRow(original, dst, dual ? 'dual' : 'only', '\\N')
+        let replacement: string
+        if (dual && dst) {
+          if (order === 'translation-first') {
+            replacement = dst + '\\N' + scaleTag + original
+          } else {
+            replacement = original + '\\N' + scaleTag + dst
+          }
+        } else {
+          replacement = outputRow(original, dst, dual ? 'dual' : 'only', '\\N', order)
+        }
         if (span.start > cursor) out.push(text.slice(cursor, span.start))
         out.push(replacement)
         cursor = span.end

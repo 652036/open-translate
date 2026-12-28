@@ -19772,7 +19772,16 @@ registerProcessor(
   };
 
   // src/documents/formats/epub.ts
-  var BLOCK_CONTAINERS = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div", BLOCK_BOUNDARY = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div,ul,ol,dl,section,article,aside,header,footer,main,nav,table,thead,tbody,tfoot,tr,figure,pre,hr,address,form,fieldset,details,summary", EXCLUDED_ANCESTORS = "nav,script,style,pre,code,[translate=no],.notranslate,[hidden]", EXCLUDED_INLINE = "nav,script,style,pre,code,math,rt,rp,rtc,[translate=no],.notranslate,[hidden]", RUBY_ANNOTATIONS = /* @__PURE__ */ new Set(["rt", "rp", "rtc"]), RUBY_CONTAINERS = /* @__PURE__ */ new Set(["ruby", "rb"]);
+  var BLOCK_CONTAINERS = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div", BLOCK_BOUNDARY = "h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,td,th,figcaption,div,ul,ol,dl,section,article,aside,header,footer,main,nav,table,thead,tbody,tfoot,tr,figure,pre,hr,address,form,fieldset,details,summary", EXCLUDED_ANCESTORS = "nav,script,style,pre,code,[translate=no],.notranslate,[hidden]", EXCLUDED_INLINE = "nav,script,style,pre,code,math,rt,rp,rtc,[translate=no],.notranslate,[hidden]", RUBY_ANNOTATIONS = /* @__PURE__ */ new Set(["rt", "rp", "rtc"]), RUBY_CONTAINERS = /* @__PURE__ */ new Set(["ruby", "rb"]), BILINGUAL_CLASS = "ot-bilingual-translation", BILINGUAL_BREAK_CLASS = "ot-bilingual-break", BILINGUAL_STYLE_ATTR = "data-ot-bilingual", EPUB_STYLES = {
+    subtle: ".ot-bilingual-break{display:none;}.ot-bilingual-translation{display:block;margin:0.3em 0 0.25em;opacity:0.82;font-size:0.94em;line-height:1.55;}",
+    accent: ".ot-bilingual-break{display:none;}.ot-bilingual-translation{display:block;margin:0.35em 0 0.3em;padding-left:0.65em;border-left:2px solid #0d7a68;color:#0d7a68;font-size:0.95em;line-height:1.55;}"
+  };
+  function baseUrl(path) {
+    return "https://book.invalid/" + path.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+  }
+  function isExternalHref(href) {
+    return /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href.trim());
+  }
   function resolvePath(href, base) {
     try {
       let pathname = new URL(href, base).pathname.slice(1);
@@ -19794,12 +19803,12 @@ registerProcessor(
   function chapterPaths(files, parseXml) {
     let container = parseXml(files["META-INF/container.xml"]), path = tags(container, "rootfile")[0]?.getAttribute("full-path");
     if (!path) throw new Error("invalid");
-    let packageDoc = parseXml(files[path]), base = "https://book.invalid/" + path.split("/").map((segment) => encodeURIComponent(segment)).join("/"), manifest = new Map(
+    let packageDoc = parseXml(files[path]), base = baseUrl(path), manifest = new Map(
       tags(packageDoc, "item").map((item) => [item.getAttribute("id"), item.getAttribute("href")])
     ), chapters = /* @__PURE__ */ new Set();
     for (let ref of tags(packageDoc, "itemref")) {
       let href = manifest.get(ref.getAttribute("idref"));
-      if (!href || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href.trim())) continue;
+      if (!href || isExternalHref(href)) continue;
       let name = resolvePath(href, base);
       Object.hasOwn(files, name) && chapters.add(name);
     }
@@ -19808,15 +19817,81 @@ registerProcessor(
     if (!chapters.size) throw new Error("invalid");
     return [...chapters];
   }
+  function hasToken(value, token) {
+    return !!(value && value.trim().split(/\s+/).includes(token));
+  }
+  function directChildByLocalName(el, localName) {
+    for (let child of Array.from(el.childNodes))
+      if (child.nodeType === Node.ELEMENT_NODE && child.localName === localName)
+        return child;
+  }
+  function addTitle(titles, href, base, rawLabel) {
+    if (!href || isExternalHref(href)) return;
+    let cleanHref = href.split("#", 1)[0].trim();
+    if (!cleanHref) return;
+    let label = compact(rawLabel ?? "");
+    if (!label) return;
+    let resolved = resolvePath(cleanHref, base);
+    resolved && !titles.has(resolved) && titles.set(resolved, label);
+  }
+  function chapterTitles(files, parseXml) {
+    let titles = /* @__PURE__ */ new Map();
+    try {
+      let container = parseXml(files["META-INF/container.xml"]), opfPath = tags(container, "rootfile")[0]?.getAttribute("full-path");
+      if (!opfPath || !Object.hasOwn(files, opfPath)) return titles;
+      let packageDoc = parseXml(files[opfPath]), opfBase = baseUrl(opfPath), items = tags(packageDoc, "item"), navHref = items.find((item) => hasToken(item.getAttribute("properties"), "nav"))?.getAttribute("href");
+      if (navHref && !isExternalHref(navHref)) {
+        let navPath = resolvePath(navHref, opfBase);
+        if (Object.hasOwn(files, navPath))
+          try {
+            let navDoc = parseXml(files[navPath]), navs = tags(navDoc, "nav"), tocNav = navs.find(
+              (nav) => hasToken(
+                typeof nav.getAttributeNS == "function" ? nav.getAttributeNS("http://www.idpf.org/2007/ops", "type") : null,
+                "toc"
+              ) || hasToken(nav.getAttribute("epub:type"), "toc") || hasToken(nav.getAttribute("type"), "toc")
+            ) ?? navs[0];
+            if (tocNav) {
+              let navBase = baseUrl(navPath);
+              for (let link of tags(tocNav, "a"))
+                addTitle(titles, link.getAttribute("href"), navBase, link.textContent);
+            }
+          } catch {
+          }
+      }
+      let spineTocId = tags(packageDoc, "spine")[0]?.getAttribute("toc"), ncxHref = ((spineTocId ? items.find((item) => item.getAttribute("id") === spineTocId) : void 0) ?? items.find((item) => item.getAttribute("media-type") === "application/x-dtbncx+xml"))?.getAttribute("href");
+      if (ncxHref && !isExternalHref(ncxHref)) {
+        let ncxPath = resolvePath(ncxHref, opfBase);
+        if (Object.hasOwn(files, ncxPath))
+          try {
+            let ncxDoc = parseXml(files[ncxPath]), ncxBase = baseUrl(ncxPath);
+            for (let navPoint of tags(ncxDoc, "navPoint")) {
+              let navLabel = directChildByLocalName(navPoint, "navLabel"), textEl = navLabel ? directChildByLocalName(navLabel, "text") : void 0, contentEl = directChildByLocalName(navPoint, "content");
+              addTitle(
+                titles,
+                contentEl?.getAttribute("src") ?? null,
+                ncxBase,
+                textEl?.textContent ?? null
+              );
+            }
+          } catch {
+          }
+      }
+    } catch {
+      return titles;
+    }
+    return titles;
+  }
   function collectOwned(el) {
     let textNodes = [], rubyAnnotations = [], rubyContainers = [], state = {
+      firstMeaningful: null,
+      firstOwned: null,
       lastMeaningful: null,
       lastOwned: null
     }, walk = (node, directChild) => {
       for (let child of Array.from(node.childNodes)) {
         let topChild = directChild ?? child;
         if (child.nodeType === Node.TEXT_NODE)
-          textNodes.push(child), state.lastOwned = topChild, child.textContent?.trim() && (state.lastMeaningful = topChild);
+          textNodes.push(child), state.firstOwned || (state.firstOwned = topChild), state.lastOwned = topChild, child.textContent?.trim() && (state.firstMeaningful || (state.firstMeaningful = topChild), state.lastMeaningful = topChild);
         else if (child.nodeType === Node.ELEMENT_NODE) {
           let childEl = child, local = childEl.localName.toLowerCase();
           if (childEl.matches(BLOCK_BOUNDARY)) continue;
@@ -19830,8 +19905,8 @@ registerProcessor(
       }
     };
     walk(el, null);
-    let anchorChild = state.lastMeaningful ?? state.lastOwned, anchor = anchorChild ? anchorChild.nextSibling : null;
-    return { textNodes, rubyAnnotations, rubyContainers, anchor };
+    let firstAnchor = state.firstMeaningful ?? state.firstOwned ?? el.firstChild, anchorChild = state.lastMeaningful ?? state.lastOwned, anchor = anchorChild ? anchorChild.nextSibling : null;
+    return { textNodes, rubyAnnotations, rubyContainers, firstAnchor, anchor };
   }
   function unwrapElement(el) {
     let parent = el.parentNode;
@@ -19840,14 +19915,19 @@ registerProcessor(
       parent.removeChild(el);
     }
   }
+  function activeEpubStyle(bilingual) {
+    let preset = bilingual?.epubStyle;
+    return preset === "subtle" || preset === "accent" ? preset : null;
+  }
   var epubAdapter = {
     paths: chapterPaths,
+    titles: chapterTitles,
     units(doc) {
       return Array.from(doc.querySelectorAll(BLOCK_CONTAINERS)).filter((el) => !(el.closest(EXCLUDED_ANCESTORS) || el.localName.toLowerCase() === "div" && el.querySelector(BLOCK_BOUNDARY))).map((el) => {
-        let { textNodes, rubyAnnotations, rubyContainers, anchor } = collectOwned(el);
+        let { textNodes, rubyAnnotations, rubyContainers, firstAnchor, anchor } = collectOwned(el);
         return {
           text: textNodes.map((n2) => n2.textContent ?? "").join(""),
-          write(dst, dual, lang) {
+          write(dst, dual, lang, bilingual) {
             if (!dual) {
               textNodes.forEach((node, index2) => {
                 node.textContent = index2 === 0 ? dst : "";
@@ -19857,11 +19937,24 @@ registerProcessor(
                 unwrapElement(rubyContainers[i4]);
               return;
             }
-            let span = makeElement(el, "span");
-            span.setAttribute("lang", lang), span.setAttribute("dir", "auto"), span.textContent = dst, el.insertBefore(makeElement(el, "br"), anchor), el.insertBefore(span, anchor);
+            let span = makeElement(el, "span"), stylePreset = activeEpubStyle(bilingual);
+            stylePreset && span.setAttribute("class", BILINGUAL_CLASS), span.setAttribute("lang", lang), span.setAttribute("dir", "auto"), span.textContent = dst;
+            let br = makeElement(el, "br");
+            stylePreset && br.setAttribute("class", BILINGUAL_BREAK_CLASS), bilingual?.order === "translation-first" ? (el.insertBefore(span, firstAnchor), el.insertBefore(br, firstAnchor)) : (el.insertBefore(br, anchor), el.insertBefore(span, anchor));
           }
         };
       });
+    },
+    finalize(doc, dual, bilingual) {
+      if (!dual) return;
+      let preset = activeEpubStyle(bilingual);
+      if (!preset) return;
+      let root = doc.documentElement;
+      if (!root) return;
+      let head = tags(doc, "head")[0];
+      head || (head = makeElement(root, "head"), root.insertBefore(head, root.firstChild));
+      let existing = tags(head, "style").find((s3) => s3.getAttribute(BILINGUAL_STYLE_ATTR) === "true"), styleEl = existing ?? makeElement(head, "style");
+      styleEl.setAttribute("type", "text/css"), styleEl.setAttribute(BILINGUAL_STYLE_ATTR, "true"), styleEl.textContent = EPUB_STYLES[preset], existing || head.appendChild(styleEl);
     }
   };
 
@@ -19962,7 +20055,12 @@ registerProcessor(
   };
 
   // src/documents/model.ts
-  var MAX_BYTES = 40 * 1024 * 1024, MAX_ROWS = 16e3, MAX_ROW_CHARS = 3e4, MAX_TOTAL_CHARS = 2e6;
+  var DEFAULT_BILINGUAL_OPTIONS = {
+    order: "source-first",
+    epubStyle: "none",
+    lrcLayout: "inline",
+    assSecondaryScale: 100
+  }, MAX_BYTES = 40 * 1024 * 1024, MAX_ROWS = 16e3, MAX_ROW_CHARS = 3e4, MAX_TOTAL_CHARS = 2e6;
   function createRowLimiter() {
     let count = 0, total = 0;
     return {
@@ -19976,8 +20074,8 @@ registerProcessor(
     };
   }
   function outputRow(src, dst, mode, separator = `
-`) {
-    return dst ? mode === "only" ? dst : src + separator + dst : src;
+`, order = "source-first") {
+    return dst ? mode === "only" ? dst : order === "translation-first" ? dst + separator + src : src + separator + dst : src;
   }
   function toBlob(output) {
     let part = typeof output.content == "string" || output.content.buffer instanceof ArrayBuffer ? output.content : Uint8Array.from(output.content);
@@ -20260,13 +20358,18 @@ registerProcessor(
     return doc;
   }
   async function bookDocument(bytes, kind, signal) {
-    let files = await unpack2(bytes, signal), adapter = archiveAdapters[kind], paths = adapter.paths(files, (bytes2) => xml(bytes2, kind === "epub")), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map(), expandEntities = kind === "epub", sinceYield = 0;
+    let files = await unpack2(bytes, signal), adapter = archiveAdapters[kind], parseXml = (chunk) => xml(chunk, kind === "epub"), paths = adapter.paths(files, parseXml), titles = adapter.titles?.(files, parseXml), rows = [], limit = createRowLimiter(), refs = /* @__PURE__ */ new Map(), expandEntities = kind === "epub", sinceYield = 0;
     for (let [index2, path] of paths.entries()) {
       if (signal?.aborted) throw new Error("cancelled");
-      let data = files[path], doc = xml(data, expandEntities), at = /* @__PURE__ */ new Map();
+      let data = files[path], doc = xml(data, expandEntities), sectionTitle = titles?.get(path), at = /* @__PURE__ */ new Map();
       for (let [n2, unit2] of adapter.units(doc).entries()) {
         let source = compact(unit2.text);
-        hasWords(source) && (limit.add(source), at.set(n2, rows.push({ source, section: index2 + 1 }) - 1));
+        hasWords(source) && (limit.add(source), at.set(
+          n2,
+          rows.push(
+            sectionTitle ? { source, section: index2 + 1, sectionTitle } : { source, section: index2 + 1 }
+          ) - 1
+        ));
       }
       if (at.size && refs.set(path, at), sinceYield += data?.byteLength ?? 0, signal?.aborted) throw new Error("cancelled");
       if ((index2 + 1 < paths.length || sinceYield >= CHUNK_BYTES) && (sinceYield = 0, await tick(), signal?.aborted))
@@ -20282,18 +20385,19 @@ registerProcessor(
           for (let name of Object.keys(files)) delete files[name];
         }
       },
-      async serialize(values, mode, lang, exportSignal) {
+      async serialize(values, mode, lang, exportSignal, options) {
         if (disposed || exportSignal?.aborted) throw new Error("cancelled");
-        let updated = /* @__PURE__ */ new Map(), entries = [];
+        let bilingual = options?.bilingual, updated = /* @__PURE__ */ new Map(), entries = [];
         try {
           let processed = 0, exportSinceYield = 0;
           for (let [path, indexes] of refs) {
             if (disposed || exportSignal?.aborted) throw new Error("cancelled");
-            let data = files[path], doc = xml(data, expandEntities), items = adapter.units(doc);
+            let data = files[path], doc = xml(data, expandEntities), items = adapter.units(doc), modified = !1;
             for (let [n2, index2] of indexes) {
               let text = values[index2];
-              text && items[n2].write(text, mode === "dual", lang);
+              text && (items[n2].write(text, mode === "dual", lang, bilingual), modified = !0);
             }
+            modified && adapter.finalize?.(doc, mode === "dual", bilingual);
             let serialized = strToU8(new XMLSerializer().serializeToString(doc));
             if (updated.set(path, serialized), processed++, exportSinceYield += (data?.byteLength ?? 0) + serialized.byteLength, disposed || exportSignal?.aborted) throw new Error("cancelled");
             if ((processed < refs.size || exportSinceYield >= CHUNK_BYTES) && (exportSinceYield = 0, await tick(), disposed || exportSignal?.aborted))
@@ -21040,6 +21144,9 @@ registerProcessor(
     let textEnd = line.length, startVal = format.startIndex >= 0 ? fields2[format.startIndex]?.trim() : "", endVal = format.endIndex >= 0 ? fields2[format.endIndex]?.trim() : "", label = startVal && endVal ? `${startVal} → ${endVal}` : void 0;
     return { textStart, textEnd, label };
   }
+  function assScaleOverride(scale) {
+    return scale === 85 ? "{\\fscx85\\fscy85}" : scale === 75 ? "{\\fscx75\\fscy75}" : "";
+  }
   function* assDocumentSteps(text, extension = "ass") {
     let rows = [], spans = [], limit = createRowLimiter(), section = "", format = DEFAULT_FORMAT, lines = 0, chars = 0;
     for (let { index: index2, text: line, start } of eachLine(text)) {
@@ -21076,13 +21183,13 @@ registerProcessor(
     }
     return limit.finish(), {
       rows,
-      serialize(values, mode) {
-        let dual = mode === "dual", out = [], cursor = 0;
+      serialize(values, mode, _lang, _signal, options) {
+        let dual = mode === "dual", order = options?.bilingual?.order ?? "source-first", scaleTag = dual ? assScaleOverride(options?.bilingual?.assSecondaryScale) : "", out = [], cursor = 0;
         for (let span of spans) {
           let value = values[span.row];
           if (!value) continue;
-          let dst = dual ? span.restoreDual(value) : span.restoreOnly(value), original = text.slice(span.start, span.end), replacement = outputRow(original, dst, dual ? "dual" : "only", "\\N");
-          span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
+          let dst = dual ? span.restoreDual(value) : span.restoreOnly(value), original = text.slice(span.start, span.end), replacement;
+          dual && dst ? order === "translation-first" ? replacement = dst + "\\N" + scaleTag + original : replacement = original + "\\N" + scaleTag + dst : replacement = outputRow(original, dst, dual ? "dual" : "only", "\\N", order), span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
         }
         return cursor < text.length && out.push(text.slice(cursor)), {
           mime: "text/x-ssa;charset=utf-8",
@@ -21211,19 +21318,29 @@ registerProcessor(
 `;
     return {
       rows,
-      serialize(values, mode) {
-        let dual = mode === "dual", out = [], cursor = 0;
+      serialize(values, mode, _lang, _signal, options) {
+        let dual = mode === "dual", order = options?.bilingual?.order ?? "source-first", lrcLayout = options?.bilingual?.lrcLayout ?? "inline", out = [], cursor = 0;
         for (let span of spans) {
           let value = values[span.row];
           if (!value) continue;
           let restore2 = rows[span.row].display, dst = restore2(value).trim();
           (span.kind === "subtitle" || span.kind === "lrc") && (dst = dst.replace(/\r?\n/g, " ")), span.kind === "subtitle" && (dst = dst.replace(/-->/g, "→"));
-          let original = text.slice(span.start, span.end), replacement = outputRow(
-            original,
-            span.prefix + dst,
-            dual ? "dual" : "only",
-            span.sep || newline
-          );
+          let original = text.slice(span.start, span.end), replacement;
+          if (span.kind === "lrc" && dual) {
+            let trimmedSrc = original.trimStart(), lead = original.slice(0, original.length - trimmedSrc.length);
+            if (lrcLayout === "dual-line") {
+              let timestampPrefix = rows[span.row].label ?? "";
+              replacement = order === "translation-first" ? lead + dst + newline + timestampPrefix + original : original + newline + timestampPrefix + lead + dst;
+            } else
+              replacement = lead + outputRow(trimmedSrc, dst, "dual", span.sep || " / ", order);
+          } else
+            replacement = outputRow(
+              original,
+              span.prefix + dst,
+              dual ? "dual" : "only",
+              span.sep || newline,
+              order
+            );
           span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
         }
         return cursor < text.length && out.push(text.slice(cursor)), {
@@ -21304,7 +21421,7 @@ registerProcessor(
   // src/userscript/files.tsx
   var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"];
   function Files() {
-    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), runner = _2(null), fileTask = _2(void 0), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
+    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [bilingual, setBilingual] = s2(DEFAULT_BILINGUAL_OPTIONS), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), runner = _2(null), fileTask = _2(void 0), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length, ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "";
     function cancelWork(flush = !1) {
       fileTask.current?.abort(), fileTask.current = void 0, runner.current?.stop({ flush }), runner.current = null;
     }
@@ -21325,13 +21442,13 @@ registerProcessor(
     }
     async function load(file) {
       file && await withFileTask(async (signal) => {
-        let dot = file.name.lastIndexOf("."), ext = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
-        if (!types.includes(ext) || !file.size) throw new Error("invalid");
+        let dot = file.name.lastIndexOf("."), ext2 = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
+        if (!types.includes(ext2) || !file.size) throw new Error("invalid");
         if (file.size > MAX_BYTES) throw new Error("large");
         let bytes = new Uint8Array(await file.arrayBuffer());
         if (signal.aborted) return;
-        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? await markdownDocumentAsync(decode(bytes), ext, signal) : await plainDocumentAsync(decode(bytes), ext, signal);
-        signal.aborted || (setDoc(model2), setName(file.name), setValues([]), show(0));
+        let model2 = archives.includes(ext2) ? await bookDocument(bytes, ext2, signal) : ext2 === "md" || ext2 === "markdown" ? await markdownDocumentAsync(decode(bytes), ext2, signal) : await plainDocumentAsync(decode(bytes), ext2, signal);
+        signal.aborted || (setDoc(model2), setName(file.name), setValues([]), setBilingual(DEFAULT_BILINGUAL_OPTIONS), show(0));
       });
     }
     async function start() {
@@ -21365,7 +21482,9 @@ registerProcessor(
       doc && await withFileTask(async (signal) => {
         if (doc.rows.some((r3, i4) => values[i4] && markerList(r3.source) !== markerList(values[i4])))
           throw new Error("markers");
-        let result = await doc.serialize(values, mode, s3.target, signal);
+        let result = await doc.serialize(values, mode, s3.target, signal, {
+          bilingual: mode === "dual" ? bilingual : void 0
+        });
         signal.aborted || download(
           toBlob(result),
           name.replace(/\.[^.]+$/, "") + "." + (mode === "dual" ? "bilingual" : s3.target) + "." + result.extension
@@ -21484,6 +21603,82 @@ registerProcessor(
               onSelect: display
             }
           ),
+          mode === "dual" && ["epub", "srt", "vtt", "ass", "ssa", "lrc"].includes(ext) ? /* @__PURE__ */ a3("div", { class: "ot-bilingual-presets", children: [
+            /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                "aria-label": t3("双语顺序", "Track order"),
+                value: bilingual.order,
+                disabled: busy,
+                onChange: (e3) => setBilingual((prev) => ({
+                  ...prev,
+                  order: e3.currentTarget.value
+                })),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "source-first", children: t3("原文在前", "Source first") }),
+                  /* @__PURE__ */ a3("option", { value: "translation-first", children: t3("译文在前", "Translation first") })
+                ]
+              },
+              "ot-bilingual-order"
+            ),
+            ext === "epub" ? /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                "aria-label": t3("EPUB 译文样式", "EPUB style preset"),
+                value: bilingual.epubStyle,
+                disabled: busy,
+                onChange: (e3) => setBilingual((prev) => ({
+                  ...prev,
+                  epubStyle: e3.currentTarget.value
+                })),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "none", children: t3("样式：默认", "Style: Default") }),
+                  /* @__PURE__ */ a3("option", { value: "subtle", children: t3("样式：柔和", "Style: Subtle") }),
+                  /* @__PURE__ */ a3("option", { value: "accent", children: t3("样式：强调", "Style: Accent") })
+                ]
+              },
+              "ot-epub-style"
+            ) : null,
+            ext === "lrc" ? /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                "aria-label": t3("LRC 歌词格式", "LRC layout"),
+                value: bilingual.lrcLayout,
+                disabled: busy,
+                onChange: (e3) => setBilingual((prev) => ({
+                  ...prev,
+                  lrcLayout: e3.currentTarget.value
+                })),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "inline", children: t3("单行（/）", "Inline (/)") }),
+                  /* @__PURE__ */ a3("option", { value: "dual-line", children: t3("双行同时间戳", "Dual-line timestamps") })
+                ]
+              },
+              "ot-lrc-layout"
+            ) : null,
+            ext === "ass" || ext === "ssa" ? /* @__PURE__ */ a3(
+              "select",
+              {
+                class: "control",
+                "aria-label": t3("次轨字号缩放", "Secondary scale"),
+                value: String(bilingual.assSecondaryScale),
+                disabled: busy,
+                onChange: (e3) => setBilingual((prev) => ({
+                  ...prev,
+                  assSecondaryScale: Number(e3.currentTarget.value)
+                })),
+                children: [
+                  /* @__PURE__ */ a3("option", { value: "100", children: t3("次轨 100%", "Secondary 100%") }),
+                  /* @__PURE__ */ a3("option", { value: "85", children: t3("次轨 85%", "Secondary 85%") }),
+                  /* @__PURE__ */ a3("option", { value: "75", children: t3("次轨 75%", "Secondary 75%") })
+                ]
+              },
+              "ot-ass-scale"
+            ) : null
+          ] }, "ot-bilingual-presets") : null,
           /* @__PURE__ */ a3("button", { class: "primary", disabled: !count || busy, onClick: exportFile, children: [
             /* @__PURE__ */ a3(Download, { size: 16 }),
             t3("导出", "Export")
@@ -23672,6 +23867,15 @@ select.control {
   justify-content: center;
   gap: 6px;
   margin-top: 5px;
+}
+.ot-bilingual-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ot-bilingual-presets select.control {
+  flex: 1 1 120px;
+  min-width: 0;
 }
 `;
 

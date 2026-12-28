@@ -602,7 +602,9 @@ describe('books, documents index, and checkRows', async () => {
 
     const original = unzipSync(pptx)
     for (const mode of ['dual', 'only'] as const) {
-      const out = unzipSync((await model.serialize(['第二页', '第十页'], mode, 'zh-CN')).content as Uint8Array)
+      const out = unzipSync(
+        (await model.serialize(['第二页', '第十页'], mode, 'zh-CN')).content as Uint8Array,
+      )
       assert.match(strFromU8(out['ppt/slides/slide2.xml']), /第二页/)
       assert.match(strFromU8(out['ppt/slides/slide10.xml']), /第十页/)
       for (const path of ['ppt/notesSlides/notesSlide2.xml', 'ppt/notesSlides/notesSlide10.xml']) {
@@ -715,5 +717,133 @@ describe('books, documents index, and checkRows', async () => {
     })
     assert.equal(downloaded.size, 4)
     assert.equal(downloaded.type, 'image/png')
+  })
+
+  test('EPUB adapter parses nav.xhtml and toc.ncx chapter titles and falls back when unmatched', async () => {
+    const ch1 = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Ch1</title></head><body><p>First chapter text.</p></body></html>`
+    const ch2 = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Second chapter text.</p></body></html>`
+
+    // EPUB 3 nav.xhtml
+    const epub3 = makeZip({
+      mimetype: 'application/epub+zip',
+      'META-INF/container.xml': `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`,
+      'OEBPS/content.opf': `<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="ch1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch2" href="text/ch2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="ch1"/>
+    <itemref idref="ch2"/>
+  </spine>
+</package>`,
+      'OEBPS/nav.xhtml': `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+  <body>
+    <nav epub:type="toc">
+      <ol>
+        <li><a href="text/ch1.xhtml#top">Prologue: The Dawn</a></li>
+      </ol>
+    </nav>
+  </body>
+</html>`,
+      'OEBPS/text/ch1.xhtml': ch1,
+      'OEBPS/text/ch2.xhtml': ch2,
+    })
+
+    const model3 = await bookDocument(epub3, 'epub')
+    assert.equal(model3.rows.length, 2)
+    assert.equal(model3.rows[0].section, 1)
+    assert.equal(model3.rows[0].sectionTitle, 'Prologue: The Dawn')
+    assert.equal(model3.rows[1].section, 2)
+    assert.equal(model3.rows[1].sectionTitle, undefined)
+
+    // EPUB 2 toc.ncx
+    const epub2 = makeZip({
+      mimetype: 'application/epub+zip',
+      'META-INF/container.xml': `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`,
+      'OEBPS/content.opf': `<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+  <manifest>
+    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine toc="ncx">
+    <itemref idref="ch1"/>
+    <itemref idref="ch2"/>
+  </spine>
+</package>`,
+      'OEBPS/toc.ncx': `<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <navMap>
+    <navPoint id="np-1" playOrder="1">
+      <navLabel><text>Chapter One: Departure</text></navLabel>
+      <content src="ch1.xhtml#start"/>
+    </navPoint>
+    <navPoint id="np-2" playOrder="2">
+      <navLabel><text>Chapter Two: Arrival</text></navLabel>
+      <content src="ch2.xhtml"/>
+    </navPoint>
+  </navMap>
+</ncx>`,
+      'OEBPS/ch1.xhtml': ch1,
+      'OEBPS/ch2.xhtml': ch2,
+    })
+
+    const model2 = await bookDocument(epub2, 'epub')
+    assert.equal(model2.rows[0].sectionTitle, 'Chapter One: Departure')
+    assert.equal(model2.rows[1].sectionTitle, 'Chapter Two: Arrival')
+  })
+
+  test('EPUB bilingual export supports subtle/accent CSS presets and translation-first ordering in valid XHTML', async () => {
+    const xhtml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <body>
+    <p>Original sentence.</p>
+  </body>
+</html>`
+    const model = await bookDocument(makeEpub(xhtml), 'epub')
+
+    // Subtle + translation-first (also creates <head> when missing)
+    const subtleOut = await model.serialize(['译文句子。'], 'dual', 'zh-CN', undefined, {
+      bilingual: { order: 'translation-first', epubStyle: 'subtle' },
+    })
+    const subtleXml = strFromU8(unzipSync(subtleOut.content as Uint8Array)['OEBPS/chapter 1.xhtml'])
+    const parsedSubtle = new DOMParser().parseFromString(subtleXml, 'application/xml')
+    assert.equal(parsedSubtle.getElementsByTagName('parsererror').length, 0)
+    const stylesSubtle = parsedSubtle.getElementsByTagNameNS('*', 'style')
+    assert.equal(stylesSubtle.length, 1)
+    assert.match(stylesSubtle[0].textContent ?? '', /\.ot-bilingual-translation/)
+    assert.match(stylesSubtle[0].textContent ?? '', /opacity:0\.82/)
+    assert.ok(subtleXml.indexOf('译文句子。') < subtleXml.indexOf('Original sentence.'))
+    assert.match(subtleXml, /class="ot-bilingual-translation"/)
+
+    // Accent + source-first
+    const accentOut = await model.serialize(['译文句子。'], 'dual', 'zh-CN', undefined, {
+      bilingual: { order: 'source-first', epubStyle: 'accent' },
+    })
+    const accentXml = strFromU8(unzipSync(accentOut.content as Uint8Array)['OEBPS/chapter 1.xhtml'])
+    const parsedAccent = new DOMParser().parseFromString(accentXml, 'application/xml')
+    assert.equal(parsedAccent.getElementsByTagName('parsererror').length, 0)
+    assert.match(accentXml, /border-left:2px solid #0d7a68/)
+    assert.ok(accentXml.indexOf('Original sentence.') < accentXml.indexOf('译文句子。'))
+
+    // Only mode never injects bilingual stylesheet
+    const onlyOut = await model.serialize(['译文句子。'], 'only', 'zh-CN', undefined, {
+      bilingual: { order: 'translation-first', epubStyle: 'accent' },
+    })
+    const onlyXml = strFromU8(unzipSync(onlyOut.content as Uint8Array)['OEBPS/chapter 1.xhtml'])
+    assert.doesNotMatch(onlyXml, /data-ot-bilingual/)
   })
 })

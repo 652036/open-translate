@@ -5,6 +5,7 @@ import type { Lang } from '../shared/languages'
 import { compact, hasWords, marker, stripMarkers } from '../shared/text-utils'
 import {
   type DocumentModel,
+  type ExportOptions,
   type Mode,
   type Output,
   type Row,
@@ -96,7 +97,13 @@ const mime: Record<string, string> = {
 }
 
 type PlainDocumentModel = Omit<DocumentModel, 'serialize'> & {
-  serialize: (values: string[], mode: Mode, lang: Lang) => Output
+  serialize: (
+    values: string[],
+    mode: Mode,
+    lang: Lang,
+    signal?: AbortSignal,
+    options?: ExportOptions,
+  ) => Output
 }
 
 function* plainDocumentSteps(
@@ -225,8 +232,10 @@ function* plainDocumentSteps(
   const newline = hasCrlf ? '\r\n' : '\n'
   return {
     rows,
-    serialize(values, mode) {
+    serialize(values, mode, _lang, _signal, options) {
       const dual = mode === 'dual'
+      const order = options?.bilingual?.order ?? 'source-first'
+      const lrcLayout = options?.bilingual?.lrcLayout ?? 'inline'
       const out: string[] = []
       let cursor = 0
       for (const span of spans) {
@@ -237,12 +246,28 @@ function* plainDocumentSteps(
         if (span.kind === 'subtitle' || span.kind === 'lrc') dst = dst.replace(/\r?\n/g, ' ')
         if (span.kind === 'subtitle') dst = dst.replace(/-->/g, '→')
         const original = text.slice(span.start, span.end)
-        const replacement = outputRow(
-          original,
-          span.prefix + dst,
-          dual ? 'dual' : 'only',
-          span.sep || newline,
-        )
+        let replacement: string
+        if (span.kind === 'lrc' && dual) {
+          const trimmedSrc = original.trimStart()
+          const lead = original.slice(0, original.length - trimmedSrc.length)
+          if (lrcLayout === 'dual-line') {
+            const timestampPrefix = rows[span.row].label ?? ''
+            replacement =
+              order === 'translation-first'
+                ? lead + dst + newline + timestampPrefix + original
+                : original + newline + timestampPrefix + lead + dst
+          } else {
+            replacement = lead + outputRow(trimmedSrc, dst, 'dual', span.sep || ' / ', order)
+          }
+        } else {
+          replacement = outputRow(
+            original,
+            span.prefix + dst,
+            dual ? 'dual' : 'only',
+            span.sep || newline,
+            order,
+          )
+        }
         if (span.start > cursor) out.push(text.slice(cursor, span.start))
         out.push(replacement)
         cursor = span.end
