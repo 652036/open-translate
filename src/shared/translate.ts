@@ -25,6 +25,7 @@ export async function testSavedService(s: Settings, group: string) {
     text: serviceSample,
     group,
     serviceTest: true,
+    workspace: true,
   })
   return result.text
 }
@@ -48,6 +49,7 @@ export async function translateWithSource(
       | 'frame'
       | 'senses'
       | 'realtime'
+      | 'workspace'
     >
   > & { localContext?: string | LocalWindow } = {},
 ): Promise<Translation> {
@@ -64,6 +66,7 @@ export async function translateWithSource(
     group,
     hint,
     realtime: options.realtime,
+    workspace: options.workspace,
     previous: s.profiles[s.provider]?.context ? options.previous : undefined,
     webPrevious: s.profiles[s.provider]?.pageContext ? options.webPrevious : undefined,
     webLabel: options.webLabel,

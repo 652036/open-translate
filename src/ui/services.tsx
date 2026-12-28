@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import {
   CircleCheck,
   Globe2,
@@ -19,7 +19,7 @@ import {
   webProvider,
 } from '../shared/catalog'
 import { burstLimit, burstMs } from '../background/rate'
-import { newGroup, serviceSample } from '../shared/messages'
+import { cancel, newGroup, serviceSample } from '../shared/messages'
 import { testSavedService } from '../shared/translate'
 import { explain } from '../shared/errors'
 import { supportsNative } from '../shared/native'
@@ -48,6 +48,18 @@ export function Services({ requested }: { requested?: string }) {
   const [result, setResult] = useState('')
   const [busy, setBusy] = useState(false)
   const [loadingModels, setLoadingModels] = useState(false)
+  const mounted = useRef(true)
+  const testGroup = useRef<string | null>(null)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      if (testGroup.current) {
+        cancel(testGroup.current)
+        testGroup.current = null
+      }
+    }
+  }, [])
   const address = url.trim()
   const known = config.configured.includes(id) && address === endpoint(id, profile)
   // Never put a userscript key in the page DOM or a public config response.
@@ -166,10 +178,12 @@ export function Services({ requested }: { requested?: string }) {
     }
     setFailure('')
     setBusy(true)
+    let group: string | null = null
     let applied = false
     try {
       if (def.model && !model.trim()) throw new Error('model')
       await grantService(id, address)
+      if (!mounted.current) return
       const newProfile = {
         url: def.custom ? address : undefined,
         model: model.trim(),
@@ -190,10 +204,16 @@ export function Services({ requested }: { requested?: string }) {
         { provider: id, profiles, ...limits },
         { secret: token?.trim(), approve: true },
       )
+      if (!mounted.current) return
       applied = true
       setToken(undefined)
-      setResult(await testSavedService(saved.settings, newGroup()))
+      group = newGroup()
+      testGroup.current = group
+      const output = await testSavedService(saved.settings, group)
+      if (!mounted.current || testGroup.current !== group) return
+      setResult(output)
     } catch (e) {
+      if (!mounted.current || (group && testGroup.current !== group)) return
       const detail = serviceError(e, id, s.locale)
       setFailure(
         applied
@@ -201,7 +221,8 @@ export function Services({ requested }: { requested?: string }) {
           : detail,
       )
     } finally {
-      setBusy(false)
+      if (group && testGroup.current === group) testGroup.current = null
+      if (mounted.current) setBusy(false)
     }
   }
   async function forget() {

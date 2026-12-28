@@ -48,6 +48,7 @@ export type Batch = Connection & {
   previous?: string
   realtime?: boolean
   serviceTest?: boolean
+  workspace?: boolean
   webPrevious?: string
   webLabel?: boolean
   webBio?: boolean

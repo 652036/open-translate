@@ -44,7 +44,7 @@ export type BatchTranslationOptions = {
     settings: Settings,
     text: string,
     group: string,
-    options?: { previous?: string },
+    options?: { previous?: string; workspace?: boolean },
   ) => Promise<string>
   cancel?: (group: string) => void
   createGroup?: () => string
@@ -120,7 +120,10 @@ export function startBatchTranslation(options: BatchTranslationOptions): BatchTr
               ? options.previousSource(i)
               : previousRowSource(options.rows, i)
             try {
-              const text = await translateFn(options.settings, row.source, id, { previous })
+              const text = await translateFn(options.settings, row.source, id, {
+                previous,
+                workspace: true,
+              })
               if (!active) return
               values[i] = text
               delete errors[i]

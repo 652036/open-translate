@@ -271,7 +271,7 @@ export function TextPage() {
         next[i] = { ...seg, status: 'pending', error: '' }
         setSegments([...next])
         try {
-          const translated = await translate(s, seg.source, group, { previous })
+          const translated = await translate(s, seg.source, group, { previous, workspace: true })
           if (token.current !== group) return
           previous = seg.source
           next[i] = { ...seg, translated, error: '', status: 'done' }
@@ -362,7 +362,7 @@ export function TextPage() {
         .slice(0, index)
         .reverse()
         .find((seg) => seg.source.trim())?.source
-      const translated = await translate(s, targetSeg.source, group, { previous })
+      const translated = await translate(s, targetSeg.source, group, { previous, workspace: true })
       if (token.current !== group) return
       const updated = next.map((seg, i) =>
         i === index ? { ...seg, translated, error: '', status: 'done' as const } : seg,
