@@ -112,19 +112,72 @@ function writeBadge(tabId: number, badge: TabBadge) {
   void action.setTitle?.({ tabId, title: badge.title })?.catch?.(() => {})
 }
 
+export const badgeKey = (tabId: number) => `ot.badge.v1:${tabId}`
+
+export interface BadgeStore {
+  read(tabId: number): unknown | Promise<unknown>
+  write(tabId: number, state: TabState): void
+  remove(tabId: number): void
+}
+
+function storageSession() {
+  return typeof chrome !== 'undefined' ? chrome.storage?.session : undefined
+}
+
+export function sessionBadgeStore(): BadgeStore {
+  return {
+    async read(tabId) {
+      try {
+        const key = badgeKey(tabId)
+        const data = await storageSession()?.get(key)
+        return data?.[key]
+      } catch {
+        return undefined
+      }
+    },
+    write(tabId, state) {
+      try {
+        const key = badgeKey(tabId)
+        void storageSession()
+          ?.set({ [key]: state })
+          ?.catch?.(() => {})
+      } catch {
+        // Fall back to the in-memory map if session storage is unavailable.
+      }
+    },
+    remove(tabId) {
+      try {
+        void storageSession()
+          ?.remove(badgeKey(tabId))
+          ?.catch?.(() => {})
+      } catch {
+        // Ignore if session storage is unavailable.
+      }
+    },
+  }
+}
+
 export class TabBadgeController {
   private states = new Map<number, TabState>()
   private errorTimers = new Map<number, ReturnType<typeof setTimeout>>()
+  private epoch = new Map<number, number>()
+  private nextSeq = 0
 
-  constructor(private errorDurationMs = 5000) {}
+  constructor(
+    private errorDurationMs = 5000,
+    private store: BadgeStore = sessionBadgeStore(),
+  ) {}
 
   update(tabId: number, state: TabState) {
+    this.bump(tabId)
     this.clearErrorTimer(tabId)
     this.states.set(tabId, state)
+    this.store.write(tabId, state)
     writeBadge(tabId, formatTabBadge(state))
   }
 
   showError(tabId: number, error: unknown) {
+    const seq = this.bump(tabId)
     this.clearErrorTimer(tabId)
     const base = defaultActionTitle()
     const detail = explain(error, uiLocale())
@@ -135,9 +188,13 @@ export class TabBadgeController {
     })
     const timer = setTimeout(() => {
       this.errorTimers.delete(tabId)
+      if (this.epoch.get(tabId) !== seq) return
       const previous = this.states.get(tabId)
-      if (previous) writeBadge(tabId, formatTabBadge(previous))
-      else writeBadge(tabId, { text: '', title: base })
+      if (previous) {
+        writeBadge(tabId, formatTabBadge(previous))
+        return
+      }
+      void this.restoreFromStore(tabId, seq, base)
     }, this.errorDurationMs)
     if (typeof timer === 'object' && timer && 'unref' in timer) {
       ;(timer as { unref?: () => void }).unref?.()
@@ -146,13 +203,43 @@ export class TabBadgeController {
   }
 
   clear(tabId: number, resetAction: boolean) {
+    this.epoch.delete(tabId)
     this.clearErrorTimer(tabId)
     this.states.delete(tabId)
+    this.store.remove(tabId)
     if (resetAction) writeBadge(tabId, { text: '', title: defaultActionTitle() })
   }
 
   hasState(tabId: number) {
     return this.states.has(tabId)
+  }
+
+  hasBadge(tabId: number) {
+    const state = this.states.get(tabId)
+    return state ? formatTabBadge(state).text !== '' : false
+  }
+
+  private bump(tabId: number) {
+    const seq = ++this.nextSeq
+    this.epoch.set(tabId, seq)
+    return seq
+  }
+
+  private async restoreFromStore(tabId: number, seq: number, base: string) {
+    let raw: unknown
+    try {
+      raw = await this.store.read(tabId)
+    } catch {
+      raw = undefined
+    }
+    if (this.epoch.get(tabId) !== seq) return
+    const previous = parseTabState(raw)
+    if (previous) {
+      this.states.set(tabId, previous)
+      writeBadge(tabId, formatTabBadge(previous))
+    } else {
+      writeBadge(tabId, { text: '', title: base })
+    }
   }
 
   private clearErrorTimer(tabId: number) {

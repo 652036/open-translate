@@ -346,4 +346,115 @@ describe('content segments, render, input, and twitter', () => {
     refold!()
     assert.equal(outer.dataset.otUnclamp, undefined)
   })
+
+  test('mountContentBridge republishes cached tabState on persisted pageshow bypassing lastKey and removes listener on dispose', async () => {
+    const { installChromeFake } = await import('./helpers/chrome')
+    const { mountContentBridge } = await import('../../src/content/index')
+    const chromeEnv = installChromeFake({ extensionId: 'ext-pageshow' })
+    try {
+      const sent: Array<{ type: string; data: unknown }> = []
+      chromeEnv.setRuntimeSendHandler((msg) => {
+        sent.push(msg as { type: string; data: unknown })
+        return { ok: true, value: true }
+      })
+
+      let emitChange: ((state: import('../../src/shared/messages').PageState) => void) | undefined
+      const bridge = await mountContentBridge(async (hooks) => {
+        emitChange = hooks?.changed
+        return async () => ({
+          running: false,
+          total: 0,
+          done: 0,
+          failed: 0,
+          captions: false,
+          blocked: false,
+          scope: 'article',
+          host: 'example.com',
+        })
+      }, 40)
+      assert.ok(bridge)
+      assert.ok(emitChange)
+
+      const activePage = {
+        running: true,
+        busy: false,
+        total: 3,
+        done: 3,
+        failed: 0,
+        captions: false,
+        blocked: false,
+        scope: 'article' as const,
+        host: 'example.com',
+      }
+
+      // Initial state publishes once.
+      emitChange!(activePage)
+      assert.equal(sent.length, 1)
+      assert.equal(sent[0].type, 'tabState')
+
+      // Duplicate emission is suppressed by lastKey.
+      emitChange!(activePage)
+      await new Promise((r) => setTimeout(r, 60))
+      assert.equal(sent.length, 1)
+
+      // Non-persisted pageshow does not republish.
+      dom.window.dispatchEvent({ type: 'pageshow', persisted: false })
+      assert.equal(sent.length, 1)
+
+      // Persisted pageshow forces a tabState publish bypassing lastKey.
+      dom.window.dispatchEvent({ type: 'pageshow', persisted: true })
+      assert.equal(sent.length, 2)
+      assert.deepEqual(sent[1].data, {
+        running: true,
+        busy: false,
+        done: 3,
+        total: 3,
+        failed: 0,
+        lastError: undefined,
+        captions: false,
+        blocked: false,
+      })
+
+      // Pending throttled update (e.g. captions CC) is flushed immediately on persisted pageshow without duplicate delayed publish.
+      emitChange!({
+        ...activePage,
+        running: false,
+        captions: true,
+      })
+      assert.equal(sent.length, 2)
+      dom.window.dispatchEvent({ type: 'pageshow', persisted: true })
+      assert.equal(sent.length, 3)
+      assert.deepEqual(sent[2].data, {
+        running: false,
+        busy: false,
+        done: 3,
+        total: 3,
+        failed: 0,
+        lastError: undefined,
+        captions: true,
+        blocked: false,
+      })
+      await new Promise((r) => setTimeout(r, 60))
+      assert.equal(sent.length, 3)
+
+      // Blocked (OFF) state also republishes on persisted pageshow.
+      emitChange!({
+        ...activePage,
+        running: false,
+        captions: false,
+        blocked: true,
+      })
+      assert.equal(sent.length, 4)
+      dom.window.dispatchEvent({ type: 'pageshow', persisted: true })
+      assert.equal(sent.length, 5)
+      assert.equal((sent[4].data as { blocked: boolean }).blocked, true)
+
+      // dispose() removes pageshow listener so subsequent persisted pageshow does nothing.
+      bridge.dispose()
+      dom.window.dispatchEvent({ type: 'pageshow', persisted: true })
+      assert.equal(sent.length, 5)
+    } finally {
+      chromeEnv.restore()
+    }
+  })
 })

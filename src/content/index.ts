@@ -20,13 +20,14 @@ export async function mountContentBridge(mount = mountPage, throttleMs = TAB_STA
   let disposed = false
   let lastKey = ''
   let lastSent = 0
+  let lastSummary: TabState | undefined
   let pending: TabState | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  const flush = (summary: TabState) => {
+  const flush = (summary: TabState, force = false) => {
     if (disposed) return
     const key = JSON.stringify(summary)
-    if (key === lastKey) return
+    if (!force && key === lastKey) return
     lastKey = key
     lastSent = Date.now()
     void rpc('tabState', summary).catch(() => {})
@@ -35,6 +36,7 @@ export async function mountContentBridge(mount = mountPage, throttleMs = TAB_STA
   const changed = (state: PageState) => {
     if (disposed) return
     const summary = summarizeTabState(state)
+    lastSummary = summary
     const elapsed = Date.now() - lastSent
     if (!timer && (lastSent === 0 || elapsed >= throttleMs)) {
       flush(summary)
@@ -60,6 +62,16 @@ export async function mountContentBridge(mount = mountPage, throttleMs = TAB_STA
     if (timer !== undefined) clearTimeout(timer)
     return undefined
   }
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (disposed || !event.persisted) return
+    if (timer !== undefined) {
+      clearTimeout(timer)
+      timer = undefined
+    }
+    const summary = pending ?? lastSummary
+    pending = undefined
+    if (summary) flush(summary, true)
+  }
   const listener = (
     msg: PageMessage,
     sender: chrome.runtime.MessageSender,
@@ -70,6 +82,7 @@ export async function mountContentBridge(mount = mountPage, throttleMs = TAB_STA
     return true
   }
   chrome.runtime.onMessage.addListener(listener)
+  if (typeof window !== 'undefined') window.addEventListener?.('pageshow', onPageShow)
   return {
     action,
     dispose() {
@@ -79,7 +92,9 @@ export async function mountContentBridge(mount = mountPage, throttleMs = TAB_STA
         timer = undefined
       }
       pending = undefined
+      lastSummary = undefined
       chrome.runtime.onMessage.removeListener(listener)
+      if (typeof window !== 'undefined') window.removeEventListener?.('pageshow', onPageShow)
     },
   }
 }
