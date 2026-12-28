@@ -16818,6 +16818,35 @@ registerProcessor(
       cut++;
     return cut;
   }
+  function alignCommittedWords(committed, words2) {
+    let m3 = committed.length, n2 = words2.length;
+    if (m3 === 0 || n2 === 0) return 0;
+    let prefix = 0, minLen = Math.min(m3, n2);
+    for (; prefix < minLen && committed[prefix].toLowerCase() === words2[prefix].toLowerCase(); ) prefix++;
+    if (prefix === m3) return m3;
+    let cLen = m3 - prefix, wLen = n2 - prefix;
+    if (wLen === 0) return n2;
+    let normC = new Array(cLen);
+    for (let i4 = 0; i4 < cLen; i4++) normC[i4] = committed[prefix + i4].toLowerCase();
+    let normW = new Array(wLen);
+    for (let j2 = 0; j2 < wLen; j2++) normW[j2] = words2[prefix + j2].toLowerCase();
+    let prev = new Int32Array(wLen + 1), curr = new Int32Array(wLen + 1);
+    for (let j2 = 0; j2 <= wLen; j2++) prev[j2] = -j2 * 1;
+    for (let i4 = 1; i4 <= cLen; i4++) {
+      curr[0] = -i4 * 1;
+      let cw = normC[i4 - 1];
+      for (let j2 = 1; j2 <= wLen; j2++) {
+        let diag = prev[j2 - 1] + (cw === normW[j2 - 1] ? 2 : -1), del = prev[j2] - 1, ins = curr[j2 - 1] - 1, best = diag;
+        del > best && (best = del), ins > best && (best = ins), curr[j2] = best;
+      }
+      let tmp = prev;
+      prev = curr, curr = tmp;
+    }
+    let bestScore = prev[0], bestJ = 0;
+    for (let j2 = 1; j2 <= wLen; j2++)
+      prev[j2] >= bestScore && (bestScore = prev[j2], bestJ = j2);
+    return prefix * 2 + bestScore <= 0 ? Math.min(m3, n2) : prefix + bestJ;
+  }
   var SpeechPhrases = class {
     blocks = 0;
     unchanged = 0;
@@ -16885,7 +16914,7 @@ registerProcessor(
     revision = 0;
     outstanding = 0;
     phrases = new SpeechPhrases();
-    cursor = 0;
+    committedWords = [];
     utterance = 1;
     previous = "";
     dispatched = "";
@@ -17041,13 +17070,13 @@ registerProcessor(
       }
       if (data.epoch !== this.epoch) return;
       data.flushed || (this.outstanding = Math.max(0, this.outstanding - 1));
-      let raw = compact(data.text ?? ""), remaining = (raw ? raw.split(" ") : []).slice(this.cursor), cut = commitWordCount(remaining);
+      let raw = compact(data.text ?? ""), words2 = raw ? raw.split(" ") : [], start = alignCommittedWords(this.committedWords, words2), remaining = words2.slice(start), cut = commitWordCount(remaining);
       for (; cut > 0; ) {
-        let chunk = remaining.slice(0, cut).join(" "), utterance2 = this.utterance, context2 = this.localContext();
-        this.cursor += cut, remaining = remaining.slice(cut), this.latest?.utterance === utterance2 && (this.latest = void 0), hasWords(chunk) && chunk !== this.dispatched && this.translate({ text: chunk, context: context2, utterance: utterance2, committed: !0 }), this.previous = chunk.slice(-240), this.previousAt = performance.now(), this.utterance++, this.phrases.reset(), cut = commitWordCount(remaining);
+        let committed = remaining.slice(0, cut), chunk = committed.join(" "), utterance2 = this.utterance, context2 = this.localContext();
+        this.committedWords.push(...committed), remaining = remaining.slice(cut), this.latest?.utterance === utterance2 && (this.latest = void 0), hasWords(chunk) && chunk !== this.dispatched && this.translate({ text: chunk, context: context2, utterance: utterance2, committed: !0 }), this.previous = chunk.slice(-240), this.previousAt = performance.now(), this.utterance++, this.phrases.reset(), cut = commitWordCount(remaining);
       }
       let text = remaining.join(" "), final = !!data.final;
-      if (final && (this.cursor = 0), !this.phrases.accept(text, final, this.outstanding) || !hasWords(text)) return;
+      if (final && (this.committedWords = []), !this.phrases.accept(text, final, this.outstanding) || !hasWords(text)) return;
       let utterance = this.utterance, context = this.localContext();
       (text !== this.dispatched || this.queued.length > 0 || this.latest && this.latest.text !== text) && this.translate({ text, context, utterance, committed: final }), final && (this.previous = text.slice(-240), this.previousAt = performance.now(), this.utterance++);
     }
@@ -17106,7 +17135,7 @@ registerProcessor(
         }
     }
     reset() {
-      this.stopped || (this.epoch++, this.clearCaption(!0), this.ready && this.worker?.postMessage({ reset: !0 }), this.finished = !1, this.outstanding = 0, this.cursor = 0, this.utterance++, this.phrases.reset(), this.worklet?.port.postMessage(this.epoch), this.previous = "", this.previousAt = 0);
+      this.stopped || (this.epoch++, this.clearCaption(!0), this.ready && this.worker?.postMessage({ reset: !0 }), this.finished = !1, this.outstanding = 0, this.committedWords = [], this.utterance++, this.phrases.reset(), this.worklet?.port.postMessage(this.epoch), this.previous = "", this.previousAt = 0);
     }
     finish() {
       if (this.stopped || !this.ready || this.finished) return;
@@ -17117,7 +17146,7 @@ registerProcessor(
       }, 7e3);
     }
     stop() {
-      this.stopped || (this.ctrl.abort(), this.cursor = 0, this.clearCaption(!0), clearTimeout(this.deadline), clearInterval(this.timer), this.disconnect(), this.context?.close().catch(() => {
+      this.stopped || (this.ctrl.abort(), this.committedWords = [], this.clearCaption(!0), clearTimeout(this.deadline), clearInterval(this.timer), this.disconnect(), this.context?.close().catch(() => {
       }), this.anchor.remove(), this.line.textContent = "");
     }
     disconnect() {
