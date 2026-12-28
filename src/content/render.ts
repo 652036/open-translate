@@ -195,8 +195,8 @@ const segmentStyle = `
   .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
   .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
   .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
-  .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
-  .blur:is(:hover,:focus){filter:none}
+  .blur{filter:blur(.25em);cursor:pointer;transition:filter .2s}
+  .blur:is(:hover,:focus,[data-ot-revealed='true']){filter:none}
   ${sourceStyle}
   @media print{.blur{filter:none}}
 `
@@ -377,7 +377,29 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
   if (label) content.dataset.otSource = label
   content.className = 'text ' + (only ? 'only plain' : s.style) + (twitter ? ' twitter' : '')
   content.style.setProperty('--accent', s.accent)
-  if (s.style === 'blur' && !only) content.tabIndex = 0
+  if (s.style === 'blur' && !only) {
+    content.tabIndex = 0
+    const toggleReveal = () => {
+      if (content.dataset.otRevealed === 'true') delete content.dataset.otRevealed
+      else content.dataset.otRevealed = 'true'
+    }
+    content.addEventListener('click', (event) => {
+      if (window.getSelection()?.toString()) return
+      const target = event.target instanceof Element ? event.target : null
+      if (content.dataset.otRevealed === 'true' && target?.closest('a[href]')) return
+      if (content.dataset.otRevealed !== 'true' && target?.closest('a[href]')) {
+        event.preventDefault()
+      }
+      toggleReveal()
+    })
+    content.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      const target = event.target instanceof Element ? event.target : null
+      if (target && target !== content && target.closest('a[href]')) return
+      event.preventDefault()
+      toggleReveal()
+    })
+  }
   richText(content, result, item.marks)
   root.append(content)
   hostOwners.set(host, parent)

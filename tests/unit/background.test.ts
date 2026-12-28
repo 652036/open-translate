@@ -95,10 +95,40 @@ describe('background storage and service worker', () => {
       translation: '早安',
       source: 'en',
       target: 'zh-CN',
+      context: 'Good morning, everyone!',
+      pageTitle: 'Greetings',
+      url: 'https://example.com/greetings',
     })
     const items = await storage.bookmarks()
     assert.equal(items.length, 1)
     assert.equal(items[0].original, 'Good morning')
+    assert.equal(items[0].context, 'Good morning, everyone!')
+
+    // updateBookmark RPC works from trusted extension context and rejects untrusted web pages.
+    const deniedUpdate = await env.dispatchMessage(
+      { type: 'updateBookmark', data: { id: items[0].id, tags: ['daily'] } },
+      { url: 'https://example.com/greetings' },
+    )
+    assert.equal(deniedUpdate.ok, false)
+    assert.equal(deniedUpdate.error, 'invalid')
+
+    const okUpdate = await env.dispatchMessage({
+      type: 'updateBookmark',
+      data: {
+        id: items[0].id,
+        tags: ['daily'],
+        reps: 1,
+        interval: 1,
+        ease: 2.5,
+        due: 1_900_000_000_000,
+        lapses: 0,
+      },
+    })
+    assert.equal(okUpdate.ok, true)
+    const afterUpdate = await storage.bookmarks()
+    assert.deepEqual(afterUpdate[0].tags, ['daily'])
+    assert.equal(afterUpdate[0].reps, 1)
+    assert.equal(afterUpdate[0].due, 1_900_000_000_000)
   })
 
   test('background message authorization blocks foreign senders and sanitizes untrusted config', async () => {

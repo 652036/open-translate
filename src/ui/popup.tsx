@@ -1,5 +1,5 @@
 import { render, type ComponentChildren } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import {
   Settings,
   Languages,
@@ -17,6 +17,7 @@ import {
   ArrowUpRight,
   LoaderCircle,
   RefreshCw,
+  EyeOff,
 } from 'lucide-preact'
 import { Brand, ErrorBoundary, Provider, Pair, Tabs, Toggle, ProviderSelect, useSession } from './common'
 import {
@@ -27,7 +28,7 @@ import {
   type PageState,
   type Action,
 } from '../shared/messages'
-import { matchingRule } from '../shared/settings'
+import { matchingRule, type Settings as AppSettings } from '../shared/settings'
 import { formatCompactShortcut, readExtensionCommands, type CommandBindings } from '../shared/shortcuts'
 import { engine } from '../shared/catalog'
 import { explain } from '../shared/errors'
@@ -56,6 +57,20 @@ export function Popup() {
   const blocked = rule?.action === 'never'
   const running = !!state?.running
   const service = engine(s.provider)
+  const effectiveStyle = rule?.style ?? s.style
+  const blurOn = effectiveStyle === 'blur'
+  const lastNonBlurStyle = useRef<AppSettings['style']>(
+    effectiveStyle !== 'blur' ? effectiveStyle : 'line',
+  )
+  if (effectiveStyle !== 'blur') lastNonBlurStyle.current = effectiveStyle
+  function toggleBlur(enabled: boolean) {
+    const nextStyle: AppSettings['style'] = enabled ? 'blur' : lastNonBlurStyle.current
+    const patch: Partial<AppSettings> = rule?.style
+      ? { rules: s.rules.map((r) => (r.domain === rule.domain ? { ...r, style: nextStyle } : r)) }
+      : { style: nextStyle }
+    if (enabled && s.mode === 'only') patch.mode = 'dual'
+    save(patch).catch(error)
+  }
   const open = (page: Page) =>
     rpc('open', { page })
       .then(() => window.close())
@@ -274,6 +289,16 @@ export function Popup() {
                 window.close()
               } else save({ provider: id }).catch(error)
             }}
+          />
+        </div>
+        <div class="pref">
+          <EyeOff size={16} />
+          <span>{t('模糊学习模式', 'Blur learning mode')}</span>
+          <Toggle
+            label={t('模糊学习模式', 'Blur learning mode')}
+            checked={blurOn}
+            disabled={busy || blocked}
+            onChange={toggleBlur}
           />
         </div>
         <div class="pref">

@@ -31,6 +31,24 @@ export type Bookmark = {
   source: Source
   target: Lang
   created: number
+  url?: string
+  pageTitle?: string
+  context?: string
+  tags?: string[]
+  reps?: number
+  interval?: number
+  ease?: number
+  due?: number
+  lapses?: number
+}
+export type BookmarkPatch = {
+  id: string
+  tags?: string[]
+  reps?: number
+  interval?: number
+  ease?: number
+  due?: number
+  lapses?: number
 }
 export type Settings = {
   /** Runtime version for rejecting requests from tabs with stale service settings. */

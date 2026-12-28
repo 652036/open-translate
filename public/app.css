@@ -905,7 +905,7 @@ select.control {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 36px;
+  gap: 24px;
   text-align: center;
   justify-content: center;
   min-height: 390px;
@@ -917,4 +917,178 @@ select.control {
 .study p {
   color: var(--accent);
   font-size: 19px;
+}
+.study-context {
+  margin: 0;
+  padding: 10px 14px;
+  max-width: 540px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--shade);
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
+  color: var(--body);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.study-context-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.study-source,
+.saved-source {
+  font-size: 12px;
+  max-width: 100%;
+}
+.study-source span,
+.saved-source span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 360px;
+}
+.study-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+}
+.grade-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+}
+.grade-btn {
+  flex: 1 1 92px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  line-height: 1.25;
+}
+.grade-btn small {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 450;
+}
+.grade-again {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+  color: var(--danger);
+}
+.grade-good {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--accent);
+}
+.due-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--mint);
+  color: var(--accent);
+  vertical-align: middle;
+}
+.saved-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.saved .saved-context {
+  margin-top: 8px;
+  padding: 7px 11px;
+  border-inline-start: 2px solid var(--line);
+  background: var(--shade);
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.saved-source {
+  margin-top: 8px;
+}
+.tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.tag-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--body);
+}
+.tag-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.saved-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--shade);
+  color: var(--body);
+  border: 1px solid var(--line);
+}
+.tag-chip button {
+  padding: 1px;
+  color: var(--muted);
+  border-radius: 50%;
+}
+.tag-chip button:hover {
+  color: var(--danger);
+}
+.tag-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+}
+.tag-add:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.tag-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tag-form input {
+  width: 110px;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--body);
+}
+.tag-form .tiny-btn {
+  padding: 3px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  background: var(--mint);
+  color: var(--accent);
 }

@@ -1,4 +1,4 @@
-import type { Bookmark, Settings, Rule } from './settings'
+import type { Bookmark, BookmarkPatch, Settings, Rule } from './settings'
 import type { EngineId } from './catalog'
 import type { Lang, Source } from './languages'
 import type { SelectionFrame } from './senses'
@@ -71,6 +71,7 @@ export interface Protocol {
   cancel: [string, boolean]
   open: [{ page: Page }, boolean]
   add: [Omit<Bookmark, 'id' | 'created'>, boolean]
+  updateBookmark: [BookmarkPatch, Bookmark[]]
   items: [undefined, Bookmark[]]
   forget: [string, Bookmark[]]
   clear: [undefined, boolean]

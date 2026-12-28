@@ -5,6 +5,7 @@ import {
   publicConfig,
   withSettings,
   withBookmark,
+  withBookmarkUpdate,
   secret,
   type State,
 } from '../shared/state'
@@ -183,6 +184,11 @@ export class ManagerRuntime {
       case 'add':
         write(libraryKey, withBookmark(library(), data as Protocol['add'][0]))
         return true
+      case 'updateBookmark': {
+        const items = withBookmarkUpdate(library(), data as Protocol['updateBookmark'][0])
+        write(libraryKey, items)
+        return items
+      }
       case 'forget': {
         const items = library().filter((item) => item.id !== data)
         write(libraryKey, items)
