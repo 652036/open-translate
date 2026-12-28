@@ -14,7 +14,7 @@ import { Pair, Tabs, download, useSession } from '../ui/common'
 const archives = ['epub', 'xlsx', 'pptx', 'docx']
 const types = [...archives, 'txt', 'md', 'markdown', 'srt', 'vtt', 'ass', 'ssa', 'lrc']
 
-export function Files() {
+export function Files({ parseBook = bookDocument }: { parseBook?: typeof bookDocument } = {}) {
   const { config, s, save, error, t } = useSession()
   const [doc, setDoc] = useState<DocumentModel>()
   const [name, setName] = useState('')
@@ -33,6 +33,7 @@ export function Files() {
     runner.current?.stop({ flush })
     runner.current = null
   }
+  useEffect(() => () => doc?.dispose?.(), [doc])
   useEffect(() => () => cancelWork(false), [])
   useEffect(() => () => releaseTranslators(), [s.provider])
   useEffect(() => {
@@ -70,11 +71,14 @@ export function Files() {
       const bytes = new Uint8Array(await file.arrayBuffer())
       if (signal.aborted) return
       const model = archives.includes(ext)
-        ? await bookDocument(bytes, ext as ArchiveKind, signal)
+        ? await parseBook(bytes, ext as ArchiveKind, signal)
         : ext === 'md' || ext === 'markdown'
           ? await markdownDocumentAsync(decode(bytes), ext, signal)
           : await plainDocumentAsync(decode(bytes), ext, signal)
-      if (signal.aborted) return
+      if (signal.aborted) {
+        model.dispose?.()
+        return
+      }
       setDoc(model)
       setName(file.name)
       setValues([])
