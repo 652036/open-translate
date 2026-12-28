@@ -2645,6 +2645,7 @@
       captionPreload: !0,
       captionScale: 100,
       skipTarget: !0,
+      skipTables: !1,
       enhance: !0,
       cache: !0,
       autoTranslate: !1,
@@ -2695,6 +2696,7 @@
       "pageCaptions",
       "captionPreload",
       "skipTarget",
+      "skipTables",
       "enhance",
       "cache",
       "autoTranslate"
@@ -2975,6 +2977,14 @@
         t3(
           "自动检测时，跳过已是目标语言的网页段落。",
           "When detecting, skip paragraphs already in the target language."
+        )
+      ],
+      [
+        "skipTables",
+        t3("跳过表格", "Skip tables"),
+        t3(
+          "翻译网页时跳过数据表格和表头单元格，保留原有排版。",
+          "Skip table cells and captions during page translation to keep data tables intact."
         )
       ]
     ], styles = styleOptions(t3);
@@ -14234,7 +14244,7 @@
     ".vjs-text-track-display",
     "[data-ot-captions]",
     ...players
-  ].filter(Boolean).join(","), forbidden = persistentForbidden + "," + modalHidden, postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
+  ].filter(Boolean).join(","), forbidden = persistentForbidden + "," + modalHidden, tableParts = "table,thead,tbody,tfoot,tr,td,th,caption", postText2 = "[data-testid=tweetText],[data-testid=UserDescription]", blocksInsidePost = "p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article]," + postText2, structural = "div," + blocksInsidePost, chromeParts = "nav,footer,aside,[role=navigation],[role=toolbar],[role=menu],.sidebar,.breadcrumbs,.advertisement,button,label";
   function region(settings, rule) {
     if (rule?.include) return rule.include;
     if (twitter) return tweetBodies;
@@ -14256,13 +14266,14 @@
     return null;
   }
   var excludedCache = /* @__PURE__ */ new Map(), cachedHost = "", cachedSite;
-  function buildExcluded(base, rule, keepLinks = !1, bio = !1) {
+  function buildExcluded(base, rule, keepLinks = !1, bio = !1, skipTables = !1) {
     let host = typeof location > "u" ? "" : location.hostname, profile = site();
     (host !== cachedHost || profile !== cachedSite) && (excludedCache.clear(), cachedHost = host, cachedSite = profile);
-    let key = `${base === forbidden ? 1 : 0}|${keepLinks ? 1 : 0}|${bio ? 1 : 0}|${rule?.exclude ?? ""}\0${rule?.captionSelector ?? ""}`, cached = excludedCache.get(key);
+    let key = `${base === forbidden ? 1 : 0}|${keepLinks ? 1 : 0}|${bio ? 1 : 0}|${skipTables ? 1 : 0}|${rule?.exclude ?? ""}\0${rule?.captionSelector ?? ""}`, cached = excludedCache.get(key);
     if (cached !== void 0) return cached;
     let literal = keepLinks ? ":is([translate=no],.notranslate):not(a)" : "[translate=no],.notranslate", captions = rule?.captionSelector, value = [
       base,
+      skipTables && tableParts,
       twitter ? xCaptions : meetingSelector(host),
       literal,
       twitter ? bio ? profileExcluded : tweetExcluded : siteExclusions(),
@@ -14271,11 +14282,11 @@
     ].filter(Boolean).join(",");
     return excludedCache.size >= 64 && excludedCache.clear(), excludedCache.set(key, value), value;
   }
-  function excluded(rule, keepLinks = !1, bio = !1) {
-    return buildExcluded(forbidden, rule, keepLinks, bio);
+  function excluded(rule, keepLinks = !1, bio = !1, skipTables = !1) {
+    return buildExcluded(forbidden, rule, keepLinks, bio, skipTables);
   }
-  function attrExcluded(rule, bio = !1) {
-    return buildExcluded(persistentForbidden, rule, !1, bio);
+  function attrExcluded(rule, bio = !1, skipTables = !1) {
+    return buildExcluded(persistentForbidden, rule, !1, bio, skipTables);
   }
   function originalText(item) {
     return item.text.replace(/(⟦\d+⟧)\n/g, "$1").replace(marker, (_3, id) => {
@@ -14417,9 +14428,9 @@
       if (parent.isContentEditable) return [];
       ({ skip: skip2, blocks, hint, post } = ctx);
     } else {
-      if (composedClosest(parent, excluded(rule, !1, bio)) || !parent.isConnected || parent.isContentEditable)
+      if (composedClosest(parent, excluded(rule, !1, bio, !manual && s3.skipTables)) || !parent.isConnected || parent.isContentEditable)
         return [];
-      if (skip2 = excluded(rule, twitter), !manual && include && !composedClosest(parent, include)) return [];
+      if (skip2 = excluded(rule, twitter, !1, !manual && s3.skipTables), !manual && include && !composedClosest(parent, include)) return [];
       if (blocks = blockSelector(include), post = twitter ? parent : s3.enhance ? postParagraph(parent) : void 0, post && post !== parent) return [];
       if (!twitter && !manual && !rule?.include && s3.scope === "article" && composedClosest(parent, chromeParts))
         return [];
@@ -14452,7 +14463,7 @@
     return flush(), result;
   }
   function discover(root, s3, include, rule, observeShadow, tracked) {
-    let skip2 = excluded(rule);
+    let skip2 = excluded(rule, !1, !1, s3.skipTables);
     if (!root.isConnected || composedClosest(root, skip2)) return [];
     if (twitter) {
       let bodies = Array.from(root.querySelectorAll(tweetBodies));
@@ -14488,11 +14499,11 @@
   }
   function snapshot(segment, s3, rule) {
     let { parent, nodes, hint } = segment;
-    if (!parent.isConnected || twitter && ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule, !1, segment.bio)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
+    if (!parent.isConnected || twitter && ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) || rule?.include && !composedClosest(parent, rule.include)) || composedClosest(parent, excluded(rule, !1, segment.bio, s3.skipTables)) || parent.isContentEditable || hidden(parent) || nodes.some((n2) => n2.parentNode !== parent))
       return;
     let { text, marks, textNodes } = serialize(
       nodes,
-      excluded(rule, twitter),
+      excluded(rule, twitter, !1, s3.skipTables),
       s3.enhance,
       twitter || s3.enhance && postParagraph(parent) === parent,
       !0
@@ -15177,6 +15188,7 @@
         total,
         failed,
         lastError: this.lastError,
+        paused: this.paused,
         scope: this.s.scope
       };
     }
@@ -15379,7 +15391,7 @@
         if (task.removed || !local && task.state !== "working" && task.state !== "done" || task.item.hint !== item.hint)
           return;
         if (this.s.mode === "only" && task.rendered)
-          return previous.isConnected && !composedClosest(previous, excluded(this.rule, !1, task.item.bio)) && !previous.isContentEditable && !hidden(previous) && task.item.nodes.every((n2) => n2.parentNode === previous) && task.rendered.intact?.() ? task.item.text : void 0;
+          return previous.isConnected && !composedClosest(previous, excluded(this.rule, !1, task.item.bio, this.s.skipTables)) && !previous.isContentEditable && !hidden(previous) && task.item.nodes.every((n2) => n2.parentNode === previous) && task.rendered.intact?.() ? task.item.text : void 0;
         let check2 = snapshot(task.item, this.s, this.rule);
         if (check2 && check2.text === task.item.text) return check2.text;
       }, before = sibling(parent.previousElementSibling);
@@ -15639,7 +15651,7 @@
           for (let [parent, tasks] of this.tasks) {
             if (!hasAncestorIn(parent, attrs, !0)) continue;
             let bio = parent === this.bio, lang = composedClosest(parent, "[lang]")?.getAttribute("lang") || "";
-            if (parent.isContentEditable || composedClosest(parent, attrExcluded(this.rule, bio)) || lang !== tasks[0].item.hint)
+            if (parent.isContentEditable || composedClosest(parent, attrExcluded(this.rule, bio, this.s.skipTables)) || lang !== tasks[0].item.hint)
               this.untrack(parent);
             else if (attrs.has(parent))
               for (let task of tasks)
@@ -15661,7 +15673,7 @@
           for (let el of connectedAdded)
             hasAncestorIn(el, connectedAdded) || this.collect(el);
           if (attrs.size) {
-            let skip2 = excluded(this.rule), eligibleAttrs = /* @__PURE__ */ new Set();
+            let skip2 = excluded(this.rule, !1, !1, this.s.skipTables), eligibleAttrs = /* @__PURE__ */ new Set();
             for (let el of attrs)
               el.isConnected && !el.isContentEditable && !composedClosest(el, skip2) && (!connectedAdded.size || !hasAncestorIn(el, connectedAdded, !0)) && eligibleAttrs.add(el);
             for (let el of eligibleAttrs)
@@ -15703,9 +15715,9 @@
   }
   var sheet = `
 :host{all:initial!important;position:fixed!important;inset:0!important;z-index:2147483646!important;pointer-events:none!important;display:block!important;direction:ltr!important;color-scheme:light dark!important}
-.wrap{--paper:#fff;--fg:#192825;--muted:#61706e;--surface:#f1f6f4;--line:#dbe4df;--accent:#066f62;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);text-align:left;letter-spacing:normal;word-break:normal}
-@media(prefers-color-scheme:dark){.system{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62}}
-.dark{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62}
+.wrap{--paper:#fff;--fg:#192825;--muted:#61706e;--surface:#f1f6f4;--line:#dbe4df;--accent:#066f62;--danger:#c53929;--danger-line:#f2c6c0;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);text-align:left;letter-spacing:normal;word-break:normal}
+@media(prefers-color-scheme:dark){.system{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62;--danger:#f28b82;--danger-line:#5c3532}}
+.dark{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62;--danger:#f28b82;--danger-line:#5c3532}
 .wrap>*{pointer-events:auto;position:fixed;box-sizing:border-box}
 button{cursor:pointer;border:none;background:var(--surface);color:var(--fg);font:inherit;font-weight:550;border-radius:9px;padding:7px 11px;white-space:nowrap}
 button:hover{filter:brightness(.94)}
@@ -15725,10 +15737,26 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .buttons{margin-top:15px}
 .buttons button{font-size:12px}
 .toast{left:50%;bottom:38px;transform:translateX(-50%);background:#132b26;border:1px solid #ffffff2a;color:#fff;max-width:min(90vw,460px);padding:12px 19px;border-radius:13px;box-shadow:0 6px 26px #0e272414}
+.wrap.has-hud .toast{bottom:72px}
+.wrap.has-hud-error .toast{bottom:132px}
+.hud{right:16px;bottom:16px;max-width:min(calc(100vw - 32px),380px);display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--paper);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:8px 12px;box-shadow:0 4px 18px #09261c1f,0 1px 4px #09261c10;font-size:13px;line-height:1.4;transition:opacity .18s,transform .18s}
+.hud.error{border-color:var(--danger-line);flex-direction:column;align-items:stretch;gap:8px;padding:11px 13px}
+.hud-row{display:flex;align-items:center;gap:8px;min-width:0}
+.hud-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--accent)}
+.hud-dot.spin{width:12px;height:12px;background:transparent;border:2px solid var(--line);border-top-color:var(--accent);animation:hud-spin .85s linear infinite}
+.hud-dot.warn{background:#d97706}
+.hud-dot.err{background:var(--danger)}
+.hud-text{min-width:0;flex:1;overflow-wrap:anywhere}
+.hud-count{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px;font-weight:550}
+.hud-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hud-actions button{font-size:12px;padding:5px 10px;border-radius:8px}
+.hud .close{margin-left:auto;padding:0 6px;font-size:16px;line-height:1.2;color:var(--muted)}
+@keyframes hud-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.float,.hud{transition:none}.hud-dot.spin{animation:none;border-color:var(--accent)}}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
 .capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
-`, Overlay = class {
+`, authErrors = /* @__PURE__ */ new Set(["key", "permission", "http:401", "http:403"]), Overlay = class {
     constructor(s3) {
       this.s = s3;
       this.host.dataset.openTranslate = "controls", this.host.translate = !1;
@@ -15765,6 +15793,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     originalTip;
     toast;
     timer = 0;
+    hudEl;
+    hudTimer = 0;
+    hudDismissed = !1;
+    hudKey = "";
+    hudLastDone = 0;
+    hudStats;
+    hudActions;
     group = "";
     capture;
     clearSlot(slot) {
@@ -15773,13 +15808,106 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     clearToast() {
       clearTimeout(this.timer), this.timer = 0, this.clearSlot("toast");
     }
+    clearHud() {
+      clearTimeout(this.hudTimer), this.hudTimer = 0, this.hudEl?.remove(), this.hudEl = void 0, this.hudKey = "", this.wrap.classList.remove("has-hud", "has-hud-error");
+    }
+    mountHud(el, key) {
+      this.hudEl?.remove(), this.hudEl = el, this.hudKey = key, this.wrap.classList.add("has-hud"), this.wrap.classList.toggle("has-hud-error", el.classList.contains("error")), this.wrap.append(el);
+    }
     t(zh2, en) {
       return choose(this.s, zh2, en);
     }
     update(s3, running, toggle, toggleShortcut = "") {
-      if (this.s = s3, this.wrap.className = "wrap " + s3.theme, this.clearSlot("float"), !s3.floating) return;
+      if (this.s = s3, this.wrap.className = "wrap " + s3.theme + (this.hudEl ? " has-hud" + (this.hudEl.classList.contains("error") ? " has-hud-error" : "") : ""), this.clearSlot("float"), this.hudStats && this.hudActions && this.hud(this.hudStats, this.hudActions), !s3.floating) return;
       let title = running ? this.t("显示原文", "Show original") : this.t("翻译网页", "Translate page");
       this.float = button(this.t("译", "A文"), toggle, "float" + (running ? " on" : "")), this.float.title = toggleShortcut ? title + " · " + toggleShortcut : title, this.float.setAttribute("aria-label", title), this.wrap.append(this.float);
+    }
+    hud(stats, actions2) {
+      this.hudStats = stats, this.hudActions = actions2;
+      let retrying = stats.paused === "network" && stats.lastError === "networkRetry", errored = !retrying && (stats.failed > 0 || stats.paused === "manual");
+      if (!stats.running && !errored && !retrying) {
+        this.hudDismissed = !1, this.hudLastDone = 0, this.clearHud();
+        return;
+      }
+      if (!errored && !retrying && (this.hudDismissed = !1), errored) {
+        if (clearTimeout(this.hudTimer), this.hudTimer = 0, actions2.revealError && (this.hudDismissed = !1), this.hudDismissed) {
+          this.clearHud();
+          return;
+        }
+        let code = stats.lastError || "failed", showSettings = authErrors.has(code), key2 = `error|${this.s.locale}|${code}|${stats.failed}|${stats.done}|${stats.total}|${showSettings ? 1 : 0}`;
+        if (this.hudEl && this.hudKey === key2) return;
+        let el = element("div", "hud error");
+        el.setAttribute("role", "alert"), el.dataset.hudState = "error";
+        let head = element("div", "hud-row");
+        head.append(
+          element("span", "hud-dot err"),
+          element("span", "hud-text", explain(code, this.s.locale))
+        );
+        let dismiss = button(
+          "×",
+          () => {
+            this.hudDismissed = !0, this.clearHud();
+          },
+          "close"
+        );
+        dismiss.setAttribute("aria-label", this.t("关闭", "Dismiss")), dismiss.title = this.t("关闭", "Dismiss"), head.append(dismiss);
+        let foot = element("div", "hud-actions");
+        foot.append(
+          button(
+            this.t("重试", "Retry"),
+            () => {
+              this.hudDismissed = !1, this.hudActions?.retry();
+            },
+            "primary"
+          )
+        ), showSettings && foot.append(
+          button(this.t("设置", "Settings"), () => {
+            this.hudActions?.settings();
+          })
+        );
+        let meta = stats.failed > 0 ? this.t(`${stats.failed} 段失败`, `${stats.failed} failed`) : stats.total > 0 ? `${stats.done} / ${stats.total}` : "";
+        if (meta) {
+          let count = element("span", "hud-count", meta);
+          count.style.marginLeft = "auto", foot.append(count);
+        }
+        el.append(head, foot), this.mountHud(el, key2);
+        return;
+      }
+      if (retrying) {
+        clearTimeout(this.hudTimer), this.hudTimer = 0;
+        let key2 = `retrying|${this.s.locale}|${stats.done}|${stats.total}`;
+        if (this.hudEl && this.hudKey === key2) return;
+        let el = element("div", "hud retrying");
+        el.setAttribute("role", "status"), el.dataset.hudState = "retrying", el.append(
+          element("span", "hud-dot warn"),
+          element("span", "hud-text", this.t("连接中断，正在重试…", "Reconnecting…"))
+        ), stats.total > 0 && el.append(element("span", "hud-count", `${stats.done} / ${stats.total}`)), this.mountHud(el, key2);
+        return;
+      }
+      if (stats.busy) {
+        clearTimeout(this.hudTimer), this.hudTimer = 0, this.hudLastDone = stats.done;
+        let key2 = `active|${this.s.locale}|${stats.done}|${stats.total}`;
+        if (this.hudEl && this.hudKey === key2) return;
+        let el = element("div", "hud active");
+        el.setAttribute("role", "status"), el.dataset.hudState = "active", el.append(
+          element("span", "hud-dot spin"),
+          element("span", "hud-text", this.t("正在翻译", "Translating")),
+          element("span", "hud-count", `${stats.done} / ${stats.total}`)
+        ), this.mountHud(el, key2);
+        return;
+      }
+      let progressed = stats.done > this.hudLastDone;
+      if (this.hudLastDone = stats.done, !this.hudEl && !progressed) return;
+      let key = `done|${this.s.locale}|${stats.done}|${stats.total}`;
+      if (!this.hudEl || this.hudKey !== key) {
+        let el = element("div", "hud done");
+        el.setAttribute("role", "status"), el.dataset.hudState = "done", el.append(
+          element("span", "hud-dot"),
+          element("span", "hud-text", this.t("翻译完成", "Translated")),
+          element("span", "hud-count", `${stats.done} / ${stats.total}`)
+        ), this.mountHud(el, key);
+      }
+      this.hudTimer || (this.hudTimer = window.setTimeout(() => this.clearHud(), 1800));
     }
     info(message) {
       this.clearToast(), this.toast = element("div", "toast", message), this.toast.setAttribute("role", "status"), this.wrap.append(this.toast), this.timer = window.setTimeout(() => this.clearToast(), 3800);
@@ -15954,7 +16082,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
         if (!start || !e3.isTrusted) return;
         let rect = box.getBoundingClientRect();
         if (finishCapture(), !(rect.width < 8 || rect.height < 8)) {
-          this.float && (this.float.hidden = !0);
+          this.float && (this.float.hidden = !0), this.hudEl && (this.hudEl.hidden = !0);
           try {
             await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             let data = await rpc("capture"), image = new Image();
@@ -15974,7 +16102,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           } catch (err2) {
             this.error(err2);
           } finally {
-            this.float && (this.float.hidden = !1);
+            this.float && (this.float.hidden = !1), this.hudEl && (this.hudEl.hidden = !1);
           }
         }
       };
@@ -17238,7 +17366,19 @@ registerProcessor(
     if (document.querySelector("[data-open-translate=controls]")) return;
     let active2 = effective(config), commands = initialCommands, activeShortcut = (name) => formatShortcutText(
       effectiveUserscriptBinding(active2.settings.shortcuts, name, active2.rule?.disableShortcuts)
-    ), overlay = new Overlay(active2.settings), report = 0, reader = new Reader(active2.settings, active2.rule, (err2) => {
+    ), overlay = new Overlay(active2.settings), report = 0, revealHud = !1;
+    function syncHud(revealError = !1) {
+      overlay.hud(reader.stats, {
+        retry: () => {
+          action("retry");
+        },
+        settings: () => {
+          rpc("open", { page: "services" });
+        },
+        revealError
+      });
+    }
+    let reader = new Reader(active2.settings, active2.rule, (err2) => {
       if (err2 === "noText" && !((pageRequested || captions.enabled || voice) && document.querySelector("video"))) {
         let fullKey = activeShortcut("full");
         overlay.info(
@@ -17250,9 +17390,15 @@ registerProcessor(
             "No matching text. Check the target language or switch to full-page translation."
           )
         );
-      } else err2 && err2 !== "noText" && overlay.error(err2);
-      hooks.changed && !report && (report = window.setTimeout(() => {
-        report = 0, hooks.changed?.(state());
+      } else if (err2 && err2 !== "noText") {
+        revealHud = !0;
+        let current3 = reader.stats;
+        !current3.running && !current3.failed && !current3.paused && overlay.error(err2);
+      }
+      report || (report = window.setTimeout(() => {
+        report = 0;
+        let reveal = revealHud;
+        revealHud = !1, syncHud(reveal), hooks.changed?.(state());
       }, 150));
     }), floatingRect = hooks.floatingRect ?? (() => overlay.floatingRect()), captions = new Captions2(
       active2.settings,
@@ -17293,7 +17439,7 @@ registerProcessor(
           action("toggle");
         },
         activeShortcut("toggle")
-      ), hooks.changed?.(state());
+      ), syncHud(), hooks.changed?.(state());
     }
     function refreshCommands() {
       !0;
@@ -17326,7 +17472,7 @@ registerProcessor(
       endHover();
       let before = active2, s3 = next.settings;
       active2 = next;
-      let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
+      let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget || before.settings.skipTables !== s3.skipTables, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
       voice && (next.blocked || !next.approved || changed || rescan || before.settings.mode !== s3.mode || before.settings.subtitles !== s3.subtitles) && stopVoice();
       let resetCaptions = changed || rescan || before.settings.cache !== s3.cache || before.settings.captionPreload !== s3.captionPreload || JSON.stringify(before.settings.glossary) !== JSON.stringify(s3.glossary);
       (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();

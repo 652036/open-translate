@@ -126,6 +126,18 @@ export async function mountPage(hooks: PageHooks = {}) {
     )
   const overlay = new Overlay(active.settings)
   let report = 0
+  let revealHud = false
+  function syncHud(revealError = false) {
+    overlay.hud(reader.stats, {
+      retry: () => {
+        void action('retry')
+      },
+      settings: () => {
+        void rpc('open', { page: 'services' })
+      },
+      revealError,
+    })
+  }
   const reader = new Reader(active.settings, active.rule, (err) => {
     if (
       err === 'noText' &&
@@ -143,10 +155,17 @@ export async function mountPage(hooks: PageHooks = {}) {
               'No matching text. Check the target language or switch to full-page translation.',
             ),
       )
-    } else if (err && err !== 'noText') overlay.error(err)
-    if (hooks.changed && !report)
+    } else if (err && err !== 'noText') {
+      revealHud = true
+      const current = reader.stats
+      if (!current.running && !current.failed && !current.paused) overlay.error(err)
+    }
+    if (!report)
       report = window.setTimeout(() => {
         report = 0
+        const reveal = revealHud
+        revealHud = false
+        syncHud(reveal)
         hooks.changed?.(state())
       }, 150)
   })
@@ -209,6 +228,7 @@ export async function mountPage(hooks: PageHooks = {}) {
       },
       activeShortcut('toggle'),
     )
+    syncHud()
     hooks.changed?.(state())
   }
   function refreshCommands() {
@@ -277,7 +297,8 @@ export async function mountPage(hooks: PageHooks = {}) {
       before.rule?.exclude !== next.rule?.exclude ||
       before.rule?.captionSelector !== next.rule?.captionSelector ||
       before.settings.scope !== s.scope ||
-      before.settings.skipTarget !== s.skipTarget
+      before.settings.skipTarget !== s.skipTarget ||
+      before.settings.skipTables !== s.skipTables
     const style =
       (twitter && before.settings.locale !== s.locale) ||
       before.settings.style !== s.style ||

@@ -325,3 +325,174 @@ test('Overlay screenshot drags selection box, crops canvas, and sends image via 
     await dom.restore()
   }
 })
+
+test('Overlay status HUD renders progress, network retry, auto-hide, and pinned error actions', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/article' })
+  const chromeEnv = installChromeFake()
+  const origSetTimeout = window.setTimeout
+  const origClearTimeout = window.clearTimeout
+  const scheduled = new Map<number, { fn: () => void; delay: number }>()
+  let nextId = 1
+  try {
+    window.setTimeout = ((fn: TimerHandler, delay = 0) => {
+      const id = nextId++
+      scheduled.set(id, { fn: fn as () => void, delay })
+      return id
+    }) as typeof window.setTimeout
+    window.clearTimeout = ((id?: number) => {
+      if (id !== undefined) scheduled.delete(id)
+    }) as typeof window.clearTimeout
+
+    const { Overlay } = await import('../../src/content/overlay')
+    const settings = { ...defaults('en-US'), floating: false }
+    const overlay = new Overlay(settings)
+    const root = dom.closedRoots.get(overlay.host)!
+
+    let retries = 0
+    let settingsOpens = 0
+    const actions = {
+      retry: () => {
+        retries++
+      },
+      settings: () => {
+        settingsOpens++
+      },
+    }
+
+    // Active progress renders even when floating button is hidden (externalControl/userscript)
+    overlay.update(settings, true, () => {})
+    assert.equal(root.querySelector('button.float'), null)
+    overlay.hud({ running: true, busy: true, done: 3, total: 10, failed: 0, paused: false }, actions)
+    const activeHud = root.querySelector('.hud') as HTMLElement | null
+    assert.ok(activeHud)
+    assert.equal(activeHud.dataset.hudState, 'active')
+    assert.ok(activeHud.textContent?.includes('3 / 10'))
+    assert.ok(root.querySelector('.wrap.has-hud'))
+
+    // Automatic network backoff shows subtle retrying status without manual error controls
+    overlay.hud(
+      {
+        running: true,
+        busy: false,
+        done: 3,
+        total: 10,
+        failed: 1,
+        lastError: 'networkRetry',
+        paused: 'network',
+      },
+      actions,
+    )
+    const retryHud = root.querySelector('.hud') as HTMLElement | null
+    assert.equal(retryHud?.dataset.hudState, 'retrying')
+    assert.ok(retryHud?.textContent?.includes('3 / 10'))
+    assert.equal(retryHud?.querySelectorAll('button').length, 0)
+
+    // Clean completion schedules auto-hide timer and removes HUD when timer fires
+    overlay.hud({ running: true, busy: false, done: 10, total: 10, failed: 0, paused: false }, actions)
+    assert.equal(root.querySelector<HTMLElement>('.hud')?.dataset.hudState, 'done')
+    assert.equal(scheduled.size, 1)
+    const [hideEntry] = [...scheduled.values()]
+    assert.ok(hideEntry.delay > 0 && hideEntry.delay < 3800)
+    hideEntry.fn()
+    assert.equal(root.querySelector('.hud'), null)
+
+    // Rate limit (http:429) stays pinned with NO auto-hide timer, Retry + Dismiss, no Settings
+    scheduled.clear()
+    overlay.hud(
+      {
+        running: true,
+        busy: false,
+        done: 4,
+        total: 10,
+        failed: 6,
+        lastError: 'http:429',
+        paused: 'manual',
+      },
+      actions,
+    )
+    assert.equal(scheduled.size, 0, 'pinned error HUD must not schedule auto-hide')
+    const rateHud = root.querySelector('.hud.error') as HTMLElement | null
+    assert.ok(rateHud)
+    assert.equal(rateHud.getAttribute('role'), 'alert')
+    assert.ok(rateHud.textContent?.includes('limiting requests'))
+    assert.ok(rateHud.textContent?.includes('6 failed'))
+    const rateButtons = [...rateHud.querySelectorAll('button')] as HTMLButtonElement[]
+    assert.equal(rateButtons.length, 2, 'should render Dismiss and Retry without Settings for 429')
+
+    // Overlay.dismiss() (page click / Escape) must NOT clear pinned HUD
+    overlay.dismiss()
+    assert.ok(root.querySelector('.hud.error'))
+
+    // Untrusted click on Retry is ignored; trusted click invokes retry()
+    const retryBtn = rateButtons.find((b) => b.textContent === 'Retry')!
+    retryBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    assert.equal(retries, 0)
+    retryBtn.dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    assert.equal(retries, 1)
+
+    // Auth/key/permission errors render Settings button wired to settings()
+    for (const code of ['http:401', 'http:403', 'key', 'permission']) {
+      overlay.hud(
+        {
+          running: true,
+          busy: false,
+          done: 2,
+          total: 5,
+          failed: 3,
+          lastError: code,
+          paused: 'manual',
+        },
+        actions,
+      )
+      const settingsBtn = [...root.querySelectorAll('.hud.error button')].find(
+        (b) => b.textContent === 'Settings',
+      ) as HTMLButtonElement | undefined
+      assert.ok(settingsBtn, `Settings button should appear for ${code}`)
+    }
+    const settingsBtn = [...root.querySelectorAll('.hud.error button')].find(
+      (b) => b.textContent === 'Settings',
+    ) as HTMLButtonElement
+    settingsBtn.dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    assert.equal(settingsOpens, 1)
+
+    // Dismiss button hides HUD until a new error reveals it or reader restarts
+    const dismissBtn = root.querySelector('.hud.error button.close') as HTMLButtonElement
+    dismissBtn.dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    assert.equal(root.querySelector('.hud'), null)
+    overlay.hud(
+      {
+        running: true,
+        busy: false,
+        done: 2,
+        total: 5,
+        failed: 3,
+        lastError: 'permission',
+        paused: 'manual',
+      },
+      actions,
+    )
+    assert.equal(root.querySelector('.hud'), null)
+    overlay.hud(
+      {
+        running: true,
+        busy: false,
+        done: 2,
+        total: 5,
+        failed: 3,
+        lastError: 'permission',
+        paused: 'manual',
+      },
+      { ...actions, revealError: true },
+    )
+    assert.ok(root.querySelector('.hud.error'))
+
+    // Stopping clears HUD
+    overlay.hud({ running: false, busy: false, done: 0, total: 0, failed: 0, paused: false }, actions)
+    assert.equal(root.querySelector('.hud'), null)
+  } finally {
+    window.setTimeout = origSetTimeout
+    window.clearTimeout = origClearTimeout
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

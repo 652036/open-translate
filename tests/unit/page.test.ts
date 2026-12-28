@@ -468,3 +468,130 @@ test('selection uses originalText for inline markup, normalizes whitespace, and 
     await dom.restore()
   }
 })
+
+test('mountPage shows persistent HUD on pause, retries in place, opens settings on auth error, and rescans on skipTables toggle', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/docs' })
+  const chromeEnv = installChromeFake()
+  const prevIO = globalThis.IntersectionObserver
+  try {
+    globalThis.IntersectionObserver = class IntersectionObserver {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        queueMicrotask(() =>
+          this.cb(
+            [{ target, isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          ),
+        )
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+      readonly root = null
+      readonly rootMargin = ''
+      readonly scrollMargin = ''
+      readonly thresholds = []
+    }
+    let config: Config = {
+      settings: { ...defaults('en-US'), target: 'zh-CN', skipTables: false },
+      approved: true,
+      configured: ['openai'],
+    }
+    let failWith: string | undefined = 'http:401'
+    const openedPages: string[] = []
+    const translatedInputs: string[] = []
+
+    chromeEnv.setRuntimeSendHandler((msg) => {
+      const m = msg as { type: string; data: unknown }
+      if (m.type === 'config') return { ok: true, value: structuredClone(config) }
+      if (m.type === 'open') {
+        openedPages.push((m.data as { page: string }).page)
+        return { ok: true, value: true }
+      }
+      if (m.type === 'translate') {
+        const text = (m.data as { text: string }).text
+        translatedInputs.push(text)
+        if (failWith) return { ok: false, error: failWith }
+        return { ok: true, value: { text: '译:' + text } }
+      }
+      return { ok: true, value: true }
+    })
+
+    document.documentElement.lang = 'en'
+    document.head.innerHTML = '<style>*{visibility:visible}</style>'
+    document.body.innerHTML = `
+      <main>
+        <p id="prose">Read this API guide carefully before deploying.</p>
+        <table>
+          <caption>API Limits</caption>
+          <tbody>
+            <tr><td>Requests per minute</td><td>600</td></tr>
+          </tbody>
+        </table>
+      </main>
+    `
+
+    const { mountPage } = await import('../../src/content/page')
+    const action = (await mountPage({ externalControl: true }))!
+    const host = document.querySelector('[data-open-translate=controls]')!
+    const root = dom.closedRoots.get(host)!
+
+    // Start translation -> hits http:401 -> Reader pauses manually & HUD stays pinned
+    await action('start')
+    await new Promise((r) => setTimeout(r, 220))
+
+    const pausedState = await action('status')
+    assert.equal(pausedState.paused, 'manual')
+    assert.ok(pausedState.failed > 0)
+
+    const hudError = root.querySelector('.hud.error') as HTMLElement | null
+    assert.ok(hudError, 'pinned HUD error should render even with externalControl')
+    assert.ok(hudError.textContent?.includes('Invalid or expired API key'))
+
+    // Settings button opens services page
+    const settingsBtn = [...hudError.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Settings',
+    ) as HTMLButtonElement
+    assert.ok(settingsBtn)
+    settingsBtn.dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    await flush(5)
+    assert.deepEqual(openedPages, ['services'])
+
+    // Fix provider error and click Retry on HUD -> clears paused state & completes blocks
+    failWith = undefined
+    const retryBtn = [...hudError.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Retry',
+    ) as HTMLButtonElement
+    retryBtn.dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    await new Promise((r) => setTimeout(r, 250))
+
+    const recoveredState = await action('status')
+    assert.equal(recoveredState.paused, false)
+    assert.equal(recoveredState.failed, 0)
+    assert.equal(recoveredState.done, recoveredState.total)
+    assert.ok(recoveredState.total >= 3, 'table caption and cells translated when skipTables=false')
+
+    // Enable skipTables on the already-translated page -> triggers clean rescan skipping table
+    translatedInputs.length = 0
+    config = {
+      ...config,
+      settings: { ...config.settings, skipTables: true },
+    }
+    await action('settings')
+    await new Promise((r) => setTimeout(r, 250))
+
+    const rescannedState = await action('status')
+    assert.equal(rescannedState.running, true)
+    assert.equal(rescannedState.total, 1)
+    assert.equal(rescannedState.done, 1)
+    assert.deepEqual(translatedInputs, ['Read this API guide carefully before deploying.'])
+
+    await action('stop')
+  } finally {
+    globalThis.IntersectionObserver = prevIO
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

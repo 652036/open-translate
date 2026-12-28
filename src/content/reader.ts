@@ -146,6 +146,7 @@ export class Reader {
       total,
       failed,
       lastError: this.lastError,
+      paused: this.paused,
       scope: this.s.scope,
     }
   }
@@ -447,7 +448,7 @@ export class Reader {
       if (this.s.mode === 'only' && task.rendered) {
         if (
           previous.isConnected &&
-          !composedClosest(previous, excluded(this.rule, false, task.item.bio)) &&
+          !composedClosest(previous, excluded(this.rule, false, task.item.bio, this.s.skipTables)) &&
           !previous.isContentEditable &&
           !hidden(previous) &&
           task.item.nodes.every((n) => n.parentNode === previous) &&
@@ -891,7 +892,7 @@ export class Reader {
           const lang = composedClosest(parent, '[lang]')?.getAttribute('lang') || ''
           if (
             parent.isContentEditable ||
-            composedClosest(parent, attrExcluded(this.rule, bio)) ||
+            composedClosest(parent, attrExcluded(this.rule, bio, this.s.skipTables)) ||
             lang !== tasks[0].item.hint
           )
             this.untrack(parent)
@@ -932,7 +933,7 @@ export class Reader {
           if (!hasAncestorIn(el, connectedAdded)) this.collect(el)
         }
         if (attrs.size) {
-          const skip = excluded(this.rule)
+          const skip = excluded(this.rule, false, false, this.s.skipTables)
           const eligibleAttrs = new Set<HTMLElement>()
           for (const el of attrs) {
             if (

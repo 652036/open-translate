@@ -285,6 +285,13 @@ test('Glossary, Library, SettingsPage, Sites, Privacy, and Documents render and 
     assert.ok(firstSwitch)
     firstSwitch.click()
     await flush(15)
+    const skipTablesSwitch = [...container.querySelectorAll('[role="switch"]')].find((el) =>
+      /Skip tables|跳过表格/.test(el.getAttribute('aria-label') ?? ''),
+    ) as HTMLButtonElement | undefined
+    assert.ok(skipTablesSwitch, 'SettingsPage should render Skip tables toggle')
+    assert.equal(skipTablesSwitch.getAttribute('aria-checked'), 'false')
+    skipTablesSwitch.click()
+    await flush(15)
     render(null, container)
 
     // 4. Sites: renders existing rule and adds a new domain rule

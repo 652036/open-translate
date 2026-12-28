@@ -59,6 +59,7 @@ export type Settings = {
   captionPreload: boolean
   captionScale: number
   skipTarget: boolean
+  skipTables: boolean
   enhance: boolean
   cache: boolean
   autoTranslate: boolean
@@ -93,6 +94,7 @@ export function defaults(locale = 'zh'): Settings {
     captionPreload: true,
     captionScale: 100,
     skipTarget: true,
+    skipTables: false,
     enhance: true,
     cache: true,
     autoTranslate: false,
@@ -179,6 +181,7 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
     'pageCaptions',
     'captionPreload',
     'skipTarget',
+    'skipTables',
     'enhance',
     'cache',
     'autoTranslate',
