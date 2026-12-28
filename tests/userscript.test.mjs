@@ -701,6 +701,79 @@ test('Text and subtitle files work in the side panel without changing host navig
   assert.equal((await requests()).length, 2)
 })
 
+test('Files panel supports sample loading, copy, TXT/HTML export, progress, clear/close, confirmed reset and responsive fit', async (t) => {
+  const f = await fixture(t)
+  const { page, ball, host, popup, button, screen } = f
+  await page.evaluate(() => {
+    window.fixture.copied = []
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.fixture.copied.push(text)
+        },
+      },
+    })
+  })
+  await ball.click({ button: 'right' })
+  await button('文件').click()
+  await screen('documents')
+  await checkFit(f)
+  assert.equal(await popup.locator('.page-heading .service-picker').count(), 1)
+  assert.equal(await popup.locator('.dropzone').count(), 1)
+  await button('打开字幕示例').click()
+  await popup.getByText('morning.srt').waitFor()
+  await checkFit(f)
+  const progress = popup.locator('progress')
+  assert.equal(await progress.getAttribute('max'), '3')
+  assert.equal(await progress.getAttribute('value'), '0')
+  await button('翻译').click()
+  await popup.getByText('3/3').waitFor()
+  assert.equal(await progress.getAttribute('value'), '3')
+  await button('复制本段').click()
+  await host.locator('.ot-notice').filter({ hasText: '译文已复制' }).waitFor()
+  await button('复制全文').click()
+  await host.locator('.ot-notice').filter({ hasText: '全文已复制' }).waitFor()
+  const copied = await page.evaluate(() => window.fixture.copied)
+  assert.equal(copied.length, 2)
+  assert.match(copied[1], /Have you ever watched a city wake up\?/)
+  const formatSelect = popup.getByLabel('导出格式')
+  await formatSelect.selectOption('txt')
+  const txtDownload = page.waitForEvent('download')
+  await button('导出').click()
+  const txtFile = await txtDownload
+  assert.equal(txtFile.suggestedFilename(), 'morning.bilingual.txt')
+  await button('仅译文').click()
+  await formatSelect.selectOption('html')
+  const htmlDownload = page.waitForEvent('download')
+  await button('导出').click()
+  const htmlFile = await htmlDownload
+  assert.equal(htmlFile.suggestedFilename(), 'morning.zh-CN.html')
+  const htmlContent = await readFile(await htmlFile.path(), 'utf8')
+  assert.match(htmlContent, /<!doctype html>/)
+  assert.match(htmlContent, /<title>morning\.srt<\/title>/)
+  // Pair is unlocked after translating; dismissing confirm keeps translations
+  const targetSelect = popup.getByLabel('目标语言')
+  assert.equal(await targetSelect.isDisabled(), false)
+  page.once('dialog', (d) => d.dismiss())
+  await targetSelect.selectOption('ja')
+  await page.waitForTimeout(100)
+  assert.equal(await progress.getAttribute('value'), '3')
+  // Accepting confirm clears translations while keeping document loaded
+  page.once('dialog', (d) => d.accept())
+  await targetSelect.selectOption('fr')
+  await popup.getByText('0/3').waitFor()
+  assert.equal(await popup.getByText('morning.srt').count(), 1)
+  // Mobile viewport fit check
+  await page.setViewportSize({ width: 390, height: 760 })
+  await page.waitForTimeout(100)
+  await checkFit(f)
+  // Close file returns to dropzone
+  await popup.getByRole('button', { name: '关闭文件' }).click()
+  await popup.locator('.dropzone').waitFor()
+  await checkFit(f)
+})
+
 test('Custom endpoint key stays out of page inputs, is scoped to its URL and is removed on change', async (t) => {
   const { page, popup, command, screen, button, requests } = await fixture(t)
   const placeholder = 'fixture-only-credential'

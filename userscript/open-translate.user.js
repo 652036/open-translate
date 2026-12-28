@@ -996,8 +996,28 @@
   __iconData24.node;
   var FileText = createLucideIcon(__iconData24);
 
-  // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
+  // node_modules/lucide-preact/dist/esm/icons/file-up.mjs
   var __iconData25 = {
+    name: "file-up",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
+          key: "1oefj6"
+        }
+      ],
+      ["path", { d: "M14 2v5a1 1 0 0 0 1 1h5", key: "wfsgrz" }],
+      ["path", { d: "M12 12v6", key: "3ahymv" }],
+      ["path", { d: "m15 15-3-3-3 3", key: "15xj92" }]
+    ]
+  };
+  __iconData25.node;
+  var FileUp = createLucideIcon(__iconData25);
+
+  // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
+  var __iconData26 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -1012,11 +1032,11 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData25.node;
-  var FlaskConical = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var FlaskConical = createLucideIcon(__iconData26);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData26 = {
+  var __iconData27 = {
     name: "info",
     size: 24,
     node: [
@@ -1025,11 +1045,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData26.node;
-  var Info = createLucideIcon(__iconData26);
+  __iconData27.node;
+  var Info = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData27 = {
+  var __iconData28 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1043,11 +1063,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData27.node;
-  var KeyRound = createLucideIcon(__iconData27);
+  __iconData28.node;
+  var KeyRound = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData28 = {
+  var __iconData29 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1062,11 +1082,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData28.node;
-  var Keyboard = createLucideIcon(__iconData28);
+  __iconData29.node;
+  var Keyboard = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData29 = {
+  var __iconData30 = {
     name: "languages",
     size: 24,
     node: [
@@ -1078,11 +1098,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData29.node;
-  var Languages = createLucideIcon(__iconData29);
+  __iconData30.node;
+  var Languages = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData30 = {
+  var __iconData31 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1091,21 +1111,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData30.node;
-  var ListFilter = createLucideIcon(__iconData30);
+  __iconData31.node;
+  var ListFilter = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData31 = {
+  var __iconData32 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData31.node;
-  var LoaderCircle = createLucideIcon(__iconData31);
+  __iconData32.node;
+  var LoaderCircle = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData32 = {
+  var __iconData33 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1114,11 +1134,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData32.node;
-  var Monitor = createLucideIcon(__iconData32);
+  __iconData33.node;
+  var Monitor = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData33 = {
+  var __iconData34 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1131,11 +1151,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var MousePointer2 = createLucideIcon(__iconData33);
+  __iconData34.node;
+  var MousePointer2 = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData34 = {
+  var __iconData35 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1149,11 +1169,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData34.node;
-  var Pencil = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pencil = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1169,11 +1189,11 @@
       ]
     ]
   };
-  __iconData35.node;
-  var PinOff = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var PinOff = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "pin",
     size: 24,
     node: [
@@ -1187,11 +1207,11 @@
       ]
     ]
   };
-  __iconData36.node;
-  var Pin = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var Pin = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData37 = {
+  var __iconData38 = {
     name: "plus",
     size: 24,
     node: [
@@ -1199,11 +1219,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData37.node;
-  var Plus = createLucideIcon(__iconData37);
+  __iconData38.node;
+  var Plus = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData38 = {
+  var __iconData39 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1213,11 +1233,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData38.node;
-  var RefreshCw = createLucideIcon(__iconData38);
+  __iconData39.node;
+  var RefreshCw = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
-  var __iconData39 = {
+  var __iconData40 = {
     name: "rotate-ccw-clock",
     size: 24,
     node: [
@@ -1227,11 +1247,11 @@
     ],
     aliases: ["history"]
   };
-  __iconData39.node;
-  var RotateCcwClock = createLucideIcon(__iconData39);
+  __iconData40.node;
+  var RotateCcwClock = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData40 = {
+  var __iconData41 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1239,11 +1259,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData40.node;
-  var RotateCcw = createLucideIcon(__iconData40);
+  __iconData41.node;
+  var RotateCcw = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
-  var __iconData41 = {
+  var __iconData42 = {
     name: "rotate-cw",
     size: 24,
     node: [
@@ -1251,11 +1271,11 @@
       ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
     ]
   };
-  __iconData41.node;
-  var RotateCw = createLucideIcon(__iconData41);
+  __iconData42.node;
+  var RotateCw = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData42 = {
+  var __iconData43 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1266,11 +1286,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData42.node;
-  var ScanLine = createLucideIcon(__iconData42);
+  __iconData43.node;
+  var ScanLine = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData43 = {
+  var __iconData44 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1283,11 +1303,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData43.node;
-  var ScanText = createLucideIcon(__iconData43);
+  __iconData44.node;
+  var ScanText = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData44 = {
+  var __iconData45 = {
     name: "search",
     size: 24,
     node: [
@@ -1295,11 +1315,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData44.node;
-  var Search = createLucideIcon(__iconData44);
+  __iconData45.node;
+  var Search = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData45 = {
+  var __iconData46 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1309,11 +1329,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData45.node;
-  var Settings2 = createLucideIcon(__iconData45);
+  __iconData46.node;
+  var Settings2 = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData46 = {
+  var __iconData47 = {
     name: "settings",
     size: 24,
     node: [
@@ -1327,11 +1347,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData46.node;
-  var Settings = createLucideIcon(__iconData46);
+  __iconData47.node;
+  var Settings = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData47 = {
+  var __iconData48 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1345,11 +1365,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData47.node;
-  var ShieldCheck = createLucideIcon(__iconData47);
+  __iconData48.node;
+  var ShieldCheck = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData48 = {
+  var __iconData49 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1364,20 +1384,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData48.node;
-  var SlidersHorizontal = createLucideIcon(__iconData48);
+  __iconData49.node;
+  var SlidersHorizontal = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData49 = {
+  var __iconData50 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData49.node;
-  var Square = createLucideIcon(__iconData49);
+  __iconData50.node;
+  var Square = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData50 = {
+  var __iconData51 = {
     name: "star",
     size: 24,
     node: [
@@ -1390,11 +1410,11 @@
       ]
     ]
   };
-  __iconData50.node;
-  var Star = createLucideIcon(__iconData50);
+  __iconData51.node;
+  var Star = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData51 = {
+  var __iconData52 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1405,11 +1425,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData51.node;
-  var TextCursorInput = createLucideIcon(__iconData51);
+  __iconData52.node;
+  var TextCursorInput = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData52 = {
+  var __iconData53 = {
     name: "trash",
     size: 24,
     node: [
@@ -1421,11 +1441,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData52.node;
-  var Trash = createLucideIcon(__iconData52);
+  __iconData53.node;
+  var Trash = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData53 = {
+  var __iconData54 = {
     name: "upload",
     size: 24,
     node: [
@@ -1434,11 +1454,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData53.node;
-  var Upload = createLucideIcon(__iconData53);
+  __iconData54.node;
+  var Upload = createLucideIcon(__iconData54);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData54 = {
+  var __iconData55 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1453,11 +1473,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData54.node;
-  var Volume2 = createLucideIcon(__iconData54);
+  __iconData55.node;
+  var Volume2 = createLucideIcon(__iconData55);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData55 = {
+  var __iconData56 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1478,11 +1498,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData55.node;
-  var WandSparkles = createLucideIcon(__iconData55);
+  __iconData56.node;
+  var WandSparkles = createLucideIcon(__iconData56);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData56 = {
+  var __iconData57 = {
     name: "x",
     size: 24,
     node: [
@@ -1490,8 +1510,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData56.node;
-  var X = createLucideIcon(__iconData56);
+  __iconData57.node;
+  var X = createLucideIcon(__iconData57);
 
   // src/shared/catalog.ts
   var engines = {
@@ -17003,7 +17023,7 @@ registerProcessor(
             let node = this.processor = ctx.createScriptProcessor(4096, 1, 1);
             node.onaudioprocess = (event) => {
               media2.paused || media2.seeking || this.samples(
-                event.inputBuffer.getChannelData(0).map((sample) => sample * 32768),
+                event.inputBuffer.getChannelData(0).map((sample2) => sample2 * 32768),
                 this.epoch
               );
             }, source.connect(node).connect(mute).connect(ctx.destination);
@@ -19962,6 +19982,9 @@ registerProcessor(
   };
 
   // src/documents/model.ts
+  function isRowMuted(muted, index2) {
+    return muted ? Array.isArray(muted) ? !!muted[index2] : muted.has(index2) : !1;
+  }
   var MAX_BYTES = 40 * 1024 * 1024, MAX_ROWS = 16e3, MAX_ROW_CHARS = 3e4, MAX_TOTAL_CHARS = 2e6;
   function createRowLimiter() {
     let count = 0, total = 0;
@@ -19979,9 +20002,49 @@ registerProcessor(
 `) {
     return dst ? mode === "only" ? dst : src + separator + dst : src;
   }
+  function asText(rows, translations, mode, muted) {
+    let parts = [];
+    for (let i4 = 0; i4 < rows.length; i4++) {
+      if (isRowMuted(muted, i4)) continue;
+      let r3 = rows[i4];
+      parts.push(
+        outputRow(
+          r3.display?.(r3.source) ?? r3.source,
+          r3.display?.(translations[i4] || "") ?? translations[i4],
+          mode
+        )
+      );
+    }
+    return {
+      extension: "txt",
+      mime: "text/plain;charset=utf-8",
+      content: parts.join(`
+
+`)
+    };
+  }
   function toBlob(output) {
     let part = typeof output.content == "string" || output.content.buffer instanceof ArrayBuffer ? output.content : Uint8Array.from(output.content);
     return new Blob([part], { type: output.mime });
+  }
+  function htmlExport(title, rows, translations, mode, lang, muted) {
+    let escape = (s3) => s3.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"), entries = rows.map((row, i4) => ({ row, i: i4 })).filter(({ i: i4 }) => !isRowMuted(muted, i4)), body = entries.map(({ row, i: i4 }, idx) => {
+      let { source, section } = row, header = section !== void 0 && section !== entries[idx - 1]?.row.section ? `<h2>${section}</h2>` : "", label = row.label ? `<small dir="ltr">${escape(row.label)}</small>` : "", original = mode === "dual" || !translations[i4] ? `<p dir="auto">${escape(row.display?.(source) ?? source)}</p>` : "", target = translations[i4] ? `<p dir="auto" lang="${lang}">${escape(row.display?.(translations[i4]) ?? translations[i4])}</p>` : "";
+      return header + `<section>${label}${original}${target}</section>`;
+    }).join(`
+`);
+    return {
+      extension: "html",
+      mime: "text/html;charset=utf-8",
+      content: `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>${escape(title)}</title><style>
+body{font:17px/1.75 system-ui,sans-serif;margin:5vw auto;max-width:46em;padding:0 5%;overflow-wrap:anywhere;color:#193631}
+h1{font-size:1.7em}h2{border-bottom:1px solid #abd3c9;color:#17816f}section{margin:1.4em 0;break-inside:avoid}
+p{white-space:pre-wrap;margin:.35em 0}p+p{border-inline-start:2px solid #17816f;padding-inline-start:1em}
+</style></head><body><h1>${escape(title)}</h1>${body}</body></html>`
+    };
   }
 
   // src/documents/books.ts
@@ -21302,14 +21365,47 @@ registerProcessor(
   }
 
   // src/userscript/files.tsx
-  var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"];
+  var archives = ["epub", "xlsx", "pptx", "docx"], types = [...archives, "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc"], sample = `1
+00:00:01,000 --> 00:00:03,500
+Have you ever watched a city wake up?
+
+2
+00:00:04,000 --> 00:00:07,200
+The first tram glides through quiet streets.
+
+3
+00:00:08,000 --> 00:00:10,000
+Then the baker opens the door.
+`;
+  function displayText(row, value) {
+    return row.display?.(value) ?? value;
+  }
   function Files() {
-    let { config, s: s3, save, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), runner = _2(null), fileTask = _2(void 0), picker = _2(null), row = doc?.rows[cursor], count = values.filter(Boolean).length;
+    let { config, s: s3, save, toast, error, t: t3 } = useSession(), [doc, setDoc] = s2(), [name, setName] = s2(""), [mode, display] = s2("dual"), [exportAs, setExportAs] = s2("original"), [values, setValues] = s2([]), [cursor, show] = s2(0), [busy, working] = s2(!1), [dragging, setDragging] = s2(!1), runner = _2(null), fileTask = _2(void 0), picker = _2(null), configKey = _2([s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]), row = doc?.rows[cursor], count = values.filter(Boolean).length, dot = name.lastIndexOf("."), ext = dot < 0 ? "" : name.slice(dot + 1).toLowerCase();
     function cancelWork(flush = !1) {
       fileTask.current?.abort(), fileTask.current = void 0, runner.current?.stop({ flush }), runner.current = null;
     }
-    y2(() => () => cancelWork(!1), []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
+    function clearTranslations() {
       cancelWork(!1), working(!1), setValues([]);
+    }
+    function closeFile() {
+      cancelWork(!1), working(!1), doc?.dispose?.(), setDoc(void 0), setName(""), setValues([]), show(0), setExportAs("original");
+    }
+    y2(() => () => cancelWork(!1), []), y2(() => () => releaseTranslators(), [s3.provider]), y2(() => {
+      let prev = configKey.current, next = [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone];
+      if (configKey.current = next, prev.every((value, i4) => value === next[i4])) return;
+      if (cancelWork(!1), working(!1), !doc || count === 0) {
+        setValues([]);
+        return;
+      }
+      let message = prev[0] !== s3.source || prev[1] !== s3.target ? t3(
+        "翻译语言已更改，是否清空当前译文和校对内容？",
+        "Translation languages changed. Clear current translations and edits?"
+      ) : t3(
+        "翻译服务或设置已更改，是否清空当前译文和校对内容？",
+        "Translation service or settings changed. Clear current translations and edits?"
+      );
+      confirm(message) && setValues([]);
     }, [s3.source, s3.target, s3.provider, s3.connectionId, s3.enhance, s3.tone]);
     async function withFileTask(task) {
       if (busy || fileTask.current || runner.current) return;
@@ -21325,13 +21421,13 @@ registerProcessor(
     }
     async function load(file) {
       file && await withFileTask(async (signal) => {
-        let dot = file.name.lastIndexOf("."), ext = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
-        if (!types.includes(ext) || !file.size) throw new Error("invalid");
+        let fileDot = file.name.lastIndexOf("."), fileExt = fileDot < 0 ? "" : file.name.slice(fileDot + 1).toLowerCase();
+        if (!types.includes(fileExt) || !file.size) throw new Error("invalid");
         if (file.size > MAX_BYTES) throw new Error("large");
         let bytes = new Uint8Array(await file.arrayBuffer());
         if (signal.aborted) return;
-        let model2 = archives.includes(ext) ? await bookDocument(bytes, ext, signal) : ext === "md" || ext === "markdown" ? await markdownDocumentAsync(decode(bytes), ext, signal) : await plainDocumentAsync(decode(bytes), ext, signal);
-        signal.aborted || (setDoc(model2), setName(file.name), setValues([]), show(0));
+        let model2 = archives.includes(fileExt) ? await bookDocument(bytes, fileExt, signal) : fileExt === "md" || fileExt === "markdown" ? await markdownDocumentAsync(decode(bytes), fileExt, signal) : await plainDocumentAsync(decode(bytes), fileExt, signal);
+        signal.aborted || (setDoc(model2), setName(file.name), setValues([]), show(0), setExportAs("original"));
       });
     }
     async function start() {
@@ -21361,11 +21457,19 @@ registerProcessor(
         runner.current === handle2 && (runner.current = null, working(!1));
       }
     }
+    async function copyText(text, successMessage) {
+      if (text)
+        try {
+          await navigator.clipboard.writeText(text), toast(successMessage);
+        } catch {
+          toast(t3("复制失败，请手动选中复制。", "Copy failed. Select the text to copy manually."), !0);
+        }
+    }
     async function exportFile() {
       doc && await withFileTask(async (signal) => {
-        if (doc.rows.some((r3, i4) => values[i4] && markerList(r3.source) !== markerList(values[i4])))
+        if (exportAs === "original" && doc.rows.some((r3, i4) => values[i4] && markerList(r3.source) !== markerList(values[i4])))
           throw new Error("markers");
-        let result = await doc.serialize(values, mode, s3.target, signal);
+        let result = exportAs === "html" ? htmlExport(name, doc.rows, values, mode, s3.target) : exportAs === "txt" ? asText(doc.rows, values, mode) : await doc.serialize(values, mode, s3.target, signal);
         signal.aborted || download(
           toBlob(result),
           name.replace(/\.[^.]+$/, "") + "." + (mode === "dual" ? "bilingual" : s3.target) + "." + result.extension
@@ -21375,6 +21479,7 @@ registerProcessor(
     let stop = /* @__PURE__ */ a3(
       "button",
       {
+        type: "button",
         class: "secondary",
         onClick: () => {
           cancelWork(!0), working(!1);
@@ -21383,13 +21488,16 @@ registerProcessor(
       }
     );
     return /* @__PURE__ */ a3("div", { class: "ot-files", children: [
-      /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
-        /* @__PURE__ */ a3("h1", { children: t3("文件翻译", "Files") }),
-        /* @__PURE__ */ a3("p", { children: t3(
-          "本机解析，点击翻译后发送文字。关闭面板前请先导出。",
-          "Parsed locally. Translate to send text. Export before closing."
-        ) })
-      ] }) }),
+      /* @__PURE__ */ a3("div", { class: "page-heading", children: [
+        /* @__PURE__ */ a3("div", { children: [
+          /* @__PURE__ */ a3("h1", { children: t3("文件翻译", "Files") }),
+          /* @__PURE__ */ a3("p", { children: t3(
+            "本机解析，点击翻译后发送文字。关闭面板前请先导出。",
+            "Parsed locally. Translate to send text. Export before closing."
+          ) })
+        ] }),
+        /* @__PURE__ */ a3(ServicePicker, { disabled: busy })
+      ] }),
       /* @__PURE__ */ a3("section", { class: "card stack", children: [
         /* @__PURE__ */ a3(
           "input",
@@ -21403,60 +21511,128 @@ registerProcessor(
             }
           }
         ),
-        /* @__PURE__ */ a3("button", { class: "secondary", disabled: busy, onClick: () => picker.current?.click(), children: [
-          /* @__PURE__ */ a3(Upload, { size: 16 }),
-          t3("选择文件", "Choose file")
-        ] }),
-        !doc && busy && stop,
-        /* @__PURE__ */ a3("small", { children: "DOCX · PPTX · XLSX · EPUB · TXT · MD · SRT · VTT · ASS · SSA · LRC" }),
-        /* @__PURE__ */ a3(
-          Pair,
-          {
-            disabled: busy || count > 0,
-            source: s3.source,
-            target: s3.target,
-            onChange: (source, target) => save({ source, target }).catch(error)
-          }
-        ),
-        doc && row && /* @__PURE__ */ a3($, { children: [
-          /* @__PURE__ */ a3("strong", { children: name }),
-          /* @__PURE__ */ a3("div", { class: "row", children: [
-            busy ? stop : /* @__PURE__ */ a3("button", { class: "primary", disabled: count === doc.rows.length, onClick: start, children: [
-              /* @__PURE__ */ a3(Languages, { size: 16 }),
-              count ? t3("继续翻译", "Continue") : t3("翻译", "Translate")
+        doc ? row ? /* @__PURE__ */ a3($, { children: [
+          /* @__PURE__ */ a3("div", { class: "row ot-files-header", children: [
+            /* @__PURE__ */ a3("div", { class: "filename", children: [
+              /* @__PURE__ */ a3(FileText, { size: 18 }),
+              /* @__PURE__ */ a3("strong", { title: name, children: name })
             ] }),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "icon-button",
+                title: t3("关闭文件", "Close file"),
+                "aria-label": t3("关闭文件", "Close file"),
+                onClick: closeFile,
+                children: /* @__PURE__ */ a3(X, { size: 18 })
+              }
+            )
+          ] }),
+          /* @__PURE__ */ a3(
+            Pair,
+            {
+              disabled: busy,
+              source: s3.source,
+              target: s3.target,
+              onChange: (source, target) => save({ source, target }).catch(error)
+            }
+          ),
+          /* @__PURE__ */ a3("div", { class: "row ot-files-run", children: /* @__PURE__ */ a3("div", { class: "button-group", children: [
+            busy ? stop : /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "primary",
+                disabled: count === doc.rows.length,
+                onClick: start,
+                children: [
+                  /* @__PURE__ */ a3(Languages, { size: 16 }),
+                  count ? t3("继续翻译", "Continue") : t3("翻译", "Translate")
+                ]
+              }
+            ),
+            count > 0 ? /* @__PURE__ */ a3("button", { type: "button", class: "secondary", disabled: busy, onClick: clearTranslations, children: [
+              /* @__PURE__ */ a3(RotateCcw, { size: 15 }),
+              t3("清空译文", "Clear translations")
+            ] }) : null
+          ] }) }),
+          /* @__PURE__ */ a3("div", { class: "row ot-files-progress", children: [
+            /* @__PURE__ */ a3("progress", { max: doc.rows.length, value: count }),
             /* @__PURE__ */ a3("small", { children: [
-              engine(s3.provider).name,
-              " · ",
               count,
               "/",
               doc.rows.length
             ] })
           ] }),
-          /* @__PURE__ */ a3("div", { class: "row", children: [
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("上一段", "Previous"),
-                disabled: !cursor,
-                onClick: () => show(cursor - 1),
-                children: /* @__PURE__ */ a3(ArrowLeft, { size: 16 })
-              }
-            ),
-            /* @__PURE__ */ a3("small", { children: row.label || cursor + 1 + " / " + doc.rows.length }),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("下一段", "Next"),
-                disabled: cursor === doc.rows.length - 1,
-                onClick: () => show(cursor + 1),
-                children: /* @__PURE__ */ a3(ArrowRight, { size: 16 })
-              }
-            )
+          /* @__PURE__ */ a3("div", { class: "row ot-files-segment", children: [
+            /* @__PURE__ */ a3("div", { class: "actions", children: [
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("上一段", "Previous"),
+                  "aria-label": t3("上一段", "Previous"),
+                  disabled: !cursor,
+                  onClick: () => show(cursor - 1),
+                  children: /* @__PURE__ */ a3(ArrowLeft, { size: 16 })
+                }
+              ),
+              /* @__PURE__ */ a3("small", { children: row.label || cursor + 1 + " / " + doc.rows.length }),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "icon-button",
+                  title: t3("下一段", "Next"),
+                  "aria-label": t3("下一段", "Next"),
+                  disabled: cursor === doc.rows.length - 1,
+                  onClick: () => show(cursor + 1),
+                  children: /* @__PURE__ */ a3(ArrowRight, { size: 16 })
+                }
+              )
+            ] }),
+            /* @__PURE__ */ a3("div", { class: "actions", children: [
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "secondary ot-copy-btn",
+                  title: values[cursor] ? t3("复制译文", "Copy translation") : t3("复制原文", "Copy text"),
+                  onClick: () => {
+                    copyText(
+                      values[cursor] ? displayText(row, values[cursor]) : displayText(row, row.source),
+                      values[cursor] ? t3("译文已复制", "Translation copied") : t3("原文已复制", "Text copied")
+                    );
+                  },
+                  children: [
+                    /* @__PURE__ */ a3(Copy, { size: 14 }),
+                    t3("复制本段", "Copy")
+                  ]
+                }
+              ),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: "secondary ot-copy-btn",
+                  title: t3("复制全文", "Copy document"),
+                  onClick: () => {
+                    copyText(
+                      asText(doc.rows, values, mode).content,
+                      t3("全文已复制", "Document copied")
+                    );
+                  },
+                  children: [
+                    /* @__PURE__ */ a3(Copy, { size: 14 }),
+                    t3("复制全文", "Copy all")
+                  ]
+                }
+              )
+            ] })
           ] }),
-          /* @__PURE__ */ a3("p", { dir: "auto", children: row.source }),
+          /* @__PURE__ */ a3("p", { dir: "auto", children: displayText(row, row.source) }),
           /* @__PURE__ */ a3(
             "textarea",
             {
@@ -21472,27 +21648,106 @@ registerProcessor(
               }
             }
           ),
+          /* @__PURE__ */ a3("div", { class: "row ot-files-export", children: [
+            /* @__PURE__ */ a3(
+              Tabs,
+              {
+                label: t3("导出模式", "Export mode"),
+                value: mode,
+                items: [
+                  ["dual", t3("双语对照", "Bilingual")],
+                  ["only", t3("仅译文", "Translation only")]
+                ],
+                onSelect: display
+              }
+            ),
+            /* @__PURE__ */ a3("div", { class: "button-group", children: [
+              /* @__PURE__ */ a3(
+                "select",
+                {
+                  class: "control",
+                  "aria-label": t3("导出格式", "Export format"),
+                  value: exportAs,
+                  disabled: busy,
+                  onChange: (e3) => setExportAs(e3.currentTarget.value),
+                  children: [
+                    /* @__PURE__ */ a3("option", { value: "original", children: ext ? ext.toUpperCase() : "TXT" }),
+                    ext !== "txt" ? /* @__PURE__ */ a3("option", { value: "txt", children: "TXT" }) : null,
+                    /* @__PURE__ */ a3("option", { value: "html", children: "HTML" })
+                  ]
+                }
+              ),
+              /* @__PURE__ */ a3("button", { type: "button", class: "primary", disabled: !count || busy, onClick: exportFile, children: [
+                /* @__PURE__ */ a3(Download, { size: 16 }),
+                t3("导出", "Export")
+              ] })
+            ] })
+          ] })
+        ] }) : null : /* @__PURE__ */ a3($, { children: [
           /* @__PURE__ */ a3(
-            Tabs,
+            "button",
             {
-              label: t3("导出模式", "Export mode"),
-              value: mode,
-              items: [
-                ["dual", t3("双语对照", "Bilingual")],
-                ["only", t3("仅译文", "Translation only")]
-              ],
-              onSelect: display
+              type: "button",
+              class: "dropzone" + (dragging ? " dragging" : ""),
+              disabled: busy,
+              onClick: () => picker.current?.click(),
+              onDragEnter: (e3) => {
+                e3.preventDefault(), e3.stopPropagation(), busy || setDragging(!0);
+              },
+              onDragOver: (e3) => {
+                e3.preventDefault(), e3.stopPropagation(), busy || setDragging(!0);
+              },
+              onDragLeave: (e3) => {
+                e3.stopPropagation(), e3.currentTarget.contains(e3.relatedTarget) || setDragging(!1);
+              },
+              onDrop: (e3) => {
+                if (e3.preventDefault(), e3.stopPropagation(), setDragging(!1), busy) return;
+                let item = e3.dataTransfer?.files?.[0];
+                item && load(item);
+              },
+              children: [
+                /* @__PURE__ */ a3("span", { class: "upload-symbol", children: /* @__PURE__ */ a3(FileUp, { size: 28 }) }),
+                /* @__PURE__ */ a3("strong", { children: t3("拖放文件到这里", "Drop a file here") }),
+                /* @__PURE__ */ a3("small", { children: "DOCX · PPTX · XLSX · EPUB · TXT · MD · SRT · VTT · ASS · SSA · LRC" }),
+                /* @__PURE__ */ a3("span", { class: "choose-file", children: [
+                  /* @__PURE__ */ a3(Upload, { size: 16 }),
+                  t3("选择文件", "Choose file")
+                ] })
+              ]
             }
           ),
-          /* @__PURE__ */ a3("button", { class: "primary", disabled: !count || busy, onClick: exportFile, children: [
-            /* @__PURE__ */ a3(Download, { size: 16 }),
-            t3("导出", "Export")
+          busy ? stop : null,
+          /* @__PURE__ */ a3(
+            Pair,
+            {
+              disabled: busy,
+              source: s3.source,
+              target: s3.target,
+              onChange: (source, target) => save({ source, target }).catch(error)
+            }
+          ),
+          /* @__PURE__ */ a3("div", { class: "foot-row ot-files-foot", children: [
+            /* @__PURE__ */ a3("p", { class: "ot-note", children: t3(
+              "PDF 和图片 OCR 请使用浏览器扩展版。",
+              "Use the browser extension for PDF and image OCR."
+            ) }),
+            /* @__PURE__ */ a3(
+              "button",
+              {
+                type: "button",
+                class: "link",
+                disabled: busy,
+                onClick: () => {
+                  load(new File([sample], "morning.srt", { type: "application/x-subrip" }));
+                },
+                children: [
+                  t3("打开字幕示例", "Try a subtitle sample"),
+                  /* @__PURE__ */ a3(ArrowRight, { size: 14 })
+                ]
+              }
+            )
           ] })
-        ] }),
-        !doc && /* @__PURE__ */ a3("p", { class: "ot-note", children: t3(
-          "PDF 和图片 OCR 请使用浏览器扩展版。",
-          "Use the browser extension for PDF and image OCR."
-        ) })
+        ] })
       ] })
     ] });
   }
@@ -23536,6 +23791,9 @@ select.control {
 .ot-app .page-heading {
   margin-bottom: 16px;
 }
+.ot-app .page-heading > div {
+  min-width: 0;
+}
 .ot-app .page-heading h1 {
   font-size: 21px;
 }
@@ -23568,6 +23826,113 @@ select.control {
 }
 .ot-app .ot-files .row {
   justify-content: space-between;
+}
+.ot-app .ot-files .dropzone {
+  width: 100%;
+  background: var(--shade);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 14px;
+  padding: 24px 16px;
+  text-align: center;
+}
+.ot-app .ot-files .dropzone:not(:disabled):hover,
+.ot-app .ot-files .dropzone.dragging {
+  background: var(--mint);
+  border-color: var(--accent);
+}
+.ot-app .ot-files .dropzone strong {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.ot-app .ot-files .upload-symbol {
+  width: 52px;
+  height: 52px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 3px 15px #0c503610;
+  margin-bottom: 4px;
+}
+.ot-app .ot-files .choose-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  margin-top: 6px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 9px;
+}
+.ot-app .ot-files .ot-files-foot {
+  padding-top: 12px;
+  gap: 8px;
+}
+.ot-app .ot-files .ot-files-foot .ot-note {
+  margin-top: 0;
+}
+.ot-app .ot-files .filename {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.ot-app .ot-files .filename svg {
+  color: var(--accent);
+}
+.ot-app .ot-files .filename strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ot-app .ot-files .ot-files-progress {
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+.ot-app .ot-files progress {
+  flex: 1;
+  min-width: 80px;
+  height: 6px;
+  border: none;
+  border-radius: 8px;
+  appearance: none;
+  background: var(--soft);
+  accent-color: var(--brand);
+  overflow: hidden;
+}
+.ot-app .ot-files progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+.ot-app .ot-files progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 8px;
+}
+.ot-app .ot-files .ot-files-progress small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ot-app .ot-files .ot-files-segment {
+  gap: 8px 12px;
+}
+.ot-app .ot-files .ot-copy-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+  gap: 5px;
+}
+.ot-app .ot-files .ot-files-export {
+  gap: 10px 12px;
+}
+.ot-app .ot-files .ot-files-export .button-group {
+  margin-left: auto;
 }
 .ot-app .key-input {
   padding: 9px 12px;
@@ -23626,6 +23991,12 @@ select.control {
   .ot-app .content select.control {
     min-width: 90px;
     max-width: 100%;
+  }
+  .ot-app .ot-files .dropzone {
+    padding: 18px 12px;
+  }
+  .ot-app .ot-files .ot-files-export .button-group {
+    margin-left: 0;
   }
   .ot-tools button {
     width: 32px;
@@ -23844,7 +24215,20 @@ select.control {
       return;
     }
     addSheet(document, content_default);
-    for (let type of ["keydown", "keyup", "keypress", "input", "paste", "copy", "click"])
+    for (let type of [
+      "keydown",
+      "keyup",
+      "keypress",
+      "input",
+      "paste",
+      "copy",
+      "cut",
+      "click",
+      "dragenter",
+      "dragover",
+      "dragleave",
+      "drop"
+    ])
       root.addEventListener(type, (e3) => e3.stopPropagation());
     controller.redraw = () => J(
       /* @__PURE__ */ a3(ErrorBoundary, { onReset: () => controller.redraw(), children: /* @__PURE__ */ a3(App, { c: controller }) }),
@@ -23890,6 +24274,7 @@ lucide-preact/dist/esm/icons/earth.mjs:
 lucide-preact/dist/esm/icons/external-link.mjs:
 lucide-preact/dist/esm/icons/eye-off.mjs:
 lucide-preact/dist/esm/icons/file-text.mjs:
+lucide-preact/dist/esm/icons/file-up.mjs:
 lucide-preact/dist/esm/icons/flask-conical.mjs:
 lucide-preact/dist/esm/icons/info.mjs:
 lucide-preact/dist/esm/icons/key-round.mjs:
