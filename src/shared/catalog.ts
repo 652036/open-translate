@@ -214,14 +214,48 @@ export const engineIds = Object.keys(engines) as EngineId[]
 export function engine(id: EngineId): Engine {
   return engines[id]
 }
+export const promptPresets = ['general', 'technical', 'literary', 'colloquial', 'subtitle'] as const
+export type PromptPreset = (typeof promptPresets)[number]
+export const reasoningModes = ['default', 'off', 'low', 'medium', 'high'] as const
+export type ReasoningMode = (typeof reasoningModes)[number]
+
+export const MIN_TIMEOUT_SEC = 10
+export const MAX_TIMEOUT_SEC = 300
+export const DEFAULT_MODEL_TIMEOUT_SEC = 45
+export const DEFAULT_NON_MODEL_TIMEOUT_MS = 18_000
+export const MIN_CONCURRENCY = 1
+export const MAX_CONCURRENCY = 10
+export const DEFAULT_CONCURRENCY = 3
+export const MAX_GUIDE_LENGTH = 2000
+export const MAX_TOKENS_LIMIT = 131072
+
 export type Profile = {
   url?: string
   model?: string
   region?: string
+  preset?: PromptPreset
   guide?: string
+  temperature?: number
+  topP?: number
+  maxTokens?: number
+  reasoning?: ReasoningMode
+  timeoutSec?: number
+  concurrency?: number
+  rpm?: number
   context?: boolean
   pageContext?: boolean
   selectionContext?: boolean
+}
+export function isModelEngine(id: EngineId) {
+  return Boolean(engine(id).model)
+}
+export function requestTimeoutMs(id: EngineId, profile?: Profile): number {
+  if (!isModelEngine(id)) return DEFAULT_NON_MODEL_TIMEOUT_MS
+  const sec = profile?.timeoutSec
+  if (typeof sec === 'number' && Number.isFinite(sec)) {
+    return Math.max(MIN_TIMEOUT_SEC, Math.min(MAX_TIMEOUT_SEC, Math.round(sec))) * 1000
+  }
+  return DEFAULT_MODEL_TIMEOUT_SEC * 1000
 }
 export function supportsPrompt(id: EngineId) {
   return ['chat', 'claude', 'gemini'].includes(engine(id).kind)

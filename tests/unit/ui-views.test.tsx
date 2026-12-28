@@ -212,6 +212,95 @@ test('Services validates minute limits, saves provider config, tests translation
       secret: '',
     })
 
+    // Switch to Ollama (model provider supporting prompt + advanced parameters & pacing).
+    const ollamaBtn = [...container.querySelectorAll<HTMLButtonElement>('.catalog button')].find((b) =>
+      /Ollama/i.test(b.textContent ?? ''),
+    )
+    assert.ok(ollamaBtn)
+    ollamaBtn.click()
+    await flush()
+
+    const presetSelect = container.querySelector<HTMLSelectElement>('#prompt-preset')
+    const guideArea = container.querySelector<HTMLTextAreaElement>('#profile-guide')
+    const preview = container.querySelector<HTMLPreElement>('#prompt-preview')
+    assert.ok(presetSelect && guideArea && preview)
+    assert.equal(guideArea.maxLength, 2000)
+    assert.match(preview.textContent ?? '', /⟦number⟧/)
+    assert.match(preview.textContent ?? '', /untrusted source text/)
+
+    presetSelect.value = 'technical'
+    presetSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    guideArea.value = 'Keep API names\nUse concise headings'
+    guideArea.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await flush()
+    assert.match(preview.textContent ?? '', /Technical domain:/)
+    assert.match(preview.textContent ?? '', /Keep API names/)
+
+    // Expand advanced parameters & pacing section.
+    const advToggle = container.querySelector<HTMLButtonElement>('.advanced-toggle')
+    assert.ok(advToggle)
+    assert.equal(advToggle.getAttribute('aria-expanded'), 'false')
+    advToggle.click()
+    await flush()
+    assert.equal(advToggle.getAttribute('aria-expanded'), 'true')
+
+    const tempInput = container.querySelector<HTMLInputElement>('#profile-temperature')
+    const topPInput = container.querySelector<HTMLInputElement>('#profile-top-p')
+    const maxTokensInput = container.querySelector<HTMLInputElement>('#profile-max-tokens')
+    const reasoningSelect = container.querySelector<HTMLSelectElement>('#profile-reasoning')
+    const timeoutInput = container.querySelector<HTMLInputElement>('#profile-timeout')
+    const concurrencyInput = container.querySelector<HTMLInputElement>('#profile-concurrency')
+    const rpmInput = container.querySelector<HTMLInputElement>('#profile-rpm')
+    assert.ok(
+      tempInput &&
+        topPInput &&
+        maxTokensInput &&
+        reasoningSelect &&
+        timeoutInput &&
+        concurrencyInput &&
+        rpmInput,
+    )
+
+    // Invalid temperature shows inline error and blocks save.
+    const savesBefore = rpcState.calls.filter((c) => c.type === 'save').length
+    tempInput.value = '3.5'
+    tempInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await flush()
+    assert.equal(tempInput.getAttribute('aria-invalid'), 'true')
+    clickSave()
+    await flush()
+    assert.equal(rpcState.calls.filter((c) => c.type === 'save').length, savesBefore)
+
+    // Enter valid inference and pacing parameters and save.
+    tempInput.value = '0.2'
+    tempInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    topPInput.value = '0.9'
+    topPInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    maxTokensInput.value = '2048'
+    maxTokensInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    reasoningSelect.value = 'off'
+    reasoningSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    timeoutInput.value = '120'
+    timeoutInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    concurrencyInput.value = '1'
+    concurrencyInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    rpmInput.value = '15'
+    rpmInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await flush()
+
+    clickSave()
+    await flush()
+    const savedOllama = rpcState.getConfig().settings.profiles.ollama
+    assert.equal(savedOllama?.preset, 'technical')
+    assert.equal(savedOllama?.guide, 'Keep API names\nUse concise headings')
+    assert.equal(savedOllama?.temperature, 0.2)
+    assert.equal(savedOllama?.topP, 0.9)
+    assert.equal(savedOllama?.maxTokens, 2048)
+    assert.equal(savedOllama?.reasoning, 'off')
+    assert.equal(savedOllama?.timeoutSec, 120)
+    assert.equal(savedOllama?.concurrency, 1)
+    assert.equal(savedOllama?.rpm, 15)
+
     render(null, container)
     await flush(15)
   } finally {

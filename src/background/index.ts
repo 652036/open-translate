@@ -178,6 +178,7 @@ async function setDisplayMode(requested: 'dual' | 'only' | 'toggle') {
     const mode = requested === 'toggle' ? (old.settings.mode === 'dual' ? 'only' : 'dual') : requested
     const next = await saveState(old, { patch: { mode } })
     queue.setLimits(next.settings.minuteLimits)
+    queue.setProfiles(next.settings.profiles)
     return publicConfig(next)
   })
   await notifyTabs()
@@ -335,6 +336,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         } else change = data as Protocol['save'][0]
         const next = await saveState(old, change, type === 'revoke')
         queue.setLimits(next.settings.minuteLimits)
+        queue.setProfiles(next.settings.profiles)
         if (next.connectionId !== old.connectionId) {
           generation++
           const active = Array.from(groups.values())
