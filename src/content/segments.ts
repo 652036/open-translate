@@ -16,6 +16,7 @@ import { profileBio } from './twitter-profile'
 import { players, meetingSelector, xCaptions } from './caption-selectors'
 
 export const own = '[data-open-translate]'
+export const rubyAnnotations = 'rt,rp,rtc'
 const modalHidden = '[hidden],[inert],[aria-hidden=true]'
 const persistentForbidden = [
   own,
@@ -209,7 +210,13 @@ function serialize(nodes: Node[], skip: string, enhance: boolean, post: boolean,
         ? value.replace(/\n[ \t]*\n/g, () => token({ type: 'br' }) + token({ type: 'br' }))
         : value
     }
-    if (!(node instanceof HTMLElement) || node.matches(own) || (checkStyle && hidden(node))) return ''
+    if (
+      !(node instanceof HTMLElement) ||
+      node.matches(own) ||
+      node.matches(rubyAnnotations) ||
+      (checkStyle && hidden(node))
+    )
+      return ''
     if (node.matches('code,kbd,samp,var')) return token({ type: 'code', value: node.textContent ?? '' })
     if (node.matches(skip)) return ''
     if (node.tagName === 'BR') return token({ type: 'br' })

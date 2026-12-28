@@ -343,3 +343,56 @@ test('readingPosition followLayout runs two-frame settling and aborts on input, 
     await dom.restore()
   }
 })
+
+test('readingPosition skips ruby annotation tags when measuring paragraph ranges', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/ruby-scroll', width: 1000, height: 800 })
+  try {
+    const { readingPosition } = await import('../../src/content/reading-position')
+
+    const scrollingEl = document.documentElement
+    Object.defineProperty(document, 'scrollingElement', {
+      value: scrollingEl,
+      configurable: true,
+    })
+    const rootScroll = makeScrollable(scrollingEl, 300)
+
+    const p = document.createElement('p')
+    const ruby1 = document.createElement('ruby')
+    ruby1.innerHTML = '東京<rp>(</rp><rt>とうきょう</rt><rp>)</rp>'
+    const br = document.createElement('br')
+    const ruby2 = document.createElement('ruby')
+    ruby2.innerHTML = '<rb>大阪</rb><rt>おおさか</rt><rtc>Osaka</rtc>'
+    p.append(ruby1, br, ruby2)
+    document.body.append(p)
+    p.getBoundingClientRect = () => rect(100, 100, 600, 240)
+
+    const measured: string[] = []
+    let shift = 0
+    const origGetBCR = Range.prototype.getBoundingClientRect
+    Range.prototype.getBoundingClientRect = function () {
+      const txt = this.toString()
+      measured.push(txt)
+      if (txt === '東京') return rect(100, 120 + shift, 400, 40)
+      if (txt === '大阪') return rect(100, 220 + shift, 400, 40)
+      return rect(100, 120 + shift, 400, 120)
+    }
+
+    try {
+      const seg = makeSegment(p, [ruby1, br, ruby2], [{ type: 'br' }])
+      const tasks = new Map<HTMLElement, readonly Block[]>([[p, [{ item: seg }]]])
+      dom.setElementFromPoint(() => p)
+
+      const finish = readingPosition(tasks, p)
+      assert.ok(finish)
+      assert.deepEqual(measured, ['東京', '大阪'])
+
+      shift = 40
+      finish!()
+      assert.deepEqual(rootScroll.scrollByCalls, [{ top: 40, behavior: 'instant' }])
+    } finally {
+      Range.prototype.getBoundingClientRect = origGetBCR
+    }
+  } finally {
+    await dom.restore()
+  }
+})

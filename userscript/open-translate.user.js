@@ -14194,7 +14194,7 @@
   var xCaptions = ":is([data-testid=videoPlayer],[data-testid=videoComponent]) :is([data-testid=videoCaptions],[data-testid=videoCaption],[data-testid=videoSubtitle],[data-testid=videoSubtitles])";
 
   // src/content/segments.ts
-  var own = "[data-open-translate]", modalHidden = "[hidden],[inert],[aria-hidden=true]", persistentForbidden = [
+  var own = "[data-open-translate]", rubyAnnotations = "rt,rp,rtc", modalHidden = "[hidden],[inert],[aria-hidden=true]", persistentForbidden = [
     own,
     "head",
     "script",
@@ -14314,7 +14314,8 @@
         let value = (node.textContent ?? "").replace(marker, keep);
         return twitter ? (checkStyle && value.trim() && textNodes.push(node), value) : post ? value.replace(/\n[ \t]*\n/g, () => token({ type: "br" }) + token({ type: "br" })) : value;
       }
-      if (!(node instanceof HTMLElement) || node.matches(own) || checkStyle && hidden(node)) return "";
+      if (!(node instanceof HTMLElement) || node.matches(own) || node.matches(rubyAnnotations) || checkStyle && hidden(node))
+        return "";
       if (node.matches("code,kbd,samp,var")) return token({ type: "code", value: node.textContent ?? "" });
       if (node.matches(skip2)) return "";
       if (node.tagName === "BR") return token({ type: "br" });
@@ -14896,7 +14897,7 @@
           let part = match[0];
           newline && /^[\r\n]/.test(part) && (current3 = void 0), part.trim() && (current3 || (current3 = document.createRange(), current3.setStart(node, match.index + part.length - part.trimStart().length), rows.push(current3)), current3.setEnd(node, match.index + part.trimEnd().length));
         }
-      else node instanceof HTMLElement && !node.matches("button,[role=button],[data-open-translate]") && node.childNodes.forEach(read2);
+      else node instanceof HTMLElement && !node.matches("button,[role=button],[data-open-translate]," + rubyAnnotations) && node.childNodes.forEach(read2);
     }
     return host ? host.shadowRoot?.querySelector(".text")?.childNodes.forEach(read2) : item.nodes.forEach(read2), rows;
   }
@@ -17191,6 +17192,14 @@ registerProcessor(
       style: rule?.style ?? config.settings.style
     }, rule, approved: config.approved, blocked: rule?.action === "never" };
   }
+  function selectionText(selected, range, element2) {
+    if (!element2.closest(rubyAnnotations) && (element2.closest("ruby") || element2.querySelector(rubyAnnotations))) {
+      let fragment = range.cloneContents(), notes = fragment.querySelectorAll(rubyAnnotations);
+      if (notes.length)
+        return notes.forEach((node) => node.remove()), (fragment.textContent ?? "").trim();
+    }
+    return selected.toString().trim();
+  }
   function selection({ settings: s3, rule }) {
     let selected = getSelection();
     if (!selected?.rangeCount || selected.isCollapsed) return;
@@ -17199,7 +17208,7 @@ registerProcessor(
       own + ",textarea,input,[contenteditable]:not([contenteditable=false]),[translate=no]"
     ))
       return;
-    let text = selected.toString().trim();
+    let text = selectionText(selected, range, element2);
     if (!hasWords(text) || text.length > 1e4) return;
     let rect = range.getBoundingClientRect(), useFrame = s3.profiles[s3.provider]?.selectionContext, useLocal = webProvider(s3.provider) && s3.enhance && needsSense(text, s3.source, s3.target);
     if (text.length <= 80 && !/[⟦⟧@#\r\n]/.test(text) && (useLocal || useFrame) && (!rule?.exclude || validSelector(rule.exclude)) && (!rule?.include || validSelector(rule.include))) {
@@ -19809,7 +19818,7 @@ registerProcessor(
     return [...chapters];
   }
   function collectOwned(el) {
-    let textNodes = [], rubyAnnotations = [], rubyContainers = [], state = {
+    let textNodes = [], rubyAnnotations2 = [], rubyContainers = [], state = {
       lastMeaningful: null,
       lastOwned: null
     }, walk = (node, directChild) => {
@@ -19821,7 +19830,7 @@ registerProcessor(
           let childEl = child, local = childEl.localName.toLowerCase();
           if (childEl.matches(BLOCK_BOUNDARY)) continue;
           if (RUBY_ANNOTATIONS.has(local)) {
-            rubyAnnotations.push(childEl);
+            rubyAnnotations2.push(childEl);
             continue;
           }
           if (childEl.matches(EXCLUDED_INLINE)) continue;
@@ -19831,7 +19840,7 @@ registerProcessor(
     };
     walk(el, null);
     let anchorChild = state.lastMeaningful ?? state.lastOwned, anchor = anchorChild ? anchorChild.nextSibling : null;
-    return { textNodes, rubyAnnotations, rubyContainers, anchor };
+    return { textNodes, rubyAnnotations: rubyAnnotations2, rubyContainers, anchor };
   }
   function unwrapElement(el) {
     let parent = el.parentNode;
@@ -19844,7 +19853,7 @@ registerProcessor(
     paths: chapterPaths,
     units(doc) {
       return Array.from(doc.querySelectorAll(BLOCK_CONTAINERS)).filter((el) => !(el.closest(EXCLUDED_ANCESTORS) || el.localName.toLowerCase() === "div" && el.querySelector(BLOCK_BOUNDARY))).map((el) => {
-        let { textNodes, rubyAnnotations, rubyContainers, anchor } = collectOwned(el);
+        let { textNodes, rubyAnnotations: rubyAnnotations2, rubyContainers, anchor } = collectOwned(el);
         return {
           text: textNodes.map((n2) => n2.textContent ?? "").join(""),
           write(dst, dual, lang) {
@@ -19852,7 +19861,7 @@ registerProcessor(
               textNodes.forEach((node, index2) => {
                 node.textContent = index2 === 0 ? dst : "";
               });
-              for (let annotation of rubyAnnotations) annotation.remove();
+              for (let annotation of rubyAnnotations2) annotation.remove();
               for (let i4 = rubyContainers.length - 1; i4 >= 0; i4--)
                 unwrapElement(rubyContainers[i4]);
               return;

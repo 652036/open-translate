@@ -1,4 +1,4 @@
-import { shadowHost, type Segment } from './segments'
+import { rubyAnnotations, shadowHost, type Segment } from './segments'
 import type { Rendered } from './render'
 import { twitter } from './twitter'
 
@@ -95,7 +95,7 @@ function paragraphs(item: Segment, host?: HTMLElement) {
       }
     } else if (
       node instanceof HTMLElement &&
-      !node.matches('button,[role=button],[data-open-translate]')
+      !node.matches('button,[role=button],[data-open-translate],' + rubyAnnotations)
     ) {
       node.childNodes.forEach(read)
     }
