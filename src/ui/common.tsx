@@ -6,6 +6,9 @@ import {
   Check,
   CircleAlert,
   LoaderCircle,
+  Pause,
+  Play,
+  Square,
   Volume2,
   Copy,
   Star,
@@ -18,6 +21,16 @@ import { langCodes, languageName, type Lang, type Source } from '../shared/langu
 export { languageName } from '../shared/languages'
 import { explain } from '../shared/errors'
 import { isUserscript, scriptBridge } from '../shared/platform'
+import {
+  getSpeechState,
+  pauseSpeech,
+  resumeSpeech,
+  speak,
+  speechAvailable,
+  stopSpeech,
+  subscribeSpeech,
+  type SpeechState,
+} from '../shared/speech'
 
 type SessionValue = {
   config: Config
@@ -377,6 +390,88 @@ export function Processing({ provider }: { provider: EngineId }) {
     </span>
   )
 }
+let speechInstanceSeq = 0
+
+export function useSpeechState(): SpeechState {
+  const [speech, setSpeech] = useState<SpeechState>(() => getSpeechState())
+  useEffect(() => {
+    setSpeech(getSpeechState())
+    return subscribeSpeech(setSpeech)
+  }, [])
+  return speech
+}
+
+export function SpeechControls({
+  id,
+  text,
+  lang,
+  source,
+  detected,
+  hint,
+  label,
+  iconSize = 17,
+}: {
+  id: string
+  text: string
+  lang?: Lang
+  source?: Source
+  detected?: Lang
+  hint?: string
+  label: string
+  iconSize?: number
+}) {
+  const { s, t } = useSession()
+  const speech = useSpeechState()
+  useEffect(
+    () => () => {
+      if (getSpeechState().activeId === id) stopSpeech(id)
+    },
+    [id],
+  )
+  if (!text.trim() || !speechAvailable()) return null
+  const active = speech.activeId === id && speech.state !== 'idle'
+  const paused = speech.activeId === id && speech.state === 'paused'
+  if (!active) {
+    return (
+      <button
+        type="button"
+        class="icon-button"
+        title={label}
+        aria-label={label}
+        aria-pressed={false}
+        onClick={() => void speak({ id, text, lang, source, detected, hint, settings: s })}
+      >
+        <Volume2 size={iconSize} />
+      </button>
+    )
+  }
+  const toggleLabel = paused ? t('继续朗读', 'Resume reading') : t('暂停朗读', 'Pause reading')
+  const stopLabel = t('停止朗读', 'Stop reading')
+  return (
+    <>
+      <button
+        type="button"
+        class="icon-button active"
+        title={toggleLabel}
+        aria-label={toggleLabel}
+        aria-pressed={true}
+        onClick={() => (paused ? resumeSpeech(id) : pauseSpeech(id))}
+      >
+        {paused ? <Play size={iconSize} /> : <Pause size={iconSize} />}
+      </button>
+      <button
+        type="button"
+        class="icon-button active"
+        title={stopLabel}
+        aria-label={stopLabel}
+        onClick={() => stopSpeech(id)}
+      >
+        <Square size={Math.max(12, iconSize - 2)} />
+      </button>
+    </>
+  )
+}
+
 export function TextActions({
   original,
   result,
@@ -390,6 +485,8 @@ export function TextActions({
 }) {
   const { t, toast, error } = useSession()
   const [saved, setSaved] = useState(false)
+  const speechId = useRef('')
+  if (!speechId.current) speechId.current = `text-actions-${++speechInstanceSeq}`
   useEffect(() => setSaved(false), [original, result, target])
   async function copy() {
     try {
@@ -410,21 +507,14 @@ export function TextActions({
   }
   return (
     <div class="actions">
-      {'speechSynthesis' in window && (
-        <button
-          class="icon-button"
-          title={t('朗读译文', 'Read translation aloud')}
-          onClick={() => {
-            const u = new SpeechSynthesisUtterance(result)
-            u.lang = target
-            speechSynthesis.cancel()
-            speechSynthesis.speak(u)
-          }}
-        >
-          <Volume2 size={17} />
-        </button>
-      )}
+      <SpeechControls
+        id={speechId.current}
+        text={result}
+        lang={target}
+        label={t('朗读译文', 'Read translation aloud')}
+      />
       <button
+        type="button"
         class="icon-button"
         title={t('收藏译文', 'Save translation')}
         disabled={saved}
@@ -432,7 +522,7 @@ export function TextActions({
       >
         <Star size={17} fill={saved ? 'currentColor' : 'none'} />
       </button>
-      <button class="icon-button" title={t('复制译文', 'Copy translation')} onClick={copy}>
+      <button type="button" class="icon-button" title={t('复制译文', 'Copy translation')} onClick={copy}>
         <Copy size={17} />
       </button>
     </div>

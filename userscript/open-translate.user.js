@@ -1134,8 +1134,20 @@
   __iconData33.node;
   var MousePointer2 = createLucideIcon(__iconData33);
 
-  // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
+  // node_modules/lucide-preact/dist/esm/icons/pause.mjs
   var __iconData34 = {
+    name: "pause",
+    size: 24,
+    node: [
+      ["rect", { x: "14", y: "3", width: "5", height: "18", rx: "1", key: "kaeet6" }],
+      ["rect", { x: "5", y: "3", width: "5", height: "18", rx: "1", key: "1wsw3u" }]
+    ]
+  };
+  __iconData34.node;
+  var Pause = createLucideIcon(__iconData34);
+
+  // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
+  var __iconData35 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1149,11 +1161,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData34.node;
-  var Pencil = createLucideIcon(__iconData34);
+  __iconData35.node;
+  var Pencil = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData35 = {
+  var __iconData36 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1169,11 +1181,11 @@
       ]
     ]
   };
-  __iconData35.node;
-  var PinOff = createLucideIcon(__iconData35);
+  __iconData36.node;
+  var PinOff = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData36 = {
+  var __iconData37 = {
     name: "pin",
     size: 24,
     node: [
@@ -1187,11 +1199,28 @@
       ]
     ]
   };
-  __iconData36.node;
-  var Pin = createLucideIcon(__iconData36);
+  __iconData37.node;
+  var Pin = createLucideIcon(__iconData37);
+
+  // node_modules/lucide-preact/dist/esm/icons/play.mjs
+  var __iconData38 = {
+    name: "play",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+          key: "10ikf1"
+        }
+      ]
+    ]
+  };
+  __iconData38.node;
+  var Play = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData37 = {
+  var __iconData39 = {
     name: "plus",
     size: 24,
     node: [
@@ -1199,11 +1228,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData37.node;
-  var Plus = createLucideIcon(__iconData37);
+  __iconData39.node;
+  var Plus = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData38 = {
+  var __iconData40 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1213,11 +1242,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData38.node;
-  var RefreshCw = createLucideIcon(__iconData38);
+  __iconData40.node;
+  var RefreshCw = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
-  var __iconData39 = {
+  var __iconData41 = {
     name: "rotate-ccw-clock",
     size: 24,
     node: [
@@ -1227,11 +1256,11 @@
     ],
     aliases: ["history"]
   };
-  __iconData39.node;
-  var RotateCcwClock = createLucideIcon(__iconData39);
+  __iconData41.node;
+  var RotateCcwClock = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData40 = {
+  var __iconData42 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1239,11 +1268,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData40.node;
-  var RotateCcw = createLucideIcon(__iconData40);
+  __iconData42.node;
+  var RotateCcw = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
-  var __iconData41 = {
+  var __iconData43 = {
     name: "rotate-cw",
     size: 24,
     node: [
@@ -1251,11 +1280,11 @@
       ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
     ]
   };
-  __iconData41.node;
-  var RotateCw = createLucideIcon(__iconData41);
+  __iconData43.node;
+  var RotateCw = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData42 = {
+  var __iconData44 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1266,11 +1295,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData42.node;
-  var ScanLine = createLucideIcon(__iconData42);
+  __iconData44.node;
+  var ScanLine = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData43 = {
+  var __iconData45 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1283,11 +1312,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData43.node;
-  var ScanText = createLucideIcon(__iconData43);
+  __iconData45.node;
+  var ScanText = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData44 = {
+  var __iconData46 = {
     name: "search",
     size: 24,
     node: [
@@ -1295,11 +1324,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData44.node;
-  var Search = createLucideIcon(__iconData44);
+  __iconData46.node;
+  var Search = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData45 = {
+  var __iconData47 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1309,11 +1338,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData45.node;
-  var Settings2 = createLucideIcon(__iconData45);
+  __iconData47.node;
+  var Settings2 = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData46 = {
+  var __iconData48 = {
     name: "settings",
     size: 24,
     node: [
@@ -1327,11 +1356,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData46.node;
-  var Settings = createLucideIcon(__iconData46);
+  __iconData48.node;
+  var Settings = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData47 = {
+  var __iconData49 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1345,11 +1374,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData47.node;
-  var ShieldCheck = createLucideIcon(__iconData47);
+  __iconData49.node;
+  var ShieldCheck = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData48 = {
+  var __iconData50 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1364,20 +1393,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData48.node;
-  var SlidersHorizontal = createLucideIcon(__iconData48);
+  __iconData50.node;
+  var SlidersHorizontal = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData49 = {
+  var __iconData51 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData49.node;
-  var Square = createLucideIcon(__iconData49);
+  __iconData51.node;
+  var Square = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData50 = {
+  var __iconData52 = {
     name: "star",
     size: 24,
     node: [
@@ -1390,11 +1419,11 @@
       ]
     ]
   };
-  __iconData50.node;
-  var Star = createLucideIcon(__iconData50);
+  __iconData52.node;
+  var Star = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData51 = {
+  var __iconData53 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1405,11 +1434,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData51.node;
-  var TextCursorInput = createLucideIcon(__iconData51);
+  __iconData53.node;
+  var TextCursorInput = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData52 = {
+  var __iconData54 = {
     name: "trash",
     size: 24,
     node: [
@@ -1421,11 +1450,11 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData52.node;
-  var Trash = createLucideIcon(__iconData52);
+  __iconData54.node;
+  var Trash = createLucideIcon(__iconData54);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData53 = {
+  var __iconData55 = {
     name: "upload",
     size: 24,
     node: [
@@ -1434,11 +1463,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData53.node;
-  var Upload = createLucideIcon(__iconData53);
+  __iconData55.node;
+  var Upload = createLucideIcon(__iconData55);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData54 = {
+  var __iconData56 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1453,11 +1482,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData54.node;
-  var Volume2 = createLucideIcon(__iconData54);
+  __iconData56.node;
+  var Volume2 = createLucideIcon(__iconData56);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData55 = {
+  var __iconData57 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1478,11 +1507,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData55.node;
-  var WandSparkles = createLucideIcon(__iconData55);
+  __iconData57.node;
+  var WandSparkles = createLucideIcon(__iconData57);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData56 = {
+  var __iconData58 = {
     name: "x",
     size: 24,
     node: [
@@ -1490,8 +1519,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData56.node;
-  var X = createLucideIcon(__iconData56);
+  __iconData58.node;
+  var X = createLucideIcon(__iconData58);
 
   // src/shared/catalog.ts
   var engines = {
@@ -2092,6 +2121,171 @@
     return labels[code] ? labels[code][locale === "zh" ? 0 : 1] : (locale === "zh" ? "服务响应异常" : "Service error") + " (HTTP " + code.slice(5) + ")";
   }
 
+  // src/shared/speech.ts
+  var SAMPLE_PHRASES = {
+    "zh-CN": "语言是一扇窗，带我们看见更广阔的世界。",
+    "zh-TW": "語言是一扇窗，帶我們看見更廣闊的世界。",
+    en: "A language is a window on the world.",
+    ja: "言葉は世界を見るための窓です。",
+    ko: "언어는 세상을 바라보는 창입니다.",
+    es: "Un idioma es una ventana al mundo.",
+    fr: "Une langue est une fenêtre sur le monde.",
+    de: "Eine Sprache ist ein Fenster zur Welt.",
+    ru: "Язык — это окно в мир.",
+    pt: "Um idioma é uma janela para o mundo.",
+    it: "Una lingua è una finestra sul mondo.",
+    ar: "اللغة نافذة على العالم.",
+    vi: "Ngôn ngữ là một cánh cửa nhìn ra thế giới.",
+    th: "ภาษาคือหน้าต่างสู่โลกกว้าง",
+    hi: "भाषा दुनिया को देखने की एक खिड़की है।"
+  };
+  function samplePhrase(lang) {
+    return SAMPLE_PHRASES[lang] ?? `${languages[lang]} — Open Translate`;
+  }
+  function getSynthesis() {
+    if (!(typeof window > "u" || !("speechSynthesis" in window)))
+      return window.speechSynthesis;
+  }
+  function speechAvailable() {
+    return !!getSynthesis() && typeof SpeechSynthesisUtterance == "function";
+  }
+  function listVoices() {
+    let synth = getSynthesis();
+    if (!synth || typeof synth.getVoices != "function") return [];
+    try {
+      return synth.getVoices() ?? [];
+    } catch {
+      return [];
+    }
+  }
+  function subscribeVoices(listener) {
+    let synth = getSynthesis();
+    if (!synth) return () => {
+    };
+    if (typeof synth.addEventListener == "function")
+      return synth.addEventListener("voiceschanged", listener), () => {
+        try {
+          synth.removeEventListener("voiceschanged", listener);
+        } catch {
+        }
+      };
+    let prev = synth.onvoiceschanged, wrapped = function(ev) {
+      typeof prev == "function" && prev.call(this, ev), listener();
+    };
+    return synth.onvoiceschanged = wrapped, () => {
+      synth.onvoiceschanged === wrapped && (synth.onvoiceschanged = prev ?? null);
+    };
+  }
+  function voicesForLang(voices, lang) {
+    let targetLower = lang.toLowerCase();
+    return voices.filter((voice) => normalizeLang(voice.lang) === lang).sort((a4, b) => {
+      let aExact = a4.lang.toLowerCase().replaceAll("_", "-") === targetLower ? 1 : 0, bExact = b.lang.toLowerCase().replaceAll("_", "-") === targetLower ? 1 : 0;
+      if (aExact !== bExact) return bExact - aExact;
+      let aDefault = a4.default ? 1 : 0, bDefault = b.default ? 1 : 0;
+      if (aDefault !== bDefault) return bDefault - aDefault;
+      let aLocal = a4.localService ? 1 : 0, bLocal = b.localService ? 1 : 0;
+      return aLocal !== bLocal ? bLocal - aLocal : a4.name.localeCompare(b.name);
+    });
+  }
+  function selectVoice(voices, lang, speechVoices) {
+    let key = normalizeLang(lang), preferred = key ? speechVoices?.[key] : void 0;
+    if (preferred)
+      return voices.find((v3) => v3.voiceURI === preferred) ?? voices.find((v3) => v3.name === preferred);
+  }
+  async function resolveSpeechLang(text, source, detected, hint) {
+    return source && source !== "auto" ? source : detected || identify(text.slice(0, 1800), hint);
+  }
+  function clampRateOrPitch(value, fallback = 1) {
+    return typeof value != "number" || !Number.isFinite(value) ? fallback : Math.max(0.5, Math.min(2, value));
+  }
+  var currentState = { activeId: null, state: "idle" }, activeGeneration = 0, listeners = /* @__PURE__ */ new Set();
+  function emit(next) {
+    if (!(currentState.activeId === next.activeId && currentState.state === next.state)) {
+      currentState = next;
+      for (let listener of [...listeners])
+        try {
+          listener(currentState);
+        } catch {
+        }
+    }
+  }
+  function getSpeechState() {
+    return currentState;
+  }
+  function subscribeSpeech(listener) {
+    return listeners.add(listener), () => {
+      listeners.delete(listener);
+    };
+  }
+  function startUtterance(synth, gen, id, text, lang, settings) {
+    if (gen !== activeGeneration) return !1;
+    let utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang, utterance.rate = clampRateOrPitch(settings?.speechRate, 1), utterance.pitch = clampRateOrPitch(settings?.speechPitch, 1);
+    let voice = selectVoice(listVoices(), lang, settings?.speechVoices);
+    voice && (utterance.voice = voice), utterance.onstart = () => {
+      gen === activeGeneration && emit({ activeId: id, state: "playing" });
+    }, utterance.onpause = () => {
+      gen === activeGeneration && emit({ activeId: id, state: "paused" });
+    }, utterance.onresume = () => {
+      gen === activeGeneration && emit({ activeId: id, state: "playing" });
+    }, utterance.onend = () => {
+      gen === activeGeneration && emit({ activeId: null, state: "idle" });
+    }, utterance.onerror = () => {
+      gen === activeGeneration && emit({ activeId: null, state: "idle" });
+    }, emit({ activeId: id, state: "playing" });
+    try {
+      return synth.speak(utterance), !0;
+    } catch {
+      return gen === activeGeneration && emit({ activeId: null, state: "idle" }), !1;
+    }
+  }
+  async function speak(options) {
+    let text = options.text.trim(), synth = getSynthesis();
+    if (!text || !synth || typeof SpeechSynthesisUtterance != "function") return !1;
+    let gen = ++activeGeneration;
+    try {
+      synth.cancel();
+    } catch {
+    }
+    let knownLang = options.lang ?? (options.source && options.source !== "auto" ? options.source : options.detected);
+    if (knownLang)
+      return startUtterance(synth, gen, options.id, text, knownLang, options.settings);
+    let resolved = await resolveSpeechLang(text, options.source, options.detected, options.hint);
+    return startUtterance(synth, gen, options.id, text, resolved, options.settings);
+  }
+  function pauseSpeech(id) {
+    if (currentState.state !== "playing" || id && currentState.activeId !== id) return;
+    let synth = getSynthesis();
+    if (synth) {
+      try {
+        synth.pause?.();
+      } catch {
+      }
+      emit({ activeId: currentState.activeId, state: "paused" });
+    }
+  }
+  function resumeSpeech(id) {
+    if (currentState.state !== "paused" || id && currentState.activeId !== id) return;
+    let synth = getSynthesis();
+    if (synth) {
+      try {
+        synth.resume?.();
+      } catch {
+      }
+      emit({ activeId: currentState.activeId, state: "playing" });
+    }
+  }
+  function stopSpeech(id) {
+    if (id && currentState.activeId !== id) return;
+    activeGeneration++;
+    let synth = getSynthesis();
+    try {
+      synth?.cancel?.();
+    } catch {
+    }
+    emit({ activeId: null, state: "idle" });
+  }
+
   // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
   var f3 = /* @__PURE__ */ Symbol.for("pv"), o3 = 0;
   function a3(t3, e3, n2, u3, a4, i4) {
@@ -2298,14 +2492,79 @@
     let { t: t3 } = useSession(), name = engine(provider).name;
     return /* @__PURE__ */ a3("span", { children: provider === "native" ? t3("由浏览器在本机翻译", "Processed on device by your browser") : t3(`点击翻译后，所选文字会发送至 ${name}。`, `Translation sends text to ${name}.`) });
   }
+  var speechInstanceSeq = 0;
+  function useSpeechState() {
+    let [speech, setSpeech] = s2(() => getSpeechState());
+    return y2(() => (setSpeech(getSpeechState()), subscribeSpeech(setSpeech)), []), speech;
+  }
+  function SpeechControls({
+    id,
+    text,
+    lang,
+    source,
+    detected,
+    hint,
+    label,
+    iconSize = 17
+  }) {
+    let { s: s3, t: t3 } = useSession(), speech = useSpeechState();
+    if (y2(
+      () => () => {
+        getSpeechState().activeId === id && stopSpeech(id);
+      },
+      [id]
+    ), !text.trim() || !speechAvailable()) return null;
+    let active2 = speech.activeId === id && speech.state !== "idle", paused = speech.activeId === id && speech.state === "paused";
+    if (!active2)
+      return /* @__PURE__ */ a3(
+        "button",
+        {
+          type: "button",
+          class: "icon-button",
+          title: label,
+          "aria-label": label,
+          "aria-pressed": !1,
+          onClick: () => {
+            speak({ id, text, lang, source, detected, hint, settings: s3 });
+          },
+          children: /* @__PURE__ */ a3(Volume2, { size: iconSize })
+        }
+      );
+    let toggleLabel = paused ? t3("继续朗读", "Resume reading") : t3("暂停朗读", "Pause reading"), stopLabel = t3("停止朗读", "Stop reading");
+    return /* @__PURE__ */ a3($, { children: [
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          type: "button",
+          class: "icon-button active",
+          title: toggleLabel,
+          "aria-label": toggleLabel,
+          "aria-pressed": !0,
+          onClick: () => paused ? resumeSpeech(id) : pauseSpeech(id),
+          children: paused ? /* @__PURE__ */ a3(Play, { size: iconSize }) : /* @__PURE__ */ a3(Pause, { size: iconSize })
+        }
+      ),
+      /* @__PURE__ */ a3(
+        "button",
+        {
+          type: "button",
+          class: "icon-button active",
+          title: stopLabel,
+          "aria-label": stopLabel,
+          onClick: () => stopSpeech(id),
+          children: /* @__PURE__ */ a3(Square, { size: Math.max(12, iconSize - 2) })
+        }
+      )
+    ] });
+  }
   function TextActions({
     original,
     result,
     source,
     target
   }) {
-    let { t: t3, toast, error } = useSession(), [saved, setSaved] = s2(!1);
-    y2(() => setSaved(!1), [original, result, target]);
+    let { t: t3, toast, error } = useSession(), [saved, setSaved] = s2(!1), speechId = _2("");
+    speechId.current || (speechId.current = `text-actions-${++speechInstanceSeq}`), y2(() => setSaved(!1), [original, result, target]);
     async function copy() {
       try {
         await navigator.clipboard.writeText(result), toast(t3("译文已复制", "Translation copied"));
@@ -2321,21 +2580,19 @@
       }
     }
     return /* @__PURE__ */ a3("div", { class: "actions", children: [
-      "speechSynthesis" in window && /* @__PURE__ */ a3(
-        "button",
+      /* @__PURE__ */ a3(
+        SpeechControls,
         {
-          class: "icon-button",
-          title: t3("朗读译文", "Read translation aloud"),
-          onClick: () => {
-            let u3 = new SpeechSynthesisUtterance(result);
-            u3.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(u3);
-          },
-          children: /* @__PURE__ */ a3(Volume2, { size: 17 })
+          id: speechId.current,
+          text: result,
+          lang: target,
+          label: t3("朗读译文", "Read translation aloud")
         }
       ),
       /* @__PURE__ */ a3(
         "button",
         {
+          type: "button",
           class: "icon-button",
           title: t3("收藏译文", "Save translation"),
           disabled: saved,
@@ -2343,7 +2600,7 @@
           children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
         }
       ),
-      /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
+      /* @__PURE__ */ a3("button", { type: "button", class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
     ] });
   }
   function download(blob, name) {
@@ -2648,6 +2905,9 @@
       enhance: !0,
       cache: !0,
       autoTranslate: !1,
+      speechRate: 1,
+      speechPitch: 1,
+      speechVoices: {},
       rules: [],
       glossary: [],
       shortcuts: { enabled: !0, bindings: {} }
@@ -2658,6 +2918,11 @@
   }
   function clamp(value, min, max2, fallback = 100) {
     return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
+  }
+  function clampFloat(value, min, max2, fallback = 1) {
+    if (typeof value != "number" || !Number.isFinite(value)) return fallback;
+    let bounded = Math.max(min, Math.min(max2, value));
+    return Math.round(bounded * 100) / 100;
   }
   function record(v3) {
     return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
@@ -2681,7 +2946,14 @@
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
     if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), result.speechRate = clampFloat(value.speechRate, 0.5, 2, 1), result.speechPitch = clampFloat(value.speechPitch, 0.5, 2, 1), record(value.speechVoices))
+      for (let code of langCodes) {
+        let raw = value.speechVoices[code];
+        if (typeof raw != "string") continue;
+        let uri = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 200);
+        uri && (result.speechVoices[code] = uri);
+      }
+    if (record(value.minuteLimits))
       for (let id of ["google", "bing"]) {
         let n2 = value.minuteLimits[id];
         typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
@@ -2804,8 +3076,15 @@
     ] }, part + "-" + i4)) }) : /* @__PURE__ */ a3("span", { class: "shortcut-empty", children: empty });
   }
   function SettingsPage({ userscript = !0 } = {}) {
-    let { s: s3, t: t3, error, save, toast } = useSession(), [commands, setCommands] = s2({}), [recording, setRecording] = s2(null), set = (patch) => save(patch).catch(error);
+    let { s: s3, t: t3, error, save, toast } = useSession(), [commands, setCommands] = s2({}), [recording, setRecording] = s2(null), canSpeak = speechAvailable(), speech = useSpeechState(), [voices, setVoices] = s2(() => canSpeak ? listVoices() : []), [voiceLang, setVoiceLang] = s2(s3.target), set = (patch) => save(patch).catch(error);
     y2(() => {
+      if (!canSpeak) return;
+      setVoices(listVoices());
+      let unsub = subscribeVoices(() => setVoices(listVoices()));
+      return () => {
+        unsub(), getSpeechState().activeId === "settings-preview" && stopSpeech("settings-preview");
+      };
+    }, [canSpeak]), y2(() => {
       if (userscript) return;
       let active2 = !0, refresh = () => {
         readExtensionCommands().then((next) => {
@@ -3118,6 +3397,139 @@
           }
         ) })
       ] }),
+      canSpeak ? /* @__PURE__ */ a3("section", { class: "card stack options", children: [
+        /* @__PURE__ */ a3("h2", { children: [
+          /* @__PURE__ */ a3(Volume2, { size: 20 }),
+          t3("朗读设置", "Read-aloud")
+        ] }),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("语速", "Speech speed"),
+            hint: t3(
+              "调整朗读原文和译文的播放速度。",
+              "Adjust playback speed for source and translated text."
+            ),
+            children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+              /* @__PURE__ */ a3(
+                "input",
+                {
+                  type: "range",
+                  "aria-label": t3("语速", "Speech speed"),
+                  min: 0.5,
+                  max: 2,
+                  step: 0.05,
+                  value: s3.speechRate,
+                  onChange: (e3) => set({ speechRate: Number(e3.currentTarget.value) })
+                }
+              ),
+              /* @__PURE__ */ a3("span", { children: [
+                s3.speechRate.toFixed(2).replace(/\.?0+$/, ""),
+                "x"
+              ] })
+            ] })
+          }
+        ),
+        /* @__PURE__ */ a3(
+          Option,
+          {
+            title: t3("音调", "Speech pitch"),
+            hint: t3("调整系统语音的音高。", "Adjust the pitch of system speech voices."),
+            children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+              /* @__PURE__ */ a3(
+                "input",
+                {
+                  type: "range",
+                  "aria-label": t3("音调", "Speech pitch"),
+                  min: 0.5,
+                  max: 2,
+                  step: 0.05,
+                  value: s3.speechPitch,
+                  onChange: (e3) => set({ speechPitch: Number(e3.currentTarget.value) })
+                }
+              ),
+              /* @__PURE__ */ a3("span", { children: s3.speechPitch.toFixed(2).replace(/\.?0+$/, "") })
+            ] })
+          }
+        ),
+        (() => {
+          let langVoices = voicesForLang(voices, voiceLang), savedUri = s3.speechVoices[voiceLang] ?? "", hasSaved = savedUri && !langVoices.some((v3) => (v3.voiceURI || v3.name) === savedUri), previewing = speech.activeId === "settings-preview" && speech.state !== "idle";
+          return /* @__PURE__ */ a3($, { children: [
+            /* @__PURE__ */ a3(
+              Option,
+              {
+                title: t3("按语言选择语音", "Preferred voice by language"),
+                hint: langVoices.length ? t3(
+                  `找到 ${langVoices.length} 个匹配当前语言的系统语音。`,
+                  `${langVoices.length} system voice${langVoices.length === 1 ? "" : "s"} available for this language.`
+                ) : t3(
+                  "当前浏览器未提供该语言的专用语音，将使用系统默认语音。",
+                  "No dedicated system voices found for this language. System default will be used."
+                ),
+                children: /* @__PURE__ */ a3("div", { class: "voice-controls", children: [
+                  /* @__PURE__ */ a3(
+                    Language,
+                    {
+                      value: voiceLang,
+                      change: (v3) => setVoiceLang(v3),
+                      label: t3("语音语言", "Voice language")
+                    }
+                  ),
+                  /* @__PURE__ */ a3("div", { class: "select-wrap voice-select", children: [
+                    /* @__PURE__ */ a3(
+                      "select",
+                      {
+                        "aria-label": t3("首选语音", "Preferred voice"),
+                        value: savedUri,
+                        onChange: (e3) => {
+                          let uri = e3.currentTarget.value, nextVoices = { ...s3.speechVoices };
+                          uri ? nextVoices[voiceLang] = uri : delete nextVoices[voiceLang], set({ speechVoices: nextVoices });
+                        },
+                        children: [
+                          /* @__PURE__ */ a3("option", { value: "", children: t3("系统默认", "System default") }),
+                          hasSaved ? /* @__PURE__ */ a3("option", { value: savedUri, children: savedUri }) : null,
+                          langVoices.map((v3) => {
+                            let id = v3.voiceURI || v3.name;
+                            return /* @__PURE__ */ a3("option", { value: id, children: [
+                              v3.name,
+                              " (",
+                              v3.lang,
+                              ")"
+                            ] }, id);
+                          })
+                        ]
+                      }
+                    ),
+                    /* @__PURE__ */ a3(ChevronDown, { size: 15 })
+                  ] })
+                ] })
+              }
+            ),
+            /* @__PURE__ */ a3("div", { class: "foot-row", children: [
+              /* @__PURE__ */ a3("small", { children: samplePhrase(voiceLang) }),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  type: "button",
+                  class: previewing ? "primary" : "secondary",
+                  onClick: () => {
+                    previewing ? stopSpeech("settings-preview") : speak({
+                      id: "settings-preview",
+                      text: samplePhrase(voiceLang),
+                      lang: voiceLang,
+                      settings: s3
+                    });
+                  },
+                  children: [
+                    previewing ? /* @__PURE__ */ a3(Square, { size: 14 }) : /* @__PURE__ */ a3(Volume2, { size: 15 }),
+                    previewing ? t3("停止试听", "Stop preview") : t3("试听语音", "Preview voice")
+                  ]
+                }
+              )
+            ] })
+          ] });
+        })()
+      ] }, "read-aloud") : null,
       /* @__PURE__ */ a3("section", { class: "card stack shortcuts", children: [
         /* @__PURE__ */ a3("h2", { children: [
           /* @__PURE__ */ a3(Keyboard, { size: 20 }),
@@ -13024,9 +13436,9 @@
           if (seg.source.trim()) {
             next[i4] = { ...seg, status: "pending", error: "" }, setSegments([...next]);
             try {
-              let translated = await translate(s3, seg.source, group, { previous });
+              let res = await translateWithSource(s3, seg.source, group, { previous });
               if (token.current !== group) return;
-              previous = seg.source, next[i4] = { ...seg, translated, error: "", status: "done" }, setSegments([...next]);
+              res.detected && setDetected(res.detected), previous = seg.source, next[i4] = { ...seg, translated: res.text, error: "", status: "done" }, setSegments([...next]);
             } catch (e3) {
               if (token.current !== group) return;
               previous = seg.source, next[i4] = { ...seg, error: explain(e3, s3.locale), status: "error" }, setSegments([...next]);
@@ -13077,10 +13489,11 @@
       setBusy(!0), setSegments(next);
       try {
         if (config.approved || (await confirmProvider(s3), await reload()), token.current !== group) return;
-        let previous = next.slice(0, index2).reverse().find((seg) => seg.source.trim())?.source, translated = await translate(s3, targetSeg.source, group, { previous });
+        let previous = next.slice(0, index2).reverse().find((seg) => seg.source.trim())?.source, res = await translateWithSource(s3, targetSeg.source, group, { previous });
         if (token.current !== group) return;
+        res.detected && setDetected(res.detected);
         let updated = next.map(
-          (seg, i4) => i4 === index2 ? { ...seg, translated, error: "", status: "done" } : seg
+          (seg, i4) => i4 === index2 ? { ...seg, translated: res.text, error: "", status: "done" } : seg
         );
         setSegments(updated), stale || recordHistory(input.trim(), updated);
       } catch (e3) {
@@ -13231,17 +13644,15 @@
               }
             ),
             /* @__PURE__ */ a3("div", { class: "pane-footer", children: [
-              input && "speechSynthesis" in window ? /* @__PURE__ */ a3(
-                "button",
+              input ? /* @__PURE__ */ a3(
+                SpeechControls,
                 {
-                  type: "button",
-                  class: "icon-button",
-                  title: t3("朗读原文", "Listen to original"),
-                  onClick: () => {
-                    let u3 = new SpeechSynthesisUtterance(input);
-                    u3.lang = s3.source === "auto" ? detected ?? "" : s3.source, speechSynthesis.cancel(), speechSynthesis.speak(u3);
-                  },
-                  children: /* @__PURE__ */ a3(Volume2, { size: 18 })
+                  id: "text-source",
+                  text: input,
+                  source: s3.source,
+                  detected,
+                  label: t3("朗读原文", "Listen to original"),
+                  iconSize: 18
                 }
               ) : null,
               /* @__PURE__ */ a3("button", { type: "button", class: "link", onClick: paste, children: [
@@ -15724,6 +16135,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .original{pointer-events:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;font-size:14px;line-height:1.5;max-height:45vh;overflow:hidden;border-radius:12px}
 .buttons{margin-top:15px}
 .buttons button{font-size:12px}
+.buttons button.speaking{background:var(--accent);color:#fff}
 .toast{left:50%;bottom:38px;transform:translateX(-50%);background:#132b26;border:1px solid #ffffff2a;color:#fff;max-width:min(90vw,460px);padding:12px 19px;border-radius:13px;box-shadow:0 6px 26px #0e272414}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
@@ -15766,6 +16178,8 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
     toast;
     timer = 0;
     group = "";
+    speechPrefix = "";
+    speechSub;
     capture;
     clearSlot(slot) {
       this[slot]?.remove(), this[slot] = void 0;
@@ -15788,7 +16202,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.info(explain(err2, this.s.locale));
     }
     dismiss() {
-      this.hideOriginal(), this.clearSlot("panel"), this.clearSlot("quick"), this.clearSlot("capture"), this.group && cancel(this.group), this.group = "";
+      this.speechSub?.(), this.speechSub = void 0, this.speechPrefix && getSpeechState().activeId?.startsWith(this.speechPrefix) && stopSpeech(), this.speechPrefix = "", this.hideOriginal(), this.clearSlot("panel"), this.clearSlot("quick"), this.clearSlot("capture"), this.group && cancel(this.group), this.group = "";
     }
     hideOriginal() {
       this.clearSlot("originalTip");
@@ -15864,9 +16278,10 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       let buttons = element("div", "buttons");
       panel.append(element("div", "source", text), value, buttons), position(panel, rect);
       try {
-        let result = await translate(s3, text, group, {
+        let hint = document.documentElement.lang || void 0, { text: result, detected } = await translateWithSource(s3, text, group, {
           target,
           source,
+          hint,
           localContext: context?.localContext,
           frame: context?.frame
         });
@@ -15885,7 +16300,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
             this.error(err2);
           }
         });
-        draft && buttons.append(
+        if (draft && buttons.append(
           button(
             this.t("替换原文", "Replace"),
             () => {
@@ -15893,12 +16308,24 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
             },
             "primary"
           )
-        ), buttons.append(copy, save), "speechSynthesis" in window && buttons.append(
-          button(this.t("朗读", "Listen"), () => {
-            let utterance = new SpeechSynthesisUtterance(result);
-            utterance.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(utterance);
-          })
-        );
+        ), buttons.append(copy, save), speechAvailable()) {
+          let prefix = `overlay:${group}:`, sourceId = `${prefix}source`, resultId = `${prefix}result`;
+          this.speechPrefix = prefix;
+          let sourceBtn = button(this.t("朗读原文", "Listen original"), () => {
+            let st = getSpeechState();
+            st.activeId === sourceId && st.state !== "idle" ? stopSpeech(sourceId) : speak({ id: sourceId, text, source, detected, hint, settings: this.s });
+          }), resultBtn = button(this.t("朗读译文", "Listen translation"), () => {
+            let st = getSpeechState();
+            st.activeId === resultId && st.state !== "idle" ? stopSpeech(resultId) : speak({ id: resultId, text: result, lang: target, settings: this.s });
+          }), pauseBtn = button(this.t("暂停", "Pause"), () => {
+            let st = getSpeechState();
+            !st.activeId || !st.activeId.startsWith(prefix) || (st.state === "paused" ? resumeSpeech(st.activeId) : st.state === "playing" && pauseSpeech(st.activeId));
+          }), syncSpeech = (st) => {
+            let sourceActive = st.activeId === sourceId && st.state !== "idle", resultActive = st.activeId === resultId && st.state !== "idle";
+            sourceBtn.textContent = sourceActive ? this.t("停止原文", "Stop original") : this.t("朗读原文", "Listen original"), sourceBtn.className = sourceActive ? "speaking" : "", sourceBtn.setAttribute("aria-pressed", String(sourceActive)), resultBtn.textContent = resultActive ? this.t("停止译文", "Stop translation") : this.t("朗读译文", "Listen translation"), resultBtn.className = resultActive ? "speaking" : "", resultBtn.setAttribute("aria-pressed", String(resultActive)), pauseBtn.hidden = !(sourceActive || resultActive), pauseBtn.textContent = st.state === "paused" ? this.t("继续", "Resume") : this.t("暂停", "Pause");
+          };
+          syncSpeech(getSpeechState()), this.speechSub = subscribeSpeech(syncSpeech), buttons.append(sourceBtn, resultBtn, pauseBtn);
+        }
       } catch (err2) {
         if (group !== this.group) return;
         value.textContent = explain(err2, s3.locale), buttons.append(
@@ -21678,6 +22105,10 @@ button.primary:not(:disabled):hover {
 .icon-button:hover {
   color: var(--accent);
 }
+.icon-button.active {
+  color: var(--accent);
+  background: var(--mint);
+}
 .brand {
   display: flex;
   align-items: center;
@@ -22708,6 +23139,23 @@ select.control {
 .slider span {
   font-size: 13px;
   min-width: 40px;
+}
+.voice-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: min(460px, 100%);
+}
+.voice-controls .select-wrap {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+}
+.voice-controls .voice-select {
+  min-width: 180px;
+  max-width: 260px;
 }
 .term-form {
   grid-template-columns: 1fr 1fr 0.75fr auto;
@@ -23899,9 +24347,11 @@ lucide-preact/dist/esm/icons/list-filter.mjs:
 lucide-preact/dist/esm/icons/loader-circle.mjs:
 lucide-preact/dist/esm/icons/monitor.mjs:
 lucide-preact/dist/esm/icons/mouse-pointer-2.mjs:
+lucide-preact/dist/esm/icons/pause.mjs:
 lucide-preact/dist/esm/icons/pencil.mjs:
 lucide-preact/dist/esm/icons/pin-off.mjs:
 lucide-preact/dist/esm/icons/pin.mjs:
+lucide-preact/dist/esm/icons/play.mjs:
 lucide-preact/dist/esm/icons/plus.mjs:
 lucide-preact/dist/esm/icons/refresh-cw.mjs:
 lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs:

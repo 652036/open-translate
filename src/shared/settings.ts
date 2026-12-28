@@ -62,6 +62,9 @@ export type Settings = {
   enhance: boolean
   cache: boolean
   autoTranslate: boolean
+  speechRate: number
+  speechPitch: number
+  speechVoices: Partial<Record<Lang, string>>
   rules: Rule[]
   glossary: Term[]
   shortcuts: ShortcutSettings
@@ -96,6 +99,9 @@ export function defaults(locale = 'zh'): Settings {
     enhance: true,
     cache: true,
     autoTranslate: false,
+    speechRate: 1,
+    speechPitch: 1,
+    speechVoices: {},
     rules: [],
     glossary: [],
     shortcuts: { enabled: true, bindings: {} },
@@ -106,6 +112,11 @@ function pick<T extends string>(list: readonly T[], value: unknown, fallback: T)
 }
 function clamp(value: unknown, min: number, max: number, fallback = 100) {
   return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value as number))) : fallback
+}
+function clampFloat(value: unknown, min: number, max: number, fallback = 1) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  const bounded = Math.max(min, Math.min(max, value))
+  return Math.round(bounded * 100) / 100
 }
 function record(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
@@ -164,6 +175,19 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
       : result.accent
   result.scale = clamp(value.scale, 70, 160)
   result.captionScale = clamp(value.captionScale, 70, 180)
+  result.speechRate = clampFloat(value.speechRate, 0.5, 2, 1)
+  result.speechPitch = clampFloat(value.speechPitch, 0.5, 2, 1)
+  if (record(value.speechVoices)) {
+    for (const code of langCodes) {
+      const raw = value.speechVoices[code]
+      if (typeof raw !== 'string') continue
+      const uri = raw
+        .replace(/[\u0000-\u001f\u007f]/g, '')
+        .trim()
+        .slice(0, 200)
+      if (uri) result.speechVoices[code] = uri
+    }
+  }
   if (record(value.minuteLimits)) {
     for (const id of ['google', 'bing'] as const) {
       const n = value.minuteLimits[id]

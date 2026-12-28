@@ -178,6 +178,10 @@ button.primary:not(:disabled):hover {
 .icon-button:hover {
   color: var(--accent);
 }
+.icon-button.active {
+  color: var(--accent);
+  background: var(--mint);
+}
 .brand {
   display: flex;
   align-items: center;

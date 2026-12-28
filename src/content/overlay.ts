@@ -4,7 +4,17 @@ import { engine } from '../shared/catalog'
 import { choose, type Settings } from '../shared/settings'
 import { explain } from '../shared/errors'
 import { rpc, newGroup, cancel } from '../shared/messages'
-import { translate } from '../shared/translate'
+import { translateWithSource } from '../shared/translate'
+import {
+  getSpeechState,
+  pauseSpeech,
+  resumeSpeech,
+  speak,
+  speechAvailable,
+  stopSpeech,
+  subscribeSpeech,
+  type SpeechState,
+} from '../shared/speech'
 import type { Draft } from './input'
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') {
@@ -62,6 +72,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .original{pointer-events:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;font-size:14px;line-height:1.5;max-height:45vh;overflow:hidden;border-radius:12px}
 .buttons{margin-top:15px}
 .buttons button{font-size:12px}
+.buttons button.speaking{background:var(--accent);color:#fff}
 .toast{left:50%;bottom:38px;transform:translateX(-50%);background:#132b26;border:1px solid #ffffff2a;color:#fff;max-width:min(90vw,460px);padding:12px 19px;border-radius:13px;box-shadow:0 6px 26px #0e272414}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
@@ -81,6 +92,8 @@ export class Overlay {
   private toast?: HTMLElement
   private timer = 0
   private group = ''
+  private speechPrefix = ''
+  private speechSub?: () => void
   private capture?: HTMLElement
   private clearSlot(slot: 'float' | 'panel' | 'quick' | 'originalTip' | 'toast' | 'capture') {
     this[slot]?.remove()
@@ -145,6 +158,12 @@ export class Overlay {
     this.info(explain(err, this.s.locale))
   }
   dismiss() {
+    this.speechSub?.()
+    this.speechSub = undefined
+    if (this.speechPrefix && getSpeechState().activeId?.startsWith(this.speechPrefix)) {
+      stopSpeech()
+    }
+    this.speechPrefix = ''
     this.hideOriginal()
     this.clearSlot('panel')
     this.clearSlot('quick')
@@ -266,9 +285,11 @@ export class Overlay {
     panel.append(element('div', 'source', text), value, buttons)
     position(panel, rect)
     try {
-      const result = await translate(s, text, group, {
+      const hint = document.documentElement.lang || undefined
+      const { text: result, detected } = await translateWithSource(s, text, group, {
         target,
         source,
+        hint,
         localContext: context?.localContext,
         frame: context?.frame,
       })
@@ -302,15 +323,48 @@ export class Overlay {
           ),
         )
       buttons.append(copy, save)
-      if ('speechSynthesis' in window)
-        buttons.append(
-          button(this.t('朗读', 'Listen'), () => {
-            const utterance = new SpeechSynthesisUtterance(result)
-            utterance.lang = target
-            speechSynthesis.cancel()
-            speechSynthesis.speak(utterance)
-          }),
-        )
+      if (speechAvailable()) {
+        const prefix = `overlay:${group}:`
+        const sourceId = `${prefix}source`
+        const resultId = `${prefix}result`
+        this.speechPrefix = prefix
+        const sourceBtn = button(this.t('朗读原文', 'Listen original'), () => {
+          const st = getSpeechState()
+          if (st.activeId === sourceId && st.state !== 'idle') stopSpeech(sourceId)
+          else void speak({ id: sourceId, text, source, detected, hint, settings: this.s })
+        })
+        const resultBtn = button(this.t('朗读译文', 'Listen translation'), () => {
+          const st = getSpeechState()
+          if (st.activeId === resultId && st.state !== 'idle') stopSpeech(resultId)
+          else void speak({ id: resultId, text: result, lang: target, settings: this.s })
+        })
+        const pauseBtn = button(this.t('暂停', 'Pause'), () => {
+          const st = getSpeechState()
+          if (!st.activeId || !st.activeId.startsWith(prefix)) return
+          if (st.state === 'paused') resumeSpeech(st.activeId)
+          else if (st.state === 'playing') pauseSpeech(st.activeId)
+        })
+        const syncSpeech = (st: SpeechState) => {
+          const sourceActive = st.activeId === sourceId && st.state !== 'idle'
+          const resultActive = st.activeId === resultId && st.state !== 'idle'
+          sourceBtn.textContent = sourceActive
+            ? this.t('停止原文', 'Stop original')
+            : this.t('朗读原文', 'Listen original')
+          sourceBtn.className = sourceActive ? 'speaking' : ''
+          sourceBtn.setAttribute('aria-pressed', String(sourceActive))
+          resultBtn.textContent = resultActive
+            ? this.t('停止译文', 'Stop translation')
+            : this.t('朗读译文', 'Listen translation')
+          resultBtn.className = resultActive ? 'speaking' : ''
+          resultBtn.setAttribute('aria-pressed', String(resultActive))
+          pauseBtn.hidden = !(sourceActive || resultActive)
+          pauseBtn.textContent =
+            st.state === 'paused' ? this.t('继续', 'Resume') : this.t('暂停', 'Pause')
+        }
+        syncSpeech(getSpeechState())
+        this.speechSub = subscribeSpeech(syncSpeech)
+        buttons.append(sourceBtn, resultBtn, pauseBtn)
+      }
     } catch (err) {
       if (group !== this.group) return
       value.textContent = explain(err, s.locale)

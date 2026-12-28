@@ -13,14 +13,13 @@ import {
   Square,
   Trash2,
   X,
-  Volume2,
   BookOpen,
   ScanLine,
   FileText,
   ArrowUpRight,
 } from 'lucide-preact'
 import { confirmProvider, cancel, newGroup } from '../shared/messages'
-import { translate } from '../shared/translate'
+import { translateWithSource } from '../shared/translate'
 import { releaseTranslators } from '../shared/native'
 import { identify, type Lang, type Source } from '../shared/languages'
 import { engine, type EngineId } from '../shared/catalog'
@@ -31,6 +30,7 @@ import {
   Pair,
   Processing,
   ServicePicker,
+  SpeechControls,
   TextActions,
   Toggle,
   useSession,
@@ -271,10 +271,11 @@ export function TextPage() {
         next[i] = { ...seg, status: 'pending', error: '' }
         setSegments([...next])
         try {
-          const translated = await translate(s, seg.source, group, { previous })
+          const res = await translateWithSource(s, seg.source, group, { previous })
           if (token.current !== group) return
+          if (res.detected) setDetected(res.detected)
           previous = seg.source
-          next[i] = { ...seg, translated, error: '', status: 'done' }
+          next[i] = { ...seg, translated: res.text, error: '', status: 'done' }
           setSegments([...next])
         } catch (e) {
           if (token.current !== group) return
@@ -362,10 +363,11 @@ export function TextPage() {
         .slice(0, index)
         .reverse()
         .find((seg) => seg.source.trim())?.source
-      const translated = await translate(s, targetSeg.source, group, { previous })
+      const res = await translateWithSource(s, targetSeg.source, group, { previous })
       if (token.current !== group) return
+      if (res.detected) setDetected(res.detected)
       const updated = next.map((seg, i) =>
-        i === index ? { ...seg, translated, error: '', status: 'done' as const } : seg,
+        i === index ? { ...seg, translated: res.text, error: '', status: 'done' as const } : seg,
       )
       setSegments(updated)
       if (!stale) recordHistory(input.trim(), updated)
@@ -554,20 +556,15 @@ export function TextPage() {
               }}
             />
             <div class="pane-footer">
-              {input && 'speechSynthesis' in window ? (
-                <button
-                  type="button"
-                  class="icon-button"
-                  title={t('朗读原文', 'Listen to original')}
-                  onClick={() => {
-                    const u = new SpeechSynthesisUtterance(input)
-                    u.lang = s.source === 'auto' ? (detected ?? '') : s.source
-                    speechSynthesis.cancel()
-                    speechSynthesis.speak(u)
-                  }}
-                >
-                  <Volume2 size={18} />
-                </button>
+              {input ? (
+                <SpeechControls
+                  id="text-source"
+                  text={input}
+                  source={s.source}
+                  detected={detected}
+                  label={t('朗读原文', 'Listen to original')}
+                  iconSize={18}
+                />
               ) : null}
               <button type="button" class="link" onClick={paste}>
                 <Clipboard size={15} />
