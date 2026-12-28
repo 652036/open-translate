@@ -1,5 +1,5 @@
-import { render } from 'preact'
-import { useState, useEffect } from 'preact/hooks'
+import { render, type ComponentChildren, type ComponentType } from 'preact'
+import { useState, useEffect, useLayoutEffect } from 'preact/hooks'
 import {
   Languages,
   FileText,
@@ -10,15 +10,17 @@ import {
   Server,
   ShieldCheck,
   ChevronRight,
+  CircleAlert,
+  LoaderCircle,
   Menu,
   X,
 } from 'lucide-preact'
 import { Provider, Brand, ErrorBoundary, useSession } from './common'
-import { TextPage } from './text'
-import { Services } from './services'
-import { SettingsPage, Sites, Privacy } from './preferences'
-import { Glossary, Library } from './library'
-import { Documents } from './documents'
+import type { TextPage } from './text'
+import type { Services } from './services'
+import type { SettingsPage, Sites, Privacy } from './preferences'
+import type { Glossary, Library } from './library'
+import type { Documents } from './documents'
 import { engine } from '../shared/catalog'
 import type { Page } from '../shared/messages'
 
@@ -33,15 +35,156 @@ export type AppPanels = {
   library?: typeof Library
 }
 
-export function App({ panels }: { panels?: AppPanels } = {}) {
-  const TextView = panels?.text ?? TextPage
-  const DocumentsView = panels?.documents ?? Documents
-  const ServicesView = panels?.services ?? Services
-  const SettingsView = panels?.settings ?? SettingsPage
-  const SitesView = panels?.sites ?? Sites
-  const PrivacyView = panels?.privacy ?? Privacy
-  const GlossaryView = panels?.glossary ?? Glossary
-  const LibraryView = panels?.library ?? Library
+export type AppLoaders = {
+  text: () => Promise<typeof TextPage>
+  documents: () => Promise<typeof Documents>
+  services: () => Promise<typeof Services>
+  settings: () => Promise<typeof SettingsPage>
+  sites: () => Promise<typeof Sites>
+  privacy: () => Promise<typeof Privacy>
+  glossary: () => Promise<typeof Glossary>
+  library: () => Promise<typeof Library>
+}
+
+const defaultLoaders: AppLoaders = {
+  text: () => import('./text').then((m) => m.TextPage),
+  documents: () => import('./documents').then((m) => m.Documents),
+  services: () => import('./services').then((m) => m.Services),
+  settings: () => import('./preferences').then((m) => m.SettingsPage),
+  sites: () => import('./preferences').then((m) => m.Sites),
+  privacy: () => import('./preferences').then((m) => m.Privacy),
+  glossary: () => import('./library').then((m) => m.Glossary),
+  library: () => import('./library').then((m) => m.Library),
+}
+
+type AnyPanel = ComponentType<any>
+type AnyLoader = () => Promise<AnyPanel>
+
+const loadedPanelCache = new WeakMap<AnyLoader, AnyPanel>()
+const inflightPanelCache = new WeakMap<AnyLoader, Promise<AnyPanel>>()
+
+function loadPanel<C extends AnyPanel>(loader: () => Promise<C>): Promise<C> {
+  const cached = loadedPanelCache.get(loader)
+  if (cached) return Promise.resolve(cached as C)
+  const inflight = inflightPanelCache.get(loader)
+  if (inflight) return inflight as Promise<C>
+  let raw: Promise<C>
+  try {
+    raw = loader()
+  } catch (err) {
+    return Promise.reject(err)
+  }
+  const promise = raw.then(
+    (comp) => {
+      loadedPanelCache.set(loader, comp)
+      inflightPanelCache.delete(loader)
+      return comp
+    },
+    (err) => {
+      inflightPanelCache.delete(loader)
+      throw err
+    },
+  )
+  inflightPanelCache.set(loader, promise)
+  return promise
+}
+
+function LazyPanel<C extends AnyPanel>({
+  panel,
+  loader,
+  renderView,
+  resetKey,
+}: {
+  panel?: C
+  loader: () => Promise<C>
+  renderView: (View: C) => ComponentChildren
+  resetKey?: unknown
+}) {
+  const { t } = useSession()
+  const [state, setState] = useState<{
+    loader: AnyLoader
+    comp?: C
+    error: boolean
+  }>(() => ({
+    loader,
+    comp: loadedPanelCache.get(loader) as C | undefined,
+    error: false,
+  }))
+  const [attempt, setAttempt] = useState(0)
+
+  useLayoutEffect(() => {
+    if (panel) return
+    const cached = loadedPanelCache.get(loader) as C | undefined
+    if (cached) {
+      setState({ loader, comp: cached, error: false })
+      return
+    }
+    let active = true
+    setState((prev) =>
+      prev.loader === loader && !prev.comp && !prev.error ? prev : { loader, error: false },
+    )
+    loadPanel(loader).then(
+      (comp) => {
+        if (active) setState({ loader, comp, error: false })
+      },
+      () => {
+        if (active) setState({ loader, error: true })
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [panel, loader, attempt, resetKey])
+
+  const Resolved =
+    panel ??
+    (loadedPanelCache.get(loader) as C | undefined) ??
+    (state.loader === loader ? state.comp : undefined)
+
+  if (Resolved) return <>{renderView(Resolved)}</>
+
+  if (state.loader === loader && state.error) {
+    return (
+      <div class="card empty" role="alert">
+        <CircleAlert size={28} />
+        <b>{t('视图加载失败', 'Failed to load view')}</b>
+        <p>
+          {t(
+            '无法加载当前页面模块，请重试。',
+            'Unable to load this view right now. Try again to reload it.',
+          )}
+        </p>
+        <button
+          type="button"
+          class="primary"
+          onClick={() => {
+            setState({ loader, error: false })
+            setAttempt((n) => n + 1)
+          }}
+        >
+          {t('重试', 'Retry')}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div class="loading" role="status" aria-live="polite">
+      <div class="loading-inner">
+        <LoaderCircle class="spin" size={24} />
+        <span>{t('正在加载…', 'Loading…')}</span>
+      </div>
+    </div>
+  )
+}
+
+export function App({
+  panels,
+  loaders,
+}: {
+  panels?: AppPanels
+  loaders?: Partial<AppLoaders>
+} = {}) {
   const { s, t } = useSession()
   const [hash, update] = useState(location.hash)
   const [open, toggle] = useState(false)
@@ -60,6 +203,10 @@ export function App({ panels }: { panels?: AppPanels } = {}) {
   ] as const
   const current = navigation.find((entry) => entry.id === name) ?? navigation[0]
   const page: Page = current.id
+  const [visitedText, setVisitedText] = useState(page === 'text')
+  useEffect(() => {
+    if (page === 'text' && !visitedText) setVisitedText(true)
+  }, [page, visitedText])
   useEffect(() => {
     const onChange = () => {
       update(location.hash)
@@ -117,51 +264,90 @@ export function App({ panels }: { panels?: AppPanels } = {}) {
       </aside>
       <main class="workspace" id="workspace">
         <div class="content">
-          <div hidden={page !== 'text'}>
-            <ErrorBoundary resetKey={page} onReset={() => {}}>
-              <TextView />
-            </ErrorBoundary>
-          </div>
+          {(page === 'text' || visitedText) && (
+            <div hidden={page !== 'text'}>
+              <ErrorBoundary resetKey={page} onReset={() => {}}>
+                <LazyPanel
+                  panel={panels?.text}
+                  loader={loaders?.text ?? defaultLoaders.text}
+                  renderView={(View) => <View />}
+                  resetKey={page}
+                />
+              </ErrorBoundary>
+            </div>
+          )}
           {(page === 'documents' || keepDocuments) && (
             <div hidden={page !== 'documents'}>
               <ErrorBoundary resetKey={page} onReset={() => setKeepDocuments(false)}>
-                <DocumentsView
-                  token={params.get('import') ?? undefined}
-                  images={params.has('image')}
-                  active={page === 'documents'}
-                  onSessionChange={setKeepDocuments}
+                <LazyPanel
+                  panel={panels?.documents}
+                  loader={loaders?.documents ?? defaultLoaders.documents}
+                  renderView={(View) => (
+                    <View
+                      token={params.get('import') ?? undefined}
+                      images={params.has('image')}
+                      active={page === 'documents'}
+                      onSessionChange={setKeepDocuments}
+                    />
+                  )}
+                  resetKey={page}
                 />
               </ErrorBoundary>
             </div>
           )}
           {page === 'services' && (
             <ErrorBoundary key="services" resetKey={hash} onReset={() => {}}>
-              <ServicesView key={hash} requested={params.get('engine') ?? undefined} />
+              <LazyPanel
+                key={hash}
+                panel={panels?.services}
+                loader={loaders?.services ?? defaultLoaders.services}
+                renderView={(View) => <View requested={params.get('engine') ?? undefined} />}
+              />
             </ErrorBoundary>
           )}
           {page === 'settings' && (
             <ErrorBoundary key="settings" resetKey={page} onReset={() => {}}>
-              <SettingsView />
+              <LazyPanel
+                panel={panels?.settings}
+                loader={loaders?.settings ?? defaultLoaders.settings}
+                renderView={(View) => <View />}
+              />
             </ErrorBoundary>
           )}
           {page === 'sites' && (
             <ErrorBoundary key="sites" resetKey={page} onReset={() => {}}>
-              <SitesView />
+              <LazyPanel
+                panel={panels?.sites}
+                loader={loaders?.sites ?? defaultLoaders.sites}
+                renderView={(View) => <View />}
+              />
             </ErrorBoundary>
           )}
           {page === 'privacy' && (
             <ErrorBoundary key="privacy" resetKey={page} onReset={() => {}}>
-              <PrivacyView />
+              <LazyPanel
+                panel={panels?.privacy}
+                loader={loaders?.privacy ?? defaultLoaders.privacy}
+                renderView={(View) => <View />}
+              />
             </ErrorBoundary>
           )}
           {page === 'glossary' && (
             <ErrorBoundary key="glossary" resetKey={page} onReset={() => {}}>
-              <GlossaryView />
+              <LazyPanel
+                panel={panels?.glossary}
+                loader={loaders?.glossary ?? defaultLoaders.glossary}
+                renderView={(View) => <View />}
+              />
             </ErrorBoundary>
           )}
           {page === 'library' && (
             <ErrorBoundary key="library" resetKey={page} onReset={() => {}}>
-              <LibraryView />
+              <LazyPanel
+                panel={panels?.library}
+                loader={loaders?.library ?? defaultLoaders.library}
+                renderView={(View) => <View />}
+              />
             </ErrorBoundary>
           )}
         </div>

@@ -49,14 +49,19 @@ import { startBatchTranslation, type BatchTranslationHandle } from '../documents
 import {
   DEFAULT_OVERLAY_STYLE,
   ocrLanguages,
-  overlayImage,
   type OCRLanguage,
   type OverlayAlign,
   type OverlayBackgroundMode,
   type OverlayFontFamily,
   type OverlayPadding,
   type OverlayStyle,
-} from '../documents/vision'
+} from '../documents/vision-meta'
+import type { overlayImage } from '../documents/vision'
+
+async function loadOverlayImage(...args: Parameters<typeof overlayImage>) {
+  const { overlayImage: render } = await import('../documents/vision')
+  return render(...args)
+}
 import { download, Pair, Processing, ServicePicker, Tabs, useSession } from './common'
 
 function display(row: Row, value: string) {
@@ -149,7 +154,7 @@ export function Preview({
   muted,
   style = DEFAULT_OVERLAY_STYLE,
   onStyleChange,
-  renderOverlay = overlayImage,
+  renderOverlay = loadOverlayImage,
   activeRow = null,
   hoveredRow = null,
   scrollSignal = null,

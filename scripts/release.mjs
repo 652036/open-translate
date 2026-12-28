@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { strFromU8 } from 'fflate'
 
 export const DETERMINISTIC_ZIP_MTIME = new Date(2020, 0, 1)
+export const APP_ENTRY_MAX_BYTES = 120000
 
 export function packagedArtifactNames(name, version) {
   const prefix = `${name}-${version}`
@@ -97,6 +98,11 @@ export function validateExtensionBundle({ browser, contents, version, pkg, siteN
   assert.equal(!!manifest.browser_specific_settings, browser === 'firefox')
   assert.ok(contents['content.js']?.length, 'Missing file content.js')
   assert.ok(contents['content.js'].length < 650000, 'The optional speech engine must load on demand')
+  assert.ok(contents['app.js']?.length, 'Missing file app.js')
+  assert.ok(
+    contents['app.js'].length < APP_ENTRY_MAX_BYTES,
+    'Workspace views and document parsers must load on demand',
+  )
 
   const requiredFiles = [
     'speech-worker.js',

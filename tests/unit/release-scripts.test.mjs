@@ -12,6 +12,7 @@ import { exportSource } from '../../scripts/export-source.mjs'
 import { hostPermissions, manifest } from '../../scripts/manifest.mjs'
 import { packageRelease } from '../../scripts/package.mjs'
 import {
+  APP_ENTRY_MAX_BYTES,
   DETERMINISTIC_ZIP_MTIME,
   assertNoInlineSourcemap,
   releaseArtifactNames,
@@ -199,6 +200,21 @@ test('validateExtensionBundle rejects inline sourcemaps and missing OCR, PDF, an
         siteNotices: TEST_NOTICES,
       }),
     /popup must not eagerly import/,
+  )
+
+  // Oversized app.js exceeding lazy-loading budget fails.
+  assert.throws(
+    () =>
+      validateExtensionBundle({
+        browser: 'chromium',
+        contents: makeMinimalBundle('chromium', pkg, {
+          'app.js': Buffer.from('import "./chunks/chunk-A.js";' + 'x'.repeat(APP_ENTRY_MAX_BYTES)),
+        }),
+        version: pkg.version,
+        pkg,
+        siteNotices: TEST_NOTICES,
+      }),
+    /Workspace views and document parsers must load on demand/,
   )
 
   // Inline sourcemap in .js and .mjs rejected.

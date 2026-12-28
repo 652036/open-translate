@@ -587,7 +587,8 @@ export async function pdfDocument(
   signal: AbortSignal,
   forceOCR = false,
   {
-    loadPdf = () => import('./pdf/pdf.min.mjs'),
+    loadPdf = () =>
+      import(chrome.runtime.getURL('pdf/pdf.min.mjs')) as Promise<typeof import('pdfjs-dist')>,
     makeRecognizer = (language) => new Recognizer(language),
   }: {
     loadPdf?: () => Promise<typeof import('pdfjs-dist')>

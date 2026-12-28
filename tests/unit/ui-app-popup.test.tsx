@@ -243,6 +243,122 @@ test('App navigates across workspace hashes, toggles mobile menu, and updates do
   }
 })
 
+test('App lazy-loads route views on demand, caches loaded views, and recovers inline from load failures without unmounting active Documents', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#settings' })
+  const chromeEnv = installChromeFake()
+  try {
+    setupUIRPC(chromeEnv)
+    const { Provider } = await import('../../src/ui/common')
+    const { App } = await import('../../src/ui/app')
+    const { useEffect } = await import('preact/hooks')
+
+    const calls = { settings: 0, text: 0, documents: 0, library: 0 }
+    let resolveSettings!: (v: () => any) => void
+    const settingsDeferred = new Promise<() => any>((resolve) => {
+      resolveSettings = resolve
+    })
+
+    let docMounts = 0
+    let docUnmounts = 0
+    function FakeDocuments({ onSessionChange }: { onSessionChange?: (active: boolean) => void }) {
+      useEffect(() => {
+        docMounts++
+        onSessionChange?.(true)
+        return () => {
+          docUnmounts++
+        }
+      }, [])
+      return <div id="fake-doc-session">Active Docs</div>
+    }
+
+    let failLibrary = true
+    const loaders = {
+      settings: () => {
+        calls.settings++
+        return settingsDeferred
+      },
+      text: async () => {
+        calls.text++
+        return () => <div id="fake-text">Text Loaded</div>
+      },
+      documents: async () => {
+        calls.documents++
+        return FakeDocuments as any
+      },
+      library: async () => {
+        calls.library++
+        if (failLibrary) throw new Error('chunk-load-failed')
+        return () => <div id="fake-library">Library Loaded</div>
+      },
+    }
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(
+      <Provider>
+        <App loaders={loaders} />
+      </Provider>,
+      container,
+    )
+    await flush(30)
+
+    // Opening #settings only loads settings (not text or documents) and shows localized loading state.
+    assert.equal(calls.settings, 1)
+    assert.equal(calls.text, 0)
+    assert.equal(calls.documents, 0)
+    assert.ok(container.querySelector('.loading[role="status"]'))
+
+    // Resolve settings chunk -> renders view.
+    resolveSettings(() => <div id="fake-settings">Settings Loaded</div>)
+    await flush(20)
+    assert.ok(container.querySelector('#fake-settings'))
+
+    // Navigate to #documents -> loads documents and activates session.
+    location.hash = '#documents'
+    window.dispatchEvent(new Event('hashchange'))
+    await flush(20)
+    assert.equal(calls.documents, 1)
+    assert.equal(docMounts, 1)
+    assert.equal(docUnmounts, 0)
+    assert.ok(container.querySelector('#fake-doc-session'))
+
+    // Revisit #settings -> renders immediately from cache without invoking loader again.
+    location.hash = '#settings'
+    window.dispatchEvent(new Event('hashchange'))
+    await flush(20)
+    assert.equal(calls.settings, 1)
+    assert.ok(container.querySelector('#fake-settings'))
+    assert.equal(docUnmounts, 0)
+
+    // Navigate to #library where loader fails -> shows inline retry alert without unmounting sidebar or Documents.
+    location.hash = '#library'
+    window.dispatchEvent(new Event('hashchange'))
+    await flush(20)
+    assert.equal(calls.library, 1)
+    assert.ok(container.querySelector('aside'))
+    assert.ok(container.querySelector('#fake-doc-session'))
+    assert.equal(docUnmounts, 0)
+    const alert = container.querySelector('[role="alert"]')
+    assert.ok(alert)
+    const retryBtn = alert.querySelector('button') as HTMLButtonElement
+    assert.ok(retryBtn)
+
+    // Click Retry after clearing failure -> recovers cleanly in place.
+    failLibrary = false
+    retryBtn.click()
+    await flush(20)
+    assert.equal(calls.library, 2)
+    assert.ok(container.querySelector('#fake-library'))
+    assert.equal(docUnmounts, 0)
+
+    render(null, container)
+    await flush(15)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})
+
 test('Popup handles active tab state, translation toggle, site rules, captions, voice, PDF, and unavailable tabs', async () => {
   const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/popup.html' })
   const chromeEnv = installChromeFake()

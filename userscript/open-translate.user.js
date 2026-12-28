@@ -19963,6 +19963,15 @@ registerProcessor(
 
   // src/documents/model.ts
   var MAX_BYTES = 40 * 1024 * 1024, MAX_ROWS = 16e3, MAX_ROW_CHARS = 3e4, MAX_TOTAL_CHARS = 2e6;
+  function decode(bytes) {
+    if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder("utf-16le").decode(bytes);
+    if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder("utf-16be").decode(bytes);
+    try {
+      return new TextDecoder("utf-8", { fatal: !0 }).decode(bytes);
+    } catch {
+      return new TextDecoder("gb18030").decode(bytes);
+    }
+  }
   function createRowLimiter() {
     let count = 0, total = 0;
     return {
@@ -21093,7 +21102,7 @@ registerProcessor(
     };
   }
 
-  // src/documents/plain.ts
+  // src/documents/plain-core.ts
   var MAX_RAW_ROW_CHARS = MAX_ROW_CHARS * 4, YIELD_LINES2 = 4096, YIELD_CHARS2 = 256 * 1024, tick3 = () => new Promise((resolve) => setTimeout(resolve, 0));
   function isHorizontalBlank(text, start, end) {
     for (let i4 = start; i4 < end; i4++) {
@@ -21112,15 +21121,6 @@ registerProcessor(
     return [start, end];
   }
   var cueTimestamp = /^((?:\d+:)?\d\d:\d\d[.,]\d{1,3})\s+-->\s+((?:\d+:)?\d\d:\d\d[.,]\d{1,3}\S*)/, vttIgnoredBlock = /^(?:NOTE|STYLE|REGION)(?:\s|$)/, lrcTimestampPrefix = /^(?:\[\d+:\d+(?:[.:]\d+)?\])+/;
-  function decode(bytes) {
-    if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder("utf-16le").decode(bytes);
-    if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder("utf-16be").decode(bytes);
-    try {
-      return new TextDecoder("utf-8", { fatal: !0 }).decode(bytes);
-    } catch {
-      return new TextDecoder("gb18030").decode(bytes);
-    }
-  }
   function protect(line) {
     if (!/[⟦`<{\]]/u.test(line)) return { source: line, restore: stripMarkers };
     let literals = [];
@@ -21234,9 +21234,7 @@ registerProcessor(
       }
     };
   }
-  async function plainDocumentAsync(text, extension, signal) {
-    if (extension === "md" || extension === "markdown")
-      return markdownDocumentAsync(text, extension, signal);
+  async function plainTextDocumentAsync(text, extension, signal) {
     if (signal?.aborted) throw new Error("cancelled");
     let gen = plainDocumentSteps(text, extension), step = gen.next();
     for (; !step.done; ) {
@@ -21244,6 +21242,11 @@ registerProcessor(
       step = gen.next();
     }
     return step.value;
+  }
+
+  // src/documents/plain.ts
+  async function plainDocumentAsync(text, extension, signal) {
+    return extension === "md" || extension === "markdown" ? markdownDocumentAsync(text, extension, signal) : plainTextDocumentAsync(text, extension, signal);
   }
 
   // src/documents/runner.ts
@@ -22767,6 +22770,16 @@ select.control {
 .study p {
   color: var(--accent);
   font-size: 19px;
+}
+.loading-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.loading-inner span {
+  font-size: 13px;
+  color: var(--muted);
 }
 `;
 

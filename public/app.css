@@ -918,3 +918,13 @@ select.control {
   color: var(--accent);
   font-size: 19px;
 }
+.loading-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.loading-inner span {
+  font-size: 13px;
+  color: var(--muted);
+}
