@@ -51,6 +51,16 @@ const productAction =
   /\b(?:ask(?:s|ed|ing)?|gave|giv(?:e[sn]?|ing)|tell|told|call(?:s|ed|ing)?|prompt(?:ed|ing)?|quer(?:y|ied)|test(?:ed|ing)?|compare[ds]?|using|use[sd]?|try|tried|install(?:ed)?|switch(?:ed)? to|build with|integrat(?:e|ed|ing) with)\s*$/i
 const productPredicate =
   /^\s+(?:(?:just|now|also|already|proactively|automatically|can|will|has)\s+){0,3}(?:answer|respond|repl(?:y|ie)|generat|summari[sz]|remind|send|sent|notif|support|integrat|writ|creat|suggest|recommend|reason|help|search|analy[sz]|translat)\w*\b/i
+const promptVerbBefore =
+  /\b(?:to|will|won['’]t|would|wouldn['’]t|may|might|can|can['’]t|cannot|could|couldn['’]t|should|shouldn['’]t|must|do|don['’]t|does|doesn['’]t|did|didn['’]t|please|let|helps?|never|often|always|automatically|immediately|also)\s+$/i
+const promptVerbObject =
+  /^\s+(?:me|you|him|her|them|us|it|someone|everyone|anyone|users?|developers?|devs?|engineers?|admins?|customers?|people|clients?|operators?|reviewers?|maintainers?|contributors?|callers?|readers?|visitors?|teams?|a|an|the|this|that|these|those|my|your|our|their|his|its|each|every|some|any|another|⟦\d+⟧)(?!\w)/i
+const promptAdjectiveAfter =
+  /^\s+(?:reply|replies|response|responses|action|payment|attention|arrival|delivery|service|assistance|support|fix|fixes|patch|patches|update|updates|review|reviews|resolution|turnaround|feedback|notification|notice|refund|answer|release|rollout|recovery|handling|escalation|investigation|follow[- ]up|triage|mitigation)\b/i
+const promptNounBefore =
+  /(?:\b(?:a|an|the|this|that|these|those|my|your|our|their|his|her|its|some|any|many|few|several|multiple|more|most|all|both|each|every|no|other|another|same|different|various|extra|additional|single|one|two|three|four|five|six|seven|eight|nine|ten|\d+|system|user|assistant|developer|custom|default|initial|base|root|meta|raw|full|final|original|exact|new|old|next|previous|first|last|good|better|best|bad|short|long|simple|complex|clear|detailed|structured|reusable|saved|shared|built[- ]in|builtin|predefined|dynamic|static|hardcoded|inline|multiline|text|image|voice|video|coding|chat|AI|LLM|GPT|few[- ]shot|zero[- ]shot|one[- ]shot|multi[- ]turn|follow[- ]up|natural[- ]language|English|Chinese|markdown|JSON|XML|command|shell|terminal|input|eval|with|of|for|about|from|into|without|using|via|through|write|writing|read|reading|edit|editing|save|saving|load|loading|store|storing|share|sharing|send|sending|pass|passing|run|running|test|testing|compare|comparing|generate|generating|optimi[sz](?:e|ing)|craft|crafting|design|designing|manage|managing|cache|caching|evaluate|evaluating|chain|chaining|parse|parsing|refine|refining|tune|tuning|improve|improving|reuse|reusing)|['’]s)\s+$/i
+const promptCompoundAfter =
+  /^\s+(?:engineering|injection|templates?|cach(?:e|ing)|tuning|tokens?|chaining|compression|optimi[sz](?:ation|er)|eval(?:uation)?s?|versioning|management|library|libraries|gallery|guide|builder|editor|history|files?|guard|shield|design|format|length|window|pack|kit|mode|studio)\b/i
 
 function neighborhood(text: string, start: number, end: number) {
   const left = text
@@ -167,15 +177,19 @@ export function protectTechnical(text: string, token: Tokenizer, priorAI = false
         (/^\s+[A-Z][a-z]+\b/.test(right) && word === 'Agent' && !technicalRoleTitle.test(right)))
     )
       return word
-    if (
-      /^prompts?$/i.test(word) &&
-      (/^\s+(?:reply|response|action|payment|attention|arrival|delivery|service|assistance|me|you|him|her|them|us|a|an|the)\b/i.test(
-        right,
-      ) ||
-        /\b(?:to|will|may|might|can|could|should)\s+$/i.test(left))
-    )
-      return word
     const standalone = /^[A-Z]/.test(word) && technicalText.replace(/^\s*#{1,6}\s+/, '').trim() === word
+    if (/^prompts?$/i.test(word)) {
+      const rawLeft = technicalText.slice(Math.max(0, offset - 38), offset)
+      const rawRight = technicalText.slice(offset + word.length, offset + word.length + 36)
+      if (
+        promptVerbBefore.test(rawLeft) ||
+        promptVerbObject.test(rawRight) ||
+        (/^prompt$/i.test(word) && promptAdjectiveAfter.test(rawRight))
+      )
+        return word
+      if (!standalone && !promptNounBefore.test(rawLeft) && !promptCompoundAfter.test(rawRight))
+        return word
+    }
     return standalone || technicalTopic || technicalRoleTitle.test(right) ? token(word) : word
   })
 }

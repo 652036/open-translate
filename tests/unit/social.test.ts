@@ -123,6 +123,30 @@ test('Slang and release verbs use the surrounding activity without changing ordi
   )
   assert.match(await translate('I’m cooked. I need some sleep.'), /累坏了/)
   assert.match(await translate('Our software team shipped in three days.'), /released the software/)
+  assert.equal(
+    await translate('Our software team just shipped in two days.'),
+    'Our software team just released the software in two days.',
+  )
+  assert.equal(
+    await translate('The developers finally shipped in three days.'),
+    'The developers finally released the software in three days.',
+  )
+  assert.equal(
+    await translate('The hotfix was shipped in two hours.'),
+    'The hotfix was released in two hours.',
+  )
+  assert.equal(
+    await translate('The app updates were shipped in three days.'),
+    'The app updates were released in three days.',
+  )
+  assert.equal(
+    await translate('The open-source deployment has been shipped in two weeks.'),
+    'The open-source deployment has been released in two weeks.',
+  )
+  assert.equal(
+    await translate('The hotfix got shipped in one hour.'),
+    'The hotfix got released in one hour.',
+  )
   assert.match(
     await translate('We designed a humanoid ankle actuator.'),
     /an ankle actuator for a humanoid robot/,
@@ -136,6 +160,10 @@ test('Slang and release verbs use the surrounding activity without changing ordi
     'Let her cook dinner after basketball.',
     'Let him cook! The chicken is in the oven.',
     'The hardware shipped in two days, including the software.',
+    'The hotfix shipped in two hours.',
+    'The deployment shipped in two days.',
+    'The pull request shipped in three hours.',
+    'The app update shipped in one week.',
     'A book shipped in two days.',
     'The app is down the page.',
   ])
