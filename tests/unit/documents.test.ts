@@ -616,7 +616,10 @@ test('PDF extraction keeps source order on dense rows of disjoint cells', () => 
     height: 10,
     hasEOL: true,
   }))
-  assert.deepEqual(pdfParagraphs(items), items.map((item) => item.str))
+  assert.deepEqual(
+    pdfParagraphs(items),
+    items.map((item) => item.str),
+  )
 })
 
 test('PDF extraction keeps inline superscripts and subscripts inside host paragraphs and preserves body lineHeight', () => {
@@ -2024,7 +2027,10 @@ test('ASS handles an unclosed drawing block and ignores ambiguous event fields',
   const dialogue = 'Dialogue: Word, with comma,0,1'
   const bad = '[Events]\nFormat: Text, Start, End\n' + dialogue + '\n'
   const doc = assDocument(bad + head + 'Good, morning')
-  assert.deepEqual(doc.rows.map((r) => r.source), ['Good, morning'])
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Good, morning'],
+  )
   assert.equal(doc.serialize(['早上好'], 'only', 'zh-CN').content, bad + head + '早上好')
 })
 

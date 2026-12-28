@@ -602,7 +602,9 @@ describe('books, documents index, and checkRows', async () => {
 
     const original = unzipSync(pptx)
     for (const mode of ['dual', 'only'] as const) {
-      const out = unzipSync((await model.serialize(['第二页', '第十页'], mode, 'zh-CN')).content as Uint8Array)
+      const out = unzipSync(
+        (await model.serialize(['第二页', '第十页'], mode, 'zh-CN')).content as Uint8Array,
+      )
       assert.match(strFromU8(out['ppt/slides/slide2.xml']), /第二页/)
       assert.match(strFromU8(out['ppt/slides/slide10.xml']), /第十页/)
       for (const path of ['ppt/notesSlides/notesSlide2.xml', 'ppt/notesSlides/notesSlide10.xml']) {
