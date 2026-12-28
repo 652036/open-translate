@@ -281,3 +281,229 @@ test('Controller lifecycle, save auto-restart, focus/selection restore, shortcut
     gm.restore()
   }
 })
+
+test('Controller remote preference sync preserves workspaces and pinned panels while closing stale prompts, transient screens, and blocked hosts', async () => {
+  const gm = installGMFake({ hostname: 'example.com', language: 'en-US' })
+  const dom = installHappyDOM({ url: 'https://example.com/article', width: 1024, height: 768 })
+  const prevMenu = Object.getOwnPropertyDescriptor(globalThis, 'GM_registerMenuCommand')
+  const prevScript = Object.getOwnPropertyDescriptor(globalThis, '__OT_SCRIPT__')
+  const prevVersion = Object.getOwnPropertyDescriptor(globalThis, '__OT_VERSION__')
+  const prevUpdate = Object.getOwnPropertyDescriptor(globalThis, '__OT_UPDATE__')
+  const prevChrome = Object.getOwnPropertyDescriptor(globalThis, 'chrome')
+  const origSetTimeout = globalThis.setTimeout
+  const spawnedTimers: ReturnType<typeof setTimeout>[] = []
+
+  try {
+    globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+      const handle = origSetTimeout(...args)
+      if (typeof args[1] === 'number' && args[1] >= 1000) handle.unref?.()
+      spawnedTimers.push(handle)
+      return handle
+    }) as typeof setTimeout
+    gm.setRequestHandler((req) => {
+      queueMicrotask(() =>
+        req.onload({
+          status: 200,
+          finalUrl: req.url,
+          responseText: JSON.stringify([[['译文', 'Hello']], null, 'en']),
+        }),
+      )
+    })
+    Object.defineProperty(globalThis, 'GM_registerMenuCommand', {
+      value: () => {},
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(globalThis, '__OT_VERSION__', {
+      value: '0.7.4',
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(globalThis, '__OT_UPDATE__', {
+      value: {
+        version: '0.7.4',
+        name: 'Open Translate',
+        namespace: 'https://github.com/652036/open-translate',
+        metaURL:
+          'https://raw.githubusercontent.com/652036/open-translate/main/userscript/open-translate.meta.js',
+        downloadURL:
+          'https://raw.githubusercontent.com/652036/open-translate/main/userscript/open-translate.user.js',
+      },
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(globalThis, 'chrome', {
+      value: {
+        runtime: {
+          id: 'userscript-test',
+          async sendMessage(msg: { type: string; data: unknown }) {
+            return { ok: true, value: await controller.runtime.send(msg as never) }
+          },
+        },
+        i18n: {
+          getUILanguage: () => 'en-US',
+        },
+      },
+      configurable: true,
+      writable: true,
+    })
+
+    document.body.innerHTML = `
+      <main>
+        <p id="para">Hello world from a readable userscript test page with enough words.</p>
+      </main>
+    `
+
+    const { Controller } = await import('../../src/userscript/controller')
+    const host = document.createElement('div')
+    const root = host.attachShadow({ mode: 'open' })
+    const body = document.createElement('div')
+    body.className = 'ot-body'
+    root.append(body)
+    document.documentElement.append(host)
+
+    const controller = new Controller(host, root)
+    let redraws = 0
+    controller.redraw = () => {
+      redraws++
+    }
+    assert.equal(await controller.mount(), true)
+
+    // Seed stored preferences with an initial local save.
+    await controller.save({ theme: 'system', locale: 'en', mode: 'dual', floating: true })
+    await flush(15)
+
+    const prefsKey = 'ot.preferences.v1'
+    const pushRemote = (patch: Record<string, unknown>, extra?: Record<string, unknown>) => {
+      const current = JSON.parse(gm.values.get(prefsKey)!)
+      const next = {
+        ...current,
+        ...extra,
+        settings: { ...current.settings, ...patch },
+      }
+      gm.triggerRemoteValue(prefsKey, JSON.stringify(next))
+    }
+
+    // 1) 'documents' stays open on unrelated remote preference changes and redraws with new settings.
+    controller.open('documents')
+    const beforeDocRedraws = redraws
+    pushRemote({
+      theme: 'dark',
+      locale: 'zh',
+      floating: false,
+      mode: 'only',
+      shortcuts: { enabled: false, bindings: {} },
+    })
+    await flush(15)
+    assert.equal(controller.screen, 'documents')
+    assert.equal(controller.s.theme, 'dark')
+    assert.equal(controller.s.locale, 'zh')
+    assert.equal(controller.s.floating, false)
+    assert.equal(controller.s.mode, 'only')
+    assert.ok(redraws > beforeDocRedraws)
+
+    // 2) 'text' stays open on remote updates and window focus refresh.
+    controller.open('text')
+    pushRemote({ theme: 'light', mode: 'dual' })
+    await flush(15)
+    assert.equal(controller.screen, 'text')
+    assert.equal(controller.s.theme, 'light')
+
+    // Simulate another tab writing storage without listener delivery, then tab focus refreshing.
+    const storedBeforeFocus = JSON.parse(gm.values.get(prefsKey)!)
+    storedBeforeFocus.settings.locale = 'en'
+    gm.values.set(prefsKey, JSON.stringify(storedBeforeFocus))
+    window.dispatchEvent(new Event('focus'))
+    await flush(15)
+    assert.equal(controller.screen, 'text')
+    assert.equal(controller.s.locale, 'en')
+
+    // 3) Pinned screens stay open and remain pinned across remote preference updates.
+    for (const screen of ['quick', 'more', 'ball', 'settings'] as const) {
+      controller.open(screen)
+      controller.pinned = true
+      pushRemote({ theme: controller.s.theme === 'dark' ? 'light' : 'dark' })
+      await flush(15)
+      assert.equal(controller.screen, screen, `pinned ${screen} should remain open`)
+      assert.equal(controller.pinned, true, `pinned ${screen} should stay pinned`)
+    }
+    controller.close()
+
+    // 4) 'allow' consent prompt closes and clears prompt on remote updates (unpinned and pinned).
+    let accepted = 0
+    controller.prompt = () => {
+      accepted++
+    }
+    controller.open('allow')
+    assert.equal(controller.screen, 'allow')
+    assert.ok(controller.prompt)
+    pushRemote({ provider: 'bing' }, { approved: '' })
+    await flush(15)
+    assert.equal(controller.screen, undefined)
+    assert.equal(controller.prompt, undefined)
+    assert.equal(accepted, 0)
+
+    controller.pinned = true
+    controller.prompt = () => {
+      accepted++
+    }
+    controller.open('allow')
+    pushRemote({ provider: 'google' })
+    await flush(15)
+    assert.equal(controller.screen, undefined)
+    assert.equal(controller.prompt, undefined)
+    assert.equal(controller.pinned, false)
+    assert.equal(accepted, 0)
+
+    // 5) Unpinned transient screens close on remote updates.
+    let modeToggle: 'dual' | 'only' = 'only'
+    for (const screen of ['quick', 'more', 'hide', 'ball'] as const) {
+      controller.open(screen)
+      assert.equal(controller.pinned, false)
+      pushRemote({ mode: modeToggle })
+      modeToggle = modeToggle === 'dual' ? 'only' : 'dual'
+      await flush(15)
+      assert.equal(controller.screen, undefined, `unpinned ${screen} should close on remote update`)
+    }
+
+    // 6) Adding a 'never' rule for the active hostname closes any screen and stops page translation.
+    controller.run('toggle', true)
+    await flush(20)
+    assert.equal(controller.page.running, true)
+
+    for (const [screen, pinned] of [
+      ['documents', false],
+      ['text', false],
+      ['quick', true],
+    ] as const) {
+      pushRemote({ rules: [] })
+      await flush(15)
+      controller.run('start', true)
+      await flush(20)
+      assert.equal(controller.page.running, true)
+      controller.open(screen)
+      controller.pinned = pinned
+
+      pushRemote({ rules: [{ domain: 'example.com', action: 'never' }] })
+      await flush(20)
+      assert.equal(controller.screen, undefined, `${screen} should close when host is blocked`)
+      assert.equal(controller.pinned, false)
+      assert.equal(controller.page.blocked, true)
+      assert.equal(controller.page.running, false)
+    }
+  } finally {
+    for (const handle of spawnedTimers) clearTimeout(handle)
+    globalThis.setTimeout = origSetTimeout
+    if (prevMenu) Object.defineProperty(globalThis, 'GM_registerMenuCommand', prevMenu)
+    else delete (globalThis as Record<string, unknown>).GM_registerMenuCommand
+    if (prevScript) Object.defineProperty(globalThis, '__OT_SCRIPT__', prevScript)
+    if (prevVersion) Object.defineProperty(globalThis, '__OT_VERSION__', prevVersion)
+    else delete (globalThis as Record<string, unknown>).__OT_VERSION__
+    if (prevUpdate) Object.defineProperty(globalThis, '__OT_UPDATE__', prevUpdate)
+    else delete (globalThis as Record<string, unknown>).__OT_UPDATE__
+    if (prevChrome) Object.defineProperty(globalThis, 'chrome', prevChrome)
+    else delete (globalThis as Record<string, unknown>).chrome
+    await dom.restore()
+    gm.restore()
+  }
+})

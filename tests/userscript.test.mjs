@@ -3906,3 +3906,109 @@ test('Rolling DOM captions keep overlay mounted with zero cancellations and clea
   })
   await subtitle.waitFor({ state: 'detached' })
 })
+
+test('Remote preference sync preserves documents, text, and pinned panels while closing allow, unpinned screens, and blocked hosts', async (t) => {
+  const { page, host, ball, popup, output, screen, button } = await fixture(t)
+  const remotePatch = (patch, extra = {}) =>
+    page.evaluate(
+      ({ patch, extra }) => {
+        const m = window.fixture
+        const current = JSON.parse(m.values['ot.preferences.v1'] || '{}')
+        const next = {
+          ...current,
+          ...extra,
+          settings: { ...(current.settings || {}), ...patch },
+        }
+        m.remote('ot.preferences.v1', next)
+      },
+      { patch, extra },
+    )
+
+  // 1) Open documents workspace, load file, translate, edit manually, then sync unrelated remote prefs.
+  await ball.click({ button: 'right' })
+  await screen('quick')
+  await button('文件').click()
+  await screen('documents')
+  await popup.locator('input[type=file]').setInputFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('The morning train arrives on time.\n'),
+  })
+  await popup.getByText('notes.txt').waitFor()
+  await button('翻译').click()
+  const editor = popup.locator('textarea')
+  await page.waitForFunction(() => {
+    const el = document
+      .querySelector('[data-open-translate=userscript]')
+      ?.shadowRoot?.querySelector('textarea')
+    return Boolean(el && el.value.includes('译文'))
+  })
+  await editor.fill('自定义校对译文')
+  await remotePatch({ theme: 'dark', mode: 'only' })
+  await screen('documents')
+  assert.equal(await host.locator('.ot-app').getAttribute('data-theme'), 'dark')
+  assert.equal(await editor.inputValue(), '自定义校对译文')
+
+  // 2) Open text workspace, translate to build history, then sync remote prefs + focus refresh.
+  await button('返回').click()
+  await screen('quick')
+  await button('文本').click()
+  await screen('text')
+  await popup.locator('textarea').fill('Hello cross-tab sync')
+  await popup.locator('button.primary').click()
+  await popup.locator('.translation').filter({ hasText: '译文 Hello cross-tab sync' }).waitFor()
+  await remotePatch({ theme: 'light', mode: 'dual' })
+  await page.evaluate(() => {
+    const m = window.fixture
+    const current = JSON.parse(m.values['ot.preferences.v1'] || '{}')
+    current.settings = { ...(current.settings || {}), floating: true, mode: 'only' }
+    m.values['ot.preferences.v1'] = JSON.stringify(current)
+    window.dispatchEvent(new Event('focus'))
+  })
+  await screen('text')
+  assert.equal(await popup.locator('textarea').inputValue(), 'Hello cross-tab sync')
+  await popup.locator('.translation').filter({ hasText: '译文 Hello cross-tab sync' }).waitFor()
+
+  // 3) Pinned quick panel remains open and pinned across remote preference updates.
+  await button('返回').click()
+  await screen('quick')
+  const pin = popup.locator('.ot-pin')
+  await pin.click()
+  assert.equal(await pin.getAttribute('aria-pressed'), 'true')
+  await remotePatch({ theme: 'dark' })
+  await screen('quick')
+  assert.equal(await pin.getAttribute('aria-pressed'), 'true')
+
+  // 4) Unpinned quick panel closes on remote preference updates.
+  await pin.click()
+  assert.equal(await pin.getAttribute('aria-pressed'), 'false')
+  await remotePatch({ theme: 'light' })
+  await popup.waitFor({ state: 'detached' })
+
+  // 5) 'allow' consent prompt closes on remote preference updates.
+  await remotePatch({}, { approved: '' })
+  await page.keyboard.press('Alt+a')
+  await screen('allow')
+  await remotePatch({ provider: 'bing' })
+  await popup.waitFor({ state: 'detached' })
+
+  // 6) Remote 'never' rule for active hostname closes open documents workspace and stops page translation.
+  await remotePatch({ provider: 'google' })
+  await ball.click()
+  await output.first().waitFor()
+  await ball.click({ button: 'right' })
+  await screen('quick')
+  await button('文件').click()
+  await screen('documents')
+  await page.evaluate(() => {
+    const m = window.fixture
+    const current = JSON.parse(m.values['ot.preferences.v1'] || '{}')
+    current.settings = {
+      ...(current.settings || {}),
+      rules: [{ action: 'never', domain: location.hostname }],
+    }
+    m.remote('ot.preferences.v1', current)
+  })
+  await popup.waitFor({ state: 'detached' })
+  await output.first().waitFor({ state: 'detached' })
+})

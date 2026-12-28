@@ -18466,6 +18466,9 @@ registerProcessor(
         this.open("more"), updates.check(), this.root.querySelector(".ot-update")?.scrollIntoView({ block: "nearest" });
       });
     }
+    shouldCloseOnRemote(config) {
+      return this.screen ? matchingRule(config.settings.rules, location.hostname)?.action === "never" || this.screen === "allow" ? !0 : !this.pinned && this.screen !== "documents" && this.screen !== "text" : !1;
+    }
     async mount() {
       let action = await mountPage({
         externalControl: !0,
@@ -18475,8 +18478,8 @@ registerProcessor(
         },
         changed: this.observeState
       });
-      return action ? (this.action = action, this.runtime.onChange = (_3, remote) => {
-        remote && this.close(), this.redraw(), this.applied = action("settings"), this.applied.catch(this.error);
+      return action ? (this.action = action, this.runtime.onChange = (config, remote) => {
+        remote && this.shouldCloseOnRemote(config) ? this.close() : this.redraw(), this.applied = action("settings"), this.applied.catch(this.error);
       }, this.menus(), updates.start(
         () => {
           (this.screen === "more" || this.screen === "quick") && this.redraw();
