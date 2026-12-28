@@ -4,7 +4,13 @@ import { mountPage } from '../content/page'
 import { useScriptBridge } from '../shared/platform'
 import { choose, matchingRule, type Settings } from '../shared/settings'
 import { matchUserscriptCommand } from '../shared/shortcuts'
-import { confirmProvider, type Action, type PageState, type Protocol } from '../shared/messages'
+import {
+  confirmProvider,
+  type Action,
+  type Config,
+  type PageState,
+  type Protocol,
+} from '../shared/messages'
 import { explain } from '../shared/errors'
 import { ManagerRuntime, dockKey, write } from './runtime'
 import { getDock, type DockPatch } from './dock'
@@ -264,6 +270,12 @@ export class Controller {
       this.root.querySelector('.ot-update')?.scrollIntoView({ block: 'nearest' })
     })
   }
+  private shouldCloseOnRemote(config: Config) {
+    if (!this.screen) return false
+    if (matchingRule(config.settings.rules, location.hostname)?.action === 'never') return true
+    if (this.screen === 'allow') return true
+    return !this.pinned && this.screen !== 'documents' && this.screen !== 'text'
+  }
   async mount() {
     const action = await mountPage({
       externalControl: true,
@@ -276,9 +288,9 @@ export class Controller {
     })
     if (!action) return false
     this.action = action
-    this.runtime.onChange = (_, remote) => {
-      if (remote) this.close()
-      this.redraw()
+    this.runtime.onChange = (config, remote) => {
+      if (remote && this.shouldCloseOnRemote(config)) this.close()
+      else this.redraw()
       this.applied = action('settings')
       this.applied.catch(this.error)
     }
