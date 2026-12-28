@@ -410,7 +410,7 @@ export class Reader {
             /^(Helium|Neon)$/.test(name) && new RegExp('\\b' + name + '\\b', 'i').test(item.text),
         )
       )
-        return { senses: ['ai'] }
+        return { senses: ['ai', 'model-alias'] }
       return
     }
     if (independentPosts() || (!local && !this.s.profiles[this.s.provider]?.pageContext)) return

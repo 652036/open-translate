@@ -286,8 +286,18 @@ export function resolveSenses(
         )
           return word
       } else if (key === 'helium' || key === 'neon') {
-        // Leave full model names and chemistry prose to their own handlers.
-        if (/\b(?:Gemini|Claude|GPT) $/i.test(prefix) || /^\s+(?:High|Pro|Flash|Ultra)\b/.test(suffix))
+        // Leave full model names, chemistry prose, determiner phrases, and adjectival collocations to MT.
+        const capitalized = /^[A-Z]/.test(word)
+        const hasAlias = !!aliases?.size || !!hints?.includes('model-alias')
+        if (
+          (!capitalized && !hasAlias) ||
+          /\b(?:Gemini|Claude|GPT) $/i.test(prefix) ||
+          /\b(?:a|an|the|this|that|these|those|some|any|my|your|its|our|their)\s+$/i.test(prefix) ||
+          /^\s+(?:High|Pro|Flash|Ultra)\b/.test(suffix) ||
+          /^\s+(?:green|blue|red|pink|orange|yellow|purple|violet|cyan|magenta|white|glow(?:ing)?|light(?:s|ing)?|sign(?:s)?|lamp(?:s)?|tube(?:s)?|color(?:s|ed)?|colour(?:s|ed)?|aesthetic(?:s)?|palette|vibe(?:s)?|style|paint|ink|dye|accent(?:s)?|highlight(?:s)?|border(?:s)?|text|theme|gas(?:es)?|balloon(?:s)?|floating|float(?:s|ed)?|filled|tank(?:s)?|cylinder(?:s)?|atom(?:s)?|isotope(?:s)?|plasma|laser(?:s)?|leak(?:s|ing)?|voice)\b/i.test(
+            suffix,
+          )
+        )
           return word
       } else {
         if (
@@ -298,7 +308,7 @@ export function resolveSenses(
           return word
         if (
           /^\s+[a-z]+/i.test(suffix) &&
-          !/^\s+(?:is|was|has|had|will|can|may|must|should|would|and|or|in|by|at|from|of|on|to|for|with|that|which|itself|too|again|today|here|there|opened|closed|failed|worked|runs|changed|works)\b/i.test(
+          !/^\s+(?:is|was|has|had|will|can|may|must|should|would|and|or|in|by|at|from|on|to|for|with|that|which|itself|too|again|today|here|there|opened|closed|failed|worked|runs|changed|works)\b/i.test(
             suffix,
           )
         )
