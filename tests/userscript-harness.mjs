@@ -29,6 +29,22 @@ function installManager({ values, translations, simulateTabs }) {
   const listeners = new Map()
   const commands = {}
   const requests = []
+  const pendingTimers = new Map()
+  const nativeSetTimeout = window.setTimeout.bind(window)
+  const nativeClearTimeout = window.clearTimeout.bind(window)
+  window.setTimeout = (fn, delay = 0, ...args) => {
+    const ms = Number(delay) || 0
+    const id = nativeSetTimeout(() => {
+      pendingTimers.delete(id)
+      if (typeof fn === 'function') fn(...args)
+    }, ms)
+    pendingTimers.set(id, { fn, ms, args })
+    return id
+  }
+  window.clearTimeout = (id) => {
+    pendingTimers.delete(id)
+    return nativeClearTimeout(id)
+  }
   const m = (window.fixture = {
     values,
     requests,
@@ -38,6 +54,27 @@ function installManager({ values, translations, simulateTabs }) {
     cancelled: 0,
     hold: false,
     held: new Set(),
+    flushFrames(count = 2) {
+      return new Promise((resolve) => {
+        const step = (remaining) =>
+          remaining <= 0 ? resolve() : requestAnimationFrame(() => step(remaining - 1))
+        step(count)
+      })
+    },
+    async settle(maxDelay = 500, passes = 2) {
+      await this.flushFrames(2)
+      for (let pass = 0; pass < passes; pass++) {
+        const due = [...pendingTimers.entries()].filter(([, entry]) => entry.ms <= maxDelay)
+        if (!due.length) break
+        for (const [id, entry] of due) {
+          if (!pendingTimers.has(id)) continue
+          pendingTimers.delete(id)
+          nativeClearTimeout(id)
+          if (typeof entry.fn === 'function') entry.fn(...entry.args)
+        }
+        await this.flushFrames(2)
+      }
+    },
     release() {
       this.hold = false
       const replies = [...this.held]
@@ -195,6 +232,9 @@ export async function setup(
   const requests = () => page.evaluate(() => window.fixture.requests)
   const command = (label) => page.evaluate((label) => window.fixture.commands[label](), label)
   const screen = (name) => host.locator('[data-screen="' + name + '"]').waitFor()
+  const flushFrames = (count = 2) => page.evaluate((n) => window.fixture.flushFrames(n), count)
+  const settle = (maxDelay = 500, passes = 2) =>
+    page.evaluate(([ms, p]) => window.fixture.settle(ms, p), [maxDelay, passes])
   const close = async () => {
     await ctx.close()
     assert.deepEqual(errors, [])
@@ -213,6 +253,8 @@ export async function setup(
     screen,
     requests,
     command,
+    flushFrames,
+    settle,
     reload,
     close,
   }

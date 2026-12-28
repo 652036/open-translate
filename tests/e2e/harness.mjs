@@ -2,6 +2,17 @@ import { launch } from './browser.mjs'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 
+export async function flushFrames(page, count = 2) {
+  await page.evaluate(
+    (n) =>
+      new Promise((resolve) => {
+        const step = (remaining) =>
+          remaining <= 0 ? resolve() : requestAnimationFrame(() => step(remaining - 1))
+        step(n)
+      }),
+    count,
+  )
+}
 export async function eventually(check, ms = 6000) {
   const end = Date.now() + ms
   let result

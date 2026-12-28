@@ -43,6 +43,22 @@ const YIELD_LINES = 4096
 const YIELD_CHARS = 256 * 1024
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
+let scanSteps = 0
+let trackScanSteps = false
+
+export function measureMarkdownScan<T>(fn: () => T): { value: T; steps: number } {
+  const prevEnabled = trackScanSteps
+  const prevSteps = scanSteps
+  trackScanSteps = true
+  scanSteps = 0
+  try {
+    return { value: fn(), steps: scanSteps }
+  } finally {
+    trackScanSteps = prevEnabled
+    scanSteps = prevSteps
+  }
+}
+
 type BacktickIndex = {
   runs: Map<number, number[]>
   cursors: Map<number, number>
@@ -52,8 +68,12 @@ function buildBacktickIndex(text: string, from: number): BacktickIndex {
   const runs = new Map<number, number[]>()
   let i = text.indexOf('`', from)
   while (i >= 0) {
+    if (trackScanSteps) scanSteps++
     let end = i + 1
-    while (end < text.length && text.charCodeAt(end) === 96) end++
+    while (end < text.length && text.charCodeAt(end) === 96) {
+      if (trackScanSteps) scanSteps++
+      end++
+    }
     const len = end - i
     let list = runs.get(len)
     if (!list) {
@@ -75,12 +95,16 @@ function scanCodeSpan(text: string, start: number, index?: BacktickIndex): numbe
     const list = index.runs.get(tickLen)
     if (!list) return -1
     let cursor = index.cursors.get(tickLen) ?? 0
-    while (cursor < list.length && list[cursor] < tickEnd) cursor++
+    while (cursor < list.length && list[cursor] < tickEnd) {
+      if (trackScanSteps) scanSteps++
+      cursor++
+    }
     index.cursors.set(tickLen, cursor)
     return cursor < list.length ? list[cursor] + tickLen : -1
   }
   let i = tickEnd
   while (i < text.length) {
+    if (trackScanSteps) scanSteps++
     if (text.charCodeAt(i) === 96) {
       let runEnd = i
       while (runEnd < text.length && text.charCodeAt(runEnd) === 96) runEnd++
@@ -165,6 +189,7 @@ function buildParenRunCache(text: string, runStart: number): ParenRunCache {
   const stack: number[] = []
   let k = runStart
   while (k < text.length) {
+    if (trackScanSteps) scanSteps++
     const ch = text[k]
     if (ch === ' ' || ch === '\t') break
     if (ch === '\\' && k + 1 < text.length) {
@@ -194,6 +219,7 @@ function findUnescapedDelim(text: string, delim: string, from: number, state?: I
   let j = from
   let found = -1
   while (j < text.length) {
+    if (trackScanSteps) scanSteps++
     const ch = text[j]
     if (ch === '\\' && j + 1 < text.length) {
       j += 2
@@ -262,6 +288,7 @@ function scanInlineDestination(text: string, start: number, state?: InlineScanSt
       normalStart = j
       let parenDepth = 0
       while (j < text.length) {
+        if (trackScanSteps) scanSteps++
         const ch = text[j]
         if (ch === '\\' && j + 1 < text.length) {
           j += 2
@@ -341,6 +368,7 @@ export function protectMarkdown(text: string, inTableCell = false) {
   let literalStart = 0
   let i = 0
   while (i < text.length) {
+    if (trackScanSteps) scanSteps++
     const ch = text[i]
     let end = -1
     if (ch === '⟦') {
@@ -399,6 +427,7 @@ function parseTableRow(line: string): ParsedTableRow | null {
   let backtickIndex: BacktickIndex | undefined
   let i = 0
   while (i < line.length) {
+    if (trackScanSteps) scanSteps++
     const ch = line[i]
     if (ch === '\\' && i + 1 < line.length) {
       i += 2

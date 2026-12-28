@@ -19,6 +19,20 @@ async function fixture(t, options) {
   })
   return result
 }
+async function flushFrames(page, count = 2) {
+  await page.evaluate((n) => window.fixture.flushFrames(n), count)
+}
+async function settle(page, maxDelay = 500, passes = 2) {
+  await page.evaluate(([ms, p]) => window.fixture.settle(ms, p), [maxDelay, passes])
+}
+async function eventually(page, check, ms = 6000) {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    if (await check()) return
+    await flushFrames(page, 1)
+  }
+  assert.ok(await check(), 'Timed out waiting for ' + check.toString().slice(0, 150))
+}
 async function boxCenter(ball) {
   const { x, y, width, height } = await ball.boundingBox()
   return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
@@ -228,7 +242,7 @@ test('Touch tap translates and restores, long press and drag open settings witho
   await touch('touchStart', point)
   await screen('quick')
   await touch('touchEnd')
-  await page.waitForTimeout(220)
+  await flushFrames(page)
   await checkFit(f)
   await button('关闭').tap()
   await touch('touchStart', point)
@@ -437,18 +451,19 @@ test('Progress respects reduced motion, clears after failure and stays absent on
 
 test('Cancelling during translation ignores delayed manager callbacks, revocation and blocked sites stop work', async (t) => {
   const { page, ball, requests, output, reload, command, button, screen } = await fixture(t)
-  await page.evaluate(() => Object.assign(window.fixture, { delay: 700, late: true }))
+  await page.evaluate(() => Object.assign(window.fixture, { hold: true, late: true }))
   await ball.click()
-  await page.waitForFunction(() => window.fixture.requests.length === 3)
+  await page.waitForFunction(() => window.fixture.held.size === 3)
   await ball.and(page.locator('[aria-busy=true]')).waitFor()
   const progress = page.locator('[data-open-translate=progress]')
   await progress.nth(2).waitFor()
   await ball.click()
   await page.waitForFunction(() => window.fixture.cancelled > 0)
   assert.equal(await progress.count(), 0)
-  await page.waitForTimeout(760)
+  await page.evaluate(() => window.fixture.release())
+  await flushFrames(page)
   assert.equal(await output.count(), 0)
-  await page.evaluate(() => (window.fixture.delay = 5))
+  await page.evaluate(() => Object.assign(window.fixture, { delay: 5, late: false }))
   await ball.click()
   await output.nth(2).waitFor()
   await page.evaluate(() => {
@@ -496,7 +511,7 @@ test('VPN interruptions resume with one request even without an online event', a
   })
   await ball.tap()
   await page.waitForFunction(() => window.fixture.held.size === 1)
-  await page.waitForTimeout(120)
+  await settle(page, 200)
   assert.equal((await requests()).length, 5)
   assert.equal(await page.evaluate(() => window.fixture.release()), 1)
   await output.nth(7).waitFor()
@@ -514,7 +529,7 @@ test('Offline pages wait for connectivity, reuse successes and respect manual st
   await ball.click()
   await host.locator('.ot-flag').waitFor()
   await output.nth(1).waitFor()
-  await page.waitForTimeout(2200)
+  await settle(page, 2500)
   assert.equal((await requests()).length, 3)
   await ctx.setOffline(false)
   await output.nth(2).waitFor()
@@ -534,7 +549,7 @@ test('Offline pages wait for connectivity, reuse successes and respect manual st
   await ball.click()
   const count = (await requests()).length
   await ctx.setOffline(false)
-  await page.waitForTimeout(2200)
+  await settle(page, 2500)
   assert.equal((await requests()).length, count)
   assert.equal(await output.count(), 0)
 })
@@ -1069,7 +1084,7 @@ test('Google minute limit survives reload. Restoring the page cancels queued req
   )
   await ball.click()
   await output.first().waitFor()
-  await page.waitForTimeout(320)
+  await settle(page, 600)
   assert.equal((await requests()).length, 1)
   const times = await page.evaluate(() =>
     Object.entries(window.fixture.values)
@@ -1081,7 +1096,7 @@ test('Google minute limit survives reload. Restoring the page cancels queued req
   await ball.click()
   await output.first().waitFor({ state: 'detached' })
   await page.clock.setFixedTime(new Date(now + 300))
-  await page.waitForTimeout(320)
+  await settle(page, 600)
   assert.equal((await requests()).length, 1)
   // Simulate 99 recent requests from another tab, then recreate the document.
   await page.evaluate(
@@ -1091,7 +1106,7 @@ test('Google minute limit survives reload. Restoring the page cancels queued req
   )
   await reload()
   await ball.click()
-  await page.waitForTimeout(380)
+  await settle(page, 600)
   assert.equal((await requests()).length, 0)
   await page.clock.setFixedTime(new Date(now + 550))
   await output.nth(1).waitFor()
@@ -1117,9 +1132,9 @@ test('Google queued subtitles discard expired cues and resume with the current l
   )
   await ball.click({ button: 'right' })
   await popup.getByRole('switch', { name: '双语字幕' }).click()
-  await page.waitForTimeout(520)
+  await settle(page, 600)
   await page.locator('.ytp-caption-segment').evaluate((el) => (el.textContent = 'Current line'))
-  await page.waitForTimeout(520)
+  await settle(page, 600)
   assert.equal((await requests()).length, 0)
   await page.clock.setFixedTime(new Date(now + 250))
   await page.locator('[data-open-translate=captions] div').filter({ hasText: 'Current line' }).waitFor()
@@ -1169,11 +1184,11 @@ test('Google tabs settle simultaneous claims on the last slot, even with delayed
   }
   await Promise.all([first.ball.click(), second.ball.click()])
   await Promise.race([first.output.waitFor(), second.output.waitFor()])
-  await first.page.waitForTimeout(420)
+  await Promise.all([settle(first.page, 600), settle(second.page, 600)])
   assert.equal((await first.requests()).length + (await second.requests()).length, 1)
   for (const { page } of [first, second]) await page.clock.setFixedTime(new Date(now + 250))
   await Promise.all([first.output.waitFor(), second.output.waitFor()])
-  await first.page.waitForTimeout(80)
+  await Promise.all([settle(first.page, 200), settle(second.page, 200)])
   assert.equal((await first.requests()).length, 1)
   assert.equal((await second.requests()).length, 1)
 })
@@ -1202,9 +1217,8 @@ test('Google asks the manager for live counts when per-page GM values have not s
   const count = () =>
     Array.from(tabStore.values()).reduce((n, page) => n + (page.google?.starts?.length ?? 0), 0)
   await Promise.all(tabs.map((tab) => tab.ball.click()))
-  const end = Date.now() + 6000
-  while (count() < 3 && Date.now() < end) await tabs[0].page.waitForTimeout(60)
-  await tabs[0].page.waitForTimeout(300)
+  await eventually(tabs[0].page, () => count() >= 3)
+  await Promise.all(tabs.map((tab) => settle(tab.page, 600)))
   assert.equal(count(), 3)
   assert.equal((await Promise.all(tabs.map((tab) => tab.requests()))).flat().length, 3)
   await Promise.all(tabs.map((tab) => tab.page.clock.setFixedTime(new Date(now + 250))))
@@ -1242,7 +1256,7 @@ test('Closing an active tab retains its last Google request until it ages out', 
   const next = await fixture(t, { tabStore, html, values })
   await next.page.clock.setFixedTime(new Date(now))
   await next.ball.click()
-  await next.page.waitForTimeout(360)
+  await settle(next.page, 600)
   assert.equal((await next.requests()).length, 0)
   await next.page.clock.setFixedTime(new Date(now + 250))
   await next.output.waitFor()
@@ -1592,7 +1606,7 @@ test('X smart mode waits for the feed and keeps linked names, tickers, emoji and
     values: xSettings({ enhance: false }),
   })
   await ball.click()
-  await page.waitForTimeout(250)
+  await settle(page, 400)
   assert.equal((await requests()).length, 0)
   await page.locator('main').evaluate((el) => {
     el.insertAdjacentHTML(
@@ -1655,12 +1669,13 @@ test('X recycled rows discard late results and expansion survives only mode with
     html,
     values: xSettings({ mode: 'only' }),
   })
-  await page.evaluate(() => Object.assign(window.fixture, { delay: 800, late: true }))
+  await page.evaluate(() => Object.assign(window.fixture, { hold: true, late: true }))
   await ball.click()
-  await page.waitForFunction(() => window.fixture.requests.length === 2)
+  await page.waitForFunction(() => window.fixture.held.size === 2)
   const progress = page.locator('[data-open-translate=progress]')
   await progress.nth(1).waitFor()
   await page.evaluate(() => {
+    window.fixture.hold = false
     window.fixture.delay = 5
     document.querySelector('#removed').remove()
     const text = document.querySelector('#body')
@@ -1676,7 +1691,8 @@ test('X recycled rows discard late results and expansion survives only mode with
   assert.ok(await page.locator('#body span').isVisible())
   await page.locator('#body button').click()
   await body.filter({ hasText: '译文 New intro expanded.' }).waitFor()
-  await page.waitForTimeout(850)
+  await page.evaluate(() => window.fixture.release())
+  await flushFrames(page)
   assert.equal(await output.count(), 0)
   assert.equal(await body.innerText(), '译文 New intro expanded.')
   await page.locator('time').evaluate((el) => (el.textContent = '8h'))
@@ -2101,7 +2117,7 @@ Have a good day.</div></article></main></html>`,
   const preview = controls.locator('.original')
   await page.keyboard.down('Alt')
   await post.hover()
-  await page.waitForTimeout(410)
+  await settle(page, 500)
   assert.equal(await preview.count(), 0)
   await page.keyboard.up('Alt')
   await page.mouse.move(1, 1)
@@ -2115,7 +2131,7 @@ Have a good day.</div></article></main></html>`,
   await preview.waitFor({ state: 'detached' })
   await page.keyboard.down('Shift')
   await page.locator('[data-testid=User-Name]').hover()
-  await page.waitForTimeout(420)
+  await settle(page, 500)
   await page.keyboard.up('Shift')
   assert.equal((await requests()).length, 1)
   await ball.click()
@@ -2134,12 +2150,12 @@ test('Hover modifier supports Ctrl for a single paragraph, cancels pending hover
   await page.keyboard.down('Control')
   await page.locator('#one').hover()
   await page.keyboard.up('Control')
-  await page.waitForTimeout(390)
+  await settle(page, 500)
   assert.equal(await output.count(), 0)
   assert.equal(await page.locator('#one').innerText(), 'Only a few steps away.')
   await page.keyboard.down('Control')
   await page.locator('textarea').hover()
-  await page.waitForTimeout(390)
+  await settle(page, 500)
   assert.equal(await output.count(), 0)
   await page.locator('#rich').hover()
   await output.waitFor()
@@ -2498,7 +2514,7 @@ async function returnToList(t, { x = false, legacy = false, interrupt = false, r
   await page.goBack()
   await page.waitForFunction(() => window.rebuilt)
   if (!interrupt && !replaced) await ready.waitFor()
-  await page.waitForTimeout(240)
+  await settle(page, 400)
   assert.deepEqual(await page.evaluate(() => [history.state, history.scrollRestoration]), [
     { list: true },
     'manual',
@@ -2649,7 +2665,7 @@ test('X replaces a pending collapsed preview after a class-only expansion in onl
   const preview = page.locator('#preview')
   await preview.locator('.text').filter({ hasText: '才能看到的结尾' }).waitFor()
   await page.evaluate(() => window.fixture.release())
-  await page.waitForTimeout(160)
+  await flushFrames(page)
   assert.equal(await preview.locator('.text').count(), 1)
   assert.ok(await preview.evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
   assert.deepEqual(
@@ -3076,7 +3092,7 @@ test('X modern profile follows late metadata, navigation, edits and removal whil
     history.pushState({}, '', '/field_notes/media')
     document.querySelector('main').append(document.createElement('br'))
   })
-  await page.waitForTimeout(220)
+  await settle(page, 400)
   assert.deepEqual(await requests(), [])
   await page.locator('#meta').evaluate((a) => (a.href = '/field_notes/about'))
   await bio.filter({ hasText: '译文 Sharing' }).waitFor()
@@ -3095,7 +3111,7 @@ test('X modern profile follows late metadata, navigation, edits and removal whil
     window.fixture.release()
     document.querySelector('#bio').textContent = 'Account from another screen'
   })
-  await page.waitForTimeout(220)
+  await settle(page, 400)
   assert.equal(await bio.innerText(), 'Account from another screen')
   assert.deepEqual(
     (await requests()).map((r) => r.text),
@@ -3132,7 +3148,7 @@ test('X profile permits named descriptions in clickable headers without exposing
       },
       [attr, val],
     )
-    await page.waitForTimeout(210)
+    await settle(page, 400)
   }
   assert.deepEqual(
     (await requests()).map((r) => r.text),
@@ -3585,7 +3601,7 @@ test('A single mobile tap links X video captions, restores the page and respects
   await ball.tap()
   await overlay.waitFor({ state: 'detached' })
   await source.evaluate((el) => (el.textContent = 'While stopped.'))
-  await page.waitForTimeout(280)
+  await settle(page, 400)
   assert.deepEqual((await requests()).map((r) => r.text).sort(), [
     'Only visible captions.',
     'Watch the film.',
@@ -3600,7 +3616,7 @@ test('A single mobile tap links X video captions, restores the page and respects
   await ball.tap()
   await source.evaluate((el) => (el.textContent = 'Manual opt out.'))
   await ball.tap()
-  await page.waitForTimeout(370)
+  await settle(page, 500)
   assert.ok(!(await requests()).some((r) => /Private|opt out/.test(r.text)))
   assert.equal(await page.evaluate(() => window.audioStarts), 0)
   await ball.click({ button: 'right' })
@@ -3636,7 +3652,7 @@ test('Reader leaves disabled player, custom and meeting caption regions alone', 
     })
     await ball.click()
     await output.first().waitFor()
-    await page.waitForTimeout(350)
+    await settle(page, 500)
     assert.deepEqual(
       (await requests()).map((r) => r.text),
       ['Read the article.'],
@@ -3773,17 +3789,17 @@ test('No lookahead while paused, on live or hidden tracks, or when disabled', as
     [{}, { mode: 'hidden' }],
   ]) {
     const { page, overlay, starts, tick } = await timedPlayer(t, settings, options)
-    await page.waitForTimeout(240)
+    await settle(page, 400)
     assert.deepEqual(await starts(), [])
     await tick(1.25)
     if (options.mode === 'hidden') {
-      await page.waitForTimeout(320)
+      await settle(page, 400)
       assert.equal(await overlay.count(), 0)
       assert.deepEqual(await starts(), [])
       continue
     }
     await overlay.filter({ hasText: 'First line.' }).waitFor()
-    await page.waitForTimeout(230)
+    await settle(page, 400)
     assert.deepEqual(await starts(), ['First line.'])
   }
 })
@@ -3851,7 +3867,7 @@ test('Rolling DOM captions keep overlay mounted with zero cancellations and clea
   await ball.click({ button: 'right' })
   await popup.getByRole('switch', { name: '双语字幕' }).click()
   await page.evaluate(() => {
-    window.fixture.delay = 350
+    window.fixture.hold = true
     window.captionStats = { seen: false, blanks: 0, updates: [] }
     const check = () => {
       const host = document.querySelector('[data-open-translate=captions]')
@@ -3879,14 +3895,29 @@ test('Rolling DOM captions keep overlay mounted with zero cancellations and clea
     'flickering',
     'issues',
   ]
+  const subtitle = page.locator('[data-open-translate=captions] div')
   for (let i = 0; i < words.length; i++) {
     const text = words.slice(0, i + 1).join(' ')
     await page.locator('.ytp-caption-segment').evaluate((el, value) => {
       el.textContent = value
     }, text)
-    if (i < words.length - 1) await page.waitForTimeout(250)
+    if (i === 0 || i === 4) {
+      await settle(page, 300)
+      await page.waitForFunction(() => window.fixture.held.size > 0)
+      await page.evaluate(() => {
+        window.fixture.release()
+        window.fixture.hold = true
+      })
+      await subtitle.filter({ hasText: '译文 ' + text }).waitFor()
+      await flushFrames(page)
+    } else if (i === words.length - 1) {
+      await settle(page, 300)
+      await page.waitForFunction(() => window.fixture.held.size > 0)
+      await page.evaluate(() => window.fixture.release())
+    } else {
+      await flushFrames(page, 1)
+    }
   }
-  const subtitle = page.locator('[data-open-translate=captions] div')
   await subtitle.filter({ hasText: '译文 ' + words.join(' ') }).waitFor()
   const stats = await page.evaluate(() => {
     window.captionStats.stop = true

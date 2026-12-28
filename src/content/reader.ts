@@ -107,6 +107,7 @@ export class Reader {
   private renderQueue: RenderEntry[] = []
   private renderFrame = 0
   private renderTimeout?: ReturnType<typeof setTimeout>
+  private flushes = 0
   private observer = new MutationObserver((records) => this.onMutation(records))
   private viewport = new IntersectionObserver(
     (records) => {
@@ -147,6 +148,7 @@ export class Reader {
       failed,
       lastError: this.lastError,
       scope: this.s.scope,
+      flushes: this.flushes,
     }
   }
   private routeKey() {
@@ -957,6 +959,7 @@ export class Reader {
       }
     })
     if (this.running) this.checkDeferred(false)
+    this.flushes++
   }
   stop() {
     const resume =

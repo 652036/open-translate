@@ -3,7 +3,10 @@ import { readFile } from 'node:fs/promises'
 import { firefox } from 'playwright'
 import { setup } from './userscript-harness.mjs'
 // This exercises the engine with a simulated manager, not a Firefox add-on install.
-const browser = await firefox.launch({ headless: true })
+const browser = await firefox.launch({
+  executablePath: process.env.FIREFOX_PATH,
+  headless: true,
+})
 try {
   const { ball, host, screen, output, requests, button, popup, page, close } = await setup(browser, {
     csp: true,

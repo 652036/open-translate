@@ -20,6 +20,7 @@ export type PageState = {
   scope: Settings['scope']
   detected?: Lang
   host: string
+  flushes?: number
 }
 export type Action =
   | 'toggle'

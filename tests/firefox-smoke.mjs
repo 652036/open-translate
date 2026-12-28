@@ -123,17 +123,26 @@ try {
   const tab = '\ue004',
     enter = '\ue007'
   await keys(tab)
-  await until(context, 'document.activeElement.hasAttribute("data-open-translate")')
+  await until(context, 'document.activeElement?.getAttribute("data-ot-focus") === "float"')
   await keys(enter)
-  await delay(250)
+  await until(
+    context,
+    '(() => { const h = document.querySelector("[data-open-translate=controls]"); return h?.getAttribute("data-ot-panel") === "consent" && h?.getAttribute("data-ot-ready") === "true"; })()',
+  )
   const { data } = await command('browsingContext.captureScreenshot', { context })
   await writeFile('test-results/firefox.png', Buffer.from(data, 'base64'))
-  await keys(tab, tab, tab, enter)
+  for (let i = 0; i < 6; i++) {
+    if (await evaluate(context, 'document.activeElement?.getAttribute("data-ot-focus") === "services"'))
+      break
+    await keys(tab)
+  }
+  await until(context, 'document.activeElement?.getAttribute("data-ot-focus") === "services"')
+  await keys(enter)
   let workspace
   for (let i = 0; i < 30 && !workspace; i++) {
-    await delay(160)
     const tree = await command('browsingContext.getTree')
     workspace = tree.contexts.find((t) => t.url.endsWith('/app.html#services'))
+    if (!workspace) await delay(160)
   }
   assert.ok(workspace)
   console.log('Service configuration opened from the translation control')

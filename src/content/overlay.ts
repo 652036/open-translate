@@ -85,6 +85,10 @@ export class Overlay {
   private clearSlot(slot: 'float' | 'panel' | 'quick' | 'originalTip' | 'toast' | 'capture') {
     this[slot]?.remove()
     this[slot] = undefined
+    if (slot === 'panel') {
+      delete this.host.dataset.otPanel
+      delete this.host.dataset.otReady
+    }
   }
   private clearToast() {
     clearTimeout(this.timer)
@@ -96,6 +100,14 @@ export class Overlay {
     this.host.translate = false
     const root = this.host.attachShadow({ mode: 'closed' })
     addSheet(root, sheet)
+    this.wrap.addEventListener('focusin', (e) => {
+      const action = (e.target as HTMLElement | null)?.dataset?.action
+      if (action) this.host.dataset.otFocus = action
+      else delete this.host.dataset.otFocus
+    })
+    this.wrap.addEventListener('focusout', () => {
+      delete this.host.dataset.otFocus
+    })
     root.append(this.wrap)
     document.documentElement.append(this.host)
     document.addEventListener(
@@ -130,6 +142,7 @@ export class Overlay {
     if (!s.floating) return
     const title = running ? this.t('显示原文', 'Show original') : this.t('翻译网页', 'Translate page')
     this.float = button(this.t('译', 'A文'), toggle, 'float' + (running ? ' on' : ''))
+    this.float.dataset.action = 'float'
     this.float.title = toggleShortcut ? title + ' · ' + toggleShortcut : title
     this.float.setAttribute('aria-label', title)
     this.wrap.append(this.float)
@@ -171,22 +184,25 @@ export class Overlay {
     this.wrap.append(this.quick)
     position(this.quick, rect)
   }
-  private card(title: string) {
+  private card(title: string, kind = 'card') {
     this.dismiss()
     const panel = element('div', 'panel')
     panel.setAttribute('role', 'dialog')
     panel.setAttribute('aria-label', title)
     const heading = element('div', 'heading')
     const close = button('×', () => this.dismiss(), 'close')
+    close.dataset.action = 'close'
     close.setAttribute('aria-label', this.t('关闭', 'Close'))
     heading.append(element('span', '', title), close)
     panel.append(heading)
     this.wrap.append(panel)
     this.panel = panel
+    this.host.dataset.otPanel = kind
+    delete this.host.dataset.otReady
     return panel
   }
   voicePrompt(accept: () => void) {
-    const panel = this.card(this.t('英语声音翻译', 'Translate English audio'))
+    const panel = this.card(this.t('英语声音翻译', 'Translate English audio'), 'voice')
     const provider = engine(this.s.provider).name
     const destination =
       this.s.target === 'en' || this.s.provider === 'native'
@@ -216,9 +232,10 @@ export class Overlay {
     )
     panel.append(controls)
     position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0))
+    this.host.dataset.otReady = 'true'
   }
   consent(accept: () => void) {
-    const panel = this.card('Open Translate')
+    const panel = this.card('Open Translate', 'consent')
     const provider = engine(this.s.provider).name
     panel.append(
       element(
@@ -231,22 +248,24 @@ export class Overlay {
       ),
     )
     const buttons = element('div', 'buttons')
-    buttons.append(
-      button(
-        this.t('同意并翻译', 'Allow & translate'),
-        () => {
-          this.dismiss()
-          accept()
-        },
-        'primary',
-      ),
-      button(this.t('选择服务', 'Choose service'), () => {
+    const allow = button(
+      this.t('同意并翻译', 'Allow & translate'),
+      () => {
         this.dismiss()
-        void rpc('open', { page: 'services' })
-      }),
+        accept()
+      },
+      'primary',
     )
+    allow.dataset.action = 'allow'
+    const services = button(this.t('选择服务', 'Choose service'), () => {
+      this.dismiss()
+      void rpc('open', { page: 'services' })
+    })
+    services.dataset.action = 'services'
+    buttons.append(allow, services)
     panel.append(buttons)
     position(panel, new DOMRect(innerWidth / 2 - 177, innerHeight / 2 - 100, 0, 0))
+    this.host.dataset.otReady = 'true'
   }
   async preview(
     text: string,
@@ -257,7 +276,7 @@ export class Overlay {
     const s = this.s
     const target = draft ? s.writing : s.target
     const source = draft ? 'auto' : s.source
-    const panel = this.card(`${engine(s.provider).name}   ·   ${target}`)
+    const panel = this.card(`${engine(s.provider).name}   ·   ${target}`, draft ? 'input' : 'selection')
     const group = (this.group = newGroup())
     const value = element('div', 'result', this.t('正在翻译…', 'Translating…'))
     value.setAttribute('role', 'status')
@@ -321,6 +340,7 @@ export class Overlay {
     }
     if (group !== this.group) return
     position(panel, rect)
+    this.host.dataset.otReady = 'true'
   }
   screenshot() {
     this.dismiss()

@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setTimeout as delay } from 'node:timers/promises'
-import { setup, eventually, translation as tr } from './harness.mjs'
+import { setup, eventually, flushFrames, translation as tr } from './harness.mjs'
 
 const article = `<!doctype html><html lang="en"><head><title>Reader fixture</title></head><body>
 <nav><p>Documentation navigation</p></nav>
@@ -125,7 +124,8 @@ test('Back and forward keep separate translated paragraphs even when two entries
   await command('stop')
   await page.goBack()
   await page.waitForFunction(() => history.state.chapter === 1)
-  await delay(240)
+  await flushFrames(page)
+  assert.equal((await command('status')).running, false)
   assert.equal(await page.evaluate(() => scrollY), 0)
 })
 
@@ -168,15 +168,23 @@ test('changes, lazy loading and provider output rendered as inert text', async (
 test('a late response cannot reinsert a translation after restore', async (t) => {
   const { site, save, stub, calls } = await setup(t)
   await save()
+  let release
+  const pending = new Promise((resolve) => {
+    release = resolve
+  })
+  let resolved = false
   stub(async () => {
-    await delay(550)
+    await pending
+    resolved = true
     return '不应出现'
   })
   const { page, command } = await site('<main><p>Pending paragraph</p></main>')
   await command('start')
   await eventually(() => calls.length === 1)
   await command('stop')
-  await delay(750)
+  release()
+  await eventually(() => resolved)
+  await flushFrames(page)
   assert.equal(await page.locator(tr).count(), 0)
   assert.equal((await command('status')).total, 0)
 })
@@ -196,7 +204,8 @@ test('site preferences support automatic translation, CSS scoping and no network
   await page.locator(tr).first().waitFor({ state: 'detached' })
   assert.equal((await command('start')).blocked, true)
   await page.evaluate(() => (document.querySelector('p').textContent = 'Not allowed'))
-  await delay(250)
+  await flushFrames(page)
+  assert.equal((await command('status')).blocked, true)
   assert.equal(calls.length, 1)
 })
 test('selection, Alt-hover, writing preview and private input exclusion', async (t) => {
@@ -250,13 +259,17 @@ test('bilingual captions follow visible text, clear between cues and never send 
 test('only visible text from the selected inline region leaves the page', async (t) => {
   const { site, save, calls } = await setup(t)
   await save({ rules: [{ domain: 'reading.example', action: 'auto', include: '.allowed' }] })
-  const { page } = await site(`<html lang="en"><main><p>Unselected <span class="allowed">Visible
+  const { page, command } = await site(`<html lang="en"><main><p>Unselected <span class="allowed">Visible
  <span style="display:none">Private draft</span>
  <em style="visibility:hidden">Secret snippet</em>
  <span style="opacity:0">Masked note</span>
  words</span> Ignored</p><div style="opacity:0"><p class="allowed">Hidden subtree</p></div></main></html>`)
   await page.locator('span.allowed ' + tr).waitFor()
-  await delay(240)
+  await eventually(async () => {
+    const status = await command('status')
+    return !status.busy && status.done === 1
+  })
+  await flushFrames(page)
   assert.deepEqual(
     calls.map((c) => c.text),
     ['Visible words'],
@@ -284,11 +297,13 @@ test('revoking translation access stops pending work and rejects a stale tab and
   const { site, save, app, calls, rpc, goto, stub } = await setup(t)
   const previous = await save({ rules: [{ domain: 'reading.example', action: 'auto' }] })
   let finish
+  let resolved = 0
   const paused = new Promise((resolve) => {
     finish = resolve
   })
   stub(async (text) => {
     await paused
+    resolved++
     return '完成 ' + text
   })
   const { page, command } = await site(
@@ -303,7 +318,9 @@ test('revoking translation access stops pending work and rejects a stale tab and
   await eventually(async () => !(await rpc('config')).approved)
   await eventually(async () => !(await command('status')).running)
   finish()
-  await delay(220)
+  await eventually(() => resolved === 3)
+  await flushFrames(page)
+  assert.equal((await command('status')).running, false)
   assert.equal(await page.locator(tr).count(), 0)
   assert.equal(calls.length, 3)
   const stale = { provider: previous.settings.provider, connectionId: previous.settings.connectionId }
@@ -350,7 +367,14 @@ test('native HTML5 subtitle tracks translate only showing cues and clear on trac
     await video.play()
   })
   await command('captions')
-  await delay(400)
+  await eventually(async () => (await command('status')).captions === true)
+  await page.locator('video').evaluate(
+    (el) =>
+      new Promise((resolve) => {
+        el.addEventListener('timeupdate', resolve, { once: true })
+      }),
+  )
+  await flushFrames(page)
   assert.equal(calls.length, 0)
   await page.locator('video').evaluate((el) => {
     el.textTracks[0].mode = 'showing'
@@ -564,10 +588,13 @@ test('writing requires explicit replacement, preserves surrounding text and refu
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
   }
+  const controls = page.locator('[data-open-translate=controls]')
   await command('input')
   await eventually(() => calls.length === 1)
   assert.equal(calls[0].text, 'world')
-  await delay(180)
+  await page
+    .locator('[data-open-translate=controls][data-ot-ready="true"]')
+    .waitFor({ state: 'attached' })
   assert.equal(await field.inputValue(), 'Hi world!')
   await replace()
   await eventually(async () => (await field.inputValue()) === 'Hi monde!')
@@ -577,13 +604,16 @@ test('writing requires explicit replacement, preserves surrounding text and refu
   await eventually(() => calls.length === 2)
   assert.equal(calls[1].text, 'Good evening')
   assert.equal(calls[1].lang, 'fr')
-  await delay(180)
+  await page
+    .locator('[data-open-translate=controls][data-ot-ready="true"]')
+    .waitFor({ state: 'attached' })
   assert.equal(await field.inputValue(), 'Good evening   ')
   await field.evaluate((el) => {
     el.value = 'New draft'
   })
   await replace()
-  await delay(150)
+  await flushFrames(page)
+  assert.equal(await controls.getAttribute('data-ot-panel'), 'input')
   assert.equal(await field.inputValue(), 'New draft')
 })
 
@@ -597,7 +627,18 @@ test('Google minute budget is shared across tabs and resumes without reporting a
   )
   await Promise.all([first.command('start'), second.command('start')])
   await eventually(() => calls.length === 1)
-  await delay(240)
+  await eventually(async () => {
+    const [a, b] = await Promise.all([first.command('status'), second.command('status')])
+    return a.done + b.done === 1
+  })
+  await eventually(
+    async () =>
+      (
+        await app.evaluate(
+          async () => (await chrome.storage.session.get('ot.google.starts.v1'))['ot.google.starts.v1'],
+        )
+      )?.length === 100,
+  )
   assert.equal(calls.length, 1)
   const entries = await app.evaluate(
     async () => (await chrome.storage.session.get('ot.google.starts.v1'))['ot.google.starts.v1'],
@@ -690,7 +731,8 @@ test('X extension scopes both commands to public posts and restores original nod
       '<article><div data-testid="tweetText">Private message</div></article>'
   })
   assert.equal((await command('full')).total, 0)
-  await delay(220)
+  await flushFrames(page)
+  assert.equal((await command('status')).total, 0)
   assert.equal(calls.length, 6)
 })
 test('X modern profile in the extension bounds the bio, preserves both lines and leaves badges alone', async (t) => {
@@ -733,7 +775,9 @@ test('Senses stay local for selected words and respect explicit context opt-in a
     await command('selection')
   }
   await select('#cash b')
-  await delay(240)
+  await page
+    .locator('[data-open-translate=controls][data-ot-ready="true"]')
+    .waitFor({ state: 'attached' })
   assert.equal(calls.length, 0)
   await select('#light b')
   await eventually(() => calls.length === 1)
@@ -743,8 +787,16 @@ test('Senses stay local for selected words and respect explicit context opt-in a
   await select('#light b')
   await eventually(() => calls.length === 2)
   assert.equal(calls[1].text, 'The sky was ⟦0⟧light⟦1⟧ blue')
+  await page
+    .locator('[data-open-translate=controls][data-ot-ready="true"]')
+    .waitFor({ state: 'attached' })
+  await page.keyboard.press('Escape')
+  await page
+    .locator('[data-open-translate=controls]:not([data-ot-panel])')
+    .waitFor({ state: 'attached' })
   await select('#draft b')
-  await delay(180)
+  await flushFrames(page)
+  assert.equal(await page.locator('[data-open-translate=controls]').getAttribute('data-ot-panel'), null)
   assert.equal(calls.length, 2)
   await save({ profiles: { google: { selectionContext: false } } })
   await select('#light b')
@@ -818,7 +870,14 @@ test('Microsoft web translation shares its cap between article and video and res
   })
   await command('start')
   await eventually(() => sent.length === 1)
-  await delay(340)
+  await eventually(async () => (await command('status')).captions === true)
+  await eventually(
+    async () =>
+      (await page.locator('p ' + tr).count()) +
+        (await page.locator('[data-open-translate=captions] div').count()) >=
+      1,
+  )
+  await flushFrames(page)
   assert.equal(sent.length, 1)
   assert.deepEqual(calls, [])
   assert.equal((await command('status')).captions, true)
@@ -842,8 +901,12 @@ test('Microsoft web translation shares its cap between article and video and res
 test('modal aria-hidden and inert toggles keep translations intact while translate=no, contenteditable and in-flight mutations reconcile cleanly', async (t) => {
   const { site, save, stub, calls } = await setup(t)
   await save({ scope: 'full' })
+  let releaseInFlight
+  const inFlight = new Promise((resolve) => {
+    releaseInFlight = resolve
+  })
   stub(async (text) => {
-    if (text === 'Before in-flight edit') await delay(220)
+    if (text === 'Before in-flight edit') await inFlight
     return '译:' + text
   })
   const { page, command } = await site(
@@ -862,19 +925,26 @@ test('modal aria-hidden and inert toggles keep translations intact while transla
     document.querySelector('#modal').removeAttribute('hidden')
   })
   await page.locator('#m ' + tr).waitFor()
-  await delay(220)
+  await eventually(async () => {
+    const status = await command('status')
+    return !status.busy && status.done === 3
+  })
   assert.equal(await page.locator('#a ' + tr).count(), 1)
   assert.equal(await page.locator('#b ' + tr).count(), 1)
   assert.equal(calls.length, 3, 'opening modal must only translate newly visible modal content')
 
   // Close modal: remove aria-hidden and inert from #root.
+  const flushesBeforeClose = (await command('status')).flushes
   await page.evaluate(() => {
     const root = document.querySelector('#root')
     root.removeAttribute('aria-hidden')
     root.removeAttribute('inert')
     document.querySelector('#modal').setAttribute('hidden', '')
   })
-  await delay(250)
+  await eventually(async () => {
+    const status = await command('status')
+    return status.flushes > flushesBeforeClose && !status.busy
+  })
   assert.equal(await page.locator('#a ' + tr).count(), 1)
   assert.equal(await page.locator('#b ' + tr).count(), 1)
   assert.equal(calls.length, 3, 'closing modal must trigger zero re-translation requests')
@@ -904,6 +974,7 @@ test('modal aria-hidden and inert toggles keep translations intact while transla
   await page.evaluate(() => {
     document.querySelector('#live').firstChild.data = 'After in-flight edit'
   })
+  releaseInFlight()
   await page
     .locator('#live ' + tr + ' .text')
     .filter({ hasText: '译:After in-flight edit' })
