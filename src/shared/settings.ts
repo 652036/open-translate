@@ -13,6 +13,33 @@ import {
 } from './catalog'
 
 export const translationStyles = ['line', 'tint', 'plain', 'underline', 'blur'] as const
+export const translationFonts = ['inherit', 'sans', 'serif', 'mono'] as const
+export type TranslationFont = (typeof translationFonts)[number]
+export const defaultLineHeight = 1.65
+
+export function fontFamilyStack(font: TranslationFont): string {
+  switch (font) {
+    case 'sans':
+      return "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif"
+    case 'serif':
+      return "Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif CJK SC', 'SimSun', serif"
+    case 'mono':
+      return "ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace"
+    default:
+      return 'inherit'
+  }
+}
+
+export function hasCustomTypography(
+  s: Pick<Settings, 'textColor' | 'textOpacity' | 'fontFamily' | 'lineHeight'>,
+): boolean {
+  return (
+    s.textColor !== 'inherit' ||
+    s.textOpacity !== 100 ||
+    s.fontFamily !== 'inherit' ||
+    s.lineHeight !== defaultLineHeight
+  )
+}
 export type Rule = {
   domain: string
   action: 'manual' | 'auto' | 'never'
@@ -46,6 +73,12 @@ export type Settings = {
   style: (typeof translationStyles)[number]
   scale: number
   accent: string
+  textColor: string
+  textOpacity: number
+  fontFamily: TranslationFont
+  lineHeight: number
+  paragraphSpacing: number
+  tintOpacity: number
   theme: 'system' | 'light' | 'dark'
   locale: 'zh' | 'en'
   tone: 'natural' | 'academic' | 'concise' | 'literal'
@@ -80,6 +113,12 @@ export function defaults(locale = 'zh'): Settings {
     style: 'line',
     scale: 100,
     accent: '#078373',
+    textColor: 'inherit',
+    textOpacity: 100,
+    fontFamily: 'inherit',
+    lineHeight: defaultLineHeight,
+    paragraphSpacing: 0.35,
+    tintOpacity: 10,
     theme: 'system',
     locale: chinese ? 'zh' : 'en',
     tone: 'natural',
@@ -106,6 +145,11 @@ function pick<T extends string>(list: readonly T[], value: unknown, fallback: T)
 }
 function clamp(value: unknown, min: number, max: number, fallback = 100) {
   return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value as number))) : fallback
+}
+function clampDecimal(value: unknown, min: number, max: number, fallback: number) {
+  if (!Number.isFinite(value)) return fallback
+  const clamped = Math.max(min, Math.min(max, value as number))
+  return Math.round(clamped * 100) / 100
 }
 function record(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
@@ -162,6 +206,17 @@ export function normalizeSettings(value: unknown, locale = 'zh'): Settings {
     typeof value.accent === 'string' && /^#[0-9a-f]{6}$/i.test(value.accent)
       ? value.accent
       : result.accent
+  result.textColor =
+    value.textColor === 'inherit'
+      ? 'inherit'
+      : typeof value.textColor === 'string' && /^#[0-9a-f]{6}$/i.test(value.textColor)
+        ? value.textColor
+        : result.textColor
+  result.textOpacity = clamp(value.textOpacity, 50, 100, result.textOpacity)
+  result.fontFamily = pick(translationFonts, value.fontFamily, result.fontFamily)
+  result.lineHeight = clampDecimal(value.lineHeight, 1.2, 2.2, result.lineHeight)
+  result.paragraphSpacing = clampDecimal(value.paragraphSpacing, 0, 1.2, result.paragraphSpacing)
+  result.tintOpacity = clamp(value.tintOpacity, 5, 30, result.tintOpacity)
   result.scale = clamp(value.scale, 70, 160)
   result.captionScale = clamp(value.captionScale, 70, 180)
   if (record(value.minuteLimits)) {

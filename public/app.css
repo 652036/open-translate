@@ -796,24 +796,53 @@ select.control {
   max-width: 58%;
   width: 205px;
 }
+.sample-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .reading-sample {
   padding: 20px 22px;
   border-radius: 12px;
+  border: 1px solid var(--line);
   background: var(--bg);
+  color: var(--ink);
   font:
     17px/1.7 Georgia,
     serif;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.reading-sample[data-surface='light'] {
+  background: #ffffff;
+  color: #192b28;
+}
+.reading-sample[data-surface='dark'] {
+  background: #161f1e;
+  color: #eef5f2;
+}
+.reading-sample .sample-source {
+  color: inherit;
 }
 .sample {
-  font-family: var(--font);
-  margin-top: 6px;
+  color: var(--ot-color, inherit);
+  opacity: var(--ot-opacity, 1);
+  font-family: var(--ot-font, inherit);
+  line-height: var(--ot-line-height, 1.65);
+  margin-top: var(--ot-space, 0.35em);
+}
+.sample.only {
+  margin-top: 0;
 }
 .sample.line {
   border-inline-start: 2px solid var(--sample);
   padding-inline-start: 0.72em;
 }
 .sample.tint {
-  background: color-mix(in srgb, var(--sample) 10%, transparent);
+  background: color-mix(in srgb, var(--sample) var(--ot-tint, 10%), transparent);
   border-radius: 0.4em;
   padding: 0.35em 0.6em;
 }
@@ -830,16 +859,62 @@ select.control {
 .sample.blur:focus {
   filter: none;
 }
+.caption-sample {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1d2726 0%, #0f1615 100%);
+  overflow: hidden;
+}
+.caption-sample-line {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.12em 0.48em;
+  border-radius: 5px;
+  background: #091b18e6;
+  color: #fff;
+  font-weight: 550;
+  line-height: 1.45;
+  text-align: center;
+  text-shadow: 0 1px 1px #000;
+  overflow-wrap: anywhere;
+}
 .swatches,
 .slider {
   display: flex;
   align-items: center;
   gap: 13px;
 }
+.swatches {
+  flex-wrap: wrap;
+}
 .swatches button {
   border-radius: 50%;
   width: 20px;
   height: 20px;
+}
+.swatches button.swatch-inherit {
+  width: auto;
+  height: auto;
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-size: 12px;
+  background: var(--soft);
+  color: var(--body);
+  border: 1px solid transparent;
+}
+.swatches button.swatch-inherit:hover {
+  color: var(--accent);
+}
+.swatches button.swatch-inherit[aria-pressed='true'] {
+  outline: none;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--shade);
 }
 .swatches button[aria-pressed='true'] {
   outline: 2px solid var(--ink);
@@ -857,7 +932,9 @@ select.control {
 }
 .slider span {
   font-size: 13px;
-  min-width: 40px;
+  min-width: 52px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .term-form {
   grid-template-columns: 1fr 1fr 0.75fr auto;

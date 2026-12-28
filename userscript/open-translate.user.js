@@ -2617,7 +2617,22 @@
   }
 
   // src/shared/settings.ts
-  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
+  var translationStyles = ["line", "tint", "plain", "underline", "blur"], translationFonts = ["inherit", "sans", "serif", "mono"], defaultLineHeight = 1.65;
+  function fontFamilyStack(font) {
+    switch (font) {
+      case "sans":
+        return "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif";
+      case "serif":
+        return "Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif CJK SC', 'SimSun', serif";
+      case "mono":
+        return "ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace";
+      default:
+        return "inherit";
+    }
+  }
+  function hasCustomTypography(s3) {
+    return s3.textColor !== "inherit" || s3.textOpacity !== 100 || s3.fontFamily !== "inherit" || s3.lineHeight !== defaultLineHeight;
+  }
   function defaults(locale = "zh") {
     let chinese = locale.toLowerCase().startsWith("zh");
     return {
@@ -2632,6 +2647,12 @@
       style: "line",
       scale: 100,
       accent: "#078373",
+      textColor: "inherit",
+      textOpacity: 100,
+      fontFamily: "inherit",
+      lineHeight: defaultLineHeight,
+      paragraphSpacing: 0.35,
+      tintOpacity: 10,
       theme: "system",
       locale: chinese ? "zh" : "en",
       tone: "natural",
@@ -2659,6 +2680,11 @@
   function clamp(value, min, max2, fallback = 100) {
     return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
   }
+  function clampDecimal(value, min, max2, fallback) {
+    if (!Number.isFinite(value)) return fallback;
+    let clamped = Math.max(min, Math.min(max2, value));
+    return Math.round(clamped * 100) / 100;
+  }
   function record(v3) {
     return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
   }
@@ -2681,7 +2707,7 @@
   function normalizeSettings(value, locale = "zh") {
     let result = defaults(locale);
     if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.textColor = value.textColor === "inherit" ? "inherit" : typeof value.textColor == "string" && /^#[0-9a-f]{6}$/i.test(value.textColor) ? value.textColor : result.textColor, result.textOpacity = clamp(value.textOpacity, 50, 100, result.textOpacity), result.fontFamily = pick(translationFonts, value.fontFamily, result.fontFamily), result.lineHeight = clampDecimal(value.lineHeight, 1.2, 2.2, result.lineHeight), result.paragraphSpacing = clampDecimal(value.paragraphSpacing, 0, 1.2, result.paragraphSpacing), result.tintOpacity = clamp(value.tintOpacity, 5, 30, result.tintOpacity), result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
       for (let id of ["google", "bing"]) {
         let n2 = value.minuteLimits[id];
         typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
@@ -2804,7 +2830,10 @@
     ] }, part + "-" + i4)) }) : /* @__PURE__ */ a3("span", { class: "shortcut-empty", children: empty });
   }
   function SettingsPage({ userscript = !0 } = {}) {
-    let { s: s3, t: t3, error, save, toast } = useSession(), [commands, setCommands] = s2({}), [recording, setRecording] = s2(null), set = (patch) => save(patch).catch(error);
+    let { s: s3, t: t3, error, save, toast } = useSession(), [commands, setCommands] = s2({}), [recording, setRecording] = s2(null), [previewSurface, setPreviewSurface] = s2("light"), set = (patch) => save(patch).catch(error), setNumber = (key, raw) => {
+      let value = Number(raw);
+      Number.isFinite(value) && value !== s3[key] && set({ [key]: value });
+    };
     y2(() => {
       if (userscript) return;
       let active2 = !0, refresh = () => {
@@ -3052,11 +3081,50 @@
         ) })
       ] }),
       /* @__PURE__ */ a3("section", { class: "card stack options", children: [
-        /* @__PURE__ */ a3("h2", { children: t3("译文样式", "Translation style") }),
-        /* @__PURE__ */ a3("div", { class: "reading-sample", style: { "--sample": s3.accent }, children: [
-          /* @__PURE__ */ a3("p", { children: "Every language opens a different window on the world." }),
-          /* @__PURE__ */ a3("p", { tabIndex: 0, class: "sample " + s3.style, style: { fontSize: s3.scale + "%" }, children: "每种语言都为我们打开了一扇观察世界的新窗。" })
+        /* @__PURE__ */ a3("div", { class: "sample-head", children: [
+          /* @__PURE__ */ a3("h2", { children: t3("译文样式", "Translation style") }),
+          /* @__PURE__ */ a3(
+            Tabs,
+            {
+              label: t3("预览网页背景", "Preview page background"),
+              value: previewSurface,
+              items: [
+                ["light", t3("亮色网页", "Light page")],
+                ["dark", t3("暗色网页", "Dark page")]
+              ],
+              onSelect: setPreviewSurface
+            }
+          )
         ] }),
+        /* @__PURE__ */ a3(
+          "div",
+          {
+            class: "reading-sample",
+            "data-surface": previewSurface,
+            "data-mode": s3.mode,
+            style: {
+              "--sample": s3.accent,
+              "--ot-color": s3.textColor,
+              "--ot-opacity": String(s3.textOpacity / 100),
+              "--ot-font": fontFamilyStack(s3.fontFamily),
+              "--ot-line-height": s3.mode === "only" && s3.lineHeight === defaultLineHeight ? "inherit" : String(s3.lineHeight),
+              "--ot-space": s3.paragraphSpacing + "em",
+              "--ot-tint": s3.tintOpacity + "%"
+            },
+            children: [
+              s3.mode === "dual" && /* @__PURE__ */ a3("p", { class: "sample-source", children: "Every language opens a different window on the world." }),
+              /* @__PURE__ */ a3(
+                "p",
+                {
+                  tabIndex: s3.style === "blur" && s3.mode !== "only" ? 0 : void 0,
+                  class: "sample " + (s3.mode === "only" ? "only plain" : s3.style),
+                  style: { fontSize: s3.scale + "%" },
+                  children: "每种语言都为我们打开了一扇观察世界的新窗。"
+                }
+              )
+            ]
+          }
+        ),
         /* @__PURE__ */ a3("div", { class: "chips", children: styles.map(([id, label]) => /* @__PURE__ */ a3("button", { "aria-pressed": s3.style === id, onClick: () => set({ style: id }), children: label }, id)) }),
         /* @__PURE__ */ a3(Option, { title: t3("强调色", "Accent"), children: /* @__PURE__ */ a3("div", { class: "swatches", children: [
           ["#078373", "#4062bc", "#8c54b8", "#d57921", "#c7496a"].map((color) => /* @__PURE__ */ a3(
@@ -3073,33 +3141,183 @@
             "input",
             {
               type: "color",
+              "aria-label": t3("自定义强调色", "Custom accent color"),
               title: t3("自定义颜色", "Custom color"),
               value: s3.accent,
               onChange: (e3) => set({ accent: e3.currentTarget.value })
             }
           )
         ] }) }),
-        ["scale", "captionScale"].map((key) => {
-          let label = key === "scale" ? t3("网页译文大小", "Page text size") : t3("字幕大小", "Caption size");
-          return /* @__PURE__ */ a3(Option, { title: label, children: /* @__PURE__ */ a3("div", { class: "slider", children: [
-            /* @__PURE__ */ a3(
-              "input",
-              {
-                type: "range",
-                "aria-label": label,
-                min: 70,
-                max: key === "scale" ? 160 : 180,
-                step: 5,
-                value: s3[key],
-                onChange: (e3) => set({ [key]: Number(e3.currentTarget.value) })
-              }
-            ),
-            /* @__PURE__ */ a3("span", { children: [
-              s3[key],
-              "%"
-            ] })
-          ] }) }, key);
-        })
+        /* @__PURE__ */ a3(Option, { title: t3("译文颜色", "Text color"), children: /* @__PURE__ */ a3("div", { class: "swatches", children: [
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "swatch-inherit",
+              "aria-pressed": s3.textColor === "inherit",
+              onClick: () => set({ textColor: "inherit" }),
+              children: t3("跟随网页", "Inherit")
+            }
+          ),
+          ["#334155", "#0f766e", "#1d4ed8", "#cbd5e1", "#fbbf24"].map((color) => /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              "aria-label": t3("译文颜色 ", "Text color ") + color,
+              "aria-pressed": color.toLowerCase() === s3.textColor.toLowerCase(),
+              style: { background: color },
+              onClick: () => set({ textColor: color })
+            },
+            color
+          )),
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "color",
+              "aria-label": t3("自定义译文颜色", "Custom text color"),
+              title: t3("自定义译文颜色", "Custom text color"),
+              value: s3.textColor === "inherit" ? previewSurface === "dark" ? "#cbd5e1" : "#334155" : s3.textColor,
+              onInput: (e3) => set({ textColor: e3.currentTarget.value }),
+              onChange: (e3) => set({ textColor: e3.currentTarget.value })
+            }
+          )
+        ] }) }),
+        /* @__PURE__ */ a3(Option, { title: t3("译文透明度", "Text opacity"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("译文透明度", "Text opacity"),
+              min: 50,
+              max: 100,
+              step: 5,
+              value: s3.textOpacity,
+              onInput: (e3) => setNumber("textOpacity", e3.currentTarget.value),
+              onChange: (e3) => setNumber("textOpacity", e3.currentTarget.value)
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: [
+            s3.textOpacity,
+            "%"
+          ] })
+        ] }) }),
+        /* @__PURE__ */ a3(Option, { title: t3("译文字体", "Font family"), children: /* @__PURE__ */ a3(
+          Tabs,
+          {
+            label: t3("译文字体", "Font family"),
+            value: s3.fontFamily,
+            items: [
+              ["inherit", t3("跟随网页", "Inherit")],
+              ["sans", t3("无衬线", "Sans")],
+              ["serif", t3("衬线", "Serif")],
+              ["mono", t3("等宽", "Mono")]
+            ],
+            onSelect: (fontFamily) => set({ fontFamily })
+          }
+        ) }),
+        /* @__PURE__ */ a3(Option, { title: t3("行高", "Line height"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("行高", "Line height"),
+              min: 1.2,
+              max: 2.2,
+              step: 0.05,
+              value: s3.lineHeight,
+              onInput: (e3) => setNumber("lineHeight", e3.currentTarget.value),
+              onChange: (e3) => setNumber("lineHeight", e3.currentTarget.value)
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: s3.lineHeight.toFixed(2) })
+        ] }) }),
+        /* @__PURE__ */ a3(Option, { title: t3("段落间距", "Paragraph spacing"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("段落间距", "Paragraph spacing"),
+              min: 0,
+              max: 1.2,
+              step: 0.05,
+              value: s3.paragraphSpacing,
+              onInput: (e3) => setNumber("paragraphSpacing", e3.currentTarget.value),
+              onChange: (e3) => setNumber("paragraphSpacing", e3.currentTarget.value)
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: [
+            s3.paragraphSpacing.toFixed(2),
+            "em"
+          ] })
+        ] }) }),
+        /* @__PURE__ */ a3(Option, { title: t3("浅底色强度", "Tint strength"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("浅底色强度", "Tint strength"),
+              min: 5,
+              max: 30,
+              step: 1,
+              value: s3.tintOpacity,
+              onInput: (e3) => setNumber("tintOpacity", e3.currentTarget.value),
+              onChange: (e3) => setNumber("tintOpacity", e3.currentTarget.value)
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: [
+            s3.tintOpacity,
+            "%"
+          ] })
+        ] }) }),
+        /* @__PURE__ */ a3(Option, { title: t3("网页译文大小", "Page text size"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("网页译文大小", "Page text size"),
+              min: 70,
+              max: 160,
+              step: 5,
+              value: s3.scale,
+              onInput: (e3) => setNumber("scale", e3.currentTarget.value),
+              onChange: (e3) => setNumber("scale", e3.currentTarget.value)
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: [
+            s3.scale,
+            "%"
+          ] })
+        ] }) }),
+        /* @__PURE__ */ a3(Option, { title: t3("字幕大小", "Caption size"), children: /* @__PURE__ */ a3("div", { class: "slider", children: [
+          /* @__PURE__ */ a3(
+            "input",
+            {
+              type: "range",
+              "aria-label": t3("字幕大小", "Caption size"),
+              min: 70,
+              max: 180,
+              step: 5,
+              value: s3.captionScale,
+              onInput: (e3) => setNumber("captionScale", e3.currentTarget.value),
+              onChange: (e3) => setNumber("captionScale", e3.currentTarget.value)
+            }
+          ),
+          /* @__PURE__ */ a3("span", { children: [
+            s3.captionScale,
+            "%"
+          ] })
+        ] }) }),
+        /* @__PURE__ */ a3("div", { class: "caption-sample", "aria-label": t3("字幕大小预览", "Caption size preview"), children: /* @__PURE__ */ a3(
+          "span",
+          {
+            class: "caption-sample-line",
+            style: { fontSize: `${Math.round(14 * s3.captionScale) / 100}px` },
+            children: t3(
+              "每种语言都为我们打开了一扇观察世界的新窗。",
+              "Every language opens a different window on the world."
+            )
+          }
+        ) })
       ] }),
       /* @__PURE__ */ a3("section", { class: "card stack options", children: [
         /* @__PURE__ */ a3("h2", { children: t3("快捷操作", "Quick actions") }),
@@ -14628,10 +14846,10 @@
   a {color:inherit;text-underline-offset:.15em}
   .twitter a {color:var(--ot-link,inherit)}
   code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
-  .text{display:block;margin-block-start:.35em}
+  .text{display:block;margin-block-start:var(--ot-space,.35em);opacity:var(--ot-opacity,1)}
   .text.only{display:inline;margin-block-start:0}
   .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
-  .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
+  .tint{background:color-mix(in srgb,var(--accent) var(--ot-tint,10%),transparent);border-radius:.4em;padding:.35em .6em}
   .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
   .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
   .blur:is(:hover,:focus){filter:none}
@@ -14642,7 +14860,7 @@
     let result = translation.text, label = sourceLabel(item, translation, s3);
     (twitter || item.bio) && (result = alignTweetBreaks(item, result));
     let parent = item.parent, only = s3.mode === "only";
-    if (!twitter && only && s3.scale === 100 && simpleTextNode(item, result))
+    if (!twitter && only && s3.scale === 100 && !hasCustomTypography(s3) && simpleTextNode(item, result))
       return { item, result, label, s: s3, index: index2, only, simpleText: !0, size: 16 };
     let font = getComputedStyle(parent), size2 = (Number.parseFloat(font.fontSize) || 16) * s3.scale / 100, layout;
     if (!twitter && !only) {
@@ -14692,7 +14910,7 @@
       let rendered = replaceSimpleText(item, result);
       if (rendered) return rendered;
     }
-    if (twitter && only && s3.scale === 100) {
+    if (twitter && only && s3.scale === 100 && !hasCustomTypography(s3)) {
       let undo2 = replaceTweetText(item, result);
       if (undo2) {
         let unlabel = labelInPlace(parent, label), refold2 = fitTweet(parent);
@@ -14728,9 +14946,12 @@
           };
         }
       } else isFlexRow && (layoutStyle = "flex-basis:100%;");
-    twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:${only ? "inherit" : "1.65"}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter && (host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, twitterLineHeight && host.style.setProperty("line-height", twitterLineHeight, "important"), linkColor && host.style.setProperty("--ot-link", linkColor), host.addEventListener("click", (event) => {
+    twitter || (host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size2}px!important;line-height:var(--ot-line-height,${only ? "inherit" : "1.65"})!important;letter-spacing:normal!important;color:var(--ot-color,inherit)!important;font-family:var(--ot-font,inherit)!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`), twitter && (host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s3.scale}%!important;color:var(--ot-color,inherit)!important;font-family:var(--ot-font,inherit)!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`, s3.lineHeight !== defaultLineHeight ? host.style.setProperty("line-height", "var(--ot-line-height)", "important") : twitterLineHeight && host.style.setProperty("line-height", twitterLineHeight, "important"), linkColor && host.style.setProperty("--ot-link", linkColor), host.addEventListener("click", (event) => {
       event.composedPath().some((el) => el instanceof HTMLAnchorElement) && event.stopPropagation();
-    }));
+    })), host.style.setProperty("--ot-color", s3.textColor), host.style.setProperty("--ot-opacity", String(s3.textOpacity / 100)), host.style.setProperty("--ot-font", fontFamilyStack(s3.fontFamily)), host.style.setProperty(
+      "--ot-line-height",
+      only && s3.lineHeight === defaultLineHeight ? "inherit" : String(s3.lineHeight)
+    ), host.style.setProperty("--ot-space", s3.paragraphSpacing + "em"), host.style.setProperty("--ot-tint", s3.tintOpacity + "%");
     let root = host.attachShadow({ mode: "open" });
     addSheet(root, segmentStyle);
     let content = document.createElement("span");
@@ -17326,7 +17547,7 @@ registerProcessor(
       endHover();
       let before = active2, s3 = next.settings;
       active2 = next;
-      let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
+      let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode || before.settings.textColor !== s3.textColor || before.settings.textOpacity !== s3.textOpacity || before.settings.fontFamily !== s3.fontFamily || before.settings.lineHeight !== s3.lineHeight || before.settings.paragraphSpacing !== s3.paragraphSpacing || before.settings.tintOpacity !== s3.tintOpacity, resume = reader.running && rescan && !changed;
       voice && (next.blocked || !next.approved || changed || rescan || before.settings.mode !== s3.mode || before.settings.subtitles !== s3.subtitles) && stopVoice();
       let resetCaptions = changed || rescan || before.settings.cache !== s3.cache || before.settings.captionPreload !== s3.captionPreload || JSON.stringify(before.settings.glossary) !== JSON.stringify(s3.glossary);
       (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
@@ -22646,24 +22867,53 @@ select.control {
   max-width: 58%;
   width: 205px;
 }
+.sample-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .reading-sample {
   padding: 20px 22px;
   border-radius: 12px;
+  border: 1px solid var(--line);
   background: var(--bg);
+  color: var(--ink);
   font:
     17px/1.7 Georgia,
     serif;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.reading-sample[data-surface='light'] {
+  background: #ffffff;
+  color: #192b28;
+}
+.reading-sample[data-surface='dark'] {
+  background: #161f1e;
+  color: #eef5f2;
+}
+.reading-sample .sample-source {
+  color: inherit;
 }
 .sample {
-  font-family: var(--font);
-  margin-top: 6px;
+  color: var(--ot-color, inherit);
+  opacity: var(--ot-opacity, 1);
+  font-family: var(--ot-font, inherit);
+  line-height: var(--ot-line-height, 1.65);
+  margin-top: var(--ot-space, 0.35em);
+}
+.sample.only {
+  margin-top: 0;
 }
 .sample.line {
   border-inline-start: 2px solid var(--sample);
   padding-inline-start: 0.72em;
 }
 .sample.tint {
-  background: color-mix(in srgb, var(--sample) 10%, transparent);
+  background: color-mix(in srgb, var(--sample) var(--ot-tint, 10%), transparent);
   border-radius: 0.4em;
   padding: 0.35em 0.6em;
 }
@@ -22680,16 +22930,62 @@ select.control {
 .sample.blur:focus {
   filter: none;
 }
+.caption-sample {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1d2726 0%, #0f1615 100%);
+  overflow: hidden;
+}
+.caption-sample-line {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.12em 0.48em;
+  border-radius: 5px;
+  background: #091b18e6;
+  color: #fff;
+  font-weight: 550;
+  line-height: 1.45;
+  text-align: center;
+  text-shadow: 0 1px 1px #000;
+  overflow-wrap: anywhere;
+}
 .swatches,
 .slider {
   display: flex;
   align-items: center;
   gap: 13px;
 }
+.swatches {
+  flex-wrap: wrap;
+}
 .swatches button {
   border-radius: 50%;
   width: 20px;
   height: 20px;
+}
+.swatches button.swatch-inherit {
+  width: auto;
+  height: auto;
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-size: 12px;
+  background: var(--soft);
+  color: var(--body);
+  border: 1px solid transparent;
+}
+.swatches button.swatch-inherit:hover {
+  color: var(--accent);
+}
+.swatches button.swatch-inherit[aria-pressed='true'] {
+  outline: none;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--shade);
 }
 .swatches button[aria-pressed='true'] {
   outline: 2px solid var(--ink);
@@ -22707,7 +23003,9 @@ select.control {
 }
 .slider span {
   font-size: 13px;
-  min-width: 40px;
+  min-width: 52px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .term-form {
   grid-template-columns: 1fr 1fr 0.75fr auto;

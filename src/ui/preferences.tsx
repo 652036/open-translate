@@ -17,6 +17,8 @@ import {
   X,
 } from 'lucide-preact'
 import {
+  defaultLineHeight,
+  fontFamilyStack,
   importPreferences,
   matchingRule,
   normalizeDomain,
@@ -89,7 +91,18 @@ export function SettingsPage({ userscript = isUserscript }: { userscript?: boole
   const { s, t, error, save, toast } = useSession()
   const [commands, setCommands] = useState<CommandBindings>({})
   const [recording, setRecording] = useState<UserscriptCommand | null>(null)
+  const [previewSurface, setPreviewSurface] = useState<'light' | 'dark'>('light')
   const set = (patch: Partial<Settings>) => save(patch).catch(error)
+  const setNumber = <
+    K extends
+      'scale' | 'captionScale' | 'textOpacity' | 'lineHeight' | 'paragraphSpacing' | 'tintOpacity',
+  >(
+    key: K,
+    raw: string,
+  ) => {
+    const value = Number(raw)
+    if (Number.isFinite(value) && value !== s[key]) void set({ [key]: value } as Partial<Settings>)
+  }
   useEffect(() => {
     if (userscript) return
     let active = true
@@ -375,10 +388,41 @@ export function SettingsPage({ userscript = isUserscript }: { userscript?: boole
         </Option>
       </section>
       <section class="card stack options">
-        <h2>{t('译文样式', 'Translation style')}</h2>
-        <div class="reading-sample" style={{ '--sample': s.accent }}>
-          <p>Every language opens a different window on the world.</p>
-          <p tabIndex={0} class={'sample ' + s.style} style={{ fontSize: s.scale + '%' }}>
+        <div class="sample-head">
+          <h2>{t('译文样式', 'Translation style')}</h2>
+          <Tabs
+            label={t('预览网页背景', 'Preview page background')}
+            value={previewSurface}
+            items={[
+              ['light', t('亮色网页', 'Light page')],
+              ['dark', t('暗色网页', 'Dark page')],
+            ]}
+            onSelect={setPreviewSurface}
+          />
+        </div>
+        <div
+          class="reading-sample"
+          data-surface={previewSurface}
+          data-mode={s.mode}
+          style={{
+            '--sample': s.accent,
+            '--ot-color': s.textColor,
+            '--ot-opacity': String(s.textOpacity / 100),
+            '--ot-font': fontFamilyStack(s.fontFamily),
+            '--ot-line-height':
+              s.mode === 'only' && s.lineHeight === defaultLineHeight ? 'inherit' : String(s.lineHeight),
+            '--ot-space': s.paragraphSpacing + 'em',
+            '--ot-tint': s.tintOpacity + '%',
+          }}
+        >
+          {s.mode === 'dual' && (
+            <p class="sample-source">Every language opens a different window on the world.</p>
+          )}
+          <p
+            tabIndex={s.style === 'blur' && s.mode !== 'only' ? 0 : undefined}
+            class={'sample ' + (s.mode === 'only' ? 'only plain' : s.style)}
+            style={{ fontSize: s.scale + '%' }}
+          >
             每种语言都为我们打开了一扇观察世界的新窗。
           </p>
         </div>
@@ -402,32 +446,163 @@ export function SettingsPage({ userscript = isUserscript }: { userscript?: boole
             ))}
             <input
               type="color"
+              aria-label={t('自定义强调色', 'Custom accent color')}
               title={t('自定义颜色', 'Custom color')}
               value={s.accent}
               onChange={(e) => set({ accent: e.currentTarget.value })}
             />
           </div>
         </Option>
-        {(['scale', 'captionScale'] as const).map((key) => {
-          const label =
-            key === 'scale' ? t('网页译文大小', 'Page text size') : t('字幕大小', 'Caption size')
-          return (
-            <Option key={key} title={label}>
-              <div class="slider">
-                <input
-                  type="range"
-                  aria-label={label}
-                  min={70}
-                  max={key === 'scale' ? 160 : 180}
-                  step={5}
-                  value={s[key]}
-                  onChange={(e) => set({ [key]: Number(e.currentTarget.value) })}
-                />
-                <span>{s[key]}%</span>
-              </div>
-            </Option>
-          )
-        })}
+        <Option title={t('译文颜色', 'Text color')}>
+          <div class="swatches">
+            <button
+              type="button"
+              class="swatch-inherit"
+              aria-pressed={s.textColor === 'inherit'}
+              onClick={() => set({ textColor: 'inherit' })}
+            >
+              {t('跟随网页', 'Inherit')}
+            </button>
+            {['#334155', '#0f766e', '#1d4ed8', '#cbd5e1', '#fbbf24'].map((color) => (
+              <button
+                key={color}
+                type="button"
+                aria-label={t('译文颜色 ', 'Text color ') + color}
+                aria-pressed={color.toLowerCase() === s.textColor.toLowerCase()}
+                style={{ background: color }}
+                onClick={() => set({ textColor: color })}
+              />
+            ))}
+            <input
+              type="color"
+              aria-label={t('自定义译文颜色', 'Custom text color')}
+              title={t('自定义译文颜色', 'Custom text color')}
+              value={
+                s.textColor === 'inherit'
+                  ? previewSurface === 'dark'
+                    ? '#cbd5e1'
+                    : '#334155'
+                  : s.textColor
+              }
+              onInput={(e) => set({ textColor: e.currentTarget.value })}
+              onChange={(e) => set({ textColor: e.currentTarget.value })}
+            />
+          </div>
+        </Option>
+        <Option title={t('译文透明度', 'Text opacity')}>
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('译文透明度', 'Text opacity')}
+              min={50}
+              max={100}
+              step={5}
+              value={s.textOpacity}
+              onInput={(e) => setNumber('textOpacity', e.currentTarget.value)}
+              onChange={(e) => setNumber('textOpacity', e.currentTarget.value)}
+            />
+            <span>{s.textOpacity}%</span>
+          </div>
+        </Option>
+        <Option title={t('译文字体', 'Font family')}>
+          <Tabs
+            label={t('译文字体', 'Font family')}
+            value={s.fontFamily}
+            items={[
+              ['inherit', t('跟随网页', 'Inherit')],
+              ['sans', t('无衬线', 'Sans')],
+              ['serif', t('衬线', 'Serif')],
+              ['mono', t('等宽', 'Mono')],
+            ]}
+            onSelect={(fontFamily) => set({ fontFamily })}
+          />
+        </Option>
+        <Option title={t('行高', 'Line height')}>
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('行高', 'Line height')}
+              min={1.2}
+              max={2.2}
+              step={0.05}
+              value={s.lineHeight}
+              onInput={(e) => setNumber('lineHeight', e.currentTarget.value)}
+              onChange={(e) => setNumber('lineHeight', e.currentTarget.value)}
+            />
+            <span>{s.lineHeight.toFixed(2)}</span>
+          </div>
+        </Option>
+        <Option title={t('段落间距', 'Paragraph spacing')}>
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('段落间距', 'Paragraph spacing')}
+              min={0}
+              max={1.2}
+              step={0.05}
+              value={s.paragraphSpacing}
+              onInput={(e) => setNumber('paragraphSpacing', e.currentTarget.value)}
+              onChange={(e) => setNumber('paragraphSpacing', e.currentTarget.value)}
+            />
+            <span>{s.paragraphSpacing.toFixed(2)}em</span>
+          </div>
+        </Option>
+        <Option title={t('浅底色强度', 'Tint strength')}>
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('浅底色强度', 'Tint strength')}
+              min={5}
+              max={30}
+              step={1}
+              value={s.tintOpacity}
+              onInput={(e) => setNumber('tintOpacity', e.currentTarget.value)}
+              onChange={(e) => setNumber('tintOpacity', e.currentTarget.value)}
+            />
+            <span>{s.tintOpacity}%</span>
+          </div>
+        </Option>
+        <Option title={t('网页译文大小', 'Page text size')}>
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('网页译文大小', 'Page text size')}
+              min={70}
+              max={160}
+              step={5}
+              value={s.scale}
+              onInput={(e) => setNumber('scale', e.currentTarget.value)}
+              onChange={(e) => setNumber('scale', e.currentTarget.value)}
+            />
+            <span>{s.scale}%</span>
+          </div>
+        </Option>
+        <Option title={t('字幕大小', 'Caption size')}>
+          <div class="slider">
+            <input
+              type="range"
+              aria-label={t('字幕大小', 'Caption size')}
+              min={70}
+              max={180}
+              step={5}
+              value={s.captionScale}
+              onInput={(e) => setNumber('captionScale', e.currentTarget.value)}
+              onChange={(e) => setNumber('captionScale', e.currentTarget.value)}
+            />
+            <span>{s.captionScale}%</span>
+          </div>
+        </Option>
+        <div class="caption-sample" aria-label={t('字幕大小预览', 'Caption size preview')}>
+          <span
+            class="caption-sample-line"
+            style={{ fontSize: `${Math.round(14 * s.captionScale) / 100}px` }}
+          >
+            {t(
+              '每种语言都为我们打开了一扇观察世界的新窗。',
+              'Every language opens a different window on the world.',
+            )}
+          </span>
+        </div>
       </section>
       <section class="card stack options">
         <h2>{t('快捷操作', 'Quick actions')}</h2>

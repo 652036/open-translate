@@ -1,7 +1,12 @@
 import { addSheet } from './style'
 import { languageName, normalizeLang } from '../shared/languages'
 import type { Translation } from '../shared/messages'
-import type { Settings } from '../shared/settings'
+import {
+  defaultLineHeight,
+  fontFamilyStack,
+  hasCustomTypography,
+  type Settings,
+} from '../shared/settings'
 import { type Segment, richText } from './segments'
 import {
   alignTweetBreaks,
@@ -190,10 +195,10 @@ const segmentStyle = `
   a {color:inherit;text-underline-offset:.15em}
   .twitter a {color:var(--ot-link,inherit)}
   code {font: .92em monospace;background:color-mix(in srgb,currentColor 8%,transparent);padding:.07em .25em;border-radius:4px}
-  .text{display:block;margin-block-start:.35em}
+  .text{display:block;margin-block-start:var(--ot-space,.35em);opacity:var(--ot-opacity,1)}
   .text.only{display:inline;margin-block-start:0}
   .line{border-inline-start:2px solid var(--accent);padding-inline-start:.72em}
-  .tint{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:.4em;padding:.35em .6em}
+  .tint{background:color-mix(in srgb,var(--accent) var(--ot-tint,10%),transparent);border-radius:.4em;padding:.35em .6em}
   .underline{text-decoration:underline dotted var(--accent);text-underline-offset:.28em}
   .blur{filter:blur(.25em);cursor:help;transition:filter .2s}
   .blur:is(:hover,:focus){filter:none}
@@ -228,7 +233,7 @@ export function measureSegment(
   if (twitter || item.bio) result = alignTweetBreaks(item, result)
   const parent = item.parent
   const only = s.mode === 'only'
-  if (!twitter && only && s.scale === 100 && simpleTextNode(item, result)) {
+  if (!twitter && only && s.scale === 100 && !hasCustomTypography(s) && simpleTextNode(item, result)) {
     return { item, result, label, s, index, only, simpleText: true, size: 16 }
   }
   const font = getComputedStyle(parent)
@@ -291,7 +296,7 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
     const rendered = replaceSimpleText(item, result)
     if (rendered) return rendered
   }
-  if (twitter && only && s.scale === 100) {
+  if (twitter && only && s.scale === 100 && !hasCustomTypography(s)) {
     const undo = replaceTweetText(item, result)
     if (undo) {
       const unlabel = labelInPlace(parent, label)
@@ -359,17 +364,30 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
     }
   }
   if (!twitter)
-    host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:${only ? 'inherit' : '1.65'}!important;letter-spacing:normal!important;color:inherit!important;font-family:inherit!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`
+    host.style.cssText = `display:${display}!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:${size}px!important;line-height:var(--ot-line-height,${only ? 'inherit' : '1.65'})!important;letter-spacing:normal!important;color:var(--ot-color,inherit)!important;font-family:var(--ot-font,inherit)!important;font-weight:inherit!important;text-transform:none!important;${layoutStyle}`
   if (twitter) {
     // Mixed markup or reordered runs may require a separate layer. Keep it
     // inside the source box, inheriting the native font, spacing and line height.
-    host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s.scale}%!important;color:inherit!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`
-    if (twitterLineHeight) host.style.setProperty('line-height', twitterLineHeight, 'important')
+    host.style.cssText = `display:${display}!important;font:inherit!important;font-size:${s.scale}%!important;color:var(--ot-color,inherit)!important;font-family:var(--ot-font,inherit)!important;letter-spacing:inherit!important;white-space:normal!important;overflow-wrap:inherit!important;unicode-bidi:isolate!important`
+    if (s.lineHeight !== defaultLineHeight) {
+      host.style.setProperty('line-height', 'var(--ot-line-height)', 'important')
+    } else if (twitterLineHeight) {
+      host.style.setProperty('line-height', twitterLineHeight, 'important')
+    }
     if (linkColor) host.style.setProperty('--ot-link', linkColor)
     host.addEventListener('click', (event) => {
       if (event.composedPath().some((el) => el instanceof HTMLAnchorElement)) event.stopPropagation()
     })
   }
+  host.style.setProperty('--ot-color', s.textColor)
+  host.style.setProperty('--ot-opacity', String(s.textOpacity / 100))
+  host.style.setProperty('--ot-font', fontFamilyStack(s.fontFamily))
+  host.style.setProperty(
+    '--ot-line-height',
+    only && s.lineHeight === defaultLineHeight ? 'inherit' : String(s.lineHeight),
+  )
+  host.style.setProperty('--ot-space', s.paragraphSpacing + 'em')
+  host.style.setProperty('--ot-tint', s.tintOpacity + '%')
   const root = host.attachShadow({ mode: 'open' })
   addSheet(root, segmentStyle)
   const content = document.createElement('span')

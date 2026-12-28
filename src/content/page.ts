@@ -283,7 +283,13 @@ export async function mountPage(hooks: PageHooks = {}) {
       before.settings.style !== s.style ||
       before.settings.scale !== s.scale ||
       before.settings.accent !== s.accent ||
-      before.settings.mode !== s.mode
+      before.settings.mode !== s.mode ||
+      before.settings.textColor !== s.textColor ||
+      before.settings.textOpacity !== s.textOpacity ||
+      before.settings.fontFamily !== s.fontFamily ||
+      before.settings.lineHeight !== s.lineHeight ||
+      before.settings.paragraphSpacing !== s.paragraphSpacing ||
+      before.settings.tintOpacity !== s.tintOpacity
     const resume = reader.running && rescan && !changed
     if (
       voice &&
