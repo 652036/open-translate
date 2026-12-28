@@ -41,9 +41,9 @@ function position(panel: HTMLElement, rect: DOMRect) {
 
 const sheet = `
 :host{all:initial!important;position:fixed!important;inset:0!important;z-index:2147483646!important;pointer-events:none!important;display:block!important;direction:ltr!important;color-scheme:light dark!important}
-.wrap{--paper:#fff;--fg:#192825;--muted:#61706e;--surface:#f1f6f4;--line:#dbe4df;--accent:#066f62;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);text-align:left;letter-spacing:normal;word-break:normal}
-@media(prefers-color-scheme:dark){.system{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62}}
-.dark{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62}
+.wrap{--paper:#fff;--fg:#192825;--muted:#61706e;--surface:#f1f6f4;--line:#dbe4df;--accent:#066f62;--danger:#c53929;--danger-line:#f2c6c0;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);text-align:left;letter-spacing:normal;word-break:normal}
+@media(prefers-color-scheme:dark){.system{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62;--danger:#f28b82;--danger-line:#5c3532}}
+.dark{--fg:#e8f6ef;--paper:#18221f;--muted:#9cb2aa;--surface:#243530;--line:#394943;--accent:#166e62;--danger:#f28b82;--danger-line:#5c3532}
 .wrap>*{pointer-events:auto;position:fixed;box-sizing:border-box}
 button{cursor:pointer;border:none;background:var(--surface);color:var(--fg);font:inherit;font-weight:550;border-radius:9px;padding:7px 11px;white-space:nowrap}
 button:hover{filter:brightness(.94)}
@@ -63,10 +63,42 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .buttons{margin-top:15px}
 .buttons button{font-size:12px}
 .toast{left:50%;bottom:38px;transform:translateX(-50%);background:#132b26;border:1px solid #ffffff2a;color:#fff;max-width:min(90vw,460px);padding:12px 19px;border-radius:13px;box-shadow:0 6px 26px #0e272414}
+.wrap.has-hud .toast{bottom:72px}
+.wrap.has-hud-error .toast{bottom:132px}
+.hud{right:16px;bottom:16px;max-width:min(calc(100vw - 32px),380px);display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--paper);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:8px 12px;box-shadow:0 4px 18px #09261c1f,0 1px 4px #09261c10;font-size:13px;line-height:1.4;transition:opacity .18s,transform .18s}
+.hud.error{border-color:var(--danger-line);flex-direction:column;align-items:stretch;gap:8px;padding:11px 13px}
+.hud-row{display:flex;align-items:center;gap:8px;min-width:0}
+.hud-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--accent)}
+.hud-dot.spin{width:12px;height:12px;background:transparent;border:2px solid var(--line);border-top-color:var(--accent);animation:hud-spin .85s linear infinite}
+.hud-dot.warn{background:#d97706}
+.hud-dot.err{background:var(--danger)}
+.hud-text{min-width:0;flex:1;overflow-wrap:anywhere}
+.hud-count{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px;font-weight:550}
+.hud-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hud-actions button{font-size:12px;padding:5px 10px;border-radius:8px}
+.hud .close{margin-left:auto;padding:0 6px;font-size:16px;line-height:1.2;color:var(--muted)}
+@keyframes hud-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.float,.hud{transition:none}.hud-dot.spin{animation:none;border-color:var(--accent)}}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
 .capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
 `
+
+export type HudStats = {
+  running: boolean
+  busy: boolean
+  done: number
+  total: number
+  failed: number
+  lastError?: string
+  paused: false | 'network' | 'manual'
+}
+export type HudActions = {
+  retry: () => void
+  settings: () => void
+  revealError?: boolean
+}
+const authErrors = new Set(['key', 'permission', 'http:401', 'http:403'])
 
 export class Overlay {
   readonly host = element('div')
@@ -80,6 +112,13 @@ export class Overlay {
   private originalTip?: HTMLElement
   private toast?: HTMLElement
   private timer = 0
+  private hudEl?: HTMLElement
+  private hudTimer = 0
+  private hudDismissed = false
+  private hudKey = ''
+  private hudLastDone = 0
+  private hudStats?: HudStats
+  private hudActions?: HudActions
   private group = ''
   private capture?: HTMLElement
   private clearSlot(slot: 'float' | 'panel' | 'quick' | 'originalTip' | 'toast' | 'capture') {
@@ -90,6 +129,22 @@ export class Overlay {
     clearTimeout(this.timer)
     this.timer = 0
     this.clearSlot('toast')
+  }
+  private clearHud() {
+    clearTimeout(this.hudTimer)
+    this.hudTimer = 0
+    this.hudEl?.remove()
+    this.hudEl = undefined
+    this.hudKey = ''
+    this.wrap.classList.remove('has-hud', 'has-hud-error')
+  }
+  private mountHud(el: HTMLElement, key: string) {
+    this.hudEl?.remove()
+    this.hudEl = el
+    this.hudKey = key
+    this.wrap.classList.add('has-hud')
+    this.wrap.classList.toggle('has-hud-error', el.classList.contains('error'))
+    this.wrap.append(el)
   }
   constructor(public s: Settings) {
     this.host.dataset.openTranslate = 'controls'
@@ -125,14 +180,160 @@ export class Overlay {
   }
   update(s: Settings, running: boolean, toggle: () => void, toggleShortcut = '') {
     this.s = s
-    this.wrap.className = 'wrap ' + s.theme
+    this.wrap.className =
+      'wrap ' +
+      s.theme +
+      (this.hudEl ? ' has-hud' + (this.hudEl.classList.contains('error') ? ' has-hud-error' : '') : '')
     this.clearSlot('float')
+    if (this.hudStats && this.hudActions) this.hud(this.hudStats, this.hudActions)
     if (!s.floating) return
     const title = running ? this.t('显示原文', 'Show original') : this.t('翻译网页', 'Translate page')
     this.float = button(this.t('译', 'A文'), toggle, 'float' + (running ? ' on' : ''))
     this.float.title = toggleShortcut ? title + ' · ' + toggleShortcut : title
     this.float.setAttribute('aria-label', title)
     this.wrap.append(this.float)
+  }
+  hud(stats: HudStats, actions: HudActions) {
+    this.hudStats = stats
+    this.hudActions = actions
+    const retrying = stats.paused === 'network' && stats.lastError === 'networkRetry'
+    const errored = !retrying && (stats.failed > 0 || stats.paused === 'manual')
+
+    if (!stats.running && !errored && !retrying) {
+      this.hudDismissed = false
+      this.hudLastDone = 0
+      this.clearHud()
+      return
+    }
+
+    if (!errored && !retrying) this.hudDismissed = false
+
+    if (errored) {
+      clearTimeout(this.hudTimer)
+      this.hudTimer = 0
+      if (actions.revealError) this.hudDismissed = false
+      if (this.hudDismissed) {
+        this.clearHud()
+        return
+      }
+      const code = stats.lastError || 'failed'
+      const showSettings = authErrors.has(code)
+      const key = `error|${this.s.locale}|${code}|${stats.failed}|${stats.done}|${stats.total}|${showSettings ? 1 : 0}`
+      if (this.hudEl && this.hudKey === key) return
+
+      const el = element('div', 'hud error')
+      el.setAttribute('role', 'alert')
+      el.dataset.hudState = 'error'
+
+      const head = element('div', 'hud-row')
+      head.append(
+        element('span', 'hud-dot err'),
+        element('span', 'hud-text', explain(code, this.s.locale)),
+      )
+      const dismiss = button(
+        '×',
+        () => {
+          this.hudDismissed = true
+          this.clearHud()
+        },
+        'close',
+      )
+      dismiss.setAttribute('aria-label', this.t('关闭', 'Dismiss'))
+      dismiss.title = this.t('关闭', 'Dismiss')
+      head.append(dismiss)
+
+      const foot = element('div', 'hud-actions')
+      foot.append(
+        button(
+          this.t('重试', 'Retry'),
+          () => {
+            this.hudDismissed = false
+            this.hudActions?.retry()
+          },
+          'primary',
+        ),
+      )
+      if (showSettings) {
+        foot.append(
+          button(this.t('设置', 'Settings'), () => {
+            this.hudActions?.settings()
+          }),
+        )
+      }
+      const meta =
+        stats.failed > 0
+          ? this.t(`${stats.failed} 段失败`, `${stats.failed} failed`)
+          : stats.total > 0
+            ? `${stats.done} / ${stats.total}`
+            : ''
+      if (meta) {
+        const count = element('span', 'hud-count', meta)
+        count.style.marginLeft = 'auto'
+        foot.append(count)
+      }
+
+      el.append(head, foot)
+      this.mountHud(el, key)
+      return
+    }
+
+    if (retrying) {
+      clearTimeout(this.hudTimer)
+      this.hudTimer = 0
+      const key = `retrying|${this.s.locale}|${stats.done}|${stats.total}`
+      if (this.hudEl && this.hudKey === key) return
+
+      const el = element('div', 'hud retrying')
+      el.setAttribute('role', 'status')
+      el.dataset.hudState = 'retrying'
+      el.append(
+        element('span', 'hud-dot warn'),
+        element('span', 'hud-text', this.t('连接中断，正在重试…', 'Reconnecting…')),
+      )
+      if (stats.total > 0) {
+        el.append(element('span', 'hud-count', `${stats.done} / ${stats.total}`))
+      }
+      this.mountHud(el, key)
+      return
+    }
+
+    if (stats.busy) {
+      clearTimeout(this.hudTimer)
+      this.hudTimer = 0
+      this.hudLastDone = stats.done
+      const key = `active|${this.s.locale}|${stats.done}|${stats.total}`
+      if (this.hudEl && this.hudKey === key) return
+
+      const el = element('div', 'hud active')
+      el.setAttribute('role', 'status')
+      el.dataset.hudState = 'active'
+      el.append(
+        element('span', 'hud-dot spin'),
+        element('span', 'hud-text', this.t('正在翻译', 'Translating')),
+        element('span', 'hud-count', `${stats.done} / ${stats.total}`),
+      )
+      this.mountHud(el, key)
+      return
+    }
+
+    const progressed = stats.done > this.hudLastDone
+    this.hudLastDone = stats.done
+    if (!this.hudEl && !progressed) return
+    const key = `done|${this.s.locale}|${stats.done}|${stats.total}`
+    if (!this.hudEl || this.hudKey !== key) {
+      const el = element('div', 'hud done')
+      el.setAttribute('role', 'status')
+      el.dataset.hudState = 'done'
+      el.append(
+        element('span', 'hud-dot'),
+        element('span', 'hud-text', this.t('翻译完成', 'Translated')),
+        element('span', 'hud-count', `${stats.done} / ${stats.total}`),
+      )
+      this.mountHud(el, key)
+    }
+    if (!this.hudTimer) {
+      this.hudTimer = window.setTimeout(() => this.clearHud(), 1800)
+    }
   }
   info(message: string) {
     this.clearToast()
@@ -382,6 +583,7 @@ export class Overlay {
       finishCapture()
       if (rect.width < 8 || rect.height < 8) return
       if (this.float) this.float.hidden = true
+      if (this.hudEl) this.hudEl.hidden = true
       try {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         const data = await rpc('capture')
@@ -411,6 +613,7 @@ export class Overlay {
         this.error(err)
       } finally {
         if (this.float) this.float.hidden = false
+        if (this.hudEl) this.hudEl.hidden = false
       }
     }
   }

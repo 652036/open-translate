@@ -302,6 +302,14 @@ export function SettingsPage({ userscript = isUserscript }: { userscript?: boole
         'When detecting, skip paragraphs already in the target language.',
       ),
     ],
+    [
+      'skipTables',
+      t('跳过表格', 'Skip tables'),
+      t(
+        '翻译网页时跳过数据表格和表头单元格，保留原有排版。',
+        'Skip table cells and captions during page translation to keep data tables intact.',
+      ),
+    ],
   ] as const
   const styles = styleOptions(t)
   return (

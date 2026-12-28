@@ -16,6 +16,7 @@ export type PageState = {
   captions: boolean
   voice?: boolean
   lastError?: string
+  paused?: false | 'network' | 'manual'
   blocked: boolean
   scope: Settings['scope']
   detected?: Lang

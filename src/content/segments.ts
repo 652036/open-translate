@@ -61,6 +61,7 @@ const persistentForbidden = [
   .filter(Boolean)
   .join(',')
 const forbidden = persistentForbidden + ',' + modalHidden
+const tableParts = 'table,thead,tbody,tfoot,tr,td,th,caption'
 const postText = '[data-testid=tweetText],[data-testid=UserDescription]'
 const blocksInsidePost =
   'p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,summary,section,article,main,aside,header,footer,nav,body,address,details,figure,legend,button,label,form,ul,ol,dl,table,tr,thead,tbody,tfoot,fieldset,[role=heading],[role=listitem],[role=article],' +
@@ -95,7 +96,7 @@ export function composedClosest(start: Element, selector: string): Element | nul
 const excludedCache = new Map<string, string>()
 let cachedHost = ''
 let cachedSite: ReturnType<typeof site>
-function buildExcluded(base: string, rule?: Rule, keepLinks = false, bio = false) {
+function buildExcluded(base: string, rule?: Rule, keepLinks = false, bio = false, skipTables = false) {
   const host = typeof location === 'undefined' ? '' : location.hostname
   const profile = site()
   if (host !== cachedHost || profile !== cachedSite) {
@@ -103,7 +104,7 @@ function buildExcluded(base: string, rule?: Rule, keepLinks = false, bio = false
     cachedHost = host
     cachedSite = profile
   }
-  const key = `${base === forbidden ? 1 : 0}|${keepLinks ? 1 : 0}|${bio ? 1 : 0}|${rule?.exclude ?? ''}\0${rule?.captionSelector ?? ''}`
+  const key = `${base === forbidden ? 1 : 0}|${keepLinks ? 1 : 0}|${bio ? 1 : 0}|${skipTables ? 1 : 0}|${rule?.exclude ?? ''}\0${rule?.captionSelector ?? ''}`
   const cached = excludedCache.get(key)
   if (cached !== undefined) return cached
   // X often marks an individual link as non-translatable. Keep its label
@@ -112,6 +113,7 @@ function buildExcluded(base: string, rule?: Rule, keepLinks = false, bio = false
   const captions = rule?.captionSelector
   const value = [
     base,
+    skipTables && tableParts,
     twitter ? xCaptions : meetingSelector(host),
     literal,
     twitter ? (bio ? profileExcluded : tweetExcluded) : siteExclusions(),
@@ -124,11 +126,11 @@ function buildExcluded(base: string, rule?: Rule, keepLinks = false, bio = false
   excludedCache.set(key, value)
   return value
 }
-export function excluded(rule?: Rule, keepLinks = false, bio = false) {
-  return buildExcluded(forbidden, rule, keepLinks, bio)
+export function excluded(rule?: Rule, keepLinks = false, bio = false, skipTables = false) {
+  return buildExcluded(forbidden, rule, keepLinks, bio, skipTables)
 }
-export function attrExcluded(rule?: Rule, bio = false) {
-  return buildExcluded(persistentForbidden, rule, false, bio)
+export function attrExcluded(rule?: Rule, bio = false, skipTables = false) {
+  return buildExcluded(persistentForbidden, rule, false, bio, skipTables)
 }
 
 export type Mark =
@@ -394,12 +396,12 @@ export function segments(
     ;({ skip, blocks, hint, post } = ctx)
   } else {
     if (
-      composedClosest(parent, excluded(rule, false, bio)) ||
+      composedClosest(parent, excluded(rule, false, bio, !manual && s.skipTables)) ||
       !parent.isConnected ||
       parent.isContentEditable
     )
       return []
-    skip = excluded(rule, twitter)
+    skip = excluded(rule, twitter, false, !manual && s.skipTables)
     if (!manual && include && !composedClosest(parent, include)) return []
     blocks = blockSelector(include)
     post = twitter ? parent : s.enhance ? postParagraph(parent) : undefined
@@ -460,7 +462,7 @@ export function discover(
   observeShadow: (root: ShadowRoot) => void,
   tracked?: { has(el: HTMLElement): boolean },
 ) {
-  const skip = excluded(rule)
+  const skip = excluded(rule, false, false, s.skipTables)
   if (!root.isConnected || composedClosest(root, skip)) return []
   if (twitter) {
     const bodies = Array.from(root.querySelectorAll<HTMLElement>(tweetBodies))
@@ -528,7 +530,7 @@ export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | 
     (twitter &&
       ((segment.bio ? profileBio() !== parent : !readableTweet(parent)) ||
         (rule?.include && !composedClosest(parent, rule.include)))) ||
-    composedClosest(parent, excluded(rule, false, segment.bio)) ||
+    composedClosest(parent, excluded(rule, false, segment.bio, s.skipTables)) ||
     parent.isContentEditable ||
     hidden(parent) ||
     nodes.some((n) => n.parentNode !== parent)
@@ -536,7 +538,7 @@ export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | 
     return
   const { text, marks, textNodes } = serialize(
     nodes,
-    excluded(rule, twitter),
+    excluded(rule, twitter, false, s.skipTables),
     s.enhance,
     twitter || (s.enhance && postParagraph(parent) === parent),
     true,

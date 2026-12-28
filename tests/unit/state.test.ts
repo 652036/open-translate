@@ -9,7 +9,7 @@ import {
   withSettings,
   type State,
 } from '../../src/shared/state'
-import { defaults, importPreferences, normalizeSettings } from '../../src/shared/settings'
+import { defaults, importPreferences, normalizeSettings, portable } from '../../src/shared/settings'
 
 function baseState(overrides: Partial<State> = {}): State {
   return {
@@ -175,4 +175,22 @@ test('autoTranslate defaults to false, normalizes booleans, and is preserved acr
     localOn,
   )
   assert.equal(importedFromRemoteOff.autoTranslate, true)
+})
+
+test('skipTables defaults to false, normalizes booleans, and round-trips through portable export/import', () => {
+  assert.equal(defaults('en-US').skipTables, false)
+  assert.equal(normalizeSettings({ skipTables: true }, 'en-US').skipTables, true)
+  assert.equal(normalizeSettings({ skipTables: 'yes' }, 'en-US').skipTables, false)
+
+  const exported = portable({ ...defaults('en-US'), skipTables: true })
+  assert.equal(exported.skipTables, true)
+
+  const imported = importPreferences({ version: 1, preferences: exported }, defaults('en-US'))
+  assert.equal(imported.skipTables, true)
+
+  const importedOff = importPreferences(
+    { version: 1, preferences: { skipTables: false } },
+    { ...defaults('en-US'), skipTables: true },
+  )
+  assert.equal(importedOff.skipTables, false)
 })

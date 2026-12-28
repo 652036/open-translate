@@ -346,4 +346,62 @@ describe('content segments, render, input, and twitter', () => {
     refold!()
     assert.equal(outer.dataset.otUnclamp, undefined)
   })
+
+  test('skipTables skips table elements and captions while translating non-table paragraphs and preserving rules', () => {
+    const main = dom.document.createElement('main')
+    const intro = dom.document.createElement('p')
+    intro.textContent = 'Pricing overview for cloud plans.'
+    const table = dom.document.createElement('table')
+    const caption = dom.document.createElement('caption')
+    caption.textContent = 'Monthly pricing matrix'
+    const thead = dom.document.createElement('thead')
+    const headRow = dom.document.createElement('tr')
+    const th = dom.document.createElement('th')
+    th.textContent = 'Tier'
+    headRow.append(th)
+    thead.append(headRow)
+    const tbody = dom.document.createElement('tbody')
+    const bodyRow = dom.document.createElement('tr')
+    const td = dom.document.createElement('td')
+    const nestedP = dom.document.createElement('p')
+    nestedP.textContent = 'Enterprise plan details'
+    td.append(nestedP)
+    bodyRow.append(td)
+    tbody.append(bodyRow)
+    table.append(caption, thead, tbody)
+    const note = dom.document.createElement('p')
+    note.className = 'skip-me'
+    note.textContent = 'Ignored by site rule.'
+    const outro = dom.document.createElement('p')
+    outro.textContent = 'Contact sales for volume discounts.'
+    main.append(intro, table, note, outro)
+    dom.document.body.append(main)
+
+    const defaultSettings = baseSettings()
+    assert.equal(defaultSettings.skipTables, false)
+    const withTables = segmentsMod.discover(
+      dom.document.body as unknown as HTMLElement,
+      defaultSettings,
+      'main,[role=main]',
+      undefined,
+      () => {},
+    )
+    assert.ok(withTables.some((seg) => seg.text === 'Monthly pricing matrix'))
+    assert.ok(withTables.some((seg) => seg.text === 'Enterprise plan details'))
+
+    const skipSettings = { ...defaultSettings, skipTables: true }
+    const withoutTables = segmentsMod.discover(
+      dom.document.body as unknown as HTMLElement,
+      skipSettings,
+      'main,[role=main]',
+      { domain: 'example.com', action: 'manual', include: 'main', exclude: '.skip-me' },
+      () => {},
+    )
+    assert.deepEqual(
+      withoutTables.map((seg) => seg.text),
+      ['Pricing overview for cloud plans.', 'Contact sales for volume discounts.'],
+    )
+    assert.deepEqual(segmentsMod.segments(td as unknown as HTMLElement, skipSettings, 'main'), [])
+    assert.deepEqual(segmentsMod.segments(caption as unknown as HTMLElement, skipSettings, 'main'), [])
+  })
 })
