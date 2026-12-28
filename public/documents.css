@@ -381,6 +381,43 @@ progress::-webkit-progress-value {
   bottom: 12px;
   z-index: 2;
   box-shadow: 0 4px 18px #0f30270a;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.doc-export-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.doc-export-main > small {
+  max-width: 560px;
+}
+.doc-export-main .button-group {
+  flex: none;
+}
+.doc-export-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.export-preset-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.export-preset-field select.control {
+  padding: 3px 24px 3px 8px;
+  font-size: 12px;
+  min-height: 28px;
 }
 .print-only {
   display: none;
@@ -406,6 +443,39 @@ progress::-webkit-progress-value {
   .print-only {
     display: block;
     overflow-wrap: anywhere;
+    font-size: 17px;
+    line-height: 1.75;
+    max-width: 46em;
+    margin-inline: auto;
+  }
+  .print-only[data-font-size='compact'] {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .print-only[data-font-size='large'] {
+    font-size: 20px;
+    line-height: 1.85;
+  }
+  .print-only[data-line-width='narrow'] {
+    max-width: 36em;
+  }
+  .print-only[data-line-width='wide'] {
+    max-width: 62em;
+  }
+  .print-only[data-layout='columns'] {
+    max-width: 68em;
+  }
+  .print-only[data-layout='columns'][data-line-width='narrow'] {
+    max-width: 54em;
+  }
+  .print-only[data-layout='columns'][data-line-width='wide'] {
+    max-width: 86em;
+  }
+  .print-only h2 {
+    border-bottom: 1px solid #abd3c9;
+    color: #17816f;
+    margin: 1.4em 0 0.6em;
+    break-after: avoid;
   }
   .print-only section {
     break-inside: avoid;
@@ -413,9 +483,22 @@ progress::-webkit-progress-value {
     white-space: pre-wrap;
   }
   .print-only p + p {
-    border-left: 2px solid #0b7367;
-    padding-left: 12px;
+    border-inline-start: 2px solid #0b7367;
+    padding-inline-start: 12px;
     margin-top: 5px;
+  }
+  .print-only[data-layout='columns'] section {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4em 1.5em;
+    align-items: start;
+  }
+  .print-only[data-layout='columns'] section > small,
+  .print-only[data-layout='columns'] section > p:only-of-type {
+    grid-column: 1 / -1;
+  }
+  .print-only[data-layout='columns'] p + p {
+    margin-top: 0;
   }
 }
 

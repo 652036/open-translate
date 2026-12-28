@@ -9,8 +9,22 @@ export type ExportOptions = {
   rows?: Row[]
   muted?: MutedRows
 }
+export type LayoutPdfLayout = 'spread' | 'interleaved'
+export type LayoutPdfQuality = 'compact' | 'balanced' | 'high'
 export type LayoutPdfOptions = ExportOptions & {
   style?: Partial<OverlayStyle>
+  layout?: LayoutPdfLayout
+  quality?: LayoutPdfQuality
+}
+export type ReflowLayout = 'stacked' | 'columns'
+export type ReflowOrder = 'source-first' | 'translation-first'
+export type ReflowFontSize = 'compact' | 'normal' | 'large'
+export type ReflowLineWidth = 'narrow' | 'normal' | 'wide'
+export type ReflowExportOptions = {
+  layout?: ReflowLayout
+  order?: ReflowOrder
+  fontSize?: ReflowFontSize
+  lineWidth?: ReflowLineWidth
 }
 export interface Box {
   x: number
@@ -110,6 +124,15 @@ export function toBlob(output: Output) {
         : Uint8Array.from(output.content)
   return new Blob([part], { type: output.mime })
 }
+const REFLOW_FONTS: Record<ReflowFontSize, string> = {
+  compact: '15px/1.6',
+  normal: '17px/1.75',
+  large: '20px/1.85',
+}
+const REFLOW_WIDTHS: Record<ReflowLayout, Record<ReflowLineWidth, string>> = {
+  stacked: { narrow: '36em', normal: '46em', wide: '62em' },
+  columns: { narrow: '54em', normal: '68em', wide: '86em' },
+}
 export function htmlExport(
   title: string,
   rows: Row[],
@@ -117,7 +140,12 @@ export function htmlExport(
   mode: Mode,
   lang: Lang,
   muted?: MutedRows,
+  options?: ReflowExportOptions,
 ) {
+  const layout: ReflowLayout = options?.layout ?? 'stacked'
+  const order: ReflowOrder = options?.order ?? 'source-first'
+  const fontSize: ReflowFontSize = options?.fontSize ?? 'normal'
+  const lineWidth: ReflowLineWidth = options?.lineWidth ?? 'normal'
   const escape = (s: string) =>
     s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const entries = rows.map((row, i) => ({ row, i })).filter(({ i }) => !isRowMuted(muted, i))
@@ -134,9 +162,14 @@ export function htmlExport(
       const target = translations[i]
         ? `<p dir="auto" lang="${lang}">${escape(row.display?.(translations[i]) ?? translations[i])}</p>`
         : ''
-      return header + `<section>${label}${original}${target}</section>`
+      const pair = order === 'translation-first' ? `${target}${original}` : `${original}${target}`
+      return header + `<section>${label}${pair}</section>`
     })
     .join('\n')
+  const columnsCss =
+    layout === 'columns'
+      ? `\nsection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em 1.5em;align-items:start}section>small,section>p:only-of-type{grid-column:1/-1}section>p{margin:0}\n@media(max-width:640px){section{display:block}section>p{margin:.35em 0}}`
+      : ''
   return {
     extension: 'html',
     mime: 'text/html;charset=utf-8',
@@ -144,9 +177,9 @@ export function htmlExport(
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${escape(title)}</title><style>
-body{font:17px/1.75 system-ui,sans-serif;margin:5vw auto;max-width:46em;padding:0 5%;overflow-wrap:anywhere;color:#193631}
+body{font:${REFLOW_FONTS[fontSize]} system-ui,sans-serif;margin:5vw auto;max-width:${REFLOW_WIDTHS[layout][lineWidth]};padding:0 5%;overflow-wrap:anywhere;color:#193631}
 h1{font-size:1.7em}h2{border-bottom:1px solid #abd3c9;color:#17816f}section{margin:1.4em 0;break-inside:avoid}
-p{white-space:pre-wrap;margin:.35em 0}p+p{border-inline-start:2px solid #17816f;padding-inline-start:1em}
+p{white-space:pre-wrap;margin:.35em 0}p+p{border-inline-start:2px solid #17816f;padding-inline-start:1em}${columnsCss}
 </style></head><body><h1>${escape(title)}</h1>${body}</body></html>`,
   }
 }
