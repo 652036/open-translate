@@ -528,6 +528,45 @@ test('Userscript Quick, More, Hide, and BallPreferences handle rules, approval, 
     container.querySelector<HTMLButtonElement>('button.configure-service')!.click()
     assert.deepEqual(opened.at(-1), ['services', undefined])
 
+    // Inline translation style selector (global) and hidden tone selector for non-LLM provider (deepl)
+    const styleSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Translation style"]',
+    )
+    assert.ok(styleSelect)
+    assert.equal(styleSelect.options.length, 5)
+    styleSelect.value = 'underline'
+    styleSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.style, 'underline')
+    assert.equal(container.querySelector('select[aria-label="Tone"]'), null)
+
+    // Switch to LLM provider (openai configured in mountWorkspaceRPC? check tone visibility when provider=openai)
+    await chrome.runtime.sendMessage({ type: 'save', data: { patch: { provider: 'openai' } } })
+    render(null, container)
+    render(
+      <Provider>
+        <Quick page={basePage} run={run} open={open} />
+      </Provider>,
+      container,
+    )
+    await flush(25)
+    const toneSelect = container.querySelector<HTMLSelectElement>('select[aria-label="Tone"]')
+    assert.ok(toneSelect)
+    assert.equal(toneSelect.options.length, 4)
+    toneSelect.value = 'academic'
+    toneSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.tone, 'academic')
+    await chrome.runtime.sendMessage({ type: 'save', data: { patch: { provider: 'deepl' } } })
+    render(null, container)
+    render(
+      <Provider>
+        <Quick page={basePage} run={run} open={open} />
+      </Provider>,
+      container,
+    )
+    await flush(25)
+
     // Switches: Enhance, Always translate, Captions, Audio translation
     const switches = [...container.querySelectorAll<HTMLButtonElement>('.prefs [role="switch"]')]
     assert.equal(switches.length, 4)
@@ -593,12 +632,12 @@ test('Userscript Quick, More, Hide, and BallPreferences handle rules, approval, 
       'manual',
     )
 
-    // Test Pair change when site rule has its own target, plus disabled ('never') and running states
+    // Test Pair and Style changes when site rule has its own target and style, plus disabled ('never') and running states
     await chrome.runtime.sendMessage({
       type: 'save',
       data: {
         patch: {
-          rules: [{ domain: 'example.com', action: 'never', target: 'fr' }],
+          rules: [{ domain: 'example.com', action: 'never', target: 'fr', style: 'blur' }],
         },
       },
     })
@@ -620,6 +659,20 @@ test('Userscript Quick, More, Hide, and BallPreferences handle rules, approval, 
     assert.equal(
       rpcState.getConfig().settings.rules.find((r) => r.domain === 'example.com')?.target,
       'de',
+    )
+
+    // Change Style while rule.style is set -> updates rule.style without changing global style
+    const ruleStyleSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Translation style"]',
+    )!
+    assert.equal(ruleStyleSelect.value, 'blur')
+    ruleStyleSelect.value = 'tint'
+    ruleStyleSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.style, 'underline')
+    assert.equal(
+      rpcState.getConfig().settings.rules.find((r) => r.domain === 'example.com')?.style,
+      'tint',
     )
 
     // Click "Enable on this site" button (disabled rule) -> changeRule({ action: 'manual' })

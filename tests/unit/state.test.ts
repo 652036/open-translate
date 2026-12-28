@@ -9,7 +9,13 @@ import {
   withSettings,
   type State,
 } from '../../src/shared/state'
-import { defaults, importPreferences, normalizeSettings } from '../../src/shared/settings'
+import {
+  defaults,
+  importPreferences,
+  normalizeSettings,
+  portable,
+  recordRecentLanguage,
+} from '../../src/shared/settings'
 
 function baseState(overrides: Partial<State> = {}): State {
   return {
@@ -175,4 +181,53 @@ test('autoTranslate defaults to false, normalizes booleans, and is preserved acr
     localOn,
   )
   assert.equal(importedFromRemoteOff.autoTranslate, true)
+})
+
+test('recentLanguages defaults to empty, deduplicates, caps at 6, strips invalid entries, and survives portable/import', () => {
+  assert.deepEqual(defaults('en-US').recentLanguages, [])
+
+  const normalized = normalizeSettings(
+    {
+      recentLanguages: [
+        'ja',
+        'auto',
+        'en',
+        'invalid',
+        'ja',
+        42,
+        null,
+        'fr',
+        'de',
+        'es',
+        'ko',
+        'it',
+        'ru',
+      ],
+    },
+    'en-US',
+  )
+  assert.deepEqual(normalized.recentLanguages, ['ja', 'en', 'fr', 'de', 'es', 'ko'])
+
+  assert.deepEqual(recordRecentLanguage(['en', 'ja'], 'auto'), ['en', 'ja'])
+  assert.deepEqual(recordRecentLanguage(['en', 'ja'], 'ja'), ['ja', 'en'])
+  assert.deepEqual(recordRecentLanguage(['en', 'ja', 'fr', 'de', 'es', 'ko'], 'zh-CN'), [
+    'zh-CN',
+    'en',
+    'ja',
+    'fr',
+    'de',
+    'es',
+  ])
+
+  const exported = portable(normalized)
+  assert.deepEqual(exported.recentLanguages, ['ja', 'en', 'fr', 'de', 'es', 'ko'])
+
+  const imported = importPreferences(
+    {
+      version: 1,
+      preferences: { ...exported, recentLanguages: ['auto', 'zh-TW', 'bad', 'zh-TW', 'ja'] },
+    },
+    defaults('en-US'),
+  )
+  assert.deepEqual(imported.recentLanguages, ['zh-TW', 'ja'])
 })
