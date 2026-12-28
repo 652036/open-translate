@@ -464,6 +464,9 @@
 .ot-app .page-heading {
   margin-bottom: 16px;
 }
+.ot-app .page-heading > div {
+  min-width: 0;
+}
 .ot-app .page-heading h1 {
   font-size: 21px;
 }
@@ -496,6 +499,113 @@
 }
 .ot-app .ot-files .row {
   justify-content: space-between;
+}
+.ot-app .ot-files .dropzone {
+  width: 100%;
+  background: var(--shade);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 14px;
+  padding: 24px 16px;
+  text-align: center;
+}
+.ot-app .ot-files .dropzone:not(:disabled):hover,
+.ot-app .ot-files .dropzone.dragging {
+  background: var(--mint);
+  border-color: var(--accent);
+}
+.ot-app .ot-files .dropzone strong {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.ot-app .ot-files .upload-symbol {
+  width: 52px;
+  height: 52px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 3px 15px #0c503610;
+  margin-bottom: 4px;
+}
+.ot-app .ot-files .choose-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  margin-top: 6px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 9px;
+}
+.ot-app .ot-files .ot-files-foot {
+  padding-top: 12px;
+  gap: 8px;
+}
+.ot-app .ot-files .ot-files-foot .ot-note {
+  margin-top: 0;
+}
+.ot-app .ot-files .filename {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.ot-app .ot-files .filename svg {
+  color: var(--accent);
+}
+.ot-app .ot-files .filename strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ot-app .ot-files .ot-files-progress {
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+.ot-app .ot-files progress {
+  flex: 1;
+  min-width: 80px;
+  height: 6px;
+  border: none;
+  border-radius: 8px;
+  appearance: none;
+  background: var(--soft);
+  accent-color: var(--brand);
+  overflow: hidden;
+}
+.ot-app .ot-files progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+.ot-app .ot-files progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 8px;
+}
+.ot-app .ot-files .ot-files-progress small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ot-app .ot-files .ot-files-segment {
+  gap: 8px 12px;
+}
+.ot-app .ot-files .ot-copy-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+  gap: 5px;
+}
+.ot-app .ot-files .ot-files-export {
+  gap: 10px 12px;
+}
+.ot-app .ot-files .ot-files-export .button-group {
+  margin-left: auto;
 }
 .ot-app .key-input {
   padding: 9px 12px;
@@ -554,6 +664,12 @@
   .ot-app .content select.control {
     min-width: 90px;
     max-width: 100%;
+  }
+  .ot-app .ot-files .dropzone {
+    padding: 18px 12px;
+  }
+  .ot-app .ot-files .ot-files-export .button-group {
+    margin-left: 0;
   }
   .ot-tools button {
     width: 32px;

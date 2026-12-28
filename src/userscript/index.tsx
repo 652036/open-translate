@@ -212,8 +212,21 @@ async function main() {
     return
   }
   addSheet(document, hidden)
-  // Suppress composed keyboard events from reaching page shortcuts while typing in the panel.
-  for (const type of ['keydown', 'keyup', 'keypress', 'input', 'paste', 'copy', 'click']) {
+  // Suppress composed keyboard, clipboard, and drag-and-drop events from reaching host page handlers.
+  for (const type of [
+    'keydown',
+    'keyup',
+    'keypress',
+    'input',
+    'paste',
+    'copy',
+    'cut',
+    'click',
+    'dragenter',
+    'dragover',
+    'dragleave',
+    'drop',
+  ]) {
     root.addEventListener(type, (e) => e.stopPropagation())
   }
   controller.redraw = () =>
