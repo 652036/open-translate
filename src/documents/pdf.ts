@@ -496,6 +496,57 @@ export function pdfRows(
     return { source: block.source, section, box, lines }
   })
 }
+async function raceAbort<T>(
+  promise: Promise<T>,
+  signal?: AbortSignal,
+  onAbort?: () => void,
+): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) {
+    promise.catch(() => {})
+    onAbort?.()
+    throw new Error('cancelled')
+  }
+  promise.catch(() => {})
+  let rejectAbort!: (reason?: unknown) => void
+  const aborted = new Promise<never>((_, reject) => {
+    rejectAbort = reject
+  })
+  aborted.catch(() => {})
+  const handleAbort = () => {
+    onAbort?.()
+    rejectAbort(new Error('cancelled'))
+  }
+  signal.addEventListener('abort', handleAbort, { once: true })
+  try {
+    const result = await Promise.race([promise, aborted])
+    if (signal.aborted) throw new Error('cancelled')
+    return result
+  } finally {
+    signal.removeEventListener('abort', handleAbort)
+  }
+}
+
+async function getPage(doc: PDFDocumentProxy, n: number, signal?: AbortSignal): Promise<PDFPageProxy> {
+  if (signal?.aborted) throw new Error('cancelled')
+  const pagePromise = doc.getPage(n)
+  if (signal) {
+    pagePromise.then(
+      (page) => {
+        if (signal.aborted) {
+          try {
+            page.cleanup()
+          } catch {
+            // Ignore cleanup errors if the document has already been destroyed.
+          }
+        }
+      },
+      () => {},
+    )
+  }
+  return raceAbort(pagePromise, signal)
+}
+
 export async function renderPage(page: PDFPageProxy, desiredWidth: number, signal?: AbortSignal) {
   try {
     signal?.throwIfAborted()
@@ -509,6 +560,7 @@ export async function renderPage(page: PDFPageProxy, desiredWidth: number, signa
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.floor(viewport.width))
   canvas.height = Math.max(1, Math.floor(viewport.height))
+  canvas.getContext?.('2d', { willReadFrequently: true })
   let renderTask: ReturnType<PDFPageProxy['render']> | undefined
   let rejectAbort: ((reason?: unknown) => void) | undefined
   const aborted = signal
@@ -623,37 +675,22 @@ export async function pdfDocument(
   }
   const reader = makeRecognizer(lang)
   try {
-    let doc: PDFDocumentProxy
-    let rejectAbort: ((reason?: unknown) => void) | undefined
-    const aborted = new Promise<never>((_, reject) => {
-      rejectAbort = reject
-    })
-    aborted.catch(() => {})
-    const onAbort = () => {
+    const doc = await raceAbort(task.promise, signal, () => {
       void destroyTask()
-      rejectAbort?.(new Error('cancelled'))
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    try {
-      signal.throwIfAborted()
-      const docPromise = task.promise
-      docPromise.catch(() => {})
-      doc = await Promise.race([docPromise, aborted])
-      signal.throwIfAborted()
-    } finally {
-      signal.removeEventListener('abort', onAbort)
-    }
+    })
     if (doc.numPages > 500) throw new Error('large')
     const rows: Row[] = []
     const limit = createRowLimiter()
     for (let n = 1; n <= doc.numPages; n++) {
       signal.throwIfAborted()
-      const page = await doc.getPage(n)
+      const page = await getPage(doc, n, signal)
       try {
         signal.throwIfAborted()
         const text = forceOCR
           ? []
-          : ((await page.getTextContent()).items.filter((item) => 'str' in item) as Word[])
+          : ((await raceAbort(page.getTextContent(), signal)).items.filter(
+              (item) => 'str' in item,
+            ) as Word[])
         signal.throwIfAborted()
         const paragraphs = pdfRows(text, page.getViewport({ scale: 1 }), n)
         const append = (row: Row) => {
@@ -688,7 +725,7 @@ export async function pdfDocument(
       image: (n, abort) =>
         lifecycle.run(async (runSignal) => {
           if (runSignal.aborted) throw new Error('cancelled')
-          const page = await doc.getPage(n)
+          const page = await getPage(doc, n, runSignal)
           let canvas: HTMLCanvasElement | undefined
           try {
             if (runSignal.aborted) throw new Error('cancelled')
@@ -749,13 +786,17 @@ export async function layoutPdf(
   let remaining = 120 * 1024 * 1024
   async function embed(canvas: HTMLCanvasElement) {
     if (signal.aborted) throw new Error('cancelled')
-    const jpeg = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('large'))), 'image/jpeg', 0.94),
+    const jpeg = await raceAbort(
+      new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('large'))), 'image/jpeg', 0.94),
+      ),
+      signal,
     )
     remaining -= jpeg.size
     if (remaining < 0) throw new Error('large')
     if (signal.aborted) throw new Error('cancelled')
-    return output.embedJpg(await jpeg.arrayBuffer())
+    const data = await raceAbort(jpeg.arrayBuffer(), signal)
+    return raceAbort(output.embedJpg(data), signal)
   }
   const activeRows = options?.rows ?? rows
   const muted = options?.muted
@@ -768,7 +809,7 @@ export async function layoutPdf(
   }
   for (let n = 1; n <= doc.numPages; n++) {
     if (signal.aborted) throw new Error('cancelled')
-    const page = await doc.getPage(n)
+    const page = await getPage(doc, n, signal)
     let canvas: HTMLCanvasElement | undefined
     try {
       if (signal.aborted) throw new Error('cancelled')
@@ -779,11 +820,12 @@ export async function layoutPdf(
       canvas = await renderPage(page, 1800, signal)
       if (signal.aborted) throw new Error('cancelled')
       const dest = output.addPage([dual ? w * 2 : w, h])
-      if (dual) dest.drawImage(await embed(canvas), { x: 0, y: 0, width: w, height: h })
+      const sourceImage = dual ? await embed(canvas) : undefined
+      if (sourceImage) dest.drawImage(sourceImage, { x: 0, y: 0, width: w, height: h })
       const indices = byPage.get(n) ?? []
       const pageRows = indices.map((i) => activeRows[i])
       const translatedLines: SearchLine[] | undefined = search ? [] : undefined
-      drawLabels(
+      const painted = drawLabels(
         canvas,
         pageRows,
         indices.map((i) => values[i]),
@@ -791,7 +833,8 @@ export async function layoutPdf(
         translatedLines,
         options?.style ? { style: options.style } : undefined,
       )
-      dest.drawImage(await embed(canvas), { x: dual ? w : 0, y: 0, width: w, height: h })
+      const translatedImage = !painted && sourceImage ? sourceImage : await embed(canvas)
+      dest.drawImage(translatedImage, { x: dual ? w : 0, y: 0, width: w, height: h })
       if (search && translatedLines) {
         if (dual) {
           const originals = pageRows.flatMap((row) =>
@@ -808,8 +851,10 @@ export async function layoutPdf(
     }
   }
   if (signal.aborted) throw new Error('cancelled')
+  const content = await raceAbort(output.save({ objectsPerTick: 30 }), signal)
+  if (signal.aborted) throw new Error('cancelled')
   return {
-    content: await output.save({ objectsPerTick: 30 }),
+    content,
     extension: 'pdf',
     mime: 'application/pdf',
   }
