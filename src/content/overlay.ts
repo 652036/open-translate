@@ -65,8 +65,79 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .toast{left:50%;bottom:38px;transform:translateX(-50%);background:#132b26;border:1px solid #ffffff2a;color:#fff;max-width:min(90vw,460px);padding:12px 19px;border-radius:13px;box-shadow:0 6px 26px #0e272414}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
-.capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
+.capture-bar{position:absolute;top:20px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);background:#112c25f2;border:1px solid #ffffff26;color:#fff;padding:8px 12px;border-radius:12px;box-shadow:0 8px 28px #07191344;cursor:default;z-index:1}
+.capture-hint{font-size:13px;color:#e8f6ef;padding:0 4px}
+.capture-size{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;background:#ffffff1c;color:#65ffdb;padding:3px 8px;border-radius:7px;white-space:nowrap}
+.capture-bar button{font-size:12px;padding:5px 10px;border-radius:8px;background:#ffffff1f;color:#fff}
+.capture-bar button.primary{background:var(--accent);color:#fff}
+.capture-bar button:hover{filter:brightness(1.12)}
 `
+
+export const MAX_HANDOFF_DATA_URL_LENGTH = 7_500_000
+
+export function encodeCaptureCanvas(
+  canvas: HTMLCanvasElement,
+  maxLength = MAX_HANDOFF_DATA_URL_LENGTH,
+): string {
+  const tryEncode = (target: HTMLCanvasElement, mime: string, quality?: number) => {
+    const url = quality !== undefined ? target.toDataURL(mime, quality) : target.toDataURL(mime)
+    return url.startsWith(`data:${mime};base64,`) ? url : ''
+  }
+
+  let best = canvas.toDataURL('image/png')
+  if (best.length <= maxLength) return best
+
+  for (const quality of [0.92, 0.85]) {
+    const webp = tryEncode(canvas, 'image/webp', quality)
+    if (webp) {
+      if (webp.length < best.length) best = webp
+      if (webp.length <= maxLength) return webp
+    }
+  }
+
+  for (const quality of [0.92, 0.85, 0.75]) {
+    const jpeg = tryEncode(canvas, 'image/jpeg', quality)
+    if (jpeg) {
+      if (jpeg.length < best.length) best = jpeg
+      if (jpeg.length <= maxLength) return jpeg
+    }
+  }
+
+  let width = canvas.width
+  let height = canvas.height
+  for (let step = 0; step < 6; step++) {
+    const nextWidth = Math.max(1, Math.round(width * 0.75))
+    const nextHeight = Math.max(1, Math.round(height * 0.75))
+    if (nextWidth === width && nextHeight === height) break
+    width = nextWidth
+    height = nextHeight
+    const scaled = document.createElement('canvas')
+    try {
+      scaled.width = width
+      scaled.height = height
+      const ctx = scaled.getContext('2d')
+      if (!ctx) break
+      ctx.drawImage(canvas, 0, 0, width, height)
+      const webp = tryEncode(scaled, 'image/webp', 0.88)
+      if (webp) {
+        if (webp.length < best.length) best = webp
+        if (webp.length <= maxLength) return webp
+      }
+      for (const quality of [0.85, 0.75]) {
+        const jpeg = tryEncode(scaled, 'image/jpeg', quality)
+        if (jpeg) {
+          if (jpeg.length < best.length) best = jpeg
+          if (jpeg.length <= maxLength) return jpeg
+        }
+      }
+    } finally {
+      scaled.width = 0
+    }
+    if (Math.max(width, height) <= 320) break
+  }
+
+  return best
+}
 
 export class Overlay {
   readonly host = element('div')
@@ -328,14 +399,23 @@ export class Overlay {
     const overlay = element('div', 'capture')
     this.capture = overlay
     const box = element('div')
-    overlay.append(
-      element(
-        'span',
-        '',
-        this.t('拖动框选要翻译的区域 · Esc 退出', 'Drag to select an area · Esc to cancel'),
-      ),
+    const toolbar = element('section', 'capture-bar')
+    toolbar.setAttribute('role', 'toolbar')
+    toolbar.setAttribute('aria-label', this.t('截图控制栏', 'Screenshot controls'))
+    toolbar.onpointerdown = (e) => e.stopPropagation()
+
+    const hint = element(
+      'span',
+      'capture-hint',
+      this.t('拖动框选区域 · Esc 退出', 'Drag to select an area · Esc to cancel'),
     )
-    this.wrap.append(overlay)
+    const sizeBadge = element(
+      'span',
+      'capture-size',
+      `${Math.round(innerWidth)} × ${Math.round(innerHeight)} px`,
+    )
+    sizeBadge.dataset.role = 'dimensions'
+
     let start: { x: number; y: number } | undefined
     let pointerId: number | undefined
     const finishCapture = () => {
@@ -352,23 +432,81 @@ export class Overlay {
       if (this.capture === overlay) this.clearSlot('capture')
       else overlay.remove()
     }
+
+    const captureRegion = async (rect: { left: number; top: number; width: number; height: number }) => {
+      if (this.float) this.float.hidden = true
+      try {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        const data = await rpc('capture')
+        const image = new Image()
+        image.src = data
+        await image.decode()
+        const sx = image.width / innerWidth,
+          sy = image.height / innerHeight
+        const canvas = document.createElement('canvas')
+        try {
+          canvas.width = Math.max(1, Math.round(rect.width * sx))
+          canvas.height = Math.max(1, Math.round(rect.height * sy))
+          canvas
+            .getContext('2d')!
+            .drawImage(
+              image,
+              rect.left * sx,
+              rect.top * sy,
+              canvas.width,
+              canvas.height,
+              0,
+              0,
+              canvas.width,
+              canvas.height,
+            )
+          await rpc('sendImage', encodeCaptureCanvas(canvas))
+        } finally {
+          canvas.width = 0
+        }
+      } catch (err) {
+        this.error(err)
+      } finally {
+        if (this.float) this.float.hidden = false
+      }
+    }
+
+    const viewportBtn = button(
+      this.t('截取可见区域', 'Capture viewport'),
+      () => {
+        finishCapture()
+        void captureRegion({ left: 0, top: 0, width: innerWidth, height: innerHeight })
+      },
+      'primary',
+    )
+    const cancelBtn = button(this.t('取消', 'Cancel'), () => finishCapture())
+
+    toolbar.append(hint, sizeBadge, viewportBtn, cancelBtn)
+    overlay.append(toolbar)
+    this.wrap.append(overlay)
+
     overlay.onpointerdown = (e) => {
       if (!e.isTrusted || e.button !== 0) return
+      if (e.target instanceof Node && toolbar.contains(e.target)) return
       start = { x: e.clientX, y: e.clientY }
       pointerId = e.pointerId
       overlay.setPointerCapture(e.pointerId)
+      sizeBadge.textContent = '0 × 0 px'
       overlay.append(box)
     }
     overlay.onpointermove = (e) => {
       if (!start) return
       const x = Math.max(0, Math.min(innerWidth, e.clientX)),
         y = Math.max(0, Math.min(innerHeight, e.clientY))
+      const width = Math.abs(x - start.x)
+      const height = Math.abs(y - start.y)
       Object.assign(box.style, {
         left: Math.min(start.x, x) + 'px',
         top: Math.min(start.y, y) + 'px',
-        width: Math.abs(x - start.x) + 'px',
-        height: Math.abs(y - start.y) + 'px',
+        width: width + 'px',
+        height: height + 'px',
       })
+      sizeBadge.textContent = `${Math.round(width)} × ${Math.round(height)} px`
     }
     overlay.onpointercancel = () => {
       finishCapture()
@@ -380,38 +518,16 @@ export class Overlay {
       if (!start || !e.isTrusted) return
       const rect = box.getBoundingClientRect()
       finishCapture()
-      if (rect.width < 8 || rect.height < 8) return
-      if (this.float) this.float.hidden = true
-      try {
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const data = await rpc('capture')
-        const image = new Image()
-        image.src = data
-        await image.decode()
-        const sx = image.width / innerWidth,
-          sy = image.height / innerHeight
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.round(rect.width * sx)
-        canvas.height = Math.round(rect.height * sy)
-        canvas
-          .getContext('2d')!
-          .drawImage(
-            image,
-            rect.left * sx,
-            rect.top * sy,
-            canvas.width,
-            canvas.height,
-            0,
-            0,
-            canvas.width,
-            canvas.height,
-          )
-        await rpc('sendImage', canvas.toDataURL('image/png'))
-      } catch (err) {
-        this.error(err)
-      } finally {
-        if (this.float) this.float.hidden = false
+      if (rect.width < 8 || rect.height < 8) {
+        this.info(
+          this.t(
+            '框选区域过小，已取消截图。请拖动更大区域或点击“截取可见区域”。',
+            'Selection too small. Drag a larger area or click Capture viewport.',
+          ),
+        )
+        return
       }
+      await captureRegion(rect)
     }
   }
 }

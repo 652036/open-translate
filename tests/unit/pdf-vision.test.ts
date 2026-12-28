@@ -236,6 +236,49 @@ test('vision Recognizer, imageDocument, drawLabels, and overlayImage cover OCR, 
       false,
     )
     assert.ok(overlaid.startsWith('data:image/png'))
+
+    const overlaidWebp = await overlayImage(
+      'data:image/png;base64,AAA',
+      [{ source: 'Hello', box: { x: 0.1, y: 0.1, width: 0.5, height: 0.2 } }],
+      ['你好'],
+      false,
+      undefined,
+      'image/webp',
+      0.9,
+    )
+    assert.ok(overlaidWebp.startsWith('data:image/webp'))
+
+    const overlaidJpeg = await overlayImage(
+      'data:image/png;base64,AAA',
+      [{ source: 'Hello', box: { x: 0.1, y: 0.1, width: 0.5, height: 0.2 } }],
+      ['你好'],
+      false,
+      undefined,
+      'image/jpeg',
+      0.85,
+    )
+    assert.ok(overlaidJpeg.startsWith('data:image/jpeg'))
+
+    const { resolveStyle, DEFAULT_OVERLAY_STYLE } = await import('../../src/documents/vision')
+    assert.deepEqual(
+      resolveStyle({
+        background: 'invalid' as never,
+        opacity: 4,
+        fontFamily: 'comic' as never,
+        fontScale: 0.1,
+        padding: 'huge' as never,
+        align: 'right' as never,
+        backgroundColor: '  #fff  ',
+        textColor: 123 as never,
+      }),
+      {
+        ...DEFAULT_OVERLAY_STYLE,
+        opacity: 1,
+        fontScale: 0.5,
+        backgroundColor: '#fff',
+        textColor: undefined,
+      },
+    )
   } finally {
     if (prevBitmap) Object.defineProperty(globalThis, 'createImageBitmap', prevBitmap)
     else delete (globalThis as Record<string, unknown>).createImageBitmap

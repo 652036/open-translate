@@ -15727,8 +15727,56 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .toast{left:50%;bottom:38px;transform:translateX(-50%);background:#132b26;border:1px solid #ffffff2a;color:#fff;max-width:min(90vw,460px);padding:12px 19px;border-radius:13px;box-shadow:0 6px 26px #0e272414}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
-.capture>span{position:absolute;top:26px;left:50%;transform:translateX(-50%);background:#112c25;padding:9px 16px;border-radius:10px}
-`, Overlay = class {
+.capture-bar{position:absolute;top:20px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);background:#112c25f2;border:1px solid #ffffff26;color:#fff;padding:8px 12px;border-radius:12px;box-shadow:0 8px 28px #07191344;cursor:default;z-index:1}
+.capture-hint{font-size:13px;color:#e8f6ef;padding:0 4px}
+.capture-size{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;background:#ffffff1c;color:#65ffdb;padding:3px 8px;border-radius:7px;white-space:nowrap}
+.capture-bar button{font-size:12px;padding:5px 10px;border-radius:8px;background:#ffffff1f;color:#fff}
+.capture-bar button.primary{background:var(--accent);color:#fff}
+.capture-bar button:hover{filter:brightness(1.12)}
+`, MAX_HANDOFF_DATA_URL_LENGTH = 75e5;
+  function encodeCaptureCanvas(canvas, maxLength = MAX_HANDOFF_DATA_URL_LENGTH) {
+    let tryEncode = (target, mime2, quality) => {
+      let url = quality !== void 0 ? target.toDataURL(mime2, quality) : target.toDataURL(mime2);
+      return url.startsWith(`data:${mime2};base64,`) ? url : "";
+    }, best = canvas.toDataURL("image/png");
+    if (best.length <= maxLength) return best;
+    for (let quality of [0.92, 0.85]) {
+      let webp = tryEncode(canvas, "image/webp", quality);
+      if (webp && (webp.length < best.length && (best = webp), webp.length <= maxLength))
+        return webp;
+    }
+    for (let quality of [0.92, 0.85, 0.75]) {
+      let jpeg = tryEncode(canvas, "image/jpeg", quality);
+      if (jpeg && (jpeg.length < best.length && (best = jpeg), jpeg.length <= maxLength))
+        return jpeg;
+    }
+    let width = canvas.width, height = canvas.height;
+    for (let step = 0; step < 6; step++) {
+      let nextWidth = Math.max(1, Math.round(width * 0.75)), nextHeight = Math.max(1, Math.round(height * 0.75));
+      if (nextWidth === width && nextHeight === height) break;
+      width = nextWidth, height = nextHeight;
+      let scaled = document.createElement("canvas");
+      try {
+        scaled.width = width, scaled.height = height;
+        let ctx = scaled.getContext("2d");
+        if (!ctx) break;
+        ctx.drawImage(canvas, 0, 0, width, height);
+        let webp = tryEncode(scaled, "image/webp", 0.88);
+        if (webp && (webp.length < best.length && (best = webp), webp.length <= maxLength))
+          return webp;
+        for (let quality of [0.85, 0.75]) {
+          let jpeg = tryEncode(scaled, "image/jpeg", quality);
+          if (jpeg && (jpeg.length < best.length && (best = jpeg), jpeg.length <= maxLength))
+            return jpeg;
+        }
+      } finally {
+        scaled.width = 0;
+      }
+      if (Math.max(width, height) <= 320) break;
+    }
+    return best;
+  }
+  var Overlay = class {
     constructor(s3) {
       this.s = s3;
       this.host.dataset.openTranslate = "controls", this.host.translate = !1;
@@ -15916,14 +15964,18 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
       this.dismiss(), this.clearToast();
       let overlay = element("div", "capture");
       this.capture = overlay;
-      let box = element("div");
-      overlay.append(
-        element(
-          "span",
-          "",
-          this.t("拖动框选要翻译的区域 · Esc 退出", "Drag to select an area · Esc to cancel")
-        )
-      ), this.wrap.append(overlay);
+      let box = element("div"), toolbar = element("section", "capture-bar");
+      toolbar.setAttribute("role", "toolbar"), toolbar.setAttribute("aria-label", this.t("截图控制栏", "Screenshot controls")), toolbar.onpointerdown = (e3) => e3.stopPropagation();
+      let hint = element(
+        "span",
+        "capture-hint",
+        this.t("拖动框选区域 · Esc 退出", "Drag to select an area · Esc to cancel")
+      ), sizeBadge = element(
+        "span",
+        "capture-size",
+        `${Math.round(innerWidth)} × ${Math.round(innerHeight)} px`
+      );
+      sizeBadge.dataset.role = "dimensions";
       let start, pointerId, finishCapture = () => {
         if (start = void 0, pointerId !== void 0) {
           let id = pointerId;
@@ -15934,33 +15986,15 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           }
         }
         this.capture === overlay ? this.clearSlot("capture") : overlay.remove();
-      };
-      overlay.onpointerdown = (e3) => {
-        !e3.isTrusted || e3.button !== 0 || (start = { x: e3.clientX, y: e3.clientY }, pointerId = e3.pointerId, overlay.setPointerCapture(e3.pointerId), overlay.append(box));
-      }, overlay.onpointermove = (e3) => {
-        if (!start) return;
-        let x4 = Math.max(0, Math.min(innerWidth, e3.clientX)), y3 = Math.max(0, Math.min(innerHeight, e3.clientY));
-        Object.assign(box.style, {
-          left: Math.min(start.x, x4) + "px",
-          top: Math.min(start.y, y3) + "px",
-          width: Math.abs(x4 - start.x) + "px",
-          height: Math.abs(y3 - start.y) + "px"
-        });
-      }, overlay.onpointercancel = () => {
-        finishCapture();
-      }, overlay.onlostpointercapture = () => {
-        start && finishCapture();
-      }, overlay.onpointerup = async (e3) => {
-        if (!start || !e3.isTrusted) return;
-        let rect = box.getBoundingClientRect();
-        if (finishCapture(), !(rect.width < 8 || rect.height < 8)) {
-          this.float && (this.float.hidden = !0);
+      }, captureRegion = async (rect) => {
+        this.float && (this.float.hidden = !0);
+        try {
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          let data = await rpc("capture"), image = new Image();
+          image.src = data, await image.decode();
+          let sx = image.width / innerWidth, sy = image.height / innerHeight, canvas = document.createElement("canvas");
           try {
-            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            let data = await rpc("capture"), image = new Image();
-            image.src = data, await image.decode();
-            let sx = image.width / innerWidth, sy = image.height / innerHeight, canvas = document.createElement("canvas");
-            canvas.width = Math.round(rect.width * sx), canvas.height = Math.round(rect.height * sy), canvas.getContext("2d").drawImage(
+            canvas.width = Math.max(1, Math.round(rect.width * sx)), canvas.height = Math.max(1, Math.round(rect.height * sy)), canvas.getContext("2d").drawImage(
               image,
               rect.left * sx,
               rect.top * sy,
@@ -15970,13 +16004,50 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
               0,
               canvas.width,
               canvas.height
-            ), await rpc("sendImage", canvas.toDataURL("image/png"));
-          } catch (err2) {
-            this.error(err2);
+            ), await rpc("sendImage", encodeCaptureCanvas(canvas));
           } finally {
-            this.float && (this.float.hidden = !1);
+            canvas.width = 0;
           }
+        } catch (err2) {
+          this.error(err2);
+        } finally {
+          this.float && (this.float.hidden = !1);
         }
+      }, viewportBtn = button(
+        this.t("截取可见区域", "Capture viewport"),
+        () => {
+          finishCapture(), captureRegion({ left: 0, top: 0, width: innerWidth, height: innerHeight });
+        },
+        "primary"
+      ), cancelBtn = button(this.t("取消", "Cancel"), () => finishCapture());
+      toolbar.append(hint, sizeBadge, viewportBtn, cancelBtn), overlay.append(toolbar), this.wrap.append(overlay), overlay.onpointerdown = (e3) => {
+        !e3.isTrusted || e3.button !== 0 || e3.target instanceof Node && toolbar.contains(e3.target) || (start = { x: e3.clientX, y: e3.clientY }, pointerId = e3.pointerId, overlay.setPointerCapture(e3.pointerId), sizeBadge.textContent = "0 × 0 px", overlay.append(box));
+      }, overlay.onpointermove = (e3) => {
+        if (!start) return;
+        let x4 = Math.max(0, Math.min(innerWidth, e3.clientX)), y3 = Math.max(0, Math.min(innerHeight, e3.clientY)), width = Math.abs(x4 - start.x), height = Math.abs(y3 - start.y);
+        Object.assign(box.style, {
+          left: Math.min(start.x, x4) + "px",
+          top: Math.min(start.y, y3) + "px",
+          width: width + "px",
+          height: height + "px"
+        }), sizeBadge.textContent = `${Math.round(width)} × ${Math.round(height)} px`;
+      }, overlay.onpointercancel = () => {
+        finishCapture();
+      }, overlay.onlostpointercapture = () => {
+        start && finishCapture();
+      }, overlay.onpointerup = async (e3) => {
+        if (!start || !e3.isTrusted) return;
+        let rect = box.getBoundingClientRect();
+        if (finishCapture(), rect.width < 8 || rect.height < 8) {
+          this.info(
+            this.t(
+              "框选区域过小，已取消截图。请拖动更大区域或点击“截取可见区域”。",
+              "Selection too small. Drag a larger area or click Capture viewport."
+            )
+          );
+          return;
+        }
+        await captureRegion(rect);
       };
     }
   };

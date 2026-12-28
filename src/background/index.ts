@@ -385,14 +385,13 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         throw new Error('capture')
       }
     }
-    case 'sendImage':
-      if (
-        typeof data !== 'string' ||
-        !data.startsWith('data:image/png;base64,') ||
-        data.length > 7500000
-      )
-        throw new Error('large')
-      return handoff({ kind: 'image', name: 'screenshot.png', data })
+    case 'sendImage': {
+      if (typeof data !== 'string' || data.length > 7_500_000) throw new Error('large')
+      const match = /^data:image\/(png|webp|jpeg);base64,/.exec(data)
+      if (!match) throw new Error('large')
+      const ext = match[1] === 'jpeg' ? 'jpg' : match[1]
+      return handoff({ kind: 'image', name: `screenshot.${ext}`, data })
+    }
     case 'pdf': {
       const tab = await chrome.tabs.get(data as number)
       if (!tab.url || !/^https?:\/\//i.test(tab.url)) throw new Error('unavailable')

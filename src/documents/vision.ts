@@ -42,23 +42,39 @@ export interface OverlayOptions {
   muted?: MutedRows
 }
 
-function resolveStyle(style?: Partial<OverlayStyle>): OverlayStyle {
-  if (!style) return DEFAULT_OVERLAY_STYLE
+export type OverlayImageFormat = 'image/png' | 'image/webp' | 'image/jpeg'
+
+const OVERLAY_BACKGROUNDS: readonly OverlayBackgroundMode[] = ['opaque', 'translucent', 'halo']
+const OVERLAY_FONTS: readonly OverlayFontFamily[] = ['sans-serif', 'serif', 'monospace']
+const OVERLAY_PADDINGS: readonly OverlayPadding[] = ['tight', 'normal', 'loose']
+const OVERLAY_ALIGNS: readonly OverlayAlign[] = ['auto', 'start', 'center']
+
+export function resolveStyle(style?: Partial<OverlayStyle>): OverlayStyle {
+  if (!style || typeof style !== 'object') return DEFAULT_OVERLAY_STYLE
   return {
-    background: style.background ?? DEFAULT_OVERLAY_STYLE.background,
+    background: OVERLAY_BACKGROUNDS.includes(style.background as OverlayBackgroundMode)
+      ? (style.background as OverlayBackgroundMode)
+      : DEFAULT_OVERLAY_STYLE.background,
     opacity:
       typeof style.opacity === 'number' && Number.isFinite(style.opacity)
         ? Math.max(0, Math.min(1, style.opacity))
         : DEFAULT_OVERLAY_STYLE.opacity,
-    fontFamily: style.fontFamily ?? DEFAULT_OVERLAY_STYLE.fontFamily,
+    fontFamily: OVERLAY_FONTS.includes(style.fontFamily as OverlayFontFamily)
+      ? (style.fontFamily as OverlayFontFamily)
+      : DEFAULT_OVERLAY_STYLE.fontFamily,
     fontScale:
       typeof style.fontScale === 'number' && Number.isFinite(style.fontScale)
         ? Math.max(0.5, Math.min(2, style.fontScale))
         : DEFAULT_OVERLAY_STYLE.fontScale,
-    padding: style.padding ?? DEFAULT_OVERLAY_STYLE.padding,
-    align: style.align ?? DEFAULT_OVERLAY_STYLE.align,
-    backgroundColor: style.backgroundColor?.trim() || undefined,
-    textColor: style.textColor?.trim() || undefined,
+    padding: OVERLAY_PADDINGS.includes(style.padding as OverlayPadding)
+      ? (style.padding as OverlayPadding)
+      : DEFAULT_OVERLAY_STYLE.padding,
+    align: OVERLAY_ALIGNS.includes(style.align as OverlayAlign)
+      ? (style.align as OverlayAlign)
+      : DEFAULT_OVERLAY_STYLE.align,
+    backgroundColor:
+      typeof style.backgroundColor === 'string' ? style.backgroundColor.trim() || undefined : undefined,
+    textColor: typeof style.textColor === 'string' ? style.textColor.trim() || undefined : undefined,
   }
 }
 
@@ -469,6 +485,8 @@ export async function overlayImage(
   values: string[],
   pdf = false,
   options?: OverlayOptions,
+  format: OverlayImageFormat = 'image/png',
+  quality?: number,
 ) {
   const image = new Image()
   image.src = src
@@ -479,9 +497,13 @@ export async function overlayImage(
     canvas.height = image.height
     const context = canvas.getContext('2d')
     if (!context) throw new Error('invalid')
+    if (format === 'image/jpeg') {
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+    }
     context.drawImage(image, 0, 0)
     drawLabels(canvas, rows, values, pdf, undefined, options)
-    return canvas.toDataURL('image/png')
+    return quality !== undefined ? canvas.toDataURL(format, quality) : canvas.toDataURL(format)
   } finally {
     canvas.width = 0
   }
