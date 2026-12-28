@@ -15257,7 +15257,7 @@
       if (!this.running || twitter || (routePending && document.body && added.add(document.body), this.s.scope !== "article" || this.rule?.include)) return;
       let fixed = siteRegion();
       if (fixed) {
-        routePending && this.applyInclude(fixed, added);
+        this.applyInclude(fixed, added);
         return;
       }
       (routePending || !this.include && document.querySelector("main,[role=main],article") || this.include && !document.querySelector(this.include)) && this.applyInclude(region(this.s, this.rule), added);
