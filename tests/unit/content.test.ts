@@ -195,6 +195,147 @@ describe('content segments, render, input, and twitter', () => {
     assert.equal(p.textContent, 'Say hello world')
   })
 
+  test('renderSegment handles clamped parents via sibling placement, scoped light/Shadow DOM unclamping, and ref-counted restore', () => {
+    const dualSettings = baseSettings()
+
+    // 1. Line-clamped parent inside a block outer container -> sibling host with synced attributes
+    const card = dom.document.createElement('div')
+    dom.setComputedStyle(card, { display: 'block' })
+    const title = dom.document.createElement('h3')
+    title.textContent = 'Long clamped video title'
+    title.setAttribute('aria-hidden', 'true')
+    title.setAttribute('inert', '')
+    dom.setComputedStyle(title, { display: '-webkit-box', webkitLineClamp: '2' })
+    card.append(title)
+    dom.document.body.append(card)
+
+    const clampedSeg = {
+      parent: title as unknown as HTMLElement,
+      nodes: [title.firstChild as unknown as Node],
+      text: 'Long clamped video title',
+      hint: 'en',
+      marks: [],
+    }
+    const sibling = renderMod.renderSegment(clampedSeg, { text: '长截断视频标题' }, dualSettings)
+    assert.equal(title.nextSibling, sibling.host)
+    assert.equal(title.getAttribute('data-ot-unclamp'), null)
+    assert.equal(sibling.host?.getAttribute('aria-hidden'), 'true')
+    assert.equal(sibling.host?.getAttribute('inert'), '')
+    title.setAttribute('hidden', '')
+    renderMod.syncSiblingAttrs(title as unknown as HTMLElement, sibling.host!)
+    assert.equal(sibling.host?.getAttribute('hidden'), '')
+    assert.equal(sibling.host?.style.getPropertyValue('display'), 'none')
+    sibling.restore()
+    assert.equal(title.nextSibling, null)
+
+    // 2. max-height + overflow-y: clip inside unsafe UL outer -> stays inside parent with data-ot-unclamp
+    const ul = dom.document.createElement('ul')
+    const li = dom.document.createElement('li')
+    const t1 = dom.document.createTextNode('First snippet.')
+    const br = dom.document.createElement('br')
+    const t2 = dom.document.createTextNode('Second snippet.')
+    li.append(t1, br, t2)
+    dom.setComputedStyle(li, { display: 'list-item', maxHeight: '48px', overflowY: 'clip' })
+    ul.append(li)
+    dom.document.body.append(ul)
+
+    const seg1 = {
+      parent: li as unknown as HTMLElement,
+      nodes: [t1 as unknown as Node],
+      text: 'First snippet.',
+      hint: 'en',
+      marks: [],
+    }
+    const seg2 = {
+      parent: li as unknown as HTMLElement,
+      nodes: [t2 as unknown as Node],
+      text: 'Second snippet.',
+      hint: 'en',
+      marks: [],
+    }
+    // Batch measure before commit (like reader.ts)
+    const plan1 = renderMod.measureSegment(seg1, { text: '第一段摘要。' }, dualSettings, 0)
+    const plan2 = renderMod.measureSegment(seg2, { text: '第二段摘要。' }, dualSettings, 1)
+    const r1 = renderMod.commitSegment(plan1)
+    const r2 = renderMod.commitSegment(plan2)
+    assert.equal(r1.host?.parentNode, li)
+    assert.equal(r2.host?.parentNode, li)
+    assert.equal(li.getAttribute('data-ot-unclamp'), 'true')
+
+    // Multi-segment ref-counted restore: first restore keeps data-ot-unclamp, last clears it
+    r1.restore()
+    assert.equal(li.getAttribute('data-ot-unclamp'), 'true')
+    r2.restore()
+    assert.equal(li.getAttribute('data-ot-unclamp'), null)
+
+    // 3. Shadow DOM clamped parent where sibling placement is unsafe -> adopts [data-ot-unclamp='true'] sheet
+    const shadowHost = dom.document.createElement('div')
+    dom.document.body.append(shadowHost)
+    const shadow = shadowHost.attachShadow({ mode: 'open' })
+    const shadowTitle = dom.document.createElement('div')
+    shadowTitle.textContent = 'Shadow clamped title'
+    dom.setComputedStyle(shadowTitle, { display: '-webkit-box', lineClamp: '2' })
+    shadow.append(shadowTitle)
+
+    const shadowRendered = renderMod.renderSegment(
+      {
+        parent: shadowTitle as unknown as HTMLElement,
+        nodes: [shadowTitle.firstChild as unknown as Node],
+        text: 'Shadow clamped title',
+        hint: 'en',
+        marks: [],
+      },
+      { text: '影子 DOM 标题' },
+      dualSettings,
+    )
+    assert.equal(shadowRendered.host?.parentNode, shadowTitle)
+    assert.equal(shadowTitle.getAttribute('data-ot-unclamp'), 'true')
+    assert.equal(shadow.adoptedStyleSheets.length, 1)
+    assert.ok(shadow.adoptedStyleSheets[0].cssText.includes("[data-ot-unclamp='true']"))
+    shadowRendered.restore()
+    assert.equal(shadowTitle.getAttribute('data-ot-unclamp'), null)
+
+    // 4. Guardrails: mode='only' and non-clipping overflow-y do not trigger clamping
+    const onlySettings = normalizeSettings({ target: 'zh-CN', source: 'en', mode: 'only' }, 'en-US')
+    const onlyClamped = dom.document.createElement('div')
+    onlyClamped.textContent = 'Only mode clamped'
+    dom.setComputedStyle(onlyClamped, { display: '-webkit-box', webkitLineClamp: '2' })
+    card.append(onlyClamped)
+    const onlyRendered = renderMod.renderSegment(
+      {
+        parent: onlyClamped as unknown as HTMLElement,
+        nodes: [onlyClamped.firstChild as unknown as Node],
+        text: 'Only mode clamped',
+        hint: 'en',
+        marks: [],
+      },
+      { text: '仅译文截断' },
+      onlySettings,
+    )
+    assert.equal(onlyClamped.nextSibling, null)
+    assert.equal(onlyClamped.getAttribute('data-ot-unclamp'), null)
+    onlyRendered.restore()
+
+    const nonClipped = dom.document.createElement('div')
+    nonClipped.textContent = 'Visible overflow'
+    dom.setComputedStyle(nonClipped, { display: 'block', maxHeight: '48px', overflowY: 'visible' })
+    card.append(nonClipped)
+    const nonClippedRendered = renderMod.renderSegment(
+      {
+        parent: nonClipped as unknown as HTMLElement,
+        nodes: [nonClipped.firstChild as unknown as Node],
+        text: 'Visible overflow',
+        hint: 'en',
+        marks: [],
+      },
+      { text: '可见溢出' },
+      dualSettings,
+    )
+    assert.equal(nonClippedRendered.host?.parentNode, nonClipped)
+    assert.equal(nonClipped.getAttribute('data-ot-unclamp'), null)
+    nonClippedRendered.restore()
+  })
+
   test('captureDraft filters PII/private fields and applies replacements safely for inputs, textareas, and contenteditable', () => {
     // 1) Private controls are always skipped by privateControl()
     const privateCases: Array<() => FakeElement> = [

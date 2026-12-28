@@ -463,3 +463,155 @@ test('renderSegment shares one constructed CSSStyleSheet across 60 segments and 
     await dom.restore()
   }
 })
+
+test('renderSegment places clamped containers as siblings when safe and unclamps light/Shadow DOM with clean restore', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/' })
+  try {
+    const { measureSegment, commitSegment, renderSegment } = await import('../../src/content/render')
+    const dualSettings = { ...defaults('en-US'), mode: 'dual' as const }
+
+    // 1. line-clamp: 2 in a block container -> sibling placement with synced attributes
+    const card = document.createElement('div')
+    card.style.display = 'block'
+    const headline = document.createElement('h3')
+    headline.style.setProperty('line-clamp', '2')
+    headline.style.overflow = 'hidden'
+    headline.setAttribute('aria-hidden', 'true')
+    headline.setAttribute('inert', '')
+    headline.textContent = 'Clamped headline'
+    card.append(headline)
+    document.body.append(card)
+
+    const sibling = renderSegment(
+      {
+        parent: headline,
+        nodes: [headline.firstChild!],
+        text: 'Clamped headline',
+        marks: [],
+        hint: 'en',
+      },
+      { text: '截断标题' },
+      dualSettings,
+    )
+    assert.equal(headline.nextSibling, sibling.host)
+    assert.equal(headline.getAttribute('data-ot-unclamp'), null)
+    assert.equal(sibling.host?.getAttribute('aria-hidden'), 'true')
+    assert.equal(sibling.host?.getAttribute('inert'), '')
+    sibling.restore()
+    assert.equal(headline.nextSibling, null)
+
+    // 2. max-height: 48px + overflow-y: clip in unsafe UL container -> stays inside with data-ot-unclamp
+    const ul = document.createElement('ul')
+    const li = document.createElement('li')
+    li.style.maxHeight = '48px'
+    li.style.overflowY = 'clip'
+    const part1 = document.createTextNode('First line')
+    const br = document.createElement('br')
+    const part2 = document.createTextNode('Second line')
+    li.append(part1, br, part2)
+    ul.append(li)
+    document.body.append(ul)
+
+    const origGetComputedStyle = globalThis.getComputedStyle
+    let commitStyleReads = 0
+    const p1 = measureSegment(
+      { parent: li, nodes: [part1], text: 'First line', marks: [], hint: 'en' },
+      { text: '第一行' },
+      dualSettings,
+      0,
+    )
+    const p2 = measureSegment(
+      { parent: li, nodes: [part2], text: 'Second line', marks: [], hint: 'en' },
+      { text: '第二行' },
+      dualSettings,
+      1,
+    )
+    globalThis.getComputedStyle = ((...args: Parameters<typeof getComputedStyle>) => {
+      commitStyleReads++
+      return origGetComputedStyle(...args)
+    }) as typeof getComputedStyle
+    let r1: ReturnType<typeof commitSegment>
+    let r2: ReturnType<typeof commitSegment>
+    try {
+      r1 = commitSegment(p1)
+      r2 = commitSegment(p2)
+    } finally {
+      globalThis.getComputedStyle = origGetComputedStyle
+    }
+    assert.equal(commitStyleReads, 0, 'commitSegment must not call getComputedStyle')
+    assert.equal(r1.host?.parentNode, li)
+    assert.equal(r2.host?.parentNode, li)
+    assert.equal(li.dataset.otUnclamp, 'true')
+    r1.restore()
+    assert.equal(li.dataset.otUnclamp, 'true', 'must keep data-ot-unclamp until last segment restores')
+    r2.restore()
+    assert.equal(li.dataset.otUnclamp, undefined)
+
+    // 3. ShadowRoot with adoptedStyleSheets -> adopts [data-ot-unclamp='true'] sheet
+    const shadowHost = document.createElement('div')
+    document.body.append(shadowHost)
+    const shadow = shadowHost.attachShadow({ mode: 'open' })
+    const shadowItem = document.createElement('div')
+    shadowItem.style.setProperty('line-clamp', '2')
+    shadowItem.textContent = 'Shadow item'
+    shadow.append(shadowItem)
+    const shadowRendered = renderSegment(
+      {
+        parent: shadowItem,
+        nodes: [shadowItem.firstChild!],
+        text: 'Shadow item',
+        marks: [],
+        hint: 'en',
+      },
+      { text: '影子项' },
+      dualSettings,
+    )
+    assert.equal(shadowRendered.host?.parentNode, shadowItem)
+    assert.equal(shadowItem.dataset.otUnclamp, 'true')
+    assert.equal(shadow.adoptedStyleSheets.length, 1)
+    shadowRendered.restore()
+    assert.equal(shadowItem.dataset.otUnclamp, undefined)
+
+    // 4. ShadowRoot without writable adoptedStyleSheets -> applies and restores inline unclamp styles
+    const fallbackHost = document.createElement('div')
+    document.body.append(fallbackHost)
+    const fallbackShadow = fallbackHost.attachShadow({ mode: 'open' })
+    Object.defineProperty(fallbackShadow, 'adoptedStyleSheets', {
+      get() {
+        return []
+      },
+      set() {
+        throw new Error('adoptedStyleSheets unsupported')
+      },
+      configurable: true,
+    })
+    const fallbackItem = document.createElement('div')
+    fallbackItem.style.maxHeight = '48px'
+    fallbackItem.style.overflowY = 'hidden'
+    fallbackItem.style.setProperty('line-clamp', '2')
+    fallbackItem.textContent = 'Fallback shadow item'
+    fallbackShadow.append(fallbackItem)
+
+    const fallbackRendered = renderSegment(
+      {
+        parent: fallbackItem,
+        nodes: [fallbackItem.firstChild!],
+        text: 'Fallback shadow item',
+        marks: [],
+        hint: 'en',
+      },
+      { text: '降级影子项' },
+      dualSettings,
+    )
+    assert.equal(fallbackRendered.host?.parentNode, fallbackItem)
+    assert.equal(fallbackItem.dataset.otUnclamp, 'true')
+    assert.equal(fallbackItem.style.getPropertyValue('line-clamp'), 'unset')
+    assert.equal(fallbackItem.style.getPropertyValue('max-height'), 'none')
+    fallbackRendered.restore()
+    assert.equal(fallbackItem.dataset.otUnclamp, undefined)
+    assert.equal(fallbackItem.style.getPropertyValue('line-clamp'), '2')
+    assert.equal(fallbackItem.style.getPropertyValue('max-height'), '48px')
+  } finally {
+    await dom.restore()
+  }
+})

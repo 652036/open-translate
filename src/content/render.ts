@@ -25,9 +25,11 @@ type ParentLayout = {
   isGrid: boolean
   isFlexRow: boolean
   isFlexNowrap: boolean
+  isClamped: boolean
   placeAfter: boolean
   count: number
   restoreWrap?: () => void
+  restoreUnclamp?: () => void
 }
 
 const parentLayouts = new WeakMap<HTMLElement, ParentLayout>()
@@ -201,7 +203,81 @@ const segmentStyle = `
   @media print{.blur{filter:none}}
 `
 
-type MeasuredLayout = Omit<ParentLayout, 'count' | 'restoreWrap'>
+const unclampStyle = `
+  [data-ot-unclamp='true'] {
+    -webkit-line-clamp: unset !important;
+    line-clamp: unset !important;
+    max-height: none !important;
+  }
+`
+const unclampProps = [
+  ['-webkit-line-clamp', 'unset'],
+  ['line-clamp', 'unset'],
+  ['max-height', 'none'],
+] as const
+const unclampRootMode = new WeakMap<ShadowRoot, 'adopted' | 'inline'>()
+
+function hasPositiveLineClamp(value: string | undefined) {
+  const lines = Number.parseInt(value ?? '', 10)
+  return Number.isFinite(lines) && lines > 0
+}
+
+function isClampedParent(style: CSSStyleDeclaration) {
+  const lineClamp = (style as CSSStyleDeclaration & { lineClamp?: string }).lineClamp
+  if (
+    hasPositiveLineClamp(style.webkitLineClamp) ||
+    hasPositiveLineClamp(style.getPropertyValue?.('-webkit-line-clamp')) ||
+    hasPositiveLineClamp(lineClamp) ||
+    hasPositiveLineClamp(style.getPropertyValue?.('line-clamp'))
+  ) {
+    return true
+  }
+  const maxHeight = Number.parseFloat(style.maxHeight || style.getPropertyValue?.('max-height') || '')
+  const overflowY = style.overflowY || style.getPropertyValue?.('overflow-y') || ''
+  return Number.isFinite(maxHeight) && maxHeight > 0 && (overflowY === 'hidden' || overflowY === 'clip')
+}
+
+function unclampParent(parent: HTMLElement) {
+  const prevAttr = parent.getAttribute('data-ot-unclamp')
+  parent.dataset.otUnclamp = 'true'
+  const root = parent.getRootNode()
+  let restoreInline: (() => void) | undefined
+  if (root instanceof ShadowRoot) {
+    let mode = unclampRootMode.get(root)
+    if (!mode) {
+      mode = addSheet(root, unclampStyle) ? 'adopted' : 'inline'
+      unclampRootMode.set(root, mode)
+    }
+    if (mode === 'inline') {
+      const hadStyle = parent.hasAttribute('style')
+      const saved = unclampProps.map(([prop, value]) => ({
+        prop,
+        value,
+        prev: parent.style.getPropertyValue(prop),
+        priority: parent.style.getPropertyPriority(prop),
+      }))
+      for (const { prop, value } of saved) parent.style.setProperty(prop, value, 'important')
+      restoreInline = () => {
+        for (const { prop, value, prev, priority } of saved) {
+          if (parent.style.getPropertyValue(prop) === value) {
+            if (prev) parent.style.setProperty(prop, prev, priority)
+            else parent.style.removeProperty(prop)
+          }
+        }
+        if (!hadStyle && !parent.getAttribute('style')) parent.removeAttribute('style')
+      }
+    }
+  }
+  return () => {
+    if (parent.getAttribute('data-ot-unclamp') === 'true') {
+      if (prevAttr === null) delete parent.dataset.otUnclamp
+      else parent.setAttribute('data-ot-unclamp', prevAttr)
+    }
+    restoreInline?.()
+  }
+}
+
+type MeasuredLayout = Omit<ParentLayout, 'count' | 'restoreWrap' | 'restoreUnclamp'>
 
 export interface PreparedSegment {
   item: Segment
@@ -242,6 +318,7 @@ export function measureSegment(
         isGrid: existing.isGrid,
         isFlexRow: existing.isFlexRow,
         isFlexNowrap: existing.isFlexNowrap,
+        isClamped: existing.isClamped,
         placeAfter: existing.placeAfter,
       }
     } else {
@@ -250,11 +327,13 @@ export function measureSegment(
       const flex = parentDisplay === 'flex' || parentDisplay === 'inline-flex'
       const flexRow = flex && font.flexDirection !== 'column' && font.flexDirection !== 'column-reverse'
       const flexNowrap = flexRow && font.flexWrap === 'nowrap'
+      const clamped = isClampedParent(font)
       layout = {
         isGrid: grid,
         isFlexRow: flexRow,
         isFlexNowrap: flexNowrap,
-        placeAfter: (grid || flexNowrap) && canInsertAfter(parent, font),
+        isClamped: clamped,
+        placeAfter: (grid || flexNowrap || clamped) && canInsertAfter(parent, font),
       }
     }
   }
@@ -315,6 +394,7 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
   let isGrid = false
   let isFlexRow = false
   let isFlexNowrap = false
+  let isClamped = false
   let placeAfter = false
   if (!twitter && !only && prepared.layout) {
     let layout = parentLayouts.get(parent)
@@ -322,13 +402,14 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
       layout = { ...prepared.layout, count: 0 }
       parentLayouts.set(parent, layout)
     }
-    ;({ isGrid, isFlexRow, isFlexNowrap, placeAfter } = layout)
+    ;({ isGrid, isFlexRow, isFlexNowrap, isClamped, placeAfter } = layout)
     layout.count++
     const trackedLayout = layout
     undo.push(() => {
       if (parentLayouts.get(parent) !== trackedLayout) return
       trackedLayout.count--
       if (trackedLayout.count <= 0) {
+        trackedLayout.restoreUnclamp?.()
         trackedLayout.restoreWrap?.()
         parentLayouts.delete(parent)
       }
@@ -356,6 +437,12 @@ export function commitSegment(prepared: PreparedSegment): Rendered {
       }
     } else if (isFlexRow) {
       layoutStyle = 'flex-basis:100%;'
+    }
+    if (isClamped) {
+      const trackedLayout = parentLayouts.get(parent)
+      if (trackedLayout && !trackedLayout.restoreUnclamp) {
+        trackedLayout.restoreUnclamp = unclampParent(parent)
+      }
     }
   }
   if (!twitter)

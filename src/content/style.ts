@@ -16,17 +16,19 @@ function getSheet(doc: object, text: string): CSSStyleSheet {
 }
 
 /** Constructed styles also work on pages that forbid inline style elements. */
-export function addSheet(target: ShadowRoot | Document, text: string) {
+export function addSheet(target: ShadowRoot | Document, text: string): boolean {
   try {
     const adopted = target.adoptedStyleSheets
     if (!adopted) throw new Error('adoptedStyleSheets unavailable')
     const doc = (target instanceof Document ? target : target.ownerDocument) ?? document
     const style = getSheet(doc, text)
     if (!adopted.includes(style)) target.adoptedStyleSheets = [...adopted, style]
+    return true
   } catch {
     const style = document.createElement('style')
     style.textContent = text
     if (target instanceof Document) (target.head ?? target.documentElement).append(style)
     else target.append(style)
+    return false
   }
 }
