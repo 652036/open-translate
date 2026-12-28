@@ -47,13 +47,18 @@ import {
 } from '../documents/model'
 import { startBatchTranslation, type BatchTranslationHandle } from '../documents/runner'
 import {
+  canvasToBlob,
+  createOverlayCache,
   DEFAULT_OVERLAY_STYLE,
   ocrLanguages,
+  overlayBlob,
   overlayImage,
+  renderOverlayToCanvas,
   type OCRLanguage,
   type OverlayAlign,
   type OverlayBackgroundMode,
   type OverlayFontFamily,
+  type OverlayOptions,
   type OverlayPadding,
   type OverlayStyle,
 } from '../documents/vision'
@@ -140,6 +145,20 @@ export function dataUrlToBlob(url: string): Blob {
   return new Blob([bytes], { type: mime })
 }
 
+const OVERLAY_INPUT_DEBOUNCE_MS = 80
+const OVERLAY_TRANSLATE_THROTTLE_MS = 260
+const OVERLAY_VALUE_BURST_MS = 60
+
+function revokeBlobUrl(url: string) {
+  if (
+    url.startsWith('blob:') &&
+    typeof URL !== 'undefined' &&
+    typeof URL.revokeObjectURL === 'function'
+  ) {
+    URL.revokeObjectURL(url)
+  }
+}
+
 export function Preview({
   model,
   page,
@@ -150,6 +169,7 @@ export function Preview({
   style = DEFAULT_OVERLAY_STYLE,
   onStyleChange,
   renderOverlay = overlayImage,
+  translating = false,
   activeRow = null,
   hoveredRow = null,
   scrollSignal = null,
@@ -167,6 +187,7 @@ export function Preview({
   style?: OverlayStyle
   onStyleChange?: (style: OverlayStyle) => void
   renderOverlay?: typeof overlayImage
+  translating?: boolean
   activeRow?: number | null
   hoveredRow?: number | null
   scrollSignal?: { index: number; seq: number } | null
@@ -179,10 +200,22 @@ export function Preview({
   const [image, setImage] = useState('')
   const [view, setView] = useState<PreviewView>('source')
   const [overlay, setOverlay] = useState('')
+  const [overlayReady, setOverlayReady] = useState(false)
+  const [exporting, setExporting] = useState<null | 'copy' | 'download'>(null)
   const [zoom, setZoom] = useState<ZoomLevel>('fit')
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null)
   const sourcePaneRef = useRef<HTMLDivElement>(null)
   const overlayPaneRef = useRef<HTMLDivElement>(null)
+  const overlayCanvasRef = useRef<HTMLCanvasElement>(null)
+  const overlayCacheRef = useRef(createOverlayCache())
+  const overlayBlobUrlRef = useRef('')
+  const overlayRenderAbortRef = useRef<AbortController | null>(null)
+  const overlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const overlayDirtyRef = useRef(false)
+  const exportAbortRef = useRef<AbortController | null>(null)
+  const continuousStyleKeyRef = useRef('')
+  const lastContinuousRenderRef = useRef(0)
+  const lastValueRenderRef = useRef(0)
   const syncingScroll = useRef<'source' | 'overlay' | null>(null)
   const boxRefs = useRef<Map<number, HTMLButtonElement>>(new Map())
   const pageEntries = useMemo(() => pageOverlayEntries(rows, page), [rows, page])
@@ -199,12 +232,67 @@ export function Preview({
   const hasBoxes = useMemo(() => pageValues.some(Boolean), [pageValues])
   const effectiveView: PreviewView = hasBoxes ? view : 'source'
   const needsOverlay = effectiveView === 'translated' || effectiveView === 'compare'
+  const useLiveCanvas = renderOverlay === overlayImage
+  const pageValuesKey = JSON.stringify(pageValues)
+  const pageMutedKey = JSON.stringify(pageMuted)
+  const prevImageRef = useRef(image)
+  const prevInputsRef = useRef({
+    styleKey,
+    pageValuesKey,
+    pageMutedKey,
+    effectiveView,
+    translating,
+  })
+
+  function replaceOverlayUrl(next: string) {
+    if (overlayBlobUrlRef.current && overlayBlobUrlRef.current !== next) {
+      revokeBlobUrl(overlayBlobUrlRef.current)
+    }
+    overlayBlobUrlRef.current = next.startsWith('blob:') ? next : ''
+    setOverlay(next)
+  }
+
+  function clearOverlayState() {
+    if (overlayTimerRef.current !== null) {
+      clearTimeout(overlayTimerRef.current)
+      overlayTimerRef.current = null
+    }
+    overlayRenderAbortRef.current?.abort()
+    overlayRenderAbortRef.current = null
+    overlayDirtyRef.current = false
+    replaceOverlayUrl('')
+    setOverlayReady(false)
+    if (overlayCanvasRef.current) overlayCanvasRef.current.width = 0
+  }
+
+  function buildOverlayOptions(signal?: AbortSignal): OverlayOptions {
+    const custom = isCustomOverlayStyle(style) || pageMuted.some(Boolean)
+    if (custom) return signal ? { style, muted: pageMuted, signal } : { style, muted: pageMuted }
+    return signal ? { signal } : {}
+  }
+
+  useEffect(() => {
+    return () => {
+      if (overlayTimerRef.current !== null) clearTimeout(overlayTimerRef.current)
+      overlayRenderAbortRef.current?.abort()
+      exportAbortRef.current?.abort()
+      overlayCacheRef.current.clear()
+      if (overlayBlobUrlRef.current) {
+        revokeBlobUrl(overlayBlobUrlRef.current)
+        overlayBlobUrlRef.current = ''
+      }
+    }
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
+    exportAbortRef.current?.abort()
+    exportAbortRef.current = null
+    setExporting(null)
+    overlayCacheRef.current.clear()
+    clearOverlayState()
     setImage('')
-    setOverlay('')
     setView('source')
     setNaturalSize(null)
     model
@@ -221,39 +309,140 @@ export function Preview({
   }, [model, page])
 
   useEffect(() => {
-    if (!hasBoxes && view !== 'source') setView('source')
+    if (prevImageRef.current !== image) {
+      prevImageRef.current = image
+      overlayCacheRef.current.clear()
+      clearOverlayState()
+    }
+  }, [image])
+
+  useEffect(() => {
+    if (!hasBoxes) {
+      clearOverlayState()
+      if (view !== 'source') setView('source')
+    }
   }, [hasBoxes, view])
 
   useEffect(() => {
-    let active = true
-    setOverlay('')
-    if (image && needsOverlay && hasBoxes) {
-      const options =
-        isCustomOverlayStyle(style) || pageMuted.some(Boolean) ? { style, muted: pageMuted } : undefined
-      renderOverlay(image, pageEntries.rows, pageValues, !!model.layoutPdf, options)
-        .then((data) => {
-          if (active) setOverlay(data)
-        })
-        .catch((reason) => {
-          if (active) error(reason)
-        })
+    const prev = prevInputsRef.current
+    const styleChanged = prev.styleKey !== styleKey
+    const valuesChanged = prev.pageValuesKey !== pageValuesKey
+    const mutedChanged = prev.pageMutedKey !== pageMutedKey
+    const viewChanged = prev.effectiveView !== effectiveView
+    const finishedTranslating = prev.translating && !translating
+    prevInputsRef.current = { styleKey, pageValuesKey, pageMutedKey, effectiveView, translating }
+    const isContinuousStyle = styleChanged && continuousStyleKeyRef.current === styleKey
+
+    if (overlayTimerRef.current !== null) {
+      clearTimeout(overlayTimerRef.current)
+      overlayTimerRef.current = null
     }
+    if (!image || !needsOverlay || !hasBoxes) {
+      overlayRenderAbortRef.current?.abort()
+      overlayRenderAbortRef.current = null
+      return
+    }
+    if (
+      finishedTranslating &&
+      !valuesChanged &&
+      !mutedChanged &&
+      !styleChanged &&
+      !viewChanged &&
+      !overlayDirtyRef.current
+    ) {
+      return
+    }
+
+    overlayDirtyRef.current = true
+    const now = Date.now()
+    let delay = 0
+    if (!viewChanged && !finishedTranslating && !mutedChanged) {
+      if (isContinuousStyle) {
+        const since = now - lastContinuousRenderRef.current
+        if (since < OVERLAY_INPUT_DEBOUNCE_MS) {
+          delay = OVERLAY_INPUT_DEBOUNCE_MS
+        }
+      } else if (
+        valuesChanged &&
+        (translating || now - lastValueRenderRef.current < OVERLAY_VALUE_BURST_MS)
+      ) {
+        const windowMs = translating ? OVERLAY_TRANSLATE_THROTTLE_MS : OVERLAY_VALUE_BURST_MS
+        const since = now - lastValueRenderRef.current
+        if (since < windowMs) {
+          delay = Math.max(0, windowMs - since)
+        }
+      }
+    }
+
+    const scheduleRender = () => {
+      overlayTimerRef.current = null
+      const controller = new AbortController()
+      overlayRenderAbortRef.current?.abort()
+      overlayRenderAbortRef.current = controller
+      const { signal } = controller
+      const options = buildOverlayOptions(signal)
+      if (isContinuousStyle) lastContinuousRenderRef.current = Date.now()
+      if (valuesChanged || translating) lastValueRenderRef.current = Date.now()
+
+      const task = useLiveCanvas
+        ? (async () => {
+            const canvas = overlayCanvasRef.current
+            if (!canvas) return
+            await renderOverlayToCanvas(
+              canvas,
+              image,
+              pageEntries.rows,
+              pageValues,
+              !!model.layoutPdf,
+              options,
+              overlayCacheRef.current,
+            )
+            if (!signal.aborted) {
+              overlayDirtyRef.current = false
+              setOverlayReady(true)
+            }
+          })()
+        : renderOverlay(image, pageEntries.rows, pageValues, !!model.layoutPdf, options).then((data) => {
+            if (signal.aborted) {
+              revokeBlobUrl(data)
+              return
+            }
+            overlayDirtyRef.current = false
+            replaceOverlayUrl(data)
+          })
+
+      task.catch((reason) => {
+        if (!signal.aborted && codeOf(reason) !== 'cancelled') error(reason)
+      })
+    }
+
+    overlayTimerRef.current = setTimeout(scheduleRender, delay)
     return () => {
-      active = false
+      if (overlayTimerRef.current !== null) {
+        clearTimeout(overlayTimerRef.current)
+        overlayTimerRef.current = null
+      }
+      overlayRenderAbortRef.current?.abort()
     }
   }, [
     needsOverlay,
+    effectiveView,
     image,
     pageEntries.rows,
+    pageKey,
     pageValues,
     pageMuted,
     styleKey,
     hasBoxes,
     model.layoutPdf,
     renderOverlay,
+    useLiveCanvas,
+    translating,
   ])
-  const updateStyle = (patch: Partial<OverlayStyle>) => {
-    onStyleChange?.({ ...style, ...patch })
+  const updateStyle = (patch: Partial<OverlayStyle>, continuous = false) => {
+    const next = { ...style, ...patch }
+    continuousStyleKeyRef.current = continuous ? JSON.stringify(next) : ''
+    onStyleChange?.(next)
   }
 
   useEffect(() => {
@@ -283,8 +472,46 @@ export function Preview({
     })
   }
 
+  async function exportOverlayBlob(signal: AbortSignal): Promise<Blob> {
+    if (!image) throw new Error('invalid')
+    if (useLiveCanvas) {
+      const canvas = overlayCanvasRef.current
+      if (!overlayDirtyRef.current && overlayReady && canvas && canvas.width > 0 && canvas.height > 0) {
+        return canvasToBlob(canvas, 'image/png', signal)
+      }
+      return overlayBlob(
+        image,
+        pageEntries.rows,
+        pageValues,
+        !!model.layoutPdf,
+        buildOverlayOptions(signal),
+        overlayCacheRef.current,
+      )
+    }
+    let url = overlay
+    let temporary = false
+    if (overlayDirtyRef.current || !url) {
+      url = await renderOverlay(
+        image,
+        pageEntries.rows,
+        pageValues,
+        !!model.layoutPdf,
+        buildOverlayOptions(signal),
+      )
+      temporary = true
+    }
+    try {
+      if (signal.aborted) throw new Error('cancelled')
+      if (url.startsWith('data:')) return dataUrlToBlob(url)
+      const response = await fetch(url, { signal })
+      return await response.blob()
+    } finally {
+      if (temporary) revokeBlobUrl(url)
+    }
+  }
+
   async function copyOverlayPng() {
-    if (!overlay) return
+    if (!image || !hasBoxes || exporting) return
     if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
       toast(
         t(
@@ -295,22 +522,53 @@ export function Preview({
       )
       return
     }
+    const controller = new AbortController()
+    exportAbortRef.current?.abort()
+    exportAbortRef.current = controller
+    setExporting('copy')
     try {
-      const blob = dataUrlToBlob(overlay)
+      const blob = await exportOverlayBlob(controller.signal)
+      if (controller.signal.aborted) return
       await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })])
-      toast(t('译图已复制', 'Overlay image copied'))
-    } catch {
-      toast(
-        t(
-          '复制图片失败，请检查剪贴板权限或使用 PNG 下载。',
-          'Failed to copy image. Check clipboard permissions or download PNG.',
-        ),
-        true,
-      )
+      if (!controller.signal.aborted) toast(t('译图已复制', 'Overlay image copied'))
+    } catch (reason) {
+      if (!controller.signal.aborted && codeOf(reason) !== 'cancelled') {
+        toast(
+          t(
+            '复制图片失败，请检查剪贴板权限或使用 PNG 下载。',
+            'Failed to copy image. Check clipboard permissions or download PNG.',
+          ),
+          true,
+        )
+      }
+    } finally {
+      if (exportAbortRef.current === controller) {
+        exportAbortRef.current = null
+        setExporting(null)
+      }
     }
   }
 
-  function renderCanvas(src: string, alt: string, trackRefs: boolean) {
+  async function downloadOverlayPng() {
+    if (!image || !hasBoxes || exporting) return
+    const controller = new AbortController()
+    exportAbortRef.current?.abort()
+    exportAbortRef.current = controller
+    setExporting('download')
+    try {
+      const blob = await exportOverlayBlob(controller.signal)
+      if (!controller.signal.aborted) download(blob, name + '-' + page + '.png')
+    } catch (reason) {
+      if (!controller.signal.aborted && codeOf(reason) !== 'cancelled') error(reason)
+    } finally {
+      if (exportAbortRef.current === controller) {
+        exportAbortRef.current = null
+        setExporting(null)
+      }
+    }
+  }
+
+  function renderCanvas(src: string, alt: string, trackRefs: boolean, showLiveOverlay = false) {
     return (
       <div class="preview-canvas" style={canvasStyle} data-zoom={String(zoom)}>
         <img
@@ -327,6 +585,13 @@ export function Preview({
             }
           }}
         />
+        {showLiveOverlay && useLiveCanvas && (
+          <canvas
+            ref={overlayCanvasRef}
+            class={'preview-overlay-canvas' + (overlayReady ? ' is-ready' : '')}
+            aria-hidden="true"
+          />
+        )}
         {pageEntries.rows.length > 0 && (
           <div class="preview-boxes" aria-label={t('文本区域标注', 'Text region boxes')}>
             {pageEntries.rows.map((row, idx) => {
@@ -442,18 +707,36 @@ export function Preview({
               <Columns2 size={15} />
             </button>
           )}
-          {needsOverlay && overlay && (
+          {needsOverlay && hasBoxes && (
             <div class="preview-export-actions">
               <button
                 type="button"
                 class="link"
+                disabled={exporting !== null || !image}
+                aria-busy={exporting === 'copy' ? 'true' : undefined}
                 title={t('复制译图 PNG', 'Copy overlay PNG')}
                 onClick={() => void copyOverlayPng()}
               >
-                <Copy size={14} /> {t('复制 PNG', 'Copy PNG')}
+                {exporting === 'copy' ? <LoaderCircle size={14} class="spin" /> : <Copy size={14} />}{' '}
+                {t('复制 PNG', 'Copy PNG')}
               </button>
-              <a href={overlay} download={name + '-' + page + '.png'} class="link">
-                <Download size={15} /> PNG
+              <a
+                href="#download-png"
+                class="link"
+                aria-disabled={exporting !== null || !image ? 'true' : undefined}
+                aria-busy={exporting === 'download' ? 'true' : undefined}
+                title={t('下载译图 PNG', 'Download overlay PNG')}
+                onClick={(e) => {
+                  e.preventDefault()
+                  void downloadOverlayPng()
+                }}
+              >
+                {exporting === 'download' ? (
+                  <LoaderCircle size={15} class="spin" />
+                ) : (
+                  <Download size={15} />
+                )}{' '}
+                PNG
               </a>
             </div>
           )}
@@ -488,7 +771,7 @@ export function Preview({
                 step="0.05"
                 aria-label={t('背景不透明度', 'Background opacity')}
                 value={style.opacity}
-                onInput={(e) => updateStyle({ opacity: Number(e.currentTarget.value) })}
+                onInput={(e) => updateStyle({ opacity: Number(e.currentTarget.value) }, true)}
               />
             </label>
           )}
@@ -555,7 +838,7 @@ export function Preview({
               type="color"
               aria-label={t('自定义底色', 'Background color')}
               value={style.backgroundColor ?? '#ffffff'}
-              onInput={(e) => updateStyle({ backgroundColor: e.currentTarget.value })}
+              onInput={(e) => updateStyle({ backgroundColor: e.currentTarget.value }, true)}
             />
           </label>
           <label class="overlay-style-field overlay-style-color" title={t('自定义字色', 'Text color')}>
@@ -564,7 +847,7 @@ export function Preview({
               type="color"
               aria-label={t('自定义字色', 'Text color')}
               value={style.textColor ?? '#111111'}
-              onInput={(e) => updateStyle({ textColor: e.currentTarget.value })}
+              onInput={(e) => updateStyle({ textColor: e.currentTarget.value }, true)}
             />
           </label>
           {isCustomOverlayStyle(style) && (
@@ -600,18 +883,24 @@ export function Preview({
                 data-compare-pane="overlay"
                 onScroll={() => syncCompareScroll('overlay')}
               >
-                {renderCanvas(overlay || image, t('译文叠加预览', 'Translated overlay preview'), false)}
+                {renderCanvas(
+                  useLiveCanvas ? image : overlay || image,
+                  t('译文叠加预览', 'Translated overlay preview'),
+                  false,
+                  true,
+                )}
               </div>
             </div>
           </div>
         ) : (
           <div class="preview-viewport">
             {renderCanvas(
-              effectiveView === 'translated' ? overlay || image : image,
+              effectiveView === 'translated' ? (useLiveCanvas ? image : overlay || image) : image,
               effectiveView === 'translated'
                 ? t('译文叠加预览', 'Translated overlay preview')
                 : t('原文件预览', 'File preview'),
               true,
+              effectiveView === 'translated',
             )}
           </div>
         )
@@ -1437,6 +1726,7 @@ export function Documents({
                   muted={muted}
                   style={overlayStyle}
                   onStyleChange={setOverlayStyle}
+                  translating={status === 'translate'}
                   activeRow={activeRow}
                   hoveredRow={hoveredRow}
                   scrollSignal={previewScrollSignal}
