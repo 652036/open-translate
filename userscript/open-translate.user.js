@@ -20925,7 +20925,7 @@ registerProcessor(
     endIndex: 2,
     textIndex: 9,
     fieldCount: 10
-  }, DUAL_STRIP_TAG = /^\\(?:pos|move|org|an|a|fade?|i?clip|p|pbo|k[fot]?)(?![A-Za-z])/i, DRAWING_MODE_TAG = /^\\p(\d*)(?![A-Za-z])/i;
+  }, DUAL_STRIP_TAG = /^\\(?:pos|move|org|an|a|fade?|i?clip|p|pbo)(?![A-Za-z])/i, KARAOKE_TAG = /^\\k[fot]?(?![A-Za-z])/i, DRAWING_MODE_TAG = /^\\p(\d*)(?![A-Za-z])/i;
   function splitOverrideTags(tagSection) {
     let tags2 = [], start = 0, parenDepth = 0;
     for (let i4 = 1; i4 < tagSection.length; i4++) {
@@ -20936,17 +20936,17 @@ registerProcessor(
   }
   function analyzeBraceBlock(raw, drawing) {
     let inner = raw.slice(1, -1);
-    if (!inner) return { only: "", dual: "", drawing };
+    if (!inner) return { only: "", dual: "", drawing, hasStyleOverride: !1 };
     let firstSlash = inner.indexOf("\\");
     if (firstSlash < 0)
-      return { only: raw, dual: "", drawing };
-    let tags2 = splitOverrideTags(inner.slice(firstSlash)), nextDrawing = drawing, keptDual = [];
+      return { only: raw, dual: "", drawing, hasStyleOverride: !1 };
+    let commentPrefix = inner.slice(0, firstSlash), tags2 = splitOverrideTags(inner.slice(firstSlash)), nextDrawing = drawing, hasStyleOverride = !1, keptOnly = [], keptDual = [];
     for (let tag of tags2) {
       let pMatch = DRAWING_MODE_TAG.exec(tag);
-      pMatch && (nextDrawing = pMatch[1].length > 0 && Number(pMatch[1]) > 0), DUAL_STRIP_TAG.test(tag) || keptDual.push(tag);
+      pMatch && (nextDrawing = pMatch[1].length > 0 && Number(pMatch[1]) > 0), !KARAOKE_TAG.test(tag) && (keptOnly.push(tag), DUAL_STRIP_TAG.test(tag) || (keptDual.push(tag), hasStyleOverride = !0));
     }
-    let dual = keptDual.length > 0 ? `{${keptDual.join("")}}` : "";
-    return { only: raw, dual, drawing: nextDrawing };
+    let only = keptOnly.length > 0 ? `{${commentPrefix}${keptOnly.join("")}}` : commentPrefix ? `{${commentPrefix}}` : "", dual = keptDual.length > 0 ? `{${keptDual.join("")}}` : "";
+    return { only, dual, drawing: nextDrawing, hasStyleOverride };
   }
   function collapseSpacesOutsideBraces(text) {
     if (!text.includes("  ") && !text.includes("	")) return text;
@@ -20969,7 +20969,7 @@ registerProcessor(
     return out;
   }
   function protectAss(text) {
-    let tokens = [], mask = (token) => `⟦${tokens.push(token) - 1}⟧`, source = "", drawing = !1, lastBrace = text.lastIndexOf("}"), i4 = 0;
+    let tokens = [], mask = (token) => `⟦${tokens.push(token) - 1}⟧`, source = "", drawing = !1, hasStyleOverrides = !1, lastBrace = text.lastIndexOf("}"), i4 = 0;
     for (; i4 < text.length; ) {
       let ch = text[i4];
       if (ch === "⟦") {
@@ -20983,7 +20983,7 @@ registerProcessor(
         let close = text.indexOf("}", i4 + 1);
         if (close >= 0) {
           let raw = text.slice(i4, close + 1), analyzed = analyzeBraceBlock(raw, drawing);
-          drawing = analyzed.drawing, source += mask({ kind: "block", only: analyzed.only, dual: analyzed.dual }), i4 = close + 1;
+          drawing = analyzed.drawing, analyzed.hasStyleOverride && (hasStyleOverrides = !0), (analyzed.only || analyzed.dual) && (source += mask({ kind: "block", only: analyzed.only, dual: analyzed.dual })), i4 = close + 1;
           continue;
         }
       }
@@ -21005,7 +21005,7 @@ registerProcessor(
       let token = tokens[Number(id)];
       return token?.kind === "literal" ? token.raw : "";
     }).replace(/[ \t]{2,}/g, " ").trim(), escapeText = (value) => value.replace(/\r\n?|\n/g, " ").replace(/\{/g, "｛").replace(/\}/g, "｝").replace(/\\/g, "＼");
-    return { source, display, restoreOnly: (value) => escapeText(value).replace(marker, (_3, id) => {
+    return { source, hasStyleOverrides, display, restoreOnly: (value) => escapeText(value).replace(marker, (_3, id) => {
       let token = tokens[Number(id)];
       return token ? token.kind === "block" ? token.only : token.raw : "";
     }).trim(), restoreDual: (value) => {
@@ -21070,6 +21070,7 @@ registerProcessor(
         start: start + bom + dialogue.textStart,
         end: start + bom + dialogue.textEnd,
         row,
+        hasStyleOverrides: masked.hasStyleOverrides,
         restoreOnly: masked.restoreOnly,
         restoreDual: masked.restoreDual
       });
@@ -21081,7 +21082,7 @@ registerProcessor(
         for (let span of spans) {
           let value = values[span.row];
           if (!value) continue;
-          let dst = dual ? span.restoreDual(value) : span.restoreOnly(value), original = text.slice(span.start, span.end), replacement = outputRow(original, dst, dual ? "dual" : "only", "\\N");
+          let dst = dual ? span.restoreDual(value) : span.restoreOnly(value), original = text.slice(span.start, span.end), separator = span.hasStyleOverrides ? "\\N{\\r}" : "\\N", replacement = outputRow(original, dst, dual ? "dual" : "only", separator);
           span.start > cursor && out.push(text.slice(cursor, span.start)), out.push(replacement), cursor = span.end;
         }
         return cursor < text.length && out.push(text.slice(cursor)), {

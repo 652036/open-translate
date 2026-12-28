@@ -25,8 +25,10 @@ const DEFAULT_FORMAT: EventFormat = {
   fieldCount: 10,
 }
 
-// Non-repeatable layout, drawing, and karaoke timing tags stripped from the translated half in dual mode.
-const DUAL_STRIP_TAG = /^\\(?:pos|move|org|an|a|fade?|i?clip|p|pbo|k[fot]?)(?![A-Za-z])/i
+// Non-repeatable layout and drawing tags stripped from the translated half in dual mode.
+const DUAL_STRIP_TAG = /^\\(?:pos|move|org|an|a|fade?|i?clip|p|pbo)(?![A-Za-z])/i
+// Karaoke timing tags stripped in both translation-only and dual modes.
+const KARAOKE_TAG = /^\\k[fot]?(?![A-Za-z])/i
 const DRAWING_MODE_TAG = /^\\p(\d*)(?![A-Za-z])/i
 
 type MaskedToken =
@@ -57,28 +59,40 @@ function splitOverrideTags(tagSection: string): string[] {
 function analyzeBraceBlock(
   raw: string,
   drawing: boolean,
-): { only: string; dual: string; drawing: boolean } {
+): { only: string; dual: string; drawing: boolean; hasStyleOverride: boolean } {
   const inner = raw.slice(1, -1)
-  if (!inner) return { only: '', dual: '', drawing }
+  if (!inner) return { only: '', dual: '', drawing, hasStyleOverride: false }
   const firstSlash = inner.indexOf('\\')
   if (firstSlash < 0) {
     // Pure inline comment: keep in translation-only mode, strip in bilingual mode.
-    return { only: raw, dual: '', drawing }
+    return { only: raw, dual: '', drawing, hasStyleOverride: false }
   }
+  const commentPrefix = inner.slice(0, firstSlash)
   const tags = splitOverrideTags(inner.slice(firstSlash))
   let nextDrawing = drawing
+  let hasStyleOverride = false
+  const keptOnly: string[] = []
   const keptDual: string[] = []
   for (const tag of tags) {
     const pMatch = DRAWING_MODE_TAG.exec(tag)
     if (pMatch) {
       nextDrawing = pMatch[1].length > 0 && Number(pMatch[1]) > 0
     }
+    if (KARAOKE_TAG.test(tag)) continue
+    keptOnly.push(tag)
     if (!DUAL_STRIP_TAG.test(tag)) {
       keptDual.push(tag)
+      hasStyleOverride = true
     }
   }
+  const only =
+    keptOnly.length > 0
+      ? `{${commentPrefix}${keptOnly.join('')}}`
+      : commentPrefix
+        ? `{${commentPrefix}}`
+        : ''
   const dual = keptDual.length > 0 ? `{${keptDual.join('')}}` : ''
-  return { only: raw, dual, drawing: nextDrawing }
+  return { only, dual, drawing: nextDrawing, hasStyleOverride }
 }
 
 /** Collapse runs of horizontal spaces outside `{...}` override blocks. */
@@ -109,7 +123,9 @@ function collapseSpacesOutsideBraces(text: string): string {
 
 /**
  * Tokenize an ASS/SSA dialogue text field:
- * - Masks every `{...}` brace block (override blocks and inline comments)
+ * - Strips karaoke timing tags (`\k`, `\K`, `\kf`, `\ko`, `\kt`) and omits empty brace blocks
+ * - Masks remaining `{...}` brace blocks (override blocks and inline comments)
+ * - Tracks whether the line contains non-comment, non-layout inline style overrides
  * - Tracks `\p<n>` vector drawing mode and masks drawing command spans
  * - Masks existing `⟦n⟧` literal markers
  * - Normalizes `\N`, `\n`, and `\h` escapes to clean spaces outside drawing spans
@@ -119,6 +135,7 @@ export function protectAss(text: string) {
   const mask = (token: MaskedToken) => `⟦${tokens.push(token) - 1}⟧`
   let source = ''
   let drawing = false
+  let hasStyleOverrides = false
   const lastBrace = text.lastIndexOf('}')
   let i = 0
 
@@ -142,7 +159,10 @@ export function protectAss(text: string) {
         const raw = text.slice(i, close + 1)
         const analyzed = analyzeBraceBlock(raw, drawing)
         drawing = analyzed.drawing
-        source += mask({ kind: 'block', only: analyzed.only, dual: analyzed.dual })
+        if (analyzed.hasStyleOverride) hasStyleOverrides = true
+        if (analyzed.only || analyzed.dual) {
+          source += mask({ kind: 'block', only: analyzed.only, dual: analyzed.dual })
+        }
         i = close + 1
         continue
       }
@@ -199,18 +219,17 @@ export function protectAss(text: string) {
       .trim()
 
   const restoreDual = (value: string) => {
-    const restored = escapeText(value)
-      .replace(marker, (_, id) => {
-        const token = tokens[Number(id)]
-        if (!token) return ''
-        if (token.kind === 'literal') return token.raw
-        if (token.kind === 'block') return token.dual
-        return ''
-      })
+    const restored = escapeText(value).replace(marker, (_, id) => {
+      const token = tokens[Number(id)]
+      if (!token) return ''
+      if (token.kind === 'literal') return token.raw
+      if (token.kind === 'block') return token.dual
+      return ''
+    })
     return collapseSpacesOutsideBraces(restored).trim()
   }
 
-  return { source, display, restoreOnly, restoreDual }
+  return { source, hasStyleOverrides, display, restoreOnly, restoreDual }
 }
 
 function parseEventFormat(line: string): EventFormat | null {
@@ -253,6 +272,7 @@ type AssSpan = {
   start: number
   end: number
   row: number
+  hasStyleOverrides: boolean
   restoreOnly: (value: string) => string
   restoreDual: (value: string) => string
 }
@@ -261,10 +281,7 @@ type AssModel = Omit<DocumentModel, 'serialize'> & {
   serialize: (values: string[], mode: Mode, lang: Lang) => Output
 }
 
-export function* assDocumentSteps(
-  text: string,
-  extension = 'ass',
-): Generator<void, AssModel, void> {
+export function* assDocumentSteps(text: string, extension = 'ass'): Generator<void, AssModel, void> {
   const rows: Row[] = []
   const spans: AssSpan[] = []
   const limit = createRowLimiter()
@@ -318,6 +335,7 @@ export function* assDocumentSteps(
       start: start + bom + dialogue.textStart,
       end: start + bom + dialogue.textEnd,
       row,
+      hasStyleOverrides: masked.hasStyleOverrides,
       restoreOnly: masked.restoreOnly,
       restoreDual: masked.restoreDual,
     })
@@ -336,7 +354,8 @@ export function* assDocumentSteps(
         if (!value) continue
         const dst = dual ? span.restoreDual(value) : span.restoreOnly(value)
         const original = text.slice(span.start, span.end)
-        const replacement = outputRow(original, dst, dual ? 'dual' : 'only', '\\N')
+        const separator = span.hasStyleOverrides ? '\\N{\\r}' : '\\N'
+        const replacement = outputRow(original, dst, dual ? 'dual' : 'only', separator)
         if (span.start > cursor) out.push(text.slice(cursor, span.start))
         out.push(replacement)
         cursor = span.end

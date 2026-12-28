@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assDocument } from '../../src/documents/ass'
+import { assDocument, protectAss } from '../../src/documents/ass'
+import { translateText } from '../../src/shared/text'
 import { decode, plainDocument, plainDocumentAsync } from '../../src/documents/plain'
 import { markdownDocument, markdownDocumentAsync, protectMarkdown } from '../../src/documents/markdown'
 import {
@@ -616,7 +617,10 @@ test('PDF extraction keeps source order on dense rows of disjoint cells', () => 
     height: 10,
     hasEOL: true,
   }))
-  assert.deepEqual(pdfParagraphs(items), items.map((item) => item.str))
+  assert.deepEqual(
+    pdfParagraphs(items),
+    items.map((item) => item.str),
+  )
 })
 
 test('PDF extraction keeps inline superscripts and subscripts inside host paragraphs and preserves body lineHeight', () => {
@@ -1894,18 +1898,18 @@ test('ASS skips vector drawing lines, masks inline comments, and normalizes \\h 
   assert.equal(doc.rows[0].source, '⟦0⟧Hello world next line')
   assert.doesNotMatch(doc.rows[0].source, /TL note|\\h|\\N|\\n/)
   assert.equal(doc.rows[1].label, '0:00:05.00 → 0:00:07.00')
-  assert.equal(doc.rows[1].source, '⟦0⟧⟦1⟧⟦2⟧Sign title⟦3⟧')
+  assert.equal(doc.rows[1].source, '⟦0⟧⟦1⟧⟦2⟧Sign title')
   assert.doesNotMatch(doc.rows[1].source, /\bm\b|\bl\b|\\p1|\\h/)
 
   // Preview display strips ASS tags, comments, and drawings for readable UI/HTML/TXT output
   assert.equal(doc.rows[0].display?.(doc.rows[0].source), 'Hello world next line')
   assert.equal(doc.rows[1].display?.(doc.rows[1].source), 'Sign title')
-  const txtOut = asText(doc.rows, ['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'], 'dual')
+  const txtOut = asText(doc.rows, ['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题'], 'dual')
   assert.equal(txtOut.content, 'Hello world next line\n你好世界 下一行\n\nSign title\n招牌标题')
   const htmlOut = htmlExport(
     'ep01.ass',
     doc.rows,
-    ['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'],
+    ['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题'],
     'only',
     'zh-CN',
   )
@@ -1913,7 +1917,7 @@ test('ASS skips vector drawing lines, masks inline comments, and normalizes \\h 
   assert.match(htmlOut.content, /你好世界 下一行/)
 
   // Translation-only mode restores valid override tags, drawings, and inline comments without empty {}
-  const only = doc.serialize(['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'], 'only', 'zh-CN')
+  const only = doc.serialize(['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题'], 'only', 'zh-CN')
   assert.equal(only.mime, 'text/x-ssa;charset=utf-8')
   assert.equal(only.extension, 'ass')
   assert.equal(
@@ -1927,7 +1931,7 @@ test('ASS skips vector drawing lines, masks inline comments, and normalizes \\h 
   )
 
   // Bilingual mode keeps original half intact and strips comments, drawings, and \p tags after \N
-  const dual = doc.serialize(['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题⟦3⟧'], 'dual', 'zh-CN')
+  const dual = doc.serialize(['⟦0⟧你好世界 下一行', '⟦0⟧⟦1⟧⟦2⟧招牌标题'], 'dual', 'zh-CN')
   assert.equal(
     dual.content,
     script
@@ -1947,7 +1951,7 @@ test('ASS skips vector drawing lines, masks inline comments, and normalizes \\h 
   assert.throws(() => plainDocument(drawingOnly, 'ass'), /noText/)
 })
 
-test('ASS dual mode strips non-repeatable layout, drawing, and karaoke tags without empty braces while keeping inline styles', () => {
+test('ASS strips karaoke tags in both modes, strips layout/drawing tags in dual mode, and resets styles across \\N', () => {
   const source = [
     '[Events]',
     'Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,{\\pos(320,240)\\an8\\fad(200,300)\\i1\\alpha&H80&}Styled {\\move(0,0,10,10)\\org(1,1)\\a6\\fade(255,0,255,0,1,2,3)\\clip(0,0,10,10)\\iclip(1,1,5,5)}word{\\i0}',
@@ -1958,31 +1962,96 @@ test('ASS dual mode strips non-repeatable layout, drawing, and karaoke tags with
   const doc = assDocument(source, 'ass')
   assert.deepEqual(
     doc.rows.map((r) => r.source),
-    ['⟦0⟧Styled ⟦1⟧word⟦2⟧', '⟦0⟧Ka⟦1⟧ra⟦2⟧o⟦3⟧ke⟦4⟧ ⟦5⟧song⟦6⟧', '⟦0⟧Green ⟦1⟧text'],
+    ['⟦0⟧Styled ⟦1⟧word⟦2⟧', 'Karaoke ⟦0⟧song⟦1⟧', '⟦0⟧Green ⟦1⟧text'],
   )
 
-  const translations = ['⟦0⟧样式 ⟦1⟧文字⟦2⟧', '⟦0⟧卡⟦1⟧拉⟦2⟧O⟦3⟧K⟦4⟧ ⟦5⟧歌曲⟦6⟧', '⟦0⟧绿色 ⟦1⟧文本']
+  const translations = ['⟦0⟧样式 ⟦1⟧文字⟦2⟧', '卡拉OK ⟦0⟧歌曲⟦1⟧', '⟦0⟧绿色 ⟦1⟧文本']
 
   const dual = doc.serialize(translations, 'dual', 'zh-CN').content as string
   const lines = dual.split('\n').slice(1)
 
   const afterLine1 = lines[0].split('\\N')[1]
-  assert.equal(afterLine1, '{\\i1\\alpha&H80&}样式 文字{\\i0}')
+  assert.equal(afterLine1, '{\\r}{\\i1\\alpha&H80&}样式 文字{\\i0}')
   assert.doesNotMatch(afterLine1, /\\(?:pos|move|org|an|a\d|fade?|i?clip|p\d|k[fot]?)|\{\}/i)
 
   const afterLine2 = lines[1].split('\\N')[1]
-  assert.equal(afterLine2, '卡拉OK {\\t(0,500,\\fscx120)\\b1}歌曲{\\b0}')
+  assert.equal(afterLine2, '{\\r}卡拉OK {\\t(0,500,\\fscx120)\\b1}歌曲{\\b0}')
   assert.doesNotMatch(afterLine2, /\\k[fot]?|\{\}/i)
 
   const afterLine3 = lines[2].split('\\N')[1]
-  assert.equal(afterLine3, '{\\c&H00FF00&}绿色 文本')
+  assert.equal(afterLine3, '{\\r}{\\c&H00FF00&}绿色 文本')
   assert.doesNotMatch(afterLine3, /inline note|pure comment|\\an5|\{\}/)
 
-  // Translation-only mode restores all original tags and comments intact
+  // Translation-only mode restores non-karaoke tags and comments intact while stripping karaoke tags
   const only = doc.serialize(translations, 'only', 'zh-CN').content as string
   assert.match(only, /\{\\pos\(320,240\)\\an8\\fad\(200,300\)\\i1\\alpha&H80&\}样式/)
-  assert.match(only, /\{\\k40\}卡\{\\K30\}拉\{\\kf20\}O\{\\ko25\}K\{\\kt10\}/)
+  assert.match(only, /,,卡拉OK \{\\t\(0,500,\\fscx120\)\\b1\}歌曲\{\\b0\}/)
+  assert.doesNotMatch(only, /\\k[fot]?/i)
   assert.match(only, /\{inline note\\an5\\c&H00FF00&\}绿色 \{pure comment\}文本/)
+})
+
+test('ASS strips Japanese and English karaoke blocks without markers and handles 65-syllable lines', async () => {
+  const jp = protectAss('{\\kf30}あ{\\kf20}り{\\kf40}が{\\kf20}と{\\kf30}う')
+  assert.equal(jp.source, 'ありがとう')
+  assert.equal(jp.hasStyleOverrides, false)
+  assert.doesNotMatch(jp.source, /⟦\d+⟧/)
+
+  const mixed = protectAss('{\\k40\\i1}Ka{\\K30}ra{\\ko25}o{\\kt10}ke')
+  assert.equal(mixed.source, '⟦0⟧Karaoke')
+  assert.equal(mixed.hasStyleOverrides, true)
+  assert.equal(mixed.restoreOnly('⟦0⟧卡拉OK'), '{\\i1}卡拉OK')
+  assert.equal(mixed.restoreDual('⟦0⟧卡拉OK'), '{\\i1}卡拉OK')
+
+  // 65-syllable karaoke line translates in a single call without throwing a markers error
+  const syllables = Array.from({ length: 65 }, (_, i) => `{\\k20}la${i} `)
+    .join('')
+    .trim()
+  const doc = assDocument(`[Events]\nDialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,${syllables}`)
+  assert.equal(doc.rows.length, 1)
+  assert.doesNotMatch(doc.rows[0].source, /⟦\d+⟧/)
+
+  let calls = 0
+  const translated = await translateText(
+    doc.rows[0].source,
+    async (text) => {
+      calls++
+      return `译:${text}`
+    },
+    [],
+    'zh-CN',
+    4000,
+  )
+  assert.equal(calls, 1)
+  assert.ok(translated.startsWith('译:la0 la1 '))
+})
+
+test('ASS dual mode isolates unclosed inline overrides with \\N{\\r} and keeps bare \\N for unstyled lines', () => {
+  const script = [
+    '[Events]',
+    'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,She said {\\i1}never',
+    'Dialogue: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,Hello {\\c&H0000FF&}world',
+    'Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,Bold {\\b1}line',
+    'Dialogue: 0,0:00:04.00,0:00:05.00,Default,,0,0,0,,{\\rAlt}Reset style',
+    'Dialogue: 0,0:00:05.00,0:00:06.00,Default,,0,0,0,,Plain line',
+    'Dialogue: 0,0:00:06.00,0:00:07.00,Default,,0,0,0,,{\\an8\\pos(320,50)}Layout only',
+    'Dialogue: 0,0:00:07.00,0:00:08.00,Default,,0,0,0,,{note}Comment only',
+  ].join('\n')
+
+  const doc = assDocument(script, 'ass')
+  const dual = doc.serialize(
+    ['她说⟦0⟧绝不', '你好 ⟦0⟧世界', '粗体 ⟦0⟧行', '⟦0⟧重置样式', '普通行', '⟦0⟧仅布局', '⟦0⟧仅注释'],
+    'dual',
+    'zh-CN',
+  ).content as string
+
+  const lines = dual.split('\n').slice(1)
+  assert.ok(lines[0].endsWith(',,She said {\\i1}never\\N{\\r}她说{\\i1}绝不'))
+  assert.ok(lines[1].endsWith(',,Hello {\\c&H0000FF&}world\\N{\\r}你好 {\\c&H0000FF&}世界'))
+  assert.ok(lines[2].endsWith(',,Bold {\\b1}line\\N{\\r}粗体 {\\b1}行'))
+  assert.ok(lines[3].endsWith(',,{\\rAlt}Reset style\\N{\\r}{\\rAlt}重置样式'))
+  assert.ok(lines[4].endsWith(',,Plain line\\N普通行'))
+  assert.ok(lines[5].endsWith(',,{\\an8\\pos(320,50)}Layout only\\N仅布局'))
+  assert.ok(lines[6].endsWith(',,{note}Comment only\\N仅注释'))
 })
 
 test('ASS and SSA parse custom [Events] Format headers and serialize with text/x-ssa MIME type across loaders', async () => {
@@ -2024,7 +2093,10 @@ test('ASS handles an unclosed drawing block and ignores ambiguous event fields',
   const dialogue = 'Dialogue: Word, with comma,0,1'
   const bad = '[Events]\nFormat: Text, Start, End\n' + dialogue + '\n'
   const doc = assDocument(bad + head + 'Good, morning')
-  assert.deepEqual(doc.rows.map((r) => r.source), ['Good, morning'])
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Good, morning'],
+  )
   assert.equal(doc.serialize(['早上好'], 'only', 'zh-CN').content, bad + head + '早上好')
 })
 
