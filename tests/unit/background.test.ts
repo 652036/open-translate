@@ -850,9 +850,250 @@ describe('background storage and service worker', () => {
     assert.equal(env.badgeText.get(31), '')
     assert.equal(env.actionTitle.get(31), 'Open Translate')
 
-    // Tab removal cleans up state without throwing
+    // Tab removal cleans up state without throwing and removes persisted session entry
     await env.dispatchMessage({ type: 'tabState', data: validState }, topFrame)
+    assert.equal(env.sessionStore.has('ot.badge.v1:31'), true)
     env.emitTabRemoved(31)
+    await new Promise((r) => setTimeout(r, 10))
+    assert.equal(env.sessionStore.has('ot.badge.v1:31'), false)
+  })
+
+  test('TabBadgeController persists state across worker restart, guards stale hydration reads, and falls back without session storage', async () => {
+    const { TabBadgeController, badgeKey } = await import('../../src/background/badge')
+    env.setMessages({
+      title: 'Open Translate',
+      badgeActive: 'Open Translate — Translation active',
+      badgeCaptions: 'Open Translate — Bilingual captions active',
+      badgeBlocked: 'Open Translate — Disabled on this site',
+    })
+
+    const cases = [
+      {
+        tabId: 51,
+        state: {
+          running: true,
+          busy: false,
+          done: 4,
+          total: 4,
+          failed: 0,
+          captions: false,
+          blocked: false,
+        },
+        expectedText: 'ON',
+        expectedTitle: 'Open Translate — Translation active',
+      },
+      {
+        tabId: 52,
+        state: {
+          running: false,
+          busy: false,
+          done: 0,
+          total: 0,
+          failed: 0,
+          captions: true,
+          blocked: false,
+        },
+        expectedText: 'CC',
+        expectedTitle: 'Open Translate — Bilingual captions active',
+      },
+      {
+        tabId: 53,
+        state: {
+          running: false,
+          busy: false,
+          done: 0,
+          total: 0,
+          failed: 0,
+          captions: false,
+          blocked: true,
+        },
+        expectedText: 'OFF',
+        expectedTitle: 'Open Translate — Disabled on this site',
+      },
+    ]
+
+    // 1) Persist active, captions, and blocked states before worker suspension.
+    const beforeRestart = new TabBadgeController(30)
+    for (const c of cases) {
+      beforeRestart.update(c.tabId, c.state)
+    }
+    await new Promise((r) => setTimeout(r, 10))
+    for (const c of cases) {
+      assert.deepEqual(env.sessionStore.get(badgeKey(c.tabId)), c.state)
+    }
+
+    // 2) Simulate MV3 service worker restart (fresh controller with empty in-memory Map).
+    const afterRestart = new TabBadgeController(30)
+    for (const c of cases) {
+      assert.equal(afterRestart.hasState(c.tabId), false)
+      afterRestart.showError(c.tabId, new Error('unavailable'))
+      assert.equal(env.badgeText.get(c.tabId), '!')
+    }
+    await new Promise((r) => setTimeout(r, 60))
+    for (const c of cases) {
+      assert.equal(env.badgeText.get(c.tabId), c.expectedText)
+      assert.equal(env.actionTitle.get(c.tabId), c.expectedTitle)
+      assert.equal(afterRestart.hasState(c.tabId), true)
+    }
+
+    // 3) Stale hydration read must not overwrite a newer tabState update arriving during load.
+    const readStarted = deferred()
+    const readGate = deferred<unknown>()
+    const gatedController = new TabBadgeController(20, {
+      read() {
+        readStarted.resolve()
+        return readGate.promise
+      },
+      write() {},
+      remove() {},
+    })
+    gatedController.showError(54, new Error('unavailable'))
+    await new Promise((r) => setTimeout(r, 35))
+    await readStarted.promise
+    gatedController.update(54, {
+      running: false,
+      busy: false,
+      done: 0,
+      total: 0,
+      failed: 0,
+      captions: true,
+      blocked: false,
+    })
+    assert.equal(env.badgeText.get(54), 'CC')
+    // Resolve stale read with older ON state — must be ignored.
+    readGate.resolve({
+      running: true,
+      busy: false,
+      done: 1,
+      total: 1,
+      failed: 0,
+      captions: false,
+      blocked: false,
+    })
+    await new Promise((r) => setTimeout(r, 10))
+    assert.equal(env.badgeText.get(54), 'CC')
+
+    // 4) Falls back safely to in-memory Map when chrome.storage.session is unavailable.
+    const origSession = env.chrome.storage.session
+    try {
+      ;(env.chrome.storage as { session?: unknown }).session = undefined
+      const fallback = new TabBadgeController(20)
+      fallback.update(55, cases[0].state)
+      assert.equal(env.badgeText.get(55), 'ON')
+      fallback.showError(55, new Error('unavailable'))
+      assert.equal(env.badgeText.get(55), '!')
+      await new Promise((r) => setTimeout(r, 40))
+      assert.equal(env.badgeText.get(55), 'ON')
+      fallback.clear(55, true)
+      assert.equal(env.badgeText.get(55), '')
+    } finally {
+      ;(env.chrome.storage as { session?: unknown }).session = origSession
+    }
+  })
+
+  test('aborted navigation reconciles active badge on status=complete without extra IPC on normal or idle loads', async () => {
+    env.setMessages({
+      title: 'Open Translate',
+      badgeActive: 'Open Translate — Translation active',
+      badgeCaptions: 'Open Translate — Bilingual captions active',
+      badgeBlocked: 'Open Translate — Disabled on this site',
+    })
+    const topFrame = {
+      url: 'https://example.com/article',
+      frameId: 0,
+      tab: { id: 61 } as chrome.tabs.Tab,
+    }
+    const activeState = {
+      running: true,
+      busy: false,
+      done: 5,
+      total: 5,
+      failed: 0,
+      captions: false,
+      blocked: false,
+    }
+
+    // 1) Aborted navigation: loading blanks badge, complete without fresh tabState queries status and restores ON.
+    await env.dispatchMessage({ type: 'tabState', data: activeState }, topFrame)
+    assert.equal(env.badgeText.get(61), 'ON')
+    env.setTabSendHandler(async (_tabId, msg) => {
+      assert.deepEqual(msg, { action: 'status', approved: false })
+      return { ...activeState, scope: 'article', host: 'example.com' }
+    })
+
+    env.emitTabUpdated(61, { status: 'loading' })
+    assert.equal(env.badgeText.get(61), '')
+    env.emitTabUpdated(61, { status: 'complete' })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(env.badgeText.get(61), 'ON')
+    assert.equal(env.actionTitle.get(61), 'Open Translate — Translation active')
+    assert.equal(
+      env.tabMessages.filter(
+        (m) => m.tabId === 61 && (m.message as { action?: string }).action === 'status',
+      ).length,
+      1,
+    )
+
+    // 2) Normal navigation: fresh tabState arrives before complete -> no extra status IPC.
+    env.tabMessages.length = 0
+    env.emitTabUpdated(61, { status: 'loading' })
+    assert.equal(env.badgeText.get(61), '')
+    await env.dispatchMessage(
+      {
+        type: 'tabState',
+        data: {
+          running: false,
+          busy: false,
+          done: 0,
+          total: 0,
+          failed: 0,
+          captions: false,
+          blocked: false,
+        },
+      },
+      topFrame,
+    )
+    env.emitTabUpdated(61, { status: 'complete' })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(env.tabMessages.length, 0)
+    assert.equal(env.badgeText.get(61), '')
+
+    // 3) Idle tab navigation: no active badge before loading -> no status IPC on complete.
+    env.emitTabUpdated(61, { status: 'loading' })
+    env.emitTabUpdated(61, { status: 'complete' })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(env.tabMessages.length, 0)
+
+    // 4) Stale status response after a newer tabState must not overwrite the newer badge.
+    await env.dispatchMessage({ type: 'tabState', data: activeState }, topFrame)
+    const statusEntered = deferred()
+    const statusGate = deferred<unknown>()
+    env.setTabSendHandler(async () => {
+      statusEntered.resolve()
+      return statusGate.promise
+    })
+    env.emitTabUpdated(61, { status: 'loading' })
+    env.emitTabUpdated(61, { status: 'complete' })
+    await statusEntered.promise
+    await env.dispatchMessage(
+      {
+        type: 'tabState',
+        data: {
+          running: false,
+          busy: false,
+          done: 0,
+          total: 0,
+          failed: 0,
+          captions: false,
+          blocked: true,
+        },
+      },
+      topFrame,
+    )
+    assert.equal(env.badgeText.get(61), 'OFF')
+    statusGate.resolve({ ...activeState, scope: 'article', host: 'example.com' })
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(env.badgeText.get(61), 'OFF')
   })
 
   test('TabBadgeController reverts temporary error badges after duration', async () => {

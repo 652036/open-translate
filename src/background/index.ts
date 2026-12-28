@@ -25,7 +25,7 @@ import { matchingRule } from '../shared/settings'
 import { readExtensionCommands } from '../shared/shortcuts'
 import { TranslatorQueue } from './queue'
 import { cooldownKey, startsKey, type CooldownStore, type StartLog } from './rate'
-import { TabBadgeController, parseTabState } from './badge'
+import { TabBadgeController, parseTabState, sessionBadgeStore } from './badge'
 
 // One log per browser session, shared by all tabs and restored after MV3 worker suspension.
 function sessionLog(key: string): StartLog {
@@ -66,7 +66,15 @@ const queue = new TranslatorQueue(
 )
 let generation = 0
 const groups = new Map<string, { controller: AbortController; users: number }>()
-const badges = new TabBadgeController()
+const badges = new TabBadgeController(5000, sessionBadgeStore())
+const reconcileOnComplete = new Set<number>()
+const tabNavEpoch = new Map<number, number>()
+let nextTabNavSeq = 0
+function bumpTabNav(tabId: number) {
+  const seq = ++nextTabNavSeq
+  tabNavEpoch.set(tabId, seq)
+  return seq
+}
 const extension = chrome.runtime.getURL('')
 const access = chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })
 access?.catch(() => {})
@@ -402,6 +410,8 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       if (sender.frameId !== 0 || typeof sender.tab?.id !== 'number') throw new Error('invalid')
       const parsed = parseTabState(data)
       if (!parsed) throw new Error('invalid')
+      reconcileOnComplete.delete(sender.tab.id)
+      bumpTabNav(sender.tab.id)
       badges.update(sender.tab.id, parsed)
       return true
     }
@@ -426,13 +436,26 @@ function cancelTab(id: number) {
   }
 }
 chrome.tabs.onRemoved.addListener((id) => {
+  reconcileOnComplete.delete(id)
+  tabNavEpoch.delete(id)
   cancelTab(id)
   badges.clear(id, false)
 })
 chrome.tabs.onUpdated.addListener((id, info) => {
   if (info.status === 'loading') {
     cancelTab(id)
+    bumpTabNav(id)
+    if (badges.hasBadge(id)) reconcileOnComplete.add(id)
     badges.clear(id, true)
+  } else if (info.status === 'complete' && reconcileOnComplete.delete(id)) {
+    const seq = tabNavEpoch.get(id)
+    void pageMessage(id, 'status')
+      .then((state) => {
+        if (tabNavEpoch.get(id) !== seq) return
+        const parsed = parseTabState(state)
+        if (parsed) badges.update(id, parsed)
+      })
+      .catch(() => {})
   }
 })
 const pdfTargetPatterns = [
@@ -480,7 +503,10 @@ chrome.runtime.onInstalled.addListener(() => {
     .catch(() => {})
 })
 function failTab(tabId: number | undefined, error: unknown) {
-  if (tabId !== undefined) badges.showError(tabId, error)
+  if (tabId !== undefined) {
+    bumpTabNav(tabId)
+    badges.showError(tabId, error)
+  }
 }
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   const tabId = tab?.id
