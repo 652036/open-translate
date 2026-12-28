@@ -271,31 +271,97 @@ function columnOrder(lines: Line[]): Line[] {
     return false
   }
 
-  function detectGutters(group: Line[]): number[] {
-    const start = group.reduce((a, l) => Math.min(a, l.left), Infinity)
-    const end = group.reduce((a, l) => Math.max(a, l.right), -Infinity)
+  interface Entry {
+    row: Line
+    idx: number
+  }
+
+  interface Gutter {
+    left: number
+    right: number
+    cut: number
+  }
+
+  function detectGutters(wordLines: Line[]): Gutter[] {
+    if (wordLines.length < 6) return []
+    const start = wordLines.reduce((a, l) => Math.min(a, l.left), Infinity)
+    const end = wordLines.reduce((a, l) => Math.max(a, l.right), -Infinity)
     const span = end - start
     if (!Number.isFinite(span) || span <= 0) return []
-    const bandHeight = median(group.map((l) => l.height))
+    const bandHeight = median(wordLines.map((l) => l.height))
     const minGutter = Math.max(bandHeight * 0.8, span * 0.015)
+    const maxCrossings = Math.max(
+      1,
+      Math.min(3, Math.floor(wordLines.length * 0.2)),
+      Math.floor(wordLines.length * 0.08),
+    )
 
-    const intervals = group
-      .map((l) => ({ left: l.left, right: l.right }))
-      .sort((a, b) => a.left - b.left || a.right - b.right)
+    const events: { x: number; delta: number }[] = []
+    for (const l of wordLines) {
+      if (l.right <= l.left) continue
+      events.push({ x: l.left, delta: 1 }, { x: l.right, delta: -1 })
+    }
+    events.sort((a, b) => a.x - b.x || a.delta - b.delta)
 
-    const merged: { left: number; right: number }[] = []
-    for (const iv of intervals) {
-      const prev = merged.at(-1)
-      if (!prev || iv.left - prev.right >= minGutter) merged.push({ ...iv })
-      else prev.right = Math.max(prev.right, iv.right)
+    let coverage = 0
+    let seenDense = false
+    let gutterStart: number | undefined
+    const gutters: Gutter[] = []
+    let i = 0
+    while (i < events.length) {
+      const x = events[i].x
+      while (i < events.length && events[i].x === x) {
+        coverage += events[i].delta
+        i++
+      }
+      if (coverage > maxCrossings) {
+        if (seenDense && gutterStart !== undefined && x - gutterStart >= minGutter) {
+          gutters.push({ left: gutterStart, right: x, cut: (gutterStart + x) / 2 })
+        }
+        seenDense = true
+        gutterStart = undefined
+      } else if (seenDense && gutterStart === undefined) {
+        gutterStart = x
+      }
     }
 
-    if (merged.length < 2 || merged.length > MAX_COLUMNS) return []
-    const cuts: number[] = []
-    for (let i = 1; i < merged.length; i++) {
-      cuts.push((merged[i - 1].right + merged[i].left) / 2)
+    if (gutters.length === 0 || gutters.length + 1 > MAX_COLUMNS) return []
+    return gutters
+  }
+
+  function isCenteredSeparator(
+    entry: Entry,
+    gutters: Gutter[],
+    bandMid: number,
+    bandSpan: number,
+  ): boolean {
+    const { row, idx } = entry
+    if (!gutters.some((g) => row.left < g.right && row.right > g.left)) return false
+    if (hasParallelSibling(row, idx)) return false
+    const mid = (row.left + row.right) / 2
+    return Math.abs(mid - bandMid) <= bandSpan * 0.1
+  }
+
+  function assignColumn(row: Line, cuts: number[], rtl: boolean): number {
+    let bestCol = 0
+    let bestOverlap = 0
+    for (let j = 0; j <= cuts.length; j++) {
+      const colLeft = j === 0 ? -Infinity : cuts[j - 1]
+      const colRight = j === cuts.length ? Infinity : cuts[j]
+      const overlap = Math.max(0, Math.min(row.right, colRight) - Math.max(row.left, colLeft))
+      if (overlap > bestOverlap || (rtl && overlap > 0 && overlap === bestOverlap)) {
+        bestOverlap = overlap
+        bestCol = j
+      }
     }
-    return cuts
+    if (bestOverlap > 0) return bestCol
+    let colIdx = 0
+    if (rtl) {
+      while (colIdx < cuts.length && row.right > cuts[colIdx]) colIdx++
+    } else {
+      while (colIdx < cuts.length && row.left >= cuts[colIdx]) colIdx++
+    }
+    return colIdx
   }
 
   function prose(column: Line[], rtl: boolean): boolean {
@@ -325,45 +391,78 @@ function columnOrder(lines: Line[]): Line[] {
   }
 
   const result: Line[] = []
-  let pending: Line[] = []
+  let pending: Entry[] = []
 
-  function flush() {
-    const group = pending
-    pending = []
+  function orderBand(group: Entry[], allowCenteredSplit: boolean) {
     if (group.length < 6) {
-      for (const row of group) result.push(row)
+      for (const entry of group) result.push(entry.row)
       return
     }
-    const cuts = detectGutters(group)
-    if (!cuts.length) {
-      for (const row of group) result.push(row)
+    const wordLines = group.filter((e) => hasWords(e.row.text)).map((e) => e.row)
+    const gutters = detectGutters(wordLines)
+    if (!gutters.length) {
+      for (const entry of group) result.push(entry.row)
       return
     }
+
+    if (allowCenteredSplit) {
+      const bandStart = wordLines.reduce((a, l) => Math.min(a, l.left), Infinity)
+      const bandEnd = wordLines.reduce((a, l) => Math.max(a, l.right), -Infinity)
+      const bandSpan = bandEnd - bandStart
+      const bandMid = (bandStart + bandEnd) / 2
+      const separators: Entry[] = []
+      const remaining: Entry[] = []
+      for (const entry of group) {
+        if (isCenteredSeparator(entry, gutters, bandMid, bandSpan)) separators.push(entry)
+        else remaining.push(entry)
+      }
+      if (separators.length > 0) {
+        separators.sort((a, b) => b.row.y - a.row.y || a.idx - b.idx)
+        const buckets: Entry[][] = Array.from({ length: separators.length + 1 }, () => [])
+        for (const entry of remaining) {
+          let bucket = 0
+          while (bucket < separators.length && entry.row.y <= separators[bucket].row.y) bucket++
+          buckets[bucket].push(entry)
+        }
+        for (let b = 0; b < separators.length; b++) {
+          orderBand(buckets[b], false)
+          result.push(separators[b].row)
+        }
+        orderBand(buckets[separators.length], false)
+        return
+      }
+    }
+
+    const cuts = gutters.map((g) => g.cut)
+    const rtlCount = wordLines.filter((l) => l.dir === 'rtl').length
+    const rtl = rtlCount > wordLines.length / 2
 
     const columns: Line[][] = Array.from({ length: cuts.length + 1 }, () => [])
-    for (const row of group) {
-      let colIdx = 0
-      while (colIdx < cuts.length && row.left >= cuts[colIdx]) colIdx++
-      columns[colIdx].push(row)
+    for (const entry of group) {
+      columns[assignColumn(entry.row, cuts, rtl)].push(entry.row)
     }
 
     if (columns.some((col) => col.length === 0)) {
-      for (const row of group) result.push(row)
+      for (const entry of group) result.push(entry.row)
       return
     }
 
     const minTop = Math.min(...columns.map((c) => c[0].y))
     const maxBottom = Math.max(...columns.map((c) => c.at(-1)!.y))
-    const rtlCount = group.filter((l) => l.dir === 'rtl').length
-    const rtl = rtlCount > group.length / 2
 
     if (!(minTop > maxBottom) || !columns.every((col) => prose(col, rtl))) {
-      for (const row of group) result.push(row)
+      for (const entry of group) result.push(entry.row)
       return
     }
 
     const orderedColumns = rtl ? [...columns].reverse() : columns
     for (const column of orderedColumns) for (const row of column) result.push(row)
+  }
+
+  function flush() {
+    const group = pending
+    pending = []
+    orderBand(group, true)
   }
 
   for (let i = 0; i < lines.length; i++) {
@@ -372,7 +471,7 @@ function columnOrder(lines: Line[]): Line[] {
       flush()
       result.push(row)
     } else {
-      pending.push(row)
+      pending.push({ row, idx: i })
     }
   }
   flush()

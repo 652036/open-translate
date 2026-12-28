@@ -616,7 +616,10 @@ test('PDF extraction keeps source order on dense rows of disjoint cells', () => 
     height: 10,
     hasEOL: true,
   }))
-  assert.deepEqual(pdfParagraphs(items), items.map((item) => item.str))
+  assert.deepEqual(
+    pdfParagraphs(items),
+    items.map((item) => item.str),
+  )
 })
 
 test('PDF extraction keeps inline superscripts and subscripts inside host paragraphs and preserves body lineHeight', () => {
@@ -793,6 +796,134 @@ test('PDF extraction reads three-column, asymmetric 30/70, and RTL multi-column 
     'العمود الأيمن يبدأ المقال بمقدمة واضحة تشرح أهداف الدراسة الحالية.',
     'العمود الأيسر يكمل النقاش بتفاصيل إضافية مهمة حول النتائج النهائية.',
   ])
+})
+
+test('PDF column detection preserves reading order and column boxes around centered elements and overhanging lines', () => {
+  const line = (str: string, x: number, y: number, width = 210, height = 11, dir?: string) => ({
+    str,
+    transform: [1, 0, 0, 1, x, y],
+    width,
+    height,
+    hasEOL: true,
+    ...(dir ? { dir } : {}),
+  })
+  const viewport = {
+    width: 612,
+    height: 792,
+    convertToViewportPoint: (x: number, y: number) => [x, 792 - y],
+  }
+  const twoColBand = (y: number) => [
+    line('The train leaves the city', 26, y),
+    line('A very distant object', 300, y),
+    line('and soon the trees appear', 26, y - 15),
+    line('appears to travel with', 300, y - 15),
+    line('to move quickly past.', 26, y - 30, 145),
+    line('the quiet observer.', 300, y - 30, 130),
+  ]
+  const expectedLeft = 'The train leaves the city and soon the trees appear to move quickly past.'
+  const expectedRight = 'A very distant object appears to travel with the quiet observer.'
+
+  // 1. Centered numeric page number does not collapse column gutter detection.
+  const withPageNumber = [...twoColBand(680), line('12', 262, 40, 12)]
+  assert.deepEqual(pdfParagraphs(withPageNumber), [expectedLeft, expectedRight])
+  const pageNumRows = pdfRows(withPageNumber, viewport, 1)
+  assert.equal(pageNumRows.length, 2)
+  assert.ok(pageNumRows[0].box && pageNumRows[1].box)
+  assert.ok(pageNumRows[0].box.x + pageNumRows[0].box.width < pageNumRows[1].box.x)
+
+  // 2. Centered short heading (body font height) splits vertical bands cleanly.
+  const withCenteredHeading = [...twoColBand(680), line('Abstract', 246, 615, 44), ...twoColBand(585)]
+  assert.deepEqual(pdfParagraphs(withCenteredHeading), [
+    expectedLeft,
+    expectedRight,
+    'Abstract',
+    expectedLeft,
+    expectedRight,
+  ])
+  const headingRows = pdfRows(withCenteredHeading, viewport, 1)
+  assert.equal(headingRows.length, 5)
+  assert.ok(headingRows[0].box && headingRows[1].box && headingRows[2].box)
+  assert.ok(headingRows[0].box.x + headingRows[0].box.width < headingRows[1].box.x)
+  assert.ok(headingRows[2].box.y > headingRows[0].box.y)
+  assert.ok(headingRows[3].box && headingRows[4].box)
+  assert.ok(headingRows[3].box.y > headingRows[2].box.y)
+  assert.ok(headingRows[3].box.x + headingRows[3].box.width < headingRows[4].box.x)
+
+  // 3. Centered running header stays at top of reading order above intact columns.
+  const withRunningHeader = [line('Journal of Open Translation', 188, 740, 160), ...twoColBand(680)]
+  assert.deepEqual(pdfParagraphs(withRunningHeader), [
+    'Journal of Open Translation',
+    expectedLeft,
+    expectedRight,
+  ])
+  const headerRows = pdfRows(withRunningHeader, viewport, 1)
+  assert.equal(headerRows.length, 3)
+  assert.ok(headerRows[0].box && headerRows[1].box && headerRows[2].box)
+  assert.ok(headerRows[0].box.y < headerRows[1].box.y)
+  assert.ok(headerRows[1].box.x + headerRows[1].box.width < headerRows[2].box.x)
+
+  // 4. Centered footer with words stays at bottom of reading order after intact columns.
+  const withCenteredFooter = [...twoColBand(680), line('Preprint under review.', 208, 40, 120)]
+  assert.deepEqual(pdfParagraphs(withCenteredFooter), [
+    expectedLeft,
+    expectedRight,
+    'Preprint under review.',
+  ])
+  const footerRows = pdfRows(withCenteredFooter, viewport, 1)
+  assert.equal(footerRows.length, 3)
+  assert.ok(footerRows[0].box && footerRows[1].box && footerRows[2].box)
+  assert.ok(footerRows[0].box.x + footerRows[0].box.width < footerRows[1].box.x)
+  assert.ok(footerRows[2].box.y > footerRows[0].box.y)
+
+  // 5. Overhanging left-column URL stays in the left column without collapsing the gutter.
+  const withOverhangingUrl = [
+    line('Recent benchmarks are hosted', 26, 680, 210),
+    line('A very distant object', 300, 674, 210),
+    line('https://example.org/datasets/multi-column-benchmark', 26, 665, 269),
+    line('appears to travel with', 300, 659, 210),
+    line('for reproducible testing.', 26, 650, 175),
+    line('the quiet observer.', 300, 644, 130),
+  ]
+  assert.deepEqual(pdfParagraphs(withOverhangingUrl), [
+    'Recent benchmarks are hosted https://example.org/datasets/multi-column-benchmark for reproducible testing.',
+    expectedRight,
+  ])
+  const urlRows = pdfRows(withOverhangingUrl, viewport, 1)
+  assert.equal(urlRows.length, 2)
+  assert.ok(urlRows[0].box && urlRows[1].box)
+  assert.ok(urlRows[0].box.x + urlRows[0].box.width < urlRows[1].box.x)
+
+  // 6. RTL two-column page preserves vertical band positions for centered header, heading, and footer.
+  const rtlBand = (y: number) => [
+    line('العمود الأيسر يكمل النقاش', 40, y, 200, 11, 'rtl'),
+    line('العمود الأيمن يبدأ المقال', 320, y, 200, 11, 'rtl'),
+    line('بتفاصيل إضافية مهمة حول', 40, y - 15, 200, 11, 'rtl'),
+    line('بمقدمة واضحة تشرح أهداف', 320, y - 15, 200, 11, 'rtl'),
+    line('النتائج النهائية.', 120, y - 30, 120, 11, 'rtl'),
+    line('الدراسة الحالية.', 400, y - 30, 120, 11, 'rtl'),
+  ]
+  const rtlWithCentered = [
+    line('مجلة الأبحاث العلمية', 200, 740, 160, 11, 'rtl'),
+    ...rtlBand(680),
+    line('الملخص', 250, 615, 60, 11, 'rtl'),
+    ...rtlBand(585),
+    line('مسودة أولية للمراجعة', 210, 40, 140, 11, 'rtl'),
+  ]
+  const expectedRtlRight = 'العمود الأيمن يبدأ المقال بمقدمة واضحة تشرح أهداف الدراسة الحالية.'
+  const expectedRtlLeft = 'العمود الأيسر يكمل النقاش بتفاصيل إضافية مهمة حول النتائج النهائية.'
+  assert.deepEqual(pdfParagraphs(rtlWithCentered), [
+    'مجلة الأبحاث العلمية',
+    expectedRtlRight,
+    expectedRtlLeft,
+    'الملخص',
+    expectedRtlRight,
+    expectedRtlLeft,
+    'مسودة أولية للمراجعة',
+  ])
+  const rtlRows = pdfRows(rtlWithCentered, viewport, 1)
+  assert.equal(rtlRows.length, 7)
+  assert.ok(rtlRows[1].box && rtlRows[2].box)
+  assert.ok(rtlRows[2].box.x + rtlRows[2].box.width < rtlRows[1].box.x)
 })
 
 test('createRowLimiter enforces row count, per-row length, total length, and non-empty constraints', () => {
@@ -2024,7 +2155,10 @@ test('ASS handles an unclosed drawing block and ignores ambiguous event fields',
   const dialogue = 'Dialogue: Word, with comma,0,1'
   const bad = '[Events]\nFormat: Text, Start, End\n' + dialogue + '\n'
   const doc = assDocument(bad + head + 'Good, morning')
-  assert.deepEqual(doc.rows.map((r) => r.source), ['Good, morning'])
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Good, morning'],
+  )
   assert.equal(doc.serialize(['早上好'], 'only', 'zh-CN').content, bad + head + '早上好')
 })
 
