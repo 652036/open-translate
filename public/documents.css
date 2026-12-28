@@ -460,6 +460,35 @@ progress::-webkit-progress-value {
   background: var(--alert);
   color: var(--danger);
 }
+.cue-metrics {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.cue-metrics .row-badge {
+  margin-inline-start: 0;
+}
+.row-badge.metric {
+  background: var(--soft);
+  color: var(--muted);
+}
+.row-badge.warn {
+  background: var(--alert);
+  color: var(--danger);
+}
+.doc-export-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.bilingual-presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .overlay-style-bar {
   display: flex;
   flex-wrap: wrap;

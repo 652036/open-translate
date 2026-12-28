@@ -601,3 +601,12 @@
   gap: 6px;
   margin-top: 5px;
 }
+.ot-bilingual-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ot-bilingual-presets select.control {
+  flex: 1 1 120px;
+  min-width: 0;
+}

@@ -3,7 +3,18 @@ import { ArrowLeft, ArrowRight, Languages, Download, Upload } from 'lucide-preac
 import { bookDocument, type ArchiveKind } from '../documents/books'
 import { markdownDocumentAsync } from '../documents/markdown'
 import { decode, plainDocumentAsync } from '../documents/plain'
-import { MAX_BYTES, type DocumentModel, type Mode, toBlob } from '../documents/model'
+import {
+  DEFAULT_BILINGUAL_OPTIONS,
+  MAX_BYTES,
+  type AssSecondaryScale,
+  type BilingualExportOptions,
+  type BilingualOrder,
+  type DocumentModel,
+  type EpubStylePreset,
+  type LrcLayout,
+  type Mode,
+  toBlob,
+} from '../documents/model'
 import { startBatchTranslation, type BatchTranslationHandle } from '../documents/runner'
 import { confirmProvider } from '../shared/messages'
 import { releaseTranslators } from '../shared/native'
@@ -19,6 +30,7 @@ export function Files() {
   const [doc, setDoc] = useState<DocumentModel>()
   const [name, setName] = useState('')
   const [mode, display] = useState<Mode>('dual')
+  const [bilingual, setBilingual] = useState<Required<BilingualExportOptions>>(DEFAULT_BILINGUAL_OPTIONS)
   const [values, setValues] = useState<string[]>([])
   const [cursor, show] = useState(0)
   const [busy, working] = useState(false)
@@ -27,6 +39,7 @@ export function Files() {
   const picker = useRef<HTMLInputElement>(null)
   const row = doc?.rows[cursor]
   const count = values.filter(Boolean).length
+  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : ''
   function cancelWork(flush = false) {
     fileTask.current?.abort()
     fileTask.current = undefined
@@ -78,6 +91,7 @@ export function Files() {
       setDoc(model)
       setName(file.name)
       setValues([])
+      setBilingual(DEFAULT_BILINGUAL_OPTIONS)
       show(0)
     })
   }
@@ -118,7 +132,9 @@ export function Files() {
     await withFileTask(async (signal) => {
       if (doc.rows.some((r, i) => values[i] && markerList(r.source) !== markerList(values[i])))
         throw new Error('markers')
-      const result = await doc.serialize(values, mode, s.target, signal)
+      const result = await doc.serialize(values, mode, s.target, signal, {
+        bilingual: mode === 'dual' ? bilingual : undefined,
+      })
       if (signal.aborted) return
       download(
         toBlob(result),
@@ -235,6 +251,82 @@ export function Files() {
               ]}
               onSelect={display}
             />
+            {mode === 'dual' && ['epub', 'srt', 'vtt', 'ass', 'ssa', 'lrc'].includes(ext) ? (
+              <div class="ot-bilingual-presets" key="ot-bilingual-presets">
+                <select
+                  key="ot-bilingual-order"
+                  class="control"
+                  aria-label={t('双语顺序', 'Track order')}
+                  value={bilingual.order}
+                  disabled={busy}
+                  onChange={(e) =>
+                    setBilingual((prev) => ({
+                      ...prev,
+                      order: e.currentTarget.value as BilingualOrder,
+                    }))
+                  }
+                >
+                  <option value="source-first">{t('原文在前', 'Source first')}</option>
+                  <option value="translation-first">{t('译文在前', 'Translation first')}</option>
+                </select>
+                {ext === 'epub' ? (
+                  <select
+                    key="ot-epub-style"
+                    class="control"
+                    aria-label={t('EPUB 译文样式', 'EPUB style preset')}
+                    value={bilingual.epubStyle}
+                    disabled={busy}
+                    onChange={(e) =>
+                      setBilingual((prev) => ({
+                        ...prev,
+                        epubStyle: e.currentTarget.value as EpubStylePreset,
+                      }))
+                    }
+                  >
+                    <option value="none">{t('样式：默认', 'Style: Default')}</option>
+                    <option value="subtle">{t('样式：柔和', 'Style: Subtle')}</option>
+                    <option value="accent">{t('样式：强调', 'Style: Accent')}</option>
+                  </select>
+                ) : null}
+                {ext === 'lrc' ? (
+                  <select
+                    key="ot-lrc-layout"
+                    class="control"
+                    aria-label={t('LRC 歌词格式', 'LRC layout')}
+                    value={bilingual.lrcLayout}
+                    disabled={busy}
+                    onChange={(e) =>
+                      setBilingual((prev) => ({
+                        ...prev,
+                        lrcLayout: e.currentTarget.value as LrcLayout,
+                      }))
+                    }
+                  >
+                    <option value="inline">{t('单行（/）', 'Inline (/)')}</option>
+                    <option value="dual-line">{t('双行同时间戳', 'Dual-line timestamps')}</option>
+                  </select>
+                ) : null}
+                {ext === 'ass' || ext === 'ssa' ? (
+                  <select
+                    key="ot-ass-scale"
+                    class="control"
+                    aria-label={t('次轨字号缩放', 'Secondary scale')}
+                    value={String(bilingual.assSecondaryScale)}
+                    disabled={busy}
+                    onChange={(e) =>
+                      setBilingual((prev) => ({
+                        ...prev,
+                        assSecondaryScale: Number(e.currentTarget.value) as AssSecondaryScale,
+                      }))
+                    }
+                  >
+                    <option value="100">{t('次轨 100%', 'Secondary 100%')}</option>
+                    <option value="85">{t('次轨 85%', 'Secondary 85%')}</option>
+                    <option value="75">{t('次轨 75%', 'Secondary 75%')}</option>
+                  </select>
+                ) : null}
+              </div>
+            ) : null}
             <button class="primary" disabled={!count || busy} onClick={exportFile}>
               <Download size={16} />
               {t('导出', 'Export')}

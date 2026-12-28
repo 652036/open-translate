@@ -35,9 +35,15 @@ import { markerList } from '../shared/text-utils'
 import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
 import {
+  type AssSecondaryScale,
+  type BilingualExportOptions,
+  type BilingualOrder,
   type DocumentModel,
+  type EpubStylePreset,
+  type LrcLayout,
   type Mode,
   type Row,
+  DEFAULT_BILINGUAL_OPTIONS,
   MAX_ROW_CHARS,
   MAX_TOTAL_CHARS,
   asText,
@@ -45,6 +51,7 @@ import {
   outputRow,
   toBlob,
 } from '../documents/model'
+import { subtitleReadability } from '../documents/readability'
 import { startBatchTranslation, type BatchTranslationHandle } from '../documents/runner'
 import {
   DEFAULT_OVERLAY_STYLE,
@@ -650,6 +657,7 @@ export function Documents({
   const [values, setValues] = useState<string[]>([])
   const [page, go] = useState(1)
   const [mode, setMode] = useState<Mode>('dual')
+  const [bilingual, setBilingual] = useState<Required<BilingualExportOptions>>(DEFAULT_BILINGUAL_OPTIONS)
   const [exportAs, selectExport] = useState('original')
   const [editing, setEditing] = useState<number>()
   const [draft, setDraft] = useState('')
@@ -820,6 +828,7 @@ export function Documents({
       setSourceEdits({})
       setMuted(new Set())
       setOverlayStyle(DEFAULT_OVERLAY_STYLE)
+      setBilingual(DEFAULT_BILINGUAL_OPTIONS)
     }
     go(1)
   }
@@ -1087,7 +1096,11 @@ export function Documents({
           ? htmlExport(file.name, rows, values, mode, s.target, muted)
           : exportAs === 'txt'
             ? asText(rows, values, mode, muted)
-            : await model.serialize(values, mode, s.target, signal, { rows, muted })
+            : await model.serialize(values, mode, s.target, signal, {
+                rows,
+                muted,
+                bilingual: mode === 'dual' ? bilingual : undefined,
+              })
       if (!signal.aborted) download(toBlob(output), filename + '.' + output.extension)
     } catch (e) {
       if (!signal.aborted) error(e)
@@ -1491,6 +1504,9 @@ export function Documents({
               {visible.map(({ r, i }) => {
                 const isMuted = muted.has(i)
                 const isStale = stale.has(i)
+                const metrics = r.label
+                  ? subtitleReadability(r.label, display(r, values[i] || r.source))
+                  : null
                 const canTranslateRow =
                   !isMuted &&
                   editing !== i &&
@@ -1520,13 +1536,43 @@ export function Documents({
                   >
                     <div class="row">
                       <small>
-                        {r.section && !model.image ? t('章节 ', 'Section ') + r.section + '  ·  ' : ''}#
-                        {i + 1}
-                        {r.label && (
+                        {r.section && !model.image
+                          ? (r.sectionTitle || t('章节 ', 'Section ') + r.section) + '  ·  '
+                          : ''}
+                        #{i + 1}
+                        {r.label ? (
                           <span class="timecode" dir="ltr">
                             {r.label}
                           </span>
-                        )}
+                        ) : null}
+                        {metrics ? (
+                          <span class="cue-metrics" dir="ltr">
+                            <span class="row-badge metric">{metrics.durationSec.toFixed(1)}s</span>
+                            <span
+                              class={'row-badge ' + (metrics.overCps ? 'warn' : 'metric')}
+                              title={
+                                metrics.overCps
+                                  ? t(
+                                      '超出建议阅读速度（20 字/秒）',
+                                      'Exceeds 20 chars/sec reading speed',
+                                    )
+                                  : undefined
+                              }
+                            >
+                              {metrics.cps.toFixed(1)} cps
+                            </span>
+                            <span
+                              class={'row-badge ' + (metrics.overLine ? 'warn' : 'metric')}
+                              title={
+                                metrics.overLine
+                                  ? t('超出建议单行长度（42 字符）', 'Exceeds 42 chars/line limit')
+                                  : undefined
+                              }
+                            >
+                              {metrics.maxLineLength} ch
+                            </span>
+                          </span>
+                        ) : null}
                         {isMuted ? (
                           <span class="row-badge muted">{t('已忽略', 'Muted')}</span>
                         ) : isStale ? (
@@ -1733,8 +1779,87 @@ export function Documents({
                           'Export creates a new file and keeps your original.',
                         )}
             </small>
-            <div class="button-group">
+            <div class="button-group doc-export-actions">
+              {mode === 'dual' &&
+              exportAs === 'original' &&
+              ['epub', 'srt', 'vtt', 'ass', 'ssa', 'lrc'].includes(ext) ? (
+                <div class="bilingual-presets" key="bilingual-presets">
+                  <select
+                    key="bilingual-order"
+                    class="control"
+                    aria-label={t('双语顺序', 'Track order')}
+                    value={bilingual.order}
+                    disabled={busy}
+                    onChange={(e) =>
+                      setBilingual((prev) => ({
+                        ...prev,
+                        order: e.currentTarget.value as BilingualOrder,
+                      }))
+                    }
+                  >
+                    <option value="source-first">{t('原文在前', 'Source first')}</option>
+                    <option value="translation-first">{t('译文在前', 'Translation first')}</option>
+                  </select>
+                  {ext === 'epub' ? (
+                    <select
+                      key="epub-style"
+                      class="control"
+                      aria-label={t('EPUB 译文样式', 'EPUB style preset')}
+                      value={bilingual.epubStyle}
+                      disabled={busy}
+                      onChange={(e) =>
+                        setBilingual((prev) => ({
+                          ...prev,
+                          epubStyle: e.currentTarget.value as EpubStylePreset,
+                        }))
+                      }
+                    >
+                      <option value="none">{t('样式：默认', 'Style: Default')}</option>
+                      <option value="subtle">{t('样式：柔和', 'Style: Subtle')}</option>
+                      <option value="accent">{t('样式：强调', 'Style: Accent')}</option>
+                    </select>
+                  ) : null}
+                  {ext === 'lrc' ? (
+                    <select
+                      key="lrc-layout"
+                      class="control"
+                      aria-label={t('LRC 歌词格式', 'LRC layout')}
+                      value={bilingual.lrcLayout}
+                      disabled={busy}
+                      onChange={(e) =>
+                        setBilingual((prev) => ({
+                          ...prev,
+                          lrcLayout: e.currentTarget.value as LrcLayout,
+                        }))
+                      }
+                    >
+                      <option value="inline">{t('单行（/）', 'Inline (/)')}</option>
+                      <option value="dual-line">{t('双行同时间戳', 'Dual-line timestamps')}</option>
+                    </select>
+                  ) : null}
+                  {ext === 'ass' || ext === 'ssa' ? (
+                    <select
+                      key="ass-scale"
+                      class="control"
+                      aria-label={t('次轨字号缩放', 'Secondary scale')}
+                      value={String(bilingual.assSecondaryScale)}
+                      disabled={busy}
+                      onChange={(e) =>
+                        setBilingual((prev) => ({
+                          ...prev,
+                          assSecondaryScale: Number(e.currentTarget.value) as AssSecondaryScale,
+                        }))
+                      }
+                    >
+                      <option value="100">{t('次轨 100%', 'Secondary 100%')}</option>
+                      <option value="85">{t('次轨 85%', 'Secondary 85%')}</option>
+                      <option value="75">{t('次轨 75%', 'Secondary 75%')}</option>
+                    </select>
+                  ) : null}
+                </div>
+              ) : null}
               <select
+                key="export-format"
                 class="control"
                 aria-label={t('导出格式', 'Export format')}
                 value={exportAs}

@@ -5,9 +5,29 @@ export function isRowMuted(muted: MutedRows | undefined, index: number) {
   if (!muted) return false
   return Array.isArray(muted) ? Boolean(muted[index]) : (muted as ReadonlySet<number>).has(index)
 }
+export type BilingualOrder = 'source-first' | 'translation-first'
+export type EpubStylePreset = 'none' | 'subtle' | 'accent'
+export type LrcLayout = 'inline' | 'dual-line'
+export type AssSecondaryScale = 100 | 85 | 75
+
+export type BilingualExportOptions = {
+  order?: BilingualOrder
+  epubStyle?: EpubStylePreset
+  lrcLayout?: LrcLayout
+  assSecondaryScale?: AssSecondaryScale
+}
+
+export const DEFAULT_BILINGUAL_OPTIONS: Required<BilingualExportOptions> = {
+  order: 'source-first',
+  epubStyle: 'none',
+  lrcLayout: 'inline',
+  assSecondaryScale: 100,
+}
+
 export type ExportOptions = {
   rows?: Row[]
   muted?: MutedRows
+  bilingual?: BilingualExportOptions
 }
 export type LayoutPdfOptions = ExportOptions & {
   style?: Partial<OverlayStyle>
@@ -23,6 +43,7 @@ export type SearchLine = { text: string; box: Box }
 export type Row = {
   source: string
   section?: number
+  sectionTitle?: string
   box?: Box
   lines?: SearchLine[]
   label?: string
@@ -79,8 +100,16 @@ export function checkRows(rows: Row[]) {
   )
     throw new Error('large')
 }
-export function outputRow(src: string, dst: string, mode: Mode, separator = '\n') {
-  return !dst ? src : mode === 'only' ? dst : src + separator + dst
+export function outputRow(
+  src: string,
+  dst: string,
+  mode: Mode,
+  separator = '\n',
+  order: BilingualOrder = 'source-first',
+) {
+  if (!dst) return src
+  if (mode === 'only') return dst
+  return order === 'translation-first' ? dst + separator + src : src + separator + dst
 }
 export function asText(rows: Row[], translations: string[], mode: Mode, muted?: MutedRows): Output {
   const parts: string[] = []
@@ -125,7 +154,9 @@ export function htmlExport(
     .map(({ row, i }, idx) => {
       const { source, section } = row
       const header =
-        section !== undefined && section !== entries[idx - 1]?.row.section ? `<h2>${section}</h2>` : ''
+        section !== undefined && section !== entries[idx - 1]?.row.section
+          ? `<h2>${escape(row.sectionTitle || String(section))}</h2>`
+          : ''
       const label = row.label ? `<small dir="ltr">${escape(row.label)}</small>` : ''
       const original =
         mode === 'dual' || !translations[i]
