@@ -65,6 +65,21 @@ const revealDelays = [150, 300, 600, 1200]
 const maxDeferredParents = 100
 const attrDiffNames = new Set(['hidden', 'inert', 'aria-hidden', 'lang', 'translate', 'contenteditable'])
 
+function isOverlayNode(node: Node): boolean {
+  if (!(node instanceof Element)) return false
+  const kind = node.getAttribute('data-open-translate')
+  return kind !== null && kind !== 'translation'
+}
+
+function isOverlayOnly(record: MutationRecord): boolean {
+  if (record.type !== 'childList') return false
+  const { addedNodes, removedNodes } = record
+  if (!addedNodes.length && !removedNodes.length) return false
+  for (let i = 0; i < addedNodes.length; i++) if (!isOverlayNode(addedNodes[i])) return false
+  for (let i = 0; i < removedNodes.length; i++) if (!isOverlayNode(removedNodes[i])) return false
+  return true
+}
+
 function hasAncestorIn(el: HTMLElement, set: Set<HTMLElement>, includeSelf = false) {
   for (
     let cur: HTMLElement | null = includeSelf ? el : (el.parentElement ?? shadowHost(el));
@@ -800,14 +815,7 @@ export class Reader {
     }
     let removed = false
     for (const record of records) {
-      if (
-        record.target === document.documentElement &&
-        record.type === 'childList' &&
-        [...record.addedNodes, ...record.removedNodes].every(
-          (n) => n instanceof HTMLElement && n.dataset.openTranslate === 'progress',
-        )
-      )
-        continue
+      if (isOverlayOnly(record)) continue
       const el =
         record.target instanceof ShadowRoot
           ? record.target.host

@@ -15111,6 +15111,19 @@
 
   // src/content/reader.ts
   var recoveryDelays = [2e3, 6e3, 15e3], revealDelays = [150, 300, 600, 1200], maxDeferredParents = 100, attrDiffNames = /* @__PURE__ */ new Set(["hidden", "inert", "aria-hidden", "lang", "translate", "contenteditable"]);
+  function isOverlayNode(node) {
+    if (!(node instanceof Element)) return !1;
+    let kind = node.getAttribute("data-open-translate");
+    return kind !== null && kind !== "translation";
+  }
+  function isOverlayOnly(record3) {
+    if (record3.type !== "childList") return !1;
+    let { addedNodes, removedNodes } = record3;
+    if (!addedNodes.length && !removedNodes.length) return !1;
+    for (let i4 = 0; i4 < addedNodes.length; i4++) if (!isOverlayNode(addedNodes[i4])) return !1;
+    for (let i4 = 0; i4 < removedNodes.length; i4++) if (!isOverlayNode(removedNodes[i4])) return !1;
+    return !0;
+  }
   function hasAncestorIn(el, set, includeSelf = !1) {
     for (let cur = includeSelf ? el : el.parentElement ?? shadowHost(el); cur; cur = cur.parentElement ?? shadowHost(cur))
       if (set.has(cur)) return !0;
@@ -15599,10 +15612,7 @@
       }
       let removed = !1;
       for (let record3 of records) {
-        if (record3.target === document.documentElement && record3.type === "childList" && [...record3.addedNodes, ...record3.removedNodes].every(
-          (n2) => n2 instanceof HTMLElement && n2.dataset.openTranslate === "progress"
-        ))
-          continue;
+        if (isOverlayOnly(record3)) continue;
         let el = record3.target instanceof ShadowRoot ? record3.target.host : record3.target instanceof Element ? record3.target : record3.target.parentElement;
         if (!el || composedClosest(el, own)) continue;
         let parent = this.bio?.contains(el) ? this.bio : blockAt(el, this.include, this.s.enhance);
