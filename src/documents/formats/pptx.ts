@@ -14,7 +14,9 @@ export const pptxAdapter: ArchiveAdapter = {
   paths(files: Unzipped): string[] {
     // Speaker notes may contain private instructions. Keep them in the archive
     // without including them in requests to the translation service.
-    return Object.keys(files).filter((name) => SLIDE_PATH.test(name)).sort(numericSort)
+    return Object.keys(files)
+      .filter((name) => SLIDE_PATH.test(name))
+      .sort(numericSort)
   },
   units(doc: Document): ArchiveUnit[] {
     return tags(doc, 'p')

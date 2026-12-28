@@ -43,7 +43,7 @@ npm run verify
 | `npm run check`                                                      | TypeScript 严格检查，包含未使用变量和参数                                                                                               |
 | `npm run format:check`                                               | 检查 Prettier 排版，`npm run format` 可修正                                                                                             |
 | `npm test`                                                           | 分段、占位标记、术语、语言、文档、请求协议、并发、滚动限流、缓存、取消、匿名更新和文档处理                                              |
-| `npm run verify`                                                     | 类型检查、单元测试、三个构建产物、扩展与油猴脚本的浏览器测试                                                                            |
+| `npm run verify`                                                     | Prettier 格式检查、类型检查、单元测试、三个构建产物、扩展与油猴脚本的浏览器测试                                                         |
 | `npm run build:userscript`                                           | 单独生成可安装的 `userscript/open-translate.user.js`                                                                                    |
 | `npm run check:brands`                                               | 离线校验[名称数据、来源、许可证和校验值](third_party/brands/README.md)。维护版本时用 `npm run update:brands` 更新                       |
 | `npm run test:speech -- /path/to/vosk-model-small-en-us-0.15.tar.gz` | 构建后，用本地[英语识别包](third_party/vosk/README.md)和支持 flite 的 ffmpeg 测试油猴运行环境与 Chromium 扩展。翻译接口使用本地模拟响应 |

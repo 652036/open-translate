@@ -199,14 +199,13 @@ export function protectAss(text: string) {
       .trim()
 
   const restoreDual = (value: string) => {
-    const restored = escapeText(value)
-      .replace(marker, (_, id) => {
-        const token = tokens[Number(id)]
-        if (!token) return ''
-        if (token.kind === 'literal') return token.raw
-        if (token.kind === 'block') return token.dual
-        return ''
-      })
+    const restored = escapeText(value).replace(marker, (_, id) => {
+      const token = tokens[Number(id)]
+      if (!token) return ''
+      if (token.kind === 'literal') return token.raw
+      if (token.kind === 'block') return token.dual
+      return ''
+    })
     return collapseSpacesOutsideBraces(restored).trim()
   }
 
@@ -261,10 +260,7 @@ type AssModel = Omit<DocumentModel, 'serialize'> & {
   serialize: (values: string[], mode: Mode, lang: Lang) => Output
 }
 
-export function* assDocumentSteps(
-  text: string,
-  extension = 'ass',
-): Generator<void, AssModel, void> {
+export function* assDocumentSteps(text: string, extension = 'ass'): Generator<void, AssModel, void> {
   const rows: Row[] = []
   const spans: AssSpan[] = []
   const limit = createRowLimiter()
