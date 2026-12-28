@@ -83,7 +83,12 @@ test('PDF.js extracts two pages with local preview; per-page and resume process 
   assert.equal(calls.length, 2)
   await app.getByRole('button', { name: '译图' }).click()
   await app.locator('.preview a').waitFor()
-  assert.match(await app.locator('.preview img').getAttribute('src'), /^data:image\/png/)
+  await app.locator('.preview-overlay-canvas.is-ready').waitFor()
+  assert.ok(
+    await app
+      .locator('.preview-overlay-canvas.is-ready')
+      .evaluate((canvas) => canvas.width > 0 && canvas.height > 0),
+  )
   const dual = await download()
   assert.equal(dual.name, 'research.bilingual.pdf')
   const spreads = await PDFDocument.load(dual.buffer)

@@ -10,7 +10,7 @@ import {
   type SearchLine,
 } from './model'
 import { compact, hasWords } from '../shared/text-utils'
-import { labelPalette, type RGB } from './palette'
+import { labelPalette, type LabelPalette, type RGB } from './palette'
 
 export type OverlayBackgroundMode = 'opaque' | 'translucent' | 'halo'
 export type OverlayFontFamily = 'sans-serif' | 'serif' | 'monospace'
@@ -40,6 +40,8 @@ export const DEFAULT_OVERLAY_STYLE: OverlayStyle = {
 export interface OverlayOptions {
   style?: Partial<OverlayStyle>
   muted?: MutedRows
+  signal?: AbortSignal
+  palettes?: ReadonlyArray<LabelPalette | undefined>
 }
 
 function resolveStyle(style?: Partial<OverlayStyle>): OverlayStyle {
@@ -369,27 +371,36 @@ export function drawLabels(
   index?: SearchLine[],
   options?: OverlayOptions,
 ) {
+  const signal = options?.signal
+  if (signal?.aborted) throw new Error('cancelled')
   const context = canvas.getContext('2d')!
-  const original = context.getImageData(0, 0, canvas.width, canvas.height)
+  const cachedPalettes = options?.palettes
+  let original: ImageData | undefined
+  const getOriginal = () => {
+    if (!original) original = context.getImageData(0, 0, canvas.width, canvas.height)
+    return original
+  }
   const style = resolveStyle(options?.style)
   const muted = options?.muted
-  rows.forEach((row, i) => {
-    if (isRowMuted(muted, i)) return
+  for (let i = 0; i < rows.length; i++) {
+    if (signal?.aborted) throw new Error('cancelled')
+    const row = rows[i]
+    if (isRowMuted(muted, i)) continue
     const text = values[i]?.trim()
     const box = row.box
-    if (!box) return
+    if (!box) continue
     if (!text) {
       if (index) index.push(...(row.lines?.length ? row.lines : [{ text: row.source, box }]))
-      return
+      continue
     }
     const x = box.x * canvas.width,
       y = box.y * canvas.height,
       w = box.width * canvas.width,
       h = box.height * canvas.height
-    if (w < 1 || h < 1) return
+    if (w < 1 || h < 1) continue
     context.save()
     const pad = style.padding === 'tight' ? 0 : style.padding === 'loose' ? (pdf ? 4 : 7) : pdf ? 1 : 3
-    const palette = labelPalette(original, x, y, w, h)
+    const palette = cachedPalettes?.[i] ?? labelPalette(getOriginal(), x, y, w, h)
     if (style.background === 'opaque') {
       context.fillStyle = style.backgroundColor ?? palette.background
       context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
@@ -460,7 +471,208 @@ export function drawLabels(
       }
     })
     context.restore()
+  }
+}
+
+function boxLayoutKey(rows: Row[], width: number, height: number): string {
+  let key = `${width}x${height}`
+  for (let i = 0; i < rows.length; i++) {
+    const b = rows[i].box
+    key += b ? `|${b.x},${b.y},${b.width},${b.height}` : '|'
+  }
+  return key
+}
+
+function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) return Promise.reject(new Error('cancelled'))
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error('cancelled'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        if (signal.aborted) reject(new Error('cancelled'))
+        else resolve(value)
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(signal.aborted ? new Error('cancelled') : err)
+      },
+    )
   })
+}
+
+async function decodeImageSource(src: string, signal?: AbortSignal): Promise<HTMLImageElement> {
+  if (signal?.aborted) throw new Error('cancelled')
+  const image = new Image()
+  image.src = src
+  await raceAbort(image.decode(), signal)
+  if (signal?.aborted) throw new Error('cancelled')
+  return image
+}
+
+/** Caches the decoded source image and per-box palettes for a single page so
+ * repeated style or text updates skip image decoding and full-canvas getImageData. */
+export class OverlayCache {
+  private src = ''
+  private image: HTMLImageElement | null = null
+  private pending: Promise<HTMLImageElement> | null = null
+  private paletteKey = ''
+  private palettes: Array<LabelPalette | undefined> | null = null
+
+  async getImage(src: string, signal?: AbortSignal): Promise<HTMLImageElement> {
+    if (signal?.aborted) throw new Error('cancelled')
+    if (this.src !== src) {
+      this.clear()
+      this.src = src
+    }
+    if (this.image) return this.image
+    if (!this.pending) {
+      const image = new Image()
+      image.src = src
+      const decoding = image.decode().then(() => image)
+      decoding.catch(() => {})
+      this.pending = decoding
+      decoding.then(
+        (decoded) => {
+          if (this.pending === decoding && this.src === src) {
+            this.image = decoded
+            this.pending = null
+          }
+        },
+        () => {
+          if (this.pending === decoding) this.pending = null
+        },
+      )
+    }
+    const decoded = await raceAbort(this.pending, signal)
+    if (signal?.aborted) throw new Error('cancelled')
+    return decoded
+  }
+
+  getPalettes(
+    image: HTMLImageElement,
+    rows: Row[],
+    signal?: AbortSignal,
+  ): Array<LabelPalette | undefined> {
+    if (signal?.aborted) throw new Error('cancelled')
+    const width = image.width
+    const height = image.height
+    const key = boxLayoutKey(rows, width, height)
+    if (this.paletteKey === key && this.palettes) return this.palettes
+    const scratch = document.createElement('canvas')
+    try {
+      scratch.width = width
+      scratch.height = height
+      const context = scratch.getContext('2d')
+      if (!context) throw new Error('invalid')
+      context.drawImage(image, 0, 0)
+      if (signal?.aborted) throw new Error('cancelled')
+      const original = context.getImageData(0, 0, width, height)
+      const palettes: Array<LabelPalette | undefined> = new Array(rows.length)
+      for (let i = 0; i < rows.length; i++) {
+        if (signal?.aborted) throw new Error('cancelled')
+        const box = rows[i].box
+        if (!box) continue
+        const x = box.x * width,
+          y = box.y * height,
+          w = box.width * width,
+          h = box.height * height
+        if (w < 1 || h < 1) continue
+        palettes[i] = labelPalette(original, x, y, w, h)
+      }
+      this.paletteKey = key
+      this.palettes = palettes
+      return palettes
+    } finally {
+      scratch.width = 0
+    }
+  }
+
+  clear() {
+    this.src = ''
+    this.image = null
+    this.pending = null
+    this.paletteKey = ''
+    this.palettes = null
+  }
+}
+
+export function createOverlayCache() {
+  return new OverlayCache()
+}
+
+export function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  type = 'image/png',
+  signal?: AbortSignal,
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('cancelled'))
+      return
+    }
+    const onAbort = () => reject(new Error('cancelled'))
+    signal?.addEventListener('abort', onAbort, { once: true })
+    try {
+      canvas.toBlob((blob) => {
+        signal?.removeEventListener('abort', onAbort)
+        if (signal?.aborted) {
+          reject(new Error('cancelled'))
+          return
+        }
+        if (blob) resolve(blob)
+        else reject(new Error('invalid'))
+      }, type)
+    } catch (err) {
+      signal?.removeEventListener('abort', onAbort)
+      reject(err)
+    }
+  })
+}
+
+export async function renderOverlayToCanvas(
+  canvas: HTMLCanvasElement,
+  src: string,
+  rows: Row[],
+  values: string[],
+  pdf = false,
+  options?: OverlayOptions,
+  cache?: OverlayCache,
+) {
+  const signal = options?.signal
+  if (signal?.aborted) throw new Error('cancelled')
+  const image = cache ? await cache.getImage(src, signal) : await decodeImageSource(src, signal)
+  if (signal?.aborted) throw new Error('cancelled')
+  const palettes = options?.palettes ?? (cache ? cache.getPalettes(image, rows, signal) : undefined)
+  if (signal?.aborted) throw new Error('cancelled')
+  if (canvas.width !== image.width) canvas.width = image.width
+  if (canvas.height !== image.height) canvas.height = image.height
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('invalid')
+  context.drawImage(image, 0, 0)
+  drawLabels(canvas, rows, values, pdf, undefined, palettes ? { ...options, palettes } : options)
+}
+
+export async function overlayBlob(
+  src: string,
+  rows: Row[],
+  values: string[],
+  pdf = false,
+  options?: OverlayOptions,
+  cache?: OverlayCache,
+): Promise<Blob> {
+  const signal = options?.signal
+  if (signal?.aborted) throw new Error('cancelled')
+  const canvas = document.createElement('canvas')
+  try {
+    await renderOverlayToCanvas(canvas, src, rows, values, pdf, options, cache)
+    if (signal?.aborted) throw new Error('cancelled')
+    return await canvasToBlob(canvas, 'image/png', signal)
+  } finally {
+    canvas.width = 0
+  }
 }
 
 export async function overlayImage(
@@ -470,9 +682,10 @@ export async function overlayImage(
   pdf = false,
   options?: OverlayOptions,
 ) {
-  const image = new Image()
-  image.src = src
-  await image.decode()
+  const signal = options?.signal
+  if (signal?.aborted) throw new Error('cancelled')
+  const image = await decodeImageSource(src, signal)
+  if (signal?.aborted) throw new Error('cancelled')
   const canvas = document.createElement('canvas')
   try {
     canvas.width = image.width
@@ -481,6 +694,7 @@ export async function overlayImage(
     if (!context) throw new Error('invalid')
     context.drawImage(image, 0, 0)
     drawLabels(canvas, rows, values, pdf, undefined, options)
+    if (signal?.aborted) throw new Error('cancelled')
     return canvas.toDataURL('image/png')
   } finally {
     canvas.width = 0
