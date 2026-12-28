@@ -212,9 +212,44 @@ test('Ordinary professions, astronomy, adjectives and verbs keep their normal se
     'An insurance agent got a prompt reply.',
     'The cleaning agent removed the stain.',
     'She has real insight into the problem.',
+    'Tool calls prompt users for confirmation.',
   ]) {
     const x = maskTerms(text, [], 'zh-CN', google)
     assert.equal(x.masked, text, text)
+  }
+  for (const text of [
+    'The CLI prompts users to sign in.',
+    'The Gemini Agent prompts users to confirm.',
+    'This OpenAI API prompts users to log in.',
+    'Each tool call prompts Gemini Agent to respond.',
+    'API errors prompt developers to retry.',
+    'Thanks for the prompt fix in the API.',
+    'We need a prompt patch for the CLI.',
+    'Appreciate the prompt update on the LLM deployment.',
+    'Thanks for the prompt review of the SDK pull request.',
+  ]) {
+    const x = maskTerms(text, [], 'zh-CN', google)
+    assert.match(x.masked, /\bprompts?\b/i, text)
+    assert.equal(x.restore(x.masked), text, text)
+  }
+  for (const text of [
+    'The ⟦0⟧ prompts users to confirm.',
+    'This ⟦0⟧ prompts users to log in.',
+    'Each tool call prompts ⟦1⟧.',
+  ]) {
+    const masked = protectTechnical(text, () => '[MASKED]', true, true)
+    assert.equal(masked, text, text)
+  }
+  for (const text of [
+    'We build AI agents with custom prompts.',
+    'The LLM system prompt is stored in JSON.',
+    'This prompt works well with Claude API.',
+    'Prompt engineering improves LLM accuracy.',
+    '## Prompts',
+  ]) {
+    const x = maskTerms(text, [], 'zh-CN', google)
+    assert.doesNotMatch(x.masked, /\bprompts?\b/i, text)
+    assert.equal(x.restore(x.masked), text, text)
   }
   const mixed = maskTerms(
     'The AI agent helped an insurance agent. Gemini is a zodiac sign.',

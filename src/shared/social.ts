@@ -155,7 +155,22 @@ export function clarifyPost(input: string, token: Tokenizer, tw: boolean, hints?
     text = text
       .replace(
         /\bshipped (?=(?:in|within) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|a few) (?:hours?|days?|weeks?|months?)\b)/gi,
-        'released the software ',
+        (whole: string, offset: number, source: string) => {
+          const before = source.slice(Math.max(0, offset - 48), offset)
+          if (
+            /\b(?:was|were|been|be|got|get|gets|is|are)\s+(?:(?:just|already|finally|recently|actually|really|still|also|even|quickly|quietly|successfully|only|not|never)\s+){0,2}$/i.test(
+              before,
+            )
+          )
+            return 'released '
+          if (
+            /\b(?:I|we|they|he|she|you|who|teams?|developers?|devs?|engineers?|founders?|programmers?|maintainers?|builders?|creators?|authors?|contributors?|crew|company|startup|studio|folks|everyone)(?:['’](?:ve|d)|\s+(?:have|has|had))?\s+(?:(?:just|already|finally|recently|actually|really|still|also|even|quickly|quietly|successfully|only)\s+){0,2}$/i.test(
+              before,
+            )
+          )
+            return 'released the software '
+          return whole
+        },
       )
       .replace(/\b(app|site|server|service) (is|was) down(?=[.!,;]|$)/gi, '$1 $2 unavailable')
   if (
