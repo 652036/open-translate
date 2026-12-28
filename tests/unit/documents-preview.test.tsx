@@ -358,3 +358,158 @@ test('zoom stepping, copy formatters, and dataUrlToBlob handle edge cases', asyn
   assert.equal(blob.type, 'image/png')
   assert.ok(blob.size > 0)
 })
+
+test('Documents export bar shows context-sensitive presets, forwards PDF options, and renders print section headings', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#documents' })
+  const chromeEnv = installChromeFake()
+  const prevPrint = window.print
+
+  try {
+    const config: Config = {
+      settings: defaults('en-US'),
+      approved: true,
+      configured: ['google'],
+    }
+    chromeEnv.setRuntimeSendHandler((msg) => {
+      const m = msg as { type: string; data: unknown }
+      if (m.type === 'config') return { ok: true, value: structuredClone(config) }
+      if (m.type === 'translate') {
+        const batch = m.data as { text: string }
+        return { ok: true, value: { text: 'TR:' + batch.text } }
+      }
+      return { ok: true, value: true }
+    })
+
+    const pdfCalls: Array<{ searchable: boolean; layout?: string; quality?: string }> = []
+    const fakePdfModel: DocumentModel = {
+      pages: 2,
+      rows: [
+        { source: 'Section one line', section: 1, box: { x: 0.1, y: 0.1, width: 0.5, height: 0.1 } },
+        { source: 'Section two line', section: 2, box: { x: 0.1, y: 0.2, width: 0.5, height: 0.1 } },
+      ],
+      image: async () => PNG_1X1,
+      layoutPdf: async (_values, _mode, _progress, _signal, searchable, options) => {
+        pdfCalls.push({ searchable, layout: options?.layout, quality: options?.quality })
+        throw new Error('cancelled')
+      },
+      serialize: () => ({ content: 'text', extension: 'txt', mime: 'text/plain' }),
+    }
+
+    let printSnapshot: {
+      layout: string | null
+      order: string | null
+      fontSize: string | null
+      lineWidth: string | null
+      headings: string[]
+      firstParagraphs: string[]
+    } | null = null
+    window.print = () => {
+      const printEl = document.querySelector('.print-only')
+      if (printEl) {
+        const firstSection = printEl.querySelector('section')
+        printSnapshot = {
+          layout: printEl.getAttribute('data-layout'),
+          order: printEl.getAttribute('data-order'),
+          fontSize: printEl.getAttribute('data-font-size'),
+          lineWidth: printEl.getAttribute('data-line-width'),
+          headings: [...printEl.querySelectorAll('h2')].map((h) => h.textContent ?? ''),
+          firstParagraphs: firstSection
+            ? [...firstSection.querySelectorAll('p')].map((p) => p.textContent ?? '')
+            : [],
+        }
+      }
+    }
+
+    const { Provider } = await import('../../src/ui/common')
+    const { Documents } = await import('../../src/ui/documents')
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    render(
+      <Provider>
+        <Documents images={false} active={true} parse={async () => fakePdfModel} />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+
+    // Load a fake PDF file
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    const file = new File([new Uint8Array([37, 80, 68, 70])], 'sample.pdf', { type: 'application/pdf' })
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(30)
+
+    // Translate rows so Export button becomes enabled
+    const translateBtn = [...container.querySelectorAll('button.primary')].find((b) =>
+      /Translate all/i.test(b.textContent ?? ''),
+    ) as HTMLButtonElement
+    translateBtn.click()
+    await flush(35)
+
+    const selectByLabel = (label: string) =>
+      container.querySelector(`select[aria-label="${label}"]`) as HTMLSelectElement | null
+    const setSelect = (el: HTMLSelectElement, value: string) => {
+      el.value = value
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+
+    // Default PDF format ('layout') shows PDF presets and hides reflow presets
+    const formatSelect = selectByLabel('Export format')!
+    assert.equal(formatSelect.value, 'layout')
+    assert.ok(selectByLabel('Page layout'))
+    assert.ok(selectByLabel('Quality'))
+    assert.equal(selectByLabel('Layout'), null)
+
+    // Change PDF presets and export
+    setSelect(selectByLabel('Page layout')!, 'interleaved')
+    setSelect(selectByLabel('Quality')!, 'compact')
+    await flush(10)
+
+    const exportBtn = container.querySelector('.doc-export .primary') as HTMLButtonElement
+    exportBtn.click()
+    await flush(25)
+    assert.deepEqual(pdfCalls, [{ searchable: true, layout: 'interleaved', quality: 'compact' }])
+
+    // Switch to 'raster' -> still shows PDF presets
+    setSelect(formatSelect, 'raster')
+    await flush(10)
+    assert.ok(selectByLabel('Page layout'))
+    assert.ok(selectByLabel('Quality'))
+
+    // Switch to 'original' -> hides all presets
+    setSelect(formatSelect, 'original')
+    await flush(10)
+    assert.equal(selectByLabel('Page layout'), null)
+    assert.equal(selectByLabel('Layout'), null)
+
+    // Switch to 'print' -> shows reflow presets and renders .print-only with section headings
+    setSelect(formatSelect, 'print')
+    await flush(10)
+    assert.equal(selectByLabel('Page layout'), null)
+    setSelect(selectByLabel('Layout')!, 'columns')
+    setSelect(selectByLabel('Order')!, 'translation-first')
+    setSelect(selectByLabel('Text size')!, 'large')
+    setSelect(selectByLabel('Line width')!, 'wide')
+    await flush(10)
+
+    ;(container.querySelector('.doc-export .primary') as HTMLButtonElement).click()
+    await flush(30)
+
+    assert.deepEqual(printSnapshot, {
+      layout: 'columns',
+      order: 'translation-first',
+      fontSize: 'large',
+      lineWidth: 'wide',
+      headings: ['1', '2'],
+      firstParagraphs: ['TR:Section one line', 'Section one line'],
+    })
+
+    render(null, container)
+    await flush(15)
+  } finally {
+    window.print = prevPrint
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

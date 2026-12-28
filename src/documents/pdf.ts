@@ -727,6 +727,12 @@ export async function pdfDocument(
     await reader.close()
   }
 }
+const PDF_QUALITY_PRESETS = {
+  compact: { width: 1200, quality: 0.8 },
+  balanced: { width: 1500, quality: 0.88 },
+  high: { width: 1800, quality: 0.94 },
+} as const
+
 /** Rebuild locally without inheriting links, scripts, fonts or attachments from the source. */
 export async function layoutPdf(
   doc: PDFDocumentProxy,
@@ -746,11 +752,17 @@ export async function layoutPdf(
   const output = await PDFDocument.create()
   output.setCreator('Open Translate')
   const dual = mode === 'dual'
+  const interleaved = dual && options?.layout === 'interleaved'
+  const preset = PDF_QUALITY_PRESETS[options?.quality ?? 'high']
   let remaining = 120 * 1024 * 1024
   async function embed(canvas: HTMLCanvasElement) {
     if (signal.aborted) throw new Error('cancelled')
     const jpeg = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('large'))), 'image/jpeg', 0.94),
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('large'))),
+        'image/jpeg',
+        preset.quality,
+      ),
     )
     remaining -= jpeg.size
     if (remaining < 0) throw new Error('large')
@@ -773,13 +785,13 @@ export async function layoutPdf(
     try {
       if (signal.aborted) throw new Error('cancelled')
       const { width, height } = page.getViewport({ scale: 1 })
-      const factor = Math.min(1, 14000 / Math.max(width * (dual ? 2 : 1), height))
+      const factor = Math.min(1, 14000 / Math.max(width * (dual && !interleaved ? 2 : 1), height))
       const w = width * factor,
         h = height * factor
-      canvas = await renderPage(page, 1800, signal)
+      canvas = await renderPage(page, preset.width, signal)
       if (signal.aborted) throw new Error('cancelled')
-      const dest = output.addPage([dual ? w * 2 : w, h])
-      if (dual) dest.drawImage(await embed(canvas), { x: 0, y: 0, width: w, height: h })
+      const origPage = interleaved ? output.addPage([w, h]) : output.addPage([dual ? w * 2 : w, h])
+      if (dual) origPage.drawImage(await embed(canvas), { x: 0, y: 0, width: w, height: h })
       const indices = byPage.get(n) ?? []
       const pageRows = indices.map((i) => activeRows[i])
       const translatedLines: SearchLine[] | undefined = search ? [] : undefined
@@ -791,15 +803,21 @@ export async function layoutPdf(
         translatedLines,
         options?.style ? { style: options.style } : undefined,
       )
-      dest.drawImage(await embed(canvas), { x: dual ? w : 0, y: 0, width: w, height: h })
+      const transPage = interleaved ? output.addPage([w, h]) : origPage
+      transPage.drawImage(await embed(canvas), {
+        x: dual && !interleaved ? w : 0,
+        y: 0,
+        width: w,
+        height: h,
+      })
       if (search && translatedLines) {
         if (dual) {
           const originals = pageRows.flatMap((row) =>
             row.lines?.length ? row.lines : row.box ? [{ text: row.source, box: row.box }] : [],
           )
-          search.addTextLayer(dest, originals, w)
+          search.addTextLayer(origPage, originals, w, 0)
         }
-        search.addTextLayer(dest, translatedLines, w, dual ? w : 0)
+        search.addTextLayer(transPage, translatedLines, w, dual && !interleaved ? w : 0)
       }
       progress(n / doc.numPages)
     } finally {

@@ -418,3 +418,213 @@ test('pdfDocument extracts text, falls back to OCR, renders page previews, expor
     await dom.restore()
   }
 })
+
+test('layoutPdf supports interleaved single-width bilingual pages with search layers and quality presets', async () => {
+  const dom = installHappyDOM()
+  const chromeEnv = installChromeFake()
+
+  try {
+    const blobCalls: Array<{ width: number; quality: number }> = []
+    const origCreate = document.createElement.bind(document)
+    document.createElement = ((tag: string) => {
+      const el = origCreate(tag)
+      if (tag.toLowerCase() === 'canvas') {
+        const canvas = el as HTMLCanvasElement
+        let font = '500 12px sans-serif'
+        const ctx = {
+          get font() {
+            return font
+          },
+          set font(v: string) {
+            font = v
+          },
+          fillStyle: '#fff',
+          textBaseline: 'alphabetic',
+          direction: 'ltr',
+          textAlign: 'start',
+          save() {},
+          restore() {},
+          beginPath() {},
+          rect() {},
+          clip() {},
+          fillRect() {},
+          drawImage() {},
+          getImageData(_x: number, _y: number, w: number, h: number) {
+            const width = Math.max(1, Math.min(w || 16, 64))
+            const height = Math.max(1, Math.min(h || 16, 64))
+            return {
+              width,
+              height,
+              data: new Uint8ClampedArray(width * height * 4).fill(240),
+            }
+          },
+          measureText(text: string) {
+            const sizeMatch = /(\d+(?:\.\d+)?)px/.exec(font)
+            const size = sizeMatch ? Number(sizeMatch[1]) : 12
+            return { width: text.length * size * 0.6 }
+          },
+          fillText() {},
+        }
+        Object.assign(canvas, {
+          getContext: () => ctx,
+          toBlob: (cb: (blob: Blob | null) => void, mime = 'image/jpeg', quality = 0.94) => {
+            blobCalls.push({ width: canvas.width, quality })
+            // Embed a valid JPEG COM segment whose length scales with quality & width
+            const padLen = Math.max(2, Math.round((canvas.width / 10) * quality))
+            const com = new Uint8Array(4 + padLen)
+            com[0] = 0xff
+            com[1] = 0xfe
+            const segLen = padLen + 2
+            com[2] = (segLen >> 8) & 0xff
+            com[3] = segLen & 0xff
+            const jpeg = new Uint8Array(TINY_JPEG.length + com.length)
+            jpeg.set(TINY_JPEG.slice(0, 2), 0)
+            jpeg.set(com, 2)
+            jpeg.set(TINY_JPEG.slice(2), 2 + com.length)
+            cb(new Blob([jpeg], { type: mime }))
+          },
+        })
+      }
+      return el
+    }) as typeof document.createElement
+
+    const { layoutPdf } = await import('../../src/documents/pdf')
+    const { PDFDict, PDFDocument, PDFName } = await import('pdf-lib')
+
+    const makeFakeDoc = (numPages: number) =>
+      ({
+        numPages,
+        async getPage() {
+          return {
+            getViewport: ({ scale }: { scale: number }) => ({
+              width: 600 * scale,
+              height: 800 * scale,
+            }),
+            render: () => ({ promise: Promise.resolve(), cancel() {} }),
+            cleanup() {},
+          }
+        },
+      }) as never
+
+    const rows = [
+      {
+        source: 'Page one original',
+        section: 1,
+        box: { x: 0.1, y: 0.1, width: 0.5, height: 0.08 },
+      },
+      {
+        source: 'Page two original',
+        section: 2,
+        box: { x: 0.1, y: 0.2, width: 0.5, height: 0.08 },
+      },
+    ]
+    const values = ['第一页译文', '第二页译文']
+
+    // Spread (default) produces numPages double-wide pages at 1800px / 0.94
+    blobCalls.length = 0
+    const spreadOut = await layoutPdf(
+      makeFakeDoc(2),
+      rows,
+      values,
+      'dual',
+      () => {},
+      new AbortController().signal,
+      true,
+    )
+    const spreadPdf = await PDFDocument.load(spreadOut.content as Uint8Array)
+    assert.equal(spreadPdf.getPageCount(), 2)
+    assert.equal(spreadPdf.getPage(0).getWidth(), 1200)
+    assert.equal(spreadPdf.getPage(0).getHeight(), 800)
+    assert.ok(blobCalls.every((c) => c.width === 1800 && c.quality === 0.94))
+
+    // Interleaved dual searchable produces 2 * numPages single-width pages with search fonts on every page
+    blobCalls.length = 0
+    const interleavedOut = await layoutPdf(
+      makeFakeDoc(2),
+      rows,
+      values,
+      'dual',
+      () => {},
+      new AbortController().signal,
+      true,
+      { layout: 'interleaved', quality: 'high' },
+    )
+    const interleavedPdf = await PDFDocument.load(interleavedOut.content as Uint8Array)
+    assert.equal(interleavedPdf.getPageCount(), 4)
+    for (let i = 0; i < 4; i++) {
+      const p = interleavedPdf.getPage(i)
+      assert.equal(p.getWidth(), 600)
+      assert.equal(p.getHeight(), 800)
+      const fonts = p.node.Resources()?.lookupMaybe(PDFName.of('Font'), PDFDict)
+      const fontKeys = fonts ? fonts.keys().map((k) => k.asString()) : []
+      assert.ok(
+        fontKeys.some((k) => k.includes('OTSearch')),
+        `Expected OTSearch font on interleaved page ${i + 1}, got ${fontKeys.join(',')}`,
+      )
+    }
+
+    // Compact and balanced quality presets use bounded widths and JPEG qualities and produce smaller PDFs
+    blobCalls.length = 0
+    const compactOut = await layoutPdf(
+      makeFakeDoc(2),
+      rows,
+      values,
+      'dual',
+      () => {},
+      new AbortController().signal,
+      false,
+      { quality: 'compact' },
+    )
+    assert.ok(blobCalls.every((c) => c.width === 1200 && c.quality === 0.8))
+
+    blobCalls.length = 0
+    const balancedOut = await layoutPdf(
+      makeFakeDoc(2),
+      rows,
+      values,
+      'dual',
+      () => {},
+      new AbortController().signal,
+      false,
+      { quality: 'balanced' },
+    )
+    assert.ok(blobCalls.every((c) => c.width === 1500 && c.quality === 0.88))
+
+    blobCalls.length = 0
+    const highOut = await layoutPdf(
+      makeFakeDoc(2),
+      rows,
+      values,
+      'dual',
+      () => {},
+      new AbortController().signal,
+      false,
+      { quality: 'high' },
+    )
+    assert.ok(blobCalls.every((c) => c.width === 1800 && c.quality === 0.94))
+    assert.ok(
+      (compactOut.content as Uint8Array).byteLength < (balancedOut.content as Uint8Array).byteLength,
+    )
+    assert.ok(
+      (balancedOut.content as Uint8Array).byteLength < (highOut.content as Uint8Array).byteLength,
+    )
+
+    // Only mode always produces numPages single-width pages even if interleaved is set
+    const onlyOut = await layoutPdf(
+      makeFakeDoc(2),
+      rows,
+      values,
+      'only',
+      () => {},
+      new AbortController().signal,
+      false,
+      { layout: 'interleaved', quality: 'compact' },
+    )
+    const onlyPdf = await PDFDocument.load(onlyOut.content as Uint8Array)
+    assert.equal(onlyPdf.getPageCount(), 2)
+    assert.equal(onlyPdf.getPage(0).getWidth(), 600)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

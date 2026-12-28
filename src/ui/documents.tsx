@@ -1,3 +1,4 @@
+import { Fragment } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
   FileUp,
@@ -36,7 +37,13 @@ import { explain, codeOf } from '../shared/errors'
 import { accepted, fileType, parseFile, transferredFile } from '../documents'
 import {
   type DocumentModel,
+  type LayoutPdfLayout,
+  type LayoutPdfQuality,
   type Mode,
+  type ReflowFontSize,
+  type ReflowLayout,
+  type ReflowLineWidth,
+  type ReflowOrder,
   type Row,
   MAX_ROW_CHARS,
   MAX_TOTAL_CHARS,
@@ -651,6 +658,12 @@ export function Documents({
   const [page, go] = useState(1)
   const [mode, setMode] = useState<Mode>('dual')
   const [exportAs, selectExport] = useState('original')
+  const [pdfLayout, setPdfLayout] = useState<LayoutPdfLayout>('spread')
+  const [pdfQuality, setPdfQuality] = useState<LayoutPdfQuality>('high')
+  const [reflowLayout, setReflowLayout] = useState<ReflowLayout>('stacked')
+  const [reflowOrder, setReflowOrder] = useState<ReflowOrder>('source-first')
+  const [reflowFontSize, setReflowFontSize] = useState<ReflowFontSize>('normal')
+  const [reflowLineWidth, setReflowLineWidth] = useState<ReflowLineWidth>('normal')
   const [editing, setEditing] = useState<number>()
   const [draft, setDraft] = useState('')
   const [sourceEdits, setSourceEdits] = useState<Record<number, string>>({})
@@ -701,6 +714,10 @@ export function Documents({
   const visible = useMemo(
     () => (byPage ? (byPage.get(page) ?? []) : indexed.slice((page - 1) * 24, page * 24)),
     [byPage, indexed, page],
+  )
+  const printEntries = useMemo(
+    () => (printing ? indexed.filter(({ i }) => !muted.has(i)) : []),
+    [printing, indexed, muted],
   )
   const activeCount = rows.length - muted.size
   const done = useMemo(
@@ -1062,7 +1079,7 @@ export function Documents({
           },
           signal,
           exportAs === 'layout',
-          { rows, style: overlayStyle, muted },
+          { rows, style: overlayStyle, muted, layout: pdfLayout, quality: pdfQuality },
         )
         if (!signal.aborted) download(toBlob(output), filename + '.pdf')
       } catch (e) {
@@ -1084,7 +1101,12 @@ export function Documents({
     try {
       const output =
         exportAs === 'html'
-          ? htmlExport(file.name, rows, values, mode, s.target, muted)
+          ? htmlExport(file.name, rows, values, mode, s.target, muted, {
+              layout: reflowLayout,
+              order: reflowOrder,
+              fontSize: reflowFontSize,
+              lineWidth: reflowLineWidth,
+            })
           : exportAs === 'txt'
             ? asText(rows, values, mode, muted)
             : await model.serialize(values, mode, s.target, signal, { rows, muted })
@@ -1706,75 +1728,194 @@ export function Documents({
               })}
             </div>
           </div>
-          <section class="card foot-row doc-export">
-            <small>
-              {status === 'export'
-                ? t('正在本机生成 PDF', 'Creating PDF locally') +
-                  ' · ' +
-                  Math.round(progress * 100) +
-                  '%'
-                : exportAs === 'layout'
-                  ? t(
-                      '保留版面并添加可检索文字。未译处保留原文，请复核识别结果。',
-                      'Includes searchable text. Check OCR results and untranslated regions.',
-                    )
-                  : exportAs === 'raster'
+          <section class="card doc-export">
+            <div class="doc-export-main">
+              <small>
+                {status === 'export'
+                  ? t('正在本机生成 PDF', 'Creating PDF locally') +
+                    ' · ' +
+                    Math.round(progress * 100) +
+                    '%'
+                  : exportAs === 'layout'
                     ? t(
-                        '仅保留页面图像，未译处保留原文。',
-                        'Image only. Untranslated regions stay intact.',
+                        '保留版面并添加可检索文字。未译处保留原文，请复核识别结果。',
+                        'Includes searchable text. Check OCR results and untranslated regions.',
                       )
-                    : done < activeCount
+                    : exportAs === 'raster'
                       ? t(
-                          '未翻译的部分将保留原文。',
-                          'Untranslated text stays in the original language.',
+                          '仅保留页面图像，未译处保留原文。',
+                          'Image only. Untranslated regions stay intact.',
                         )
-                      : t(
-                          '导出会生成新文件，原文件保持不变。',
-                          'Export creates a new file and keeps your original.',
-                        )}
-            </small>
-            <div class="button-group">
-              <select
-                class="control"
-                aria-label={t('导出格式', 'Export format')}
-                value={exportAs}
-                disabled={busy}
-                onChange={(e) => selectExport(e.currentTarget.value)}
-              >
-                {model.layoutPdf && <option value="layout">{t('可检索 PDF', 'Searchable PDF')}</option>}
-                {model.layoutPdf && <option value="raster">{t('图像 PDF', 'Image PDF')}</option>}
-                <option value="original">{formatted ? ext.toUpperCase() : 'TXT'}</option>
-                {formatted && ext !== 'txt' && <option value="txt">TXT</option>}
-                <option value="html">HTML</option>
-                <option value="print">{t('打印 / PDF', 'Print / PDF')}</option>
-              </select>
-              {status === 'export' ? (
-                <button class="secondary" onClick={() => stop(false)}>
-                  <Square size={15} />
-                  {t('取消', 'Cancel')}
-                </button>
-              ) : (
-                <button class="primary" disabled={!done || busy} onClick={exportFile}>
-                  {exportAs === 'print' ? <Printer size={16} /> : <Download size={16} />}
-                  {t('导出', 'Export')}
-                </button>
-              )}
+                      : done < activeCount
+                        ? t(
+                            '未翻译的部分将保留原文。',
+                            'Untranslated text stays in the original language.',
+                          )
+                        : t(
+                            '导出会生成新文件，原文件保持不变。',
+                            'Export creates a new file and keeps your original.',
+                          )}
+              </small>
+              <div class="button-group">
+                <select
+                  class="control"
+                  aria-label={t('导出格式', 'Export format')}
+                  value={exportAs}
+                  disabled={busy}
+                  onChange={(e) => selectExport(e.currentTarget.value)}
+                >
+                  {model.layoutPdf && (
+                    <option value="layout">{t('可检索 PDF', 'Searchable PDF')}</option>
+                  )}
+                  {model.layoutPdf && <option value="raster">{t('图像 PDF', 'Image PDF')}</option>}
+                  <option value="original">{formatted ? ext.toUpperCase() : 'TXT'}</option>
+                  {formatted && ext !== 'txt' && <option value="txt">TXT</option>}
+                  <option value="html">HTML</option>
+                  <option value="print">{t('打印 / PDF', 'Print / PDF')}</option>
+                </select>
+                {status === 'export' ? (
+                  <button class="secondary" onClick={() => stop(false)}>
+                    <Square size={15} />
+                    {t('取消', 'Cancel')}
+                  </button>
+                ) : (
+                  <button class="primary" disabled={!done || busy} onClick={exportFile}>
+                    {exportAs === 'print' ? <Printer size={16} /> : <Download size={16} />}
+                    {t('导出', 'Export')}
+                  </button>
+                )}
+              </div>
             </div>
+            {Boolean(model.layoutPdf && (exportAs === 'layout' || exportAs === 'raster')) ? (
+              <div class="doc-export-presets" key="pdf-presets">
+                <label class="export-preset-field">
+                  <span>{t('双语排版', 'Page layout')}</span>
+                  <select
+                    class="control"
+                    aria-label={t('双语排版', 'Page layout')}
+                    value={pdfLayout}
+                    disabled={busy || mode === 'only'}
+                    onChange={(e) => setPdfLayout(e.currentTarget.value as LayoutPdfLayout)}
+                  >
+                    <option value="spread">{t('双页对照', 'Spread')}</option>
+                    <option value="interleaved">{t('单页交替', 'Interleaved')}</option>
+                  </select>
+                </label>
+                <label class="export-preset-field">
+                  <span>{t('画质与体积', 'Quality')}</span>
+                  <select
+                    class="control"
+                    aria-label={t('画质与体积', 'Quality')}
+                    value={pdfQuality}
+                    disabled={busy}
+                    onChange={(e) => setPdfQuality(e.currentTarget.value as LayoutPdfQuality)}
+                  >
+                    <option value="compact">{t('紧凑', 'Compact')}</option>
+                    <option value="balanced">{t('均衡', 'Balanced')}</option>
+                    <option value="high">{t('高清', 'High')}</option>
+                  </select>
+                </label>
+              </div>
+            ) : null}
+            {exportAs === 'html' || exportAs === 'print' ? (
+              <div class="doc-export-presets" key="reflow-presets">
+                <label class="export-preset-field">
+                  <span>{t('版式', 'Layout')}</span>
+                  <select
+                    class="control"
+                    aria-label={t('版式', 'Layout')}
+                    value={reflowLayout}
+                    disabled={busy || mode === 'only'}
+                    onChange={(e) => setReflowLayout(e.currentTarget.value as ReflowLayout)}
+                  >
+                    <option value="stacked">{t('上下', 'Stacked')}</option>
+                    <option value="columns">{t('双栏', 'Side by side')}</option>
+                  </select>
+                </label>
+                <label class="export-preset-field">
+                  <span>{t('顺序', 'Order')}</span>
+                  <select
+                    class="control"
+                    aria-label={t('顺序', 'Order')}
+                    value={reflowOrder}
+                    disabled={busy || mode === 'only'}
+                    onChange={(e) => setReflowOrder(e.currentTarget.value as ReflowOrder)}
+                  >
+                    <option value="source-first">{t('原文优先', 'Source first')}</option>
+                    <option value="translation-first">{t('译文优先', 'Translation first')}</option>
+                  </select>
+                </label>
+                <label class="export-preset-field">
+                  <span>{t('字号', 'Text size')}</span>
+                  <select
+                    class="control"
+                    aria-label={t('字号', 'Text size')}
+                    value={reflowFontSize}
+                    disabled={busy}
+                    onChange={(e) => setReflowFontSize(e.currentTarget.value as ReflowFontSize)}
+                  >
+                    <option value="compact">{t('紧凑', 'Compact')}</option>
+                    <option value="normal">{t('标准', 'Normal')}</option>
+                    <option value="large">{t('大号', 'Large')}</option>
+                  </select>
+                </label>
+                <label class="export-preset-field">
+                  <span>{t('行宽', 'Line width')}</span>
+                  <select
+                    class="control"
+                    aria-label={t('行宽', 'Line width')}
+                    value={reflowLineWidth}
+                    disabled={busy}
+                    onChange={(e) => setReflowLineWidth(e.currentTarget.value as ReflowLineWidth)}
+                  >
+                    <option value="narrow">{t('窄', 'Narrow')}</option>
+                    <option value="normal">{t('标准', 'Normal')}</option>
+                    <option value="wide">{t('宽', 'Wide')}</option>
+                  </select>
+                </label>
+              </div>
+            ) : null}
           </section>
         </div>
       )}
       {printing && (
-        <section class="print-only">
+        <section
+          class="print-only"
+          data-layout={reflowLayout}
+          data-order={reflowOrder}
+          data-font-size={reflowFontSize}
+          data-line-width={reflowLineWidth}
+        >
           <h1>{file?.name}</h1>
-          {rows.map((r, i) =>
-            muted.has(i) ? null : (
-              <section key={i}>
-                {r.label && <small dir="ltr">{r.label}</small>}
-                {(mode === 'dual' || !values[i]) && <p dir="auto">{display(r, r.source)}</p>}
-                {values[i] && <p dir="auto">{display(r, values[i])}</p>}
-              </section>
-            ),
-          )}
+          {printEntries.map(({ r, i }, idx) => {
+            const showHeading = r.section !== undefined && r.section !== printEntries[idx - 1]?.r.section
+            const original =
+              mode === 'dual' || !values[i] ? <p dir="auto">{display(r, r.source)}</p> : null
+            const target = values[i] ? (
+              <p dir="auto" lang={s.target}>
+                {display(r, values[i])}
+              </p>
+            ) : null
+            return (
+              <Fragment key={i}>
+                {showHeading ? <h2>{r.section}</h2> : null}
+                <section>
+                  {r.label ? <small dir="ltr">{r.label}</small> : null}
+                  {reflowOrder === 'translation-first' ? (
+                    <>
+                      {target}
+                      {original}
+                    </>
+                  ) : (
+                    <>
+                      {original}
+                      {target}
+                    </>
+                  )}
+                </section>
+              </Fragment>
+            )
+          })}
         </section>
       )}
     </>

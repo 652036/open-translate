@@ -616,7 +616,10 @@ test('PDF extraction keeps source order on dense rows of disjoint cells', () => 
     height: 10,
     hasEOL: true,
   }))
-  assert.deepEqual(pdfParagraphs(items), items.map((item) => item.str))
+  assert.deepEqual(
+    pdfParagraphs(items),
+    items.map((item) => item.str),
+  )
 })
 
 test('PDF extraction keeps inline superscripts and subscripts inside host paragraphs and preserves body lineHeight', () => {
@@ -2024,7 +2027,10 @@ test('ASS handles an unclosed drawing block and ignores ambiguous event fields',
   const dialogue = 'Dialogue: Word, with comma,0,1'
   const bad = '[Events]\nFormat: Text, Start, End\n' + dialogue + '\n'
   const doc = assDocument(bad + head + 'Good, morning')
-  assert.deepEqual(doc.rows.map((r) => r.source), ['Good, morning'])
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Good, morning'],
+  )
   assert.equal(doc.serialize(['早上好'], 'only', 'zh-CN').content, bad + head + '早上好')
 })
 
@@ -2044,4 +2050,58 @@ test('ASS scanning large sections yields and respects cancellation', async () =>
   controller.abort()
   await assert.rejects(pending, /cancelled/)
   assert.equal((await plainDocumentAsync(text, 'ssa')).rows[0].source, 'Hi')
+})
+
+test('htmlExport supports layout, track order, typography, line width presets, and preserves strict CSP', () => {
+  const rows = [
+    { source: 'First source', section: 1, label: '00:01' },
+    { source: 'Muted row', section: 2 },
+    { source: 'Third source', section: 3 },
+  ]
+  const translations = ['第一译文', '静音译文', '第三译文']
+  const muted = new Set([1])
+
+  // Defaults preserve stacked, source-first, 17px/1.75, 46em, and inline-start border
+  const def = htmlExport('Doc', rows, translations, 'dual', 'zh-CN', muted).content
+  assert.match(def, /default-src 'none'; style-src 'unsafe-inline'/)
+  assert.match(def, /font:17px\/1\.75/)
+  assert.match(def, /max-width:46em/)
+  assert.match(def, /border-inline-start:2px solid #17816f;padding-inline-start:1em/)
+  assert.doesNotMatch(def, /grid-template-columns/)
+  assert.match(
+    def,
+    /<h2>1<\/h2><section><small dir="ltr">00:01<\/small><p dir="auto">First source<\/p><p dir="auto" lang="zh-CN">第一译文<\/p><\/section>/,
+  )
+  assert.doesNotMatch(def, /<h2>2<\/h2>/)
+  assert.match(def, /<h2>3<\/h2>/)
+
+  // Columns + translation-first + large font + wide line width
+  const cols = htmlExport('Doc', rows, translations, 'dual', 'ar', muted, {
+    layout: 'columns',
+    order: 'translation-first',
+    fontSize: 'large',
+    lineWidth: 'wide',
+  }).content
+  assert.match(cols, /default-src 'none'; style-src 'unsafe-inline'/)
+  assert.doesNotMatch(cols, /<script|@import|https?:\/\//)
+  assert.match(cols, /font:20px\/1\.85/)
+  assert.match(cols, /max-width:86em/)
+  assert.match(cols, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
+  assert.match(cols, /@media\(max-width:640px\)\{section\{display:block\}/)
+  assert.match(
+    cols,
+    /<section><small dir="ltr">00:01<\/small><p dir="auto" lang="ar">第一译文<\/p><p dir="auto">First source<\/p><\/section>/,
+  )
+
+  // Compact font + narrow line width in stacked and only modes
+  const compact = htmlExport('Doc', rows, translations, 'only', 'zh-CN', muted, {
+    layout: 'stacked',
+    order: 'translation-first',
+    fontSize: 'compact',
+    lineWidth: 'narrow',
+  }).content
+  assert.match(compact, /font:15px\/1\.6/)
+  assert.match(compact, /max-width:36em/)
+  assert.doesNotMatch(compact, /First source/)
+  assert.match(compact, /第一译文/)
 })
