@@ -1,5 +1,12 @@
 import type { Rule, Settings } from '../shared/settings'
-import { articleRegion, siteRegion, siteExclusions, site, validSelector } from './sites'
+import {
+  articleRegion,
+  independentPosts,
+  siteRegion,
+  siteExclusions,
+  site,
+  validSelector,
+} from './sites'
 import { compact, hasWords, marker, maskTerms, stripMarkers } from '../shared/text'
 import { isIdentity, protectIdentities } from '../shared/quality'
 import { isTargetText } from '../shared/languages'
@@ -141,6 +148,7 @@ export type Segment = {
   nodes: Node[]
   text: string
   hint: string
+  explicitHint?: boolean
   marks: Mark[]
   textNodes?: Text[]
   bio?: boolean
@@ -345,7 +353,20 @@ type ScanContext = {
   skip: string
   blocks: string
   hint: string
+  explicitHint: boolean
   post?: HTMLElement
+}
+function isDocumentLangElement(el: Element) {
+  const tag = el.tagName.toUpperCase()
+  return tag === 'HTML' || tag === 'BODY'
+}
+function resolveLang(start: Element): { hint: string; explicitHint: boolean } {
+  const el = composedClosest(start, '[lang]')
+  if (!el) return { hint: '', explicitHint: false }
+  return {
+    hint: el.getAttribute('lang') || '',
+    explicitHint: !isDocumentLangElement(el),
+  }
 }
 function hasDirectInlineContent(el: HTMLElement, blocks: string, skip: string) {
   for (let child = el.firstChild; child; child = child.nextSibling) {
@@ -389,9 +410,10 @@ export function segments(
   let blocks: string
   let post: HTMLElement | undefined
   let hint: string
+  let explicitHint: boolean
   if (ctx) {
     if (parent.isContentEditable) return []
-    ;({ skip, blocks, hint, post } = ctx)
+    ;({ skip, blocks, hint, explicitHint, post } = ctx)
   } else {
     if (
       composedClosest(parent, excluded(rule, false, bio)) ||
@@ -412,7 +434,7 @@ export function segments(
       composedClosest(parent, chromeParts)
     )
       return []
-    hint = composedClosest(parent, '[lang]')?.getAttribute('lang') || ''
+    ;({ hint, explicitHint } = resolveLang(parent))
   }
   const result: Segment[] = []
   let run: Node[] = []
@@ -422,9 +444,9 @@ export function segments(
     if (!nodes.length) return
     const { text, marks } = serialize(nodes, skip, s.enhance, !!post)
     if (!hasWords(text) || !fitsSegment(parent, text, marks)) return
-    if (!manual && skipTarget(text, s, hint)) return
+    if (!manual && skipTarget(text, s, hint, explicitHint)) return
     if (/^(https?:\/\/|www\.)\S+$/i.test(text)) return
-    result.push({ parent, nodes, text, marks, hint, bio })
+    result.push({ parent, nodes, text, marks, hint, explicitHint, bio })
   }
   for (const child of parent.childNodes) {
     if (child instanceof Element) {
@@ -472,14 +494,28 @@ export function discover(
   if (rejectChrome && composedClosest(root, chromeParts)) return []
   const blocks = blockSelector(include)
   const items: Segment[] = []
-  const roots: Array<{ root: ShadowRoot; inInclude: boolean; lang: string }> = []
-  const walk = (e: Element, inInclude: boolean, lang: string, inPost: boolean, checkReject = true) => {
+  const roots: Array<{ root: ShadowRoot; inInclude: boolean; lang: string; explicitLang: boolean }> = []
+  const walk = (
+    e: Element,
+    inInclude: boolean,
+    lang: string,
+    explicitLang: boolean,
+    inPost: boolean,
+    checkReject = true,
+  ) => {
     if (checkReject && e.matches(reject)) return
     const nextInclude = inInclude || (include ? e.matches(include) : true)
-    const nextLang = e.getAttribute('lang') ?? lang
+    const ownLang = e.getAttribute('lang')
+    const nextLang = ownLang ?? lang
+    const nextExplicitLang = ownLang != null ? !isDocumentLangElement(e) : explicitLang
     if (e instanceof HTMLElement && e.shadowRoot) {
       observeShadow(e.shadowRoot)
-      roots.push({ root: e.shadowRoot, inInclude: nextInclude, lang: nextLang })
+      roots.push({
+        root: e.shadowRoot,
+        inInclude: nextInclude,
+        lang: nextLang,
+        explicitLang: nextExplicitLang,
+      })
     }
     const isPost = s.enhance && !inPost && e.matches(postText) && !e.querySelector(blocksInsidePost)
     if (
@@ -493,31 +529,38 @@ export function discover(
     ) {
       items.push(
         ...segments(e, s, include, rule, {
-          ctx: { skip, blocks, hint: nextLang, post: isPost ? e : undefined },
+          ctx: {
+            skip,
+            blocks,
+            hint: nextLang,
+            explicitHint: nextExplicitLang,
+            post: isPost ? e : undefined,
+          },
         }),
       )
     }
     for (let child = e.firstElementChild; child; child = child.nextElementSibling)
-      walk(child, nextInclude, nextLang, inPost || isPost)
+      walk(child, nextInclude, nextLang, nextExplicitLang, inPost || isPost)
   }
   const rootInclude = !include || !!composedClosest(root, include)
-  const rootLang = composedClosest(root, '[lang]')?.getAttribute('lang') || ''
+  const { hint: rootLang, explicitHint: rootExplicitLang } = resolveLang(root)
   const rootPost = s.enhance ? postParagraph(root) : undefined
-  walk(root, rootInclude, rootLang, !!rootPost && rootPost !== root, false)
+  walk(root, rootInclude, rootLang, rootExplicitLang, !!rootPost && rootPost !== root, false)
   // Stay within each exposed DOM tree and follow shadow roots discovered from hosts.
   for (const tree of roots) {
     for (let child = tree.root.firstElementChild; child; child = child.nextElementSibling)
-      walk(child, tree.inInclude, tree.lang, false)
+      walk(child, tree.inInclude, tree.lang, tree.explicitLang, false)
   }
   return items
 }
 
-function skipTarget(text: string, s: Settings, hint: string) {
+function skipTarget(text: string, s: Settings, hint: string, explicitHint = true) {
   if (!s.skipTarget || s.source !== 'auto') return false
-  if (!twitter) return isTargetText(text, s.target, hint)
+  const trustedHint = explicitHint || !independentPosts()
+  if (!twitter) return isTargetText(text, s.target, hint, { trustedHint })
   if (s.target.startsWith('zh-') && !/\p{Script=Han}/u.test(text)) return false
   const prose = stripMarkers(maskTerms(text, [], s.target, { source: s.source }).masked)
-  return isTargetText(prose, s.target, hint)
+  return isTargetText(prose, s.target, hint, { trustedHint })
 }
 
 /** Recheck just before a request. Pending work may have moved into a hidden or editable area. */
@@ -542,6 +585,6 @@ export function snapshot(segment: Segment, s: Settings, rule?: Rule): Segment | 
     true,
   )
   if (!hasWords(text) || !fitsSegment(parent, text, marks)) return
-  if (skipTarget(text, s, hint)) return
+  if (skipTarget(text, s, hint, segment.explicitHint)) return
   return { ...segment, text, marks, textNodes }
 }

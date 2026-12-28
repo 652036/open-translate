@@ -41,7 +41,7 @@ export function translatable(text: string, settings: Settings, hint?: string) {
   return (
     text.length <= 1200 &&
     hasWords(text) &&
-    !(settings.skipTarget && isTargetText(text, settings.target, hint))
+    !(settings.skipTarget && settings.source === 'auto' && isTargetText(text, settings.target, hint))
   )
 }
 
