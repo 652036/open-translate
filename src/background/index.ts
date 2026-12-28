@@ -22,6 +22,7 @@ import { engine, endpoint, originPattern } from '../shared/catalog'
 import { contextExcerpt } from '../shared/text'
 import { langCodes } from '../shared/languages'
 import { matchingRule } from '../shared/settings'
+import { withTerm } from '../shared/state'
 import { readExtensionCommands } from '../shared/shortcuts'
 import { TranslatorQueue } from './queue'
 import { cooldownKey, startsKey, type CooldownStore, type StartLog } from './rate'
@@ -219,7 +220,7 @@ async function remote(data: Protocol['translate'][0], sender: chrome.runtime.Mes
     const prior = sender.url?.startsWith(extension)
       ? profile?.context && data.previous
       : sender.url && profile?.pageContext && data.webPrevious
-    const previous = contextExcerpt(prior, s.glossary, target)
+    const previous = contextExcerpt(prior, s.glossary, target, s.glossarySets)
     return await queue.translateWithSource(
       {
         provider,
@@ -262,6 +263,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       'cancel',
       'open',
       'add',
+      'addTerm',
       'capture',
       'sendImage',
       'speechWorker',
@@ -285,7 +287,10 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         const s = config.settings
         const r = sender.url ? matchingRule(s.rules, new URL(sender.url).hostname) : undefined
         s.rules = r ? [r] : []
-        if (s.provider !== 'native') s.glossary = []
+        if (s.provider !== 'native') {
+          s.glossary = []
+          s.glossarySets = []
+        }
         const profile = s.profiles[s.provider]
         s.profiles =
           profile?.pageContext || profile?.selectionContext
@@ -344,7 +349,7 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
         } else if (
           type === 'save' &&
           (change.secret !== undefined ||
-            ['provider', 'profiles', 'glossary', 'tone', 'cache', 'enhance'].some((k) =>
+            ['provider', 'profiles', 'glossary', 'glossarySets', 'tone', 'cache', 'enhance'].some((k) =>
               Object.hasOwn(change.patch, k),
             ))
         )
@@ -359,6 +364,17 @@ async function handle(message: Message, sender: chrome.runtime.MessageSender): P
       return true
     case 'add':
       return locked(() => remember(data as Protocol['add'][0]))
+    case 'addTerm': {
+      await locked(async () => {
+        const old = await readState()
+        const glossary = withTerm(old.settings.glossary, old.settings.glossarySets, data)
+        const next = await saveState(old, { patch: { glossary } })
+        queue.setLimits(next.settings.minuteLimits)
+        queue.clear()
+      })
+      notifyTabs().catch(() => {})
+      return true
+    }
     case 'items':
       return bookmarks()
     case 'forget':

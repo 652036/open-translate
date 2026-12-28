@@ -2,6 +2,7 @@ import { Component, createContext, type ComponentChildren } from 'preact'
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks'
 import {
   ArrowLeftRight,
+  BookPlus,
   ChevronDown,
   Check,
   CircleAlert,
@@ -12,7 +13,8 @@ import {
   Settings2,
 } from 'lucide-preact'
 import { type Config, type Page, rpc, type Protocol } from '../shared/messages'
-import type { Settings } from '../shared/settings'
+import type { Settings, Term } from '../shared/settings'
+import { withTerm } from '../shared/state'
 import { engine, engineIds, type EngineId } from '../shared/catalog'
 import { langCodes, languageName, type Lang, type Source } from '../shared/languages'
 export { languageName } from '../shared/languages'
@@ -388,9 +390,19 @@ export function TextActions({
   source: Source
   target: Lang
 }) {
-  const { t, toast, error } = useSession()
+  const { s, t, save, toast, error } = useSession()
   const [saved, setSaved] = useState(false)
-  useEffect(() => setSaved(false), [original, result, target])
+  const [capturing, setCapturing] = useState(false)
+  const [captured, setCaptured] = useState(false)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [doNotTranslate, setDoNotTranslate] = useState(false)
+  const [caseSensitive, setCaseSensitive] = useState(false)
+  useEffect(() => {
+    setSaved(false)
+    setCaptured(false)
+    setCapturing(false)
+  }, [original, result, target])
   async function copy() {
     try {
       await navigator.clipboard.writeText(result)
@@ -408,33 +420,135 @@ export function TextActions({
       error(e)
     }
   }
+  function openCapture() {
+    if (capturing) {
+      setCapturing(false)
+      return
+    }
+    setFrom(original.trim().slice(0, 100))
+    setTo(result.trim().slice(0, 200))
+    setDoNotTranslate(false)
+    setCaseSensitive(false)
+    setCapturing(true)
+  }
+  async function saveTerm() {
+    try {
+      const entry: Term = {
+        from: from.trim(),
+        to: doNotTranslate ? '' : to.trim(),
+        target,
+        ...(caseSensitive ? { caseSensitive: true } : {}),
+        ...(doNotTranslate ? { doNotTranslate: true } : {}),
+      }
+      const glossary = withTerm(s.glossary, s.glossarySets ?? [], entry)
+      await save({ glossary })
+      setCaptured(true)
+      setCapturing(false)
+      toast(t('术语已保存', 'Term saved'))
+    } catch (e) {
+      error(e)
+    }
+  }
+  const canSaveTerm = !!from.trim() && (doNotTranslate || !!to.trim())
   return (
-    <div class="actions">
-      {'speechSynthesis' in window && (
+    <div class="actions-box">
+      <div class="actions">
+        {'speechSynthesis' in window && (
+          <button
+            class="icon-button"
+            title={t('朗读译文', 'Read translation aloud')}
+            onClick={() => {
+              const u = new SpeechSynthesisUtterance(result)
+              u.lang = target
+              speechSynthesis.cancel()
+              speechSynthesis.speak(u)
+            }}
+          >
+            <Volume2 size={17} />
+          </button>
+        )}
         <button
           class="icon-button"
-          title={t('朗读译文', 'Read translation aloud')}
-          onClick={() => {
-            const u = new SpeechSynthesisUtterance(result)
-            u.lang = target
-            speechSynthesis.cancel()
-            speechSynthesis.speak(u)
+          title={t('收藏译文', 'Save translation')}
+          disabled={saved}
+          onClick={remember}
+        >
+          <Star size={17} fill={saved ? 'currentColor' : 'none'} />
+        </button>
+        <button
+          class="icon-button"
+          type="button"
+          title={t('添加到术语库', 'Add to glossary')}
+          aria-label={t('添加到术语库', 'Add to glossary')}
+          aria-expanded={capturing}
+          onClick={openCapture}
+        >
+          <BookPlus size={17} />
+        </button>
+        <button class="icon-button" title={t('复制译文', 'Copy translation')} onClick={copy}>
+          <Copy size={17} />
+        </button>
+      </div>
+      {capturing && (
+        <form
+          class="term-capture"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void saveTerm()
           }}
         >
-          <Volume2 size={17} />
-        </button>
+          <div class="term-capture-fields">
+            <input
+              value={from}
+              maxLength={100}
+              placeholder={t('原词', 'Source term')}
+              aria-label={t('原词', 'Source term')}
+              onInput={(e) => setFrom(e.currentTarget.value)}
+            />
+            <input
+              value={doNotTranslate ? '' : to}
+              maxLength={200}
+              disabled={doNotTranslate}
+              placeholder={
+                doNotTranslate ? t('保持原文不变', 'Kept unchanged') : t('指定译法', 'Translation')
+              }
+              aria-label={t('指定译法', 'Translation')}
+              onInput={(e) => setTo(e.currentTarget.value)}
+            />
+          </div>
+          <div class="term-capture-foot">
+            <div class="term-options">
+              <div class="term-toggle">
+                <Toggle
+                  label={t('保持原文', 'Keep unchanged')}
+                  checked={doNotTranslate}
+                  onChange={(checked) => {
+                    setDoNotTranslate(checked)
+                    if (checked) setTo('')
+                  }}
+                />
+                <span>{t('保持原文', 'Keep unchanged')}</span>
+              </div>
+              <div class="term-toggle">
+                <Toggle
+                  label={t('区分大小写', 'Case-sensitive')}
+                  checked={caseSensitive}
+                  onChange={setCaseSensitive}
+                />
+                <span>{t('区分大小写', 'Case-sensitive')}</span>
+              </div>
+            </div>
+            <div class="button-group">
+              <button type="button" class="secondary" onClick={() => setCapturing(false)}>
+                {t('取消', 'Cancel')}
+              </button>
+              <button type="submit" class="primary" disabled={!canSaveTerm}>
+                {captured ? t('更新术语', 'Update term') : t('保存术语', 'Save term')}
+              </button>
+            </div>
+          </div>
+        </form>
       )}
-      <button
-        class="icon-button"
-        title={t('收藏译文', 'Save translation')}
-        disabled={saved}
-        onClick={remember}
-      >
-        <Star size={17} fill={saved ? 'currentColor' : 'none'} />
-      </button>
-      <button class="icon-button" title={t('复制译文', 'Copy translation')} onClick={copy}>
-        <Copy size={17} />
-      </button>
     </div>
   )
 }

@@ -13,7 +13,7 @@ import {
   protectNames,
   translateLabel,
 } from './quality'
-import type { Term } from './settings'
+import type { GlossarySet, Term } from './settings'
 import { needsSense, resolveSenses, type SelectionFrame } from './senses'
 import { compact, hasWords, marker, markerList, stripMarkers, unspacedScript } from './text-utils'
 export { compact, hasWords, marker, markerList, stripMarkers, unspacedScript }
@@ -82,29 +82,60 @@ export function chunks(text: string, limit: number): string[] {
 }
 // Settings updates replace the array. A small index avoids huge generated regular
 // expressions and makes a 2,000-entry glossary cheap to reuse across paragraphs.
-type Dictionary = { lengths: Map<string, number[]>; terms: Map<string, string> }
-const dictionaries = new WeakMap<readonly Term[], Map<Lang, Dictionary>>()
-function compile(glossary: readonly Term[], target: Lang): Dictionary {
-  let cache = dictionaries.get(glossary)
+type CompiledRule = { to: string; doNotTranslate: boolean; specific: boolean }
+type Dictionary = {
+  lengths: Map<string, number[]>
+  exact: Map<string, CompiledRule>
+  folded: Map<string, CompiledRule>
+}
+const NO_SETS: readonly GlossarySet[] = []
+const dictionaries = new WeakMap<
+  readonly Term[],
+  WeakMap<readonly GlossarySet[], Map<Lang, Dictionary>>
+>()
+function compile(
+  glossary: readonly Term[],
+  target: Lang,
+  glossarySets?: readonly GlossarySet[],
+): Dictionary {
+  const setsKey = glossarySets ?? NO_SETS
+  let bySets = dictionaries.get(glossary)
+  if (!bySets) {
+    bySets = new WeakMap()
+    dictionaries.set(glossary, bySets)
+  }
+  let cache = bySets.get(setsKey)
   const existing = cache?.get(target)
   if (existing) return existing
   if (!cache) {
     cache = new Map()
-    dictionaries.set(glossary, cache)
+    bySets.set(setsKey, cache)
   }
-  const terms = new Map<string, string>()
+  const disabledSets = new Set<string>()
+  if (glossarySets) {
+    for (const set of glossarySets) if (!set.enabled) disabledSets.add(set.id)
+  }
+  const exact = new Map<string, CompiledRule>()
+  const folded = new Map<string, CompiledRule>()
   const lengths = new Map<string, number[]>()
-  for (const { from, to, target: lang } of glossary) {
-    if (!from || (lang && lang !== target)) continue
-    const key = from.toLowerCase()
-    if (!terms.has(key) || lang) terms.set(key, to)
+  for (const term of glossary) {
+    const { from, to, target: lang, caseSensitive, doNotTranslate, enabled, setId } = term
+    if (enabled === false) continue
+    if (setId && disabledSets.has(setId)) continue
+    if (!from || (!doNotTranslate && !to) || (lang && lang !== target)) continue
+    const specific = !!lang
+    const rule: CompiledRule = { to, doNotTranslate: !!doNotTranslate, specific }
+    const bucket = caseSensitive ? exact : folded
+    const key = caseSensitive ? from : from.toLowerCase()
+    const prev = bucket.get(key)
+    if (!prev || (specific && !prev.specific)) bucket.set(key, rule)
     const start = from[0].toLowerCase()
     const list = lengths.get(start) ?? []
     if (!list.includes(from.length)) list.push(from.length)
     lengths.set(start, list)
   }
   for (const list of lengths.values()) list.sort((a, b) => b - a)
-  const compiled = { lengths, terms }
+  const compiled = { lengths, exact, folded }
   if (cache.size >= 3) cache.delete(cache.keys().next().value!)
   cache.set(target, compiled)
   return compiled
@@ -145,8 +176,9 @@ export function maskTerms(
   glossary: readonly Term[],
   target: Lang,
   options?: TranslationOptions,
+  glossarySets?: readonly GlossarySet[],
 ) {
-  const { lengths, terms } = compile(glossary, target)
+  const { lengths, exact, folded } = compile(glossary, target, glossarySets)
   const chinese = !!options && (target === 'zh-CN' || target === 'zh-TW')
   const names = options ? modelAliases(text) : undefined
   let counter = 0
@@ -160,7 +192,7 @@ export function maskTerms(
   }
   // Match longest first within unprotected runs. Never consume an inline token or URL.
   function apply(input: string) {
-    if (!terms.size || !input) return input
+    if ((!exact.size && !folded.size) || !input) return input
     let cursor = 0,
       result = ''
     for (let i = 0; i < input.length; i++) {
@@ -174,9 +206,10 @@ export function maskTerms(
           (word(codePointBefore(input, end)) && word(codePointAtIndex(input, end)))
         )
           continue
-        const value = terms.get(input.slice(i, end).toLowerCase())
-        if (value === undefined) continue
-        result += input.slice(cursor, i) + token(value)
+        const raw = input.slice(i, end)
+        const rule = exact.get(raw) ?? folded.get(raw.toLowerCase())
+        if (!rule) continue
+        result += input.slice(cursor, i) + token(rule.doNotTranslate ? raw : rule.to)
         cursor = end
         i = end - 1
         break
@@ -419,9 +452,10 @@ export async function translateText(
   options?: TranslationOptions,
   webFrame?: SelectionFrame,
   signal?: AbortSignal,
+  glossarySets?: readonly GlossarySet[],
 ) {
   if (signal?.aborted) throw new Error('cancelled')
-  const protection = maskTerms(text, glossary, target, options)
+  const protection = maskTerms(text, glossary, target, options, glossarySets)
   const { masked, restore, parts } = protection
   if (
     options?.webMT &&
@@ -519,9 +553,14 @@ export async function translateText(
 }
 /** Reduce a separately authorised source segment to a small, plain-text hint.
  * Strip locally held values before truncating so an address cannot be cut in half. */
-export function contextExcerpt(previous: unknown, glossary: Term[], target: Lang) {
+export function contextExcerpt(
+  previous: unknown,
+  glossary: Term[],
+  target: Lang,
+  glossarySets?: readonly GlossarySet[],
+) {
   if (typeof previous !== 'string' || previous.length > 30000) return
-  const { masked } = maskTerms(previous, glossary, target)
+  const { masked } = maskTerms(previous, glossary, target, undefined, glossarySets)
   const plain = protectIdentities(masked.replace(marker, ' '), () => ' ')
   return (
     compact(plain)
@@ -537,6 +576,7 @@ export function selectionFrame(
   text: string,
   glossary: Term[],
   target: Lang,
+  glossarySets?: readonly GlossarySet[],
 ) {
   if (
     !raw ||
@@ -549,7 +589,7 @@ export function selectionFrame(
     return
   if (/(?:https?:\/\/|[@#])\S*$/i.test(raw.before) || /^\S*@/.test(raw.after)) return
   const strip = (value: string) => {
-    const { masked } = maskTerms(value, glossary, target)
+    const { masked } = maskTerms(value, glossary, target, undefined, glossarySets)
     return compact(protectIdentities(masked.replace(marker, ' '), () => ' '))
   }
   const before = strip(raw.before)

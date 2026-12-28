@@ -222,6 +222,7 @@ export async function localTranslate(
       s.enhance ? { source: src } : undefined,
       undefined,
       signal,
+      s.glossarySets,
     )
   } catch (e) {
     if (signal?.aborted || isAbortError(e)) throw abortError()

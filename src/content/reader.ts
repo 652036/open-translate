@@ -526,7 +526,15 @@ export class Reader {
       if (
         this.s.enhance &&
         translated.text === item.text &&
-        !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)
+        !hasWords(
+          maskTerms(
+            item.text,
+            this.s.glossary,
+            this.s.target,
+            { source: this.s.source },
+            this.s.glossarySets,
+          ).masked,
+        )
       ) {
         // Handles and model-only posts have no translation to add.
         task.state = 'done'

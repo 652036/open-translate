@@ -171,7 +171,7 @@ export class TranslatorQueue {
       return typeof response === 'string' ? { text: response } : response
     }
     const frame = s.profiles[provider]?.selectionContext
-      ? selectionFrame(rawFrame, text, s.glossary, target)
+      ? selectionFrame(rawFrame, text, s.glossary, target, s.glossarySets)
       : undefined
     if (frame && !webProvider(provider)) remote.frame = frame
     const key = JSON.stringify([
@@ -231,6 +231,8 @@ export class TranslatorQueue {
               }
             : undefined,
           webProvider(provider) ? frame : undefined,
+          signal,
+          s.glossarySets,
         )
         // A mixed-language post should not inherit a random chunk's language.
         const detected = languages.size === 1 ? languages.values().next().value : undefined

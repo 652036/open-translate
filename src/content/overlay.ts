@@ -62,6 +62,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .original{pointer-events:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;font-size:14px;line-height:1.5;max-height:45vh;overflow:hidden;border-radius:12px}
 .buttons{margin-top:15px}
 .buttons button{font-size:12px}
+.glossary-form{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.glossary-form input[type="text"]{width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:13px}
+.glossary-form input[type="text"]:disabled{opacity:.55;cursor:not-allowed}
+.glossary-checks{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.glossary-checks label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.glossary-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.glossary-actions button{font-size:12px}
 .toast{left:50%;bottom:38px;transform:translateX(-50%);background:#132b26;border:1px solid #ffffff2a;color:#fff;max-width:min(90vw,460px);padding:12px 19px;border-radius:13px;box-shadow:0 6px 26px #0e272414}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
@@ -290,6 +297,87 @@ export class Overlay {
           this.error(err)
         }
       })
+      let glossaryForm: HTMLElement | undefined
+      const glossaryBtn = button(this.t('术语', 'Glossary'), () => {
+        if (glossaryForm) {
+          glossaryForm.remove()
+          glossaryForm = undefined
+          position(panel, rect)
+          return
+        }
+        const form = element('div', 'glossary-form')
+        const fromInput = element('input')
+        fromInput.type = 'text'
+        fromInput.maxLength = 100
+        fromInput.value = text.trim().slice(0, 100)
+        fromInput.placeholder = this.t('原词', 'Source term')
+        fromInput.setAttribute('aria-label', this.t('原词', 'Source term'))
+
+        const toInput = element('input')
+        toInput.type = 'text'
+        toInput.maxLength = 200
+        toInput.value = result.trim().slice(0, 200)
+        toInput.placeholder = this.t('指定译法', 'Translation')
+        toInput.setAttribute('aria-label', this.t('指定译法', 'Translation'))
+
+        const checks = element('div', 'glossary-checks')
+        const dntLabel = element('label')
+        const dntBox = element('input')
+        dntBox.type = 'checkbox'
+        dntBox.addEventListener('change', () => {
+          toInput.disabled = dntBox.checked
+          if (dntBox.checked) {
+            toInput.value = ''
+            toInput.placeholder = this.t('保持原文不变', 'Kept unchanged')
+          } else {
+            toInput.placeholder = this.t('指定译法', 'Translation')
+          }
+        })
+        dntLabel.append(dntBox, document.createTextNode(this.t('保持原文', 'Keep unchanged')))
+
+        const csLabel = element('label')
+        const csBox = element('input')
+        csBox.type = 'checkbox'
+        csLabel.append(csBox, document.createTextNode(this.t('区分大小写', 'Case-sensitive')))
+        checks.append(dntLabel, csLabel)
+
+        const actions = element('div', 'glossary-actions')
+        const cancelBtn = button(this.t('取消', 'Cancel'), () => {
+          form.remove()
+          glossaryForm = undefined
+          position(panel, rect)
+        })
+        const submitBtn = button(
+          this.t('保存术语', 'Save term'),
+          async () => {
+            const from = fromInput.value.trim()
+            const to = dntBox.checked ? '' : toInput.value.trim()
+            if (!from || (!dntBox.checked && !to)) return
+            try {
+              await rpc('addTerm', {
+                from,
+                to,
+                target,
+                ...(csBox.checked ? { caseSensitive: true } : {}),
+                ...(dntBox.checked ? { doNotTranslate: true } : {}),
+              })
+              glossaryBtn.textContent = this.t('已加术语', 'In glossary')
+              form.remove()
+              glossaryForm = undefined
+              position(panel, rect)
+              this.info(this.t('术语已保存', 'Term saved to glossary'))
+            } catch (err) {
+              this.error(err)
+            }
+          },
+          'primary',
+        )
+        actions.append(cancelBtn, submitBtn)
+        form.append(fromInput, toInput, checks, actions)
+        panel.append(form)
+        glossaryForm = form
+        position(panel, rect)
+      })
       if (draft)
         buttons.append(
           button(
@@ -301,7 +389,7 @@ export class Overlay {
             'primary',
           ),
         )
-      buttons.append(copy, save)
+      buttons.append(copy, save, glossaryBtn)
       if ('speechSynthesis' in window)
         buttons.append(
           button(this.t('朗读', 'Listen'), () => {

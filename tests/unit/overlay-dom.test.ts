@@ -198,8 +198,8 @@ test('Overlay preview handles translation success, copy, save, draft replace, sp
     assert.equal(root.querySelector('.result')?.textContent, 'Translated result')
 
     const btns = [...root.querySelectorAll('.panel .buttons button')] as HTMLButtonElement[]
-    // [Replace, Copy, Save, Listen]
-    assert.equal(btns.length, 4)
+    // [Replace, Copy, Save, Glossary, Listen]
+    assert.equal(btns.length, 5)
 
     // Copy success & failure
     btns[1].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
@@ -218,8 +218,31 @@ test('Overlay preview handles translation success, copy, save, draft replace, sp
     btns[2].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
     await flush()
 
-    // Listen
+    // Quick glossary capture via addTerm RPC
     btns[3].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    const glossaryForm = root.querySelector('.glossary-form')
+    assert.ok(glossaryForm)
+    const dntCheck = glossaryForm.querySelectorAll('input[type="checkbox"]')[0] as HTMLInputElement
+    const csCheck = glossaryForm.querySelectorAll('input[type="checkbox"]')[1] as HTMLInputElement
+    dntCheck.checked = true
+    dntCheck.dispatchEvent(new Event('change', { bubbles: true }))
+    csCheck.checked = true
+    const saveTermBtn = glossaryForm.querySelector('button.primary') as HTMLButtonElement
+    saveTermBtn.dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
+    await flush()
+    const addTermCall = rpcCalls.find((c) => c.type === 'addTerm')
+    assert.ok(addTermCall)
+    assert.deepEqual(addTermCall.data, {
+      from: 'Hello draft',
+      to: '',
+      target: 'zh-CN',
+      caseSensitive: true,
+      doNotTranslate: true,
+    })
+    assert.equal(root.querySelector('.glossary-form'), null)
+
+    // Listen
+    btns[4].dispatchEvent(trustedEvent(new MouseEvent('click', { bubbles: true })))
     assert.deepEqual(spoken, ['Translated result'])
 
     // Draft replace failure then success

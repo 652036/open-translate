@@ -9,7 +9,7 @@ export async function testSavedService(s: Settings, group: string) {
   if (s.provider === 'native')
     return withNativeGroup(group, (signal) =>
       localTranslate(
-        { ...s, glossary: [], enhance: false },
+        { ...s, glossary: [], glossarySets: [], enhance: false },
         serviceSample,
         'en',
         target,

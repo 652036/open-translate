@@ -5,6 +5,7 @@ import {
   publicConfig,
   withSettings,
   withBookmark,
+  withTerm,
   secret,
   type State,
 } from '../shared/state'
@@ -86,7 +87,8 @@ export class ManagerRuntime {
       before.cache !== after.cache ||
       before.enhance !== after.enhance ||
       before.tone !== after.tone ||
-      JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)
+      JSON.stringify(before.glossary) !== JSON.stringify(after.glossary) ||
+      JSON.stringify(before.glossarySets) !== JSON.stringify(after.glossarySets)
     )
       this.queue.clear()
     this.state = next
@@ -113,6 +115,7 @@ export class ManagerRuntime {
       (profile?.pageContext && data.webPrevious) || (profile?.context && data.previous),
       s.glossary,
       target,
+      s.glossarySets,
     )
     const record = this.groups.get(group) ?? { controller: new AbortController(), users: 0 }
     record.users++
@@ -183,6 +186,12 @@ export class ManagerRuntime {
       case 'add':
         write(libraryKey, withBookmark(library(), data as Protocol['add'][0]))
         return true
+      case 'addTerm': {
+        const current = storedState()
+        const glossary = withTerm(current.settings.glossary, current.settings.glossarySets, data)
+        this.save({ patch: { glossary } })
+        return true
+      }
       case 'forget': {
         const items = library().filter((item) => item.id !== data)
         write(libraryKey, items)

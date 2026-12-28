@@ -917,4 +917,94 @@ describe('background storage and service worker', () => {
     await new Promise((r) => setTimeout(r, 25))
     assert.equal((await storage.readState()).settings.mode, 'dual')
   })
+
+  test('addTerm RPC lets untrusted content scripts add one validated term and clears queue cache on glossarySets/addTerm', async () => {
+    const setup = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: {
+        patch: {
+          provider: 'google',
+          cache: true,
+          glossarySets: [{ id: 'rust', name: 'Rust', enabled: true }],
+          glossary: [{ from: 'Crate', to: '包', setId: 'rust' }],
+        },
+        approve: true,
+      },
+    })
+    assert.equal(setup.ok, true)
+    const connectionId = setup.value!.settings.connectionId!
+
+    let fetches = 0
+    setMockFetch(async () => {
+      fetches++
+      return googleOkResponse('translated-' + fetches)
+    })
+
+    const tabSender = { url: 'https://example.com/article', tab: { id: 9 } as chrome.tabs.Tab }
+    const req = {
+      type: 'translate',
+      data: {
+        text: 'Hello world',
+        provider: 'google',
+        connectionId,
+        source: 'en',
+        target: 'zh-CN',
+        group: 'g1',
+      },
+    }
+
+    // First call hits network; second call hits cache.
+    const r1 = await env.dispatchMessage<{ text: string }>(req, tabSender)
+    assert.equal(r1.ok, true)
+    assert.equal(fetches, 1)
+    const r2 = await env.dispatchMessage<{ text: string }>(req, tabSender)
+    assert.equal(r2.ok, true)
+    assert.equal(fetches, 1)
+
+    // Toggling glossarySets via trusted save clears translation queue cache.
+    const toggled = await env.dispatchMessage<Config>({
+      type: 'save',
+      data: { patch: { glossarySets: [{ id: 'rust', name: 'Rust', enabled: false }] } },
+    })
+    assert.equal(toggled.ok, true)
+    const r3 = await env.dispatchMessage<{ text: string }>(req, tabSender)
+    assert.equal(r3.ok, true)
+    assert.equal(fetches, 2)
+
+    // Untrusted content script can call addTerm (and still cannot call save).
+    const deniedSave = await env.dispatchMessage(
+      { type: 'save', data: { patch: { glossary: [] } } },
+      tabSender,
+    )
+    assert.equal(deniedSave.ok, false)
+    assert.equal(deniedSave.error, 'invalid')
+
+    const added = await env.dispatchMessage<boolean>(
+      {
+        type: 'addTerm',
+        data: { from: 'Go', to: '', caseSensitive: true, doNotTranslate: true, target: 'zh-CN' },
+      },
+      tabSender,
+    )
+    assert.equal(added.ok, true)
+    assert.equal(added.value, true)
+
+    // Invalid term payload is rejected.
+    const invalidTerm = await env.dispatchMessage(
+      { type: 'addTerm', data: { from: '   ', to: '' } },
+      tabSender,
+    )
+    assert.equal(invalidTerm.ok, false)
+
+    // Persisted state includes the new term and queue cache was cleared.
+    const state = await storage.readState()
+    assert.ok(
+      state.settings.glossary.some(
+        (g) => g.from === 'Go' && g.caseSensitive === true && g.doNotTranslate === true,
+      ),
+    )
+    const r4 = await env.dispatchMessage<{ text: string }>(req, tabSender)
+    assert.equal(r4.ok, true)
+    assert.equal(fetches, 3)
+  })
 })

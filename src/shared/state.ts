@@ -1,5 +1,13 @@
 import { endpoint, engineIds, engine, type EngineId } from './catalog'
-import { type Bookmark, type Settings, normalizeSettings } from './settings'
+import {
+  type Bookmark,
+  type GlossarySet,
+  type Settings,
+  type Term,
+  mergeTerms,
+  normalizeSettings,
+  validateTerm,
+} from './settings'
 import type { Config, Protocol } from './messages'
 
 type KeyEntry = { url: string; key: string }
@@ -84,4 +92,9 @@ export function withBookmark(bookmarks: Bookmark[], data: Protocol['add'][0]) {
   ]
   if (items.length > 2000 || JSON.stringify(items).length > 2000000) throw new Error('large')
   return items
+}
+
+export function withTerm(glossary: readonly Term[], glossarySets: readonly GlossarySet[], raw: unknown) {
+  const term = validateTerm(raw, glossarySets)
+  return mergeTerms(glossary, [term])
 }
