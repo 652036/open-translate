@@ -346,4 +346,98 @@ describe('content segments, render, input, and twitter', () => {
     refold!()
     assert.equal(outer.dataset.otUnclamp, undefined)
   })
+
+  test('segments and snapshot skip ruby annotation tags while preserving ruby nodes and skipTarget', () => {
+    const s = normalizeSettings({ target: 'zh-CN', source: 'auto', skipTarget: true }, 'en-US')
+
+    // 1) Furigana with hidden <rp> extracts only base text and keeps <ruby> in item.nodes for only-mode concealment.
+    const pFurigana = dom.document.createElement('p')
+    const ruby1 = dom.document.createElement('ruby')
+    const rpOpen = dom.document.createElement('rp')
+    rpOpen.textContent = '('
+    dom.setComputedStyle(rpOpen, { display: 'none' })
+    const rt1 = dom.document.createElement('rt')
+    rt1.textContent = 'とうきょう'
+    const rpClose = dom.document.createElement('rp')
+    rpClose.textContent = ')'
+    dom.setComputedStyle(rpClose, { display: 'none' })
+    ruby1.append('東京', rpOpen, rt1, rpClose)
+
+    const ruby2 = dom.document.createElement('ruby')
+    const rt2 = dom.document.createElement('rt')
+    rt2.textContent = 'い'
+    ruby2.append('行', rt2)
+
+    pFurigana.append('私は', ruby1, 'へ', ruby2, 'く。')
+    dom.document.body.append(pFurigana)
+
+    const [furiganaSeg] = segmentsMod.segments(pFurigana as unknown as HTMLElement, s, '')
+    assert.ok(furiganaSeg)
+    assert.equal(furiganaSeg.text, '私は東京へ行く。')
+    assert.equal(furiganaSeg.nodes.includes(ruby1 as unknown as Node), true)
+    assert.equal(furiganaSeg.nodes.includes(ruby2 as unknown as Node), true)
+    const snappedFurigana = segmentsMod.snapshot(furiganaSeg, s)
+    assert.equal(snappedFurigana?.text, '私は東京へ行く。')
+
+    const onlySettings = normalizeSettings({ target: 'zh-CN', source: 'ja', mode: 'only' }, 'en-US')
+    const only = renderMod.renderSegment(furiganaSeg, { text: '我去东京。' }, onlySettings)
+    assert.equal(ruby1.getAttribute('data-ot-concealed'), 'true')
+    assert.equal(ruby2.getAttribute('data-ot-concealed'), 'true')
+    only.restore()
+    assert.equal(ruby1.getAttribute('data-ot-concealed'), null)
+    assert.equal(ruby1.querySelector('rt')?.textContent, 'とうきょう')
+
+    // 2) Double-sided <rb>/<rt>/<rtc> extracts only base text without duplication.
+    const pDouble = dom.document.createElement('p')
+    const rubyDouble = dom.document.createElement('ruby')
+    const rb = dom.document.createElement('rb')
+    rb.textContent = '首都'
+    const rtDouble = dom.document.createElement('rt')
+    rtDouble.textContent = 'しゅと'
+    const rtc = dom.document.createElement('rtc')
+    rtc.textContent = 'capital'
+    rubyDouble.append(rb, rtDouble, rtc)
+    pDouble.append('日本の', rubyDouble, 'です。')
+    dom.document.body.append(pDouble)
+
+    const [doubleSeg] = segmentsMod.segments(pDouble as unknown as HTMLElement, s, '')
+    assert.equal(doubleSeg?.text, '日本の首都です。')
+    assert.equal(segmentsMod.snapshot(doubleSeg!, s)?.text, '日本の首都です。')
+
+    // 3) Chinese text with Latin pinyin <rt> is recognized as target text by skipTarget.
+    const pPinyin = dom.document.createElement('p')
+    for (const [hanzi, pinyin] of [
+      ['中文', 'zhōngwén'],
+      ['测试', 'cèshì'],
+      ['段落', 'duànluò'],
+    ]) {
+      const r = dom.document.createElement('ruby')
+      const t = dom.document.createElement('rt')
+      t.textContent = pinyin
+      r.append(hanzi, t)
+      pPinyin.append(r)
+    }
+    dom.document.body.append(pPinyin)
+    assert.deepEqual(segmentsMod.segments(pPinyin as unknown as HTMLElement, s, ''), [])
+    const [manualPinyin] = segmentsMod.segments(pPinyin as unknown as HTMLElement, s, '', undefined, {
+      manual: true,
+    })
+    assert.equal(manualPinyin?.text, '中文测试段落')
+    assert.equal(segmentsMod.snapshot(manualPinyin!, s), undefined)
+
+    // 4) Malformed bare <rt>/<rp> direct children under <p> do not split item.nodes.
+    const pBare = dom.document.createElement('p')
+    const bareRp1 = dom.document.createElement('rp')
+    bareRp1.textContent = '('
+    const bareRt = dom.document.createElement('rt')
+    bareRt.textContent = 'まえ'
+    const bareRp2 = dom.document.createElement('rp')
+    bareRp2.textContent = ')'
+    pBare.append('前', bareRp1, bareRt, bareRp2, '後です。')
+    dom.document.body.append(pBare)
+    const bareSegs = segmentsMod.segments(pBare as unknown as HTMLElement, s, '')
+    assert.equal(bareSegs.length, 1)
+    assert.equal(bareSegs[0].text, '前後です。')
+    assert.equal(bareSegs[0].nodes.length, 5)
+  })
 })

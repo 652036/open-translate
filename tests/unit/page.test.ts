@@ -468,3 +468,105 @@ test('selection uses originalText for inline markup, normalizes whitespace, and 
     await dom.restore()
   }
 })
+
+test('selection strips ruby annotations for base-text context matching while preserving selections inside rt', async () => {
+  const dom = installHappyDOM({ url: 'https://example.com/ruby' })
+  const chromeEnv = installChromeFake()
+  try {
+    const base = defaults('en-US')
+    const config: Config = {
+      settings: {
+        ...base,
+        provider: 'google',
+        source: 'ja',
+        target: 'zh-CN',
+        enhance: true,
+        selection: true,
+        profiles: {
+          ...base.profiles,
+          google: { selectionContext: true },
+        },
+      },
+      approved: true,
+      configured: [],
+    }
+    const translations: Array<{
+      text: string
+      frame?: { before: string; after: string }
+    }> = []
+    chromeEnv.setRuntimeSendHandler((msg) => {
+      const m = msg as { type: string; data: Record<string, unknown> }
+      if (m.type === 'config') return { ok: true, value: structuredClone(config) }
+      if (m.type === 'translate') {
+        translations.push({
+          text: m.data.text as string,
+          frame: m.data.frame as { before: string; after: string } | undefined,
+        })
+        return { ok: true, value: { text: '译文' } }
+      }
+      return { ok: true, value: true }
+    })
+
+    document.documentElement.lang = 'ja'
+    document.body.innerHTML = `
+      <style>main, p, ruby, rb, rt, rp, rtc { visibility: visible; } rp { display: none; }</style>
+      <main>
+        <p id="ruby-furigana">私は<ruby>東京<rp>(</rp><rt>とうきょう</rt><rp>)</rp></ruby>へ行く。</p>
+        <p id="ruby-double">日本の<ruby><rb>首都</rb><rt>しゅと</rt><rtc>capital</rtc></ruby>です。</p>
+      </main>
+    `
+
+    const { mountPage } = await import('../../src/content/page')
+    const action = await mountPage()
+    assert.ok(action)
+
+    const selectRange = (startNode: Node, startOffset: number, endNode: Node, endOffset: number) => {
+      const range = document.createRange()
+      range.setStart(startNode, startOffset)
+      range.setEnd(endNode, endOffset)
+      range.getBoundingClientRect = () => new DOMRect(10, 20, 80, 20)
+      const sel = getSelection()!
+      sel.removeAllRanges()
+      sel.addRange(range)
+    }
+
+    // 1) Selection spanning a furigana <ruby> strips <rt>/<rp> and matches originalText(snapped).
+    const pFurigana = document.getElementById('ruby-furigana')!
+    const rubyFurigana = pFurigana.querySelector('ruby')!
+    selectRange(rubyFurigana, 0, rubyFurigana, rubyFurigana.childNodes.length)
+    await action('selection')
+    await flush(10)
+    const furiganaRes = translations.at(-1)!
+    assert.equal(furiganaRes.text, '東京')
+    assert.deepEqual(furiganaRes.frame, { before: '私は', after: 'へ行く' })
+
+    // 2) Selection spanning double-sided <rb>/<rt>/<rtc> strips both <rt> and <rtc>.
+    const pDouble = document.getElementById('ruby-double')!
+    const rubyDouble = pDouble.querySelector('ruby')!
+    selectRange(rubyDouble, 0, rubyDouble, rubyDouble.childNodes.length)
+    await action('selection')
+    await flush(10)
+    const doubleRes = translations.at(-1)!
+    assert.equal(doubleRes.text, '首都')
+    assert.deepEqual(doubleRes.frame, { before: '日本の', after: 'です' })
+
+    // 3) Selection spanning from surrounding paragraph text across <ruby> strips annotations too.
+    selectRange(pFurigana.firstChild!, 0, pFurigana.lastChild!, 1)
+    await action('selection')
+    await flush(10)
+    const crossRubyRes = translations.at(-1)!
+    assert.equal(crossRubyRes.text, '私は東京へ')
+    assert.deepEqual(crossRubyRes.frame, { before: '', after: '行く' })
+
+    // 4) Selection wholly inside <rt> keeps the selected phonetic reading instead of returning empty.
+    const rtText = rubyFurigana.querySelector('rt')!.firstChild!
+    selectRange(rtText, 0, rtText, rtText.textContent!.length)
+    await action('selection')
+    await flush(10)
+    const rtRes = translations.at(-1)!
+    assert.equal(rtRes.text, 'とうきょう')
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

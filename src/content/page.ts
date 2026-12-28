@@ -15,7 +15,15 @@ import { Overlay } from './overlay'
 import { Captions, supportsPageCaptions } from './captions'
 import { Voice, selectedMedia } from './voice'
 import { captureDraft } from './input'
-import { blockAt, originalText, own, segments, snapshot, validSelector } from './segments'
+import {
+  blockAt,
+  originalText,
+  own,
+  rubyAnnotations,
+  segments,
+  snapshot,
+  validSelector,
+} from './segments'
 import { needsSense, selectionWindow, sourceSentence } from '../shared/senses'
 
 function effective(config: Config) {
@@ -26,6 +34,20 @@ function effective(config: Config) {
     style: rule?.style ?? config.settings.style,
   }
   return { settings, rule, approved: config.approved, blocked: rule?.action === 'never' }
+}
+function selectionText(selected: Selection, range: Range, element: Element) {
+  if (
+    !element.closest(rubyAnnotations) &&
+    (element.closest('ruby') || element.querySelector(rubyAnnotations))
+  ) {
+    const fragment = range.cloneContents()
+    const notes = fragment.querySelectorAll(rubyAnnotations)
+    if (notes.length) {
+      notes.forEach((node) => node.remove())
+      return (fragment.textContent ?? '').trim()
+    }
+  }
+  return selected.toString().trim()
 }
 function selection({ settings: s, rule }: ReturnType<typeof effective>) {
   const selected = getSelection()
@@ -42,7 +64,7 @@ function selection({ settings: s, rule }: ReturnType<typeof effective>) {
     )
   )
     return
-  const text = selected.toString().trim()
+  const text = selectionText(selected, range, element)
   if (!hasWords(text) || text.length > 10000) return
   const rect = range.getBoundingClientRect()
   const useFrame = s.profiles[s.provider]?.selectionContext
