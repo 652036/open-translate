@@ -300,7 +300,8 @@ export async function mountPage(hooks: PageHooks = {}) {
       rescan ||
       before.settings.cache !== s.cache ||
       before.settings.captionPreload !== s.captionPreload ||
-      JSON.stringify(before.settings.glossary) !== JSON.stringify(s.glossary)
+      JSON.stringify(before.settings.glossary) !== JSON.stringify(s.glossary) ||
+      JSON.stringify(before.settings.glossarySets) !== JSON.stringify(s.glossarySets)
     if (next.blocked || !next.approved || changed || rescan) {
       reader.stop()
       if (!resume || next.blocked || !next.approved) pageRequested = false

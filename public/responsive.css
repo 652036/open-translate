@@ -240,6 +240,9 @@
     grid-template-columns: 1fr 14px 1fr auto;
     gap: 9px;
   }
+  .term-capture-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .term-item small {
     grid-column: 1/4;
     grid-row: 2;

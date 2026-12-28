@@ -744,3 +744,131 @@ test('Userscript Quick, More, Hide, and BallPreferences handle rules, approval, 
     gm.restore()
   }
 })
+
+test('Glossary supports Keep unchanged, Case-sensitive, sets, conflict warnings, legacy imports, and TextActions capture', async () => {
+  const dom = installHappyDOM({ url: 'chrome-extension://test-extension-id/app.html#glossary' })
+  const chromeEnv = installChromeFake()
+  try {
+    const rpcState = mountWorkspaceRPC(chromeEnv)
+    const { Provider, TextActions } = await import('../../src/ui/common')
+    const { Glossary } = await import('../../src/ui/library')
+
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    render(
+      <Provider>
+        <Glossary />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+
+    // 1. Create a domain set "Rust"
+    const setInput = container.querySelector<HTMLInputElement>('.set-create input')!
+    setInput.value = 'Rust'
+    setInput.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await flush(10)
+    container
+      .querySelector('.set-create')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush(20)
+    assert.equal(rpcState.getConfig().settings.glossarySets.length, 1)
+    assert.equal(rpcState.getConfig().settings.glossarySets[0].name, 'Rust')
+
+    // 2. Add a Keep unchanged + Case-sensitive term "Go" without filling translation
+    const formInputs = [...container.querySelectorAll('.term-form input')] as HTMLInputElement[]
+    formInputs[0].value = 'Go'
+    formInputs[0].dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await flush(10)
+    const keepSwitch = container.querySelector<HTMLButtonElement>(
+      'button[role="switch"][aria-label="Keep unchanged"]',
+    )!
+    const csSwitch = container.querySelector<HTMLButtonElement>(
+      'button[role="switch"][aria-label="Case-sensitive"]',
+    )!
+    keepSwitch.click()
+    csSwitch.click()
+    await flush(10)
+    assert.equal(formInputs[1].disabled, true)
+    container
+      .querySelector('.term-form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush(20)
+    const goTerm = rpcState.getConfig().settings.glossary.find((g) => g.from === 'Go')
+    assert.ok(goTerm)
+    assert.equal(goTerm.doNotTranslate, true)
+    assert.equal(goTerm.caseSensitive, true)
+    assert.equal(goTerm.to, '')
+
+    // 3. Typing a conflicting/shadowed term shows an inline warning
+    formInputs[0].value = 'go'
+    formInputs[0].dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await flush(10)
+    assert.ok(container.querySelector('.term-warning'))
+
+    // 4. Toggle the Rust set off
+    const setSwitch = container.querySelector<HTMLButtonElement>(
+      'button[role="switch"][aria-label="Enable set Rust"]',
+    )!
+    setSwitch.click()
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.glossarySets[0].enabled, false)
+
+    // 5. Toggle individual term Go off
+    const termSwitch = container.querySelector<HTMLButtonElement>(
+      'button[role="switch"][aria-label="Enable term Go"]',
+    )!
+    termSwitch.click()
+    await flush(15)
+    assert.equal(rpcState.getConfig().settings.glossary.find((g) => g.from === 'Go')?.enabled, false)
+
+    // 6. Import legacy headerless TSV file
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')!
+    const tsvFile = new File(['LLM\t大语言模型\tzh-CN\nToken\t词元\n'], 'legacy.tsv', {
+      type: 'text/tab-separated-values',
+    })
+    Object.defineProperty(fileInput, 'files', { value: [tsvFile], configurable: true })
+    fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush(25)
+    assert.ok(
+      rpcState.getConfig().settings.glossary.some((g) => g.from === 'LLM' && g.target === 'zh-CN'),
+    )
+    assert.ok(rpcState.getConfig().settings.glossary.some((g) => g.from === 'Token' && g.to === '词元'))
+
+    render(null, container)
+
+    // 7. TextActions quick glossary capture persists via save
+    render(
+      <Provider>
+        <TextActions original="Kubernetes" result="库伯内蒂斯" source="en" target="zh-CN" />
+      </Provider>,
+      container,
+    )
+    await flush(20)
+    const captureBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Add to glossary"]',
+    )!
+    captureBtn.click()
+    await flush(10)
+    const capKeep = container.querySelector<HTMLButtonElement>(
+      '.term-capture button[role="switch"][aria-label="Keep unchanged"]',
+    )!
+    capKeep.click()
+    await flush(10)
+    container
+      .querySelector('.term-capture')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush(20)
+    const k8s = rpcState.getConfig().settings.glossary.find((g) => g.from === 'Kubernetes')
+    assert.ok(k8s)
+    assert.equal(k8s.doNotTranslate, true)
+    assert.equal(k8s.target, 'zh-CN')
+
+    render(null, container)
+    await flush(15)
+  } finally {
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})

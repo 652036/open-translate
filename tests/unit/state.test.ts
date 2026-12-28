@@ -7,9 +7,17 @@ import {
   signature,
   withBookmark,
   withSettings,
+  withTerm,
   type State,
 } from '../../src/shared/state'
-import { defaults, importPreferences, normalizeSettings } from '../../src/shared/settings'
+import {
+  defaults,
+  findTermConflicts,
+  importPreferences,
+  normalizeSettings,
+  type GlossarySet,
+  type Term,
+} from '../../src/shared/settings'
 
 function baseState(overrides: Partial<State> = {}): State {
   return {
@@ -175,4 +183,88 @@ test('autoTranslate defaults to false, normalizes booleans, and is preserved acr
     localOn,
   )
   assert.equal(importedFromRemoteOff.autoTranslate, true)
+})
+
+test('normalizeSettings and importPreferences support glossarySets, rule flags, and legacy flat terms', () => {
+  const normalized = normalizeSettings(
+    {
+      glossarySets: [
+        { id: 'rust', name: 'Rust', enabled: false },
+        { id: 'rust', name: 'Duplicate ID', enabled: true },
+        { id: '', name: 'Missing ID', enabled: true },
+      ],
+      glossary: [
+        { from: 'Go', to: '', caseSensitive: true, doNotTranslate: true },
+        { from: 'Crate', to: '包', setId: 'rust', enabled: false },
+        { from: 'Orphan', to: '孤立', setId: 'unknown-set' },
+        { from: 'Legacy', to: '旧词条' },
+        { from: 'InvalidEmpty', to: '' },
+      ],
+    },
+    'en-US',
+  )
+  assert.deepEqual(normalized.glossarySets, [{ id: 'rust', name: 'Rust', enabled: false }])
+  assert.deepEqual(normalized.glossary, [
+    { from: 'Go', to: '', target: undefined, caseSensitive: true, doNotTranslate: true },
+    { from: 'Crate', to: '包', target: undefined, enabled: false, setId: 'rust' },
+    { from: 'Orphan', to: '孤立', target: undefined },
+    { from: 'Legacy', to: '旧词条', target: undefined },
+  ])
+
+  // Legacy preferences without glossarySets or rule flags import cleanly.
+  const imported = importPreferences(
+    { version: 1, preferences: { glossary: [{ from: 'API', to: '接口' }] } },
+    defaults('en-US'),
+  )
+  assert.deepEqual(imported.glossarySets, [])
+  assert.equal(imported.glossary.length, 1)
+  assert.equal(imported.glossary[0].from, 'API')
+  assert.equal(imported.glossary[0].to, '接口')
+  assert.equal(imported.glossary[0].enabled, undefined)
+  assert.equal(imported.glossary[0].caseSensitive, undefined)
+})
+
+test('withTerm validates, merges, preserves distinct case-sensitive/set entries, and enforces 2,000-term cap', () => {
+  const sets: GlossarySet[] = [{ id: 'rust', name: 'Rust', enabled: true }]
+  let glossary: Term[] = []
+  glossary = withTerm(glossary, sets, { from: 'Go', to: '', doNotTranslate: true, caseSensitive: true })
+  glossary = withTerm(glossary, sets, { from: 'go', to: '去' })
+  assert.equal(glossary.length, 2)
+
+  // Updating an existing term replaces it rather than duplicating.
+  glossary = withTerm(glossary, sets, { from: 'go', to: '前往' })
+  assert.equal(glossary.length, 2)
+  assert.equal(glossary.find((g) => !g.caseSensitive)?.to, '前往')
+
+  assert.throws(() => withTerm([], sets, { from: '', to: 'x' }), /empty/)
+  assert.throws(() => withTerm([], sets, { from: 'x', to: '' }), /empty/)
+  assert.throws(() => withTerm([], sets, { from: 'x', to: 'y', setId: 'missing' }), /invalid/)
+
+  const full: Term[] = Array.from({ length: 2000 }, (_, i) => ({ from: 'term-' + i, to: '译-' + i }))
+  assert.throws(() => withTerm(full, sets, { from: 'overflow', to: '超出' }), /large/)
+})
+
+test('findTermConflicts detects duplicates, shadowing, and ignores disabled terms or sets', () => {
+  const sets: GlossarySet[] = [
+    { id: 'on', name: 'On', enabled: true },
+    { id: 'off', name: 'Off', enabled: false },
+  ]
+  const glossary: Term[] = [
+    { from: 'Go', to: '', caseSensitive: true, doNotTranslate: true },
+    { from: 'API', to: '接口', target: 'zh-CN' },
+    { from: 'Muted', to: '静默', enabled: false },
+    { from: 'OffSet', to: '关闭集', setId: 'off' },
+  ]
+  // Case-insensitive 'go' is shadowed by active case-sensitive 'Go'.
+  const shadowed = findTermConflicts({ from: 'go' }, glossary, sets)
+  assert.equal(shadowed[0]?.kind, 'shadowed')
+  // Exact-case 'API' shadows active case-insensitive target-specific 'API'.
+  const shadows = findTermConflicts({ from: 'API', caseSensitive: true }, glossary, sets)
+  assert.equal(shadows[0]?.kind, 'shadows')
+  // Duplicate exact rule detected.
+  const dup = findTermConflicts({ from: 'Go', caseSensitive: true }, glossary, sets)
+  assert.equal(dup[0]?.kind, 'duplicate')
+  // Disabled term and disabled set are ignored.
+  assert.deepEqual(findTermConflicts({ from: 'Muted' }, glossary, sets), [])
+  assert.deepEqual(findTermConflicts({ from: 'OffSet' }, glossary, sets), [])
 })

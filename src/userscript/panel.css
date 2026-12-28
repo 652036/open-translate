@@ -545,6 +545,7 @@
   }
   .ot-app .item-row,
   .ot-app .term-form,
+  .ot-app .term-capture-fields,
   .ot-app .links-grid {
     grid-template-columns: 1fr;
   }

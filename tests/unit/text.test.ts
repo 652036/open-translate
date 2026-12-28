@@ -654,3 +654,54 @@ test('Simplified Chinese and mixed-script Chinese on zh-TW pages are not skipped
   assert.equal(isTargetText('你好', 'zh-TW', 'en'), false)
   assert.equal(isTargetText('這是繁體中文評論，應該直接跳過翻譯。', 'zh-TW', 'zh-TW'), true)
 })
+
+test('glossary supports case-sensitive acronyms, doNotTranslate, disabled terms, and domain sets', () => {
+  const sets = [
+    { id: 'rust', name: 'Rust', enabled: true },
+    { id: 'med', name: 'Medicine', enabled: false },
+  ]
+  const terms = [
+    { from: 'Go', to: '', caseSensitive: true, doNotTranslate: true },
+    { from: 'Crate', to: '包', setId: 'rust' },
+    { from: 'MI', to: '心肌梗死', caseSensitive: true, setId: 'med' },
+    { from: 'disabled', to: '不应替换', enabled: false },
+    { from: 'kubernetes', to: '', doNotTranslate: true },
+  ]
+  const input = 'Go go Crate MI disabled Kubernetes'
+  const first = maskTerms(input, terms, 'zh-CN', undefined, sets)
+  // Uppercase Go is masked (kept unchanged), lowercase go is NOT masked.
+  assert.ok(!first.masked.includes('Go'))
+  assert.ok(first.masked.includes('go'))
+  // Disabled set (med) and disabled term are not masked.
+  assert.ok(first.masked.includes('MI'))
+  assert.ok(first.masked.includes('disabled'))
+  // doNotTranslate preserves original matched casing ("Kubernetes").
+  assert.equal(first.restore(first.masked), 'Go go 包 MI disabled Kubernetes')
+
+  // Toggling the set off with a new sets array invalidates the compiled cache immediately.
+  const setsToggled = [
+    { id: 'rust', name: 'Rust', enabled: false },
+    { id: 'med', name: 'Medicine', enabled: true },
+  ]
+  const second = maskTerms(input, terms, 'zh-CN', undefined, setsToggled)
+  assert.ok(second.masked.includes('Crate'))
+  assert.ok(!second.masked.includes('MI'))
+  assert.equal(second.restore(second.masked), 'Go go Crate 心肌梗死 disabled Kubernetes')
+})
+
+test('glossary enforces deterministic precedence: longest > exact+target > exact+all > folded+target > folded+all', () => {
+  const terms = [
+    { from: 'go', to: 'ALL_FOLDED' },
+    { from: 'go', to: 'ZH_FOLDED', target: 'zh-CN' as const },
+    { from: 'Go', to: 'ALL_EXACT', caseSensitive: true },
+    { from: 'Go', to: 'ZH_EXACT', caseSensitive: true, target: 'zh-CN' as const },
+    { from: 'Go SDK', to: 'LONGEST_PHRASE' },
+  ]
+  // Longest wins over everything; exact+target beats exact+all and folded+target; folded+target beats folded+all.
+  const zh = maskTerms('Go SDK and Go and go', terms, 'zh-CN')
+  assert.equal(zh.restore(zh.masked), 'LONGEST_PHRASE and ZH_EXACT and ZH_FOLDED')
+
+  // For another target language (ja), exact+all beats folded+all, and folded+all matches lowercase go.
+  const ja = maskTerms('Go SDK and Go and go', terms, 'ja')
+  assert.equal(ja.restore(ja.masked), 'LONGEST_PHRASE and ALL_EXACT and ALL_FOLDED')
+})

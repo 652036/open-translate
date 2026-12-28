@@ -4,19 +4,29 @@ import {
   BookOpen,
   ChevronRight,
   Download,
+  FolderPlus,
   Pencil,
   Plus,
   Search,
   Star,
   Trash2,
+  TriangleAlert,
   Upload,
   X,
 } from 'lucide-preact'
-import type { Bookmark, Term } from '../shared/settings'
+import {
+  findTermConflicts,
+  mergeTerms,
+  termKey,
+  validateTerm,
+  type Bookmark,
+  type GlossarySet,
+  type Term,
+} from '../shared/settings'
 import { langCodes, type Lang } from '../shared/languages'
 import { rpc } from '../shared/messages'
 import { scrollPanelToTop } from '../shared/platform'
-import { TextActions, download, downloadJSON, languageName, useSession } from './common'
+import { TextActions, Toggle, download, downloadJSON, languageName, useSession } from './common'
 
 function Query({ value, change }: { value: string; change: (s: string) => void }) {
   const { t } = useSession()
@@ -32,14 +42,11 @@ function Query({ value, change }: { value: string; change: (s: string) => void }
     </div>
   )
 }
-function fields<T extends Term>(term: T) {
-  return term.from.toLowerCase() + '→' + (term.target ?? '*')
-}
-function merge(terms: Term[], added: Term[]) {
-  const merged = new Map<string, Term>()
-  for (const term of [...terms, ...added]) merged.set(fields(term), term)
-  if (merged.size > 2000) throw new Error('large')
-  return [...merged.values()]
+function newSetId() {
+  return (
+    crypto.randomUUID?.() ??
+    'set-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+  )
 }
 export function Glossary() {
   const { s, t, save, toast, error } = useSession()
@@ -47,18 +54,35 @@ export function Glossary() {
   const [term, set] = useState<Term>(empty)
   const [edit, editKey] = useState('')
   const [query, filter] = useState('')
+  const [activeSet, setActiveSet] = useState<'all' | 'default' | string>('all')
+  const [setName, setSetName] = useState('')
   const [limit, more] = useState(40)
   const input = useRef<HTMLInputElement>(null)
-  const match = s.glossary.filter((g) =>
-    (g.from + ' ' + g.to).toLowerCase().includes(query.toLowerCase()),
-  )
+  const sets = s.glossarySets ?? []
+  const setById = new Map(sets.map((item) => [item.id, item]))
+  const conflicts = findTermConflicts(term, s.glossary, sets, edit)
+  const match = s.glossary.filter((g) => {
+    if (activeSet === 'default' && g.setId) return false
+    if (activeSet !== 'all' && activeSet !== 'default' && g.setId !== activeSet) return false
+    const setLabel = g.setId ? (setById.get(g.setId)?.name ?? '') : ''
+    return (g.from + ' ' + g.to + ' ' + setLabel).toLowerCase().includes(query.toLowerCase())
+  })
+  const canSubmit = !!term.from.trim() && (!!term.doNotTranslate || !!term.to.trim())
   async function submit() {
     try {
-      const entry = { ...term, from: term.from.trim(), to: term.to.trim() }
-      if (!entry.from || !entry.to) return
+      const from = term.from.trim()
+      const doNotTranslate = term.doNotTranslate === true ? true : undefined
+      const to = doNotTranslate ? '' : term.to.trim()
+      if (!from || (!doNotTranslate && !to)) return
+      const entry: Term = { from, to }
+      if (term.target) entry.target = term.target
+      if (term.caseSensitive) entry.caseSensitive = true
+      if (doNotTranslate) entry.doNotTranslate = true
+      if (term.enabled === false) entry.enabled = false
+      if (term.setId && setById.has(term.setId)) entry.setId = term.setId
       await save({
-        glossary: merge(
-          s.glossary.filter((g) => fields(g) !== edit),
+        glossary: mergeTerms(
+          s.glossary.filter((g) => termKey(g) !== edit),
           [entry],
         ),
       })
@@ -69,38 +93,139 @@ export function Glossary() {
       error(e)
     }
   }
+  async function addSet() {
+    const name = setName.trim().slice(0, 60)
+    if (!name) return
+    if (sets.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+      toast(t('已存在同名术语集', 'A set with this name already exists'), true)
+      return
+    }
+    if (sets.length >= 100) {
+      error('large')
+      return
+    }
+    try {
+      const next: GlossarySet = { id: newSetId(), name, enabled: true }
+      await save({ glossarySets: [...sets, next] })
+      setSetName('')
+      toast(t('术语集已创建', 'Glossary set created'))
+    } catch (e) {
+      error(e)
+    }
+  }
+  async function toggleSet(id: string, enabled: boolean) {
+    try {
+      await save({
+        glossarySets: sets.map((item) => (item.id === id ? { ...item, enabled } : item)),
+      })
+    } catch (e) {
+      error(e)
+    }
+  }
+  async function removeSet(id: string) {
+    try {
+      const nextSets = sets.filter((item) => item.id !== id)
+      const nextGlossary = s.glossary.map((g) => {
+        if (g.setId !== id) return g
+        const { setId: _removed, ...rest } = g
+        return rest
+      })
+      await save({ glossarySets: nextSets, glossary: nextGlossary })
+      if (activeSet === id) setActiveSet('all')
+      if (term.setId === id) set({ ...term, setId: undefined })
+    } catch (e) {
+      error(e)
+    }
+  }
+  async function toggleTerm(targetTerm: Term, enabled: boolean) {
+    try {
+      const nextGlossary = s.glossary.map((g) => {
+        if (g !== targetTerm) return g
+        if (enabled) {
+          const { enabled: _ignored, ...rest } = g
+          return rest
+        }
+        return { ...g, enabled: false }
+      })
+      await save({ glossary: nextGlossary })
+    } catch (e) {
+      error(e)
+    }
+  }
   async function load(file?: File) {
     if (!file) return
     try {
       if (file.size > 2e6) throw new Error('large')
       const text = await file.text()
-      const data: Term[] = file.name.endsWith('.json')
-        ? JSON.parse(text)
-        : text
-            .split(/\r?\n/)
-            .filter((row) => row.trim())
-            .map((row) => {
-              const [from, to, target] = row.split('\t')
-              return { from, to, target: (target as Lang) || undefined }
-            })
-      if (
-        !Array.isArray(data) ||
-        !data.length ||
-        data.some(
-          (item) =>
-            !item ||
-            typeof item.from !== 'string' ||
-            typeof item.to !== 'string' ||
-            !item.from.trim() ||
-            !item.to.trim() ||
-            item.from.length > 100 ||
-            item.to.length > 200 ||
-            (item.target && !langCodes.includes(item.target)),
+      let rawTerms: unknown[]
+      let importedSets: GlossarySet[] = []
+      if (file.name.endsWith('.json')) {
+        const parsed = JSON.parse(text) as unknown
+        if (Array.isArray(parsed)) {
+          rawTerms = parsed
+        } else if (
+          parsed &&
+          typeof parsed === 'object' &&
+          Array.isArray((parsed as { glossary?: unknown }).glossary)
+        ) {
+          rawTerms = (parsed as { glossary: unknown[] }).glossary
+          const rawSets = (parsed as { glossarySets?: unknown }).glossarySets
+          if (Array.isArray(rawSets)) {
+            for (const item of rawSets.slice(0, 100)) {
+              if (!item || typeof item !== 'object') continue
+              const id =
+                typeof (item as { id?: unknown }).id === 'string'
+                  ? (item as { id: string }).id.trim().slice(0, 64)
+                  : ''
+              const name =
+                typeof (item as { name?: unknown }).name === 'string'
+                  ? (item as { name: string }).name.trim().slice(0, 60)
+                  : ''
+              if (id && name && !importedSets.some((x) => x.id === id))
+                importedSets.push({
+                  id,
+                  name,
+                  enabled: (item as { enabled?: unknown }).enabled !== false,
+                })
+            }
+          }
+        } else {
+          throw new Error('invalid')
+        }
+      } else {
+        rawTerms = text
+          .split(/\r?\n/)
+          .filter((row) => row.trim())
+          .map((row) => {
+            const [from, to, target] = row.split('\t')
+            return { from, to, target: (target as Lang) || undefined }
+          })
+      }
+      if (!rawTerms.length) throw new Error('invalid')
+      const mergedSets = [...sets]
+      for (const item of importedSets) {
+        if (!mergedSets.some((existing) => existing.id === item.id) && mergedSets.length < 100) {
+          mergedSets.push(item)
+        }
+      }
+      const validSetIds = new Set(mergedSets.map((item) => item.id))
+      const clean = rawTerms.map((item) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('invalid')
+        const rec = item as Record<string, unknown>
+        const rawSetId = typeof rec.setId === 'string' ? rec.setId.trim() : ''
+        return validateTerm(
+          {
+            ...rec,
+            setId: rawSetId && validSetIds.has(rawSetId) ? rawSetId : undefined,
+          },
+          mergedSets,
         )
-      )
-        throw new Error('invalid')
-      const clean = data.map(({ from, to, target }) => ({ from: from.trim(), to: to.trim(), target }))
-      await save({ glossary: merge(s.glossary, clean) })
+      })
+      const patch: { glossary: Term[]; glossarySets?: GlossarySet[] } = {
+        glossary: mergeTerms(s.glossary, clean),
+      }
+      if (mergedSets.length !== sets.length) patch.glossarySets = mergedSets
+      await save(patch)
       toast(t('术语已合并', 'Glossary merged'))
     } catch (e) {
       error(e instanceof Error && e.message === 'large' ? 'large' : 'invalid')
@@ -113,8 +238,8 @@ export function Glossary() {
           <h1>{t('术语库', 'Glossary')}</h1>
           <p>
             {t(
-              '为名称、缩写或行业术语指定译法。相同词条优先使用目标语言匹配项。',
-              'Set translations for names and terminology. Language-specific entries take precedence.',
+              '为名称、缩写或行业术语指定译法或保持原文，可按领域分组开关。',
+              'Set translations or keep terms unchanged, with case-sensitive rules and toggleable domain sets.',
             )}
           </p>
         </div>
@@ -135,17 +260,26 @@ export function Glossary() {
               placeholder="Open Translate"
               required
               maxLength={100}
-              onInput={(e) => set({ ...term, from: e.currentTarget.value })}
+              onInput={(e) => {
+                const value = e.currentTarget.value
+                set((prev) => ({ ...prev, from: value }))
+              }}
             />
           </label>
           <label class="field">
             {t('指定译法', 'Preferred translation')}
             <input
-              value={term.to}
-              placeholder={t('开译', 'Open Translate')}
-              required
+              value={term.doNotTranslate ? '' : term.to}
+              placeholder={
+                term.doNotTranslate ? t('保持原文不变', 'Kept unchanged') : t('开译', 'Open Translate')
+              }
+              required={!term.doNotTranslate}
+              disabled={!!term.doNotTranslate}
               maxLength={200}
-              onInput={(e) => set({ ...term, to: e.currentTarget.value })}
+              onInput={(e) => {
+                const value = e.currentTarget.value
+                set((prev) => ({ ...prev, to: value }))
+              }}
             />
           </label>
           <label class="field">
@@ -153,12 +287,33 @@ export function Glossary() {
             <select
               class="control"
               value={term.target ?? ''}
-              onChange={(e) => set({ ...term, target: (e.currentTarget.value as Lang) || undefined })}
+              onChange={(e) => {
+                const value = (e.currentTarget.value as Lang) || undefined
+                set((prev) => ({ ...prev, target: value }))
+              }}
             >
               <option value="">{t('所有语言', 'All languages')}</option>
               {langCodes.map((lang) => (
                 <option key={lang} value={lang}>
                   {languageName(lang, s.locale)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label class="field">
+            {t('术语集', 'Set')}
+            <select
+              class="control"
+              value={term.setId ?? ''}
+              onChange={(e) => {
+                const value = e.currentTarget.value || undefined
+                set((prev) => ({ ...prev, setId: value }))
+              }}
+            >
+              <option value="">{t('默认集', 'Default set')}</option>
+              {sets.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
                 </option>
               ))}
             </select>
@@ -177,17 +332,139 @@ export function Glossary() {
                 <X size={16} />
               </button>
             )}
-            <button class="primary" disabled={!term.from.trim() || !term.to.trim()} type="submit">
+            <button class="primary" disabled={!canSubmit} type="submit">
               <Plus size={16} />
               {edit ? t('保存', 'Save') : t('添加', 'Add')}
             </button>
           </div>
         </form>
+        <div class="term-options">
+          <div class="term-toggle">
+            <Toggle
+              label={t('保持原文', 'Keep unchanged')}
+              checked={!!term.doNotTranslate}
+              onChange={(checked) =>
+                set((prev) => ({
+                  ...prev,
+                  doNotTranslate: checked ? true : undefined,
+                  to: checked ? '' : prev.to,
+                }))
+              }
+            />
+            <span>{t('保持原文', 'Keep unchanged')}</span>
+          </div>
+          <div class="term-toggle">
+            <Toggle
+              label={t('区分大小写', 'Case-sensitive')}
+              checked={!!term.caseSensitive}
+              onChange={(checked) =>
+                set((prev) => ({ ...prev, caseSensitive: checked ? true : undefined }))
+              }
+            />
+            <span>{t('区分大小写', 'Case-sensitive')}</span>
+          </div>
+        </div>
+        {conflicts.length > 0 && (
+          <div class="term-warning" role="status">
+            <TriangleAlert size={16} />
+            <div>
+              {conflicts[0].kind === 'duplicate'
+                ? t(
+                    `与已有启用规则“${conflicts[0].other.from}”冲突，保存后将覆盖或产生重复。`,
+                    `Conflicts with active rule "${conflicts[0].other.from}" and will overwrite or duplicate it.`,
+                  )
+                : conflicts[0].kind === 'shadowed'
+                  ? t(
+                      `已有更高优先级的启用规则“${conflicts[0].other.from}”，将优先于当前规则生效。`,
+                      `An active higher-priority rule "${conflicts[0].other.from}" will take precedence over this rule.`,
+                    )
+                  : t(
+                      `当前规则优先级更高，将覆盖已有启用规则“${conflicts[0].other.from}”的匹配。`,
+                      `This rule has higher priority and will shadow the active rule "${conflicts[0].other.from}".`,
+                    )}
+            </div>
+          </div>
+        )}
+      </section>
+      <section class="card stack">
+        <div class="row">
+          <h2>{t('领域术语集', 'Domain sets')}</h2>
+          <form
+            class="set-create"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void addSet()
+            }}
+          >
+            <input
+              value={setName}
+              maxLength={60}
+              placeholder={t('新建术语集（如 Rust、医学）', 'New set (e.g. Rust, Medicine)')}
+              aria-label={t('新建术语集名称', 'New glossary set name')}
+              onInput={(e) => setSetName(e.currentTarget.value)}
+            />
+            <button class="secondary" type="submit" disabled={!setName.trim()}>
+              <FolderPlus size={15} />
+              {t('新建集', 'Add set')}
+            </button>
+          </form>
+        </div>
+        <div class="term-sets">
+          <button
+            type="button"
+            class={'term-chip' + (activeSet === 'all' ? ' active' : '')}
+            onClick={() => setActiveSet('all')}
+          >
+            {t('全部', 'All')} · {s.glossary.length}
+          </button>
+          <button
+            type="button"
+            class={'term-chip' + (activeSet === 'default' ? ' active' : '')}
+            onClick={() => setActiveSet('default')}
+          >
+            {t('默认集', 'Default')} · {s.glossary.filter((g) => !g.setId).length}
+          </button>
+          {sets.map((item) => {
+            const count = s.glossary.filter((g) => g.setId === item.id).length
+            return (
+              <div
+                key={item.id}
+                class={
+                  'term-set-pill' +
+                  (activeSet === item.id ? ' active' : '') +
+                  (!item.enabled ? ' off' : '')
+                }
+              >
+                <button
+                  type="button"
+                  class="term-set-select"
+                  onClick={() => setActiveSet(activeSet === item.id ? 'all' : item.id)}
+                >
+                  {item.name} · {count}
+                </button>
+                <Toggle
+                  label={t(`启用术语集 ${item.name}`, `Enable set ${item.name}`)}
+                  checked={item.enabled}
+                  onChange={(checked) => void toggleSet(item.id, checked)}
+                />
+                <button
+                  type="button"
+                  class="icon-button"
+                  title={t('删除术语集', 'Delete set')}
+                  aria-label={t(`删除术语集 ${item.name}`, `Delete set ${item.name}`)}
+                  onClick={() => void removeSet(item.id)}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
       </section>
       <section class="card stack">
         <div class="row">
           <h2>
-            {t('全部术语', 'All terms')} · {s.glossary.length}
+            {t('全部术语', 'All terms')} · {match.length}
           </h2>
           <Query value={query} change={filter} />
         </div>
@@ -195,14 +472,14 @@ export function Glossary() {
           <div class="empty">
             <BookOpen size={32} />
             <b>
-              {query
+              {query || activeSet !== 'all'
                 ? t('未找到匹配术语', 'No matching terms')
                 : t('从第一个常用词开始', 'Start with a frequently used term')}
             </b>
             <p>
               {t(
-                '将原词和译法填成相同内容，即可保留原文。',
-                'Use the same text on both sides to keep it unchanged.',
+                '开启“保持原文”可直接保护缩写或专有名词，无需重复填写译法。',
+                'Turn on Keep unchanged to protect acronyms or names without typing them twice.',
               )}
             </p>
           </div>
@@ -211,38 +488,55 @@ export function Glossary() {
           .slice()
           .reverse()
           .slice(0, limit)
-          .map((g) => (
-            <div class="term-item" key={fields(g)}>
-              <span>{g.from}</span>
-              <ArrowRight size={15} />
-              <b>{g.to}</b>
-              <small>
-                {g.target ? languageName(g.target, s.locale) : t('所有语言', 'All languages')}
-              </small>
-              <div class="actions">
-                <button
-                  class="icon-button"
-                  title={t('编辑', 'Edit')}
-                  onClick={() => {
-                    set(g)
-                    editKey(fields(g))
-                    scrollPanelToTop()
-                  }}
-                >
-                  <Pencil size={16} />
-                </button>
-                <button
-                  class="icon-button"
-                  title={t('移除', 'Remove')}
-                  onClick={() =>
-                    save({ glossary: s.glossary.filter((other) => other !== g) }).catch(error)
-                  }
-                >
-                  <Trash2 size={16} />
-                </button>
+          .map((g) => {
+            const itemSet = g.setId ? setById.get(g.setId) : undefined
+            const off = g.enabled === false || (itemSet && !itemSet.enabled)
+            return (
+              <div class={'term-item' + (off ? ' disabled' : '')} key={termKey(g)}>
+                <span>{g.from}</span>
+                <ArrowRight size={15} />
+                <b class={g.doNotTranslate ? 'term-keep' : undefined}>
+                  {g.doNotTranslate ? t('保持原文', 'Keep unchanged') : g.to}
+                </b>
+                <small class="term-meta">
+                  <span>
+                    {g.target ? languageName(g.target, s.locale) : t('所有语言', 'All languages')}
+                  </span>
+                  {g.caseSensitive && <span class="term-tag">Aa</span>}
+                  {itemSet && (
+                    <span class={'term-tag' + (!itemSet.enabled ? ' off' : '')}>{itemSet.name}</span>
+                  )}
+                </small>
+                <div class="actions">
+                  <Toggle
+                    label={t(`启用术语 ${g.from}`, `Enable term ${g.from}`)}
+                    checked={g.enabled !== false}
+                    onChange={(checked) => void toggleTerm(g, checked)}
+                  />
+                  <button
+                    class="icon-button"
+                    title={t('编辑', 'Edit')}
+                    onClick={() => {
+                      set(g)
+                      editKey(termKey(g))
+                      scrollPanelToTop()
+                    }}
+                  >
+                    <Pencil size={16} />
+                  </button>
+                  <button
+                    class="icon-button"
+                    title={t('移除', 'Remove')}
+                    onClick={() =>
+                      save({ glossary: s.glossary.filter((other) => other !== g) }).catch(error)
+                    }
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         {match.length > limit && (
           <button class="link" onClick={() => more(limit + 40)}>
             {t('显示更多', 'Show more')}

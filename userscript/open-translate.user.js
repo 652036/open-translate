@@ -760,8 +760,27 @@
   __iconData7.node;
   var BookOpen = createLucideIcon(__iconData7);
 
-  // node_modules/lucide-preact/dist/esm/icons/captions.mjs
+  // node_modules/lucide-preact/dist/esm/icons/book-plus.mjs
   var __iconData8 = {
+    name: "book-plus",
+    size: 24,
+    node: [
+      ["path", { d: "M12 7v6", key: "lw1j43" }],
+      [
+        "path",
+        {
+          d: "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20",
+          key: "k3hazp"
+        }
+      ],
+      ["path", { d: "M9 10h6", key: "9gxzsh" }]
+    ]
+  };
+  __iconData8.node;
+  var BookPlus = createLucideIcon(__iconData8);
+
+  // node_modules/lucide-preact/dist/esm/icons/captions.mjs
+  var __iconData9 = {
     name: "captions",
     size: 24,
     node: [
@@ -770,56 +789,56 @@
     ],
     aliases: ["subtitles"]
   };
-  __iconData8.node;
-  var Captions = createLucideIcon(__iconData8);
+  __iconData9.node;
+  var Captions = createLucideIcon(__iconData9);
 
   // node_modules/lucide-preact/dist/esm/icons/check.mjs
-  var __iconData9 = {
+  var __iconData10 = {
     name: "check",
     size: 24,
     node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
   };
-  __iconData9.node;
-  var Check = createLucideIcon(__iconData9);
+  __iconData10.node;
+  var Check = createLucideIcon(__iconData10);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-down.mjs
-  var __iconData10 = {
+  var __iconData11 = {
     name: "chevron-down",
     size: 24,
     node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
   };
-  __iconData10.node;
-  var ChevronDown = createLucideIcon(__iconData10);
+  __iconData11.node;
+  var ChevronDown = createLucideIcon(__iconData11);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-left.mjs
-  var __iconData11 = {
+  var __iconData12 = {
     name: "chevron-left",
     size: 24,
     node: [["path", { d: "m15 18-6-6 6-6", key: "1wnfg3" }]]
   };
-  __iconData11.node;
-  var ChevronLeft = createLucideIcon(__iconData11);
+  __iconData12.node;
+  var ChevronLeft = createLucideIcon(__iconData12);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-right.mjs
-  var __iconData12 = {
+  var __iconData13 = {
     name: "chevron-right",
     size: 24,
     node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
   };
-  __iconData12.node;
-  var ChevronRight = createLucideIcon(__iconData12);
+  __iconData13.node;
+  var ChevronRight = createLucideIcon(__iconData13);
 
   // node_modules/lucide-preact/dist/esm/icons/chevron-up.mjs
-  var __iconData13 = {
+  var __iconData14 = {
     name: "chevron-up",
     size: 24,
     node: [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]
   };
-  __iconData13.node;
-  var ChevronUp = createLucideIcon(__iconData13);
+  __iconData14.node;
+  var ChevronUp = createLucideIcon(__iconData14);
 
   // node_modules/lucide-preact/dist/esm/icons/chevrons-left-right.mjs
-  var __iconData14 = {
+  var __iconData15 = {
     name: "chevrons-left-right",
     size: 24,
     node: [
@@ -827,11 +846,11 @@
       ["path", { d: "m15 7 5 5-5 5", key: "1bl6da" }]
     ]
   };
-  __iconData14.node;
-  var ChevronsLeftRight = createLucideIcon(__iconData14);
+  __iconData15.node;
+  var ChevronsLeftRight = createLucideIcon(__iconData15);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-check.mjs
-  var __iconData15 = {
+  var __iconData16 = {
     name: "circle-check",
     size: 24,
     node: [
@@ -840,11 +859,11 @@
     ],
     aliases: ["check-circle-2"]
   };
-  __iconData15.node;
-  var CircleCheck = createLucideIcon(__iconData15);
+  __iconData16.node;
+  var CircleCheck = createLucideIcon(__iconData16);
 
   // node_modules/lucide-preact/dist/esm/icons/circle-exclamation-point.mjs
-  var __iconData16 = {
+  var __iconData17 = {
     name: "circle-exclamation-point",
     size: 24,
     node: [
@@ -854,11 +873,11 @@
     ],
     aliases: ["alert-circle", "circle-alert"]
   };
-  __iconData16.node;
-  var CircleExclamationPoint = createLucideIcon(__iconData16);
+  __iconData17.node;
+  var CircleExclamationPoint = createLucideIcon(__iconData17);
 
   // node_modules/lucide-preact/dist/esm/icons/clipboard.mjs
-  var __iconData17 = {
+  var __iconData18 = {
     name: "clipboard",
     size: 24,
     node: [
@@ -872,11 +891,11 @@
       ]
     ]
   };
-  __iconData17.node;
-  var Clipboard = createLucideIcon(__iconData17);
+  __iconData18.node;
+  var Clipboard = createLucideIcon(__iconData18);
 
   // node_modules/lucide-preact/dist/esm/icons/copy.mjs
-  var __iconData18 = {
+  var __iconData19 = {
     name: "copy",
     size: 24,
     node: [
@@ -884,11 +903,11 @@
       ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
     ]
   };
-  __iconData18.node;
-  var Copy = createLucideIcon(__iconData18);
+  __iconData19.node;
+  var Copy = createLucideIcon(__iconData19);
 
   // node_modules/lucide-preact/dist/esm/icons/corner-down-left.mjs
-  var __iconData19 = {
+  var __iconData20 = {
     name: "corner-down-left",
     size: 24,
     node: [
@@ -896,11 +915,11 @@
       ["path", { d: "m9 10-5 5 5 5", key: "1kshq7" }]
     ]
   };
-  __iconData19.node;
-  var CornerDownLeft = createLucideIcon(__iconData19);
+  __iconData20.node;
+  var CornerDownLeft = createLucideIcon(__iconData20);
 
   // node_modules/lucide-preact/dist/esm/icons/download.mjs
-  var __iconData20 = {
+  var __iconData21 = {
     name: "download",
     size: 24,
     node: [
@@ -909,11 +928,11 @@
       ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
     ]
   };
-  __iconData20.node;
-  var Download = createLucideIcon(__iconData20);
+  __iconData21.node;
+  var Download = createLucideIcon(__iconData21);
 
   // node_modules/lucide-preact/dist/esm/icons/earth.mjs
-  var __iconData21 = {
+  var __iconData22 = {
     name: "earth",
     size: 24,
     node: [
@@ -933,11 +952,11 @@
     ],
     aliases: ["globe-2"]
   };
-  __iconData21.node;
-  var Earth = createLucideIcon(__iconData21);
+  __iconData22.node;
+  var Earth = createLucideIcon(__iconData22);
 
   // node_modules/lucide-preact/dist/esm/icons/external-link.mjs
-  var __iconData22 = {
+  var __iconData23 = {
     name: "external-link",
     size: 24,
     node: [
@@ -946,11 +965,11 @@
       ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", key: "a6xqqp" }]
     ]
   };
-  __iconData22.node;
-  var ExternalLink = createLucideIcon(__iconData22);
+  __iconData23.node;
+  var ExternalLink = createLucideIcon(__iconData23);
 
   // node_modules/lucide-preact/dist/esm/icons/eye-off.mjs
-  var __iconData23 = {
+  var __iconData24 = {
     name: "eye-off",
     size: 24,
     node: [
@@ -972,11 +991,11 @@
       ["path", { d: "m2 2 20 20", key: "1ooewy" }]
     ]
   };
-  __iconData23.node;
-  var EyeOff = createLucideIcon(__iconData23);
+  __iconData24.node;
+  var EyeOff = createLucideIcon(__iconData24);
 
   // node_modules/lucide-preact/dist/esm/icons/file-text.mjs
-  var __iconData24 = {
+  var __iconData25 = {
     name: "file-text",
     size: 24,
     node: [
@@ -993,11 +1012,11 @@
       ["path", { d: "M16 17H8", key: "z1uh3a" }]
     ]
   };
-  __iconData24.node;
-  var FileText = createLucideIcon(__iconData24);
+  __iconData25.node;
+  var FileText = createLucideIcon(__iconData25);
 
   // node_modules/lucide-preact/dist/esm/icons/flask-conical.mjs
-  var __iconData25 = {
+  var __iconData26 = {
     name: "flask-conical",
     size: 24,
     node: [
@@ -1012,11 +1031,30 @@
       ["path", { d: "M8.5 2h7", key: "csnxdl" }]
     ]
   };
-  __iconData25.node;
-  var FlaskConical = createLucideIcon(__iconData25);
+  __iconData26.node;
+  var FlaskConical = createLucideIcon(__iconData26);
+
+  // node_modules/lucide-preact/dist/esm/icons/folder-plus.mjs
+  var __iconData27 = {
+    name: "folder-plus",
+    size: 24,
+    node: [
+      ["path", { d: "M12 10v6", key: "1bos4e" }],
+      ["path", { d: "M9 13h6", key: "1uhe8q" }],
+      [
+        "path",
+        {
+          d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+          key: "1kt360"
+        }
+      ]
+    ]
+  };
+  __iconData27.node;
+  var FolderPlus = createLucideIcon(__iconData27);
 
   // node_modules/lucide-preact/dist/esm/icons/info.mjs
-  var __iconData26 = {
+  var __iconData28 = {
     name: "info",
     size: 24,
     node: [
@@ -1025,11 +1063,11 @@
       ["path", { d: "M12 8h.01", key: "e9boi3" }]
     ]
   };
-  __iconData26.node;
-  var Info = createLucideIcon(__iconData26);
+  __iconData28.node;
+  var Info = createLucideIcon(__iconData28);
 
   // node_modules/lucide-preact/dist/esm/icons/key-round.mjs
-  var __iconData27 = {
+  var __iconData29 = {
     name: "key-round",
     size: 24,
     node: [
@@ -1043,11 +1081,11 @@
       ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]
     ]
   };
-  __iconData27.node;
-  var KeyRound = createLucideIcon(__iconData27);
+  __iconData29.node;
+  var KeyRound = createLucideIcon(__iconData29);
 
   // node_modules/lucide-preact/dist/esm/icons/keyboard.mjs
-  var __iconData28 = {
+  var __iconData30 = {
     name: "keyboard",
     size: 24,
     node: [
@@ -1062,11 +1100,11 @@
       ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }]
     ]
   };
-  __iconData28.node;
-  var Keyboard = createLucideIcon(__iconData28);
+  __iconData30.node;
+  var Keyboard = createLucideIcon(__iconData30);
 
   // node_modules/lucide-preact/dist/esm/icons/languages.mjs
-  var __iconData29 = {
+  var __iconData31 = {
     name: "languages",
     size: 24,
     node: [
@@ -1078,11 +1116,11 @@
       ["path", { d: "M14 18h6", key: "1m8k6r" }]
     ]
   };
-  __iconData29.node;
-  var Languages = createLucideIcon(__iconData29);
+  __iconData31.node;
+  var Languages = createLucideIcon(__iconData31);
 
   // node_modules/lucide-preact/dist/esm/icons/list-filter.mjs
-  var __iconData30 = {
+  var __iconData32 = {
     name: "list-filter",
     size: 24,
     node: [
@@ -1091,21 +1129,21 @@
       ["path", { d: "M9 19h6", key: "456am0" }]
     ]
   };
-  __iconData30.node;
-  var ListFilter = createLucideIcon(__iconData30);
+  __iconData32.node;
+  var ListFilter = createLucideIcon(__iconData32);
 
   // node_modules/lucide-preact/dist/esm/icons/loader-circle.mjs
-  var __iconData31 = {
+  var __iconData33 = {
     name: "loader-circle",
     size: 24,
     node: [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56", key: "13zald" }]],
     aliases: ["loader-2"]
   };
-  __iconData31.node;
-  var LoaderCircle = createLucideIcon(__iconData31);
+  __iconData33.node;
+  var LoaderCircle = createLucideIcon(__iconData33);
 
   // node_modules/lucide-preact/dist/esm/icons/monitor.mjs
-  var __iconData32 = {
+  var __iconData34 = {
     name: "monitor",
     size: 24,
     node: [
@@ -1114,11 +1152,11 @@
       ["line", { x1: "12", x2: "12", y1: "17", y2: "21", key: "vw1qmm" }]
     ]
   };
-  __iconData32.node;
-  var Monitor = createLucideIcon(__iconData32);
+  __iconData34.node;
+  var Monitor = createLucideIcon(__iconData34);
 
   // node_modules/lucide-preact/dist/esm/icons/mouse-pointer-2.mjs
-  var __iconData33 = {
+  var __iconData35 = {
     name: "mouse-pointer-2",
     size: 24,
     node: [
@@ -1131,11 +1169,11 @@
       ]
     ]
   };
-  __iconData33.node;
-  var MousePointer2 = createLucideIcon(__iconData33);
+  __iconData35.node;
+  var MousePointer2 = createLucideIcon(__iconData35);
 
   // node_modules/lucide-preact/dist/esm/icons/pencil.mjs
-  var __iconData34 = {
+  var __iconData36 = {
     name: "pencil",
     size: 24,
     node: [
@@ -1149,11 +1187,11 @@
       ["path", { d: "m15 5 4 4", key: "1mk7zo" }]
     ]
   };
-  __iconData34.node;
-  var Pencil = createLucideIcon(__iconData34);
+  __iconData36.node;
+  var Pencil = createLucideIcon(__iconData36);
 
   // node_modules/lucide-preact/dist/esm/icons/pin-off.mjs
-  var __iconData35 = {
+  var __iconData37 = {
     name: "pin-off",
     size: 24,
     node: [
@@ -1169,11 +1207,11 @@
       ]
     ]
   };
-  __iconData35.node;
-  var PinOff = createLucideIcon(__iconData35);
+  __iconData37.node;
+  var PinOff = createLucideIcon(__iconData37);
 
   // node_modules/lucide-preact/dist/esm/icons/pin.mjs
-  var __iconData36 = {
+  var __iconData38 = {
     name: "pin",
     size: 24,
     node: [
@@ -1187,11 +1225,11 @@
       ]
     ]
   };
-  __iconData36.node;
-  var Pin = createLucideIcon(__iconData36);
+  __iconData38.node;
+  var Pin = createLucideIcon(__iconData38);
 
   // node_modules/lucide-preact/dist/esm/icons/plus.mjs
-  var __iconData37 = {
+  var __iconData39 = {
     name: "plus",
     size: 24,
     node: [
@@ -1199,11 +1237,11 @@
       ["path", { d: "M12 5v14", key: "s699le" }]
     ]
   };
-  __iconData37.node;
-  var Plus = createLucideIcon(__iconData37);
+  __iconData39.node;
+  var Plus = createLucideIcon(__iconData39);
 
   // node_modules/lucide-preact/dist/esm/icons/refresh-cw.mjs
-  var __iconData38 = {
+  var __iconData40 = {
     name: "refresh-cw",
     size: 24,
     node: [
@@ -1213,11 +1251,11 @@
       ["path", { d: "M8 16H3v5", key: "1cv678" }]
     ]
   };
-  __iconData38.node;
-  var RefreshCw = createLucideIcon(__iconData38);
+  __iconData40.node;
+  var RefreshCw = createLucideIcon(__iconData40);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw-clock.mjs
-  var __iconData39 = {
+  var __iconData41 = {
     name: "rotate-ccw-clock",
     size: 24,
     node: [
@@ -1227,11 +1265,11 @@
     ],
     aliases: ["history"]
   };
-  __iconData39.node;
-  var RotateCcwClock = createLucideIcon(__iconData39);
+  __iconData41.node;
+  var RotateCcwClock = createLucideIcon(__iconData41);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-ccw.mjs
-  var __iconData40 = {
+  var __iconData42 = {
     name: "rotate-ccw",
     size: 24,
     node: [
@@ -1239,11 +1277,11 @@
       ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
     ]
   };
-  __iconData40.node;
-  var RotateCcw = createLucideIcon(__iconData40);
+  __iconData42.node;
+  var RotateCcw = createLucideIcon(__iconData42);
 
   // node_modules/lucide-preact/dist/esm/icons/rotate-cw.mjs
-  var __iconData41 = {
+  var __iconData43 = {
     name: "rotate-cw",
     size: 24,
     node: [
@@ -1251,11 +1289,11 @@
       ["path", { d: "M21 3v5h-5", key: "1q7to0" }]
     ]
   };
-  __iconData41.node;
-  var RotateCw = createLucideIcon(__iconData41);
+  __iconData43.node;
+  var RotateCw = createLucideIcon(__iconData43);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-line.mjs
-  var __iconData42 = {
+  var __iconData44 = {
     name: "scan-line",
     size: 24,
     node: [
@@ -1266,11 +1304,11 @@
       ["path", { d: "M7 12h10", key: "b7w52i" }]
     ]
   };
-  __iconData42.node;
-  var ScanLine = createLucideIcon(__iconData42);
+  __iconData44.node;
+  var ScanLine = createLucideIcon(__iconData44);
 
   // node_modules/lucide-preact/dist/esm/icons/scan-text.mjs
-  var __iconData43 = {
+  var __iconData45 = {
     name: "scan-text",
     size: 24,
     node: [
@@ -1283,11 +1321,11 @@
       ["path", { d: "M7 16h6", key: "1vyc9m" }]
     ]
   };
-  __iconData43.node;
-  var ScanText = createLucideIcon(__iconData43);
+  __iconData45.node;
+  var ScanText = createLucideIcon(__iconData45);
 
   // node_modules/lucide-preact/dist/esm/icons/search.mjs
-  var __iconData44 = {
+  var __iconData46 = {
     name: "search",
     size: 24,
     node: [
@@ -1295,11 +1333,11 @@
       ["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }]
     ]
   };
-  __iconData44.node;
-  var Search = createLucideIcon(__iconData44);
+  __iconData46.node;
+  var Search = createLucideIcon(__iconData46);
 
   // node_modules/lucide-preact/dist/esm/icons/settings-2.mjs
-  var __iconData45 = {
+  var __iconData47 = {
     name: "settings-2",
     size: 24,
     node: [
@@ -1309,11 +1347,11 @@
       ["circle", { cx: "7", cy: "7", r: "3", key: "dfmy0x" }]
     ]
   };
-  __iconData45.node;
-  var Settings2 = createLucideIcon(__iconData45);
+  __iconData47.node;
+  var Settings2 = createLucideIcon(__iconData47);
 
   // node_modules/lucide-preact/dist/esm/icons/settings.mjs
-  var __iconData46 = {
+  var __iconData48 = {
     name: "settings",
     size: 24,
     node: [
@@ -1327,11 +1365,11 @@
       ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]
     ]
   };
-  __iconData46.node;
-  var Settings = createLucideIcon(__iconData46);
+  __iconData48.node;
+  var Settings = createLucideIcon(__iconData48);
 
   // node_modules/lucide-preact/dist/esm/icons/shield-check.mjs
-  var __iconData47 = {
+  var __iconData49 = {
     name: "shield-check",
     size: 24,
     node: [
@@ -1345,11 +1383,11 @@
       ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
     ]
   };
-  __iconData47.node;
-  var ShieldCheck = createLucideIcon(__iconData47);
+  __iconData49.node;
+  var ShieldCheck = createLucideIcon(__iconData49);
 
   // node_modules/lucide-preact/dist/esm/icons/sliders-horizontal.mjs
-  var __iconData48 = {
+  var __iconData50 = {
     name: "sliders-horizontal",
     size: 24,
     node: [
@@ -1364,20 +1402,20 @@
       ["path", { d: "M8 12H3", key: "a7s4jb" }]
     ]
   };
-  __iconData48.node;
-  var SlidersHorizontal = createLucideIcon(__iconData48);
+  __iconData50.node;
+  var SlidersHorizontal = createLucideIcon(__iconData50);
 
   // node_modules/lucide-preact/dist/esm/icons/square.mjs
-  var __iconData49 = {
+  var __iconData51 = {
     name: "square",
     size: 24,
     node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
   };
-  __iconData49.node;
-  var Square = createLucideIcon(__iconData49);
+  __iconData51.node;
+  var Square = createLucideIcon(__iconData51);
 
   // node_modules/lucide-preact/dist/esm/icons/star.mjs
-  var __iconData50 = {
+  var __iconData52 = {
     name: "star",
     size: 24,
     node: [
@@ -1390,11 +1428,11 @@
       ]
     ]
   };
-  __iconData50.node;
-  var Star = createLucideIcon(__iconData50);
+  __iconData52.node;
+  var Star = createLucideIcon(__iconData52);
 
   // node_modules/lucide-preact/dist/esm/icons/text-cursor-input.mjs
-  var __iconData51 = {
+  var __iconData53 = {
     name: "text-cursor-input",
     size: 24,
     node: [
@@ -1405,11 +1443,11 @@
       ["path", { d: "M9 6v12", key: "velyjx" }]
     ]
   };
-  __iconData51.node;
-  var TextCursorInput = createLucideIcon(__iconData51);
+  __iconData53.node;
+  var TextCursorInput = createLucideIcon(__iconData53);
 
   // node_modules/lucide-preact/dist/esm/icons/trash.mjs
-  var __iconData52 = {
+  var __iconData54 = {
     name: "trash",
     size: 24,
     node: [
@@ -1421,11 +1459,31 @@
     ],
     aliases: ["trash-2"]
   };
-  __iconData52.node;
-  var Trash = createLucideIcon(__iconData52);
+  __iconData54.node;
+  var Trash = createLucideIcon(__iconData54);
+
+  // node_modules/lucide-preact/dist/esm/icons/triangle-exclamation-point.mjs
+  var __iconData55 = {
+    name: "triangle-exclamation-point",
+    size: 24,
+    node: [
+      [
+        "path",
+        {
+          d: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+          key: "wmoenq"
+        }
+      ],
+      ["path", { d: "M12 9v4", key: "juzpu7" }],
+      ["path", { d: "M12 17h.01", key: "p32p05" }]
+    ],
+    aliases: ["alert-triangle", "triangle-alert"]
+  };
+  __iconData55.node;
+  var TriangleExclamationPoint = createLucideIcon(__iconData55);
 
   // node_modules/lucide-preact/dist/esm/icons/upload.mjs
-  var __iconData53 = {
+  var __iconData56 = {
     name: "upload",
     size: 24,
     node: [
@@ -1434,11 +1492,11 @@
       ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }]
     ]
   };
-  __iconData53.node;
-  var Upload = createLucideIcon(__iconData53);
+  __iconData56.node;
+  var Upload = createLucideIcon(__iconData56);
 
   // node_modules/lucide-preact/dist/esm/icons/volume-2.mjs
-  var __iconData54 = {
+  var __iconData57 = {
     name: "volume-2",
     size: 24,
     node: [
@@ -1453,11 +1511,11 @@
       ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
     ]
   };
-  __iconData54.node;
-  var Volume2 = createLucideIcon(__iconData54);
+  __iconData57.node;
+  var Volume2 = createLucideIcon(__iconData57);
 
   // node_modules/lucide-preact/dist/esm/icons/wand-sparkles.mjs
-  var __iconData55 = {
+  var __iconData58 = {
     name: "wand-sparkles",
     size: 24,
     node: [
@@ -1478,11 +1536,11 @@
     ],
     aliases: ["wand-2"]
   };
-  __iconData55.node;
-  var WandSparkles = createLucideIcon(__iconData55);
+  __iconData58.node;
+  var WandSparkles = createLucideIcon(__iconData58);
 
   // node_modules/lucide-preact/dist/esm/icons/x.mjs
-  var __iconData56 = {
+  var __iconData59 = {
     name: "x",
     size: 24,
     node: [
@@ -1490,8 +1548,8 @@
       ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
     ]
   };
-  __iconData56.node;
-  var X = createLucideIcon(__iconData56);
+  __iconData59.node;
+  var X = createLucideIcon(__iconData59);
 
   // src/shared/catalog.ts
   var engines = {
@@ -1771,6 +1829,268 @@
     return Math.random().toString(36).slice(2) + Date.now().toString(36);
   }
 
+  // src/shared/shortcuts.ts
+  var extensionCommands = [
+    "toggle",
+    "full",
+    "selection",
+    "input",
+    "captions",
+    "screenshot",
+    "mode"
+  ], userscriptCommands = [
+    "toggle",
+    "full",
+    "selection",
+    "input",
+    "captions",
+    "mode",
+    "panel"
+  ], modifierOrder = ["Ctrl", "Alt", "Shift", "Meta"], specialKeyToCode = {
+    Space: "Space",
+    Enter: "Enter",
+    Tab: "Tab",
+    Backspace: "Backspace",
+    Delete: "Delete",
+    Insert: "Insert",
+    Home: "Home",
+    End: "End",
+    PageUp: "PageUp",
+    PageDown: "PageDown",
+    ArrowUp: "ArrowUp",
+    ArrowDown: "ArrowDown",
+    ArrowLeft: "ArrowLeft",
+    ArrowRight: "ArrowRight",
+    Comma: "Comma",
+    Period: "Period",
+    Slash: "Slash",
+    Backslash: "Backslash",
+    Minus: "Minus",
+    Equal: "Equal",
+    BracketLeft: "BracketLeft",
+    BracketRight: "BracketRight",
+    Semicolon: "Semicolon",
+    Quote: "Quote",
+    Backquote: "Backquote"
+  }, specialKeyLabels = {
+    ArrowUp: "↑",
+    ArrowDown: "↓",
+    ArrowLeft: "←",
+    ArrowRight: "→",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+    Backslash: "\\",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Semicolon: ";",
+    Quote: "'",
+    Backquote: "`"
+  }, bareModifierKeys = /* @__PURE__ */ new Set([
+    "Control",
+    "Shift",
+    "Alt",
+    "Meta",
+    "AltGraph",
+    "CapsLock",
+    "NumLock",
+    "ScrollLock"
+  ]), reservedNonMac = /* @__PURE__ */ new Set([
+    "Ctrl+A",
+    "Ctrl+C",
+    "Ctrl+F",
+    "Ctrl+H",
+    "Ctrl+J",
+    "Ctrl+L",
+    "Ctrl+N",
+    "Ctrl+P",
+    "Ctrl+R",
+    "Ctrl+S",
+    "Ctrl+T",
+    "Ctrl+U",
+    "Ctrl+V",
+    "Ctrl+W",
+    "Ctrl+X",
+    "Ctrl+Y",
+    "Ctrl+Z",
+    "Ctrl+Tab",
+    "Ctrl+F4",
+    "Ctrl+F5",
+    "Ctrl+Shift+C",
+    "Ctrl+Shift+I",
+    "Ctrl+Shift+J",
+    "Ctrl+Shift+N",
+    "Ctrl+Shift+R",
+    "Ctrl+Shift+T",
+    "Ctrl+Shift+Tab",
+    "Alt+D",
+    "Alt+F4",
+    "Alt+Tab",
+    "Alt+Home",
+    "Alt+ArrowLeft",
+    "Alt+ArrowRight"
+  ]), reservedMac = /* @__PURE__ */ new Set([
+    "Meta+A",
+    "Meta+C",
+    "Meta+F",
+    "Meta+H",
+    "Meta+L",
+    "Meta+M",
+    "Meta+N",
+    "Meta+P",
+    "Meta+Q",
+    "Meta+R",
+    "Meta+S",
+    "Meta+T",
+    "Meta+V",
+    "Meta+W",
+    "Meta+X",
+    "Meta+Z",
+    "Meta+Tab",
+    "Meta+Shift+N",
+    "Meta+Shift+R",
+    "Meta+Shift+T",
+    "Alt+Meta+C",
+    "Alt+Meta+I",
+    "Alt+Meta+J",
+    "Ctrl+Tab",
+    "Alt+Tab",
+    "Alt+F4"
+  ]);
+  function isMacPlatform(platform = typeof navigator < "u" && (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent) || "") {
+    return /mac/i.test(platform);
+  }
+  function defaultUserscriptShortcut(cmd, mac = isMacPlatform()) {
+    let letter = {
+      toggle: "A",
+      full: "W",
+      selection: "Q",
+      input: "I",
+      panel: "S"
+    }[cmd];
+    return letter ? mac ? `Ctrl+Shift+${letter}` : `Alt+${letter}` : "";
+  }
+  function keyFromToken(token) {
+    let trimmed = token.trim();
+    return trimmed ? /^[a-z]$/i.test(trimmed) ? trimmed.toUpperCase() : /^[0-9]$/.test(trimmed) ? trimmed : /^F([1-9]|1[0-2])$/i.test(trimmed) ? trimmed.toUpperCase() : Object.keys(specialKeyToCode).find((k3) => k3.toLowerCase() === trimmed.toLowerCase()) ?? "" : "";
+  }
+  function keyFromCode(code) {
+    return /^Key[A-Z]$/.test(code) ? code.slice(3) : /^Digit[0-9]$/.test(code) ? code.slice(5) : /^F([1-9]|1[0-2])$/.test(code) || specialKeyToCode[code] ? code : "";
+  }
+  function codeFromKey(key) {
+    return /^[A-Z]$/.test(key) ? "Key" + key : /^[0-9]$/.test(key) ? "Digit" + key : /^F([1-9]|1[0-2])$/.test(key) ? key : specialKeyToCode[key] ?? "";
+  }
+  function modifierFromToken(token) {
+    switch (token.trim().toLowerCase()) {
+      case "ctrl":
+      case "control":
+      case "macctrl":
+        return "Ctrl";
+      case "alt":
+      case "option":
+        return "Alt";
+      case "shift":
+        return "Shift";
+      case "meta":
+      case "cmd":
+      case "command":
+        return "Meta";
+      default:
+        return "";
+    }
+  }
+  function isReservedShortcut(binding, mac = isMacPlatform()) {
+    return binding ? mac ? reservedMac.has(binding) : binding.startsWith("Meta+") || binding.includes("+Meta+") ? !0 : reservedNonMac.has(binding) : !1;
+  }
+  function normalizeShortcut(raw) {
+    if (typeof raw != "string") return "";
+    let trimmed = raw.trim();
+    if (!trimmed) return "";
+    let parts = trimmed.split("+").map((p3) => p3.trim()).filter(Boolean);
+    if (parts.length < 2) return "";
+    let mods = /* @__PURE__ */ new Set(), key = "";
+    for (let i4 = 0; i4 < parts.length; i4++) {
+      let mod = modifierFromToken(parts[i4]);
+      if (mod && i4 < parts.length - 1) {
+        mods.add(mod);
+        continue;
+      }
+      if (i4 === parts.length - 1) {
+        key = keyFromToken(parts[i4]);
+        continue;
+      }
+      return "";
+    }
+    return !key || !mods.has("Ctrl") && !mods.has("Alt") && !mods.has("Meta") ? "" : [...modifierOrder.filter((m3) => mods.has(m3)), key].join("+");
+  }
+  function parseShortcut(binding) {
+    let normalized = normalizeShortcut(binding);
+    if (!normalized) return null;
+    let parts = normalized.split("+"), key = parts[parts.length - 1], code = codeFromKey(key);
+    if (!code) return null;
+    let mods = new Set(parts.slice(0, -1));
+    return {
+      ctrl: mods.has("Ctrl"),
+      alt: mods.has("Alt"),
+      shift: mods.has("Shift"),
+      meta: mods.has("Meta"),
+      code
+    };
+  }
+  function eventToShortcut(e3, mac = isMacPlatform()) {
+    if (bareModifierKeys.has(e3.key)) return { ignore: !0 };
+    if (e3.getModifierState?.("AltGraph")) return { error: "unsupported" };
+    let key = keyFromCode(e3.code) || keyFromToken(e3.key);
+    if (!key) return { error: "unsupported" };
+    if (!e3.ctrlKey && !e3.altKey && !e3.metaKey) return { error: "modifier" };
+    let parts = [];
+    e3.ctrlKey && parts.push("Ctrl"), e3.altKey && parts.push("Alt"), e3.shiftKey && parts.push("Shift"), e3.metaKey && parts.push("Meta"), parts.push(key);
+    let shortcut = parts.join("+");
+    return isReservedShortcut(shortcut, mac) ? { error: "reserved" } : { shortcut };
+  }
+  function matchesShortcut(e3, binding) {
+    if (!binding || e3.getModifierState?.("AltGraph")) return !1;
+    let parsed = parseShortcut(binding);
+    return parsed ? e3.code === parsed.code && e3.ctrlKey === parsed.ctrl && e3.altKey === parsed.alt && e3.shiftKey === parsed.shift && e3.metaKey === parsed.meta : !1;
+  }
+  function effectiveUserscriptBinding(shortcuts, cmd, siteDisabled = !1, mac = isMacPlatform()) {
+    if (siteDisabled || shortcuts?.enabled === !1) return "";
+    let custom = shortcuts?.bindings?.[cmd];
+    if (custom === "") return "";
+    if (typeof custom == "string") {
+      let binding = normalizeShortcut(custom);
+      return isReservedShortcut(binding, mac) ? "" : binding;
+    }
+    return defaultUserscriptShortcut(cmd, mac);
+  }
+  function matchUserscriptCommand(e3, shortcuts, siteDisabled = !1, mac = isMacPlatform()) {
+    if (!(siteDisabled || shortcuts?.enabled === !1))
+      for (let cmd of userscriptCommands) {
+        let binding = effectiveUserscriptBinding(shortcuts, cmd, !1, mac);
+        if (binding && matchesShortcut(e3, binding)) return cmd;
+      }
+  }
+  function formatShortcutParts(binding, mac = isMacPlatform()) {
+    let trimmed = binding?.trim();
+    return trimmed ? trimmed.includes("+") ? trimmed.split("+").map((part) => {
+      let clean3 = part.trim();
+      return clean3 === "MacCtrl" ? "Ctrl" : clean3 === "Meta" ? mac ? "⌘" : "Meta" : specialKeyLabels[clean3] ?? clean3;
+    }).filter(Boolean) : [trimmed] : [];
+  }
+  function formatCompactShortcut(binding, mac = isMacPlatform()) {
+    let parts = formatShortcutParts(binding, mac);
+    return parts.length ? parts.join(" ") : "";
+  }
+  function formatShortcutText(binding, mac = isMacPlatform()) {
+    let parts = formatShortcutParts(binding, mac);
+    return parts.length ? parts.join("+") : "";
+  }
+  async function readExtensionCommands() {
+    return {};
+  }
+
   // src/shared/languages.ts
   var languages = {
     "zh-CN": "简体中文",
@@ -1967,6 +2287,296 @@
   function isTargetText(text, target, hint) {
     let page = normalizeLang(hint), script = dominantScript(text);
     return target === "zh-CN" || target === "zh-TW" ? script !== "han" || page === "ja" || page?.startsWith("zh-") && page !== target ? !1 : target === "zh-TW" ? simplifiedHan.test(text) ? !1 : page === "zh-TW" || traditionalHan.test(text) : !traditionalHan.test(text) : target === "ja" ? script === "kana" || page === "ja" && script === "han" : target === "ko" ? script === "hangul" : !!page && page === target && (!script || isScriptCompatible(script, target));
+  }
+
+  // src/shared/settings.ts
+  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
+  function defaults(locale = "zh") {
+    let chinese = locale.toLowerCase().startsWith("zh");
+    return {
+      provider: "google",
+      profiles: {},
+      minuteLimits: {},
+      source: "auto",
+      target: chinese ? "zh-CN" : "en",
+      writing: chinese ? "en" : "zh-CN",
+      mode: "dual",
+      scope: "article",
+      style: "line",
+      scale: 100,
+      accent: "#078373",
+      theme: "system",
+      locale: chinese ? "zh" : "en",
+      tone: "natural",
+      floating: !0,
+      selection: !0,
+      hover: !1,
+      hoverKey: "Alt",
+      tripleSpace: !1,
+      subtitles: !1,
+      pageCaptions: !0,
+      captionPreload: !0,
+      captionScale: 100,
+      skipTarget: !0,
+      enhance: !0,
+      cache: !0,
+      autoTranslate: !1,
+      rules: [],
+      glossary: [],
+      glossarySets: [],
+      shortcuts: { enabled: !0, bindings: {} }
+    };
+  }
+  function pick(list, value, fallback) {
+    return list.includes(value) ? value : fallback;
+  }
+  function clamp(value, min, max2, fallback = 100) {
+    return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
+  }
+  function record(v3) {
+    return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
+  }
+  function clean(s3, max2 = 300) {
+    return typeof s3 == "string" ? s3.trim().slice(0, max2) : "";
+  }
+  function normalizeDomain(raw) {
+    let input = raw.trim().toLowerCase(), wildcard = input.startsWith("*.");
+    try {
+      let value = wildcard ? input.slice(2) : input, url = new URL(value.includes("://") ? value : "https://" + value);
+      return !/^https?:$/.test(url.protocol) || url.username || url.password || url.hostname.includes("*") || !/^[a-z0-9_.-]+$|^\[[a-f0-9:]+\]$/.test(url.hostname) || wildcard && !url.hostname.includes(".") ? "" : (wildcard ? "*." : "") + url.hostname;
+    } catch {
+      return "";
+    }
+  }
+  function matchingRule(rules, host) {
+    let name = host.toLowerCase();
+    return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
+  }
+  function normalizeSettings(value, locale = "zh") {
+    let result = defaults(locale);
+    if (!record(value)) return result;
+    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
+      for (let id of ["google", "bing"]) {
+        let n2 = value.minuteLimits[id];
+        typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
+      }
+    for (let key of [
+      "floating",
+      "selection",
+      "hover",
+      "tripleSpace",
+      "subtitles",
+      "pageCaptions",
+      "captionPreload",
+      "skipTarget",
+      "enhance",
+      "cache",
+      "autoTranslate"
+    ])
+      typeof value[key] == "boolean" && (result[key] = value[key]);
+    if (record(value.profiles))
+      for (let id of engineIds) {
+        let p3 = value.profiles[id];
+        if (!record(p3)) continue;
+        let url = clean(p3.url, 1024);
+        result.profiles[id] = {
+          url: engine(id).custom && validEndpoint(url) ? url : void 0,
+          model: clean(p3.model, 128) || void 0,
+          region: clean(p3.region, 64) || void 0,
+          guide: supportsPrompt(id) && clean(p3.guide, 500) || void 0,
+          context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
+          pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
+          selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
+        };
+      }
+    if (Array.isArray(value.rules))
+      for (let raw of value.rules.slice(0, 500)) {
+        if (!record(raw)) continue;
+        let domain = normalizeDomain(clean(raw.domain));
+        !domain || result.rules.some((r3) => r3.domain === domain) || result.rules.push({
+          domain,
+          action: pick(["auto", "never", "manual"], raw.action, "manual"),
+          include: clean(raw.include, 512),
+          exclude: clean(raw.exclude, 512),
+          captionSelector: clean(raw.captionSelector, 256) || void 0,
+          style: translationStyles.find((v3) => v3 === raw.style),
+          target: langCodes.includes(raw.target) ? raw.target : void 0,
+          disableShortcuts: raw.disableShortcuts === !0 ? !0 : void 0
+        });
+      }
+    if (record(value.shortcuts) && (typeof value.shortcuts.enabled == "boolean" && (result.shortcuts.enabled = value.shortcuts.enabled), record(value.shortcuts.bindings)))
+      for (let cmd of userscriptCommands) {
+        let raw = value.shortcuts.bindings[cmd];
+        if (raw === "") result.shortcuts.bindings[cmd] = "";
+        else if (typeof raw == "string") {
+          let normalized = normalizeShortcut(raw);
+          normalized && (result.shortcuts.bindings[cmd] = normalized);
+        }
+      }
+    if (Array.isArray(value.glossarySets))
+      for (let raw of value.glossarySets.slice(0, 100)) {
+        if (!record(raw)) continue;
+        let id = clean(raw.id, 64), name = clean(raw.name, 60);
+        !id || !name || result.glossarySets.some((set) => set.id === id) || result.glossarySets.push({
+          id,
+          name,
+          enabled: raw.enabled !== !1
+        });
+      }
+    let validSetIds = new Set(result.glossarySets.map((set) => set.id));
+    if (Array.isArray(value.glossary))
+      for (let raw of value.glossary.slice(0, 2e3)) {
+        if (!record(raw)) continue;
+        let from = clean(raw.from, 100), doNotTranslate = raw.doNotTranslate === !0 ? !0 : void 0, to = doNotTranslate ? "" : clean(raw.to, 200);
+        if (!from || !doNotTranslate && !to) continue;
+        let setId = clean(raw.setId, 64), term = {
+          from,
+          to,
+          target: langCodes.includes(raw.target) ? raw.target : void 0
+        };
+        raw.caseSensitive === !0 && (term.caseSensitive = !0), doNotTranslate && (term.doNotTranslate = !0), raw.enabled === !1 && (term.enabled = !1), setId && validSetIds.has(setId) && (term.setId = setId), result.glossary.push(term);
+      }
+    return result;
+  }
+  function portable(settings) {
+    let { profiles, provider, connectionId, ...rest } = settings;
+    return rest;
+  }
+  function importPreferences(input, current3) {
+    if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
+    let s3 = normalizeSettings({
+      ...input.preferences,
+      profiles: current3.profiles,
+      provider: current3.provider
+    });
+    return s3.rules = s3.rules.map((r3) => ({
+      ...r3,
+      action: r3.action === "auto" ? "manual" : r3.action,
+      // A remote settings file cannot convert page text into an automatic caption feed.
+      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
+    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.autoTranslate = current3.autoTranslate, s3.shortcuts = current3.shortcuts, s3.minuteLimits = current3.minuteLimits, s3;
+  }
+  function choose(s3, zh2, en) {
+    return s3.locale === "zh" ? zh2 : en;
+  }
+  var GLOSSARY_LIMIT = 2e3;
+  function termKey(term) {
+    return (term.caseSensitive ? "S:" + term.from : "I:" + term.from.toLowerCase()) + "→" + (term.target ?? "*") + "@" + (term.setId ?? "");
+  }
+  function validateTerm(raw, glossarySets = []) {
+    if (!record(raw)) throw new Error("invalid");
+    if (typeof raw.from != "string") throw new Error("invalid");
+    let from = raw.from.trim();
+    if (!from) throw new Error("empty");
+    if (from.length > 100) throw new Error("length");
+    let doNotTranslate = raw.doNotTranslate === !0, to = "";
+    if (!doNotTranslate) {
+      if (typeof raw.to != "string") throw new Error("invalid");
+      if (to = raw.to.trim(), !to) throw new Error("empty");
+      if (to.length > 200) throw new Error("length");
+    }
+    let target;
+    if (raw.target !== void 0 && raw.target !== "") {
+      if (typeof raw.target != "string" || !langCodes.includes(raw.target))
+        throw new Error("invalid");
+      target = raw.target;
+    }
+    let setId;
+    if (raw.setId !== void 0 && raw.setId !== "") {
+      if (typeof raw.setId != "string") throw new Error("invalid");
+      let trimmed = raw.setId.trim();
+      if (trimmed) {
+        if (!glossarySets.some((set) => set.id === trimmed)) throw new Error("invalid");
+        setId = trimmed;
+      }
+    }
+    let term = { from, to };
+    return target && (term.target = target), raw.caseSensitive === !0 && (term.caseSensitive = !0), doNotTranslate && (term.doNotTranslate = !0), raw.enabled === !1 && (term.enabled = !1), setId && (term.setId = setId), term;
+  }
+  function mergeTerms(existing, added, max2 = GLOSSARY_LIMIT) {
+    let merged = /* @__PURE__ */ new Map();
+    for (let term of existing) merged.set(termKey(term), term);
+    for (let term of added) {
+      let key = termKey(term);
+      merged.delete(key), merged.set(key, term);
+    }
+    if (merged.size > max2) throw new Error("large");
+    return [...merged.values()];
+  }
+  function findTermConflicts(draft, glossary, glossarySets = [], excludeKey = "") {
+    let from = draft.from.trim();
+    if (!from || draft.enabled === !1) return [];
+    let disabledSets = /* @__PURE__ */ new Set();
+    for (let set of glossarySets) set.enabled || disabledSets.add(set.id);
+    if (draft.setId && disabledSets.has(draft.setId)) return [];
+    let draftLower = from.toLowerCase(), draftExact = draft.caseSensitive === !0, draftRank = (draftExact ? 2 : 0) + (draft.target ? 1 : 0), conflicts = [];
+    for (let other of glossary) {
+      if (other.enabled === !1 || other.setId && disabledSets.has(other.setId) || excludeKey && termKey(other) === excludeKey || other.from.toLowerCase() !== draftLower) continue;
+      let otherExact = other.caseSensitive === !0;
+      if (draftExact && otherExact && other.from !== from || draft.target && other.target && draft.target !== other.target) continue;
+      let otherRank = (otherExact ? 2 : 0) + (other.target ? 1 : 0);
+      draftRank === otherRank ? conflicts.push({ kind: "duplicate", other }) : otherRank > draftRank ? conflicts.push({ kind: "shadowed", other }) : conflicts.push({ kind: "shadows", other });
+    }
+    return conflicts;
+  }
+
+  // src/shared/state.ts
+  function signature(s3) {
+    return JSON.stringify([s3.provider, endpoint(s3.provider, s3.profiles[s3.provider])]);
+  }
+  function secret(state, id) {
+    return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]));
+  }
+  function boundKey(vault, id, url) {
+    let entry2 = vault?.[id];
+    return entry2 && entry2.url === url && typeof entry2.key == "string" ? entry2.key : void 0;
+  }
+  function approved(state) {
+    return state.settings.provider === "native" || signature(state.settings) === state.approved;
+  }
+  function publicConfig(state) {
+    return {
+      settings: { ...state.settings, connectionId: state.connectionId },
+      approved: approved(state),
+      configured: engineIds.filter((id) => !!secret(state, id))
+    };
+  }
+  function uniqueId() {
+    return crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(
+      ""
+    );
+  }
+  function withSettings(state, { patch, secret: key, approve }, revoke = !1) {
+    let settings = normalizeSettings({ ...state.settings, ...patch }), id = settings.provider, url = endpoint(id, settings.profiles[id]), vault = { ...state.vault };
+    for (let engineId of engineIds)
+      endpoint(engineId, settings.profiles[engineId]) !== vault[engineId]?.url && delete vault[engineId];
+    if (key !== void 0) {
+      if (typeof key != "string" || key.length > 4096 || /[\r\n]/.test(key)) throw new Error("key");
+      key.trim() ? vault[id] = { key: key.trim(), url } : delete vault[id];
+    }
+    let changed = revoke || key !== void 0 || signature(state.settings) !== signature(settings) || JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id]), next = {
+      settings,
+      vault,
+      approved: approve ? signature(settings) : changed ? "" : state.approved,
+      connectionId: changed ? uniqueId() : state.connectionId
+    };
+    if (approve && !engine(id).free && !secret(next, id)) throw new Error("key");
+    return next;
+  }
+  function withBookmark(bookmarks, data) {
+    let { original, translation, source, target } = data;
+    if (!original?.trim() || !translation?.trim()) throw new Error("empty");
+    if (original.length > 5e3 || translation.length > 1e4) throw new Error("length");
+    let prior = bookmarks.filter((i4) => i4.original !== original || i4.target !== target), items = [
+      { original, translation, source, target, id: uniqueId(), created: Date.now() },
+      ...prior
+    ];
+    if (items.length > 2e3 || JSON.stringify(items).length > 2e6) throw new Error("large");
+    return items;
+  }
+  function withTerm(glossary, glossarySets, raw) {
+    let term = validateTerm(raw, glossarySets);
+    return mergeTerms(glossary, [term]);
   }
 
   // src/shared/errors.ts
@@ -2304,8 +2914,10 @@
     source,
     target
   }) {
-    let { t: t3, toast, error } = useSession(), [saved, setSaved] = s2(!1);
-    y2(() => setSaved(!1), [original, result, target]);
+    let { s: s3, t: t3, save, toast, error } = useSession(), [saved, setSaved] = s2(!1), [capturing, setCapturing] = s2(!1), [captured, setCaptured] = s2(!1), [from, setFrom] = s2(""), [to, setTo] = s2(""), [doNotTranslate, setDoNotTranslate] = s2(!1), [caseSensitive, setCaseSensitive] = s2(!1);
+    y2(() => {
+      setSaved(!1), setCaptured(!1), setCapturing(!1);
+    }, [original, result, target]);
     async function copy() {
       try {
         await navigator.clipboard.writeText(result), toast(t3("译文已复制", "Translation copied"));
@@ -2320,30 +2932,132 @@
         error(e3);
       }
     }
-    return /* @__PURE__ */ a3("div", { class: "actions", children: [
-      "speechSynthesis" in window && /* @__PURE__ */ a3(
-        "button",
+    function openCapture() {
+      if (capturing) {
+        setCapturing(!1);
+        return;
+      }
+      setFrom(original.trim().slice(0, 100)), setTo(result.trim().slice(0, 200)), setDoNotTranslate(!1), setCaseSensitive(!1), setCapturing(!0);
+    }
+    async function saveTerm() {
+      try {
+        let entry2 = {
+          from: from.trim(),
+          to: doNotTranslate ? "" : to.trim(),
+          target,
+          ...caseSensitive ? { caseSensitive: !0 } : {},
+          ...doNotTranslate ? { doNotTranslate: !0 } : {}
+        }, glossary = withTerm(s3.glossary, s3.glossarySets ?? [], entry2);
+        await save({ glossary }), setCaptured(!0), setCapturing(!1), toast(t3("术语已保存", "Term saved"));
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    let canSaveTerm = !!from.trim() && (doNotTranslate || !!to.trim());
+    return /* @__PURE__ */ a3("div", { class: "actions-box", children: [
+      /* @__PURE__ */ a3("div", { class: "actions", children: [
+        "speechSynthesis" in window && /* @__PURE__ */ a3(
+          "button",
+          {
+            class: "icon-button",
+            title: t3("朗读译文", "Read translation aloud"),
+            onClick: () => {
+              let u3 = new SpeechSynthesisUtterance(result);
+              u3.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(u3);
+            },
+            children: /* @__PURE__ */ a3(Volume2, { size: 17 })
+          }
+        ),
+        /* @__PURE__ */ a3(
+          "button",
+          {
+            class: "icon-button",
+            title: t3("收藏译文", "Save translation"),
+            disabled: saved,
+            onClick: remember2,
+            children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
+          }
+        ),
+        /* @__PURE__ */ a3(
+          "button",
+          {
+            class: "icon-button",
+            type: "button",
+            title: t3("添加到术语库", "Add to glossary"),
+            "aria-label": t3("添加到术语库", "Add to glossary"),
+            "aria-expanded": capturing,
+            onClick: openCapture,
+            children: /* @__PURE__ */ a3(BookPlus, { size: 17 })
+          }
+        ),
+        /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
+      ] }),
+      capturing && /* @__PURE__ */ a3(
+        "form",
         {
-          class: "icon-button",
-          title: t3("朗读译文", "Read translation aloud"),
-          onClick: () => {
-            let u3 = new SpeechSynthesisUtterance(result);
-            u3.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(u3);
+          class: "term-capture",
+          onSubmit: (e3) => {
+            e3.preventDefault(), saveTerm();
           },
-          children: /* @__PURE__ */ a3(Volume2, { size: 17 })
+          children: [
+            /* @__PURE__ */ a3("div", { class: "term-capture-fields", children: [
+              /* @__PURE__ */ a3(
+                "input",
+                {
+                  value: from,
+                  maxLength: 100,
+                  placeholder: t3("原词", "Source term"),
+                  "aria-label": t3("原词", "Source term"),
+                  onInput: (e3) => setFrom(e3.currentTarget.value)
+                }
+              ),
+              /* @__PURE__ */ a3(
+                "input",
+                {
+                  value: doNotTranslate ? "" : to,
+                  maxLength: 200,
+                  disabled: doNotTranslate,
+                  placeholder: doNotTranslate ? t3("保持原文不变", "Kept unchanged") : t3("指定译法", "Translation"),
+                  "aria-label": t3("指定译法", "Translation"),
+                  onInput: (e3) => setTo(e3.currentTarget.value)
+                }
+              )
+            ] }),
+            /* @__PURE__ */ a3("div", { class: "term-capture-foot", children: [
+              /* @__PURE__ */ a3("div", { class: "term-options", children: [
+                /* @__PURE__ */ a3("div", { class: "term-toggle", children: [
+                  /* @__PURE__ */ a3(
+                    Toggle,
+                    {
+                      label: t3("保持原文", "Keep unchanged"),
+                      checked: doNotTranslate,
+                      onChange: (checked) => {
+                        setDoNotTranslate(checked), checked && setTo("");
+                      }
+                    }
+                  ),
+                  /* @__PURE__ */ a3("span", { children: t3("保持原文", "Keep unchanged") })
+                ] }),
+                /* @__PURE__ */ a3("div", { class: "term-toggle", children: [
+                  /* @__PURE__ */ a3(
+                    Toggle,
+                    {
+                      label: t3("区分大小写", "Case-sensitive"),
+                      checked: caseSensitive,
+                      onChange: setCaseSensitive
+                    }
+                  ),
+                  /* @__PURE__ */ a3("span", { children: t3("区分大小写", "Case-sensitive") })
+                ] })
+              ] }),
+              /* @__PURE__ */ a3("div", { class: "button-group", children: [
+                /* @__PURE__ */ a3("button", { type: "button", class: "secondary", onClick: () => setCapturing(!1), children: t3("取消", "Cancel") }),
+                /* @__PURE__ */ a3("button", { type: "submit", class: "primary", disabled: !canSaveTerm, children: captured ? t3("更新术语", "Update term") : t3("保存术语", "Save term") })
+              ] })
+            ] })
+          ]
         }
-      ),
-      /* @__PURE__ */ a3(
-        "button",
-        {
-          class: "icon-button",
-          title: t3("收藏译文", "Save translation"),
-          disabled: saved,
-          onClick: remember2,
-          children: /* @__PURE__ */ a3(Star, { size: 17, fill: saved ? "currentColor" : "none" })
-        }
-      ),
-      /* @__PURE__ */ a3("button", { class: "icon-button", title: t3("复制译文", "Copy translation"), onClick: copy, children: /* @__PURE__ */ a3(Copy, { size: 17 }) })
+      )
     ] });
   }
   function download(blob, name) {
@@ -2352,425 +3066,6 @@
   }
   function downloadJSON(value, name) {
     download(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
-  }
-
-  // src/shared/shortcuts.ts
-  var extensionCommands = [
-    "toggle",
-    "full",
-    "selection",
-    "input",
-    "captions",
-    "screenshot",
-    "mode"
-  ], userscriptCommands = [
-    "toggle",
-    "full",
-    "selection",
-    "input",
-    "captions",
-    "mode",
-    "panel"
-  ], modifierOrder = ["Ctrl", "Alt", "Shift", "Meta"], specialKeyToCode = {
-    Space: "Space",
-    Enter: "Enter",
-    Tab: "Tab",
-    Backspace: "Backspace",
-    Delete: "Delete",
-    Insert: "Insert",
-    Home: "Home",
-    End: "End",
-    PageUp: "PageUp",
-    PageDown: "PageDown",
-    ArrowUp: "ArrowUp",
-    ArrowDown: "ArrowDown",
-    ArrowLeft: "ArrowLeft",
-    ArrowRight: "ArrowRight",
-    Comma: "Comma",
-    Period: "Period",
-    Slash: "Slash",
-    Backslash: "Backslash",
-    Minus: "Minus",
-    Equal: "Equal",
-    BracketLeft: "BracketLeft",
-    BracketRight: "BracketRight",
-    Semicolon: "Semicolon",
-    Quote: "Quote",
-    Backquote: "Backquote"
-  }, specialKeyLabels = {
-    ArrowUp: "↑",
-    ArrowDown: "↓",
-    ArrowLeft: "←",
-    ArrowRight: "→",
-    Comma: ",",
-    Period: ".",
-    Slash: "/",
-    Backslash: "\\",
-    Minus: "-",
-    Equal: "=",
-    BracketLeft: "[",
-    BracketRight: "]",
-    Semicolon: ";",
-    Quote: "'",
-    Backquote: "`"
-  }, bareModifierKeys = /* @__PURE__ */ new Set([
-    "Control",
-    "Shift",
-    "Alt",
-    "Meta",
-    "AltGraph",
-    "CapsLock",
-    "NumLock",
-    "ScrollLock"
-  ]), reservedNonMac = /* @__PURE__ */ new Set([
-    "Ctrl+A",
-    "Ctrl+C",
-    "Ctrl+F",
-    "Ctrl+H",
-    "Ctrl+J",
-    "Ctrl+L",
-    "Ctrl+N",
-    "Ctrl+P",
-    "Ctrl+R",
-    "Ctrl+S",
-    "Ctrl+T",
-    "Ctrl+U",
-    "Ctrl+V",
-    "Ctrl+W",
-    "Ctrl+X",
-    "Ctrl+Y",
-    "Ctrl+Z",
-    "Ctrl+Tab",
-    "Ctrl+F4",
-    "Ctrl+F5",
-    "Ctrl+Shift+C",
-    "Ctrl+Shift+I",
-    "Ctrl+Shift+J",
-    "Ctrl+Shift+N",
-    "Ctrl+Shift+R",
-    "Ctrl+Shift+T",
-    "Ctrl+Shift+Tab",
-    "Alt+D",
-    "Alt+F4",
-    "Alt+Tab",
-    "Alt+Home",
-    "Alt+ArrowLeft",
-    "Alt+ArrowRight"
-  ]), reservedMac = /* @__PURE__ */ new Set([
-    "Meta+A",
-    "Meta+C",
-    "Meta+F",
-    "Meta+H",
-    "Meta+L",
-    "Meta+M",
-    "Meta+N",
-    "Meta+P",
-    "Meta+Q",
-    "Meta+R",
-    "Meta+S",
-    "Meta+T",
-    "Meta+V",
-    "Meta+W",
-    "Meta+X",
-    "Meta+Z",
-    "Meta+Tab",
-    "Meta+Shift+N",
-    "Meta+Shift+R",
-    "Meta+Shift+T",
-    "Alt+Meta+C",
-    "Alt+Meta+I",
-    "Alt+Meta+J",
-    "Ctrl+Tab",
-    "Alt+Tab",
-    "Alt+F4"
-  ]);
-  function isMacPlatform(platform = typeof navigator < "u" && (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent) || "") {
-    return /mac/i.test(platform);
-  }
-  function defaultUserscriptShortcut(cmd, mac = isMacPlatform()) {
-    let letter = {
-      toggle: "A",
-      full: "W",
-      selection: "Q",
-      input: "I",
-      panel: "S"
-    }[cmd];
-    return letter ? mac ? `Ctrl+Shift+${letter}` : `Alt+${letter}` : "";
-  }
-  function keyFromToken(token) {
-    let trimmed = token.trim();
-    return trimmed ? /^[a-z]$/i.test(trimmed) ? trimmed.toUpperCase() : /^[0-9]$/.test(trimmed) ? trimmed : /^F([1-9]|1[0-2])$/i.test(trimmed) ? trimmed.toUpperCase() : Object.keys(specialKeyToCode).find((k3) => k3.toLowerCase() === trimmed.toLowerCase()) ?? "" : "";
-  }
-  function keyFromCode(code) {
-    return /^Key[A-Z]$/.test(code) ? code.slice(3) : /^Digit[0-9]$/.test(code) ? code.slice(5) : /^F([1-9]|1[0-2])$/.test(code) || specialKeyToCode[code] ? code : "";
-  }
-  function codeFromKey(key) {
-    return /^[A-Z]$/.test(key) ? "Key" + key : /^[0-9]$/.test(key) ? "Digit" + key : /^F([1-9]|1[0-2])$/.test(key) ? key : specialKeyToCode[key] ?? "";
-  }
-  function modifierFromToken(token) {
-    switch (token.trim().toLowerCase()) {
-      case "ctrl":
-      case "control":
-      case "macctrl":
-        return "Ctrl";
-      case "alt":
-      case "option":
-        return "Alt";
-      case "shift":
-        return "Shift";
-      case "meta":
-      case "cmd":
-      case "command":
-        return "Meta";
-      default:
-        return "";
-    }
-  }
-  function isReservedShortcut(binding, mac = isMacPlatform()) {
-    return binding ? mac ? reservedMac.has(binding) : binding.startsWith("Meta+") || binding.includes("+Meta+") ? !0 : reservedNonMac.has(binding) : !1;
-  }
-  function normalizeShortcut(raw) {
-    if (typeof raw != "string") return "";
-    let trimmed = raw.trim();
-    if (!trimmed) return "";
-    let parts = trimmed.split("+").map((p3) => p3.trim()).filter(Boolean);
-    if (parts.length < 2) return "";
-    let mods = /* @__PURE__ */ new Set(), key = "";
-    for (let i4 = 0; i4 < parts.length; i4++) {
-      let mod = modifierFromToken(parts[i4]);
-      if (mod && i4 < parts.length - 1) {
-        mods.add(mod);
-        continue;
-      }
-      if (i4 === parts.length - 1) {
-        key = keyFromToken(parts[i4]);
-        continue;
-      }
-      return "";
-    }
-    return !key || !mods.has("Ctrl") && !mods.has("Alt") && !mods.has("Meta") ? "" : [...modifierOrder.filter((m3) => mods.has(m3)), key].join("+");
-  }
-  function parseShortcut(binding) {
-    let normalized = normalizeShortcut(binding);
-    if (!normalized) return null;
-    let parts = normalized.split("+"), key = parts[parts.length - 1], code = codeFromKey(key);
-    if (!code) return null;
-    let mods = new Set(parts.slice(0, -1));
-    return {
-      ctrl: mods.has("Ctrl"),
-      alt: mods.has("Alt"),
-      shift: mods.has("Shift"),
-      meta: mods.has("Meta"),
-      code
-    };
-  }
-  function eventToShortcut(e3, mac = isMacPlatform()) {
-    if (bareModifierKeys.has(e3.key)) return { ignore: !0 };
-    if (e3.getModifierState?.("AltGraph")) return { error: "unsupported" };
-    let key = keyFromCode(e3.code) || keyFromToken(e3.key);
-    if (!key) return { error: "unsupported" };
-    if (!e3.ctrlKey && !e3.altKey && !e3.metaKey) return { error: "modifier" };
-    let parts = [];
-    e3.ctrlKey && parts.push("Ctrl"), e3.altKey && parts.push("Alt"), e3.shiftKey && parts.push("Shift"), e3.metaKey && parts.push("Meta"), parts.push(key);
-    let shortcut = parts.join("+");
-    return isReservedShortcut(shortcut, mac) ? { error: "reserved" } : { shortcut };
-  }
-  function matchesShortcut(e3, binding) {
-    if (!binding || e3.getModifierState?.("AltGraph")) return !1;
-    let parsed = parseShortcut(binding);
-    return parsed ? e3.code === parsed.code && e3.ctrlKey === parsed.ctrl && e3.altKey === parsed.alt && e3.shiftKey === parsed.shift && e3.metaKey === parsed.meta : !1;
-  }
-  function effectiveUserscriptBinding(shortcuts, cmd, siteDisabled = !1, mac = isMacPlatform()) {
-    if (siteDisabled || shortcuts?.enabled === !1) return "";
-    let custom = shortcuts?.bindings?.[cmd];
-    if (custom === "") return "";
-    if (typeof custom == "string") {
-      let binding = normalizeShortcut(custom);
-      return isReservedShortcut(binding, mac) ? "" : binding;
-    }
-    return defaultUserscriptShortcut(cmd, mac);
-  }
-  function matchUserscriptCommand(e3, shortcuts, siteDisabled = !1, mac = isMacPlatform()) {
-    if (!(siteDisabled || shortcuts?.enabled === !1))
-      for (let cmd of userscriptCommands) {
-        let binding = effectiveUserscriptBinding(shortcuts, cmd, !1, mac);
-        if (binding && matchesShortcut(e3, binding)) return cmd;
-      }
-  }
-  function formatShortcutParts(binding, mac = isMacPlatform()) {
-    let trimmed = binding?.trim();
-    return trimmed ? trimmed.includes("+") ? trimmed.split("+").map((part) => {
-      let clean3 = part.trim();
-      return clean3 === "MacCtrl" ? "Ctrl" : clean3 === "Meta" ? mac ? "⌘" : "Meta" : specialKeyLabels[clean3] ?? clean3;
-    }).filter(Boolean) : [trimmed] : [];
-  }
-  function formatCompactShortcut(binding, mac = isMacPlatform()) {
-    let parts = formatShortcutParts(binding, mac);
-    return parts.length ? parts.join(" ") : "";
-  }
-  function formatShortcutText(binding, mac = isMacPlatform()) {
-    let parts = formatShortcutParts(binding, mac);
-    return parts.length ? parts.join("+") : "";
-  }
-  async function readExtensionCommands() {
-    return {};
-  }
-
-  // src/shared/settings.ts
-  var translationStyles = ["line", "tint", "plain", "underline", "blur"];
-  function defaults(locale = "zh") {
-    let chinese = locale.toLowerCase().startsWith("zh");
-    return {
-      provider: "google",
-      profiles: {},
-      minuteLimits: {},
-      source: "auto",
-      target: chinese ? "zh-CN" : "en",
-      writing: chinese ? "en" : "zh-CN",
-      mode: "dual",
-      scope: "article",
-      style: "line",
-      scale: 100,
-      accent: "#078373",
-      theme: "system",
-      locale: chinese ? "zh" : "en",
-      tone: "natural",
-      floating: !0,
-      selection: !0,
-      hover: !1,
-      hoverKey: "Alt",
-      tripleSpace: !1,
-      subtitles: !1,
-      pageCaptions: !0,
-      captionPreload: !0,
-      captionScale: 100,
-      skipTarget: !0,
-      enhance: !0,
-      cache: !0,
-      autoTranslate: !1,
-      rules: [],
-      glossary: [],
-      shortcuts: { enabled: !0, bindings: {} }
-    };
-  }
-  function pick(list, value, fallback) {
-    return list.includes(value) ? value : fallback;
-  }
-  function clamp(value, min, max2, fallback = 100) {
-    return Number.isFinite(value) ? Math.max(min, Math.min(max2, Math.round(value))) : fallback;
-  }
-  function record(v3) {
-    return !!v3 && typeof v3 == "object" && !Array.isArray(v3);
-  }
-  function clean(s3, max2 = 300) {
-    return typeof s3 == "string" ? s3.trim().slice(0, max2) : "";
-  }
-  function normalizeDomain(raw) {
-    let input = raw.trim().toLowerCase(), wildcard = input.startsWith("*.");
-    try {
-      let value = wildcard ? input.slice(2) : input, url = new URL(value.includes("://") ? value : "https://" + value);
-      return !/^https?:$/.test(url.protocol) || url.username || url.password || url.hostname.includes("*") || !/^[a-z0-9_.-]+$|^\[[a-f0-9:]+\]$/.test(url.hostname) || wildcard && !url.hostname.includes(".") ? "" : (wildcard ? "*." : "") + url.hostname;
-    } catch {
-      return "";
-    }
-  }
-  function matchingRule(rules, host) {
-    let name = host.toLowerCase();
-    return rules.find((rule) => rule.domain === name) ?? rules.filter((r3) => r3.domain.startsWith("*.") && name.endsWith(r3.domain.slice(1))).sort((a4, b) => b.domain.length - a4.domain.length)[0];
-  }
-  function normalizeSettings(value, locale = "zh") {
-    let result = defaults(locale);
-    if (!record(value)) return result;
-    if (result.provider = pick(engineIds, value.provider, result.provider), result.source = pick(["auto", ...langCodes], value.source, result.source), result.target = pick(langCodes, value.target, result.target), result.writing = pick(langCodes, value.writing, result.writing), result.mode = pick(["dual", "only"], value.mode, result.mode), result.scope = pick(["article", "full"], value.scope, result.scope), result.style = pick(translationStyles, value.style, result.style), result.hoverKey = pick(["Alt", "Shift", "Control"], value.hoverKey, result.hoverKey), result.theme = pick(["system", "light", "dark"], value.theme, result.theme), result.locale = pick(["zh", "en"], value.locale, result.locale), result.tone = pick(["natural", "academic", "concise", "literal"], value.tone, result.tone), result.accent = typeof value.accent == "string" && /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : result.accent, result.scale = clamp(value.scale, 70, 160), result.captionScale = clamp(value.captionScale, 70, 180), record(value.minuteLimits))
-      for (let id of ["google", "bing"]) {
-        let n2 = value.minuteLimits[id];
-        typeof n2 == "number" && Number.isSafeInteger(n2) && n2 > 0 && (result.minuteLimits[id] = n2);
-      }
-    for (let key of [
-      "floating",
-      "selection",
-      "hover",
-      "tripleSpace",
-      "subtitles",
-      "pageCaptions",
-      "captionPreload",
-      "skipTarget",
-      "enhance",
-      "cache",
-      "autoTranslate"
-    ])
-      typeof value[key] == "boolean" && (result[key] = value[key]);
-    if (record(value.profiles))
-      for (let id of engineIds) {
-        let p3 = value.profiles[id];
-        if (!record(p3)) continue;
-        let url = clean(p3.url, 1024);
-        result.profiles[id] = {
-          url: engine(id).custom && validEndpoint(url) ? url : void 0,
-          model: clean(p3.model, 128) || void 0,
-          region: clean(p3.region, 64) || void 0,
-          guide: supportsPrompt(id) && clean(p3.guide, 500) || void 0,
-          context: supportsContext(id) && p3.context === !0 ? !0 : void 0,
-          pageContext: supportsContext(id) && p3.pageContext === !0 ? !0 : void 0,
-          selectionContext: supportsSelectionContext(id) && p3.selectionContext === !0 ? !0 : void 0
-        };
-      }
-    if (Array.isArray(value.rules))
-      for (let raw of value.rules.slice(0, 500)) {
-        if (!record(raw)) continue;
-        let domain = normalizeDomain(clean(raw.domain));
-        !domain || result.rules.some((r3) => r3.domain === domain) || result.rules.push({
-          domain,
-          action: pick(["auto", "never", "manual"], raw.action, "manual"),
-          include: clean(raw.include, 512),
-          exclude: clean(raw.exclude, 512),
-          captionSelector: clean(raw.captionSelector, 256) || void 0,
-          style: translationStyles.find((v3) => v3 === raw.style),
-          target: langCodes.includes(raw.target) ? raw.target : void 0,
-          disableShortcuts: raw.disableShortcuts === !0 ? !0 : void 0
-        });
-      }
-    if (record(value.shortcuts) && (typeof value.shortcuts.enabled == "boolean" && (result.shortcuts.enabled = value.shortcuts.enabled), record(value.shortcuts.bindings)))
-      for (let cmd of userscriptCommands) {
-        let raw = value.shortcuts.bindings[cmd];
-        if (raw === "") result.shortcuts.bindings[cmd] = "";
-        else if (typeof raw == "string") {
-          let normalized = normalizeShortcut(raw);
-          normalized && (result.shortcuts.bindings[cmd] = normalized);
-        }
-      }
-    if (Array.isArray(value.glossary))
-      for (let raw of value.glossary.slice(0, 2e3)) {
-        if (!record(raw)) continue;
-        let from = clean(raw.from, 100), to = clean(raw.to, 200);
-        from && to && result.glossary.push({
-          from,
-          to,
-          target: langCodes.includes(raw.target) ? raw.target : void 0
-        });
-      }
-    return result;
-  }
-  function portable(settings) {
-    let { profiles, provider, connectionId, ...rest } = settings;
-    return rest;
-  }
-  function importPreferences(input, current3) {
-    if (!record(input) || input.version !== 1 || !record(input.preferences)) throw new Error("invalid");
-    let s3 = normalizeSettings({
-      ...input.preferences,
-      profiles: current3.profiles,
-      provider: current3.provider
-    });
-    return s3.rules = s3.rules.map((r3) => ({
-      ...r3,
-      action: r3.action === "auto" ? "manual" : r3.action,
-      // A remote settings file cannot convert page text into an automatic caption feed.
-      captionSelector: current3.subtitles ? void 0 : r3.captionSelector
-    })), s3.hover = current3.hover, s3.hoverKey = current3.hoverKey, s3.tripleSpace = current3.tripleSpace, s3.subtitles = current3.subtitles, s3.pageCaptions = current3.pageCaptions, s3.captionPreload = current3.captionPreload, s3.autoTranslate = current3.autoTranslate, s3.shortcuts = current3.shortcuts, s3.minuteLimits = current3.minuteLimits, s3;
-  }
-  function choose(s3, zh2, en) {
-    return s3.locale === "zh" ? zh2 : en;
   }
 
   // src/ui/preferences.tsx
@@ -3654,29 +3949,81 @@
       )
     ] });
   }
-  function fields(term) {
-    return term.from.toLowerCase() + "→" + (term.target ?? "*");
-  }
-  function merge(terms, added) {
-    let merged = /* @__PURE__ */ new Map();
-    for (let term of [...terms, ...added]) merged.set(fields(term), term);
-    if (merged.size > 2e3) throw new Error("large");
-    return [...merged.values()];
+  function newSetId() {
+    return crypto.randomUUID?.() ?? "set-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
   }
   function Glossary() {
-    let { s: s3, t: t3, save, toast, error } = useSession(), empty = { from: "", to: "" }, [term, set] = s2(empty), [edit, editKey] = s2(""), [query, filter] = s2(""), [limit, more] = s2(40), input = _2(null), match = s3.glossary.filter(
-      (g3) => (g3.from + " " + g3.to).toLowerCase().includes(query.toLowerCase())
-    );
+    let { s: s3, t: t3, save, toast, error } = useSession(), empty = { from: "", to: "" }, [term, set] = s2(empty), [edit, editKey] = s2(""), [query, filter] = s2(""), [activeSet, setActiveSet] = s2("all"), [setName, setSetName] = s2(""), [limit, more] = s2(40), input = _2(null), sets = s3.glossarySets ?? [], setById = new Map(sets.map((item) => [item.id, item])), conflicts = findTermConflicts(term, s3.glossary, sets, edit), match = s3.glossary.filter((g3) => {
+      if (activeSet === "default" && g3.setId || activeSet !== "all" && activeSet !== "default" && g3.setId !== activeSet) return !1;
+      let setLabel = g3.setId ? setById.get(g3.setId)?.name ?? "" : "";
+      return (g3.from + " " + g3.to + " " + setLabel).toLowerCase().includes(query.toLowerCase());
+    }), canSubmit = !!term.from.trim() && (!!term.doNotTranslate || !!term.to.trim());
     async function submit() {
       try {
-        let entry2 = { ...term, from: term.from.trim(), to: term.to.trim() };
-        if (!entry2.from || !entry2.to) return;
-        await save({
-          glossary: merge(
-            s3.glossary.filter((g3) => fields(g3) !== edit),
+        let from = term.from.trim(), doNotTranslate = term.doNotTranslate === !0 ? !0 : void 0, to = doNotTranslate ? "" : term.to.trim();
+        if (!from || !doNotTranslate && !to) return;
+        let entry2 = { from, to };
+        term.target && (entry2.target = term.target), term.caseSensitive && (entry2.caseSensitive = !0), doNotTranslate && (entry2.doNotTranslate = !0), term.enabled === !1 && (entry2.enabled = !1), term.setId && setById.has(term.setId) && (entry2.setId = term.setId), await save({
+          glossary: mergeTerms(
+            s3.glossary.filter((g3) => termKey(g3) !== edit),
             [entry2]
           )
         }), editKey(""), set(empty), toast(t3("术语已保存，重新翻译后生效。", "Term saved. Translate again to apply it."));
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    async function addSet() {
+      let name = setName.trim().slice(0, 60);
+      if (name) {
+        if (sets.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+          toast(t3("已存在同名术语集", "A set with this name already exists"), !0);
+          return;
+        }
+        if (sets.length >= 100) {
+          error("large");
+          return;
+        }
+        try {
+          let next = { id: newSetId(), name, enabled: !0 };
+          await save({ glossarySets: [...sets, next] }), setSetName(""), toast(t3("术语集已创建", "Glossary set created"));
+        } catch (e3) {
+          error(e3);
+        }
+      }
+    }
+    async function toggleSet(id, enabled) {
+      try {
+        await save({
+          glossarySets: sets.map((item) => item.id === id ? { ...item, enabled } : item)
+        });
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    async function removeSet(id) {
+      try {
+        let nextSets = sets.filter((item) => item.id !== id), nextGlossary = s3.glossary.map((g3) => {
+          if (g3.setId !== id) return g3;
+          let { setId: _removed, ...rest } = g3;
+          return rest;
+        });
+        await save({ glossarySets: nextSets, glossary: nextGlossary }), activeSet === id && setActiveSet("all"), term.setId === id && set({ ...term, setId: void 0 });
+      } catch (e3) {
+        error(e3);
+      }
+    }
+    async function toggleTerm(targetTerm, enabled) {
+      try {
+        let nextGlossary = s3.glossary.map((g3) => {
+          if (g3 !== targetTerm) return g3;
+          if (enabled) {
+            let { enabled: _ignored, ...rest } = g3;
+            return rest;
+          }
+          return { ...g3, enabled: !1 };
+        });
+        await save({ glossary: nextGlossary });
       } catch (e3) {
         error(e3);
       }
@@ -3685,16 +4032,49 @@
       if (file)
         try {
           if (file.size > 2e6) throw new Error("large");
-          let text = await file.text(), data = file.name.endsWith(".json") ? JSON.parse(text) : text.split(/\r?\n/).filter((row) => row.trim()).map((row) => {
-            let [from, to, target] = row.split("	");
-            return { from, to, target: target || void 0 };
-          });
-          if (!Array.isArray(data) || !data.length || data.some(
-            (item) => !item || typeof item.from != "string" || typeof item.to != "string" || !item.from.trim() || !item.to.trim() || item.from.length > 100 || item.to.length > 200 || item.target && !langCodes.includes(item.target)
-          ))
-            throw new Error("invalid");
-          let clean3 = data.map(({ from, to, target }) => ({ from: from.trim(), to: to.trim(), target }));
-          await save({ glossary: merge(s3.glossary, clean3) }), toast(t3("术语已合并", "Glossary merged"));
+          let text = await file.text(), rawTerms, importedSets = [];
+          if (file.name.endsWith(".json")) {
+            let parsed = JSON.parse(text);
+            if (Array.isArray(parsed))
+              rawTerms = parsed;
+            else if (parsed && typeof parsed == "object" && Array.isArray(parsed.glossary)) {
+              rawTerms = parsed.glossary;
+              let rawSets = parsed.glossarySets;
+              if (Array.isArray(rawSets))
+                for (let item of rawSets.slice(0, 100)) {
+                  if (!item || typeof item != "object") continue;
+                  let id = typeof item.id == "string" ? item.id.trim().slice(0, 64) : "", name = typeof item.name == "string" ? item.name.trim().slice(0, 60) : "";
+                  id && name && !importedSets.some((x4) => x4.id === id) && importedSets.push({
+                    id,
+                    name,
+                    enabled: item.enabled !== !1
+                  });
+                }
+            } else
+              throw new Error("invalid");
+          } else
+            rawTerms = text.split(/\r?\n/).filter((row) => row.trim()).map((row) => {
+              let [from, to, target] = row.split("	");
+              return { from, to, target: target || void 0 };
+            });
+          if (!rawTerms.length) throw new Error("invalid");
+          let mergedSets = [...sets];
+          for (let item of importedSets)
+            !mergedSets.some((existing) => existing.id === item.id) && mergedSets.length < 100 && mergedSets.push(item);
+          let validSetIds = new Set(mergedSets.map((item) => item.id)), clean3 = rawTerms.map((item) => {
+            if (!item || typeof item != "object" || Array.isArray(item)) throw new Error("invalid");
+            let rec = item, rawSetId = typeof rec.setId == "string" ? rec.setId.trim() : "";
+            return validateTerm(
+              {
+                ...rec,
+                setId: rawSetId && validSetIds.has(rawSetId) ? rawSetId : void 0
+              },
+              mergedSets
+            );
+          }), patch = {
+            glossary: mergeTerms(s3.glossary, clean3)
+          };
+          mergedSets.length !== sets.length && (patch.glossarySets = mergedSets), await save(patch), toast(t3("术语已合并", "Glossary merged"));
         } catch (e3) {
           error(e3 instanceof Error && e3.message === "large" ? "large" : "invalid");
         }
@@ -3703,8 +4083,8 @@
       /* @__PURE__ */ a3("div", { class: "page-heading", children: /* @__PURE__ */ a3("div", { children: [
         /* @__PURE__ */ a3("h1", { children: t3("术语库", "Glossary") }),
         /* @__PURE__ */ a3("p", { children: t3(
-          "为名称、缩写或行业术语指定译法。相同词条优先使用目标语言匹配项。",
-          "Set translations for names and terminology. Language-specific entries take precedence."
+          "为名称、缩写或行业术语指定译法或保持原文，可按领域分组开关。",
+          "Set translations or keep terms unchanged, with case-sensitive rules and toggleable domain sets."
         ) })
       ] }) }),
       /* @__PURE__ */ a3("section", { class: "card stack", children: [
@@ -3726,7 +4106,10 @@
                     placeholder: "Open Translate",
                     required: !0,
                     maxLength: 100,
-                    onInput: (e3) => set({ ...term, from: e3.currentTarget.value })
+                    onInput: (e3) => {
+                      let value = e3.currentTarget.value;
+                      set((prev) => ({ ...prev, from: value }));
+                    }
                   }
                 )
               ] }),
@@ -3735,11 +4118,15 @@
                 /* @__PURE__ */ a3(
                   "input",
                   {
-                    value: term.to,
-                    placeholder: t3("开译", "Open Translate"),
-                    required: !0,
+                    value: term.doNotTranslate ? "" : term.to,
+                    placeholder: term.doNotTranslate ? t3("保持原文不变", "Kept unchanged") : t3("开译", "Open Translate"),
+                    required: !term.doNotTranslate,
+                    disabled: !!term.doNotTranslate,
                     maxLength: 200,
-                    onInput: (e3) => set({ ...term, to: e3.currentTarget.value })
+                    onInput: (e3) => {
+                      let value = e3.currentTarget.value;
+                      set((prev) => ({ ...prev, to: value }));
+                    }
                   }
                 )
               ] }),
@@ -3750,10 +4137,31 @@
                   {
                     class: "control",
                     value: term.target ?? "",
-                    onChange: (e3) => set({ ...term, target: e3.currentTarget.value || void 0 }),
+                    onChange: (e3) => {
+                      let value = e3.currentTarget.value || void 0;
+                      set((prev) => ({ ...prev, target: value }));
+                    },
                     children: [
                       /* @__PURE__ */ a3("option", { value: "", children: t3("所有语言", "All languages") }),
                       langCodes.map((lang) => /* @__PURE__ */ a3("option", { value: lang, children: languageName(lang, s3.locale) }, lang))
+                    ]
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ a3("label", { class: "field", children: [
+                t3("术语集", "Set"),
+                /* @__PURE__ */ a3(
+                  "select",
+                  {
+                    class: "control",
+                    value: term.setId ?? "",
+                    onChange: (e3) => {
+                      let value = e3.currentTarget.value || void 0;
+                      set((prev) => ({ ...prev, setId: value }));
+                    },
+                    children: [
+                      /* @__PURE__ */ a3("option", { value: "", children: t3("默认集", "Default set") }),
+                      sets.map((item) => /* @__PURE__ */ a3("option", { value: item.id, children: item.name }, item.id))
                     ]
                   }
                 )
@@ -3771,60 +4179,224 @@
                     children: /* @__PURE__ */ a3(X, { size: 16 })
                   }
                 ),
-                /* @__PURE__ */ a3("button", { class: "primary", disabled: !term.from.trim() || !term.to.trim(), type: "submit", children: [
+                /* @__PURE__ */ a3("button", { class: "primary", disabled: !canSubmit, type: "submit", children: [
                   /* @__PURE__ */ a3(Plus, { size: 16 }),
                   edit ? t3("保存", "Save") : t3("添加", "Add")
                 ] })
               ] })
             ]
           }
-        )
+        ),
+        /* @__PURE__ */ a3("div", { class: "term-options", children: [
+          /* @__PURE__ */ a3("div", { class: "term-toggle", children: [
+            /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3("保持原文", "Keep unchanged"),
+                checked: !!term.doNotTranslate,
+                onChange: (checked) => set((prev) => ({
+                  ...prev,
+                  doNotTranslate: checked ? !0 : void 0,
+                  to: checked ? "" : prev.to
+                }))
+              }
+            ),
+            /* @__PURE__ */ a3("span", { children: t3("保持原文", "Keep unchanged") })
+          ] }),
+          /* @__PURE__ */ a3("div", { class: "term-toggle", children: [
+            /* @__PURE__ */ a3(
+              Toggle,
+              {
+                label: t3("区分大小写", "Case-sensitive"),
+                checked: !!term.caseSensitive,
+                onChange: (checked) => set((prev) => ({ ...prev, caseSensitive: checked ? !0 : void 0 }))
+              }
+            ),
+            /* @__PURE__ */ a3("span", { children: t3("区分大小写", "Case-sensitive") })
+          ] })
+        ] }),
+        conflicts.length > 0 && /* @__PURE__ */ a3("div", { class: "term-warning", role: "status", children: [
+          /* @__PURE__ */ a3(TriangleExclamationPoint, { size: 16 }),
+          /* @__PURE__ */ a3("div", { children: conflicts[0].kind === "duplicate" ? t3(
+            `与已有启用规则“${conflicts[0].other.from}”冲突，保存后将覆盖或产生重复。`,
+            `Conflicts with active rule "${conflicts[0].other.from}" and will overwrite or duplicate it.`
+          ) : conflicts[0].kind === "shadowed" ? t3(
+            `已有更高优先级的启用规则“${conflicts[0].other.from}”，将优先于当前规则生效。`,
+            `An active higher-priority rule "${conflicts[0].other.from}" will take precedence over this rule.`
+          ) : t3(
+            `当前规则优先级更高，将覆盖已有启用规则“${conflicts[0].other.from}”的匹配。`,
+            `This rule has higher priority and will shadow the active rule "${conflicts[0].other.from}".`
+          ) })
+        ] })
+      ] }),
+      /* @__PURE__ */ a3("section", { class: "card stack", children: [
+        /* @__PURE__ */ a3("div", { class: "row", children: [
+          /* @__PURE__ */ a3("h2", { children: t3("领域术语集", "Domain sets") }),
+          /* @__PURE__ */ a3(
+            "form",
+            {
+              class: "set-create",
+              onSubmit: (e3) => {
+                e3.preventDefault(), addSet();
+              },
+              children: [
+                /* @__PURE__ */ a3(
+                  "input",
+                  {
+                    value: setName,
+                    maxLength: 60,
+                    placeholder: t3("新建术语集（如 Rust、医学）", "New set (e.g. Rust, Medicine)"),
+                    "aria-label": t3("新建术语集名称", "New glossary set name"),
+                    onInput: (e3) => setSetName(e3.currentTarget.value)
+                  }
+                ),
+                /* @__PURE__ */ a3("button", { class: "secondary", type: "submit", disabled: !setName.trim(), children: [
+                  /* @__PURE__ */ a3(FolderPlus, { size: 15 }),
+                  t3("新建集", "Add set")
+                ] })
+              ]
+            }
+          )
+        ] }),
+        /* @__PURE__ */ a3("div", { class: "term-sets", children: [
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "term-chip" + (activeSet === "all" ? " active" : ""),
+              onClick: () => setActiveSet("all"),
+              children: [
+                t3("全部", "All"),
+                " · ",
+                s3.glossary.length
+              ]
+            }
+          ),
+          /* @__PURE__ */ a3(
+            "button",
+            {
+              type: "button",
+              class: "term-chip" + (activeSet === "default" ? " active" : ""),
+              onClick: () => setActiveSet("default"),
+              children: [
+                t3("默认集", "Default"),
+                " · ",
+                s3.glossary.filter((g3) => !g3.setId).length
+              ]
+            }
+          ),
+          sets.map((item) => {
+            let count = s3.glossary.filter((g3) => g3.setId === item.id).length;
+            return /* @__PURE__ */ a3(
+              "div",
+              {
+                class: "term-set-pill" + (activeSet === item.id ? " active" : "") + (item.enabled ? "" : " off"),
+                children: [
+                  /* @__PURE__ */ a3(
+                    "button",
+                    {
+                      type: "button",
+                      class: "term-set-select",
+                      onClick: () => setActiveSet(activeSet === item.id ? "all" : item.id),
+                      children: [
+                        item.name,
+                        " · ",
+                        count
+                      ]
+                    }
+                  ),
+                  /* @__PURE__ */ a3(
+                    Toggle,
+                    {
+                      label: t3(`启用术语集 ${item.name}`, `Enable set ${item.name}`),
+                      checked: item.enabled,
+                      onChange: (checked) => {
+                        toggleSet(item.id, checked);
+                      }
+                    }
+                  ),
+                  /* @__PURE__ */ a3(
+                    "button",
+                    {
+                      type: "button",
+                      class: "icon-button",
+                      title: t3("删除术语集", "Delete set"),
+                      "aria-label": t3(`删除术语集 ${item.name}`, `Delete set ${item.name}`),
+                      onClick: () => {
+                        removeSet(item.id);
+                      },
+                      children: /* @__PURE__ */ a3(Trash, { size: 14 })
+                    }
+                  )
+                ]
+              },
+              item.id
+            );
+          })
+        ] })
       ] }),
       /* @__PURE__ */ a3("section", { class: "card stack", children: [
         /* @__PURE__ */ a3("div", { class: "row", children: [
           /* @__PURE__ */ a3("h2", { children: [
             t3("全部术语", "All terms"),
             " · ",
-            s3.glossary.length
+            match.length
           ] }),
           /* @__PURE__ */ a3(Query, { value: query, change: filter })
         ] }),
         !match.length && /* @__PURE__ */ a3("div", { class: "empty", children: [
           /* @__PURE__ */ a3(BookOpen, { size: 32 }),
-          /* @__PURE__ */ a3("b", { children: query ? t3("未找到匹配术语", "No matching terms") : t3("从第一个常用词开始", "Start with a frequently used term") }),
+          /* @__PURE__ */ a3("b", { children: query || activeSet !== "all" ? t3("未找到匹配术语", "No matching terms") : t3("从第一个常用词开始", "Start with a frequently used term") }),
           /* @__PURE__ */ a3("p", { children: t3(
-            "将原词和译法填成相同内容，即可保留原文。",
-            "Use the same text on both sides to keep it unchanged."
+            "开启“保持原文”可直接保护缩写或专有名词，无需重复填写译法。",
+            "Turn on Keep unchanged to protect acronyms or names without typing them twice."
           ) })
         ] }),
-        match.slice().reverse().slice(0, limit).map((g3) => /* @__PURE__ */ a3("div", { class: "term-item", children: [
-          /* @__PURE__ */ a3("span", { children: g3.from }),
-          /* @__PURE__ */ a3(ArrowRight, { size: 15 }),
-          /* @__PURE__ */ a3("b", { children: g3.to }),
-          /* @__PURE__ */ a3("small", { children: g3.target ? languageName(g3.target, s3.locale) : t3("所有语言", "All languages") }),
-          /* @__PURE__ */ a3("div", { class: "actions", children: [
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("编辑", "Edit"),
-                onClick: () => {
-                  set(g3), editKey(fields(g3)), scrollPanelToTop();
-                },
-                children: /* @__PURE__ */ a3(Pencil, { size: 16 })
-              }
-            ),
-            /* @__PURE__ */ a3(
-              "button",
-              {
-                class: "icon-button",
-                title: t3("移除", "Remove"),
-                onClick: () => save({ glossary: s3.glossary.filter((other) => other !== g3) }).catch(error),
-                children: /* @__PURE__ */ a3(Trash, { size: 16 })
-              }
-            )
-          ] })
-        ] }, fields(g3))),
+        match.slice().reverse().slice(0, limit).map((g3) => {
+          let itemSet = g3.setId ? setById.get(g3.setId) : void 0, off = g3.enabled === !1 || itemSet && !itemSet.enabled;
+          return /* @__PURE__ */ a3("div", { class: "term-item" + (off ? " disabled" : ""), children: [
+            /* @__PURE__ */ a3("span", { children: g3.from }),
+            /* @__PURE__ */ a3(ArrowRight, { size: 15 }),
+            /* @__PURE__ */ a3("b", { class: g3.doNotTranslate ? "term-keep" : void 0, children: g3.doNotTranslate ? t3("保持原文", "Keep unchanged") : g3.to }),
+            /* @__PURE__ */ a3("small", { class: "term-meta", children: [
+              /* @__PURE__ */ a3("span", { children: g3.target ? languageName(g3.target, s3.locale) : t3("所有语言", "All languages") }),
+              g3.caseSensitive && /* @__PURE__ */ a3("span", { class: "term-tag", children: "Aa" }),
+              itemSet && /* @__PURE__ */ a3("span", { class: "term-tag" + (itemSet.enabled ? "" : " off"), children: itemSet.name })
+            ] }),
+            /* @__PURE__ */ a3("div", { class: "actions", children: [
+              /* @__PURE__ */ a3(
+                Toggle,
+                {
+                  label: t3(`启用术语 ${g3.from}`, `Enable term ${g3.from}`),
+                  checked: g3.enabled !== !1,
+                  onChange: (checked) => {
+                    toggleTerm(g3, checked);
+                  }
+                }
+              ),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  class: "icon-button",
+                  title: t3("编辑", "Edit"),
+                  onClick: () => {
+                    set(g3), editKey(termKey(g3)), scrollPanelToTop();
+                  },
+                  children: /* @__PURE__ */ a3(Pencil, { size: 16 })
+                }
+              ),
+              /* @__PURE__ */ a3(
+                "button",
+                {
+                  class: "icon-button",
+                  title: t3("移除", "Remove"),
+                  onClick: () => save({ glossary: s3.glossary.filter((other) => other !== g3) }).catch(error),
+                  children: /* @__PURE__ */ a3(Trash, { size: 16 })
+                }
+              )
+            ] })
+          ] }, termKey(g3));
+        }),
         match.length > limit && /* @__PURE__ */ a3("button", { class: "link", onClick: () => more(limit + 40), children: t3("显示更多", "Show more") }),
         /* @__PURE__ */ a3(
           "input",
@@ -10928,7 +11500,7 @@
     let industry = tw ? "這行是不是要涼了？" : "这行是不是要凉了？", reply = hints?.includes("figurative") || figurativeTopic(input);
     return input.replace(question, (all, verb, noun) => {
       if (!career.test(noun) || food.test(noun)) return all;
-      let label = noun.trim().toLowerCase(), fields2 = {
+      let label = noun.trim().toLowerCase(), fields = {
         engineering: "搞工程",
         programming: tw ? "寫程式" : "写代码",
         coding: tw ? "寫程式" : "写代码",
@@ -10936,7 +11508,7 @@
         translation: tw ? "做翻譯" : "做翻译",
         writing: tw ? "寫作" : "写作"
       };
-      return Object.hasOwn(fields2, label) ? token(fields2[label] + industry) : (/^are$/i.test(verb) ? "Do " : "Does ") + noun + "still have a future?";
+      return Object.hasOwn(fields, label) ? token(fields[label] + industry) : (/^are$/i.test(verb) ? "Do " : "Does ") + noun + "still have a future?";
     }).replace(
       /\b(am I|are we|are you|are they) (?:really |so |totally )?cooked\?/gi,
       (all, subject2, index2, text) => {
@@ -11356,8 +11928,8 @@
   }
   function clarifyCredits(input, lookup) {
     if (input.length > 720 || !/\s[+·|]\s/u.test(input)) return input;
-    let fields2 = input.split(/(\s+[+·|]\s+)/u);
-    return fields2.length < 5 ? input : fields2.map((field, i4) => {
+    let fields = input.split(/(\s+[+·|]\s+)/u);
+    return fields.length < 5 ? input : fields.map((field, i4) => {
       if (i4 % 2) return field;
       let asset = field.match(
         /^(⟦\d+⟧)(?:'s|’s)? official ([\w-]+(?: [\w-]+){0,5}) \(from (?:their|its) (?:web)?site\)$/i
@@ -11435,21 +12007,27 @@
     }
     return buffer && output.push(buffer), output;
   }
-  var dictionaries = /* @__PURE__ */ new WeakMap();
-  function compile(glossary, target) {
-    let cache = dictionaries.get(glossary), existing = cache?.get(target);
+  var NO_SETS = [], dictionaries = /* @__PURE__ */ new WeakMap();
+  function compile(glossary, target, glossarySets) {
+    let setsKey = glossarySets ?? NO_SETS, bySets = dictionaries.get(glossary);
+    bySets || (bySets = /* @__PURE__ */ new WeakMap(), dictionaries.set(glossary, bySets));
+    let cache = bySets.get(setsKey), existing = cache?.get(target);
     if (existing) return existing;
-    cache || (cache = /* @__PURE__ */ new Map(), dictionaries.set(glossary, cache));
-    let terms = /* @__PURE__ */ new Map(), lengths = /* @__PURE__ */ new Map();
-    for (let { from, to, target: lang } of glossary) {
-      if (!from || lang && lang !== target) continue;
-      let key = from.toLowerCase();
-      (!terms.has(key) || lang) && terms.set(key, to);
+    cache || (cache = /* @__PURE__ */ new Map(), bySets.set(setsKey, cache));
+    let disabledSets = /* @__PURE__ */ new Set();
+    if (glossarySets)
+      for (let set of glossarySets) set.enabled || disabledSets.add(set.id);
+    let exact = /* @__PURE__ */ new Map(), folded = /* @__PURE__ */ new Map(), lengths = /* @__PURE__ */ new Map();
+    for (let term of glossary) {
+      let { from, to, target: lang, caseSensitive, doNotTranslate, enabled, setId } = term;
+      if (enabled === !1 || setId && disabledSets.has(setId) || !from || !doNotTranslate && !to || lang && lang !== target) continue;
+      let specific = !!lang, rule = { to, doNotTranslate: !!doNotTranslate, specific }, bucket = caseSensitive ? exact : folded, key = caseSensitive ? from : from.toLowerCase(), prev = bucket.get(key);
+      (!prev || specific && !prev.specific) && bucket.set(key, rule);
       let start = from[0].toLowerCase(), list = lengths.get(start) ?? [];
       list.includes(from.length) || list.push(from.length), lengths.set(start, list);
     }
     for (let list of lengths.values()) list.sort((a4, b) => b - a4);
-    let compiled = { lengths, terms };
+    let compiled = { lengths, exact, folded };
     return cache.size >= 3 && cache.delete(cache.keys().next().value), cache.set(target, compiled), compiled;
   }
   var reserved = /⟦\s*(\d+)\s*⟧|https?:\/\/[^\s⟦⟧<>，。！？]+|(?<![\w.+@-])[\w.+-]+@[\w.-]+\.\w+/giu, wordChar = /[\p{L}\p{M}\p{N}_]/u, word = (c3) => !!c3 && wordChar.test(c3) && !unspacedScript.test(c3);
@@ -11471,14 +12049,14 @@
     }
     return text[prev];
   }
-  function maskTerms(text, glossary, target, options) {
-    let { lengths, terms } = compile(glossary, target), chinese = !!options && (target === "zh-CN" || target === "zh-TW"), names = options ? modelAliases(text) : void 0, counter = 0, values = /* @__PURE__ */ new Map(), existing = new Set(Array.from(text.matchAll(marker), (m3) => m3[1])), token = (value) => {
+  function maskTerms(text, glossary, target, options, glossarySets) {
+    let { lengths, exact, folded } = compile(glossary, target, glossarySets), chinese = !!options && (target === "zh-CN" || target === "zh-TW"), names = options ? modelAliases(text) : void 0, counter = 0, values = /* @__PURE__ */ new Map(), existing = new Set(Array.from(text.matchAll(marker), (m3) => m3[1])), token = (value) => {
       for (; existing.has(String(counter)); ) counter++;
       let mark = `⟦${counter++}⟧`;
       return values.set(mark, value), mark;
     };
     function apply(input) {
-      if (!terms.size || !input) return input;
+      if (!exact.size && !folded.size || !input) return input;
       let cursor = 0, result = "";
       for (let i4 = 0; i4 < input.length; i4++) {
         if (word(codePointAtIndex(input, i4)) && word(codePointBefore(input, i4))) continue;
@@ -11488,9 +12066,9 @@
             let end = i4 + size2;
             if (end > input.length || word(codePointBefore(input, end)) && word(codePointAtIndex(input, end)))
               continue;
-            let value = terms.get(input.slice(i4, end).toLowerCase());
-            if (value !== void 0) {
-              result += input.slice(cursor, i4) + token(value), cursor = end, i4 = end - 1;
+            let raw = input.slice(i4, end), rule = exact.get(raw) ?? folded.get(raw.toLowerCase());
+            if (rule) {
+              result += input.slice(cursor, i4) + token(rule.doNotTranslate ? raw : rule.to), cursor = end, i4 = end - 1;
               break;
             }
           }
@@ -11635,9 +12213,9 @@
     let start = input.length - input.trimStart().length;
     return input.slice(0, start) + output.replace(marker, "⟦$1⟧") + input.slice(start + core.length);
   }
-  async function translateText(text, translate2, glossary, target, limit, options, webFrame, signal) {
+  async function translateText(text, translate2, glossary, target, limit, options, webFrame, signal, glossarySets) {
     if (signal?.aborted) throw new Error("cancelled");
-    let protection = maskTerms(text, glossary, target, options), { masked, restore: restore2, parts } = protection;
+    let protection = maskTerms(text, glossary, target, options, glossarySets), { masked, restore: restore2, parts } = protection;
     if (options?.webMT && (options.source === "auto" || options.source === "en") && (target === "zh-CN" || target === "zh-TW") && masked.includes("⟦")) {
       let headline = companyHeadline(masked, (key) => stripMarkers(restore2(key)));
       if (headline) return restore2(headline);
@@ -11683,15 +12261,15 @@
     let output = translated.join(""), body = parts.line ? connectChinese(output, parts.line) : output;
     return restore2(parts.prefix + body + parts.suffix);
   }
-  function contextExcerpt(previous, glossary, target) {
+  function contextExcerpt(previous, glossary, target, glossarySets) {
     if (typeof previous != "string" || previous.length > 3e4) return;
-    let { masked } = maskTerms(previous, glossary, target), plain = protectIdentities(masked.replace(marker, " "), () => " ");
+    let { masked } = maskTerms(previous, glossary, target, void 0, glossarySets), plain = protectIdentities(masked.replace(marker, " "), () => " ");
     return compact(plain).slice(-480).replace(/^[\uDC00-\uDFFF]/, "") || void 0;
   }
-  function selectionFrame(raw, text, glossary, target) {
+  function selectionFrame(raw, text, glossary, target, glossarySets) {
     if (!raw || typeof raw.before != "string" || typeof raw.after != "string" || raw.before.length + raw.after.length > 3e4 || text.length > 80 || /[@#⟦⟧\r\n]|https?:\/\//i.test(text) || /(?:https?:\/\/|[@#])\S*$/i.test(raw.before) || /^\S*@/.test(raw.after)) return;
     let strip = (value) => {
-      let { masked } = maskTerms(value, glossary, target);
+      let { masked } = maskTerms(value, glossary, target, void 0, glossarySets);
       return compact(protectIdentities(masked.replace(marker, " "), () => " "));
     }, before = strip(raw.before).slice(-120).replace(/^[\uDC00-\uDFFF]/, ""), after = strip(raw.after).slice(0, 120).replace(/[\uD800-\uDBFF]$/, "");
     return hasWords(before + after) ? { before, after } : void 0;
@@ -11818,7 +12396,8 @@
         3200,
         s3.enhance ? { source: src } : void 0,
         void 0,
-        signal
+        signal,
+        s3.glossarySets
       );
     } catch (e3) {
       throw signal?.aborted || isAbortError(e3) ? abortError() : e3 instanceof Error && preservedErrors.has(e3.message) ? e3 : new Error("native");
@@ -11838,7 +12417,7 @@
     return s3.provider === "native" ? withNativeGroup(
       group,
       (signal) => localTranslate(
-        { ...s3, glossary: [], enhance: !1 },
+        { ...s3, glossary: [], glossarySets: [], enhance: !1 },
         serviceSample,
         "en",
         target,
@@ -11882,61 +12461,6 @@
       source,
       target
     });
-  }
-
-  // src/shared/state.ts
-  function signature(s3) {
-    return JSON.stringify([s3.provider, endpoint(s3.provider, s3.profiles[s3.provider])]);
-  }
-  function secret(state, id) {
-    return boundKey(state.vault, id, endpoint(id, state.settings.profiles[id]));
-  }
-  function boundKey(vault, id, url) {
-    let entry2 = vault?.[id];
-    return entry2 && entry2.url === url && typeof entry2.key == "string" ? entry2.key : void 0;
-  }
-  function approved(state) {
-    return state.settings.provider === "native" || signature(state.settings) === state.approved;
-  }
-  function publicConfig(state) {
-    return {
-      settings: { ...state.settings, connectionId: state.connectionId },
-      approved: approved(state),
-      configured: engineIds.filter((id) => !!secret(state, id))
-    };
-  }
-  function uniqueId() {
-    return crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(
-      ""
-    );
-  }
-  function withSettings(state, { patch, secret: key, approve }, revoke = !1) {
-    let settings = normalizeSettings({ ...state.settings, ...patch }), id = settings.provider, url = endpoint(id, settings.profiles[id]), vault = { ...state.vault };
-    for (let engineId of engineIds)
-      endpoint(engineId, settings.profiles[engineId]) !== vault[engineId]?.url && delete vault[engineId];
-    if (key !== void 0) {
-      if (typeof key != "string" || key.length > 4096 || /[\r\n]/.test(key)) throw new Error("key");
-      key.trim() ? vault[id] = { key: key.trim(), url } : delete vault[id];
-    }
-    let changed = revoke || key !== void 0 || signature(state.settings) !== signature(settings) || JSON.stringify(settings.profiles[id]) !== JSON.stringify(state.settings.profiles[id]), next = {
-      settings,
-      vault,
-      approved: approve ? signature(settings) : changed ? "" : state.approved,
-      connectionId: changed ? uniqueId() : state.connectionId
-    };
-    if (approve && !engine(id).free && !secret(next, id)) throw new Error("key");
-    return next;
-  }
-  function withBookmark(bookmarks, data) {
-    let { original, translation, source, target } = data;
-    if (!original?.trim() || !translation?.trim()) throw new Error("empty");
-    if (original.length > 5e3 || translation.length > 1e4) throw new Error("length");
-    let prior = bookmarks.filter((i4) => i4.original !== original || i4.target !== target), items = [
-      { original, translation, source, target, id: uniqueId(), created: Date.now() },
-      ...prior
-    ];
-    if (items.length > 2e3 || JSON.stringify(items).length > 2e6) throw new Error("large");
-    return items;
   }
 
   // src/background/models.ts
@@ -15435,7 +15959,15 @@
           task.state = "waiting";
           return;
         }
-        if (this.s.enhance && translated.text === item.text && !hasWords(maskTerms(item.text, this.s.glossary, this.s.target, { source: this.s.source }).masked)) {
+        if (this.s.enhance && translated.text === item.text && !hasWords(
+          maskTerms(
+            item.text,
+            this.s.glossary,
+            this.s.target,
+            { source: this.s.source },
+            this.s.glossarySets
+          ).masked
+        )) {
           task.state = "done", this.feedback();
           return;
         }
@@ -15724,6 +16256,13 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
 .original{pointer-events:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;font-size:14px;line-height:1.5;max-height:45vh;overflow:hidden;border-radius:12px}
 .buttons{margin-top:15px}
 .buttons button{font-size:12px}
+.glossary-form{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.glossary-form input[type="text"]{width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:13px}
+.glossary-form input[type="text"]:disabled{opacity:.55;cursor:not-allowed}
+.glossary-checks{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.glossary-checks label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.glossary-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.glossary-actions button{font-size:12px}
 .toast{left:50%;bottom:38px;transform:translateX(-50%);background:#132b26;border:1px solid #ffffff2a;color:#fff;max-width:min(90vw,460px);padding:12px 19px;border-radius:13px;box-shadow:0 6px 26px #0e272414}
 .capture{inset:0;cursor:crosshair;touch-action:none;background:#0d291d44;color:white}
 .capture>div{position:absolute;outline:2px solid #65ffdb;box-shadow:0 0 0 100vmax #0c241c55;pointer-events:none}
@@ -15884,6 +16423,43 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
           } catch (err2) {
             this.error(err2);
           }
+        }), glossaryForm, glossaryBtn = button(this.t("术语", "Glossary"), () => {
+          if (glossaryForm) {
+            glossaryForm.remove(), glossaryForm = void 0, position(panel, rect);
+            return;
+          }
+          let form = element("div", "glossary-form"), fromInput = element("input");
+          fromInput.type = "text", fromInput.maxLength = 100, fromInput.value = text.trim().slice(0, 100), fromInput.placeholder = this.t("原词", "Source term"), fromInput.setAttribute("aria-label", this.t("原词", "Source term"));
+          let toInput = element("input");
+          toInput.type = "text", toInput.maxLength = 200, toInput.value = result.trim().slice(0, 200), toInput.placeholder = this.t("指定译法", "Translation"), toInput.setAttribute("aria-label", this.t("指定译法", "Translation"));
+          let checks = element("div", "glossary-checks"), dntLabel = element("label"), dntBox = element("input");
+          dntBox.type = "checkbox", dntBox.addEventListener("change", () => {
+            toInput.disabled = dntBox.checked, dntBox.checked ? (toInput.value = "", toInput.placeholder = this.t("保持原文不变", "Kept unchanged")) : toInput.placeholder = this.t("指定译法", "Translation");
+          }), dntLabel.append(dntBox, document.createTextNode(this.t("保持原文", "Keep unchanged")));
+          let csLabel = element("label"), csBox = element("input");
+          csBox.type = "checkbox", csLabel.append(csBox, document.createTextNode(this.t("区分大小写", "Case-sensitive"))), checks.append(dntLabel, csLabel);
+          let actions2 = element("div", "glossary-actions"), cancelBtn = button(this.t("取消", "Cancel"), () => {
+            form.remove(), glossaryForm = void 0, position(panel, rect);
+          }), submitBtn = button(
+            this.t("保存术语", "Save term"),
+            async () => {
+              let from = fromInput.value.trim(), to = dntBox.checked ? "" : toInput.value.trim();
+              if (!(!from || !dntBox.checked && !to))
+                try {
+                  await rpc("addTerm", {
+                    from,
+                    to,
+                    target,
+                    ...csBox.checked ? { caseSensitive: !0 } : {},
+                    ...dntBox.checked ? { doNotTranslate: !0 } : {}
+                  }), glossaryBtn.textContent = this.t("已加术语", "In glossary"), form.remove(), glossaryForm = void 0, position(panel, rect), this.info(this.t("术语已保存", "Term saved to glossary"));
+                } catch (err2) {
+                  this.error(err2);
+                }
+            },
+            "primary"
+          );
+          actions2.append(cancelBtn, submitBtn), form.append(fromInput, toInput, checks, actions2), panel.append(form), glossaryForm = form, position(panel, rect);
         });
         draft && buttons.append(
           button(
@@ -15893,7 +16469,7 @@ button:focus-visible{outline:2px solid #24af9b;outline-offset:2px}
             },
             "primary"
           )
-        ), buttons.append(copy, save), "speechSynthesis" in window && buttons.append(
+        ), buttons.append(copy, save, glossaryBtn), "speechSynthesis" in window && buttons.append(
           button(this.t("朗读", "Listen"), () => {
             let utterance = new SpeechSynthesisUtterance(result);
             utterance.lang = target, speechSynthesis.cancel(), speechSynthesis.speak(utterance);
@@ -17328,7 +17904,7 @@ registerProcessor(
       active2 = next;
       let changed = ["provider", "source", "target", "tone", "connectionId", "enhance"].some((key) => before.settings[key] !== s3[key]), rescan = before.rule?.include !== next.rule?.include || before.rule?.exclude !== next.rule?.exclude || before.rule?.captionSelector !== next.rule?.captionSelector || before.settings.scope !== s3.scope || before.settings.skipTarget !== s3.skipTarget, style = twitter && before.settings.locale !== s3.locale || before.settings.style !== s3.style || before.settings.scale !== s3.scale || before.settings.accent !== s3.accent || before.settings.mode !== s3.mode, resume = reader.running && rescan && !changed;
       voice && (next.blocked || !next.approved || changed || rescan || before.settings.mode !== s3.mode || before.settings.subtitles !== s3.subtitles) && stopVoice();
-      let resetCaptions = changed || rescan || before.settings.cache !== s3.cache || before.settings.captionPreload !== s3.captionPreload || JSON.stringify(before.settings.glossary) !== JSON.stringify(s3.glossary);
+      let resetCaptions = changed || rescan || before.settings.cache !== s3.cache || before.settings.captionPreload !== s3.captionPreload || JSON.stringify(before.settings.glossary) !== JSON.stringify(s3.glossary) || JSON.stringify(before.settings.glossarySets) !== JSON.stringify(s3.glossarySets);
       (next.blocked || !next.approved || changed || rescan) && (reader.stop(), (!resume || next.blocked || !next.approved) && (pageRequested = !1), (next.blocked || !next.approved || before.settings.connectionId !== s3.connectionId || before.settings.provider !== s3.provider) && manualCaptions && (manualCaptions = void 0), overlay.dismiss()), captions.settings = s3, captions.rule = next.rule, reader.rule = next.rule, reader.s = { ...s3, scope: reader.running ? reader.s.scope : s3.scope }, next.approved && !next.blocked && (resume || next.rule?.action === "auto" && (initial || before.rule?.action !== "auto") ? reader.start() : style && reader.restyle(reader.s)), before.settings.subtitles !== s3.subtitles && (manualCaptions = s3.subtitles ? void 0 : !1), syncCaptions(resetCaptions), update();
     }
     function authorized(run) {
@@ -17554,7 +18130,7 @@ registerProcessor(
         let response = await this.fetch(job, signal);
         return typeof response == "string" ? { text: response } : response;
       }
-      let frame = s3.profiles[provider]?.selectionContext ? selectionFrame(rawFrame, text, s3.glossary, target) : void 0;
+      let frame = s3.profiles[provider]?.selectionContext ? selectionFrame(rawFrame, text, s3.glossary, target, s3.glossarySets) : void 0;
       frame && !webProvider(provider) && (remote.frame = frame);
       let key = JSON.stringify([
         rev2,
@@ -17595,7 +18171,9 @@ registerProcessor(
               webLabels: webProvider(provider) && job.webLabel,
               webBio: webProvider(provider) && webBio
             } : void 0,
-            webProvider(provider) ? frame : void 0
+            webProvider(provider) ? frame : void 0,
+            signal2,
+            s3.glossarySets
           ), detected = languages2.size === 1 ? languages2.values().next().value : void 0, result = { text: translated, detected };
           return s3.cache && !signal2.aborted && rev2 === this.revision && this.cache.set(key, result), result;
         })();
@@ -17832,7 +18410,7 @@ registerProcessor(
     }
     apply(next, remote) {
       let old = this.state, before = old.settings, after = next.settings;
-      return this.queue.setLimits(after.minuteLimits), matchingRule(after.rules, location.hostname)?.action === "never" || !approved(next) || next.connectionId !== old.connectionId ? this.stop() : (before.cache !== after.cache || before.enhance !== after.enhance || before.tone !== after.tone || JSON.stringify(before.glossary) !== JSON.stringify(after.glossary)) && this.queue.clear(), this.state = next, this.snapshot = publicConfig(next), this.onChange?.(this.snapshot, remote), this.snapshot;
+      return this.queue.setLimits(after.minuteLimits), matchingRule(after.rules, location.hostname)?.action === "never" || !approved(next) || next.connectionId !== old.connectionId ? this.stop() : (before.cache !== after.cache || before.enhance !== after.enhance || before.tone !== after.tone || JSON.stringify(before.glossary) !== JSON.stringify(after.glossary) || JSON.stringify(before.glossarySets) !== JSON.stringify(after.glossarySets)) && this.queue.clear(), this.state = next, this.snapshot = publicConfig(next), this.onChange?.(this.snapshot, remote), this.snapshot;
     }
     save(change, revoke = !1) {
       let next = withSettings(storedState(), change, revoke);
@@ -17848,7 +18426,8 @@ registerProcessor(
       let profile = s3.profiles[provider], prior = contextExcerpt(
         profile?.pageContext && data.webPrevious || profile?.context && data.previous,
         s3.glossary,
-        target
+        target,
+        s3.glossarySets
       ), record3 = this.groups.get(group) ?? { controller: new AbortController(), users: 0 };
       record3.users++, this.groups.set(group, record3);
       try {
@@ -17905,6 +18484,10 @@ registerProcessor(
           return library();
         case "add":
           return write(libraryKey, withBookmark(library(), data)), !0;
+        case "addTerm": {
+          let current3 = storedState(), glossary = withTerm(current3.settings.glossary, current3.settings.glossarySets, data);
+          return this.save({ patch: { glossary } }), !0;
+        }
         case "forget": {
           let items = library().filter((item) => item.id !== data);
           return write(libraryKey, items), items;
@@ -18114,18 +18697,18 @@ registerProcessor(
       }
       let lines = text.trim().split(/\r?\n/);
       if (lines.shift() !== "// ==UserScript==" || lines.pop() !== "// ==/UserScript==") return;
-      let fields2 = /* @__PURE__ */ new Map();
+      let fields = /* @__PURE__ */ new Map();
       for (let line of lines) {
         let match = /^\/\/\s+@(\S+)(?:\s+(.+))?$/.exec(line);
         if (!match) return;
         let [, field, value] = match;
         if (["namespace", "name", "version", "updateURL", "downloadURL"].includes(field)) {
-          if (fields2.has(field)) return;
-          fields2.set(field, value);
+          if (fields.has(field)) return;
+          fields.set(field, value);
         }
       }
-      let latest = fields2.get("version");
-      if (fields2.get("name") === name && fields2.get("namespace") === namespace && fields2.get("updateURL") === metaURL && fields2.get("downloadURL") === downloadURL && valid(latest))
+      let latest = fields.get("version");
+      if (fields.get("name") === name && fields.get("namespace") === namespace && fields.get("updateURL") === metaURL && fields.get("downloadURL") === downloadURL && valid(latest))
         return latest;
     }
     function fetchVersion() {
@@ -21019,25 +21602,25 @@ registerProcessor(
   function parseEventFormat(line) {
     let match = /^\s*Format\s*:(.*)$/i.exec(line);
     if (!match) return null;
-    let fields2 = match[1].split(",").map((f4) => f4.trim().toLowerCase());
+    let fields = match[1].split(",").map((f4) => f4.trim().toLowerCase());
     return {
-      startIndex: fields2.indexOf("start"),
-      endIndex: fields2.indexOf("end"),
-      textIndex: fields2.indexOf("text"),
-      fieldCount: fields2.length
+      startIndex: fields.indexOf("start"),
+      endIndex: fields.indexOf("end"),
+      textIndex: fields.indexOf("text"),
+      fieldCount: fields.length
     };
   }
   function parseDialogueLine(line, format) {
     if (format.textIndex < 0 || format.textIndex !== format.fieldCount - 1) return null;
     let prefixMatch = /^\s*Dialogue\s*:\s*/i.exec(line);
     if (!prefixMatch) return null;
-    let textStart = prefixMatch[0].length, fields2 = [];
+    let textStart = prefixMatch[0].length, fields = [];
     for (let i4 = 0; i4 < format.textIndex; i4++) {
       let comma = line.indexOf(",", textStart);
       if (comma < 0) return null;
-      fields2.push(line.slice(textStart, comma)), textStart = comma + 1;
+      fields.push(line.slice(textStart, comma)), textStart = comma + 1;
     }
-    let textEnd = line.length, startVal = format.startIndex >= 0 ? fields2[format.startIndex]?.trim() : "", endVal = format.endIndex >= 0 ? fields2[format.endIndex]?.trim() : "", label = startVal && endVal ? `${startVal} → ${endVal}` : void 0;
+    let textEnd = line.length, startVal = format.startIndex >= 0 ? fields[format.startIndex]?.trim() : "", endVal = format.endIndex >= 0 ? fields[format.endIndex]?.trim() : "", label = startVal && endVal ? `${startVal} → ${endVal}` : void 0;
     return { textStart, textEnd, label };
   }
   function* assDocumentSteps(text, extension = "ass") {
@@ -22710,24 +23293,177 @@ select.control {
   min-width: 40px;
 }
 .term-form {
-  grid-template-columns: 1fr 1fr 0.75fr auto;
+  grid-template-columns: 1fr 1fr 0.72fr 0.72fr auto;
   align-items: flex-end;
   gap: 12px;
 }
+.term-options {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.term-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.term-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: color-mix(in srgb, #c97a16 12%, var(--paper));
+  border: 1px solid color-mix(in srgb, #c97a16 36%, var(--line));
+  color: var(--ink);
+}
+.term-warning > svg {
+  flex: none;
+  margin-top: 2px;
+  color: #b4690e;
+}
+.set-create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.set-create input {
+  min-width: 220px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.term-sets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.term-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 13px;
+}
+.term-chip.active,
+.term-set-pill.active {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, var(--paper));
+}
+.term-set-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+.term-set-pill.off .term-set-select {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.term-set-select {
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  font-size: 13px;
+  color: var(--ink);
+}
 .term-item {
   display: grid;
-  grid-template-columns: 1fr 20px 1fr 0.65fr auto;
+  grid-template-columns: 1fr 20px 1fr 0.8fr auto;
   align-items: center;
   gap: 14px;
   overflow-wrap: anywhere;
   border-top: 1px solid var(--line);
   padding-top: 16px;
 }
+.term-item.disabled > span,
+.term-item.disabled > b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
 .term-item > b {
   color: var(--accent);
 }
+.term-item > b.term-keep {
+  color: var(--muted);
+  font-weight: 550;
+}
 .term-item > svg {
   color: var(--faint);
+}
+.term-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.term-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.term-tag.off {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.actions-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+.term-capture {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+.term-capture-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.term-capture-fields input {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.term-capture-fields input:disabled {
+  background: var(--soft);
+  color: var(--muted);
+}
+.term-capture-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .library-search {
   margin-bottom: 18px;
@@ -23012,6 +23748,9 @@ select.control {
   .term-item {
     grid-template-columns: 1fr 14px 1fr auto;
     gap: 9px;
+  }
+  .term-capture-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
   .term-item small {
     grid-column: 1/4;
@@ -23617,6 +24356,7 @@ select.control {
   }
   .ot-app .item-row,
   .ot-app .term-form,
+  .ot-app .term-capture-fields,
   .ot-app .links-grid {
     grid-template-columns: 1fr;
   }
@@ -23873,6 +24613,7 @@ lucide-preact/dist/esm/icons/arrow-right.mjs:
 lucide-preact/dist/esm/icons/arrow-up-right.mjs:
 lucide-preact/dist/esm/icons/audio-lines.mjs:
 lucide-preact/dist/esm/icons/book-open.mjs:
+lucide-preact/dist/esm/icons/book-plus.mjs:
 lucide-preact/dist/esm/icons/captions.mjs:
 lucide-preact/dist/esm/icons/check.mjs:
 lucide-preact/dist/esm/icons/chevron-down.mjs:
@@ -23891,6 +24632,7 @@ lucide-preact/dist/esm/icons/external-link.mjs:
 lucide-preact/dist/esm/icons/eye-off.mjs:
 lucide-preact/dist/esm/icons/file-text.mjs:
 lucide-preact/dist/esm/icons/flask-conical.mjs:
+lucide-preact/dist/esm/icons/folder-plus.mjs:
 lucide-preact/dist/esm/icons/info.mjs:
 lucide-preact/dist/esm/icons/key-round.mjs:
 lucide-preact/dist/esm/icons/keyboard.mjs:
@@ -23918,6 +24660,7 @@ lucide-preact/dist/esm/icons/square.mjs:
 lucide-preact/dist/esm/icons/star.mjs:
 lucide-preact/dist/esm/icons/text-cursor-input.mjs:
 lucide-preact/dist/esm/icons/trash.mjs:
+lucide-preact/dist/esm/icons/triangle-exclamation-point.mjs:
 lucide-preact/dist/esm/icons/upload.mjs:
 lucide-preact/dist/esm/icons/volume-2.mjs:
 lucide-preact/dist/esm/icons/wand-sparkles.mjs:
