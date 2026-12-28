@@ -330,6 +330,7 @@ const SAFETY_POLL_MS = 1000
 const DISCOVERY_FAST_CHECKS = 5
 const DISCRETE_SETTLE_MS = 40
 const ROLLING_CADENCE_MS = 300
+const ROLLING_STALE_MS = 2000
 const STABILIZE_PAUSE_MS = 1200
 
 function normalizeCaption(text: string) {
@@ -442,10 +443,14 @@ export class Captions {
   private anchor = new CaptionAnchor(this.host, this.line)
   private source = ''
   private dispatchedSource = ''
+  private renderedSource = ''
   private rolling = false
   private pendingSince = 0
   private staleTimer = 0
   private revision = 0
+  private streamEpoch = 0
+  private dispatchSeq = 0
+  private renderedSeq = 0
   private changed = 0
   private group = ''
   private lastError = 0
@@ -624,16 +629,37 @@ export class Captions {
         })
     }
   }
+  private clearStaleTimer() {
+    clearTimeout(this.staleTimer)
+    this.staleTimer = 0
+  }
+  private syncRollingStaleTimer(text: string, track?: TextTrack) {
+    if (track || !this.line.textContent || !this.renderedSource || !text) return
+    if (text === this.renderedSource || isRollingUpdate(this.renderedSource, text)) {
+      this.clearStaleTimer()
+      return
+    }
+    if (!this.staleTimer) {
+      this.staleTimer = window.setTimeout(() => {
+        this.staleTimer = 0
+        this.renderedSource = ''
+        this.line.textContent = ''
+        this.anchor.remove()
+      }, ROLLING_STALE_MS)
+    }
+  }
   private cancelPending() {
     if (this.group) cancel(this.group)
     this.group = ''
     this.revision++
+    this.streamEpoch++
   }
   private clear() {
     this.cancelPending()
-    clearTimeout(this.staleTimer)
+    this.clearStaleTimer()
     this.source = ''
     this.dispatchedSource = ''
+    this.renderedSource = ''
     this.rolling = false
     this.pendingSince = 0
     this.changed = performance.now()
@@ -721,13 +747,19 @@ export class Captions {
         Math.abs(focus.time - video.currentTime) >= 8)
     )
       this.reset()
+    const containerChanged = Boolean(this.source && this.observed && cue?.container !== this.observed)
     this.watch(cue)
     const nextText = cue?.text ?? ''
-    if (this.source !== nextText) {
+    if (this.source !== nextText || containerChanged) {
       if (!nextText) {
         if (!cue?.track && this.source && this.focus) this.focus.text = this.source.slice(-240)
         this.clear()
-      } else if (!cue?.track && this.source && isRollingUpdate(this.source, nextText)) {
+      } else if (
+        !containerChanged &&
+        !cue?.track &&
+        this.source &&
+        isRollingUpdate(this.source, nextText)
+      ) {
         this.source = nextText
         this.changed = now
         this.rolling = true
@@ -737,12 +769,15 @@ export class Captions {
         this.cancelPending()
         // Never show the previous timed cue over a new one. For live DOM
         // captions allow a short hand-off, bounded even on a failed request.
-        clearTimeout(this.staleTimer)
+        this.clearStaleTimer()
+        this.renderedSource = ''
         if (cue?.track) {
           this.line.textContent = ''
           this.anchor.remove()
         } else if (this.line.textContent) {
           this.staleTimer = window.setTimeout(() => {
+            this.staleTimer = 0
+            this.renderedSource = ''
             this.line.textContent = ''
             this.anchor.remove()
           }, 500)
@@ -798,6 +833,7 @@ export class Captions {
       this.clear()
       this.source = text
     } else if (eligible) {
+      this.syncRollingStaleTimer(text, track)
       if (this.line.textContent) this.position(cue)
       if (this.focus) this.focus.last = now
       if (!track && this.focus && !this.group && this.source === this.dispatchedSource) {
@@ -822,30 +858,52 @@ export class Captions {
         const preview = unit && this.buffer.take(unit, text, hint ?? '', previous)
         if (this.focus && (track || hasSentenceBoundary(text))) this.focus.text = text.slice(-240)
         const group = (this.group = preview?.group ?? newGroup())
+        const epoch = this.streamEpoch
+        const seq = ++this.dispatchSeq
         this.dispatchedSource = text
         this.pendingSince = 0
         const result =
           preview?.result ?? translate(s, text, group, { hint, localContext: previous, realtime: true })
-        this.display(cue, group, result)
+        this.display(cue, group, result, epoch, seq, route)
       }
     }
     if (video && track && this.mode !== 'auto' && supportsPageCaptions(this.rule)) {
       this.buffer.fill(video, track, s, this.focus?.text ?? '')
     } else this.buffer.clear()
   }
-  private async display(cue: Cue, group: string, response: Promise<string>) {
+  private async display(
+    cue: Cue,
+    group: string,
+    response: Promise<string>,
+    epoch: number,
+    seq: number,
+    route: string,
+  ) {
     const rev = this.revision
     try {
       const result = await response
       if (this.group === group) this.group = ''
-      if (rev !== this.revision || !this.enabled) return
+      if (
+        rev !== this.revision ||
+        epoch !== this.streamEpoch ||
+        seq <= this.renderedSeq ||
+        !this.enabled
+      )
+        return
       const live = this.current()
+      const sameEpochLive =
+        !cue.track &&
+        epoch === this.streamEpoch &&
+        Boolean(live?.text) &&
+        (live!.text === cue.text ||
+          live!.text === this.source ||
+          isRollingUpdate(this.source, live!.text))
       if (
         !live ||
         live.video !== cue.video ||
         live.track !== cue.track ||
-        (!live.video && live.container !== cue.container) ||
-        (live.text !== cue.text && (cue.track || !isRollingUpdate(cue.text, live.text)))
+        live.container !== cue.container ||
+        (cue.track ? live.text !== cue.text : !sameEpochLive)
       ) {
         if (
           !cue.track &&
@@ -856,11 +914,13 @@ export class Captions {
         return
       }
       if (
-        live.video &&
-        (this.focus?.src !== live.video.currentSrc || this.focus.page !== currentRoute())
+        route !== currentRoute() ||
+        (live.video && (this.focus?.src !== live.video.currentSrc || this.focus.page !== route))
       )
         return
-      clearTimeout(this.staleTimer)
+      this.clearStaleTimer()
+      this.renderedSeq = seq
+      this.renderedSource = cue.text
       this.line.textContent = result
       this.line.lang = this.settings.target
       this.position(live)
