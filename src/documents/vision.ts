@@ -10,7 +10,7 @@ import {
   type SearchLine,
 } from './model'
 import { compact, hasWords } from '../shared/text-utils'
-import { labelPalette, type RGB } from './palette'
+import { labelPalette, type LabelPalette, type RGB } from './palette'
 
 export type OverlayBackgroundMode = 'opaque' | 'translucent' | 'halo'
 export type OverlayFontFamily = 'sans-serif' | 'serif' | 'monospace'
@@ -368,30 +368,72 @@ export function drawLabels(
   pdf = false,
   index?: SearchLine[],
   options?: OverlayOptions,
-) {
-  const context = canvas.getContext('2d')!
-  const original = context.getImageData(0, 0, canvas.width, canvas.height)
+): boolean {
   const style = resolveStyle(options?.style)
   const muted = options?.muted
+  const items: Array<{
+    rowIndex: number
+    text: string
+    box: NonNullable<Row['box']>
+    x: number
+    y: number
+    w: number
+    h: number
+    palette?: LabelPalette
+  }> = []
   rows.forEach((row, i) => {
     if (isRowMuted(muted, i)) return
     const text = values[i]?.trim()
     const box = row.box
     if (!box) return
-    if (!text) {
-      if (index) index.push(...(row.lines?.length ? row.lines : [{ text: row.source, box }]))
-      return
-    }
+    if (!text) return
     const x = box.x * canvas.width,
       y = box.y * canvas.height,
       w = box.width * canvas.width,
       h = box.height * canvas.height
     if (w < 1 || h < 1) return
+    items.push({ rowIndex: i, text, box, x, y, w, h })
+  })
+  if (!items.length) {
+    if (index) {
+      rows.forEach((row, i) => {
+        if (isRowMuted(muted, i)) return
+        const box = row.box
+        if (!box || values[i]?.trim()) return
+        index.push(...(row.lines?.length ? row.lines : [{ text: row.source, box }]))
+      })
+    }
+    return false
+  }
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
+  const needsPalette = !style.backgroundColor || !style.textColor
+  if (needsPalette && canvas.width > 0 && canvas.height > 0) {
+    for (const item of items) {
+      const left = Math.max(0, Math.min(canvas.width - 1, Math.floor(item.x)))
+      const right = Math.min(canvas.width, Math.max(left + 1, Math.ceil(item.x + item.w)))
+      const top = Math.max(0, Math.min(canvas.height - 1, Math.floor(item.y - 1)))
+      const bottom = Math.min(canvas.height, Math.max(top + 1, Math.floor(item.y + item.h + 1) + 1))
+      const region = context.getImageData(left, top, right - left, bottom - top)
+      item.palette = labelPalette(region, item.x - left, item.y - top, item.w, item.h)
+    }
+  }
+  const itemByRow = new Map(items.map((item) => [item.rowIndex, item]))
+  rows.forEach((row, i) => {
+    if (isRowMuted(muted, i)) return
+    const box = row.box
+    if (!box) return
+    const item = itemByRow.get(i)
+    if (!item) {
+      if (index && !values[i]?.trim()) {
+        index.push(...(row.lines?.length ? row.lines : [{ text: row.source, box }]))
+      }
+      return
+    }
+    const { text, x, y, w, h, palette } = item
     context.save()
     const pad = style.padding === 'tight' ? 0 : style.padding === 'loose' ? (pdf ? 4 : 7) : pdf ? 1 : 3
-    const palette = labelPalette(original, x, y, w, h)
     if (style.background === 'opaque') {
-      context.fillStyle = style.backgroundColor ?? palette.background
+      context.fillStyle = style.backgroundColor ?? palette!.background
       context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
     } else if (style.background === 'translucent') {
       if (style.backgroundColor) {
@@ -401,7 +443,7 @@ export function drawLabels(
         context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
         context.restore()
       } else {
-        context.fillStyle = rgba(palette.backgroundRgb, style.opacity)
+        context.fillStyle = rgba(palette!.backgroundRgb, style.opacity)
         context.fillRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)
       }
     }
@@ -417,7 +459,7 @@ export function drawLabels(
       style.fontFamily,
       style.fontScale,
     )
-    context.fillStyle = style.textColor ?? palette.foreground
+    context.fillStyle = style.textColor ?? palette!.foreground
     context.textBaseline = 'middle'
     const rtl = /^[\s\p{P}\d]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)
     context.direction = rtl ? 'rtl' : 'ltr'
@@ -430,7 +472,7 @@ export function drawLabels(
       context.lineWidth = Math.max(2, size * 0.22)
       context.strokeStyle = style.backgroundColor
         ? style.backgroundColor
-        : rgba(palette.backgroundRgb, style.opacity)
+        : rgba(palette!.backgroundRgb, style.opacity)
     }
     lines.forEach((line, n) => {
       const center = y + h / 2 + (n - (lines.length - 1) / 2) * spacing
@@ -461,6 +503,7 @@ export function drawLabels(
     })
     context.restore()
   })
+  return true
 }
 
 export async function overlayImage(
@@ -477,7 +520,7 @@ export async function overlayImage(
   try {
     canvas.width = image.width
     canvas.height = image.height
-    const context = canvas.getContext('2d')
+    const context = canvas.getContext('2d', { willReadFrequently: true })
     if (!context) throw new Error('invalid')
     context.drawImage(image, 0, 0)
     drawLabels(canvas, rows, values, pdf, undefined, options)

@@ -418,3 +418,523 @@ test('pdfDocument extracts text, falls back to OCR, renders page previews, expor
     await dom.restore()
   }
 })
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+test('drawLabels skips getImageData when unneeded, samples bounded regions before painting, and uses willReadFrequently', async () => {
+  const dom = installHappyDOM()
+  const prevImage = Object.getOwnPropertyDescriptor(globalThis, 'Image')
+  try {
+    const { drawLabels, overlayImage } = await import('../../src/documents/vision')
+    const { labelPalette } = await import('../../src/documents/palette')
+
+    const width = 400
+    const height = 200
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    // Paint top half light beige [240, 230, 210], bottom half dark navy [20, 30, 50]
+    for (let y = 0; y < height; y++) {
+      const color = y < 100 ? [240, 230, 210] : [20, 30, 50]
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 4
+        pixels[idx] = color[0]
+        pixels[idx + 1] = color[1]
+        pixels[idx + 2] = color[2]
+        pixels[idx + 3] = 255
+      }
+    }
+
+    const contextOptions: unknown[] = []
+    const getImageDataCalls: Array<{ x: number; y: number; w: number; h: number }> = []
+    const fillRectCalls: Array<{ x: number; y: number; w: number; h: number; fillStyle: string }> = []
+    const fillTextCalls: Array<{ text: string; fillStyle: string }> = []
+    let mutatingPainted = false
+
+    const origCreate = document.createElement.bind(document)
+    const makeCanvas = () => {
+      const canvas = origCreate('canvas') as HTMLCanvasElement
+      canvas.width = width
+      canvas.height = height
+      let font = '500 12px sans-serif'
+      let fillStyle = '#fff'
+      const ctx = {
+        get font() {
+          return font
+        },
+        set font(v: string) {
+          font = v
+        },
+        get fillStyle() {
+          return fillStyle
+        },
+        set fillStyle(v: string) {
+          fillStyle = v
+        },
+        strokeStyle: '#000',
+        globalAlpha: 1,
+        lineJoin: 'miter',
+        lineWidth: 1,
+        textBaseline: 'alphabetic',
+        direction: 'ltr',
+        textAlign: 'start',
+        save() {},
+        restore() {},
+        beginPath() {},
+        rect() {},
+        clip() {},
+        drawImage() {},
+        fillRect(x: number, y: number, w: number, h: number) {
+          fillRectCalls.push({ x, y, w, h, fillStyle })
+          // Mutate backing pixels when painting so sampling-after-painting would be detected
+          if (mutatingPainted) {
+            for (let py = Math.max(0, Math.floor(y)); py < Math.min(height, Math.ceil(y + h)); py++) {
+              for (let px = Math.max(0, Math.floor(x)); px < Math.min(width, Math.ceil(x + w)); px++) {
+                const idx = (py * width + px) * 4
+                pixels[idx] = 255
+                pixels[idx + 1] = 0
+                pixels[idx + 2] = 255
+              }
+            }
+          }
+        },
+        getImageData(sx: number, sy: number, sw: number, sh: number) {
+          getImageDataCalls.push({ x: sx, y: sy, w: sw, h: sh })
+          const out = new Uint8ClampedArray(sw * sh * 4)
+          for (let row = 0; row < sh; row++) {
+            const srcStart = ((sy + row) * width + sx) * 4
+            out.set(pixels.subarray(srcStart, srcStart + sw * 4), row * sw * 4)
+          }
+          return { width: sw, height: sh, data: out }
+        },
+        measureText(text: string) {
+          return { width: text.length * 8 }
+        },
+        fillText(text: string) {
+          fillTextCalls.push({ text, fillStyle })
+        },
+      }
+      Object.assign(canvas, {
+        getContext: (_type: string, opts?: unknown) => {
+          contextOptions.push(opts)
+          return ctx
+        },
+        toDataURL: () => 'data:image/png;base64,OK',
+      })
+      return canvas
+    }
+
+    const canvas = makeCanvas()
+    const rows = [
+      { source: 'Top row', box: { x: 0.1, y: 0.1, width: 0.3, height: 0.2 } },
+      { source: 'Bottom row', box: { x: 0.1, y: 0.6, width: 0.3, height: 0.2 } },
+    ]
+
+    // 1. No active translated rows -> zero getImageData calls, returns false, preserves search index
+    const searchIndex: Array<{ text: string; box: unknown }> = []
+    assert.equal(drawLabels(canvas, rows, ['', '   '], true, searchIndex as never), false)
+    assert.equal(getImageDataCalls.length, 0)
+    assert.equal(searchIndex.length, 2)
+
+    // 2. All rows muted -> zero getImageData calls, returns false
+    assert.equal(
+      drawLabels(canvas, rows, ['译文一', '译文二'], true, undefined, { muted: new Set([0, 1]) }),
+      false,
+    )
+    assert.equal(getImageDataCalls.length, 0)
+
+    // 3. Custom backgroundColor & textColor -> zero getImageData calls, returns true
+    assert.equal(
+      drawLabels(canvas, rows, ['译文一', ''], true, undefined, {
+        style: { backgroundColor: '#112233', textColor: '#ffffff' },
+      }),
+      true,
+    )
+    assert.equal(getImageDataCalls.length, 0)
+    assert.deepEqual(contextOptions.at(-1), { willReadFrequently: true })
+    assert.equal(fillRectCalls.at(-1)?.fillStyle, '#112233')
+    assert.equal(fillTextCalls.at(-1)?.fillStyle, '#ffffff')
+
+    // 4. Palette sampling reads only bounded per-row regions (with 1px vertical margin) before painting
+    fillRectCalls.length = 0
+    fillTextCalls.length = 0
+    mutatingPainted = true
+    const overlapRows = [
+      { source: 'Row A', box: { x: 0.1, y: 0.1, width: 0.25, height: 0.2 } },
+      { source: 'Row B', box: { x: 0.15, y: 0.15, width: 0.25, height: 0.2 } },
+    ]
+    const expectedA = labelPalette({ width, height, data: pixels.slice() }, 40, 20, 100, 40)
+    const expectedB = labelPalette({ width, height, data: pixels.slice() }, 60, 30, 100, 40)
+    assert.equal(drawLabels(canvas, overlapRows, ['甲', '乙'], true), true)
+    assert.equal(getImageDataCalls.length, 2)
+    assert.deepEqual(getImageDataCalls[0], { x: 40, y: 19, w: 100, h: 43 })
+    assert.deepEqual(getImageDataCalls[1], { x: 60, y: 29, w: 100, h: 43 })
+    assert.equal(fillRectCalls[0].fillStyle, expectedA.background)
+    assert.equal(fillRectCalls[1].fillStyle, expectedB.background)
+
+    // 5. overlayImage requests willReadFrequently: true
+    contextOptions.length = 0
+    document.createElement = ((tag: string) =>
+      tag.toLowerCase() === 'canvas' ? makeCanvas() : origCreate(tag)) as typeof document.createElement
+    Object.defineProperty(globalThis, 'Image', {
+      value: class FakeImage {
+        src = ''
+        width = width
+        height = height
+        async decode() {}
+      },
+      configurable: true,
+      writable: true,
+    })
+    await overlayImage('data:image/png;base64,AAA', [], [])
+    assert.deepEqual(contextOptions[0], { willReadFrequently: true })
+  } finally {
+    if (prevImage) Object.defineProperty(globalThis, 'Image', prevImage)
+    await dom.restore()
+  }
+})
+
+test('layoutPdf reuses embedded source PDFImage on unchanged dual-mode pages and halves JPEG budget usage', async () => {
+  const dom = installHappyDOM()
+  const { PDFDocument, PDFPage } = await import('pdf-lib')
+  const origEmbedJpg = PDFDocument.prototype.embedJpg
+  const origDrawImage = PDFPage.prototype.drawImage
+  try {
+    const { layoutPdf } = await import('../../src/documents/pdf')
+    let toBlobCalls = 0
+    let embedJpgCalls = 0
+    const drawnImages: unknown[] = []
+
+    const origCreate = document.createElement.bind(document)
+    document.createElement = ((tag: string) => {
+      const el = origCreate(tag)
+      if (tag.toLowerCase() === 'canvas') {
+        const ctx = {
+          font: '500 12px sans-serif',
+          fillStyle: '#fff',
+          textBaseline: 'alphabetic',
+          direction: 'ltr',
+          textAlign: 'start',
+          save() {},
+          restore() {},
+          beginPath() {},
+          rect() {},
+          clip() {},
+          fillRect() {},
+          getImageData(_x: number, _y: number, w: number, h: number) {
+            return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(240) }
+          },
+          measureText(text: string) {
+            return { width: text.length * 8 }
+          },
+          fillText() {},
+        }
+        Object.assign(el, {
+          getContext: () => ctx,
+          toBlob: (cb: (blob: Blob | null) => void) => {
+            toBlobCalls++
+            // Simulate a 45 MB JPEG size while still providing valid TINY_JPEG bytes
+            const blob = {
+              size: 45 * 1024 * 1024,
+              arrayBuffer: async () => TINY_JPEG.slice().buffer,
+            } as unknown as Blob
+            cb(blob)
+          },
+        })
+      }
+      return el
+    }) as typeof document.createElement
+
+    PDFDocument.prototype.embedJpg = async function (bytes) {
+      embedJpgCalls++
+      return origEmbedJpg.call(this, bytes)
+    }
+    PDFPage.prototype.drawImage = function (image, opts) {
+      drawnImages.push(image)
+      return origDrawImage.call(this, image, opts)
+    }
+
+    const fakeDoc = {
+      numPages: 2,
+      async getPage() {
+        return {
+          getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 600 * scale }),
+          render: () => ({ promise: Promise.resolve(), cancel() {} }),
+          cleanup() {},
+        }
+      },
+    } as never
+
+    // Page 1 is untranslated (45 MB once), Page 2 is muted (45 MB once) => 90 MB total <= 120 MB budget
+    const rows = [
+      { source: 'Page 1 untranslated', section: 1, box: { x: 0.1, y: 0.1, width: 0.4, height: 0.1 } },
+      { source: 'Page 2 muted', section: 2, box: { x: 0.1, y: 0.1, width: 0.4, height: 0.1 } },
+    ]
+    const out = await layoutPdf(
+      fakeDoc,
+      rows,
+      ['', '已静音'],
+      'dual',
+      () => {},
+      new AbortController().signal,
+      false,
+      { muted: new Set([1]) },
+    )
+    assert.ok(out.content instanceof Uint8Array && out.content.byteLength > 100)
+    assert.equal(toBlobCalls, 2, 'Each unchanged dual-mode page must encode JPEG only once')
+    assert.equal(embedJpgCalls, 2)
+    assert.equal(drawnImages.length, 4)
+    assert.equal(drawnImages[0], drawnImages[1], 'Page 1 must reuse the same PDFImage on both halves')
+    assert.equal(drawnImages[2], drawnImages[3], 'Page 2 must reuse the same PDFImage on both halves')
+
+    // Page 1 translated (2 * 45 MB = 90 MB) + Page 2 unchanged (45 MB) => 135 MB > 120 MB -> 'large'
+    toBlobCalls = 0
+    await assert.rejects(
+      () =>
+        layoutPdf(
+          fakeDoc,
+          rows,
+          ['已翻译第一页', ''],
+          'dual',
+          () => {},
+          new AbortController().signal,
+          false,
+        ),
+      /large/,
+    )
+    assert.equal(toBlobCalls, 3)
+  } finally {
+    PDFDocument.prototype.embedJpg = origEmbedJpg
+    PDFPage.prototype.drawImage = origDrawImage
+    await dom.restore()
+  }
+})
+
+test('pdfDocument and layoutPdf race AbortSignal across getPage, getTextContent, toBlob, arrayBuffer, and output.save, and lifecycle destroys immediately on abort', async () => {
+  const dom = installHappyDOM()
+  const chromeEnv = installChromeFake()
+  const { PDFDocument } = await import('pdf-lib')
+  const origSave = PDFDocument.prototype.save
+  try {
+    const { createPdfLifecycle, layoutPdf, pdfDocument } = await import('../../src/documents/pdf')
+    const { Recognizer } = await import('../../src/documents/vision')
+    const makeRecognizer = () => new Recognizer('eng', async () => ({}) as never)
+
+    // 1. pdfDocument aborts during doc.getPage
+    {
+      const pageDeferred = createDeferred<unknown>()
+      let destroyed = 0
+      const controller = new AbortController()
+      const pending = pdfDocument(new Uint8Array([1]), 'eng', () => {}, controller.signal, false, {
+        loadPdf: async () =>
+          ({
+            GlobalWorkerOptions: { workerSrc: '' },
+            getDocument: () => ({
+              promise: Promise.resolve({
+                numPages: 1,
+                getPage: () => pageDeferred.promise,
+              }),
+              async destroy() {
+                destroyed++
+              },
+            }),
+          }) as never,
+        makeRecognizer,
+      })
+      await new Promise((r) => setTimeout(r, 10))
+      controller.abort()
+      await assert.rejects(pending, /cancelled/)
+      assert.equal(destroyed, 1)
+    }
+
+    // 2. pdfDocument aborts during page.getTextContent
+    {
+      const textDeferred = createDeferred<unknown>()
+      let cleaned = 0
+      const controller = new AbortController()
+      const pending = pdfDocument(new Uint8Array([1]), 'eng', () => {}, controller.signal, false, {
+        loadPdf: async () =>
+          ({
+            GlobalWorkerOptions: { workerSrc: '' },
+            getDocument: () => ({
+              promise: Promise.resolve({
+                numPages: 1,
+                getPage: async () => ({
+                  getTextContent: () => textDeferred.promise,
+                  cleanup() {
+                    cleaned++
+                  },
+                }),
+              }),
+              async destroy() {},
+            }),
+          }) as never,
+        makeRecognizer,
+      })
+      await new Promise((r) => setTimeout(r, 10))
+      controller.abort()
+      await assert.rejects(pending, /cancelled/)
+      assert.equal(cleaned, 1)
+    }
+
+    // 3. layoutPdf aborts during doc.getPage
+    {
+      const pageDeferred = createDeferred<unknown>()
+      const controller = new AbortController()
+      const pending = layoutPdf(
+        { numPages: 1, getPage: () => pageDeferred.promise } as never,
+        [],
+        [],
+        'dual',
+        () => {},
+        controller.signal,
+        false,
+      )
+      await new Promise((r) => setTimeout(r, 10))
+      controller.abort()
+      await assert.rejects(pending, /cancelled/)
+    }
+
+    // 4. layoutPdf aborts during canvas.toBlob
+    {
+      const origCreate = document.createElement.bind(document)
+      const toBlobStarted = createDeferred<void>()
+      document.createElement = ((tag: string) => {
+        const el = origCreate(tag)
+        if (tag.toLowerCase() === 'canvas') {
+          Object.assign(el, {
+            getContext: () => ({}),
+            toBlob: () => {
+              toBlobStarted.resolve()
+              // Never invokes callback
+            },
+          })
+        }
+        return el
+      }) as typeof document.createElement
+
+      const controller = new AbortController()
+      const pending = layoutPdf(
+        {
+          numPages: 1,
+          getPage: async () => ({
+            getViewport: ({ scale }: { scale: number }) => ({ width: 200 * scale, height: 300 * scale }),
+            render: () => ({ promise: Promise.resolve(), cancel() {} }),
+            cleanup() {},
+          }),
+        } as never,
+        [],
+        [],
+        'dual',
+        () => {},
+        controller.signal,
+        false,
+      )
+      await toBlobStarted.promise
+      controller.abort()
+      await assert.rejects(pending, /cancelled/)
+      document.createElement = origCreate
+    }
+
+    // 5. layoutPdf aborts during jpeg.arrayBuffer
+    {
+      const origCreate = document.createElement.bind(document)
+      const abStarted = createDeferred<void>()
+      const abDeferred = createDeferred<ArrayBuffer>()
+      document.createElement = ((tag: string) => {
+        const el = origCreate(tag)
+        if (tag.toLowerCase() === 'canvas') {
+          Object.assign(el, {
+            getContext: () => ({}),
+            toBlob: (cb: (blob: Blob | null) => void) => {
+              cb({
+                size: 100,
+                arrayBuffer: () => {
+                  abStarted.resolve()
+                  return abDeferred.promise
+                },
+              } as unknown as Blob)
+            },
+          })
+        }
+        return el
+      }) as typeof document.createElement
+
+      const controller = new AbortController()
+      const pending = layoutPdf(
+        {
+          numPages: 1,
+          getPage: async () => ({
+            getViewport: ({ scale }: { scale: number }) => ({ width: 200 * scale, height: 300 * scale }),
+            render: () => ({ promise: Promise.resolve(), cancel() {} }),
+            cleanup() {},
+          }),
+        } as never,
+        [],
+        [],
+        'dual',
+        () => {},
+        controller.signal,
+        false,
+      )
+      await abStarted.promise
+      controller.abort()
+      await assert.rejects(pending, /cancelled/)
+      document.createElement = origCreate
+    }
+
+    // 6. layoutPdf aborts during deferred output.save AND createPdfLifecycle calls destroy() immediately
+    {
+      installCanvasStub(document)
+      const saveStarted = createDeferred<void>()
+      const saveDeferred = createDeferred<Uint8Array>()
+      PDFDocument.prototype.save = function () {
+        saveStarted.resolve()
+        return saveDeferred.promise
+      }
+
+      let destroyCalls = 0
+      const lifecycle = createPdfLifecycle(async () => {
+        destroyCalls++
+      })
+      const fakeDoc = {
+        numPages: 1,
+        getPage: async () => ({
+          getViewport: ({ scale }: { scale: number }) => ({ width: 200 * scale, height: 300 * scale }),
+          render: () => ({ promise: Promise.resolve(), cancel() {} }),
+          cleanup() {},
+        }),
+      } as never
+
+      const pending = lifecycle.run((runSignal) =>
+        layoutPdf(fakeDoc, [], [], 'dual', () => {}, runSignal, false),
+      )
+      await saveStarted.promise
+      assert.equal(destroyCalls, 0)
+
+      lifecycle.dispose()
+      await assert.rejects(pending, /cancelled/)
+      await Promise.resolve()
+      assert.equal(
+        destroyCalls,
+        1,
+        'createPdfLifecycle must invoke destroy() immediately without waiting on unsettled output.save',
+      )
+
+      // Resolving the deferred save later must not cause errors or duplicate destroy() calls
+      saveDeferred.resolve(new Uint8Array([1, 2, 3]))
+      await Promise.resolve()
+      assert.equal(destroyCalls, 1)
+    }
+  } finally {
+    PDFDocument.prototype.save = origSave
+    chromeEnv.restore()
+    await dom.restore()
+  }
+})
