@@ -1,5 +1,5 @@
 import type { Lang } from '../shared/languages'
-import type { OverlayStyle } from './vision'
+import type { OverlayStyle } from './vision-meta'
 export type MutedRows = ReadonlySet<number> | readonly boolean[]
 export function isRowMuted(muted: MutedRows | undefined, index: number) {
   if (!muted) return false
@@ -55,6 +55,15 @@ export const MAX_BYTES = 40 * 1024 * 1024
 export const MAX_ROWS = 16000
 export const MAX_ROW_CHARS = 30000
 export const MAX_TOTAL_CHARS = 2000000
+export function decode(bytes: Uint8Array) {
+  if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder('utf-16le').decode(bytes)
+  if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder('utf-16be').decode(bytes)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('gb18030').decode(bytes)
+  }
+}
 export function createRowLimiter() {
   let count = 0
   let total = 0

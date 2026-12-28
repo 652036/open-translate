@@ -1,9 +1,6 @@
-import { bookDocument, type ArchiveKind } from './books'
-import { markdownDocumentAsync } from './markdown'
-import { MAX_BYTES, type DocumentModel } from './model'
-import { plainDocumentAsync, decode } from './plain'
-import { pdfDocument } from './pdf'
-import { imageDocument, type Progress, type OCRLanguage } from './vision'
+import type { ArchiveKind } from './books'
+import { MAX_BYTES, decode, type DocumentModel } from './model'
+import type { Progress, OCRLanguage } from './vision-meta'
 import { originPattern } from '../shared/catalog'
 import type { Handoff } from '../shared/messages'
 
@@ -24,15 +21,31 @@ export async function parseFile(
   const ext = fileType(file.name)
   if (file.size > MAX_BYTES) throw new Error('large')
   if (!accepted.split(',').includes('.' + ext) || !file.size) throw new Error('invalid')
-  if (['png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(ext))
+  if (['png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(ext)) {
+    const { imageDocument } = await import('./vision')
+    signal.throwIfAborted()
     return imageDocument(file, lang, progress, signal)
+  }
   const bytes = new Uint8Array(await file.arrayBuffer())
   signal.throwIfAborted()
-  if (ext === 'pdf') return pdfDocument(bytes, lang, progress, signal, forceOCR)
-  if (['epub', 'docx', 'pptx', 'xlsx'].includes(ext))
+  if (ext === 'pdf') {
+    const { pdfDocument } = await import('./pdf')
+    signal.throwIfAborted()
+    return pdfDocument(bytes, lang, progress, signal, forceOCR)
+  }
+  if (['epub', 'docx', 'pptx', 'xlsx'].includes(ext)) {
+    const { bookDocument } = await import('./books')
+    signal.throwIfAborted()
     return bookDocument(bytes, ext as ArchiveKind, signal)
-  if (ext === 'md' || ext === 'markdown') return markdownDocumentAsync(decode(bytes), ext, signal)
-  return plainDocumentAsync(decode(bytes), ext, signal)
+  }
+  if (ext === 'md' || ext === 'markdown') {
+    const { markdownDocumentAsync } = await import('./markdown')
+    signal.throwIfAborted()
+    return markdownDocumentAsync(decode(bytes), ext, signal)
+  }
+  const { plainTextDocumentAsync } = await import('./plain-core')
+  signal.throwIfAborted()
+  return plainTextDocumentAsync(decode(bytes), ext, signal)
 }
 
 export async function transferredFile(item: Handoff, signal?: AbortSignal) {

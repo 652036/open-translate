@@ -5,41 +5,35 @@ import {
   isRowMuted,
   type DocumentModel,
   type ExportOptions,
-  type MutedRows,
   type Row,
   type SearchLine,
 } from './model'
 import { compact, hasWords } from '../shared/text-utils'
 import { labelPalette, type RGB } from './palette'
+import {
+  DEFAULT_OVERLAY_STYLE,
+  ocrLanguages,
+  type OCRLanguage,
+  type OverlayAlign,
+  type OverlayBackgroundMode,
+  type OverlayFontFamily,
+  type OverlayOptions,
+  type OverlayPadding,
+  type OverlayStyle,
+  type Progress,
+} from './vision-meta'
 
-export type OverlayBackgroundMode = 'opaque' | 'translucent' | 'halo'
-export type OverlayFontFamily = 'sans-serif' | 'serif' | 'monospace'
-export type OverlayPadding = 'tight' | 'normal' | 'loose'
-export type OverlayAlign = 'auto' | 'start' | 'center'
-
-export interface OverlayStyle {
-  background: OverlayBackgroundMode
-  opacity: number
-  fontFamily: OverlayFontFamily
-  fontScale: number
-  padding: OverlayPadding
-  align: OverlayAlign
-  backgroundColor?: string
-  textColor?: string
-}
-
-export const DEFAULT_OVERLAY_STYLE: OverlayStyle = {
-  background: 'opaque',
-  opacity: 0.85,
-  fontFamily: 'sans-serif',
-  fontScale: 1,
-  padding: 'normal',
-  align: 'auto',
-}
-
-export interface OverlayOptions {
-  style?: Partial<OverlayStyle>
-  muted?: MutedRows
+export {
+  DEFAULT_OVERLAY_STYLE,
+  ocrLanguages,
+  type OCRLanguage,
+  type OverlayAlign,
+  type OverlayBackgroundMode,
+  type OverlayFontFamily,
+  type OverlayOptions,
+  type OverlayPadding,
+  type OverlayStyle,
+  type Progress,
 }
 
 function resolveStyle(style?: Partial<OverlayStyle>): OverlayStyle {
@@ -65,19 +59,6 @@ function resolveStyle(style?: Partial<OverlayStyle>): OverlayStyle {
 function rgba([r, g, b]: RGB, alpha: number) {
   return `rgba(${r},${g},${b},${Math.round(alpha * 1000) / 1000})`
 }
-
-export const ocrLanguages = {
-  eng: 'English',
-  chi_sim: '简体中文',
-  jpn: '日本語',
-  kor: '한국어',
-  fra: 'Français',
-  deu: 'Deutsch',
-  spa: 'Español',
-  rus: 'Русский',
-}
-export type OCRLanguage = keyof typeof ocrLanguages
-export type Progress = (fraction: number) => void
 
 function defaultWorker(lang: OCRLanguage, onProgress: Progress) {
   return createWorker(lang, OEM.LSTM_ONLY, {
