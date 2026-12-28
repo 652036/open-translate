@@ -616,7 +616,10 @@ test('PDF extraction keeps source order on dense rows of disjoint cells', () => 
     height: 10,
     hasEOL: true,
   }))
-  assert.deepEqual(pdfParagraphs(items), items.map((item) => item.str))
+  assert.deepEqual(
+    pdfParagraphs(items),
+    items.map((item) => item.str),
+  )
 })
 
 test('PDF extraction keeps inline superscripts and subscripts inside host paragraphs and preserves body lineHeight', () => {
@@ -1867,6 +1870,376 @@ test('Markdown splits long runs of wrapped prose at the row limit without losing
   assert.equal(doc.rows.map((r) => r.source).join(' '), [line, line, line].join(' '))
 })
 
+test('Markdown masks inline and display LaTeX math while preserving currency amounts and escapes', () => {
+  const source = [
+    'Use $E = mc^2$ and $\\alpha + \\beta = \\gamma$ in physics.',
+    '',
+    'Inline display $$a^2 + b^2 = c^2$$ stays intact.',
+    '',
+    '$$',
+    '\\int_0^1 x^2 \\, dx = \\frac{1}{3}',
+    '$$',
+    '',
+    '$$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$',
+    '',
+    '$$ \\begin{aligned}',
+    'x &= 1 \\\\',
+    'y &= 2',
+    '\\end{aligned} $$',
+    '',
+    'Costs $5 and $10 today.',
+    '',
+    'Range is $5-$10 or $20/$30.',
+    '',
+    'Escaped \\$5 and \\$x$ stay literal.',
+    '',
+    'It costs $100 and satisfies $x + y = 1$.',
+    '',
+    'Unclosed $x + y stays readable.',
+    '',
+  ].join('\n')
+
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Use ⟦0⟧ and ⟦1⟧ in physics.',
+      'Inline display ⟦0⟧ stays intact.',
+      'Costs $5 and $10 today.',
+      'Range is $5-$10 or $20/$30.',
+      'Escaped \\$5 and \\$x$ stay literal.',
+      'It costs $100 and satisfies ⟦0⟧.',
+      'Unclosed $x + y stays readable.',
+    ],
+  )
+
+  const translations = [
+    '在物理学中使用 ⟦0⟧ 和 ⟦1⟧。',
+    '行内公式 ⟦0⟧ 保持不变。',
+    '今天花费 $5 和 $10。',
+    '范围是 $5-$10 或 $20/$30。',
+    '转义的 \\$5 和 \\$x$ 保持原样。',
+    '它花费 $100 且满足 ⟦0⟧。',
+    '未闭合的 $x + y 仍然可读。',
+  ]
+
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    [
+      '在物理学中使用 $E = mc^2$ 和 $\\alpha + \\beta = \\gamma$。',
+      '',
+      '行内公式 $$a^2 + b^2 = c^2$$ 保持不变。',
+      '',
+      '$$',
+      '\\int_0^1 x^2 \\, dx = \\frac{1}{3}',
+      '$$',
+      '',
+      '$$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$',
+      '',
+      '$$ \\begin{aligned}',
+      'x &= 1 \\\\',
+      'y &= 2',
+      '\\end{aligned} $$',
+      '',
+      '今天花费 $5 和 $10。',
+      '',
+      '范围是 $5-$10 或 $20/$30。',
+      '',
+      '转义的 \\$5 和 \\$x$ 保持原样。',
+      '',
+      '它花费 $100 且满足 $x + y = 1$。',
+      '',
+      '未闭合的 $x + y 仍然可读。',
+      '',
+    ].join('\n'),
+  )
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN').content as string
+  assert.ok(
+    dual.includes(
+      'Use $E = mc^2$ and $\\alpha + \\beta = \\gamma$ in physics.  \n在物理学中使用 $E = mc^2$ 和 $\\alpha + \\beta = \\gamma$。',
+    ),
+  )
+  assert.ok(dual.includes('$$\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n$$'))
+  assert.ok(dual.includes('Costs $5 and $10 today.  \n今天花费 $5 和 $10。'))
+})
+
+test('Markdown masks inline HTML code/raw elements and skips CommonMark type-1 HTML raw blocks', () => {
+  const source = [
+    'Call <code class="ts">const value = 42</code> and <pre>raw()</pre> with <style>.a { color: red; }</style> and <script>run()</script>.',
+    '',
+    'Keep <span>visible prose</span> translatable and unclosed <code>open tag harmless.',
+    '',
+    '<pre>',
+    'function greet(name) {',
+    '  return "Hello " + name',
+    '}',
+    '</pre>',
+    '',
+    '<script type="module">',
+    'console.log("do not translate")',
+    '</script>',
+    '',
+    '<style>',
+    '.banner { content: "keep raw"; }',
+    '</style>',
+    '',
+    '<textarea rows="3">',
+    'Raw textarea body stays untouched.',
+    '</textarea>',
+    '',
+    '<style>.inline-block { color: blue; }</style>',
+    '',
+    'Trailing paragraph.',
+    '',
+  ].join('\n')
+
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Call ⟦0⟧ and ⟦1⟧ with ⟦2⟧ and ⟦3⟧.',
+      'Keep ⟦0⟧visible prose⟦1⟧ translatable and unclosed ⟦2⟧open tag harmless.',
+      'Trailing paragraph.',
+    ],
+  )
+
+  const translations = [
+    '调用 ⟦0⟧ 和 ⟦1⟧ 以及 ⟦2⟧ 和 ⟦3⟧。',
+    '保持 ⟦0⟧可见文本⟦1⟧ 可翻译，且未闭合的 ⟦2⟧开放标签无害。',
+    '结尾段落。',
+  ]
+
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    [
+      '调用 <code class="ts">const value = 42</code> 和 <pre>raw()</pre> 以及 <style>.a { color: red; }</style> 和 <script>run()</script>。',
+      '',
+      '保持 <span>可见文本</span> 可翻译，且未闭合的 <code>开放标签无害。',
+      '',
+      '<pre>',
+      'function greet(name) {',
+      '  return "Hello " + name',
+      '}',
+      '</pre>',
+      '',
+      '<script type="module">',
+      'console.log("do not translate")',
+      '</script>',
+      '',
+      '<style>',
+      '.banner { content: "keep raw"; }',
+      '</style>',
+      '',
+      '<textarea rows="3">',
+      'Raw textarea body stays untouched.',
+      '</textarea>',
+      '',
+      '<style>.inline-block { color: blue; }</style>',
+      '',
+      '结尾段落。',
+      '',
+    ].join('\n'),
+  )
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN').content as string
+  assert.ok(
+    dual.includes(
+      'Call <code class="ts">const value = 42</code> and <pre>raw()</pre> with <style>.a { color: red; }</style> and <script>run()</script>.  \n调用 <code class="ts">const value = 42</code> 和 <pre>raw()</pre> 以及 <style>.a { color: red; }</style> 和 <script>run()</script>。',
+    ),
+  )
+  assert.ok(dual.includes('<textarea rows="3">\nRaw textarea body stays untouched.\n</textarea>'))
+  assert.ok(dual.includes('Trailing paragraph.  \n结尾段落。'))
+})
+
+test('Markdown closes container-scoped fences, math blocks, and HTML raw blocks when exiting blockquotes or lists', () => {
+  const source = [
+    '> ```js',
+    '> const first = 1',
+    '',
+    'Paragraph after blank-line blockquote exit.',
+    '',
+    '> ```ts',
+    '> const second = 2',
+    'Paragraph immediately after unquoted line.',
+    '',
+    '> > ```py',
+    '> > x = 3',
+    '> Outer blockquote paragraph.',
+    '',
+    '> ```js',
+    '> const keepBlank = 1',
+    '>',
+    '> const stillInFence = 2',
+    '> ```',
+    '> Quoted prose after closed fence.',
+    '',
+    '> $$',
+    '> E = mc^2',
+    'Paragraph after blockquoted math exit.',
+    '',
+    '> <pre>',
+    '> raw block line',
+    'Paragraph after blockquoted HTML exit.',
+    '',
+    '- List item',
+    '',
+    '  ```sh',
+    '  echo hi',
+    'Paragraph after list-scoped fence exit.',
+    '',
+  ].join('\n')
+
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Paragraph after blank-line blockquote exit.',
+      'Paragraph immediately after unquoted line.',
+      'Outer blockquote paragraph.',
+      'Quoted prose after closed fence.',
+      'Paragraph after blockquoted math exit.',
+      'Paragraph after blockquoted HTML exit.',
+      'List item',
+      'Paragraph after list-scoped fence exit.',
+    ],
+  )
+
+  const translations = [
+    '空行退出引用后的段落。',
+    '紧接非引用行后的段落。',
+    '外层引用段落。',
+    '闭合围栏后的引用正文。',
+    '退出引用公式块后的段落。',
+    '退出引用 HTML 块后的段落。',
+    '列表项',
+    '退出列表围栏后的段落。',
+  ]
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN').content as string
+  assert.ok(dual.includes('> Outer blockquote paragraph.  \n> 外层引用段落。'))
+  assert.ok(dual.includes('> Quoted prose after closed fence.  \n> 闭合围栏后的引用正文。'))
+  assert.ok(dual.includes('Paragraph after list-scoped fence exit.  \n退出列表围栏后的段落。'))
+
+  const only = doc.serialize(translations, 'only', 'zh-CN').content as string
+  assert.ok(only.includes('> ```js\n> const first = 1\n\n空行退出引用后的段落。'))
+  assert.ok(only.includes('> > ```py\n> > x = 3\n> 外层引用段落。'))
+})
+
+test('Markdown ignores backtick-quoted and inline-code HTML comment openers in prose and tables', () => {
+  const source = [
+    'Use `<!--` to open an HTML comment and `-->` to close it.',
+    '',
+    'This paragraph must still translate.',
+    '',
+    'Inline <code><!--</code> also stays safe.',
+    '',
+    '| Token | Meaning |',
+    '| --- | --- |',
+    '| `<!--` | Comment opener |',
+    '| `-->` | Comment closer |',
+    '',
+    'Keep `<!--` literal, then <!-- secret comment',
+    'hidden line',
+    '-->',
+    'Visible after real comment.',
+    '',
+  ].join('\n')
+
+  const doc = markdownDocument(source, 'md')
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    [
+      'Use ⟦0⟧ to open an HTML comment and ⟦1⟧ to close it.',
+      'This paragraph must still translate.',
+      'Inline ⟦0⟧ also stays safe.',
+      'Token',
+      'Meaning',
+      'Comment opener',
+      'Comment closer',
+      'Visible after real comment.',
+    ],
+  )
+
+  const translations = [
+    '使用 ⟦0⟧ 打开 HTML 注释，使用 ⟦1⟧ 关闭它。',
+    '此段落必须仍然翻译。',
+    '行内 ⟦0⟧ 也保持安全。',
+    '标记',
+    '含义',
+    '注释开始符',
+    '注释结束符',
+    '真实注释后的可见内容。',
+  ]
+
+  const only = doc.serialize(translations, 'only', 'zh-CN')
+  assert.equal(
+    only.content,
+    [
+      '使用 `<!--` 打开 HTML 注释，使用 `-->` 关闭它。',
+      '',
+      '此段落必须仍然翻译。',
+      '',
+      '行内 <code><!--</code> 也保持安全。',
+      '',
+      '| 标记 | 含义 |',
+      '| --- | --- |',
+      '| `<!--` | 注释开始符 |',
+      '| `-->` | 注释结束符 |',
+      '',
+      'Keep `<!--` literal, then <!-- secret comment',
+      'hidden line',
+      '-->',
+      '真实注释后的可见内容。',
+      '',
+    ].join('\n'),
+  )
+
+  const dual = doc.serialize(translations, 'dual', 'zh-CN').content as string
+  assert.ok(dual.includes('| `<!--` | Comment opener<br>注释开始符 |'))
+  assert.ok(dual.includes('Visible after real comment.  \n真实注释后的可见内容。'))
+})
+
+test('Markdown inline math, HTML raw tag, and comment scanners stay linear on pathological unclosed inputs', () => {
+  const unclosedDollars = '$a '.repeat(9666)
+  const dollarStart = parserCpuMs()
+  const maskedDollars = protectMarkdown(unclosedDollars)
+  const dollarMs = parserCpuMs() - dollarStart
+  assert.equal(maskedDollars.source, unclosedDollars)
+  assert.ok(dollarMs < 20, `expected unclosed $ scan under 20ms, took ${dollarMs.toFixed(2)}ms`)
+
+  const currencyChain = '$10 '.repeat(7000)
+  const currencyStart = parserCpuMs()
+  const maskedCurrency = protectMarkdown(currencyChain)
+  const currencyMs = parserCpuMs() - currencyStart
+  assert.equal(maskedCurrency.source, currencyChain)
+  assert.ok(currencyMs < 20, `expected currency $ scan under 20ms, took ${currencyMs.toFixed(2)}ms`)
+
+  const unclosedCode = '<code>a '.repeat(3500)
+  const codeStart = parserCpuMs()
+  const maskedCode = protectMarkdown(unclosedCode)
+  const codeMs = parserCpuMs() - codeStart
+  assert.equal(maskedCode.restore(maskedCode.source), unclosedCode)
+  assert.ok(codeMs < 20, `expected unclosed <code> scan under 20ms, took ${codeMs.toFixed(2)}ms`)
+
+  const unclosedOpenTag = '<code '.repeat(4500)
+  const openTagStart = parserCpuMs()
+  const maskedOpenTag = protectMarkdown(unclosedOpenTag)
+  const openTagMs = parserCpuMs() - openTagStart
+  assert.equal(maskedOpenTag.source, unclosedOpenTag)
+  assert.ok(openTagMs < 20, `expected unclosed <code scan under 20ms, took ${openTagMs.toFixed(2)}ms`)
+
+  const commentLine = '`<!--` '.repeat(3500) + 'Visible'
+  const commentStart = parserCpuMs()
+  const commentDoc = markdownDocument(commentLine + '\n\nNext paragraph.\n', 'md')
+  const commentMs = parserCpuMs() - commentStart
+  assert.equal(commentDoc.rows.length, 2)
+  assert.equal(commentDoc.rows[1].source, 'Next paragraph.')
+  assert.ok(commentMs < 20, `expected code-span comment scan under 20ms, took ${commentMs.toFixed(2)}ms`)
+})
+
 test('ASS skips vector drawing lines, masks inline comments, and normalizes \\h escapes', () => {
   const script = [
     '[Script Info]',
@@ -2024,7 +2397,10 @@ test('ASS handles an unclosed drawing block and ignores ambiguous event fields',
   const dialogue = 'Dialogue: Word, with comma,0,1'
   const bad = '[Events]\nFormat: Text, Start, End\n' + dialogue + '\n'
   const doc = assDocument(bad + head + 'Good, morning')
-  assert.deepEqual(doc.rows.map((r) => r.source), ['Good, morning'])
+  assert.deepEqual(
+    doc.rows.map((r) => r.source),
+    ['Good, morning'],
+  )
   assert.equal(doc.serialize(['早上好'], 'only', 'zh-CN').content, bad + head + '早上好')
 })
 

@@ -93,8 +93,48 @@ function scanCodeSpan(text: string, start: number, index?: BacktickIndex): numbe
   return -1
 }
 
-/** Find the end index (exclusive) of an HTML comment, autolink, or HTML tag starting at `start`, or -1. */
-function scanHtmlOrAutolink(text: string, start: number): number {
+type HtmlRawTag = 'pre' | 'script' | 'style' | 'textarea'
+type InlineRawTag = 'code' | 'pre' | 'script' | 'style'
+
+const INLINE_RAW_CLOSE_RE: Record<InlineRawTag, RegExp> = {
+  code: /<\/code[ \t\r\n]*>/gi,
+  pre: /<\/pre[ \t\r\n]*>/gi,
+  script: /<\/script[ \t\r\n]*>/gi,
+  style: /<\/style[ \t\r\n]*>/gi,
+}
+
+const HTML_RAW_BLOCK_OPEN_RE = /^<(pre|script|style|textarea)(?:[ \t>]|$)/i
+const HTML_RAW_BLOCK_CLOSE_RE: Record<HtmlRawTag, RegExp> = {
+  pre: /<\/pre[ \t]*>/i,
+  script: /<\/script[ \t]*>/i,
+  style: /<\/style[ \t]*>/i,
+  textarea: /<\/textarea[ \t]*>/i,
+}
+
+function findClosingHtmlTag(
+  text: string,
+  tag: InlineRawTag,
+  from: number,
+  state?: InlineScanState,
+): number {
+  const cached = state?.htmlClose?.[tag]
+  if (cached && from >= cached.from && (cached.pos < 0 || from <= cached.pos)) {
+    return cached.end
+  }
+  const re = INLINE_RAW_CLOSE_RE[tag]
+  re.lastIndex = from
+  const match = re.exec(text)
+  const pos = match ? match.index : -1
+  const end = match ? match.index + match[0].length : -1
+  if (state) {
+    state.htmlClose ??= Object.create(null)
+    state.htmlClose![tag] = { from, pos, end }
+  }
+  return end
+}
+
+/** Find the end index (exclusive) of an HTML comment, autolink, or HTML tag/raw element starting at `start`, or -1. */
+function scanHtmlOrAutolink(text: string, start: number, state?: InlineScanState): number {
   if (text.startsWith('<!--', start)) {
     const close = text.indexOf('-->', start + 4)
     return close >= 0 ? close + 3 : -1
@@ -126,6 +166,7 @@ function scanHtmlOrAutolink(text: string, start: number): number {
 
   // HTML tag (respecting quoted attribute values)
   let quote = ''
+  let tagEnd = -1
   for (let i = start + 1; i < text.length; i++) {
     const ch = text[i]
     if (quote) {
@@ -137,9 +178,125 @@ function scanHtmlOrAutolink(text: string, start: number): number {
       continue
     }
     if (ch === '<') return -1
-    if (ch === '>') return i + 1
+    if (ch === '>') {
+      tagEnd = i + 1
+      break
+    }
+  }
+  if (tagEnd < 0) return -1
+
+  // Mask complete inline raw/code elements (<code>, <pre>, <script>, <style>) as a single placeholder.
+  if (next !== '/' && text[tagEnd - 2] !== '/') {
+    let nameEnd = start + 1
+    while (nameEnd < tagEnd - 1 && /[A-Za-z0-9-]/.test(text[nameEnd])) nameEnd++
+    const delim = text[nameEnd]
+    if (
+      delim === '>' ||
+      delim === '/' ||
+      delim === ' ' ||
+      delim === '\t' ||
+      delim === '\r' ||
+      delim === '\n'
+    ) {
+      const tagName = text.slice(start + 1, nameEnd).toLowerCase()
+      if (tagName === 'code' || tagName === 'pre' || tagName === 'script' || tagName === 'style') {
+        const closeEnd = findClosingHtmlTag(text, tagName, tagEnd, state)
+        if (closeEnd > 0) return closeEnd
+      }
+    }
+  }
+
+  return tagEnd
+}
+
+function isInlineSpace(ch: string | undefined): boolean {
+  return ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n'
+}
+
+/**
+ * Find the end index (exclusive) of an inline LaTeX math span (`$...$` or `$$...$$`) starting at `start`,
+ * or -1 if invalid/unclosed. Stops at the first unescaped `$` run to avoid quadratic backtracking and
+ * false matches across currency amounts like `$5 and $10`.
+ */
+function scanInlineMath(text: string, start: number): number {
+  let delimEnd = start
+  while (delimEnd < text.length && text.charCodeAt(delimEnd) === 36) delimEnd++
+  const delimLen = delimEnd - start
+  if (delimLen > 2) return -1
+
+  if (delimLen === 1) {
+    if (delimEnd >= text.length || isInlineSpace(text[delimEnd])) return -1
+  }
+
+  let j = delimEnd
+  let hasNonSpace = false
+  while (j < text.length) {
+    const ch = text[j]
+    if (ch === '\\' && j + 1 < text.length) {
+      hasNonSpace = true
+      j += 2
+      continue
+    }
+    if (ch === '$') {
+      let closeEnd = j
+      while (closeEnd < text.length && text.charCodeAt(closeEnd) === 36) closeEnd++
+      if (closeEnd - j !== delimLen) return -1
+      if (delimLen === 1) {
+        if (j === delimEnd || isInlineSpace(text[j - 1])) return -1
+        const after = text[closeEnd]
+        if (after && after >= '0' && after <= '9') return -1
+        return closeEnd
+      }
+      return hasNonSpace ? closeEnd : -1
+    }
+    if (!hasNonSpace && !isInlineSpace(ch)) hasNonSpace = true
+    j++
   }
   return -1
+}
+
+function scanHtmlCommentsOutsideCode(text: string): { hasOpener: boolean; unclosed: boolean } {
+  if (!text.includes('<!--')) return { hasOpener: false, unclosed: false }
+  let backtickIndex: BacktickIndex | undefined
+  const scanState: InlineScanState = {}
+  let hasOpener = false
+  let i = 0
+  while (i < text.length) {
+    const ch = text[i]
+    if (ch === '\\' && i + 1 < text.length && ASCII_PUNCT.test(text[i + 1])) {
+      i += 2
+      continue
+    }
+    if (ch === '`') {
+      backtickIndex ??= buildBacktickIndex(text, i)
+      const end = scanCodeSpan(text, i, backtickIndex)
+      if (end > 0) {
+        i = end
+        continue
+      }
+      while (i < text.length && text.charCodeAt(i) === 96) i++
+      continue
+    }
+    if (ch === '<') {
+      if (text.startsWith('<!--', i)) {
+        hasOpener = true
+        const close = text.indexOf('-->', i + 4)
+        if (close < 0) return { hasOpener: true, unclosed: true }
+        i = close + 3
+        continue
+      }
+      const next = text[i + 1]
+      if (next === 'c' || next === 'C' || next === 'p' || next === 'P' || next === 's' || next === 'S') {
+        const end = scanHtmlOrAutolink(text, i, scanState)
+        if (end > i) {
+          i = end
+          continue
+        }
+      }
+    }
+    i++
+  }
+  return { hasOpener, unclosed: false }
 }
 
 type ParenRunCache = {
@@ -154,10 +311,17 @@ type TitleDelimCache = {
   pos: number
 }
 
+type HtmlCloseCache = {
+  from: number
+  pos: number
+  end: number
+}
+
 type InlineScanState = {
   lastCloseParen?: number
   parenRun?: ParenRunCache
   titleClose?: Record<string, TitleDelimCache>
+  htmlClose?: Record<string, HtmlCloseCache>
 }
 
 function buildParenRunCache(text: string, runStart: number): ParenRunCache {
@@ -332,7 +496,7 @@ function scanReferenceLabel(text: string, start: number): number {
  */
 export function protectMarkdown(text: string, inTableCell = false) {
   // Most lines have no inline syntax. Skip the scanner and reuse the same restore function.
-  if (!/[⟦`<\\\]]/u.test(text)) return { source: text, restore: stripMarkers }
+  if (!/[⟦`<\\\]$]/u.test(text)) return { source: text, restore: stripMarkers }
   const literals: string[] = []
   let backtickIndex: BacktickIndex | undefined
   const scanState: InlineScanState = {}
@@ -360,8 +524,14 @@ export function protectMarkdown(text: string, inTableCell = false) {
         while (i < text.length && text.charCodeAt(i) === 96) i++
         continue
       }
+    } else if (ch === '$') {
+      end = scanInlineMath(text, i)
+      if (end < 0) {
+        while (i < text.length && text.charCodeAt(i) === 36) i++
+        continue
+      }
     } else if (ch === '<') {
-      end = scanHtmlOrAutolink(text, i)
+      end = scanHtmlOrAutolink(text, i, scanState)
     } else if (ch === ']') {
       if (text[i + 1] === '(') end = scanInlineDestination(text, i, scanState)
       else if (text[i + 1] === '[') end = scanReferenceLabel(text, i)
@@ -459,12 +629,32 @@ function isDelimiterRow(parsed: ParsedTableRow | null): parsed is ParsedTableRow
   )
 }
 
-type Fence = {
-  char: '`' | '~'
-  len: number
-  quotes: number
-  maxIndent: number
-}
+type LeafBlock =
+  | {
+      kind: 'fence'
+      containerDepth: number
+      quotes: number
+      char: '`' | '~'
+      len: number
+      maxIndent: number
+    }
+  | {
+      kind: 'math'
+      containerDepth: number
+      quotes: number
+      maxIndent: number
+    }
+  | {
+      kind: 'html'
+      containerDepth: number
+      quotes: number
+      tag: HtmlRawTag
+    }
+  | {
+      kind: 'comment'
+      containerDepth: number
+      quotes: number
+    }
 
 function matchOpeningFence(rest: string): { char: '`' | '~'; len: number } | null {
   const match = rest.match(/^(`{3,}|~{3,})/)
@@ -475,9 +665,59 @@ function matchOpeningFence(rest: string): { char: '`' | '~'; len: number } | nul
   return { char: fence[0] as '`' | '~', len: fence.length }
 }
 
-function isTopLevelClosingFence(line: string, fence: Fence): boolean {
+function isTopLevelClosingFence(line: string, fence: { char: '`' | '~'; len: number }): boolean {
   const match = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/)
   return !!match && match[1][0] === fence.char && match[1].length >= fence.len
+}
+
+function isClosingFenceRest(rest: string, fence: { char: '`' | '~'; len: number }): boolean {
+  const match = rest.match(/^(`{3,}|~{3,})[ \t]*$/)
+  return !!match && match[1][0] === fence.char && match[1].length >= fence.len
+}
+
+function matchOpeningMathBlock(rest: string): 'single' | 'open' | null {
+  if (!rest.startsWith('$$') || rest[2] === '$') return null
+  let j = 2
+  while (j < rest.length) {
+    const ch = rest[j]
+    if (ch === '\\' && j + 1 < rest.length) {
+      j += 2
+      continue
+    }
+    if (ch === '$') {
+      let closeEnd = j
+      while (closeEnd < rest.length && rest.charCodeAt(closeEnd) === 36) closeEnd++
+      if (closeEnd - j === 2) {
+        // Only treat as a single-line display math block when nothing except whitespace follows.
+        // Otherwise let inline math masking handle `$$...$$ prose`.
+        return /^[ \t]*$/.test(rest.slice(closeEnd)) ? 'single' : null
+      }
+      j = closeEnd
+      continue
+    }
+    j++
+  }
+  return 'open'
+}
+
+function isClosingMathBlock(rest: string, col: number, maxIndent: number): boolean {
+  if (col <= maxIndent && /^\$\$[ \t]*$/.test(rest)) return true
+  const trimmed = rest.trimEnd()
+  if (!trimmed.endsWith('$$')) return false
+  const dollarPos = trimmed.length - 2
+  if (dollarPos > 0 && trimmed[dollarPos - 1] === '$') return false
+  let slashes = 0
+  for (let k = dollarPos - 1; k >= 0 && trimmed[k] === '\\'; k--) slashes++
+  return slashes % 2 === 0
+}
+
+function matchOpeningHtmlRawBlock(rest: string): HtmlRawTag | null {
+  const match = HTML_RAW_BLOCK_OPEN_RE.exec(rest)
+  return match ? (match[1].toLowerCase() as HtmlRawTag) : null
+}
+
+function isClosingHtmlRawBlock(line: string, tag: HtmlRawTag): boolean {
+  return HTML_RAW_BLOCK_CLOSE_RE[tag].test(line)
 }
 
 function measureIndent(line: string, startIdx = 0, startCol = 0): { idx: number; col: number } {
@@ -496,31 +736,6 @@ function measureIndent(line: string, startIdx = 0, startCol = 0): { idx: number;
     }
   }
   return { idx, col }
-}
-
-function isClosingFence(line: string, fence: Fence): boolean {
-  if (fence.quotes === 0 && fence.maxIndent === 3) return isTopLevelClosingFence(line, fence)
-  let idx = 0
-  let col = 0
-  for (let q = 0; q < fence.quotes; q++) {
-    const m = measureIndent(line, idx, col)
-    if (m.col >= 4 || line[m.idx] !== '>') return false
-    idx = m.idx + 1
-    col = m.col + 1
-    if (line[idx] === ' ') {
-      idx++
-      col = 0
-    } else if (line[idx] === '\t') {
-      col = 4 - (col & 3) - 1
-      idx++
-    } else {
-      col = 0
-    }
-  }
-  const m = measureIndent(line, idx, col)
-  if (m.col > fence.maxIndent) return false
-  const match = line.slice(m.idx).match(/^(`{3,}|~{3,})[ \t]*$/)
-  return !!match && match[1][0] === fence.char && match[1].length >= fence.len
 }
 
 function isLinkRefDef(rest: string): boolean {
@@ -567,6 +782,8 @@ function isRestBlockStarter(rest: string): boolean {
   return (
     !rest.trim() ||
     matchOpeningFence(rest) !== null ||
+    matchOpeningMathBlock(rest) !== null ||
+    matchOpeningHtmlRawBlock(rest) !== null ||
     rest.startsWith('<!--') ||
     isLinkRefDef(rest) ||
     matchFootnoteDef(rest) !== null ||
@@ -768,8 +985,7 @@ function* markdownDocumentSteps(
 
   const stream = new LineStream(text)
   let inFrontMatter = false
-  let fence: Fence | null = null
-  let inHtmlComment = false
+  let leaf: LeafBlock | null = null
   let sinceYieldLines = 0
   let sinceYieldChars = 0
 
@@ -790,34 +1006,64 @@ function* markdownDocumentSteps(
       if (/^(?:---|\.\.\.)[ \t]*$/.test(line)) inFrontMatter = false
       continue
     }
-    if (fence) {
-      if (isClosingFence(line, fence)) fence = null
-      continue
-    }
-    if (inHtmlComment) {
-      if (line.includes('-->')) inHtmlComment = false
+
+    // Fast path for top-level leaf blocks (no active containers to match or exit).
+    if (leaf && leaf.containerDepth === 0) {
+      if (leaf.kind === 'fence') {
+        if (isTopLevelClosingFence(line, leaf)) leaf = null
+      } else if (leaf.kind === 'math') {
+        const m = measureIndent(line)
+        if (isClosingMathBlock(line.slice(m.idx), m.col, leaf.maxIndent)) leaf = null
+      } else if (leaf.kind === 'html') {
+        if (isClosingHtmlRawBlock(line, leaf.tag)) leaf = null
+      } else if (line.includes('-->')) {
+        leaf = null
+      }
       continue
     }
 
-    // Completely blank line flushes the current paragraph and closes any open blockquotes,
-    // while keeping top-level list and footnote containers open for continuation blocks.
+    // Completely blank line closes any open blockquotes (and any leaf blocks inside them),
+    // while keeping top-level list/footnote containers and their leaf blocks open.
     if (!line.trim()) {
+      if (leaf) {
+        if (leaf.quotes > 0) {
+          leaf = null
+          const firstQuote = containers.findIndex((c) => c.kind === 'blockquote')
+          if (firstQuote >= 0) containers.length = firstQuote
+        }
+        continue
+      }
       flushParagraph()
       const firstQuote = containers.findIndex((c) => c.kind === 'blockquote')
       if (firstQuote >= 0) containers.length = firstQuote
       continue
     }
 
-    // A comment can start after prose. Omit the entire line when it carries
-    // the start of an unfinished comment so its contents never leave the device.
-    if (line.lastIndexOf('<!--') > line.lastIndexOf('-->')) {
-      flushParagraph()
-      inHtmlComment = true
-      continue
-    }
-
     let { matched, idx, col, activeIndent, quoteCount } = matchContainers(line)
     let rest = line.slice(idx)
+
+    // Evaluate container exit before active leaf block continuation so unquoted or
+    // under-indented lines close nested fences, math blocks, HTML blocks, or comments
+    // and reprocess the current line in the outer container.
+    if (leaf) {
+      if (matched < leaf.containerDepth) {
+        leaf = null
+        containers.length = matched
+      } else {
+        if (rest) {
+          if (leaf.kind === 'fence') {
+            if (col <= leaf.maxIndent && isClosingFenceRest(rest, leaf)) leaf = null
+          } else if (leaf.kind === 'math') {
+            if (isClosingMathBlock(rest, col, leaf.maxIndent)) leaf = null
+          } else if (leaf.kind === 'html') {
+            if (isClosingHtmlRawBlock(rest, leaf.tag)) leaf = null
+          } else if (rest.includes('-->')) {
+            leaf = null
+          }
+        }
+        continue
+      }
+    }
 
     // Blank line inside a blockquote (e.g. `>` or `>   `)
     if (!rest) {
@@ -833,6 +1079,7 @@ function* markdownDocumentSteps(
         activeParagraph !== null &&
         col - activeIndent < 4 &&
         !isRestBlockStarter(rest) &&
+        !scanHtmlCommentsOutsideCode(rest).unclosed &&
         !(
           rest.includes('|') &&
           (() => {
@@ -920,14 +1167,56 @@ function* markdownDocumentSteps(
     // Indented code block: >= 4 columns past the active container indent, outside a paragraph
     if (col - activeIndent >= 4 && !activeParagraph) continue
 
-    const openingFence = col - activeIndent < 4 ? matchOpeningFence(rest) : null
-    if (openingFence) {
+    if (col - activeIndent < 4) {
+      const openingFence = matchOpeningFence(rest)
+      if (openingFence) {
+        flushParagraph()
+        leaf = {
+          kind: 'fence',
+          containerDepth: containers.length,
+          quotes: quoteCount,
+          char: openingFence.char,
+          len: openingFence.len,
+          maxIndent: activeIndent + 3,
+        }
+        continue
+      }
+      const openingMath = matchOpeningMathBlock(rest)
+      if (openingMath) {
+        flushParagraph()
+        if (openingMath === 'open') {
+          leaf = {
+            kind: 'math',
+            containerDepth: containers.length,
+            quotes: quoteCount,
+            maxIndent: activeIndent + 3,
+          }
+        }
+        continue
+      }
+      const openingHtmlTag = matchOpeningHtmlRawBlock(rest)
+      if (openingHtmlTag) {
+        flushParagraph()
+        if (!isClosingHtmlRawBlock(rest, openingHtmlTag)) {
+          leaf = {
+            kind: 'html',
+            containerDepth: containers.length,
+            quotes: quoteCount,
+            tag: openingHtmlTag,
+          }
+        }
+        continue
+      }
+    }
+
+    // A comment can start after prose. Omit the entire line when it carries
+    // the start of an unfinished comment outside inline code spans.
+    if (scanHtmlCommentsOutsideCode(rest).unclosed) {
       flushParagraph()
-      fence = {
-        char: openingFence.char,
-        len: openingFence.len,
+      leaf = {
+        kind: 'comment',
+        containerDepth: containers.length,
         quotes: quoteCount,
-        maxIndent: activeIndent + 3,
       }
       continue
     }
@@ -956,7 +1245,7 @@ function* markdownDocumentSteps(
           stream.next()
           while (true) {
             const body = stream.peek()
-            if (!body || body.text.includes('<!--')) break
+            if (!body || scanHtmlCommentsOutsideCode(body.text).unclosed) break
             const bodyStripped = stripContainerPrefixForTable(body.text, quoteCount, activeIndent)
             if (!bodyStripped || isRestBlockStarter(bodyStripped.rest)) break
             const parsed = parseTableRow(bodyStripped.rest)

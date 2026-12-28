@@ -20384,7 +20384,27 @@ registerProcessor(
         i4++;
     return -1;
   }
-  function scanHtmlOrAutolink(text, start) {
+  var INLINE_RAW_CLOSE_RE = {
+    code: /<\/code[ \t\r\n]*>/gi,
+    pre: /<\/pre[ \t\r\n]*>/gi,
+    script: /<\/script[ \t\r\n]*>/gi,
+    style: /<\/style[ \t\r\n]*>/gi
+  }, HTML_RAW_BLOCK_OPEN_RE = /^<(pre|script|style|textarea)(?:[ \t>]|$)/i, HTML_RAW_BLOCK_CLOSE_RE = {
+    pre: /<\/pre[ \t]*>/i,
+    script: /<\/script[ \t]*>/i,
+    style: /<\/style[ \t]*>/i,
+    textarea: /<\/textarea[ \t]*>/i
+  };
+  function findClosingHtmlTag(text, tag, from, state) {
+    let cached = state?.htmlClose?.[tag];
+    if (cached && from >= cached.from && (cached.pos < 0 || from <= cached.pos))
+      return cached.end;
+    let re = INLINE_RAW_CLOSE_RE[tag];
+    re.lastIndex = from;
+    let match = re.exec(text), pos = match ? match.index : -1, end = match ? match.index + match[0].length : -1;
+    return state && (state.htmlClose ??= /* @__PURE__ */ Object.create(null), state.htmlClose[tag] = { from, pos, end }), end;
+  }
+  function scanHtmlOrAutolink(text, start, state) {
     if (text.startsWith("<!--", start)) {
       let close = text.indexOf("-->", start + 4);
       return close >= 0 ? close + 3 : -1;
@@ -20408,7 +20428,7 @@ registerProcessor(
     }
     if (!/[A-Za-z/]/.test(next) || next === "/" && !/[A-Za-z]/.test(text[start + 2] ?? "")) return -1;
     if (AUTOLINK_RE.lastIndex = start, AUTOLINK_RE.exec(text)) return AUTOLINK_RE.lastIndex;
-    let quote2 = "";
+    let quote2 = "", tagEnd = -1;
     for (let i4 = start + 1; i4 < text.length; i4++) {
       let ch = text[i4];
       if (quote2) {
@@ -20420,9 +20440,98 @@ registerProcessor(
         continue;
       }
       if (ch === "<") return -1;
-      if (ch === ">") return i4 + 1;
+      if (ch === ">") {
+        tagEnd = i4 + 1;
+        break;
+      }
+    }
+    if (tagEnd < 0) return -1;
+    if (next !== "/" && text[tagEnd - 2] !== "/") {
+      let nameEnd = start + 1;
+      for (; nameEnd < tagEnd - 1 && /[A-Za-z0-9-]/.test(text[nameEnd]); ) nameEnd++;
+      let delim = text[nameEnd];
+      if (delim === ">" || delim === "/" || delim === " " || delim === "	" || delim === "\r" || delim === `
+`) {
+        let tagName = text.slice(start + 1, nameEnd).toLowerCase();
+        if (tagName === "code" || tagName === "pre" || tagName === "script" || tagName === "style") {
+          let closeEnd = findClosingHtmlTag(text, tagName, tagEnd, state);
+          if (closeEnd > 0) return closeEnd;
+        }
+      }
+    }
+    return tagEnd;
+  }
+  function isInlineSpace(ch) {
+    return ch === " " || ch === "	" || ch === "\r" || ch === `
+`;
+  }
+  function scanInlineMath(text, start) {
+    let delimEnd = start;
+    for (; delimEnd < text.length && text.charCodeAt(delimEnd) === 36; ) delimEnd++;
+    let delimLen = delimEnd - start;
+    if (delimLen > 2 || delimLen === 1 && (delimEnd >= text.length || isInlineSpace(text[delimEnd])))
+      return -1;
+    let j2 = delimEnd, hasNonSpace = !1;
+    for (; j2 < text.length; ) {
+      let ch = text[j2];
+      if (ch === "\\" && j2 + 1 < text.length) {
+        hasNonSpace = !0, j2 += 2;
+        continue;
+      }
+      if (ch === "$") {
+        let closeEnd = j2;
+        for (; closeEnd < text.length && text.charCodeAt(closeEnd) === 36; ) closeEnd++;
+        if (closeEnd - j2 !== delimLen) return -1;
+        if (delimLen === 1) {
+          if (j2 === delimEnd || isInlineSpace(text[j2 - 1])) return -1;
+          let after = text[closeEnd];
+          return after && after >= "0" && after <= "9" ? -1 : closeEnd;
+        }
+        return hasNonSpace ? closeEnd : -1;
+      }
+      !hasNonSpace && !isInlineSpace(ch) && (hasNonSpace = !0), j2++;
     }
     return -1;
+  }
+  function scanHtmlCommentsOutsideCode(text) {
+    if (!text.includes("<!--")) return { hasOpener: !1, unclosed: !1 };
+    let backtickIndex, scanState = {}, hasOpener = !1, i4 = 0;
+    for (; i4 < text.length; ) {
+      let ch = text[i4];
+      if (ch === "\\" && i4 + 1 < text.length && ASCII_PUNCT.test(text[i4 + 1])) {
+        i4 += 2;
+        continue;
+      }
+      if (ch === "`") {
+        backtickIndex ??= buildBacktickIndex(text, i4);
+        let end = scanCodeSpan(text, i4, backtickIndex);
+        if (end > 0) {
+          i4 = end;
+          continue;
+        }
+        for (; i4 < text.length && text.charCodeAt(i4) === 96; ) i4++;
+        continue;
+      }
+      if (ch === "<") {
+        if (text.startsWith("<!--", i4)) {
+          hasOpener = !0;
+          let close = text.indexOf("-->", i4 + 4);
+          if (close < 0) return { hasOpener: !0, unclosed: !0 };
+          i4 = close + 3;
+          continue;
+        }
+        let next = text[i4 + 1];
+        if (next === "c" || next === "C" || next === "p" || next === "P" || next === "s" || next === "S") {
+          let end = scanHtmlOrAutolink(text, i4, scanState);
+          if (end > i4) {
+            i4 = end;
+            continue;
+          }
+        }
+      }
+      i4++;
+    }
+    return { hasOpener, unclosed: !1 };
   }
   function buildParenRunCache(text, runStart) {
     let matchParen = /* @__PURE__ */ new Map(), stack = [], k3 = runStart;
@@ -20543,7 +20652,7 @@ registerProcessor(
     return -1;
   }
   function protectMarkdown(text, inTableCell = !1) {
-    if (!/[⟦`<\\\]]/u.test(text)) return { source: text, restore: stripMarkers };
+    if (!/[⟦`<\\\]$]/u.test(text)) return { source: text, restore: stripMarkers };
     let literals = [], backtickIndex, scanState = {}, source = "", literalStart = 0, i4 = 0;
     for (; i4 < text.length; ) {
       let ch = text[i4], end = -1;
@@ -20560,7 +20669,12 @@ registerProcessor(
           for (; i4 < text.length && text.charCodeAt(i4) === 96; ) i4++;
           continue;
         }
-      } else ch === "<" ? end = scanHtmlOrAutolink(text, i4) : ch === "]" && (text[i4 + 1] === "(" ? end = scanInlineDestination(text, i4, scanState) : text[i4 + 1] === "[" && (end = scanReferenceLabel(text, i4)));
+      } else if (ch === "$") {
+        if (end = scanInlineMath(text, i4), end < 0) {
+          for (; i4 < text.length && text.charCodeAt(i4) === 36; ) i4++;
+          continue;
+        }
+      } else ch === "<" ? end = scanHtmlOrAutolink(text, i4, scanState) : ch === "]" && (text[i4 + 1] === "(" ? end = scanInlineDestination(text, i4, scanState) : text[i4 + 1] === "[" && (end = scanReferenceLabel(text, i4)));
       if (end <= i4) {
         i4++;
         continue;
@@ -20621,6 +20735,48 @@ registerProcessor(
     let match = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
     return !!match && match[1][0] === fence.char && match[1].length >= fence.len;
   }
+  function isClosingFenceRest(rest, fence) {
+    let match = rest.match(/^(`{3,}|~{3,})[ \t]*$/);
+    return !!match && match[1][0] === fence.char && match[1].length >= fence.len;
+  }
+  function matchOpeningMathBlock(rest) {
+    if (!rest.startsWith("$$") || rest[2] === "$") return null;
+    let j2 = 2;
+    for (; j2 < rest.length; ) {
+      let ch = rest[j2];
+      if (ch === "\\" && j2 + 1 < rest.length) {
+        j2 += 2;
+        continue;
+      }
+      if (ch === "$") {
+        let closeEnd = j2;
+        for (; closeEnd < rest.length && rest.charCodeAt(closeEnd) === 36; ) closeEnd++;
+        if (closeEnd - j2 === 2)
+          return /^[ \t]*$/.test(rest.slice(closeEnd)) ? "single" : null;
+        j2 = closeEnd;
+        continue;
+      }
+      j2++;
+    }
+    return "open";
+  }
+  function isClosingMathBlock(rest, col, maxIndent) {
+    if (col <= maxIndent && /^\$\$[ \t]*$/.test(rest)) return !0;
+    let trimmed = rest.trimEnd();
+    if (!trimmed.endsWith("$$")) return !1;
+    let dollarPos = trimmed.length - 2;
+    if (dollarPos > 0 && trimmed[dollarPos - 1] === "$") return !1;
+    let slashes = 0;
+    for (let k3 = dollarPos - 1; k3 >= 0 && trimmed[k3] === "\\"; k3--) slashes++;
+    return slashes % 2 === 0;
+  }
+  function matchOpeningHtmlRawBlock(rest) {
+    let match = HTML_RAW_BLOCK_OPEN_RE.exec(rest);
+    return match ? match[1].toLowerCase() : null;
+  }
+  function isClosingHtmlRawBlock(line, tag) {
+    return HTML_RAW_BLOCK_CLOSE_RE[tag].test(line);
+  }
   function measureIndent(line, startIdx = 0, startCol = 0) {
     let idx = startIdx, col = startCol;
     for (; idx < line.length; ) {
@@ -20633,19 +20789,6 @@ registerProcessor(
         break;
     }
     return { idx, col };
-  }
-  function isClosingFence(line, fence) {
-    if (fence.quotes === 0 && fence.maxIndent === 3) return isTopLevelClosingFence(line, fence);
-    let idx = 0, col = 0;
-    for (let q2 = 0; q2 < fence.quotes; q2++) {
-      let m4 = measureIndent(line, idx, col);
-      if (m4.col >= 4 || line[m4.idx] !== ">") return !1;
-      idx = m4.idx + 1, col = m4.col + 1, line[idx] === " " ? (idx++, col = 0) : line[idx] === "	" ? (col = 4 - (col & 3) - 1, idx++) : col = 0;
-    }
-    let m3 = measureIndent(line, idx, col);
-    if (m3.col > fence.maxIndent) return !1;
-    let match = line.slice(m3.idx).match(/^(`{3,}|~{3,})[ \t]*$/);
-    return !!match && match[1][0] === fence.char && match[1].length >= fence.len;
   }
   function isLinkRefDef(rest) {
     return /^\[(?!\^[^\s\]]+\]:)(?:[^\]\\]|\\.)+\]:/.test(rest);
@@ -20670,7 +20813,7 @@ registerProcessor(
     return { markerLen, contentCol, taskLen, taskCols: taskLen };
   }
   function isRestBlockStarter(rest) {
-    return !rest.trim() || matchOpeningFence(rest) !== null || rest.startsWith("<!--") || isLinkRefDef(rest) || matchFootnoteDef(rest) !== null || isAtxHeading(rest) || rest[0] === ">" || isThematicBreak(rest) || matchListMarker(rest, 0) !== null;
+    return !rest.trim() || matchOpeningFence(rest) !== null || matchOpeningMathBlock(rest) !== null || matchOpeningHtmlRawBlock(rest) !== null || rest.startsWith("<!--") || isLinkRefDef(rest) || matchFootnoteDef(rest) !== null || isAtxHeading(rest) || rest[0] === ">" || isThematicBreak(rest) || matchListMarker(rest, 0) !== null;
   }
   function stripHardBreak(body) {
     let spaceMatch = body.match(/( {2,})$/);
@@ -20771,7 +20914,7 @@ registerProcessor(
       let m3 = measureIndent(line, idx, col);
       return m3.col < targetIndent || m3.col - targetIndent >= 4 ? null : { offset: m3.idx, rest: line.slice(m3.idx) };
     }
-    let stream = new LineStream(text), inFrontMatter = !1, fence = null, inHtmlComment = !1, sinceYieldLines = 0, sinceYieldChars = 0;
+    let stream = new LineStream(text), inFrontMatter = !1, leaf = null, sinceYieldLines = 0, sinceYieldChars = 0;
     for (let entry2 = stream.next(); entry2; entry2 = stream.next()) {
       sinceYieldLines++, sinceYieldChars += entry2.end - entry2.start + 1, (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
       let { index: index2, text: line, eol, start } = entry2;
@@ -20783,31 +20926,43 @@ registerProcessor(
         /^(?:---|\.\.\.)[ \t]*$/.test(line) && (inFrontMatter = !1);
         continue;
       }
-      if (fence) {
-        isClosingFence(line, fence) && (fence = null);
-        continue;
-      }
-      if (inHtmlComment) {
-        line.includes("-->") && (inHtmlComment = !1);
+      if (leaf && leaf.containerDepth === 0) {
+        if (leaf.kind === "fence")
+          isTopLevelClosingFence(line, leaf) && (leaf = null);
+        else if (leaf.kind === "math") {
+          let m3 = measureIndent(line);
+          isClosingMathBlock(line.slice(m3.idx), m3.col, leaf.maxIndent) && (leaf = null);
+        } else leaf.kind === "html" ? isClosingHtmlRawBlock(line, leaf.tag) && (leaf = null) : line.includes("-->") && (leaf = null);
         continue;
       }
       if (!line.trim()) {
+        if (leaf) {
+          if (leaf.quotes > 0) {
+            leaf = null;
+            let firstQuote2 = containers.findIndex((c3) => c3.kind === "blockquote");
+            firstQuote2 >= 0 && (containers.length = firstQuote2);
+          }
+          continue;
+        }
         flushParagraph();
         let firstQuote = containers.findIndex((c3) => c3.kind === "blockquote");
         firstQuote >= 0 && (containers.length = firstQuote);
         continue;
       }
-      if (line.lastIndexOf("<!--") > line.lastIndexOf("-->")) {
-        flushParagraph(), inHtmlComment = !0;
-        continue;
-      }
       let { matched, idx, col, activeIndent, quoteCount } = matchContainers(line), rest = line.slice(idx);
+      if (leaf)
+        if (matched < leaf.containerDepth)
+          leaf = null, containers.length = matched;
+        else {
+          rest && (leaf.kind === "fence" ? col <= leaf.maxIndent && isClosingFenceRest(rest, leaf) && (leaf = null) : leaf.kind === "math" ? isClosingMathBlock(rest, col, leaf.maxIndent) && (leaf = null) : leaf.kind === "html" ? isClosingHtmlRawBlock(rest, leaf.tag) && (leaf = null) : rest.includes("-->") && (leaf = null));
+          continue;
+        }
       if (!rest) {
         flushParagraph(), containers.length = matched;
         continue;
       }
       if (!(matched === containers.length)) {
-        if (activeParagraph !== null && col - activeIndent < 4 && !isRestBlockStarter(rest) && !(rest.includes("|") && (() => {
+        if (activeParagraph !== null && col - activeIndent < 4 && !isRestBlockStarter(rest) && !scanHtmlCommentsOutsideCode(rest).unclosed && !(rest.includes("|") && (() => {
           let next = stream.peek(), stripped = next ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent) : null;
           return stripped ? isDelimiterRow(parseTableRow(stripped.rest)) : !1;
         })())) {
@@ -20846,54 +21001,87 @@ registerProcessor(
         }
         break;
       }
-      if (!rest || col - activeIndent >= 4 && !activeParagraph) continue;
-      let openingFence = col - activeIndent < 4 ? matchOpeningFence(rest) : null;
-      if (openingFence) {
-        flushParagraph(), fence = {
-          char: openingFence.char,
-          len: openingFence.len,
-          quotes: quoteCount,
-          maxIndent: activeIndent + 3
-        };
-        continue;
-      }
-      if (col - activeIndent < 4 && (rest.startsWith("<!--") || isLinkRefDef(rest) || isThematicBreak(rest))) {
-        flushParagraph();
-        continue;
-      }
-      if (line.length > MAX_ROW_CHARS) throw new Error("large");
-      if (col - activeIndent < 4 && rest.includes("|") && !isRestBlockStarter(rest)) {
-        let next = stream.peek(), nextStripped = next ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent) : null, divider = nextStripped ? parseTableRow(nextStripped.rest) : null;
-        if (isDelimiterRow(divider)) {
-          let header = parseTableRow(rest);
-          if (header && header.cells.length === divider.cells.length) {
-            for (flushParagraph(), addTableRow(header, start + idx), stream.next(); ; ) {
-              let body = stream.peek();
-              if (!body || body.text.includes("<!--")) break;
-              let bodyStripped = stripContainerPrefixForTable(body.text, quoteCount, activeIndent);
-              if (!bodyStripped || isRestBlockStarter(bodyStripped.rest)) break;
-              let parsed = parseTableRow(bodyStripped.rest);
-              if (!parsed) break;
-              stream.next(), addTableRow(parsed, body.start + bodyStripped.offset), sinceYieldLines++, sinceYieldChars += body.end - body.start + 1, (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
-            }
+      if (rest && !(col - activeIndent >= 4 && !activeParagraph)) {
+        if (col - activeIndent < 4) {
+          let openingFence = matchOpeningFence(rest);
+          if (openingFence) {
+            flushParagraph(), leaf = {
+              kind: "fence",
+              containerDepth: containers.length,
+              quotes: quoteCount,
+              char: openingFence.char,
+              len: openingFence.len,
+              maxIndent: activeIndent + 3
+            };
+            continue;
+          }
+          let openingMath = matchOpeningMathBlock(rest);
+          if (openingMath) {
+            flushParagraph(), openingMath === "open" && (leaf = {
+              kind: "math",
+              containerDepth: containers.length,
+              quotes: quoteCount,
+              maxIndent: activeIndent + 3
+            });
+            continue;
+          }
+          let openingHtmlTag = matchOpeningHtmlRawBlock(rest);
+          if (openingHtmlTag) {
+            flushParagraph(), isClosingHtmlRawBlock(rest, openingHtmlTag) || (leaf = {
+              kind: "html",
+              containerDepth: containers.length,
+              quotes: quoteCount,
+              tag: openingHtmlTag
+            });
             continue;
           }
         }
-      }
-      if (col - activeIndent < 4) {
-        let heading2 = rest.match(/^(#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/);
-        if (heading2) {
-          flushParagraph();
-          let [, hashes, body, suffix = ""] = heading2, lineSep = eol || docNewline, headingPrefix = (openedContainer ? dualPrefix : line.slice(0, idx)) + hashes;
-          add(start + idx + hashes.length, body, suffix + lineSep + headingPrefix);
+        if (scanHtmlCommentsOutsideCode(rest).unclosed) {
+          flushParagraph(), leaf = {
+            kind: "comment",
+            containerDepth: containers.length,
+            quotes: quoteCount
+          };
           continue;
         }
-        if (isAtxHeading(rest)) {
+        if (col - activeIndent < 4 && (rest.startsWith("<!--") || isLinkRefDef(rest) || isThematicBreak(rest))) {
           flushParagraph();
           continue;
         }
+        if (line.length > MAX_ROW_CHARS) throw new Error("large");
+        if (col - activeIndent < 4 && rest.includes("|") && !isRestBlockStarter(rest)) {
+          let next = stream.peek(), nextStripped = next ? stripContainerPrefixForTable(next.text, quoteCount, activeIndent) : null, divider = nextStripped ? parseTableRow(nextStripped.rest) : null;
+          if (isDelimiterRow(divider)) {
+            let header = parseTableRow(rest);
+            if (header && header.cells.length === divider.cells.length) {
+              for (flushParagraph(), addTableRow(header, start + idx), stream.next(); ; ) {
+                let body = stream.peek();
+                if (!body || scanHtmlCommentsOutsideCode(body.text).unclosed) break;
+                let bodyStripped = stripContainerPrefixForTable(body.text, quoteCount, activeIndent);
+                if (!bodyStripped || isRestBlockStarter(bodyStripped.rest)) break;
+                let parsed = parseTableRow(bodyStripped.rest);
+                if (!parsed) break;
+                stream.next(), addTableRow(parsed, body.start + bodyStripped.offset), sinceYieldLines++, sinceYieldChars += body.end - body.start + 1, (sinceYieldLines >= YIELD_LINES || sinceYieldChars >= YIELD_CHARS) && (sinceYieldLines = 0, sinceYieldChars = 0, yield);
+              }
+              continue;
+            }
+          }
+        }
+        if (col - activeIndent < 4) {
+          let heading2 = rest.match(/^(#{1,6}[ \t]+)(.*?)([ \t]+#+[ \t]*)?$/);
+          if (heading2) {
+            flushParagraph();
+            let [, hashes, body, suffix = ""] = heading2, lineSep = eol || docNewline, headingPrefix = (openedContainer ? dualPrefix : line.slice(0, idx)) + hashes;
+            add(start + idx + hashes.length, body, suffix + lineSep + headingPrefix);
+            continue;
+          }
+          if (isAtxHeading(rest)) {
+            flushParagraph();
+            continue;
+          }
+        }
+        appendParagraphLine(start + idx, rest, eol, dualPrefix);
       }
-      appendParagraphLine(start + idx, rest, eol, dualPrefix);
     }
     return flushParagraph(), limit.finish(), {
       rows,
