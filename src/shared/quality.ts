@@ -11,11 +11,9 @@ const identifier =
 const version = /\bv\d+(?:\.\d+){1,4}(?:-(?:alpha|beta|preview|rc|dev|canary)(?:[.-]?\d+)?)?(?!\w)/gi
 
 const model =
-  /\b(?:GPT|ChatGPT|Claude|Gemini|Grok|DeepSeek|Llama|Qwen|Mistral|DALL[·-]E)(?:[ -](?:Sonnet|Opus|Haiku))?[ -]?[vVrRoO]?\d+(?:\.\d+){0,3}(?:o|-turbo)?(?:[ -](?:mini|nano|small|medium|large|pro|flash|turbo|lite|preview|instruct|chat|[A-Z][a-z]{2,20})(?!\w))?(?!\w)/g
+  /\b(?:GPT|ChatGPT|Claude|Gemini|Grok|DeepSeek|Llama|Qwen|Mistral|DALL[·-]E)(?:[ -](?:Sonnet|Opus|Haiku))?[ -]?[vVrRoO]?\d+(?:\.\d+){0,3}(?:o|B|-turbo)?(?:[ -](?:[Mm]ini|[Nn]ano|[Ss]mall|[Mm]edium|[Ll]arge|[Pp]ro|[Ff]lash|[Tt]urbo|[Ll]ite|[Pp]review|[Ii]nstruct|[Cc]hat|[Uu]ltra|[Mm]ax|[Tt]hinking|[Cc]oder|[Cc]odex|Sonnet|Opus|Haiku|Mythos|Helium|Neon|Orion|Nova|Astra|Maple)(?!\w))?(?!\w)/g
 const namedModel =
   /\b(?:Gemini (?:Helium|Neon|Flash|Ultra|Nano|Pro)|Claude (?:Mythos|Opus|Sonnet|Haiku)|Mythos \d+(?:\.\d+){1,3})(?!\w)/g
-const heading =
-  / (?:New|How|Release|Model|Update|Review|What|The|And|For|Now|Just|Is|First|With|Pricing|Available|Features|API|Launch|Has|Can|Does|Was|Will|Supports)$/
 
 // Normalise just the acronym before a numeric version. Making the entire
 // model pattern case-insensitive would swallow the next ordinary word.
@@ -31,7 +29,12 @@ export function modelAliases(input: string) {
   for (const series of [model, namedModel]) {
     for (const [label] of input.matchAll(series)) {
       const short = label.match(/(?:^|[ -])([A-Z][a-z]{2,20})(?: \d+(?:\.\d+)+)?$/)?.[1]
-      if (short && !heading.test(label) && !/^(Pro|Flash|Nano|Ultra|Lite|Mini|Preview)$/.test(short))
+      if (
+        short &&
+        !/^(Pro|Flash|Nano|Ultra|Lite|Mini|Preview|Small|Medium|Large|Turbo|Instruct|Chat|Max|Thinking|Coder)$/.test(
+          short,
+        )
+      )
         names.add(short)
     }
   }
@@ -159,11 +162,7 @@ export function protectNames(
     }
   }
   text = modelSpelling(text)
-    .replace(model, (match) => {
-      // A capitalised heading after a model number isn't necessarily a code name.
-      const tail = match.match(heading)?.[0] || ''
-      return token(match.slice(0, match.length - tail.length)) + tail
-    })
+    .replace(model, token)
     .replace(namedModel, token)
     .replace(device, (value) =>
       /^(?:Surface|Pixel|Galaxy|Windows|Android)$/.test(value) ? value : token(value),

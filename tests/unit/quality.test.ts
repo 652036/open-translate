@@ -5,8 +5,8 @@ import { buildRequest } from '../../src/background/provider'
 import { TranslatorQueue } from '../../src/background/queue'
 import { langCodes, type Lang } from '../../src/shared/languages'
 import { normalizeSettings, defaults } from '../../src/shared/settings'
-import { chunks, contextExcerpt, maskTerms, translateText } from '../../src/shared/text'
-import { changeTitle, isIdentity, translateLabel } from '../../src/shared/quality'
+import { chunks, contextExcerpt, hasWords, maskTerms, translateText } from '../../src/shared/text'
+import { changeTitle, isIdentity, modelAliases, translateLabel } from '../../src/shared/quality'
 
 const google = { source: 'auto', webMT: true, webLabels: true } as const
 const translate = (text: string, callback: (text: string) => string) =>
@@ -582,4 +582,95 @@ test('non-Chinese targets across scripts emit OTX aliases, deduplicate repeated 
   assert.equal(retryCalls[1], 'First: ⟦2⟧ ⟦0⟧\nSecond: ⟦1⟧')
   assert.ok(retryCalls.length > 2)
   assert.equal(reordered, 'Erstens: Gemini Helium ⟦0⟧\nZweitens: Claude 3.5 Sonnet')
+})
+
+test('model suffix allowlist keeps Title-Case headings, German nouns and generic tiers translatable while preserving known codenames', async () => {
+  // Title-Case headings after model versions stay translatable and keep hasWords() true
+  for (const [input, expected] of [
+    ['Claude 4 Benchmark', '⟦0⟧ Benchmark'],
+    ['GPT-5 Coding Performance', '⟦0⟧ Coding Performance'],
+    ['Claude 4 System Card', '⟦0⟧ System Card'],
+    ['Llama 4 Paper', '⟦0⟧ Paper'],
+    ['GPT 4.1 Update', '⟦0⟧ Update'],
+    ['GPT 6.5 Nebula', '⟦0⟧ Nebula'],
+  ] as const) {
+    const masked = maskTerms(input, [], 'zh-CN', { source: 'auto' })
+    assert.equal(masked.masked, expected, input)
+    assert.equal(hasWords(masked.masked), true, input)
+    assert.equal(modelAliases(input).size, 0, input)
+  }
+
+  // Model-only codename heading still has no remaining translatable words
+  assert.equal(hasWords(maskTerms('Claude 3.5 Sonnet', [], 'zh-CN', { source: 'auto' }).masked), false)
+
+  // Short Title-Case heading still invokes the translation provider instead of being skipped
+  const headingCalls: string[] = []
+  const headingTranslated = await translate('Claude 4 Benchmark', (sent) => {
+    headingCalls.push(sent)
+    assert.equal(sent, 'OTX0Q Benchmark')
+    return 'OTX0Q 基准测试'
+  })
+  assert.equal(headingCalls.length, 1)
+  assert.equal(headingTranslated, 'Claude 4 基准测试')
+
+  // Capitalized prose words after a model do not leak into passage-wide aliases
+  const repeatedHeading = maskTerms(
+    'Claude 4 Benchmark. Benchmark scores improved.',
+    [],
+    'zh-CN',
+    google,
+  )
+  assert.equal(repeatedHeading.masked, '⟦0⟧ Benchmark. Benchmark scores improved.')
+
+  // German capitalized nouns after model versions remain unmasked and unaliased across target languages
+  for (const target of ['zh-CN', 'en', 'de'] as const) {
+    const german = maskTerms('GPT-5 Leistung und Vergleich', [], target, {
+      ...google,
+      source: 'de',
+    })
+    assert.equal(german.masked, '⟦0⟧ Leistung und Vergleich', target)
+    assert.equal(hasWords(german.masked), true, target)
+    const germanPassage = maskTerms('GPT-5 Leistung und Vergleich. Leistung zählt.', [], target, {
+      ...google,
+      source: 'de',
+    })
+    assert.equal(germanPassage.masked, '⟦0⟧ Leistung und Vergleich. Leistung zählt.', target)
+  }
+  assert.equal(modelAliases('GPT-5 Leistung und Vergleich').size, 0)
+
+  // Generic Title-Case tiers stay masked inside the full model name without registering standalone passage aliases
+  for (const [input, expected] of [
+    ['Mistral 7B Instruct. Instruct the user.', '⟦0⟧. Instruct the user.'],
+    ['Llama 3 Large. Large models need memory.', '⟦0⟧. Large models need memory.'],
+    ['Qwen 2.5 Coder. Coder tools vary.', '⟦0⟧. Coder tools vary.'],
+    ['Claude 3.7 Thinking. Thinking takes time.', '⟦0⟧. Thinking takes time.'],
+    ['Gemini 2.5 Pro. Pro plans cost more.', '⟦0⟧. Pro plans cost more.'],
+    ['GPT-4.1 Mini. Mini versions run locally.', '⟦0⟧. Mini versions run locally.'],
+    ['GPT-4 Turbo. Turbo mode is optional.', '⟦0⟧. Turbo mode is optional.'],
+    ['DeepSeek 3 Chat. Chat logs stay local.', '⟦0⟧. Chat logs stay local.'],
+    ['Mistral 3 Medium. Medium size fits.', '⟦0⟧. Medium size fits.'],
+    ['Mistral 3 Small. Small size fits.', '⟦0⟧. Small size fits.'],
+    ['GPT-4.1 Max. Max tokens apply.', '⟦0⟧. Max tokens apply.'],
+  ] as const) {
+    const masked = maskTerms(input, [], 'zh-CN', google)
+    assert.equal(masked.masked, expected, input)
+    assert.equal(modelAliases(input).size, 0, input)
+  }
+
+  // Known codenames remain masked and register passage-wide aliases
+  for (const [full, alias] of [
+    ['GPT 5.1 Orion', 'Orion'],
+    ['Gemini 3.1 Nova', 'Nova'],
+    ['GPT 6.3 Astra', 'Astra'],
+    ['Claude 3.5 Sonnet', 'Sonnet'],
+    ['Gpt-5.2 Maple', 'Maple'],
+  ] as const) {
+    assert.deepEqual([...modelAliases(full)], [alias], full)
+    const masked = maskTerms(`${full} is fast. ${alias} is accurate.`, [], 'zh-CN', google)
+    assert.doesNotMatch(masked.masked, new RegExp(`\\b${alias}\\b`), full)
+    assert.equal(
+      masked.restore(masked.masked),
+      `${full.replace(/^Gpt/, 'GPT')} is fast. ${alias} is accurate.`,
+    )
+  }
 })
